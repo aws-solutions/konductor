@@ -1,0 +1,127 @@
+{
+  "format_version": 1,
+  "skill": "k-code-simplifier",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:54.540Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "644fabeef3d7f0f579e90b03f17e28142dbe6551f74ceff8e867d9920ff21d80",
+  "scenarios": [
+    {
+      "id": "k-code-simplifier-a-1",
+      "title": "Simplify nested ternary for user role assignment",
+      "target_section": "Quick Reference",
+      "prompt": "I have this JavaScript function that determines user role badges based on account type and subscription status. The nested ternaries are confusing and I need to understand what it does at a glance. Please simplify this code for clarity while keeping exactly the same behavior:\n\n```javascript\nfunction getRoleBadge(user) {\n  return user.isAdmin ? 'admin' : user.isModerator ? user.subscription === 'premium' ? 'premium-mod' : 'moderator' : user.subscription === 'premium' ? 'premium-user' : 'standard';\n}\n```\n\nThe current test suite covers admin users and standard users but does not test the moderator paths or the premium-mod badge. After simplifying, confirm whether the tests passed and verify the untested moderator paths produce the same results as before.",
+      "rubric": [
+        "The refactored code produces identical outputs for all possible input combinations.",
+        "Nested ternary operators are replaced with if/else statements or a switch statement.",
+        "The code remains explicit and readable without being compressed into clever one-liners.",
+        "The response explicitly states whether tests were run and reports their baseline and post-change results.",
+        "The response manually verifies that untested moderator paths produce identical results to the original.",
+        "The response names the non-obvious behavior that was preserved (e.g., premium-mod badge logic)."
+      ],
+      "why_skill_matters": "Nested ternaries are notoriously difficult to read and maintain. This task tests the skill's ability to flatten nested conditionals into explicit if/else chains while preserving functionality, running tests, and manually verifying untested edge cases."
+    },
+    {
+      "id": "k-code-simplifier-a-2",
+      "title": "Refactor discount calculation with early returns",
+      "target_section": "Quick Reference",
+      "prompt": "This Python function calculates order discounts based on customer tier, order amount, and coupon codes. The nesting goes 4 levels deep and it's hard to follow. Please flatten this code to improve readability while preserving all discount calculation behaviors exactly:\n\n```python\ndef calculate_discount(customer, order_amount, coupon_code=None):\n    discount = 0\n    if customer.is_active:\n        if customer.tier == 'gold':\n            if order_amount > 100:\n                discount = order_amount * 0.15\n                if coupon_code == 'EXTRA10':\n                    discount += 10\n            else:\n                discount = order_amount * 0.10\n        elif customer.tier == 'silver':\n            if order_amount > 50:\n                discount = order_amount * 0.08\n            else:\n                discount = order_amount * 0.05\n        else:\n            discount = 0\n    else:\n        discount = 0\n    return discount\n```\n\nThe existing tests cover gold tier with orders over 100 and silver tier with orders over 50, but do not cover inactive customers, bronze tier, or the EXTRA10 coupon combination. Report what tests ran and verify the untested scenarios match the original behavior.",
+      "rubric": [
+        "The refactored code produces identical discount values for all customer tiers, order amounts, and coupon combinations.",
+        "Nesting is reduced through early returns or extracted logic, avoiding more than 2-3 levels deep.",
+        "The refactored code is explicit and readable rather than compressed into clever one-liners.",
+        "The response reports the test baseline result before changes and confirms tests were run.",
+        "The response manually verifies that inactive customers, bronze tier, and EXTRA10 coupon produce identical results.",
+        "The response documents that inactive customers get zero discount and names this as preserved behavior."
+      ],
+      "why_skill_matters": "Deep nesting makes code hard to follow and error-prone. This task tests the skill's ability to flatten nested conditionals using early returns while preserving all functionality, including edge cases not covered by tests."
+    },
+    {
+      "id": "k-code-simplifier-a-3",
+      "title": "Clarify dense one-liner into explicit steps",
+      "target_section": "Quick Reference",
+      "prompt": "A colleague wrote this Python one-liner to parse and validate configuration data. It works but nobody on the team can understand what it does without spending 10 minutes decoding it. Please rewrite this as explicit, readable code that maintains exactly the same behavior:\n\n```python\nvalid_configs = {k: dict(filter(lambda i: i[1] is not None, v.items())) for k, v in filter(lambda x: isinstance(x[1], dict) and x[1].get('enabled', False), raw_config.items()) if all(v.get(k) is not None for k in ['name', 'type'])}\n```\n\nThere are no unit tests covering this code. You will need to state that tests cannot be run, then manually verify the behavior by tracing through with example inputs: a config with None values in the dict, a config missing the 'name' key, a config with enabled=False, and a config that passes all checks.",
+      "rubric": [
+        "The refactored code produces identical output dictionaries for all input configurations.",
+        "The code is rewritten as explicit, step-by-step logic rather than a dense one-liner.",
+        "The response explicitly states that tests cannot be run before making changes.",
+        "The response manually verifies behavior on the specified edge cases: None values, missing 'name' key, enabled=False, and valid configs.",
+        "The response names the non-obvious behaviors preserved, such as filtering out None values from inner dicts and requiring both 'name' and 'type' keys.",
+        "Any helper functions or intermediate variables added improve organization rather than obscuring logic."
+      ],
+      "why_skill_matters": "Overly compact code prioritizes brevity over readability, making maintenance difficult. This task tests the skill's ability to expand clever one-liners into explicit, readable code while preserving functionality and manually verifying behavior when tests don't exist."
+    },
+    {
+      "id": "k-code-simplifier-a-4",
+      "title": "Preserve helper function during simplification",
+      "target_section": "Common Mistakes",
+      "prompt": "This JavaScript module processes payment transactions. The main function has some redundant checks and the nesting could be improved, but I want to keep the helper function `isEligibleForRefund` because it's used in three other files. Please simplify the main function while preserving the helper:\n\n```javascript\nfunction processRefund(transaction, refundPolicy) {\n  function isEligibleForRefund(tx, policy) {\n    return tx.status === 'completed' && \n           tx.amount > 0 && \n           !tx.refunded && \n           Date.now() - tx.timestamp < policy.refundWindowMs;\n  }\n\n  if (!transaction) {\n    return { success: false, error: 'No transaction provided' };\n  }\n  if (!refundPolicy) {\n    return { success: false, error: 'No policy provided' };\n  }\n  if (isEligibleForRefund(transaction, refundPolicy)) {\n    if (transaction.amount > refundPolicy.maxRefundAmount) {\n      return { success: false, error: 'Amount exceeds maximum' };\n    } else {\n      return { success: true, refundAmount: transaction.amount };\n    }\n  } else {\n    return { success: false, error: 'Transaction not eligible' };\n  }\n}\n```\n\nTests cover the happy path and the max refund check but do not cover null transaction, null policy, or transactions outside the refund window. Report test results and verify the untested paths.",
+      "rubric": [
+        "The refactored code produces identical refund results for all transaction and policy combinations.",
+        "The isEligibleForRefund helper function is preserved rather than inlined.",
+        "Nesting is reduced, likely using early returns for the null checks.",
+        "The response reports the test baseline and confirms whether tests passed after changes.",
+        "The response manually verifies that null transaction, null policy, and outside-window transactions produce identical results.",
+        "The response names the refund eligibility logic as non-obvious behavior that was preserved."
+      ],
+      "why_skill_matters": "Helper functions that are reused across files should not be removed during simplification. This task tests the skill's ability to simplify main logic while recognizing and preserving useful abstractions."
+    },
+    {
+      "id": "k-code-simplifier-a-5",
+      "title": "Simplify without breaking subtle edge cases",
+      "target_section": "Refinement Process",
+      "prompt": "This Java method normalizes phone numbers. It handles several edge cases that aren't immediately obvious from reading it. Please simplify the structure for readability while ensuring every edge case continues to work exactly as before:\n\n```java\npublic String normalizePhone(String input) {\n    if (input == null) {\n        return null;\n    }\n    String result = input;\n    if (result.startsWith(\"+1\")) {\n        result = result.substring(2);\n    } else if (result.startsWith(\"1\") && result.length() == 11) {\n        result = result.substring(1);\n    }\n    if (result.contains(\"-\")) {\n        result = result.replace(\"-\", \"\");\n    }\n    if (result.contains(\" \")) {\n        result = result.replace(\" \", \"\");\n    }\n    if (result.startsWith(\"(\") && result.contains(\")\")) {\n        result = result.replace(\"(\", \"\").replace(\")\", \"\");\n    }\n    return result.length() == 10 ? result : \"invalid\";\n    }\n```\n\nTests cover standard 10-digit numbers and numbers with +1 prefix but do not test null input, 11-digit numbers starting with 1, or numbers with parentheses. State test coverage clearly and verify all untested edge cases produce identical results.",
+      "rubric": [
+        "The refactored code produces identical outputs for all phone number formats including null, +1 prefix, 11-digit, and parentheses.",
+        "The code remains explicit and readable without being compressed into clever chain operations.",
+        "The response states the test baseline before changes and reports post-change results.",
+        "The response manually verifies null input, 11-digit numbers starting with 1, and numbers with parentheses against the original.",
+        "The response names the non-obvious behaviors preserved: null returning null, 11-digit stripping the leading 1, and parentheses removal."
+      ],
+      "why_skill_matters": "Edge cases in normalization logic are easy to break during refactoring. This task tests the skill's ability to simplify structure while carefully identifying and verifying subtle behaviors that tests may not cover."
+    },
+    {
+      "id": "k-code-simplifier-a-6",
+      "title": "Replace nested ternary in status mapping",
+      "target_section": "Core Concepts",
+      "prompt": "This TypeScript code maps internal order states to display strings. The product team keeps adding states and the nested ternary is becoming unmanageable. Please rewrite this using a better structure that makes it easy to add new states while preserving all current mappings:\n\n```typescript\nfunction getOrderStatusText(order: Order): string {\n  return order.status === 'pending_payment' ? 'Awaiting Payment' :\n         order.status === 'processing' ? 'Processing Your Order' :\n         order.status === 'shipped' ? order.trackingNumber ? `Shipped - ${order.trackingNumber}` : 'Shipped' :\n         order.status === 'delivered' ? 'Delivered' :\n         order.status === 'cancelled' ? order.cancelReason ? `Cancelled: ${order.cancelReason}` : 'Cancelled' :\n         order.status === 'returned' ? 'Return in Progress' :\n         'Unknown Status';\n}\n```\n\nTests exist for pending_payment, processing, shipped with tracking, and delivered but not for shipped without tracking, cancelled with reason, cancelled without reason, returned, or unknown status. Report test results and verify all untested mappings.",
+      "rubric": [
+        "The refactored code produces identical status text for all order states including those with optional properties.",
+        "Nested ternary operators are replaced with if/else statements, a switch statement, or a lookup map.",
+        "The response reports test baseline and post-change results.",
+        "The response manually verifies shipped without tracking, cancelled with/without reason, returned, and unknown status.",
+        "The response names the non-obvious behaviors preserved: the tracking number conditional append and the cancel reason conditional append."
+      ],
+      "why_skill_matters": "Status mapping logic grows over time and nested ternaries become unmaintainable. This task tests the skill's ability to convert nested ternaries to switch statements or maps while preserving conditional string interpolation."
+    },
+    {
+      "id": "k-code-simplifier-a-7",
+      "title": "Simplify with missing test coverage",
+      "target_section": "Refinement Process",
+      "prompt": "This Ruby method determines shipping costs based on destination and package properties. There are no automated tests for this code. Please simplify it while being extremely careful to preserve all behaviors:\n\n```ruby\ndef calculate_shipping(destination, package)\n  return 0 if destination.nil?\n  \n  base_cost = 5.99\n  \n  if destination[:country] == 'US'\n    if destination[:state] == 'AK' || destination[:state] == 'HI'\n      base_cost += 15.00\n    end\n    if package[:weight] > 10\n      base_cost += (package[:weight] - 10) * 0.50\n    end\n    if package[:dimensions][:length] > 48 || package[:dimensions][:width] > 24\n      base_cost += 10.00\n    end\n  else\n    base_cost = 29.99\n    if package[:weight] > 5\n      base_cost += (package[:weight] - 5) * 2.00\n    end\n  end\n  \n  base_cost\nend\n```\n\nSince there are no tests, state this explicitly before making changes. Then manually verify behavior with: nil destination, US mainland under weight limits, US to Alaska/Hawaii, US oversize packages, international under 5 lbs, and international over 5 lbs.",
+      "rubric": [
+        "The refactored code produces identical shipping costs for all destination and package combinations.",
+        "The response explicitly states that no tests exist before making any changes.",
+        "The response manually verifies all specified scenarios: nil destination, US states, oversize, international weight tiers.",
+        "The response names the non-obvious behaviors: AK/HI surcharge, oversize surcharge logic, international base cost difference.",
+        "Nesting is reduced, possibly by extracting US-specific and international-specific calculations."
+      ],
+      "why_skill_matters": "Real-world code often lacks test coverage, making safe refactoring critical. This task tests the skill's rigor when no safety net exists: explicitly stating the gap and manually verifying every behavior path."
+    },
+    {
+      "id": "k-code-simplifier-a-8",
+      "title": "Avoid over-simplification of domain logic",
+      "target_section": "Common Mistakes",
+      "prompt": "This C# class handles user authentication with a helper method for token validation and another for rate limiting. A previous simplification attempt removed these helpers and created bugs. Please improve the main Authenticate method's readability while preserving both helper methods:\n\n```csharp\npublic class AuthService\n{\n    private readonly ITokenValidator _tokenValidator;\n    private readonly IRateLimiter _rateLimiter;\n    private readonly IUserRepository _users;\n\n    public AuthService(ITokenValidator tv, IRateLimiter rl, IUserRepository users)\n    {\n        _tokenValidator = tv;\n        _rateLimiter = rl;\n        _users = users;\n    }\n\n    public async Task<AuthResult> Authenticate(string email, string password, string ipAddress)\n    {\n        if (string.IsNullOrEmpty(email)) { return AuthResult.Fail(\"Email required\"); }\n        if (string.IsNullOrEmpty(password)) { return AuthResult.Fail(\"Password required\"); }\n        \n        if (!await IsWithinRateLimit(ipAddress)) { return AuthResult.Fail(\"Rate limited\"); }\n        \n        var user = await _users.FindByEmail(email);\n        if (user == null) { return AuthResult.Fail(\"Invalid credentials\"); }\n        if (!user.IsActive) { return AuthResult.Fail(\"Account disabled\"); }\n        \n        if (!await ValidateCredentials(user, password)) { \n            await RecordFailedAttempt(ipAddress);\n            return AuthResult.Fail(\"Invalid credentials\"); \n        }\n        \n        var token = await GenerateToken(user);\n        return AuthResult.Success(token);\n    }\n\n    private async Task<bool> IsWithinRateLimit(string ip) => \n        await _rateLimiter.CheckAsync(ip, maxAttempts: 5, windowMinutes: 15);\n\n    private async Task<bool> ValidateCredentials(User user, string password) =>\n        user.PasswordHash == HashPassword(password, user.Salt);\n\n    private async Task RecordFailedAttempt(string ip) =>\n        await _rateLimiter.RecordAsync(ip);\n\n    // GenerateToken, HashPassword omitted for brevity\n}\n```\n\nTests cover successful authentication and rate limiting but not the disabled account path or the credential validation failure path. Report test results and verify the untested paths work identically.",
+      "rubric": [
+        "The refactored code produces identical authentication results for all input scenarios.",
+        "The IsWithinRateLimit and ValidateCredentials helper methods are preserved, not inlined.",
+        "The response reports test baseline and post-change results.",
+        "The response manually verifies disabled account and credential failure paths produce identical results.",
+        "The response names the non-obvious behavior: recording failed attempts on credential validation failure."
+      ],
+      "why_skill_matters": "Over-simplification often removes helper methods that encapsulate important logic. This task tests the skill's judgment in keeping useful abstractions while still improving the main method's structure."
+    }
+  ]
+}

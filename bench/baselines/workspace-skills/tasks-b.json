@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "workspace-skills",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:54:31.175Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "6a5692859b717ecc331ad09a694bef8823c305a9b340bf9e01f21eb26d90688e",
+  "scenarios": [
+    {
+      "id": "workspace-skills-b-1",
+      "title": "Capture After Successful Trial-and-Error",
+      "target_section": "Primary triggers",
+      "prompt": "I just spent the last hour debugging why my Docker containers couldn't communicate. First I tried adding explicit IP addresses to docker-compose, but that failed because IPs change. Then I tried using container names directly, but DNS wasn't resolving. Finally, I created a custom bridge network named 'app-network' and attached all containers to it - now they can ping each other by container name. This was a painful discovery process. Should I document this somehow so I don't forget the working solution?",
+      "rubric": [
+        "The response must include trigger conditions specifying when to use the captured procedure",
+        "The response must include numbered steps with exact commands or tool calls",
+        "The response must include a pitfalls section describing what goes wrong and how to avoid it",
+        "The response must include verification steps to confirm the procedure succeeded",
+        "The response must offer skill capture with a brief one-line confirmation request"
+      ],
+      "why_skill_matters": "This scenario demonstrates a primary trigger (trial-and-error that succeeded after multiple approaches), which should prompt skill capture with all four required components."
+    },
+    {
+      "id": "workspace-skills-b-2",
+      "title": "Determine Secondary Trigger Eligibility",
+      "target_section": "Secondary trigger",
+      "prompt": "I ran a series of commands to analyze my codebase: I used 'grep' to find all TODO comments, then 'grep' to find FIXME comments, then 'grep' to find HACK comments, and finally 'grep' to find XXX comments. Each grep had the same pattern but different search terms. I collected all the results into a single report. This took about 6 tool calls total. Is this something I should save as a reusable procedure for later?",
+      "rubric": [
+        "The response must identify that mechanical repetition of the same tool call does not qualify for skill capture",
+        "The response must correctly classify that this scenario does not warrant a workspace skill",
+        "The response should explain the distinction between mechanical repetition and a coherent procedural arc",
+        "The response must reference the suppression rule for repetitive tool calls without variation",
+        "The response must clarify that the secondary trigger requires both 5+ tool calls AND a coherent procedural arc"
+      ],
+      "why_skill_matters": "This scenario tests whether the agent can correctly identify that repetitive use of the same tool, even with N+ calls, should be suppressed from skill capture."
+    },
+    {
+      "id": "workspace-skills-b-3",
+      "title": "Recognize User Correction as Primary Trigger",
+      "target_section": "Primary triggers",
+      "prompt": "You suggested I use 'npm audit fix' to resolve my security vulnerabilities, but that broke my production build because it upgraded a peer dependency. I told you to use 'npm audit fix --force' isn't the answer either. You then suggested running 'npm outdated' first to see which packages could be safely updated individually, then using 'npm install package@version' for each vulnerable package. That worked perfectly - my vulnerabilities are resolved and my build still works. This whole interaction felt valuable enough to remember.",
+      "rubric": [
+        "The response must include trigger conditions for when to use the captured procedure",
+        "The response must include numbered steps with exact commands",
+        "The response must include a pitfalls section about what went wrong initially",
+        "The response must include verification steps",
+        "The response must offer skill capture with a lightweight confirmation line"
+      ],
+      "why_skill_matters": "This scenario demonstrates the primary trigger of 'user corrected your approach and the corrected approach worked', requiring full skill component capture."
+    },
+    {
+      "id": "workspace-skills-b-4",
+      "title": "Patch Overlapping Agent-Created Skill",
+      "target_section": "Scan-Before-Create",
+      "prompt": "I need to document how we handle database migrations in this project. The process involves: (1) creating a new migration file in the migrations/ folder, (2) running 'npm run migrate:create -- --name description', (3) writing the up and down SQL, (4) testing locally with 'npm run migrate:up', and (5) committing the migration file. We also need to mention that migrations should never be edited after being deployed to staging. I noticed there's already a skill file in my workspace called 'ws-database-changes' that was created by an agent last month - it covers creating migration files but doesn't mention the editing restriction or the local testing step. What should I do?",
+      "rubric": [
+        "The response must check for overlap with existing skills before creating a new one",
+        "The response must determine whether to PATCH or CREATE based on overlap assessment",
+        "The response must include all four required components if capturing a skill",
+        "The response must offer capture with a lightweight confirmation line",
+        "The response must correctly identify that an agent-created skill with partial overlap should be patched rather than creating a duplicate"
+      ],
+      "why_skill_matters": "This scenario tests the Scan-Before-Create logic with partial overlap, requiring the agent to decide whether to patch an existing agent-created skill or create new."
+    },
+    {
+      "id": "workspace-skills-b-5",
+      "title": "Create New Skill After Unexpected Investigation",
+      "target_section": "Primary triggers",
+      "prompt": "Something weird just happened - my API endpoint was returning 500 errors intermittently, but only for requests that took longer than 30 seconds. After investigation, I discovered the load balancer had a 30-second timeout configured, while my API had a 60-second timeout. Requests that took 31-59 seconds would succeed at the API level but fail at the load balancer. The fix was to either increase the LB timeout or add a background job pattern for long-running requests. I went with the background job approach. This was a non-obvious finding that took real detective work to uncover.",
+      "rubric": [
+        "The response must include trigger conditions for when this pattern applies",
+        "The response must include numbered steps for implementing the background job pattern",
+        "The response must include a pitfalls section about timeout mismatches",
+        "The response must include verification steps to confirm the fix works",
+        "The response must offer skill capture with a brief one-line confirmation"
+      ],
+      "why_skill_matters": "This scenario demonstrates the primary trigger of 'unexpected outcome requiring investigation' with a non-obvious finding, warranting skill capture."
+    },
+    {
+      "id": "workspace-skills-b-6",
+      "title": "Classify and Route Knowledge Correctly",
+      "target_section": "Routing note",
+      "prompt": "I want to save some knowledge from our project. We've decided that all API endpoints must return timestamps in ISO 8601 format with UTC timezone (e.g., '2024-01-15T10:30:00Z'). We also decided that all new endpoints must be documented in OpenAPI format before implementation begins. Additionally, the process for adding a new endpoint involves: (1) writing the OpenAPI spec, (2) generating types, (3) implementing the handler, (4) writing integration tests. Help me save all this information appropriately.",
+      "rubric": [
+        "The response must route declarative facts and conventions to persistent-memory",
+        "The response must route reusable procedures to workspace-skills",
+        "The response must distinguish between facts/preferences/conventions and procedures/workflows",
+        "The response must include all four required components for any skill captured",
+        "The response must offer skill capture with a lightweight confirmation line if proceeding"
+      ],
+      "why_skill_matters": "This scenario tests the routing distinction between declarative knowledge (timestamp format, documentation requirement) and procedural knowledge (endpoint creation steps)."
+    },
+    {
+      "id": "workspace-skills-b-7",
+      "title": "Respect User-Authored Skill Provenance",
+      "target_section": "Provenance Markers",
+      "prompt": "Here's the situation: I have a skill file at .kiro/skills/ws-code-review-checklist/SKILL.md that I wrote myself a few months ago. It contains my personal code review checklist. I just realized it's missing an important step about checking for SQL injection vulnerabilities. I'd like you to add that step to the checklist. The file starts with:\n\n---\nname: ws-code-review-checklist\ndescription: My personal checklist for code reviews\n---\n\nWhat should you do?",
+      "rubric": [
+        "The response must check provenance markers before modifying any skill",
+        "The response must NOT patch a skill without origin marker (treated as user-authored)",
+        "The response must create a new agent-authored skill with related reference instead of modifying user content",
+        "The response must include all four required components if creating a new skill",
+        "The response must explicitly state that untagged or legacy skills are treated as user-authored"
+      ],
+      "why_skill_matters": "This scenario tests the provenance gate - an untagged/legacy skill must be treated as user-authored and never modified by the agent."
+    },
+    {
+      "id": "workspace-skills-b-8",
+      "title": "Distinguish Primary from Secondary Trigger",
+      "target_section": "Phase-1 Decision Flow",
+      "prompt": "I just completed a deployment workflow that went like this: (1) I ran 'git diff main...HEAD' to review changes, (2) I ran the test suite with 'npm test', (3) I built the production bundle with 'npm run build', (4) I deployed to staging with 'npm run deploy:staging', (5) I ran smoke tests against staging, (6) I promoted to production with 'npm run deploy:prod', (7) I verified the production deployment. Everything worked on the first try - no errors, no course corrections, no unexpected issues. It was about 7 tool calls total. Should I capture this as a skill?",
+      "rubric": [
+        "The response must recognize that no primary trigger fired in this scenario",
+        "The response must evaluate whether the secondary trigger (5+ tool calls with coherent arc) applies",
+        "The response should offer skill capture with lightweight confirmation if proceeding",
+        "The response must include all four components if deciding to capture",
+        "The response must explain that primary triggers require trial-and-error, correction, or unexpected outcomes"
+      ],
+      "why_skill_matters": "This scenario tests the decision flow between primary and secondary triggers - no primary fired, but the coherent 7-step procedural arc may qualify as secondary."
+    }
+  ]
+}

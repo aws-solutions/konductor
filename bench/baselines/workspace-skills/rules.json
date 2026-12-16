@@ -1,0 +1,91 @@
+{
+  "format_version": 1,
+  "skill": "workspace-skills",
+  "skill_md_sha256": "82413c4384d89600d5aa0c13aeecebafed5937554bafd8c985e17d3c369a431a",
+  "request_context": "The skill is for capturing and managing reusable multi-step procedures and workflows as workspace skills after successful trial-and-error, corrections, or unexpected outcomes.",
+  "rules": [
+    {
+      "id": "workspace-skills-r01",
+      "source_quote": "Reusable multi-step procedures and workflows belong here. Declarative facts, preferences, decisions, and conventions belong in persistent-memory.",
+      "class": "useful",
+      "outcome": "Routes reusable procedures to workspace-skills and declarative facts to persistent-memory instead of treating all knowledge the same way.",
+      "why": "Prevents mixing procedural knowledge with declarative facts, maintaining cleaner organization and better retrieval.",
+      "scenario_hint": "After completing a task that involved both a reusable procedure and a discovered fact, deciding where to store each piece of knowledge."
+    },
+    {
+      "id": "workspace-skills-r02",
+      "source_quote": "Trial-and-error that succeeded**: you tried ≥2 different approaches\n  before finding what worked",
+      "class": "useful",
+      "outcome": "Triggers skill capture when multiple approaches were attempted before finding a successful solution.",
+      "why": "Captures valuable problem-solving patterns that emerged from experimentation rather than letting them be lost.",
+      "scenario_hint": "After debugging an issue by trying three different solutions before finding the one that worked."
+    },
+    {
+      "id": "workspace-skills-r03",
+      "source_quote": "User corrected your approach** and the corrected approach worked",
+      "class": "useful",
+      "outcome": "Triggers skill capture when the user provides a correction that leads to success.",
+      "why": "Preserves user-expert knowledge that corrected a failed approach, preventing future mistakes.",
+      "scenario_hint": "When a user corrects an implementation approach and the corrected version succeeds."
+    },
+    {
+      "id": "workspace-skills-r04",
+      "source_quote": "Mechanical repetition of the same tool call N times with no variation",
+      "class": "useful",
+      "outcome": "Suppresses skill capture when the task was just repetitive tool calls without procedural structure.",
+      "why": "Avoids capturing low-value, non-reusable patterns that would clutter the skill library.",
+      "scenario_hint": "After running the same grep command across multiple files without any decision logic or variation."
+    },
+    {
+      "id": "workspace-skills-r05",
+      "source_quote": "Before creating any new skill entry, you MUST check for overlap.",
+      "class": "useful",
+      "outcome": "Mandates scanning existing workspace skills for overlap before creating a new one.",
+      "why": "Prevents duplicate skills that dilute discovery and degrade retrieval quality.",
+      "scenario_hint": "Before creating a new skill about database pagination, checking if one already exists."
+    },
+    {
+      "id": "workspace-skills-r06",
+      "source_quote": "When a user-authored skill needs updating, **create a new agent-authored\nskill** with `related: [original-name]` rather than modifying the\nuser's entry.",
+      "class": "useful",
+      "outcome": "Creates a new skill with a related reference instead of modifying user-authored content.",
+      "why": "Preserves user ownership while still capturing improved procedures, maintaining clear provenance.",
+      "scenario_hint": "When a better approach is discovered for a procedure documented in a user-authored skill."
+    },
+    {
+      "id": "workspace-skills-r07",
+      "source_quote": "When a quality signal fires, propose the capture with a single lightweight confirm line — keep it low-friction",
+      "class": "useful",
+      "outcome": "Offers skill capture with a brief one-line confirmation request rather than lengthy explanations.",
+      "why": "Reduces friction in the workflow, making skill capture feel like a natural pause rather than an interruption.",
+      "scenario_hint": "After successfully implementing a complex procedure that triggered a quality signal."
+    },
+    {
+      "id": "workspace-skills-r08",
+      "source_quote": "All four of the following. If any is missing, the workflow is not stable enough yet — keep iterating, do not save.",
+      "class": "useful",
+      "outcome": "Requires trigger conditions, numbered steps, pitfalls section, and verification steps before saving a skill.",
+      "why": "Ensures only well-documented, stable workflows become skills, preventing incomplete or unreliable procedures.",
+      "scenario_hint": "When considering saving a procedure that worked but lacks clear verification steps."
+    },
+    {
+      "id": "workspace-skills-r09",
+      "source_quote": "The `ws-` prefix is **mandatory** for both runtimes — it prevents name\ncollisions with package-provided skills.",
+      "class": "useful",
+      "outcome": "Names all workspace skills with the ws- prefix regardless of the runtime environment.",
+      "why": "Guarantees workspace skills never collide with package-provided skills, avoiding naming conflicts.",
+      "scenario_hint": "When naming a newly captured skill about database migration procedures."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "9fd2b0390b9c751c463ccd8e21653da70c524c24",
+    "subject": {
+      "sha256": "abb4b686c17d3c29311fe263bb38b4927687eed85315953f15f88822a3ae184d",
+      "paths": [
+        "workspace-skills/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

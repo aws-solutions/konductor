@@ -1,0 +1,196 @@
+{
+  "format_version": 1,
+  "skill": "app-discovery",
+  "batch": "b",
+  "rules": {
+    "app-discovery-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "app-discovery-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "app-discovery-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "app-discovery-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "app-discovery-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "app-discovery-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "app-discovery-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "app-discovery-r08": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "app-discovery-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "app-discovery-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "app-discovery-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "app-discovery-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r06"
+      }
+    },
+    "app-discovery-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r06"
+      }
+    },
+    "app-discovery-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r06"
+      }
+    },
+    "app-discovery-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r09"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r06"
+      }
+    },
+    "app-discovery-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r01"
+      }
+    },
+    "app-discovery-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r10"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "app-discovery-r04"
+      }
+    }
+  }
+}

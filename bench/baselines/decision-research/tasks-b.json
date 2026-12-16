@@ -1,0 +1,125 @@
+{
+  "format_version": 1,
+  "skill": "decision-research",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:44:50.091Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "dedddfc868e7af74f286a76ba97851cdd017d07436fdb305c888738499f6d4b5",
+  "scenarios": [
+    {
+      "id": "decision-research-b-1",
+      "title": "Research caching strategy before design",
+      "target_section": "Phase 1: Understand the Current State",
+      "prompt": "I need to design a caching layer for our user profile service. Before I start evaluating Redis vs Memcached or any other options, please research what currently exists in our codebase. Here's what I know: we have a user-service in src/services/user-service/, configuration in config/, and I want you to find any existing caching implementations, related tests, TODO comments about caching, and any prior attempts at solving this problem. The service handles approximately 500 requests per second and profile data is accessed frequently. I want to understand the current state before we consider alternatives.",
+      "rubric": [
+        "Searched for existing caching implementations in the codebase before evaluating alternatives",
+        "Looked for configuration files related to caching or infrastructure definitions",
+        "Found existing tests that reveal current behavior and assumptions",
+        "Checked for TODO comments, tech debt markers, or prior attempts related to caching",
+        "Included source links or file paths for findings about current state"
+      ],
+      "why_skill_matters": "Skipping current-state research leads to duplicated effort and missed integration opportunities. Understanding what exists today prevents building unnecessary abstractions and reveals constraints that should shape the decision."
+    },
+    {
+      "id": "decision-research-b-2",
+      "title": "Compile alternatives for API versioning approach",
+      "target_section": "Phase 3: Discover Alternatives",
+      "prompt": "We're designing a new public API for our payment processing platform and need to decide on a versioning strategy. The API will be consumed by external partners and mobile apps. I've heard URL path versioning (like /v1/ endpoints) is common, but I don't want to jump to conclusions. Please research and document the available approaches to API versioning. For each approach you find, note what it involves and any sources you consulted. We want to see all reasonable options laid out before we start comparing them against our requirements.",
+      "rubric": [
+        "Documented at least three different API versioning alternatives",
+        "Documented alternatives before any comparative evaluation",
+        "Provided source links or citations for each approach found",
+        "Included both strengths and weaknesses for each alternative presented",
+        "Checked maturity indicators such as production usage timeline for approaches mentioned"
+      ],
+      "why_skill_matters": "Anchoring on the first option discovered prevents teams from considering approaches that might better fit their constraints. Documenting multiple alternatives before evaluation ensures a genuine comparison rather than rationalizing a foregone conclusion."
+    },
+    {
+      "id": "decision-research-b-3",
+      "title": "Investigate new observability tool maturity",
+      "target_section": "Phase 4: Gather Evidence for Trade-offs",
+      "prompt": "The platform team is recommending we adopt SigNoz for our observability stack instead of continuing with our Datadog subscription. They say it's cheaper and open-source. Before I agree, I need you to research SigNoz's maturity. Specifically: When was it first released? How many organizations are using it in production? What is the version history and release cadence? What does the community look like? What support options exist? Please provide specific data with sources for each point, and clearly distinguish between what you can verify versus what appears to be marketing claims.",
+      "rubric": [
+        "Investigated how long SigNoz has been in production use",
+        "Checked version history and release timeline",
+        "Included source links for all maturity evidence",
+        "Distinguished between measured data and estimates or marketing claims",
+        "Noted what information could not be found about the tool"
+      ],
+      "why_skill_matters": "Recency bias leads teams to adopt immature tools that create operational burdens later. Maturity investigation protects against the excitement of new technology by demanding evidence of real-world usage and stability."
+    },
+    {
+      "id": "decision-research-b-4",
+      "title": "Document constraints for database migration",
+      "target_section": "Phase 5: Identify Constraints",
+      "prompt": "We're planning to migrate our PostgreSQL database to a new major version. I need to document all constraints that will affect this decision. Our application runs in AWS, we have a 99.9% availability SLA with customers, and our deployment pipeline uses blue-green deployments. The team has two engineers familiar with PostgreSQL and we need to complete this within Q2. We're in the healthcare space so HIPAA compliance applies. The current database is 2TB with 50TB archived in S3. Please research and document the technical, organizational, and operational constraints we need to consider, noting the source or rationale for each constraint you identify.",
+      "rubric": [
+        "Researched technical constraints including performance and integration requirements",
+        "Explicitly stated assumptions where constraint information was incomplete",
+        "Documented gaps in available constraint information",
+        "Provided sources or rationale for each documented constraint",
+        "Flagged where data was missing and clarified what assumptions were made in its place"
+      ],
+      "why_skill_matters": "Undocumented constraints cause decisions to fail during implementation. Explicit constraint documentation prevents scope creep, surfaces hidden blockers early, and creates alignment between stakeholders on what is non-negotiable."
+    },
+    {
+      "id": "decision-research-b-5",
+      "title": "Research ADR claims about authentication",
+      "target_section": "Verifying an Existing Artifact",
+      "prompt": "A colleague shared this ADR draft and asked me to verify the claims before we finalize it:\n\n---\n# ADR-042: Adopt OAuth 2.0 for Service-to-Service Authentication\n\n## Context\nNo team at our company has implemented service-to-service authentication. We researched the industry and found OAuth 2.0 is the standard approach. No alternatives exist that meet our security requirements.\n\n## Decision\nWe will implement OAuth 2.0 with client credentials flow for all internal service communication.\n\n## Consequences\nThis will be the first authentication system of its kind here.\n---\n\nPlease verify these claims, particularly around whether other teams have implemented similar systems, what alternatives actually exist, and whether OAuth 2.0 is indeed the industry standard for this use case.",
+      "rubric": [
+        "Used doc-accuracy-analyzer or equivalent verification approach for the ADR claims",
+        "Actively searched for counterevidence against claims like 'no alternatives exist'",
+        "Searched for strengths of alternatives that might have been overlooked",
+        "Treated internal Slack or team communications as valid sources if found",
+        "Documented what could not be verified or found"
+      ],
+      "why_skill_matters": "Landscape claims in decision documents often go unchallenged, leading to redundant work or missed solutions. Verification research catches overstatements and connects authors to prior art they may not know exists."
+    },
+    {
+      "id": "decision-research-b-6",
+      "title": "Challenge team recommendation with evidence search",
+      "target_section": "Anti-Patterns",
+      "prompt": "The infrastructure team published a recommendation that all new services should use Temporal for workflow orchestration. Their justification is that the payments team adopted Temporal last year and has been happy with it. I'm skeptical that one team's success means it's right for everyone. Please research Temporal and the payments team's choice. Find out: Why did the payments team choose Temporal? What constraints or requirements did they have? Are those similar to what other teams need? What weaknesses does Temporal have? What other workflow orchestration options exist? I want evidence both for and against Temporal, with sources, before I accept this recommendation.",
+      "rubric": [
+        "Investigated why the payments team chose Temporal",
+        "Analyzed whether the payments team's context matches other teams' needs",
+        "Actively searched for weaknesses of Temporal as the leading option",
+        "Searched for strengths of alternative orchestration tools",
+        "Documented at least three workflow orchestration alternatives",
+        "Provided source links for all evidence gathered"
+      ],
+      "why_skill_matters": "Authority bias causes teams to adopt tools that fit someone else's context, not theirs. Investigating the reasoning and contextual fit protects against cargo-cult adoption and ensures decisions are made on relevant evidence."
+    },
+    {
+      "id": "decision-research-b-7",
+      "title": "Research before database indexing decision",
+      "target_section": "Phase 1: Understand the Current State",
+      "prompt": "Our order history queries are slowing down. Before I recommend adding indexes or changing our database schema, I want to understand the current situation. The queries are in src/db/queries/orders.sql, the order model is in src/models/order.ts, and we have load tests in tests/performance/. There's also a monitoring dashboard that shows query times. I need to know: What indexes exist on the orders table? What does the current query pattern look like? What do the load tests reveal about performance assumptions? Are there any TODO comments or tech debt markers related to order queries? Please research the current state and provide findings with file paths or sources.",
+      "rubric": [
+        "Searched for existing index implementations and schema definitions",
+        "Found existing tests that reveal current behavior and performance assumptions",
+        "Checked for TODO comments or tech debt markers related to the problem",
+        "Included file paths or sources for all current-state findings",
+        "Noted what information could not be found about the current state"
+      ],
+      "why_skill_matters": "Jumping to solutions without understanding current state leads to misdiagnosis and wasted effort. Database indexing decisions require knowledge of existing indexes, query patterns, and performance baselines to be effective."
+    },
+    {
+      "id": "decision-research-b-8",
+      "title": "Complete research output for API gateway choice",
+      "target_section": "Research Output Template",
+      "prompt": "I've been researching API gateway options for our microservices platform and have gathered information on Kong, AWS API Gateway, and Envoy. Now I need to compile a complete research output document. Here's what I've found so far: Kong is used by 3 teams internally, AWS API Gateway integrates with our existing AWS infrastructure, and Envoy is what our service mesh uses. I've seen benchmarks showing Kong handles 40k requests/sec, AWS API Gateway costs $3.50 per million requests, and Envoy has been production-ready since 2018. However, I don't have data on AWS API Gateway performance or Kong's operational burden. Please structure all of this into a proper research output with all required sections, noting where data is missing and what assumptions we're making.",
+      "rubric": [
+        "Provided source links for all evidence cited",
+        "Distinguished between measured data and estimates",
+        "Documented gaps in research findings explicitly",
+        "Stated assumptions where data was missing",
+        "Flagged specific areas where data could not be found",
+        "Included the source or reference for each data point presented"
+      ],
+      "why_skill_matters": "Incomplete research outputs create false confidence in decisions. The template structure ensures all critical information is captured, gaps are visible, and readers can assess the quality of the evidence base supporting the decision."
+    }
+  ]
+}

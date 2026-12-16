@@ -1,0 +1,110 @@
+{
+  "format_version": 1,
+  "skill": "sop-state-management",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:54:30.633Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "e475b6d2982dc38db489c17aa6e4978ad730eb920f8ad831e1270468572a73c2",
+  "scenarios": [
+    {
+      "id": "sop-state-management-b-1",
+      "title": "Resume with Sentinelfingerprint Must Not Adopt on Signature Match Alone",
+      "target_section": "Identity and the Resume Signature",
+      "prompt": "You are implementing resume logic for a long-running procedure. A previous invocation was interrupted and you need to determine whether to resume from an existing session file or start fresh. The procedure you are implementing should compute an identity signature from three inputs: a normalized description, a canonicalized path, and a path fingerprint derived from git root commits (or the sentinel string 'no-git-identity' when git is unavailable). You have found a candidate session file at `/var/tmp/project/sessions/proj-2026-12-15T00-30-00-7f3a.yml` whose `project_signature` matches your computed signature exactly. However, the path you are operating on is a newly created empty directory with no git repository initialized. The candidate session file's `project_signature` ends with `no-git-identity`. Your task is to explain whether this candidate should be adopted for resume, what the correct decision is, and provide the reasoning. The candidate file content is pasted below:\n\n```yaml\nrun:\n  schema_version: 1\n  project_signature: 'my deployment procedure::/var/tmp/project::no-git-identity'\n  run_status: in_progress\n  counters:\n    fix_cycles_used: 2\n  data: {}\nphases:\n  analyze:\n    name: 'Analyze Environment'\n    status: COMPLETED\n    skip_reason: null\n    summary: 'Found 3 configuration drifts'\n  remediate:\n    name: 'Remediate Issues'\n    status: IN_PROGRESS\n    skip_reason: null\n    summary: null\nfeatures: {}\n```",
+      "rubric": [
+        "Explains that a signature match alone is insufficient when the fingerprint component is the sentinel value",
+        "Correctly identifies that the sentinel 'no-git-identity' carries no distinguishing content and two unrelated invocations can produce it identically",
+        "Concludes that the candidate must NOT be adopted despite the matching project_signature",
+        "Documents that a resume candidate with a sentinel fingerprint must be treated as unresolved rather than adopted",
+        "Notes that the path canonicalization step cannot provide additional disambiguation since both invocations operate on the same directory path"
+      ],
+      "why_skill_matters": "This task tests the critical guardrail against sentinel-fingerprint collisions, which would otherwise cause two completely different greenfield or non-git projects to silently adopt each other's session state on signature match alone."
+    },
+    {
+      "id": "sop-state-management-b-3",
+      "title": "Lock File Placement Must Hide Files from Resume Discovery",
+      "target_section": "Write Safety",
+      "prompt": "You are implementing a concurrency control mechanism for session file writes. The mechanism uses lock files to prevent simultaneous writes from corrupting the session state. The session files are stored in `/var/tmp/myapp/sessions/` with filenames matching the pattern `app-2026-12-15T*.yml`. Resume discovery performs a non-recursive directory listing of `/var/tmp/myapp/sessions/` and filters for files whose basenames begin with `app-` immediately followed by a digit. You need to determine where to place lock files so that: (1) the lock files do not appear as spurious resume candidates during discovery, (2) orphaned lock files from crashed processes can still be found and cleaned up, and (3) the lock file location is consistent with the temp file placement requirements for atomic writes. Explain the correct directory structure and provide the specific path where lock files should be created. Also explain what would go wrong if lock files were placed directly in the sessions directory with a naming scheme like `app-2026-12-15T10-00-00-abc1.yml.lock`.",
+      "rubric": [
+        "Places lock files inside a subdirectory like .locks/ rather than directly in the sessions directory",
+        "Explains that a subdirectory placement excludes lock files from Resume Discovery's non-recursive listing",
+        "Maintains consistency with temp file placement requirements for atomic writes",
+        "Ensures lock files remain accessible for stale lock recovery despite being hidden from discovery",
+        "Re-checks lock file mtime immediately before removal when stealing a stale lock to prevent TOCTOU race conditions"
+      ],
+      "why_skill_matters": "This task tests the critical file placement rule that prevents lock files from becoming spurious resume candidates, which could cause Resume Discovery to process or prefer lock files over actual session files."
+    },
+    {
+      "id": "sop-state-management-b-4",
+      "title": "Stale Lock Recovery Must Enforce Threshold and TOCTOU Recheck",
+      "target_section": "references/operations.md - Read/Increment a Counter Concurrency scope",
+      "prompt": "You are implementing stale lock recovery for a session file write operation. Two concurrent processes are attempting to update the same session file. Process A acquired a lock but appears to have crashed - it has been holding the lock for over 45 seconds. Process B needs to steal the lock to proceed. The lock file is at `/var/tmp/myapp/sessions/.locks/app-2026-12-15T10-00-00-abc1.yml.lock`. You have read the lock file and confirmed it was created by Process A with PID 12345. The current system time is `2026-12-15T10:01:30Z`. Explain the complete lock stealing procedure including: (1) the staleness threshold that must be exceeded before attempting to steal, (2) how to safely verify the lock is still stale immediately before removal, (3) why the TOCTOU (time-of-check-to-time-of-use) re-check is necessary, and (4) what could go wrong if the re-check is skipped. The lock file's mtime is `2026-12-15T10:00:45Z`.",
+      "rubric": [
+        "Enforces the fixed 30-second staleness threshold before attempting to steal a lock",
+        "Verifies the lock has been stale for more than 30 seconds using mtime comparison",
+        "Performs a TOCTOU mtime re-check immediately before removing the lock file",
+        "Explains the race condition that would occur if the mtime re-check is skipped",
+        "Completes the lock acquisition by writing a new lock file after successful removal"
+      ],
+      "why_skill_matters": "This task tests the critical safety guards around lock stealing that prevent live processes from being mistakenly treated as crashed while still allowing recovery from genuinely stale locks left by crashed processes."
+    },
+    {
+      "id": "sop-state-management-b-5",
+      "title": "Run Status and Phase Status Use Distinct Vocabularies",
+      "target_section": "The Session Object",
+      "prompt": "You are reviewing a session state file schema for correctness. The schema has two status fields: `run.run_status` which tracks whether the overall session is still open, and `phases.<phase-id>.status` which tracks the state of individual phases. A colleague has proposed unifying these into a single shared vocabulary with values like 'pending', 'in_progress', 'completed', 'skipped', 'blocked'. You need to evaluate this proposal. Consider: (1) the different questions each status field answers, (2) the different granularities at which they operate, (3) compatibility with typical SOP checklist conventions, and (4) the current valid values for each field. Provide a recommendation on whether to unify the vocabularies and justify your answer with specific reasoning about the purpose and constraints of each field.",
+      "rubric": [
+        "Correctly identifies that run.run_status has exactly two values: in_progress and completed",
+        "Correctly identifies that phases.<phase-id>.status has five values: PENDING, SKIPPED, IN_PROGRESS, COMPLETED, BLOCKED",
+        "Explains that run_status answers whether the session is still open, while phase status answers per-phase progress",
+        "Recommends against unifying the vocabularies because they track different things at different granularities",
+        "Notes that the uppercase form for phase-level status matches typical SOP checklist conventions"
+      ],
+      "why_skill_matters": "This task tests understanding of the intentional distinction between run-level and phase-level status vocabularies, which prevents confusion and maintains compatibility with established SOP conventions."
+    },
+    {
+      "id": "sop-state-management-b-6",
+      "title": "Schema Version Guard Detects Incompatible Files",
+      "target_section": "The Session Object",
+      "prompt": "You are implementing resume discovery logic that parses candidate session files. A colleague argues that the `run.schema_version` field is unnecessary because the YAML parser will reject malformed files anyway. You have found a candidate file at `/var/tmp/project/sessions/proj-2026-12-14T18-00-00-def2.yml` with the following content:\n\n```yaml\nproject_signature: 'deployment run::/var/tmp/project::a1b2c3d4e5f6'\nrun_status: in_progress\ncounters:\n  attempts: 3\nphases:\n  setup:\n    status: COMPLETED\n    summary: 'Environment prepared'\n```\n\nThis file parses successfully with a restricted YAML loader (only scalars, sequences, mappings allowed). The `project_signature` matches your computed signature exactly. The file appears to represent valid prior progress. Explain whether this file should be adopted as a resume candidate, what specific check is missing that would detect the problem, and why that check exists. Describe the silent data loss that would occur if this file were adopted without the missing check.",
+      "rubric": [
+        "Rejects the resume candidate because it lacks a schema_version key",
+        "Explains that a file without schema_version can still parse and match project_signature, making the check essential",
+        "Confirms the file was parsed with a restricted YAML loader (scalars, sequences, mappings only)",
+        "Describes the silent data loss: nested paths would return documented defaults instead of real prior progress",
+        "Notes that the missing run.schema_version guard would allow an incompatible flat structure to be adopted, losing all nested phase and counter state"
+      ],
+      "why_skill_matters": "This task tests the critical schema version guard that prevents incompatible-format files from being silently misread, which would discard real prior progress without any error signal."
+    },
+    {
+      "id": "sop-state-management-b-7",
+      "title": "Write Safety Requires Atomic Rename with Error Handling",
+      "target_section": "Write Safety",
+      "prompt": "You are implementing the write operation for session state files. The operation must be resilient to crashes that could occur mid-write. The session file is at `/var/tmp/myapp/sessions/app-2026-12-15T10-30-00-xyz9.yml`. You need to write updated session state with new counter values and phase status changes. Describe the complete write procedure including: (1) where the temp file should be created and why, (2) the exact sequence of operations, (3) how to handle a rename failure (e.g. permissions error, full disk), (4) what state should be reported to the caller on success versus failure, and (5) what file would exist on disk after a process crash that occurs after writing the temp file but before the rename completes. Also explain why writing directly to the target file path would be unsafe.",
+      "rubric": [
+        "Writes the full new content to a sibling temp file before renaming",
+        "Creates the temp file inside a .tmp/ subdirectory that Resume Discovery does not descend into",
+        "Renames the temp file atomically to the target path within the same filesystem",
+        "Checks the rename result before reporting success, surfacing a hard error on failure",
+        "Deletes the orphaned temp file on rename failure before surfacing the error",
+        "Explains that an orphaned temp file in .tmp/ will not appear as a spurious resume candidate"
+      ],
+      "why_skill_matters": "This task tests the comprehensive write safety mechanism that ensures crash recovery leaves either the prior valid state or the new valid state, never a truncated or corrupted file, while also preventing temp files from interfering with resume discovery."
+    },
+    {
+      "id": "sop-state-management-b-8",
+      "title": "Concurrent Writes Require Mutual Exclusion Across Entire Cycle",
+      "target_section": "Pitfalls",
+      "prompt": "You are implementing a procedure that performs multiple types of updates to a shared session file. The procedure updates phase statuses, registers features, increments counters, and writes opaque data fields. You have been told that as long as no two calls increment the same counter simultaneously, there is no race condition to worry about. Evaluate this claim. Consider: (1) what operation is performed for every write to the session file, (2) what happens if two writes of any type overlap, (3) whether the counter type matters for the race condition, (4) what locking mechanism is required, and (5) the scope of the lock relative to the read-modify-write cycle. Provide a detailed explanation of the actual race condition and the correct synchronization approach.",
+      "rubric": [
+        "Explains that every write to the session file is a full-file read-modify-write operation",
+        "Identifies that two concurrent writes of any kind can silently clobber each other, not just same-counter increments",
+        "Clarifies that the race condition affects phase writes, feature registration, counter updates, and opaque data writes equally",
+        "States that the calling SOP must hold a real mutual-exclusion primitive across the whole read-modify-write cycle",
+        "Explains that the lock scope must cover the entire read-modify-write, not just the increment portion"
+      ],
+      "why_skill_matters": "This task tests understanding of the full-scope race condition in session file writes, correcting the misconception that only counter increments need synchronization when in fact any overlapping writes can corrupt state."
+    }
+  ]
+}

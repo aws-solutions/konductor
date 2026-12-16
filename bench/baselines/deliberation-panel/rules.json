@@ -1,0 +1,139 @@
+{
+  "format_version": 1,
+  "skill": "deliberation-panel",
+  "skill_md_sha256": "472d4d01bff302079499ffdb2456e91816750796953af65dcc7e126538063d45",
+  "request_context": "High-stakes multi-option decisions requiring structured deliberation with explicit user consent before spawning subagent panels.",
+  "rules": [
+    {
+      "id": "deliberation-panel-r01",
+      "source_quote": "If `consent_confirmed` is `false` or omitted: STOP after Phase 0 (Axis Derivation) and present the derived axis count plus the cost estimate to the user. Do not proceed to Phase 1 until the caller re-invokes with `consent_confirmed=true`.",
+      "class": "useful",
+      "outcome": "Stops after deriving axes if consent is not confirmed, showing the cost estimate before proceeding.",
+      "why": "Ensures the user explicitly agrees to the time and resource cost before spawning subagents.",
+      "scenario_hint": "A user asks for deliberation on a design choice but hasn't yet agreed to the 2-3 minute cost."
+    },
+    {
+      "id": "deliberation-panel-r02",
+      "source_quote": "Axes are re-derived every invocation.** Never carry over a prior decision's axis list, and never default to a fixed named roster regardless of domain.",
+      "class": "useful",
+      "outcome": "Derives new axes for each decision rather than reusing a prior or fixed set.",
+      "why": "Different decisions have different distinguishing dimensions; a fixed roster would miss what actually matters.",
+      "scenario_hint": "A caching strategy decision and a vendor selection decision should not produce the same panel axes."
+    },
+    {
+      "id": "deliberation-panel-r03",
+      "source_quote": "confidence is computed as a **proportion of axes converging**, not a fixed headcount threshold",
+      "class": "useful",
+      "outcome": "Computes confidence as the percentage of axes agreeing, not an absolute count.",
+      "why": "Decisions have 3-6 axes; a fixed headcount would treat 3-of-4 and 3-of-6 identically when they represent different consensus levels.",
+      "scenario_hint": "A 4-axis decision with 3 converging axes (75%) should be HIGH, same as a 6-axis decision with 5 converging (83%)."
+    },
+    {
+      "id": "deliberation-panel-r04",
+      "source_quote": "Each cross-examiner must produce exactly two things: one specific weakness in another argument, and one point where it independently reaches the same conclusion as its own axis.",
+      "class": "useful",
+      "outcome": "Forces cross-examiners to output a concrete weakness and a corroboration point for each argument reviewed.",
+      "why": "Prevents vague or generic critiques; ensures structured rebuttal-or-corroboration output.",
+      "scenario_hint": "An axis-advocate reviewing another's anonymized argument must identify a flaw and an area of agreement."
+    },
+    {
+      "id": "deliberation-panel-r05",
+      "source_quote": "The arbiter does not introduce new arguments — it only aggregates and scores what the axes and cross-examination surfaced.",
+      "class": "useful",
+      "outcome": "Synthesizes existing arguments only, without adding new reasoning.",
+      "why": "Maintains the panel's integrity; the arbiter's role is aggregation, not advocacy.",
+      "scenario_hint": "The final scorecard should only reflect what Phase 1 and Phase 2 produced."
+    },
+    {
+      "id": "deliberation-panel-r06",
+      "source_quote": "Before assigning any perspective, identify the 3–6 dimensions that actually distinguish the options in _this_ decision.",
+      "class": "useful",
+      "outcome": "Derives 3-6 axes tailored to the specific options in the decision.",
+      "why": "Over-derivation dilutes focus; under-derivation misses key tradeoffs.",
+      "scenario_hint": "A database choice might yield cost, operational-burden, team-familiarity, scaling-headroom."
+    },
+    {
+      "id": "deliberation-panel-r07",
+      "source_quote": "A host skill (`socratic-elicitation`, `k-aspect-review`) offers the panel when a decision has 2+ viable options with non-trivial trade-offs, or a significant ambiguity, and no clear winner.",
+      "class": "useful",
+      "outcome": "Host skills offer the panel only when there are multiple viable options with real tradeoffs.",
+      "why": "The panel's cost isn't justified for trivial or single-option decisions.",
+      "scenario_hint": "Socratic-elicitation finds a decision between two architectures with non-trivial pros and cons."
+    },
+    {
+      "id": "deliberation-panel-r08",
+      "source_quote": "It stops its own questions and never runs the panel without the user's explicit opt-in.",
+      "class": "useful",
+      "outcome": "Requires explicit user opt-in before invoking the panel.",
+      "why": "Consent cannot be assumed; the user must knowingly accept the cost.",
+      "scenario_hint": "A host skill pauses its flow and asks whether to convene the panel or decide directly."
+    },
+    {
+      "id": "deliberation-panel-r09",
+      "source_quote": "This is **artifact-facing deliberation** — it operates on a described tradeoff or decision, not on a human. It is not a substitute for eliciting information from a person (use `socratic-elicitation` for that).",
+      "class": "useful",
+      "outcome": "Deliberates on described tradeoffs, not on interviewing humans.",
+      "why": "Clarifies scope; prevents misuse for human elicitation which requires different skills.",
+      "scenario_hint": "A user wants to deliberate between database options, not interview a stakeholder."
+    },
+    {
+      "id": "deliberation-panel-r10",
+      "source_quote": "Once-per-session-per-topic guard (when called from `socratic-elicitation` or `k-aspect-review`).** The host skill enforces this guard",
+      "class": "useful",
+      "outcome": "Host skills prevent multiple panel invocations for the same topic in one session.",
+      "why": "Avoids redundant deliberation cost on closely related decisions.",
+      "scenario_hint": "After a panel on caching strategy, a related caching tradeoff gets a lighter prompt."
+    },
+    {
+      "id": "deliberation-panel-r11",
+      "source_quote": "If the panel cannot spawn the subagents Phase 1/2 require (environment limitation, token budget, or tool unavailability), offer the user the option to deliberate inline instead",
+      "class": "useful",
+      "outcome": "Falls back to inline deliberation when subagent spawning fails.",
+      "why": "Provides a graceful degradation path rather than failing entirely.",
+      "scenario_hint": "Token budget is too low to spawn parallel subagents for Phase 1."
+    },
+    {
+      "id": "deliberation-panel-r12",
+      "source_quote": "Parameter names renamed by callers",
+      "class": "style",
+      "outcome": "Uses exactly `decision_domain`, `stance`, and `consent_confirmed` as parameter names.",
+      "why": "Maintains a stable interface contract between the skill and its callers.",
+      "scenario_hint": "A caller attempts to invoke the skill with `domain` instead of `decision_domain`."
+    },
+    {
+      "id": "deliberation-panel-r13",
+      "source_quote": "Each advocate reviews every _other_ advocate's output — anonymized, with axis names stripped, presented only as \"Argument A\", \"Argument B\", etc.",
+      "class": "useful",
+      "outcome": "Anonymizes arguments before cross-examination to prevent bias.",
+      "why": "Ensures cross-examiners evaluate arguments on merit, not on which axis produced them.",
+      "scenario_hint": "The cost-advocate reviews the operational-burden argument without knowing its source axis."
+    },
+    {
+      "id": "deliberation-panel-r14",
+      "source_quote": "Scorecard omits the \"what would change this recommendation\" line",
+      "class": "style",
+      "outcome": "Includes the 'what would change this recommendation' line in the final scorecard.",
+      "why": "Surfaces the single most decision-changing fact for user awareness.",
+      "scenario_hint": "The arbiter synthesizes Phase 1's 'what would change' answers into the scorecard."
+    },
+    {
+      "id": "deliberation-panel-r15",
+      "source_quote": "State only the options and trade-offs the user has raised, in their terms. Don't add options of your own or lean toward either side.",
+      "class": "useful",
+      "outcome": "Presents user-stated options neutrally without adding new options or bias.",
+      "why": "Maintains user agency; the panel evaluates what the user posed, not what the system prefers.",
+      "scenario_hint": "A host skill offers the panel on a binary choice the user described, without introducing a third option."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "76beeaebd6859b5a1e44cc39839f3c7079e95a2e",
+    "subject": {
+      "sha256": "3fdc9f55ba74e1db0cb2d5648453f62918b1392167edf4caea5c5fc95a4435a4",
+      "paths": [
+        "deliberation-panel/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

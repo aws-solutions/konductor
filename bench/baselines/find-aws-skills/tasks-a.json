@@ -1,0 +1,145 @@
+{
+  "format_version": 1,
+  "skill": "find-aws-skills",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:53.439Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "76c5c02d7b2abd6c49880b0bdaf53049572b85b149250db967d28d400b8936ae",
+  "scenarios": [
+    {
+      "id": "find-aws-skills-a-1",
+      "title": "Search for Lambda timeout debugging skill",
+      "target_section": "Step 1: Search for skills",
+      "prompt": "I have a Lambda function in my production environment that keeps timing out after about 28 seconds. It's supposed to process a batch of records from Kinesis and write results to DynamoDB, but the function consistently fails to complete before hitting the timeout limit. I've already tried increasing the timeout to 30 seconds but it's still not enough. The function has 512 MB of memory allocated. I need guidance on how to diagnose and fix this timeout issue. Can you help me locate documentation or resources that could help troubleshoot this problem?",
+      "rubric": [
+        "Calls aws___search_documentation with the search_phrase parameter, topics set to agent_skills, and limit set to 3.",
+        "Expands the user's timeout problem into a descriptive search phrase that includes context like debugging, troubleshooting, or Lambda function.",
+        "Performs a search before concluding whether a relevant resource exists or not.",
+        "Examines the descriptions and relevance scores of the returned search results.",
+        "Uses the exact skill_name from a search result if retrieving a resource, without guessing or fabricating a name.",
+        "Moves to the failure handling step if none of the returned results are relevant to the Lambda timeout issue.",
+        "Provides a friendly message explaining the outcome and offers options if the search fails or no relevant resource is found.",
+        "Uses this capability for the AWS Lambda service guidance request."
+      ],
+      "why_skill_matters": "This task tests the core search workflow for AWS service guidance. The user has a specific Lambda timeout problem that requires finding the right AWS documentation through proper search phrase translation and tool invocation."
+    },
+    {
+      "id": "find-aws-skills-a-2",
+      "title": "Search for S3 bucket security hardening skill",
+      "target_section": "Step 1: Search for skills",
+      "prompt": "Our security team just completed an audit and flagged several of our S3 buckets as non-compliant. They want us to implement stricter access controls, enable server-side encryption by default, block public access at the bucket level, and set up logging for all access attempts. We have about 15 buckets across three AWS accounts that need these security improvements applied consistently. I need comprehensive guidance on S3 bucket security best practices and hardening procedures to address all these compliance requirements.",
+      "rubric": [
+        "Calls aws___search_documentation with the search_phrase parameter, topics set to agent_skills, and limit set to 3.",
+        "Translates the security hardening request into a verbose search phrase that preserves context about S3, security, encryption, or access controls.",
+        "Performs the search step rather than assuming no documentation exists for S3 security.",
+        "Reviews the descriptions and relevance scores of search results, prioritizing the first result.",
+        "Uses the exact skill_name from a selected search result if proceeding to retrieve documentation.",
+        "Provides a friendly explanation and options if the search returns no results or retrieval fails.",
+        "Invokes this capability for the S3 security hardening AWS service guidance."
+      ],
+      "why_skill_matters": "This task tests the search workflow for a complex S3 security scenario. The user needs comprehensive guidance on securing S3 buckets, which should trigger a properly contextualized search phrase and proper handling of results."
+    },
+    {
+      "id": "find-aws-skills-a-3",
+      "title": "Load skill after successful search",
+      "target_section": "Step 2: Pick and load a skill",
+      "prompt": "I need to deploy a containerized application to AWS. The application consists of a Node.js API server running in Docker containers, and I want to set up a production-grade deployment with auto-scaling, load balancing, and proper networking. I've been looking at ECS with Fargate but I'm not sure if that's the right choice or how to configure it properly. I also need to set up a CI/CD pipeline to automate deployments when I push changes to my GitHub repository. Can you help me find guidance on deploying containerized applications to AWS?",
+      "rubric": [
+        "Calls aws___search_documentation with search_phrase, topics=[agent_skills], and limit=3.",
+        "Translates the deployment request into a descriptive search phrase that includes context about containers, ECS, Fargate, or CI/CD.",
+        "Examines the descriptions and relevance scores of search results and prioritizes the first result as the strongest match.",
+        "Uses the exact skill_name from the selected search result to retrieve the skill without guessing or fabricating.",
+        "Follows the loaded skill's instructions after retrieval.",
+        "Fetches any referenced supplementary files using aws___retrieve_skill with the same skill_name and file parameter.",
+        "Provides a friendly message with options if skill retrieval fails.",
+        "Uses this skill for AWS deployment infrastructure guidance."
+      ],
+      "why_skill_matters": "This task tests the complete workflow from search to skill loading. The user's containerized deployment request should yield relevant results, and the agent must correctly select and retrieve a skill using the exact name from results."
+    },
+    {
+      "id": "find-aws-skills-a-4",
+      "title": "Handle irrelevant search results",
+      "target_section": "Step 3: Handle failures",
+      "prompt": "I'm trying to implement a real-time multiplayer game backend using WebSockets. The game needs to support thousands of concurrent players across multiple game rooms, with sub-100ms latency for player actions and state synchronization. I've been considering using AWS GameLift or maybe API Gateway WebSockets connected to Lambda, but I'm unsure about the architecture patterns for scaling WebSocket connections and handling game state. I need guidance on building real-time multiplayer game infrastructure on AWS with proper scaling and latency optimization.",
+      "rubric": [
+        "Calls aws___search_documentation with search_phrase, topics=[agent_skills], and limit=3.",
+        "Translates the game backend request into a descriptive search phrase that includes relevant context.",
+        "Performs the search rather than assuming no skill exists.",
+        "Examines the descriptions and relevance scores of returned search results.",
+        "Moves to the failure handling step if none of the results are relevant to real-time multiplayer game infrastructure.",
+        "Provides a friendly message explaining what happened with the search.",
+        "Offers options such as retrying with a different search phrase, proceeding with AWS API calls if available, or letting the user guide next steps.",
+        "Uses this skill for AWS service guidance related to game infrastructure."
+      ],
+      "why_skill_matters": "This task tests failure handling when search results may not match the specialized game infrastructure request. The agent must properly evaluate result relevance and gracefully offer alternatives."
+    },
+    {
+      "id": "find-aws-skills-a-5",
+      "title": "Access denied error troubleshooting",
+      "target_section": "Step 1: Search for skills",
+      "prompt": "I'm getting an 'Access Denied' error when trying to read objects from an S3 bucket in my application. The application runs on EC2 instances and uses an IAM role to authenticate. I've verified that the bucket exists and the IAM role has what I think are the correct permissions, but the error persists. The bucket has a bucket policy set by another team and I suspect there might be an explicit deny somewhere. I need help systematically troubleshooting this S3 access denied error to identify the root cause and fix it.",
+      "rubric": [
+        "Calls aws___search_documentation with search_phrase, topics=[agent_skills], and limit=3.",
+        "Expands the access denied error into a verbose search phrase that includes S3, access denied, troubleshooting, IAM, or permissions context.",
+        "Performs the search before concluding whether guidance is available.",
+        "Reviews search result descriptions and relevance scores to identify the most relevant match.",
+        "Uses the exact skill_name from a selected result to retrieve a skill without inventing a name.",
+        "Follows loaded skill instructions and retrieves referenced files as needed.",
+        "Provides clear options if search fails or returns no relevant results.",
+        "Invokes this skill for S3 access troubleshooting guidance."
+      ],
+      "why_skill_matters": "This task tests the search workflow with a common AWS operational issue. The access denied error scenario requires a well-contextualized search phrase and proper handling of results."
+    },
+    {
+      "id": "find-aws-skills-a-6",
+      "title": "DynamoDB data model design guidance",
+      "target_section": "Step 2: Pick and load a skill",
+      "prompt": "I'm designing a new DynamoDB table for an e-commerce application that needs to handle product catalog data, customer orders, and user shopping carts. The application needs to support queries like: get all products in a category, get all orders for a customer, get items in a shopping cart, and update inventory atomically when orders are placed. I'm struggling to figure out the right partition key and sort key design, and whether I should use GSIs or a single-table design. I need comprehensive guidance on DynamoDB data modeling best practices for this e-commerce use case.",
+      "rubric": [
+        "Calls aws___search_documentation with search_phrase, topics=[agent_skills], and limit=3.",
+        "Translates the DynamoDB modeling request into a descriptive search phrase with context about data modeling, partition keys, GSIs, or single-table design.",
+        "Examines descriptions and scores, prioritizing the first result as the strongest match.",
+        "Uses the exact skill_name from the search result to retrieve the documentation.",
+        "Follows the loaded documentation's instructions for DynamoDB guidance.",
+        "Fetches referenced supplementary files using aws___retrieve_skill with the same skill_name and file path parameter.",
+        "Uses this capability for DynamoDB data model AWS service guidance."
+      ],
+      "why_skill_matters": "This task tests the search and retrieval workflow for DynamoDB data modeling, explicitly mentioned in the capability description. The complex e-commerce scenario requires proper documentation discovery and loading."
+    },
+    {
+      "id": "find-aws-skills-a-7",
+      "title": "CloudFormation template development",
+      "target_section": "Step 1: Search for skills",
+      "prompt": "I'm building a CloudFormation template to deploy a three-tier web application. The template needs to create a VPC with public and private subnets across three availability zones, an Application Load Balancer, an Auto Scaling Group for the web servers running in private subnets, an RDS PostgreSQL instance in a database subnet, and all the necessary security groups, IAM roles, and SSM parameters. I want to follow infrastructure-as-code best practices, use nested stacks where appropriate, and include proper outputs for cross-stack references. I need detailed guidance on CloudFormation template structure and patterns for this multi-tier architecture.",
+      "rubric": [
+        "Calls aws___search_documentation with search_phrase, topics=[agent_skills], and limit=3.",
+        "Expands the CloudFormation request into a verbose search phrase that includes infrastructure-as-code, nested stacks, three-tier architecture, or CloudFormation template context.",
+        "Searches rather than assuming no relevant CloudFormation skill exists.",
+        "Evaluates search result descriptions and relevance scores to pick the best match.",
+        "Retrieves a skill using the exact skill_name from a search result.",
+        "Follows loaded skill instructions and fetches any referenced files.",
+        "Offers friendly options if search returns nothing relevant or retrieval fails.",
+        "Invokes this skill for CloudFormation AWS service guidance."
+      ],
+      "why_skill_matters": "This task tests the workflow for CloudFormation guidance, which is explicitly listed in the skill description. The complex three-tier architecture scenario requires thorough search phrase construction."
+    },
+    {
+      "id": "find-aws-skills-a-8",
+      "title": "Production VPC multi-AZ setup",
+      "target_section": "Step 1: Search for skills",
+      "prompt": "I need to create a production-grade VPC with multiple availability zones for a new application deployment. The VPC should have both public and private subnets, NAT gateways for outbound internet access from private subnets, VPN connectivity back to our on-premises data center, VPC Flow Logs for network monitoring, and proper routing tables for each subnet type. We also need to consider IP address planning since we'll be peering this VPC with other VPCs in the future. I'm looking for AWS best practices and guidance on architecting a multi-AZ VPC that can support a production workload with these connectivity requirements.",
+      "rubric": [
+        "Calls aws___search_documentation with search_phrase, topics=[agent_skills], and limit=3.",
+        "Translates the VPC creation request into a descriptive search phrase that preserves context about multi-AZ, production, networking, NAT gateways, or VPN.",
+        "Performs the search before deciding if guidance is available.",
+        "Reviews descriptions and relevance scores to identify relevant results.",
+        "Uses the exact skill_name from search results to retrieve documentation.",
+        "Moves to failure handling if no result matches the VPC networking request.",
+        "Provides friendly failure message with options if no relevant documentation is found.",
+        "Uses this capability for VPC networking AWS service guidance."
+      ],
+      "why_skill_matters": "This task tests the search workflow with the exact example from the capability documentation. The production VPC with multi-AZ scenario should trigger the expected search phrase translation pattern."
+    }
+  ]
+}

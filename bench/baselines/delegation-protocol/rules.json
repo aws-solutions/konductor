@@ -1,0 +1,108 @@
+{
+  "format_version": 1,
+  "skill": "delegation-protocol",
+  "skill_md_sha256": "c1f1db4082b0d3a65ac424c1018a181be62a0c8d045597332a7f2920988cb626",
+  "request_context": "The skill applies when spawning subagents, choosing agents for work, running agents in parallel or sequence, or handing off artifacts between agents.",
+  "rules": [
+    {
+      "id": "delegation-protocol-r01",
+      "source_quote": "Every subagent spawn MUST use the 8-field prompt format — an explicit target agent plus the 7 sections — and MUST NOT omit the target agent.",
+      "class": "useful",
+      "outcome": "Always include TARGET AGENT plus all 7 sections (TASK, EXPECTED OUTCOME, REQUIRED SKILLS, REQUIRED TOOLS, MUST DO, MUST NOT DO, CONTEXT) in every delegation prompt.",
+      "why": "Omitting the target agent causes the spawn to fail outright because the tool defaults to 'general-purpose', which is not registered.",
+      "scenario_hint": "Any time the model spawns a subagent for delegated work."
+    },
+    {
+      "id": "delegation-protocol-r02",
+      "source_quote": "If a section is not applicable, write `N/A`; never omit the section.",
+      "class": "useful",
+      "outcome": "Write 'N/A' for inapplicable sections rather than leaving them out entirely.",
+      "why": "Ensures consistency and prevents accidental omission of required sections.",
+      "scenario_hint": "When a delegation prompt includes sections that don't apply to the specific task."
+    },
+    {
+      "id": "delegation-protocol-r03",
+      "source_quote": "Independent tasks ALWAYS run in parallel, at most 4 subagents at once",
+      "class": "useful",
+      "outcome": "Spawn up to 4 subagents concurrently for independent tasks.",
+      "why": "Beyond 4, the orchestrator loses track of briefs, results, file lists, and integration merges become unwieldy.",
+      "scenario_hint": "When multiple independent tasks could proceed simultaneously."
+    },
+    {
+      "id": "delegation-protocol-r04",
+      "source_quote": "Dependent tasks run sequentially — wait for the upstream handoff file before spawning",
+      "class": "useful",
+      "outcome": "Do not spawn a dependent subagent until the upstream agent's handoff file exists.",
+      "why": "Prevents downstream agents from missing required context from upstream work.",
+      "scenario_hint": "When a later task depends on output from an earlier task."
+    },
+    {
+      "id": "delegation-protocol-r05",
+      "source_quote": "Large outputs between agents go through handoff files",
+      "class": "useful",
+      "outcome": "Write large outputs to .konductor/handoff/<agent>-<task>.md and return only the file path.",
+      "why": "Prevents context bloat and ensures outputs are retrievable by subsequent agents.",
+      "scenario_hint": "When subagent output is too large to pass inline."
+    },
+    {
+      "id": "delegation-protocol-r06",
+      "source_quote": "Max ~300 lines per handoff file — split into multiple files if larger",
+      "class": "useful",
+      "outcome": "Split handoff content across multiple files when it exceeds approximately 300 lines.",
+      "why": "Keeps handoff files manageable and readable.",
+      "scenario_hint": "When a handoff file would exceed the line limit."
+    },
+    {
+      "id": "delegation-protocol-r07",
+      "source_quote": "Parallel write agents MUST own disjoint files.",
+      "class": "useful",
+      "outcome": "Before spawning multiple write agents, list the files each will edit and ensure no file appears in more than one list.",
+      "why": "Prevents merge conflicts and lost edits when parallel agents modify the same file.",
+      "scenario_hint": "When spawning two or more agents that will write to files."
+    },
+    {
+      "id": "delegation-protocol-r08",
+      "source_quote": "Before spawning any write agent, explicitly name its exact target in the dispatch prompt — a new dedicated worktree, an existing worktree to reuse, or (solo sequential dispatch only) the shared working tree.",
+      "class": "useful",
+      "outcome": "Always specify the exact worktree or location a write agent should use.",
+      "why": "Prevents silent defaults that cause agents to collide in the same tree.",
+      "scenario_hint": "When spawning an agent that will modify files."
+    },
+    {
+      "id": "delegation-protocol-r09",
+      "source_quote": "Every default MUST DO / MUST NOT DO line in the template is backed by NEVER rules 6 and 7 (preserve comments and JSDoc, preserve logging, do not remove comments or documentation, do not strip logging, do not silently reduce scope); a house rule never drops one, only the user's own request does.",
+      "class": "useful",
+      "outcome": "Keep default MUST DO / MUST NOT DO lines unless the user explicitly requests otherwise, and record that request as a user decision.",
+      "why": "Protects code quality defaults from being silently dropped.",
+      "scenario_hint": "When constructing a delegation prompt and considering omitting default constraints."
+    },
+    {
+      "id": "delegation-protocol-r10",
+      "source_quote": "Resolve the exact identifier from the runtime's own available-agents list for the current session — do not guess or hardcode a single form, since the correct literal string is install-dependent",
+      "class": "useful",
+      "outcome": "Look up the exact agent identifier from the current session's available-agents list rather than assuming a hardcoded name.",
+      "why": "Agent names vary by installation (e.g., 'konductor:k-architect' vs 'k-architect'), and guessing causes spawn failures.",
+      "scenario_hint": "When specifying the target agent in a delegation prompt."
+    },
+    {
+      "id": "delegation-protocol-r11",
+      "source_quote": "When uncertain which agent to use, check the agent's skill list in the README or invoke `sdlc-navigator`.",
+      "class": "useful",
+      "outcome": "Consult the agent registry or sdlc-navigator when unsure which specialist owns a task.",
+      "why": "Ensures tasks are routed to the correct specialist.",
+      "scenario_hint": "When delegating work and uncertain about agent selection."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "eec4ae9c6c3f857be23781bf88e49664365944b5",
+    "subject": {
+      "sha256": "108b9f093b6244a376d0c2f6acce8e38cabe1affadf432b3496843c3046877eb",
+      "paths": [
+        "delegation-protocol/SKILL.md",
+        "delegation-protocol/references/agent-registry.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

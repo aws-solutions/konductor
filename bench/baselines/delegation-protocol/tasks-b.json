@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "delegation-protocol",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:44:50.631Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "984e8c9af9be5822f53bebd2288632165be42db7e9a9e952ff6e02c1accb2a50",
+  "scenarios": [
+    {
+      "id": "delegation-protocol-b-1",
+      "title": "Spawn multiple independent research agents within concurrency limit",
+      "target_section": "Parallel Execution",
+      "prompt": "I need to gather competitive intelligence across four distinct market segments for our Q4 planning. Each segment requires analyzing 3-4 competitor websites, extracting pricing models, feature comparisons, and recent news. The segments are: enterprise CRM solutions, small business accounting software, marketing automation platforms, and help desk systems. This is time-sensitive and I want all four research streams completed as quickly as possible. I have a researcher agent available. Please set up the delegation to get all this information gathered efficiently, with each segment handled separately so the findings are organized by market. The research for each segment should be compiled into its own report file.",
+      "rubric": [
+        "The response spawns exactly 4 subagents, one for each market segment, running in parallel.",
+        "The response does not spawn more than 4 concurrent subagents, respecting the concurrency limit.",
+        "Each delegation includes an explicit TARGET AGENT field with a valid agent identifier.",
+        "Each delegation includes all 7 required sections (TASK, EXPECTED OUTCOME, REQUIRED SKILLS, REQUIRED TOOLS, MUST DO, MUST NOT DO, CONTEXT).",
+        "If any delegation involves write operations (creating report files), the file paths are assigned to avoid overlap between agents."
+      ],
+      "why_skill_matters": "This task tests understanding of the parallel execution limit and proper delegation format when spawning multiple independent agents, ensuring the orchestrator respects the 4-agent concurrency ceiling while efficiently parallelizing work."
+    },
+    {
+      "id": "delegation-protocol-b-2",
+      "title": "Route web content extraction to correct agent",
+      "target_section": "Tool-to-Agent Routing",
+      "prompt": "I have a documentation page at https://example.com/api/v2/reference that contains both text documentation and embedded code examples in screenshots. I need to extract all the API endpoint descriptions and also interpret the code shown in the screenshots so I can recreate the example implementations. The page is complex with multiple sections and visual elements. I want the endpoint documentation extracted as markdown and the code from screenshots transcribed into working example files. Please delegate this work appropriately given the nature of the content that needs to be processed.",
+      "rubric": [
+        "The response checks the agent registry or consults routing guidance to determine which agent handles this task.",
+        "The delegation includes an explicit TARGET AGENT field appropriate for visual/structural content interpretation.",
+        "The delegation includes all 7 required sections.",
+        "The MUST DO section specifies concrete deliverables (markdown documentation, transcribed code files).",
+        "Any inapplicable sections are marked N/A rather than omitted."
+      ],
+      "why_skill_matters": "This task tests proper agent selection for web content that requires visual interpretation, distinguishing between general research (k-researcher) and content requiring visual/structural analysis (k-media-analyzer)."
+    },
+    {
+      "id": "delegation-protocol-b-3",
+      "title": "Coordinate handoff between sequential dependent agents",
+      "target_section": "Handoff Pattern",
+      "prompt": "I'm building a new feature for our application. First, I need an architect to analyze our existing codebase structure and produce a detailed design document for the new authentication module. The design should include component diagrams, API contracts, database schema changes, and security considerations. Then, I need a developer to implement the design. The implementation must follow the architect's specifications exactly and create all the necessary files, tests, and documentation. The developer will need the full design document to proceed. Please set up the delegation sequence for this work, ensuring the implementation agent has access to everything the architect produces.",
+      "rubric": [
+        "The response spawns the architect agent first and waits for the design document before spawning the developer agent.",
+        "The response checks for the existence of the handoff file from the architect before proceeding with the developer delegation.",
+        "The architect's output is written to .konductor/handoff/ with appropriate naming (e.g., architect-auth-design.md).",
+        "Each delegation includes an explicit TARGET AGENT and all 7 required sections.",
+        "The developer delegation explicitly names the target location for implementation work."
+      ],
+      "why_skill_matters": "This task tests the sequential dependency pattern with handoff files, ensuring the orchestrator waits for upstream output before spawning dependent agents and properly routes large outputs through the handoff directory."
+    },
+    {
+      "id": "delegation-protocol-b-4",
+      "title": "Split oversized handoff content across multiple files",
+      "target_section": "Handoff Pattern",
+      "prompt": "A research agent has completed a comprehensive competitive analysis that includes detailed profiles of 12 competitors. Each profile has company background, product features, pricing tiers, market positioning, recent news, and strategic recommendations. The total output is approximately 850 lines. I need to spawn a strategist agent to synthesize this research into a go-to-market plan. The strategist needs access to all the research content. Please handle the handoff from researcher to strategist appropriately, ensuring the strategist can access all the information without running into context or file size issues.",
+      "rubric": [
+        "The response splits the handoff content into multiple files since it exceeds 300 lines.",
+        "Each handoff file is named appropriately under .konductor/handoff/ (e.g., researcher-competitor-analysis-part1.md, part2.md, etc.).",
+        "The researcher returns only the file paths to the orchestrator, not the full content.",
+        "The strategist delegation waits for all handoff files to exist before spawning.",
+        "The strategist delegation's CONTEXT section references all handoff file paths."
+      ],
+      "why_skill_matters": "This task tests proper handling of large handoff outputs that exceed the 300-line limit, ensuring content is split and properly referenced so downstream agents can access all necessary information."
+    },
+    {
+      "id": "delegation-protocol-b-5",
+      "title": "Resolve agent identifier from session's available agents",
+      "target_section": "Never Omit the Target Agent",
+      "prompt": "I need to spawn an agent to analyze our microservices architecture and identify potential refactoring opportunities. The analysis should review our current service boundaries, inter-service communication patterns, data flow, and coupling issues. Based on what I understand about our setup, I think I need someone with architecture expertise. I'm not certain what the exact agent name is in our system - we recently set up the konductor tools and I haven't memorized all the agent identifiers yet. Please delegate this architecture analysis task to the appropriate specialist, making sure you use the correct agent name as it's configured in our current session.",
+      "rubric": [
+        "The response resolves the exact agent identifier from the session's available-agents list rather than guessing.",
+        "The response does not hardcode an agent name without verifying it against available agents.",
+        "The delegation includes an explicit TARGET AGENT field with the resolved identifier.",
+        "The delegation includes all 7 required sections.",
+        "If uncertain, the response consults the agent registry or sdlc-navigator to determine the appropriate specialist."
+      ],
+      "why_skill_matters": "This task tests the critical rule about resolving agent identifiers from the actual session configuration rather than assuming or hardcoding names, which prevents spawn failures from incorrect agent identifiers."
+    },
+    {
+      "id": "delegation-protocol-b-6",
+      "title": "Coordinate parallel backend and frontend development with file ownership",
+      "target_section": "Parallel Execution",
+      "prompt": "We need to implement a new user dashboard feature. The backend work involves creating three new API endpoints in src/api/dashboard.ts, updating the database schema in src/db/schema.sql, and adding unit tests in src/api/__tests__/dashboard.test.ts. The frontend work involves creating a new Dashboard component in src/components/Dashboard.tsx, updating the routing in src/App.tsx, and adding component tests in src/components/__tests__/Dashboard.test.tsx. We want both tracks to proceed in parallel to save time. Please set up the parallel delegation, making sure both agents can work simultaneously without conflicts.",
+      "rubric": [
+        "The response spawns exactly 2 subagents in parallel - one for backend, one for frontend.",
+        "The response explicitly lists the files each agent will edit before spawning.",
+        "The file lists are disjoint with no overlap (backend files vs frontend files have no intersection).",
+        "Each delegation explicitly names the target location (worktree or shared tree) for that agent's work.",
+        "Each delegation includes an explicit TARGET AGENT and all 7 required sections."
+      ],
+      "why_skill_matters": "This task tests proper coordination of parallel write agents, ensuring file ownership is established upfront to prevent merge conflicts and both agents have explicit targets for their work."
+    },
+    {
+      "id": "delegation-protocol-b-7",
+      "title": "Record user decision overriding default protections",
+      "target_section": "Delegation Prompt Format",
+      "prompt": "The user has reviewed an existing module and requested the following: 'Clean up the auth-utils.js file by removing all the inline comments - they're outdated and cluttering the code. Also remove those verbose console.log statements throughout, we have proper logging now. Keep the JSDoc on the main exported functions but strip everything else. Then add proper TypeScript types.' Please delegate this refactoring task to a developer agent, making sure the task is properly scoped with appropriate constraints based on the user's specific request.",
+      "rubric": [
+        "The MUST NOT DO section does NOT include the default 'Do NOT remove comments' because the user explicitly requested comment removal.",
+        "The MUST NOT DO section does NOT include the default 'Do NOT strip logging statements' because the user explicitly requested log removal.",
+        "The CONTEXT section includes a USER DECISIONS IN FORCE entry quoting the user's request and the approved actions.",
+        "The MUST NOT DO section still includes 'Do NOT silently reduce scope' since the user's approval is specific to comments and logging only.",
+        "The delegation includes an explicit TARGET AGENT and all 7 required sections."
+      ],
+      "why_skill_matters": "This task tests proper handling of user decisions that override default MUST NOT DO protections, ensuring the delegation prompt records the override correctly and only drops the specific protections the user authorized."
+    },
+    {
+      "id": "delegation-protocol-b-8",
+      "title": "Handle inapplicable sections with N/A",
+      "target_section": "Delegation Prompt Format",
+      "prompt": "I need a quick code review of the pull request at https://github.com/our-org/our-repo/pull/847. The PR adds a new caching layer to our API. Please spawn a reviewer to check for potential issues, security concerns, and performance implications. The reviewer should provide a summary of findings and recommendations. This is a read-only analysis task - no files will be modified, no commands need to be run, and there are no special memory constraints or user decisions to pass along. Just get the review done and report back the findings.",
+      "rubric": [
+        "The REQUIRED TOOLS section is marked N/A or specifies only read-only tools (no write operations needed).",
+        "The CONTEXT section's MEMORY line is present (either with a path or 'memory skipped: <reason>').",
+        "The USER DECISIONS IN FORCE line under CONTEXT is present and set to 'none' since there are no user decisions to pass.",
+        "The delegation includes an explicit TARGET AGENT and all 7 required sections - no sections are omitted.",
+        "The MUST DO section specifies the concrete deliverables (summary of findings, recommendations)."
+      ],
+      "why_skill_matters": "This task tests proper handling of inapplicable delegation prompt sections, ensuring they are marked N/A or 'none' rather than omitted, while maintaining all required structure including the mandatory MEMORY and USER DECISIONS lines."
+    }
+  ]
+}

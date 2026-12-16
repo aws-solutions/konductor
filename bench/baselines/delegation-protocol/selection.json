@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "delegation-protocol",
+  "requests": [
+    {
+      "id": "delegation-protocol-sel-load-0",
+      "prompt": "I want you to orchestrate this: research the rate-limit options, then have an architect write the design, then two developers implement backend and frontend in parallel. Spin up the subagents properly.",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "delegation-protocol-sel-load-1",
+      "prompt": "my subagent spawns keep failing with \"Agent type 'general-purpose' not found\". how should the spawn prompts be written so this stops happening?",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "delegation-protocol-sel-load-2",
+      "prompt": "Write the dispatch prompts for 3 parallel agents: one does the threat model, one does cost estimation, one writes the API spec, all from docs/design/ledger.md. Include task, expected outcome, tools, must do / must not do, context.",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "delegation-protocol-sel-load-3",
+      "prompt": "which specialist agent should handle generating E2E test strategy vs implementing cypress tests vs web research? and how do they pass outputs to each other",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "delegation-protocol-sel-load-4",
+      "prompt": "we're running 6 subagents at once and two of them both edited src/router/index.ts and one change got lost. how should I be splitting work between parallel write agents?",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "delegation-protocol-sel-none-10",
+      "prompt": "Write a new agent-spec.json for a k-reviewer agent that includes k-developer and adds two skills",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "delegation-protocol-sel-none-11",
+      "prompt": "split the HLD into independent features with user story mapping so each engineer can work alone",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "delegation-protocol-sel-none-12",
+      "prompt": "open three tmux panes and run a claude agent in each one with a different task",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "delegation-protocol-sel-none-13",
+      "prompt": "Configure settings.json so subagents can run npm test without permission prompts",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "delegation-protocol-sel-none-14",
+      "prompt": "write a python script that runs 4 worker processes in parallel from a job queue",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

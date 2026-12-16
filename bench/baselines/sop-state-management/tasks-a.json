@@ -1,0 +1,109 @@
+{
+  "format_version": 1,
+  "skill": "sop-state-management",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:54:30.633Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "e475b6d2982dc38db489c17aa6e4978ad730eb920f8ad831e1270468572a73c2",
+  "scenarios": [
+    {
+      "id": "sop-state-management-a-1",
+      "title": "Session file write must use temp-file-and-rename for crash safety",
+      "target_section": "Write Safety",
+      "prompt": "You are implementing a session state persistence mechanism for long-running procedures that must survive crashes. A colleague has written the following code to update the session file. Review it for correctness and identify any issues with how the file is being written. The code is: ```python\ndef write_session(filepath, data):\n    with open(filepath, 'w') as f:\n        yaml.dump(data, f)\n    return True\n```\n\nExplain what is wrong with this approach and how it should be fixed. Your answer should describe the correct write pattern that ensures atomicity and protects against truncated files if the process crashes mid-write.",
+      "rubric": [
+        "The answer identifies that writing directly to the target file without a temp file is unsafe because a crash mid-write leaves a truncated file.",
+        "The answer prescribes writing the full content to a sibling temp file first, then renaming it over the real path.",
+        "The answer explains that rename within a filesystem is atomic, so a crash leaves the prior version intact rather than corrupted.",
+        "The answer mentions that the temp file must be placed in a subdirectory that resume discovery does not list, not directly in the sessions directory.",
+        "The answer notes that the rename operation's result must be checked, and on failure the orphaned temp file must be deleted."
+      ],
+      "why_skill_matters": "A crash mid-write without atomic rename can leave the session file truncated, destroying the resumability this entire mechanism is designed to provide."
+    },
+    {
+      "id": "sop-state-management-a-3",
+      "title": "Phase status transitions must clear stale skip_reason and summary fields",
+      "target_section": "The Session Object",
+      "prompt": "You are implementing the phase status update logic for a session state manager. A phase that was previously marked SKIPPED with skip_reason \"Dependency unavailable\" is now being reopened to status PENDING because the dependency has been resolved. Write the code that updates this phase entry from SKIPPED back to PENDING, ensuring no stale metadata remains. The input phase state is:\n\n```yaml\nphase-2:\n  name: 'Integration Tests'\n  status: SKIPPED\n  skip_reason: 'Dependency unavailable'\n  summary: null\n```\n\nShow the correct output state after transitioning to PENDING status, and explain why clearing certain fields matters.",
+      "rubric": [
+        "The answer shows the skip_reason field being cleared (set to null) when transitioning from SKIPPED to PENDING.",
+        "The answer explains that leaving stale skip_reason or summary values across status changes creates confusing or misleading state.",
+        "The answer shows that the summary field must also be cleared when transitioning to a non-COMPLETED status.",
+        "The answer demonstrates the correct output YAML with status: PENDING, skip_reason: null, and summary: null.",
+        "The answer notes that the write operation's mandatory clearing rule exists specifically to prevent stale metadata from persisting."
+      ],
+      "why_skill_matters": "Reusing skip_reason or summary across status changes leaves misleading metadata that can confuse engineers reviewing session state or break downstream logic."
+    },
+    {
+      "id": "sop-state-management-a-4",
+      "title": "State changes must be persisted immediately, not held in memory",
+      "target_section": "Pitfalls",
+      "prompt": "You are reviewing a colleague's implementation of a session state tracker for a multi-phase procedure. They have written the following approach: \"We'll track all phase completions, counter increments, and data updates in a SessionState object in memory, then write everything to the YAML file at the end of the run for efficiency.\" Critique this approach. Explain what could go wrong and what the correct pattern should be. Your answer should describe a concrete failure scenario where this approach causes lost work.",
+      "rubric": [
+        "The answer identifies that batching state changes in memory risks losing all progress if a crash occurs before the final write.",
+        "The answer prescribes writing each phase, counter, or data update immediately through the persistence mechanism.",
+        "The answer describes a concrete failure scenario such as a crash mid-run that loses all in-memory state.",
+        "The answer explains that a crash between batched updates loses at most the in-flight update, not everything since the last write, when using immediate persistence.",
+        "The answer notes that holding state in memory only violates the explicit rule that every update must be written through immediately."
+      ],
+      "why_skill_matters": "A crash between batched updates loses all accumulated progress, defeating the entire purpose of durable session state."
+    },
+    {
+      "id": "sop-state-management-a-5",
+      "title": "Temp files must be hidden from resume discovery",
+      "target_section": "Write Safety",
+      "prompt": "You are implementing the temp file creation for atomic writes to session files. The session files live in `/sessions/` and are named like `project-2026-08-26T22-31-43.yml`. Your colleague suggests creating temp files in the same directory with names like `project-2026-08-26T22-31-43.yml.tmp`. The resume discovery mechanism lists files matching `project-*.yml` in `/sessions/` sorted descending and walks them to find resume candidates. Explain why this temp file placement is problematic and describe the correct approach.",
+      "rubric": [
+        "The answer identifies that placing temp files directly in `/sessions/` makes them visible to resume discovery's listing.",
+        "The answer explains that temp files matching the session prefix pattern could be mistaken for or preferred over real session files.",
+        "The answer prescribes writing temp files inside a subdirectory like `.tmp/` that resume discovery does not descend into.",
+        "The answer describes how a descending-first sort would walk a temp file before the real file if named with a suffix like `.tmp`.",
+        "The answer notes that the temp file basename alone does not protect it from being listed, requiring subdirectory placement instead."
+      ],
+      "why_skill_matters": "A temp file visible to resume discovery can be preferred over the real file due to lexical sorting, or mistaken for a valid candidate, corrupting resume behavior."
+    },
+    {
+      "id": "sop-state-management-a-6",
+      "title": "Session state must be written before paired human-readable files",
+      "target_section": "Write Safety",
+      "prompt": "You are implementing a procedure that maintains both a machine-readable session state file and a human-readable checklist markdown file. Both files should reflect the same phase completion status. Your colleague asks: \"Since we need to update both, can we write them in parallel to save time?\" Answer this question and explain the correct approach. Describe what could go wrong with parallel writes and how ordering prevents unrecoverable inconsistency after a crash.",
+      "rubric": [
+        "The answer rejects parallel writes and prescribes writing the session state file first, then the paired file second.",
+        "The answer explains that this ordering makes post-crash disagreement one-directional and therefore reconcilable.",
+        "The answer describes that the session state file can be ahead of the paired file, but never the reverse.",
+        "The answer notes that the two writes must be dispatched as dependent tasks, never in the same batch or in parallel.",
+        "The answer explains that the paired file write must not be dispatched until the session-state write has returned confirmed success."
+      ],
+      "why_skill_matters": "Writing paired files in parallel or wrong order creates two-way disagreement after a crash, making it impossible to determine which file has correct state."
+    },
+    {
+      "id": "sop-state-management-a-7",
+      "title": "Resume candidate YAML must be parsed with restricted loader",
+      "target_section": "Quality Gate",
+      "prompt": "You are implementing resume discovery that parses candidate YAML session files. The files are written by the same mechanism but could be corrupted on disk or tampered with. Your colleague suggests using Python's `yaml.load(file)` without specifying a loader because it's simpler and handles all YAML features including custom tags. Explain why this is dangerous and what the correct approach is. Provide the safe parsing code and explain what types of content should be rejected.",
+      "rubric": [
+        "The answer identifies that `yaml.load()` without a safe loader can execute arbitrary code through YAML tags.",
+        "The answer prescribes using a restricted YAML loader that only allows plain scalars, sequences, and mappings.",
+        "The answer shows code using yaml.safe_load() or equivalent restricted loader.",
+        "The answer explains that the loader must reject custom tags, Python objects, or any executable content embedded in YAML.",
+        "The answer notes that files written by the same mechanism could still be corrupted on disk or tampered with, requiring defensive parsing."
+      ],
+      "why_skill_matters": "An unrestricted YAML loader on untrusted files enables arbitrary code execution through YAML tags, a well-documented security vulnerability."
+    },
+    {
+      "id": "sop-state-management-a-8",
+      "title": "Lock stealing must enforce staleness threshold and TOCTOU re-check",
+      "target_section": "Quality Gate",
+      "prompt": "You are implementing lock stealing for a stale lock recovery mechanism. When a lock file hasn't been modified in a while, you assume its holder has crashed and can steal the lock. Your colleague has written the following logic: \"Check if the lock file exists, delete it immediately, then create a new lock with my ID.\" Critique this approach. Explain what checks are missing before deleting a lock and describe the correct sequence. Your answer should mention time-based staleness detection and a specific race condition that must be prevented.",
+      "rubric": [
+        "The answer identifies that locks should not be stolen before exceeding a staleness threshold (e.g., 30 seconds).",
+        "The answer prescribes re-checking the lock file's mtime immediately before removal to prevent TOCTOU races.",
+        "The answer describes the race condition where a live holder could be between check and removal while another process steals the lock.",
+        "The answer explains that the 30-second staleness threshold must be exceeded before any steal attempt is made.",
+        "The answer notes that checking existence alone is insufficient and both staleness time and mtime re-check are required."
+      ],
+      "why_skill_matters": "Stealing a lock too early or without a TOCTOU re-check can steal from a live holder, causing two processes to believe they hold the lock simultaneously."
+    }
+  ]
+}

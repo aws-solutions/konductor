@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "dom-inspection",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:44:52.326Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "29f5da19c17bf506c7997410bee1d5ea0ffce56152ebb411fc0fc39d2b4ebfba",
+  "scenarios": [
+    {
+      "id": "dom-inspection-b-1",
+      "title": "Extract cross-field business rules from a price calculator form",
+      "target_section": "Phase 4: Cross-Field Business Rules",
+      "prompt": "I'm building automated tests for an order form with quantity and unit price fields that compute a dynamic total. The form also has a discount code field that only appears when the order total exceeds $100, and a shipping method dropdown where selecting 'Express' makes a 'delivery date' field appear. I need to capture all the validation rules and the relationships between these fields so my tests can assert the correct behavior when users change quantities, apply discount codes, or select shipping methods. The form is in a staging environment where I can interact with it safely. What metadata should I extract and how should I document the cross-field dependencies for test generation?",
+      "rubric": [
+        "The answer identifies which field triggers the discount code field to appear.",
+        "The answer identifies which field triggers the delivery date field to appear.",
+        "The answer captures the required status for every field including the computed total.",
+        "The answer records min/max constraints if present on quantity or price fields.",
+        "The answer records the exact error message text for validation failures, not paraphrased.",
+        "The answer tries blur or change detection before attempting form submission."
+      ],
+      "why_skill_matters": "Cross-field business rules are the most complex validation patterns to test. This task ensures the model captures observable dependencies between fields, which are essential for generating tests that verify computed values and conditional visibility work correctly together."
+    },
+    {
+      "id": "dom-inspection-b-2",
+      "title": "Inspect a date range form with dependent dropdowns",
+      "target_section": "Phase 4: Cross-Field Business Rules",
+      "prompt": "I have a hotel booking form with check-in and check-out date fields where the check-out must be after check-in. There's also a country dropdown that filters the options in a city dropdown, and a room type dropdown where selecting 'Suite' reveals additional fields for suite preferences like 'ocean view' and 'balcony'. I need to extract all the validation constraints and conditional field behavior for my test suite. The form uses standard HTML5 inputs with some JavaScript for the dynamic behavior. I can provide the HTML source or you can tell me what to observe in the live browser. How should I document these rules so my tests can validate the date range logic, dropdown dependencies, and conditional fields?",
+      "rubric": [
+        "The answer identifies that selecting 'Suite' triggers the suite preference fields to appear.",
+        "The answer captures required status for check-in, check-out, country, and city fields.",
+        "The answer records min/max constraints on the date fields if present.",
+        "The answer records the exact error message for invalid date ranges, not a paraphrase.",
+        "The answer extracts validation attributes from the static DOM before interaction.",
+        "The answer sets validation_trigger to unknown if the trigger cannot be safely determined."
+      ],
+      "why_skill_matters": "Date range validation and dependent dropdowns are common cross-field business rules. This task verifies the model can identify and document these patterns so tests can verify the end-to-end booking flow with all its dependencies."
+    },
+    {
+      "id": "dom-inspection-b-3",
+      "title": "Extract validation from a form with dynamically generated fields",
+      "target_section": "Phase 3: Conditional Visibility",
+      "prompt": "I'm testing an application form where users select their employment status from a dropdown. When they select 'Employed', fields for employer name, job title, and annual income appear. When they select 'Self-employed', different fields appear for business name and business type. When they select 'Unemployed', a field for 'reason for unemployment' appears. Each employment status reveals a different set of fields with different validation rules. Some fields are required only in certain contexts. I need to map out which fields appear for each employment status and what their validation rules are, so my tests can verify the correct fields and constraints apply in each scenario. What's the best approach to capture this conditional logic?",
+      "rubric": [
+        "The answer identifies the employment status dropdown as the trigger field for all conditional fields.",
+        "The answer records the specific trigger values ('Employed', 'Self-employed', 'Unemployed') that cause each field set to appear.",
+        "The answer captures required status for fields that are conditionally required.",
+        "The answer records pattern, min, or maxlength constraints on income or business fields if present.",
+        "The answer captures the exact error message for missing required conditional fields.",
+        "The answer uses checkVisibility() to detect initially hidden fields, not offsetParent."
+      ],
+      "why_skill_matters": "Conditional field visibility based on dropdown selection is a common pattern in multi-step forms. This task ensures the model can identify trigger fields, record trigger values, and document which fields appear under each condition, which is essential for comprehensive test coverage."
+    },
+    {
+      "id": "dom-inspection-b-4",
+      "title": "Determine validation trigger for a form with debounced validation",
+      "target_section": "Phase 2: Validation Trigger Analysis",
+      "prompt": "I have a live customer registration form on a production website. I need to figure out when validation fires so my automated tests know when to check for error messages. I cannot submit this form because it would create real customer accounts in the production database. The form has email, password, and confirm password fields. When I look at the HTML, there's no action attribute on the form element, but I know that doesn't guarantee safety. I can tab through fields and type in them, but I need to know what's safe to do and how to determine the validation trigger without causing side effects. What approach should I take?",
+      "rubric": [
+        "The answer tries blur detection (tabbing through fields) as the first non-destructive method.",
+        "The answer explicitly states that a missing action attribute does NOT mean submission is safe.",
+        "The answer defaults to validation_trigger: unknown when submission safety is not confirmed.",
+        "The answer extracts validation attributes from the static DOM before any interaction.",
+        "The answer captures required status for email, password, and confirm password fields.",
+        "The answer records the exact error message text for validation failures."
+      ],
+      "why_skill_matters": "Determining validation trigger safely on production forms is a critical skill. This task ensures the model prioritizes non-destructive detection methods and defaults to 'unknown' rather than risking side effects from form submission on live systems."
+    },
+    {
+      "id": "dom-inspection-b-5",
+      "title": "Inspect a multi-step wizard form with progressive disclosure",
+      "target_section": "Phase 3: Conditional Visibility",
+      "prompt": "I'm testing a loan application wizard with 5 steps. Each step reveals new fields based on selections in previous steps. Step 1 asks for loan amount and purpose. Selecting 'Home Purchase' as the purpose reveals property-related fields in Step 2. Selecting 'Refinance' reveals different fields for current mortgage details. Step 3 has co-borrower fields that only appear if the user checks 'I have a co-borrower' in Step 1. The validation rules change based on loan amount - loans over $500,000 require additional documentation fields in Step 4. I need to document all the conditional visibility rules and the validation constraints at each step. How should I approach this inspection to capture all the branching logic?",
+      "rubric": [
+        "The answer identifies the loan purpose dropdown as triggering property vs mortgage fields.",
+        "The answer identifies the co-borrower checkbox as triggering co-borrower fields.",
+        "The answer identifies the loan amount threshold that triggers documentation fields.",
+        "The answer captures required status for fields across all steps and branches.",
+        "The answer sets validation_trigger to unknown if the trigger cannot be safely determined.",
+        "The answer records exact error messages for validation failures at each step."
+      ],
+      "why_skill_matters": "Multi-step wizards with progressive disclosure have complex conditional visibility patterns. This task verifies the model can identify multiple trigger fields and document the branching logic across steps, which is essential for generating tests that cover all wizard paths."
+    },
+    {
+      "id": "dom-inspection-b-6",
+      "title": "Extract validation from a feedback form with character counters",
+      "target_section": "Phase 1: Static DOM Analysis",
+      "prompt": "I have a customer feedback form with a subject line (text input, max 100 characters), a rating dropdown (1-5 stars), and a comments textarea (max 1000 characters). There's also an optional email field for follow-up. The comments field shows a live character counter that turns red when approaching the limit. I need to extract all the validation constraints including the maxlength limits so my tests can verify the character limits are enforced and the counter displays correctly. I have access to the live form in a test environment. What metadata should I extract and how should I document it for test generation?",
+      "rubric": [
+        "The answer records the maxlength=100 constraint on the subject field.",
+        "The answer records the maxlength=1000 constraint on the comments field.",
+        "The answer captures required status for subject, rating, comments, and email fields.",
+        "The answer records the exact error message text when maxlength is exceeded.",
+        "The answer extracts validation attributes from the static DOM before interaction.",
+        "The answer uses checkVisibility() to detect hidden fields, not offsetParent."
+      ],
+      "why_skill_matters": "Character limits with visual feedback are common in text-heavy forms. This task ensures the model captures maxlength constraints and their associated error messages, which are essential for tests that verify both server-side validation and client-side character counters."
+    },
+    {
+      "id": "dom-inspection-b-7",
+      "title": "Extract validation from a password change form with confirmation field",
+      "target_section": "Phase 4: Cross-Field Business Rules",
+      "prompt": "I'm testing a password change form with three fields: current password, new password, and confirm new password. The new password field has a pattern requirement for complexity (at least 8 characters, one uppercase, one lowercase, one number, one special character). The confirm password field must match the new password field exactly. I need to extract all the validation rules including the cross-field match validation between the two password fields. The form shows inline validation errors as the user types in the new password field if the complexity requirements aren't met. What should I capture to generate comprehensive password validation tests?",
+      "rubric": [
+        "The answer records the pattern attribute or complexity rules on the new password field.",
+        "The answer identifies the cross-field rule that confirm password must match new password.",
+        "The answer captures required status for all three password fields.",
+        "The answer records the exact error message for password complexity failures.",
+        "The answer records the exact error message for password mismatch failures.",
+        "The answer tries change detection (typing) since validation fires as the user types."
+      ],
+      "why_skill_matters": "Password forms with complexity rules and confirmation matching are ubiquitous. This task verifies the model captures pattern constraints and cross-field matching rules, which are essential for tests that verify both individual field validation and the relationship between password fields."
+    },
+    {
+      "id": "dom-inspection-b-8",
+      "title": "Document validation for a contact form with multiple email contexts",
+      "target_section": "Phase 1: Static DOM Analysis",
+      "prompt": "I have a contact form with name, email, phone (optional), subject dropdown, and message fields. The email field has type='email' for built-in browser validation. The phone field, when filled, must match a specific pattern for US phone numbers. The subject dropdown has options like 'General Inquiry', 'Technical Support', 'Billing', and 'Partnership'. Selecting 'Partnership' reveals an additional 'Company Name' field that becomes required. I need to extract all validation constraints including the email type validation, phone pattern, and the conditional company name field. What's the complete set of metadata I should capture for test generation?",
+      "rubric": [
+        "The answer records the type='email' constraint on the email field.",
+        "The answer records the pattern constraint on the phone field.",
+        "The answer identifies that selecting 'Partnership' triggers the company name field to appear.",
+        "The answer captures required status for name, email, subject, message, and conditional company name.",
+        "The answer records the exact error message for invalid email format.",
+        "The answer extracts validation attributes from the static DOM before interaction."
+      ],
+      "why_skill_matters": "Contact forms with typed inputs and conditional fields based on subject selection are common. This task ensures the model captures HTML5 type validation, pattern constraints, and conditional visibility triggers, which are essential for comprehensive test coverage of the contact form flow."
+    }
+  ]
+}

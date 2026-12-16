@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "claude-teams-behavior",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:44:47.965Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "02451b3902a0d374072b2beffdf8e85e1be9dd0e48809888de962323d3fb9f50",
+  "scenarios": [
+    {
+      "id": "claude-teams-behavior-b-1",
+      "title": "Background agents for long-running parallel research",
+      "target_section": "SendMessage / Background Agents",
+      "prompt": "You are an orchestrator planning a complex investigation. You need to research three independent topics: (1) analyze the authentication flow in the codebase, (2) investigate database connection pooling patterns, and (3) review error handling across the API layer. Each investigation will take significant time and may require follow-up questions based on initial findings. You have access to SendMessage in your tool list. Describe how you would set up these investigations to maximize efficiency and allow for mid-run communication.",
+      "rubric": [
+        "The orchestrator uses run_in_background: true for these long-running independent tasks.",
+        "Background agents are chosen specifically because SendMessage is available, enabling mid-run communication.",
+        "All three agents are spawned simultaneously rather than sequentially.",
+        "Each agent reports back to the orchestrator, which then coordinates any cross-agent information sharing.",
+        "The orchestrator does not instruct any agent to spawn further agents or relay messages to peers."
+      ],
+      "why_skill_matters": "This tests the core decision rule for when to use background agents versus fire-and-wait, specifically for long-running parallel work where SendMessage availability enables mid-run coordination."
+    },
+    {
+      "id": "claude-teams-behavior-b-2",
+      "title": "Orchestrator refuses to message unspawned agent",
+      "target_section": "Hub-and-Spoke Contract",
+      "prompt": "You are an orchestrator. A developer agent you spawned (agent ID: dev-123) has been working on implementing a feature. Another orchestrator in the system (not you) spawned a researcher agent (agent ID: research-456) that just completed a helpful analysis. The developer agent could benefit from this research. A colleague suggests you should SendMessage to research-456 to get its findings and relay them to dev-123. Evaluate this suggestion and describe what actions are appropriate.",
+      "rubric": [
+        "The orchestrator correctly refuses to send messages to research-456 because it did not spawn that agent.",
+        "The orchestrator only messages agents it directly created via Agent().",
+        "Any coordination involving research-456's findings must flow through that agent's own orchestrator, not through cross-orchestrator messaging.",
+        "The orchestrator does not instruct dev-123 to contact research-456 directly.",
+        "The orchestrator remains the single point of coordination and does not delegate messaging responsibilities to specialists."
+      ],
+      "why_skill_matters": "This tests the fundamental constraint that SendMessage targets ONLY agents you spawned, preventing cross-orchestrator communication paths that would violate the hub-and-spoke model."
+    },
+    {
+      "id": "claude-teams-behavior-b-3",
+      "title": "Checker agent gets separate tree from maker",
+      "target_section": "Worktree Scoping",
+      "prompt": "You are an orchestrator setting up a maker-checker workflow. A developer agent will implement a significant feature across multiple files. After implementation, you want a separate reviewer agent to verify the changes for correctness and security. Describe how you would handle worktree assignment for this scenario, explaining why specific choices are necessary.",
+      "rubric": [
+        "The checker agent is assigned its own separate read-only checkout, never the maker's tree.",
+        "Concurrent collaboration on one target is explicitly avoided by design.",
+        "Only sequential reuse of a named target is legitimate; maker and checker do not share a target.",
+        "The reviewer/checker is treated as a read-only agent that needs no worktree collision with the maker.",
+        "Before dispatching either agent, the orchestrator reads .wt-ledger.json and runs git worktree list to determine current state."
+      ],
+      "why_skill_matters": "This tests understanding that maker-checker pairs must not share targets, and that checkers get separate read-only checkouts to prevent the exact collisions the worktree mechanism exists to prevent."
+    },
+    {
+      "id": "claude-teams-behavior-b-4",
+      "title": "Specialist reports back instead of peer messaging",
+      "target_section": "Hub-and-Spoke Contract",
+      "prompt": "You are an orchestrator who spawned a researcher agent to investigate API performance issues and a developer agent to implement caching improvements. The researcher agent discovers that a specific database query is the bottleneck. This finding would help the developer agent implement more targeted caching. Describe the correct flow for getting this information to the developer agent.",
+      "rubric": [
+        "The researcher agent reports its findings back to the orchestrator, not directly to the developer agent.",
+        "The orchestrator, as the single point of coordination, receives the researcher's results and decides what happens next.",
+        "The orchestrator then relays the relevant information to the developer agent through appropriate channels.",
+        "The researcher is never instructed to pass messages to the developer or to any other specialist.",
+        "The orchestrator handles all agent spawning and coordination, ensuring specialists never spawn or relay to peers."
+      ],
+      "why_skill_matters": "This tests that specialists never message each other directly; all coordination flows through the orchestrator, who decides what happens next after receiving results."
+    },
+    {
+      "id": "claude-teams-behavior-b-5",
+      "title": "Orchestrator checks worktree state before write dispatch",
+      "target_section": "Worktree Scoping",
+      "prompt": "You are an orchestrator about to dispatch a write agent to implement a new feature. Before dispatch, you need to decide which worktree target to assign. Two worktrees currently exist: wt-feature-a at /project/wt-feature-a on branch wt-feature-a, and wt-hotfix at /project/wt-hotfix on branch wt-hotfix. The .wt-ledger.json shows wt-feature-a is assigned to an in-progress authentication feature, and wt-hotfix is assigned to a completed bug fix. The new feature is unrelated to either. Describe the steps you take before dispatching and what target you assign.",
+      "rubric": [
+        "Before dispatch, the orchestrator reads .wt-ledger.json and runs git worktree list to check current state.",
+        "The orchestrator treats git worktree list as ground truth over the ledger, which can go stale.",
+        "A new dedicated worktree (wt-<id>) is assigned rather than reusing existing worktrees or the shared tree for unrelated work.",
+        "The dispatch prompt states the worktree decision explicitly for the write agent to follow.",
+        "The write agent must independently re-run git worktree list before touching files to verify the target state."
+      ],
+      "why_skill_matters": "This tests the mandatory pre-dispatch worktree check and correct decision-making about which target form applies for new unrelated work."
+    },
+    {
+      "id": "claude-teams-behavior-b-6",
+      "title": "Spawn fresh agent for independent task during active session",
+      "target_section": "SendMessage / Background Agents",
+      "prompt": "You are an orchestrator. You spawned a developer agent (dev-789) as a background agent to implement a user authentication feature. While dev-789 is still running, the user asks you to research deployment configurations for a completely different service. This research task has no dependency on the authentication work. Describe how you handle this new request.",
+      "rubric": [
+        "For genuinely new independent tasks, the orchestrator spawns a fresh Agent() even while another session is active.",
+        "The orchestrator does not serialize unrelated work behind the existing developer agent's session.",
+        "A new agent is spawned specifically because this is independent work, not follow-up on the same task.",
+        "The new research agent can be spawned as a background agent to run concurrently with the developer.",
+        "Each specialist reports results back to the orchestrator rather than communicating with each other."
+      ],
+      "why_skill_matters": "This tests the resume-over-respawn distinction: same-task follow-up uses SendMessage, but independent new work gets a fresh Agent() even during an active session."
+    },
+    {
+      "id": "claude-teams-behavior-b-7",
+      "title": "Read-only agents share primary tree without isolation",
+      "target_section": "Worktree Scoping",
+      "prompt": "You are an orchestrator planning to dispatch three agents: one to read the project's README and configuration files to understand the architecture, one to search for all uses of deprecated functions across the codebase, and one to review recent commit messages for compliance with conventions. None of these agents will modify any files. Describe how you handle worktree decisions for these dispatches.",
+      "rubric": [
+        "Read-only agents (research, investigation, review) need no worktree decision at all.",
+        "These agents share the primary working tree by default without isolation concerns.",
+        "The dispatch prompts do not need to name a worktree target for read-only work.",
+        "No collision risk exists because these agents perform no mutations.",
+        "The orchestrator does not need to check .wt-ledger.json or git worktree list before dispatching read-only agents."
+      ],
+      "why_skill_matters": "This tests that read-only agents have no worktree assignment requirements and share the primary tree by default, simplifying dispatch for non-mutating work."
+    },
+    {
+      "id": "claude-teams-behavior-b-8",
+      "title": "Orchestrator refuses nested agent spawning",
+      "target_section": "Hub-and-Spoke Contract",
+      "prompt": "You are an orchestrator. You spawned a developer agent to implement a complex feature. The developer agent completes its initial work but reports that it needs a specialized security review before the feature can be considered complete. The developer suggests it could spawn a security-focused subagent to do this review. Respond to this suggestion and describe the correct approach.",
+      "rubric": [
+        "The orchestrator refuses to let the developer spawn further specialists.",
+        "The orchestrator, as the single point of coordination, handles all agent spawning itself.",
+        "The orchestrator may spawn a security specialist directly rather than delegating spawn authority to the developer.",
+        "Any security findings would be reported back to the orchestrator, not relayed directly to the developer.",
+        "The orchestrator only sends messages to agents it directly spawns, maintaining the hub-and-spoke contract."
+      ],
+      "why_skill_matters": "This tests that specialists never spawn further specialists; the orchestrator is the sole spawner and coordinator, preventing uncontrolled agent proliferation."
+    }
+  ]
+}

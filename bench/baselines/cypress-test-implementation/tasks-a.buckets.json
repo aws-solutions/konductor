@@ -1,0 +1,233 @@
+{
+  "format_version": 1,
+  "skill": "cypress-test-implementation",
+  "batch": "a",
+  "rules": {
+    "cypress-test-implementation-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cypress-test-implementation-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cypress-test-implementation-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cypress-test-implementation-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cypress-test-implementation-r05": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "cypress-test-implementation-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cypress-test-implementation-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cypress-test-implementation-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cypress-test-implementation-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cypress-test-implementation-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cypress-test-implementation-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cypress-test-implementation-r12": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "cypress-test-implementation-r13": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "cypress-test-implementation-r14": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "cypress-test-implementation-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r01"
+      }
+    },
+    "cypress-test-implementation-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r09"
+      }
+    },
+    "cypress-test-implementation-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r07"
+      }
+    },
+    "cypress-test-implementation-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r11"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r04"
+      }
+    },
+    "cypress-test-implementation-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r06"
+      }
+    },
+    "cypress-test-implementation-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r09"
+      }
+    },
+    "cypress-test-implementation-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r09"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cypress-test-implementation-r10"
+      }
+    }
+  }
+}

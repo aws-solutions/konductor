@@ -1,0 +1,113 @@
+{
+  "format_version": 1,
+  "skill": "cypress-test-implementation",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:44:49.490Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "fee9d2c985e946d5d1f8f28089ae84428d8fc317e0728a5f0a4720c1b14c40ed",
+  "scenarios": [
+    {
+      "id": "cypress-test-implementation-b-1",
+      "title": "Ask for Missing E2E Test Strategy Path",
+      "target_section": "Stage 1: Mode Selection & Context Gathering",
+      "prompt": "I need help planning our Cypress test implementation. We have a React application in the src/ directory and Cypress is already installed. I want to create implementation tasks for our E2E tests. Can you help me break this down into actionable tasks with a phased roadmap?",
+      "rubric": [
+        "The assistant checks the default location testing-quality-assurance/outputs/e2e-test-strategy.md for the E2E test strategy file.",
+        "The assistant asks the user for the path to the E2E test strategy when it is not found at the default location.",
+        "The assistant detects this is an Initial mode request based on keywords like 'planning' and 'create implementation tasks'.",
+        "The assistant does not redirect to a different skill since this is a valid Cypress implementation planning request.",
+        "The assistant considers the lightweight fallback if the scope is small (one or two flows) or if the user explicitly asked for specs.",
+        "The assistant presents Quality Gate findings in priority order (CRITICAL → IMPORTANT → SUGGESTION) if issues are found."
+      ],
+      "why_skill_matters": "This tests whether the assistant properly locates the prerequisite E2E test strategy file and prompts the user when it's missing, which is essential before any implementation planning can begin."
+    },
+    {
+      "id": "cypress-test-implementation-b-2",
+      "title": "Apply Lightweight Fallback for Two Flows",
+      "target_section": "Scope and fallback",
+      "prompt": "I have an E2E test strategy document that covers just two user flows for our login and checkout features. Here's the strategy:\n\n# E2E Test Strategy\n\n## P0 Tests\n- TEST-001: User Login Flow - Verify user can log in with valid credentials\n- TEST-002: Checkout Flow - Verify user can complete a purchase\n\nEach test has 5 steps and basic assertions. I'd like Cypress spec files written for these tests. The application is a React e-commerce site with the login form at /login and checkout at /checkout.",
+      "rubric": [
+        "The assistant writes Cypress spec files directly instead of producing a full implementation plan.",
+        "The assistant recognizes the scope is small (two flows) and applies the lightweight fallback.",
+        "If any code examples are provided, they are in an appendix section rather than embedded in task descriptions.",
+        "The spec files do not use cy.wait() with hardcoded timeouts.",
+        "The spec files maintain test isolation without shared state between test cases."
+      ],
+      "why_skill_matters": "This tests whether the assistant correctly applies the lightweight fallback for small scopes, writing spec files directly instead of generating a full implementation plan with roadmap and traceability matrix."
+    },
+    {
+      "id": "cypress-test-implementation-b-3",
+      "title": "Generate Task Breakdown with Phases",
+      "target_section": "Stage 4: Task Breakdown Generation",
+      "prompt": "I have an E2E test strategy with the following prioritized tests:\n\n# E2E Test Strategy\n\n## P0 (Critical)\n- TEST-001: User Authentication - Login, logout, session handling (Effort: 8 hours)\n- TEST-002: Product Purchase - Browse, add to cart, checkout (Effort: 12 hours)\n\n## P1 (High)\n- TEST-003: User Profile - View and edit profile (Effort: 4 hours)\n- TEST-004: Order History - View past orders (Effort: 4 hours)\n\n## P2 (Medium)\n- TEST-005: Password Reset - Request and complete reset (Effort: 3 hours)\n\nThe strategy includes detailed test specifications with steps, assertions, and test data for each. Cypress is installed at cypress/ with basic configuration. Generate the implementation task breakdown and phased roadmap.",
+      "rubric": [
+        "The assistant detects this is Initial mode based on the request to generate task breakdown.",
+        "Task descriptions do not include code examples.",
+        "Any implementation notes reference appendix sections for code examples.",
+        "Code examples appear only in the report's Appendix: Example Test Structure section.",
+        "The assistant identifies blocked tasks using dependency status, in-progress duration, or blocker comments.",
+        "The assistant flags any P0 tests that are not implemented as CRITICAL issues."
+      ],
+      "why_skill_matters": "This tests whether the assistant generates a proper task breakdown following the phased roadmap structure without embedding code examples in task descriptions."
+    },
+    {
+      "id": "cypress-test-implementation-b-4",
+      "title": "Calculate Progress and Identify Blocked Tasks",
+      "target_section": "Stage 7: Progress Tracking",
+      "prompt": "Here's our current Cypress implementation status:\n\n# Implementation Plan Progress\n\n## Phase 1: Foundation\n- [x] Set up Cypress configuration\n- [x] Create base page object class\n- [-] Create authentication custom commands (in progress for 4 days)\n- [ ] Set up test fixtures\n\n## Phase 2: P0 Tests\n- [ ] TEST-001: User Authentication spec\n- [ ] TEST-002: Product Purchase spec\n\nThe authentication commands task depends on the base page object class. We've had environment issues preventing us from completing the custom commands. Can you give me a progress update on our implementation?",
+      "rubric": [
+        "The assistant detects this is Progress mode based on keywords like 'progress update'.",
+        "The assistant runs the full stage set for Progress mode without skipping to write spec files.",
+        "The assistant identifies the authentication commands task as blocked due to being in progress for more than 3 days.",
+        "The assistant calculates progress percentage for each phase.",
+        "The assistant identifies the blocker type based on which phase is affected."
+      ],
+      "why_skill_matters": "This tests whether the assistant correctly tracks progress, calculates completion percentages, and identifies blocked tasks using the specified criteria during Progress mode."
+    },
+    {
+      "id": "cypress-test-implementation-b-5",
+      "title": "Detect and Report Flaky Tests",
+      "target_section": "Stage 8: Code Verification",
+      "prompt": "I need to verify our Cypress test implementation. Here are the test results from running the suite 3 times:\n\n# Test Execution Results\n\n**Run 1:**\n- TEST-001 User Authentication: PASSED\n- TEST-002 Product Purchase: FAILED (timeout waiting for checkout button)\n- TEST-003 User Profile: PASSED\n\n**Run 2:**\n- TEST-001 User Authentication: PASSED\n- TEST-002 Product Purchase: PASSED\n- TEST-003 User Profile: FAILED (race condition in profile data loading)\n\n**Run 3:**\n- TEST-001 User Authentication: PASSED\n- TEST-002 Product Purchase: FAILED (timeout waiting for checkout button)\n- TEST-003 User Profile: PASSED\n\nThe E2E test strategy has all three tests defined. Can you verify our implementation?",
+      "rubric": [
+        "The assistant detects this is Final mode based on keywords like 'verify our implementation'.",
+        "The assistant runs the full stage set for Final mode without skipping stages.",
+        "The assistant identifies TEST-002 as flaky due to inconsistent results with timeout failures.",
+        "The assistant identifies TEST-003 as flaky due to inconsistent results with race condition failures.",
+        "The assistant correctly identifies the failure reasons as timeout and race condition."
+      ],
+      "why_skill_matters": "This tests whether the assistant correctly identifies flaky tests by analyzing multiple test runs and checking for inconsistent results with the specified failure reasons."
+    },
+    {
+      "id": "cypress-test-implementation-b-6",
+      "title": "Flag Quality Gate Critical Issues",
+      "target_section": "Quality Gate",
+      "prompt": "I've completed the Cypress test implementation for our E2E test strategy. Here's the summary:\n\n# Implementation Status\n\n## P0 Tests (Critical)\n- TEST-001: Login Flow - Spec file created, test passing\n- TEST-002: Checkout Flow - NOT IMPLEMENTED\n\n## P1 Tests (High)\n- TEST-003: User Profile - Spec file created, test passing\n\n## Test Code Quality Issues Found\n- Several tests use cy.wait(5000) instead of assertions\n- Tests share a logged-in user session without resetting between tests\n\nThis is my final verification. scope_confirmed is true.",
+      "rubric": [
+        "The assistant flags the missing P0 TEST-002 as a CRITICAL issue.",
+        "The assistant flags the cy.wait() with hardcoded timeouts as a CRITICAL issue.",
+        "The assistant flags the shared state between tests as a CRITICAL issue.",
+        "The assistant presents findings in the order CRITICAL, then IMPORTANT, then SUGGESTION.",
+        "The assistant does not ask 'Fix these issues? [y/n]' because scope_confirmed is true."
+      ],
+      "why_skill_matters": "This tests whether the assistant correctly identifies and flags all Quality Gate CRITICAL issues in Final mode and respects the scope_confirmed flag to skip prompting for fixes."
+    },
+    {
+      "id": "cypress-test-implementation-b-8",
+      "title": "Build Traceability Matrix in Final Mode",
+      "target_section": "Stage 9: Traceability Matrix",
+      "prompt": "Verify our Cypress implementation and create a traceability matrix. Here's the mapping:\n\n# E2E Strategy to Implementation\n\n**TEST-001: User Login**\n- Spec: cypress/e2e/auth/login.cy.js\n- Page Objects: LoginPage, HomePage\n- Custom Commands: cy.login()\n- Status: PASSING\n\n**TEST-002: Checkout**\n- Spec: cypress/e2e/checkout/checkout.cy.js\n- Page Objects: CartPage, CheckoutPage\n- Custom Commands: cy.addToCart()\n- Status: FAILING\n\n**TEST-003: Order History**\n- Spec: NOT CREATED\n- Page Objects: None\n- Custom Commands: None\n- Status: NOT IMPLEMENTED\n\nThe E2E strategy defines all three tests. I need final verification with full traceability.",
+      "rubric": [
+        "The assistant detects this is Final mode based on 'verify' and 'traceability matrix'.",
+        "The assistant runs the full stage set including the traceability matrix stage.",
+        "The assistant flags TEST-003 as a gap where P1/P2 test is missing implementation.",
+        "The assistant flags TEST-002 as having an implementation gap since the test is failing.",
+        "The assistant flags TEST-002 as a CRITICAL issue if it uses cy.wait() with hardcoded timeouts.",
+        "The assistant checks for state leakage between test cases and flags it as CRITICAL if found.",
+        "The assistant presents findings in CRITICAL → IMPORTANT → SUGGESTION order and asks whether to fix them."
+      ],
+      "why_skill_matters": "This tests whether the assistant builds a complete traceability matrix showing the links from E2E strategy to implementation to execution, and correctly identifies gaps in the traceability chain."
+    }
+  ]
+}

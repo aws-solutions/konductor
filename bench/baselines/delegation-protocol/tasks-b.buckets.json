@@ -1,0 +1,240 @@
+{
+  "format_version": 1,
+  "skill": "delegation-protocol",
+  "batch": "b",
+  "rules": {
+    "delegation-protocol-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "delegation-protocol-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "delegation-protocol-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "delegation-protocol-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "delegation-protocol-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "delegation-protocol-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "delegation-protocol-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "delegation-protocol-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "delegation-protocol-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "delegation-protocol-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "delegation-protocol-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "delegation-protocol-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r07"
+      }
+    },
+    "delegation-protocol-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r11"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r02"
+      }
+    },
+    "delegation-protocol-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r08"
+      }
+    },
+    "delegation-protocol-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r01"
+      }
+    },
+    "delegation-protocol-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r10"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r11"
+      }
+    },
+    "delegation-protocol-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r08"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r01"
+      }
+    },
+    "delegation-protocol-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r09"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r01"
+      }
+    },
+    "delegation-protocol-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "delegation-protocol-r01"
+      }
+    }
+  }
+}

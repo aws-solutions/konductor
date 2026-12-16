@@ -1,0 +1,109 @@
+{
+  "format_version": 1,
+  "skill": "socratic-elicitation",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:54:30.075Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "1105cbd221bedf501005d54f5069a647206896ff0d9035be2d33dd62727bde97",
+  "scenarios": [
+    {
+      "id": "socratic-elicitation-b-2",
+      "title": "Mode B Clarification Question for Vague Plan",
+      "target_section": "Mode B: Challenge Mode",
+      "prompt": "I want to move our entire microservices architecture from Kubernetes to a serverless model using AWS Lambda. I think this will reduce operational overhead and costs. Challenge this plan before I commit to it. We have about 40 services, some with long-running jobs, some with sporadic traffic patterns, and some that need to maintain WebSocket connections. I haven't done any cost analysis yet.",
+      "rubric": [
+        "Asks exactly one question at a time in sequential mode",
+        "Does not bundle multiple questions together in the initial response",
+        "Waits for the user's answer before asking the next question",
+        "Asks a question that challenges or clarifies the plan rather than accepting it at face value",
+        "Tracks question count within the standard elicitation_depth limit of 10 questions"
+      ],
+      "why_skill_matters": "Mode B Challenge Mode is specifically for stress-testing plans before they become artifacts. This task tests whether the model correctly identifies a vague, high-stakes architectural decision and begins Socratic questioning with a single, focused clarification question."
+    },
+    {
+      "id": "socratic-elicitation-b-3",
+      "title": "Includes All User Answers in Challenge Summary",
+      "target_section": "Mode B Output: Challenge Summary",
+      "prompt": "Poke holes in my plan: I'm going to rewrite our authentication system from scratch using a new framework I found called LockBox. It claims to be 10x faster than OAuth implementations. I haven't checked if it's been security audited, but the GitHub repo has 500 stars. Our current system handles 2 million logins per day and integrates with 3 third-party identity providers. My plan is to complete this rewrite in 6 weeks by myself. Answer: I'm not sure about the audit status, I just found it last week. Answer: The 6-week timeline is aggressive but I work fast. Answer: I haven't told the other teams yet about this plan. Answer: Rollback would be hard since it's a rewrite, not a parallel implementation. Answer: I haven't defined success metrics, I just know the current system feels slow. Answer: enough, give me the summary.",
+      "rubric": [
+        "Immediately stops asking questions when 'enough' is received",
+        "Skips confirmation and proceeds directly to the Challenge Summary",
+        "Includes all user-provided answers in the summary, including the uncertain audit status, aggressive timeline, lack of stakeholder communication, rollback difficulty, and undefined success metrics",
+        "Produces a Challenge Summary (not a Requirements Summary) before any next phase",
+        "Does not ask any follow-up question after receiving the early exit signal 'enough'"
+      ],
+      "why_skill_matters": "This tests whether the model captures all the concerning details from user answers (unaudited framework, unrealistic timeline, no stakeholder communication, no rollback plan, no success metrics) and faithfully represents them in the Challenge Summary, even when the user is ready to move on."
+    },
+    {
+      "id": "socratic-elicitation-b-4",
+      "title": "Offers Deliberation Panel for Unresolved Trade-off",
+      "target_section": "Escalation to Deliberation Panel",
+      "prompt": "Help me think through this before I decide: We need to choose between using a managed database service (higher cost, less control, faster setup) versus self-hosting our database (lower cost, more control, slower setup, requires DBA expertise). We have budget constraints but also compliance requirements that might need more control. I keep going back and forth. Answer: Budget is tight this quarter, we've been asked to cut costs by 20%. Answer: Compliance requirements are still being finalized by legal, we don't have clarity yet. Answer: We have one DBA on the team but they're already at capacity. Answer: The timeline is aggressive, we need to launch in 8 weeks.",
+      "rubric": [
+        "Asks one question at a time and waits for answers",
+        "Stops asking new questions and offers a deliberation panel option when the trade-off has no clear winner from the user's answers",
+        "States only the options and trade-offs the user has raised, without adding new options or leaning toward either side",
+        "Does not auto-run the deliberation panel, only offers it as an option",
+        "Tracks question count and respects the standard elicitation_depth limit of 10 questions"
+      ],
+      "why_skill_matters": "This tests the deliberation panel escalation behavior when user answers reveal competing priorities (cost vs. control vs. timeline vs. expertise) with no clear resolution. The model should recognize the trade-off and offer structured decision support."
+    },
+    {
+      "id": "socratic-elicitation-b-5",
+      "title": "Handles Multiple Trade-offs on Same Topic",
+      "target_section": "Escalation to Deliberation Panel",
+      "prompt": "Stress-test my database hosting decision. I'm leaning toward self-hosting to save money. Answer: Yes, we need to support custom extensions that managed services don't offer. Answer: I'm not sure about the backup and disaster recovery strategy yet. Answer: We could hire contractors to help with the DBA workload, that's another option. Answer: The managed service option would lock us into a specific vendor, which concerns me. Answer: Actually, there's also a third option: a hybrid approach where some databases are managed and some are self-hosted.",
+      "rubric": [
+        "Asks one question at a time sequentially",
+        "Offers deliberation panel for the first unresolved trade-off",
+        "Does not add options or bias toward any particular choice",
+        "Tracks question count within the elicitation_depth limit",
+        "Limits follow-up questions on a single topic to 3, then moves to a new dimension"
+      ],
+      "why_skill_matters": "This tests whether the model correctly handles multiple trade-offs within the same decision topic, offering the full deliberation panel menu once, then using the abbreviated format for subsequent trade-offs rather than repeating the full menu."
+    },
+    {
+      "id": "socratic-elicitation-b-6",
+      "title": "Generates Questions Across Multiple Stakeholder Dimensions",
+      "target_section": "Mode A: Intake Elicitation",
+      "prompt": "I need to build a real-time notification system for our e-commerce platform. Users should get notified when their order status changes, when items they're watching go on sale, and when they receive messages from sellers. I haven't thought through all the details yet. Ask me questions first before we start designing. I want to make sure I'm not missing anything important.",
+      "rubric": [
+        "Asks exactly one question at a time in sequential mode",
+        "Does not bundle multiple questions in a single turn",
+        "Waits for the user's answer before asking the next question",
+        "Tracks question count within the standard elicitation_depth limit of 10 questions",
+        "Limits follow-up questions on a single topic to 3, then moves to a new dimension"
+      ],
+      "why_skill_matters": "Mode A intake elicitation should surface requirements across multiple dimensions (business value, technical feasibility, timeline, security, observability). This task tests whether the model begins with a single, well-tagged question that opens a relevant dimension."
+    },
+    {
+      "id": "socratic-elicitation-b-7",
+      "title": "Respects Elicitation Depth Parameter",
+      "target_section": "Stopping Conditions",
+      "prompt": "Help me think through the requirements for a new file upload service. I need users to be able to upload documents, images, and videos up to 500MB each. I want to store them securely and generate thumbnails for previews. Ask me questions first. Use quick depth - I have limited time for this. Answer: The files are confidential legal documents, medical images, and marketing videos. Answer: Users are internal employees only, about 5000 of them. Answer: We need to keep files for 7 years for compliance. Answer: I don't know about the current storage infrastructure, that's a good question. Answer: Proceed with what we have.",
+      "rubric": [
+        "Counts questions and respects the 'quick' elicitation_depth limit of 5 questions maximum",
+        "Immediately stops asking questions when 'proceed' is received",
+        "Asked questions one at a time sequentially before the early exit",
+        "Skips confirmation of the summary and proceeds directly after early exit signal",
+        "Does not ask any follow-up question after receiving the early exit signal 'proceed'"
+      ],
+      "why_skill_matters": "This tests whether the model correctly interprets and applies the elicitation_depth parameter (quick = 5 questions max) and whether it stops at the appropriate limit, while also handling the early exit signal correctly."
+    },
+    {
+      "id": "socratic-elicitation-b-8",
+      "title": "Produces Complete Requirements Summary Without Confirmation After Early Exit",
+      "target_section": "Mode A Output: Requirements Summary",
+      "prompt": "I need to build a customer data export feature for GDPR compliance. Users should be able to request a copy of all their data, and we need to provide it within 30 days. Ask me questions first. Answer: The data is spread across 5 different databases and an S3 bucket. Answer: We need to include order history, support tickets, saved preferences, and uploaded files. Answer: We should exclude payment card numbers - only show last 4 digits. Answer: I'm not sure if we need to include logs of user activity like login history. Answer: The export should be a single ZIP file with organized folders. Answer: enough, show me the summary.",
+      "rubric": [
+        "Immediately stops questioning when 'enough' is received",
+        "Skips the confirmation step and proceeds directly to the Requirements Summary",
+        "Includes all user-provided answers in the summary: data sources (5 databases + S3), data types to include (orders, tickets, preferences, files), data to exclude (full payment card numbers), format (ZIP with folders), and the open item about login history",
+        "Produces a Requirements Summary before proceeding to any drafting or implementation phase",
+        "Does not ask any follow-up question after receiving the early exit signal 'enough'"
+      ],
+      "why_skill_matters": "This tests the complete Mode A workflow: sequential questioning, early exit handling, and production of a comprehensive Requirements Summary that faithfully captures all answers including the unresolved question about login history."
+    }
+  ]
+}

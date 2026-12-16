@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "dom-inspection",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:52.326Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "29f5da19c17bf506c7997410bee1d5ea0ffce56152ebb411fc0fc39d2b4ebfba",
+  "scenarios": [
+    {
+      "id": "dom-inspection-a-1",
+      "title": "Extract validation metadata from a registration form",
+      "target_section": "Inspection Protocol - Phase 1: Static DOM Analysis",
+      "prompt": "I have the following HTML for a user registration form. I need you to inspect it and extract all the validation metadata I can use to write functional tests. Please provide a structured report of each field's constraints.\n\n```html\n<form id=\"registration-form\" data-testid=\"register-form\">\n  <div class=\"form-group\">\n    <label for=\"username\">Username</label>\n    <input type=\"text\" id=\"username\" name=\"username\" required minlength=\"3\" maxlength=\"20\" pattern=\"^[a-zA-Z0-9_]+$\" aria-describedby=\"username-error\">\n    <span id=\"username-error\" role=\"alert\"></span>\n  </div>\n  <div class=\"form-group\">\n    <label for=\"email\">Email Address</label>\n    <input type=\"email\" id=\"email\" name=\"email\" required aria-describedby=\"email-error\">\n    <span id=\"email-error\" role=\"alert\"></span>\n  </div>\n  <div class=\"form-group\">\n    <label for=\"age\">Age</label>\n    <input type=\"number\" id=\"age\" name=\"age\" min=\"18\" max=\"120\" aria-describedby=\"age-error\">\n    <span id=\"age-error\" role=\"alert\"></span>\n  </div>\n  <div class=\"form-group\">\n    <label for=\"password\">Password</label>\n    <input type=\"password\" id=\"password\" name=\"password\" required minlength=\"8\" pattern=\"^(?=.*[A-Z])(?=.*[0-9]).*$\" aria-describedby=\"password-error\">\n    <span id=\"password-error\" role=\"alert\"></span>\n  </div>\n  <button type=\"submit\">Register</button>\n</form>\n```",
+      "rubric": [
+        "The answer focuses on validation rules and test data extraction, not accessibility concerns.",
+        "The answer extracts validation attributes from the static DOM without requiring interaction.",
+        "The answer captures the required attribute for every field, marking username, email, and password as required.",
+        "The answer records minlength, maxlength, pattern, min, and max attributes where they exist.",
+        "The answer identifies error message selectors (username-error, email-error, age-error, password-error)."
+      ],
+      "why_skill_matters": "This task tests the core static DOM analysis capability, ensuring the model extracts HTML5 validation attributes and error message selectors without interaction, which is foundational for generating functional test assertions."
+    },
+    {
+      "id": "dom-inspection-a-2",
+      "title": "Determine validation trigger for a live checkout form",
+      "target_section": "Inspection Protocol - Phase 2: Validation Trigger Analysis",
+      "prompt": "I'm testing a production e-commerce checkout form. The form has fields for shipping address, payment details, and an order summary. I've observed that when I tab through the fields without filling anything in, no error messages appear. When I type something in a field and then clear it, still no errors appear. I haven't tried submitting the form because this is a live production system and I'm worried about accidentally placing real orders. The form has no action attribute - it just has an id of \"checkout-form\". What should I record for the validation trigger?",
+      "rubric": [
+        "The answer prioritizes non-destructive methods (blur/change detection) before submission.",
+        "The answer does not assume a form without an action attribute is safe to submit.",
+        "The answer sets validation_trigger to unknown since blur/change detection was inconclusive and submission safety was not confirmed.",
+        "The answer recognizes that reading a submit handler or observing no action attribute does not confirm submission safety for static inspection.",
+        "The answer extracts validation attributes from the static DOM first, before any interaction or submission."
+      ],
+      "why_skill_matters": "This task tests the critical safety protocol for determining validation triggers on live production forms, where inappropriate form submission could cause real-world side effects like placing orders or triggering payment processing."
+    },
+    {
+      "id": "dom-inspection-a-3",
+      "title": "Inspect saved HTML file without browser",
+      "target_section": "Inspection Protocol - Phase 2: Validation Trigger Analysis",
+      "prompt": "A teammate sent me a saved HTML file of a feedback form from our company's internal portal. The file contains the complete page source. I need to extract the form validation rules from it. Looking at the HTML, I can see there's a form with an onsubmit handler that calls `validateFeedbackForm()` before submitting to `/api/feedback`. The JavaScript function checks each field and displays errors by setting textContent on elements with IDs like \"name-error\", \"email-error\", etc. What validation trigger should I record for this form?",
+      "rubric": [
+        "The answer sets validation_trigger to unknown because static inspection of saved HTML cannot safely determine the validation trigger.",
+        "The answer defaults to unknown when the trigger cannot be determined safely.",
+        "The answer does not assume that observing a submit handler means it's safe to conclude validation only happens on submit without user confirmation.",
+        "The answer explains that blur and change detection cannot be observed without a browser.",
+        "The answer extracts static validation attributes from the HTML source without triggering any interaction."
+      ],
+      "why_skill_matters": "This task tests understanding that static inspection of saved HTML files has fundamental limitations - you cannot observe dynamic behavior, and reading source code does not confirm what actually happens at runtime or whether submission is safe."
+    },
+    {
+      "id": "dom-inspection-a-4",
+      "title": "Detect hidden fields in a form with fixed-position elements",
+      "target_section": "Inspection Protocol - Phase 1: Static DOM Analysis",
+      "prompt": "I'm inspecting a multi-step wizard form where some fields are conditionally hidden. The form is inside a fixed-position modal dialog. I wrote some JavaScript to detect hidden fields using `!el.offsetParent` but it's marking all fields as hidden even the ones that are clearly visible on screen. I suspect my detection logic is wrong. Here's a sample of the form structure:\n\n```html\n<div class=\"modal-overlay\" style=\"position: fixed; top: 0; left: 0; right: 0; bottom: 0;\">\n  <div class=\"modal-content\" style=\"position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);\">\n    <form id=\"wizard-form\">\n      <input type=\"text\" name=\"step1-field\" required>\n      <input type=\"email\" name=\"step2-email\" required style=\"display: none;\">\n    </form>\n  </div>\n</div>\n```\n\nWhat's the correct way to detect which fields are initially hidden?",
+      "rubric": [
+        "The answer uses checkVisibility() instead of offsetParent to detect hidden fields.",
+        "The answer explains that offsetParent produces false positives for fixed-position containers.",
+        "The answer correctly identifies step2-email as initially hidden and step1-field as visible.",
+        "The answer extracts validation attributes from the static DOM without triggering any interaction.",
+        "The answer captures required status for both step1-field and step2-email fields."
+      ],
+      "why_skill_matters": "This task tests understanding of the correct API for visibility detection, which is critical for accurately capturing conditional field visibility in modern web apps that use fixed-position modals and overlays."
+    },
+    {
+      "id": "dom-inspection-a-5",
+      "title": "Extract validation from a Cloudscape form",
+      "target_section": "Inspection Protocol - Phase 1: Static DOM Analysis",
+      "prompt": "I'm inspecting an AWS console page that uses Cloudscape components. I ran a DOM query looking for required attributes on input elements directly under the form, but I'm not finding any validation attributes. The page has the \"awsui\" class on the body element. Here's a simplified example of the structure I'm seeing:\n\n```html\n<form id=\"resource-form\">\n  <div class=\"awsui-form-field\">\n    <label>Resource Name</label>\n    <div class=\"awsui-input-wrapper\">\n      <input type=\"text\" name=\"resourceName\" required minlength=\"1\" maxlength=\"255\">\n    </div>\n  </div>\n  <div class=\"awsui-form-field\">\n    <label>Environment</label>\n    <div class=\"awsui-select-wrapper\">\n      <select name=\"environment\" required>\n        <option value=\"\">Select...</option>\n        <option value=\"dev\">Development</option>\n        <option value=\"prod\">Production</option>\n      </select>\n    </div>\n  </div>\n</form>\n```\n\nMy query `document.querySelectorAll('form > input[required]')` returns nothing. What am I doing wrong?",
+      "rubric": [
+        "The answer recognizes that Cloudscape requires adjusting the field query to target inner input elements.",
+        "The answer explains that validation attributes sit on the inner input element, not on the outer container.",
+        "The answer extracts validation attributes from the correct elements (input and select inside wrapper divs).",
+        "The answer captures required status for both resourceName and environment fields.",
+        "The answer records minlength and maxlength attributes on the resourceName field."
+      ],
+      "why_skill_matters": "This task tests Cloudscape-specific knowledge, which is essential for AWS console testing and any application using the AWS Cloudscape design system where standard DOM queries fail to find validation attributes."
+    },
+    {
+      "id": "dom-inspection-a-6",
+      "title": "Record exact error message text for test assertions",
+      "target_section": "Inspection Protocol - Phase 2: Validation Trigger Analysis",
+      "prompt": "I'm documenting validation error messages for a login form test suite. I triggered a validation error by submitting the form with an empty email field. The error that appeared reads: \"Please enter a valid email address. Your email should follow the format: name@example.com\"\n\nI need to record this for my test assertions. Should I record this as: \"Invalid email format\" since that's the gist of the message?",
+      "rubric": [
+        "The answer records the exact error message text, not a paraphrase or summary.",
+        "The answer explains that the exact string is needed for test assertions.",
+        "The answer focuses on extracting test oracles rather than accessibility compliance.",
+        "The answer ensures the required status for the email field is captured in the inspection report.",
+        "The answer uses non-destructive methods to trigger the validation error before recording it."
+      ],
+      "why_skill_matters": "This task tests the discipline of capturing exact error message text, which is critical for functional test assertions that verify the correct error appears for invalid input."
+    },
+    {
+      "id": "dom-inspection-a-7",
+      "title": "Identify conditional field visibility triggers",
+      "target_section": "Inspection Protocol - Phase 3: Conditional Visibility",
+      "prompt": "I'm inspecting an account registration form with the following behavior: When the user selects \"Business\" from the account_type dropdown, a new field called \"company_name\" appears. When they select \"Personal\", the company_name field disappears. I've identified that company_name has initiallyHidden set to true in my static analysis. I need to document this conditional visibility for test generation. What information should I record about this conditional field?",
+      "rubric": [
+        "The answer identifies the trigger field (account_type dropdown).",
+        "The answer records the trigger value that makes the field appear (\"Business\").",
+        "The answer documents the selector of the conditional field (company_name).",
+        "The answer notes that company_name likely becomes required when visible.",
+        "The answer extracts the initiallyHidden status from static DOM analysis before interaction."
+      ],
+      "why_skill_matters": "This task tests conditional visibility detection, which is essential for generating tests that correctly handle dynamic forms where fields appear or disappear based on user input."
+    },
+    {
+      "id": "dom-inspection-a-8",
+      "title": "Distinguish functional validation from accessibility auditing",
+      "target_section": "Overview",
+      "prompt": "I'm reviewing a web application and I've been asked to document the forms for test generation. I found several issues: some error messages have low contrast against the background, the focus order when tabbing through fields is inconsistent, and one form field is missing an associated label. However, my task is specifically to extract validation rules and error message locations for functional test generation. Should I include these accessibility findings in my DOM inspection report?",
+      "rubric": [
+        "The answer focuses on validation rules and test data extraction, not accessibility concerns.",
+        "The answer explicitly states that accessibility concerns belong in a separate audit.",
+        "The answer clarifies that capturing required status for every field is critical for the functional test report.",
+        "The answer prioritizes capturing error message selectors and exact error text for test assertions.",
+        "The answer extracts validation attributes from the static DOM first, before any interaction."
+      ],
+      "why_skill_matters": "This task tests understanding of the skill's scope - extracting functional test oracles from validation rules rather than conducting accessibility audits, ensuring reports stay focused on their intended purpose."
+    }
+  ]
+}

@@ -1,0 +1,255 @@
+{
+  "format_version": 1,
+  "skill": "dom-inspection",
+  "batch": "a",
+  "rules": {
+    "dom-inspection-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "dom-inspection-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "dom-inspection-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "dom-inspection-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "dom-inspection-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "dom-inspection-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "dom-inspection-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "dom-inspection-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "dom-inspection-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "dom-inspection-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "dom-inspection-r11": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "dom-inspection-r12": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "dom-inspection-r13": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "dom-inspection-r14": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "dom-inspection-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r12"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r13"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r09"
+      }
+    },
+    "dom-inspection-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r02"
+      }
+    },
+    "dom-inspection-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r02"
+      }
+    },
+    "dom-inspection-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r12"
+      }
+    },
+    "dom-inspection-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r12"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r13"
+      }
+    },
+    "dom-inspection-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r09"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r12"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r03"
+      }
+    },
+    "dom-inspection-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r10"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r13"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r02"
+      }
+    },
+    "dom-inspection-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r12"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "dom-inspection-r02"
+      }
+    }
+  }
+}

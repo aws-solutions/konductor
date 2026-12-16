@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "persistent-memory",
+  "requests": [
+    {
+      "id": "persistent-memory-sel-load-0",
+      "prompt": "no, this project uses pnpm, not npm. you've tried npm install twice now. remember that for next time",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "persistent-memory-sel-load-1",
+      "prompt": "FYI the integration tests here only work against localstack on port 4566, and the docs are wrong about 4567. keep that in mind across sessions so we don't rediscover it",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "persistent-memory-sel-load-2",
+      "prompt": "after that 20-minute fight with the build: the fix was setting NODE_OPTIONS=--max-old-space-size=4096 for tsc. make sure future sessions know that",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "persistent-memory-sel-load-3",
+      "prompt": "I prefer short answers with the command first and the explanation after. Please remember that about me.",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "persistent-memory-sel-load-4",
+      "prompt": "we just decided the team will use eventbridge for service-to-service events instead of sns. note the decision somewhere persistent for this workspace",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "persistent-memory-sel-none-10",
+      "prompt": "add a redis cache in front of the user profile lookups with a 5 minute TTL",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "persistent-memory-sel-none-11",
+      "prompt": "write a reusable skill for how we cut a release here: bump version, changelog, tag, publish - with the exact commands",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "persistent-memory-sel-none-12",
+      "prompt": "update CLAUDE.md with the build and test commands for this repo",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "persistent-memory-sel-none-13",
+      "prompt": "my node service leaks memory under load. help me find the leak with heap snapshots",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "persistent-memory-sel-none-14",
+      "prompt": "write an AGENTS.md for this repo with project overview, structure and setup commands",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

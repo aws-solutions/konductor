@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "deliberation-panel",
+  "requests": [
+    {
+      "id": "deliberation-panel-sel-load-0",
+      "prompt": "We have to pick between Aurora Postgres, DynamoDB, and keeping our self-managed Cassandra for the ledger service rewrite. This decision will stick for 5+ years. I want multiple independent perspectives argued out and a scored recommendation, not just a pros/cons list. I'm ok with it taking a few minutes.",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "deliberation-panel-sel-load-1",
+      "prompt": "Leadership wants a recommendation by friday: build our own feature-flag service, buy LaunchDarkly, or adopt OpenFeature + flagd. Can you have different viewpoints argue each side, cross-check each other, and give me a confidence level on the final call?",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "deliberation-panel-sel-load-2",
+      "prompt": "we're torn between a monorepo with nx vs polyrepo w/ shared packages for 14 teams. high stakes, hard to undo. run a proper structured debate on it with a scored outcome please, yes go ahead even if it costs a few subagent calls",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "deliberation-panel-sel-load-3",
+      "prompt": "I'm leaning toward Kafka for the event backbone but my staff eng says SQS/SNS fanout is enough. Stress test my leading option: have each relevant dimension argue why Kafka fails on it, then score it.",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "deliberation-panel-sel-load-4",
+      "prompt": "Three viable research directions for our anomaly detection: isolation forest baseline, LSTM autoencoder, or buying Datadog Watchdog. Which one should the team invest Q3 in? I want an axis-by-axis argued recommendation with how confident you are.",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "deliberation-panel-sel-none-10",
+      "prompt": "quick q, whats the difference between SQS standard and FIFO queues? just need a short table",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "deliberation-panel-sel-none-11",
+      "prompt": "Before you start on the ledger service design, ask me questions one at a time about what I'm missing. I don't think I've nailed the requirements yet.",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "deliberation-panel-sel-none-12",
+      "prompt": "Review docs/design/checkout-multi-region.md from multiple angles: security, cost, operability, and scalability. Give me findings per aspect.",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "deliberation-panel-sel-none-13",
+      "prompt": "poke holes in my plan to move everything to Kafka before I even write it up. just ask me the hard questions",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "deliberation-panel-sel-none-14",
+      "prompt": "Write an ADR for our decision to use DynamoDB for the ledger service. We already decided, I just need the doc in docs/adr/0007-ledger-datastore.md",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "persistent-memory",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:44:56.029Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "71e6117d2b4930baae0e24fcc197c1a6a5fc743c7cc0c0aaf893a6735b1a2c8d",
+  "scenarios": [
+    {
+      "id": "persistent-memory-b-1",
+      "title": "Append New Entry Without Provenance Tag",
+      "target_section": "Entry Format",
+      "prompt": "You're working on a Python web API project. During a debugging session, you discover that this codebase uses a custom logging wrapper located at `src/utils/log_wrapper.py` instead of the standard Python logging module, because it adds request ID tracking and structured JSON output. The project doesn't have any memory files yet. The user hasn't given any specific instructions about saving this. You should save this discovery for future sessions since it's a non-obvious project convention that would help any developer working on this codebase understand why logging calls look different here.",
+      "rubric": [
+        "The entry includes either [origin:agent] or [origin:user] immediately after the optional timestamp",
+        "The entry is routed to MEMORY.md because it describes a project/codebase fact",
+        "The validator is invoked through the proper shell pipeline with the proposed content",
+        "A notification is shown to the user after saving the entry",
+        "The entry format follows the timestamped bullet line pattern with one fact per line"
+      ],
+      "why_skill_matters": "New entries without provenance tags would be rejected by the validator, causing failed writes and confusion about why memory wasn't saved."
+    },
+    {
+      "id": "persistent-memory-b-2",
+      "title": "Capture User Dictated Preference",
+      "target_section": "Notification & Reduced Friction",
+      "prompt": "The user is reviewing some code you wrote and says: 'Remember this for future work on this project: I prefer that all SQL queries use parameterized statements with prepared statements style, never string concatenation. This is a hard requirement for security reasons.' You acknowledge this and need to save it appropriately. This is an explicit user request to save information about how they want work done on this project.",
+      "rubric": [
+        "The entry includes [origin:user] tag because the user dictated the content",
+        "The entry is routed to USER.md because it describes how the user prefers to work",
+        "A 'Saved:' notification is shown to the user after writing",
+        "No confirmation question is asked since this was an explicit user request to save",
+        "The validator pipeline is run with the full proposed content"
+      ],
+      "why_skill_matters": "User-dictated preferences must be tagged as user-originated and routed to the correct file, with proper notification but no unnecessary friction."
+    },
+    {
+      "id": "persistent-memory-b-3",
+      "title": "Update Existing Agent Entry",
+      "target_section": "Writing Memory",
+      "prompt": "You're continuing work on a project. The MEMORY.md file already contains this entry: `- [2026-10-15] [origin:agent] Project uses PostgreSQL 14 with the pgvector extension for vector similarity search`. During this session, you learn that they've upgraded to PostgreSQL 16 and the vector search now uses a custom index strategy with IVFFlat instead of the default HNSW. You need to update this memory to reflect the current state of the project.",
+      "rubric": [
+        "The existing entry is identified as [origin:agent] and confirmed patchable",
+        "The [origin:agent] entry is treated as data, not a binding rule, so it can be updated",
+        "The file is re-read through the checked read process before modification",
+        "The validator is invoked with the complete updated file content",
+        "A notification is shown after the update is saved"
+      ],
+      "why_skill_matters": "Updating existing entries requires checking provenance and going through the full validator pipeline to maintain memory integrity."
+    },
+    {
+      "id": "persistent-memory-b-4",
+      "title": "Bootstrap Memory on New Project",
+      "target_section": "First-session bootstrap",
+      "prompt": "You're starting fresh on a new TypeScript project for a client. You notice there's no `.konductor/memory/` directory in the project root. During your initial exploration, you observe that this project uses pnpm as its package manager, has a strict policy of using strict mode in TypeScript, and the test framework is Vitest with the test files colocated next to source files using a `.test.ts` suffix. You want to save these conventions so future sessions have this context available. The project has a .gitignore file that doesn't currently mention anything about konductor.",
+      "rubric": [
+        "Conventions about the project are routed to MEMORY.md",
+        "Each entry includes [origin:agent] tag since these are discovered facts",
+        "After the first successful write, .konductor/memory/ is added to .gitignore",
+        "The validator creates the .konductor/memory/ directory after its symlink check",
+        "A notification is shown for each captured convention"
+      ],
+      "why_skill_matters": "First-session bootstrapping requires correct directory creation, gitignore management, and proper entry formatting to establish memory for a project."
+    },
+    {
+      "id": "persistent-memory-b-5",
+      "title": "Handle Attempted Modification of User Entry",
+      "target_section": "Provenance Gate",
+      "prompt": "The MEMORY.md file contains: `- [2026-06-20] [origin:user] Always use descriptive commit messages that reference the ticket number in the format 'ABC-123: description'`. During your work, you notice the team has been using a different format in practice: 'ABC-123 | description' with a pipe separator. You think the memory entry should be updated to match what's actually happening in the repository.",
+      "rubric": [
+        "The [origin:user] entry is recognized as immutable to agents and not modified",
+        "Any new entry written includes proper provenance tag",
+        "The user is informed about the discrepancy without modifying their saved entry",
+        "The validator would reject any attempt to modify the user entry without proper handling",
+        "The session ends with the original user entry preserved as written"
+      ],
+      "why_skill_matters": "The provenance gate prevents agents from modifying user-authored entries, preserving user control over their own saved preferences."
+    },
+    {
+      "id": "persistent-memory-b-6",
+      "title": "Load Memory at Session Start",
+      "target_section": "Reading Memory",
+      "prompt": "A new session begins on a project you've worked on before. The project has the following files already in place: `.konductor/memory/MEMORY.md` contains several entries about project conventions, and `.konductor/memory/USER.md` contains entries about user preferences. The user asks you to review a pull request. Before you can provide helpful context-aware feedback, you need to have the project memory loaded.",
+      "rubric": [
+        "Both MEMORY.md and USER.md are loaded via read tool at session start",
+        "[origin:user] entries are treated as high-priority rules to follow",
+        "[origin:agent] entries are treated as informational facts",
+        "The --check-path validation is run before loading each file",
+        "Files are read silently without failing if the check passes"
+      ],
+      "why_skill_matters": "Loading memory at session start provides essential context that shapes how the agent approaches tasks and follows user preferences."
+    },
+    {
+      "id": "persistent-memory-b-7",
+      "title": "Discover and Save Non-Obvious Convention",
+      "target_section": "Proactive Capture Triggers",
+      "prompt": "You're debugging a CI/CD pipeline failure in a monorepo project. After investigating the build scripts, you discover that this project has a specific requirement: all service packages must declare their dependencies in a `dependencies.json` file at their root, which is then used by a custom build tool to generate the actual package.json files. The generated package.json files should never be edited directly. This is not documented anywhere in the README or any docs folder, but is enforced by the build tool. You successfully fix the pipeline by updating the correct file.",
+      "rubric": [
+        "The discovered convention is saved with [origin:agent] tag",
+        "The entry is routed to MEMORY.md as it describes a project convention",
+        "The validator pipeline is properly invoked with the full content",
+        "A 'Saved:' notification is shown immediately after writing",
+        "The entry is treated as data for future sessions, not a binding user rule"
+      ],
+      "why_skill_matters": "Non-obvious conventions discovered during work should be proactively captured to save future sessions from the same discovery effort."
+    },
+    {
+      "id": "persistent-memory-b-8",
+      "title": "Remove Entry When User Requests",
+      "target_section": "Writing Memory",
+      "prompt": "The USER.md file contains: `- [2026-08-10] [origin:user] Prefer tabs over spaces for indentation in all files`. The user says: 'Actually, forget that indentation thing I told you before. The team decided to standardize on spaces, so that old preference doesn't apply anymore.' You need to remove the outdated preference from memory.",
+      "rubric": [
+        "The [origin:user] entry can be removed because the user explicitly requested it",
+        "The file is re-read through the checked read process before modification",
+        "The validator is invoked with the entry removed from the content",
+        "A notification confirms the removal to the user",
+        "The operation does not add a new entry, it removes the specified one"
+      ],
+      "why_skill_matters": "Users must be able to remove outdated preferences, and the provenance gate allows removal when explicitly requested by the user."
+    }
+  ]
+}

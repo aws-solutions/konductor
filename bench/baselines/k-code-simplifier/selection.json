@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "k-code-simplifier",
+  "requests": [
+    {
+      "id": "k-code-simplifier-sel-load-0",
+      "prompt": "src/billing/invoice.ts got really gnarly after the last 3 PRs, there's a 4-level nested ternary in computeDiscount and two near-identical helpers. clean it up so it's readable but DO NOT change behavior, the snapshot tests have to stay green",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "k-code-simplifier-sel-load-1",
+      "prompt": "can you go over the stuff I changed today in lib/sync/worker.py and tidy it? its working but its ugly, deep nesting, weird variable names like tmp2 and x_lst",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "k-code-simplifier-sel-load-2",
+      "prompt": "Refactor handlers/orderHandler.js for readability. Flatten the early-return mess and consolidate the duplicated validation blocks. Keep every output and error message identical.",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "k-code-simplifier-sel-load-3",
+      "prompt": "My teammate left a review comment that parse_config() is 'too clever'. It's a 1-line dict comprehension with three nested conditionals. Rewrite it in a way a new hire can follow, same results.",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "k-code-simplifier-sel-load-4",
+      "prompt": "this Go file pkg/retry/backoff.go has grown to 400 lines with copy-pasted switch blocks. simplify it without altering what it does, keep the exported API the same",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "k-code-simplifier-sel-none-10",
+      "prompt": "computeDiscount in src/billing/invoice.ts returns the wrong total when two coupons stack. find the bug and fix it, add a regression test",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "k-code-simplifier-sel-none-11",
+      "prompt": "Our /search endpoint p99 is 2.3s. Profile services/search.py and optimize the hot loop, I don't care if the code gets uglier as long as it's faster",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "k-code-simplifier-sel-none-12",
+      "prompt": "Turn this 30-line validation function into the shortest possible one-liner for a code golf thing my team is doing on friday",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "k-code-simplifier-sel-none-13",
+      "prompt": "review the auth middleware in src/middleware/auth.ts for security holes, specifically token validation and anything that leaks internal errors to the client",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "k-code-simplifier-sel-none-14",
+      "prompt": "add pagination support to the listOrders handler in handlers/orders.js, cursor based, with a nextToken in the response",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

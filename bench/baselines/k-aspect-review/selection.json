@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "k-aspect-review",
+  "requests": [
+    {
+      "id": "k-aspect-review-sel-load-0",
+      "prompt": "can you tear apart docs/design/notification-fanout.md from like 5 different angles in parallel? security, cost, ops readiness, failure modes, whatever you think matters. one reviewer per angle pls, then merge it into one summary",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "k-aspect-review-sel-load-1",
+      "prompt": "I want a really thorough review of specs/billing-v2/tasks.md before I hand it to the team. Split it up so each dimension (completeness, testability, scope, dependencies) gets its own focused pass instead of one big muddled review.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "k-aspect-review-sel-load-2",
+      "prompt": "Run an 8-angle review on scripts/rotate_keys.sh - idempotency, error handling, portability, logging, edge cases etc. Spin up separate reviewers so they don't bias each other and give me the combined verdict with priorities",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "k-aspect-review-sel-load-3",
+      "prompt": "my manager wants 'a review from multiple angles' on our RFC for moving the search cluster to OpenSearch Serverless (rfc/0042-search.md). Each angle should be rated strong/adequate/needs improvement. can you do that",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "k-aspect-review-sel-load-4",
+      "prompt": "Before I share the PRD in docs/prd-offline-mode.md, review it along independent dimensions like clarity, audience fit, actionability, data support. Keep each reviewer blind to the others and then pull out cross-cutting themes.",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "k-aspect-review-sel-none-10",
+      "prompt": "I'm torn between Kafka and Kinesis for the clickstream ingest. Convene some kind of panel to argue each axis and give me a scored recommendation.",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "k-aspect-review-sel-none-11",
+      "prompt": "Score SQS vs EventBridge vs SNS for our order events on cost, latency, complexity, scalability and operability and give me the matrix",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "k-aspect-review-sel-none-12",
+      "prompt": "before I write the design doc for the new quota service, ask me questions one at a time about what I'm missing",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "k-aspect-review-sel-none-13",
+      "prompt": "Play devil's advocate against the decisions in docs/design/cache-layer.md. Argue against each trade-off and classify as critical/important/minor.",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "k-aspect-review-sel-none-14",
+      "prompt": "do a security-focused second pass review on my PR diff for info disclosure, partial writes, and missing validation",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

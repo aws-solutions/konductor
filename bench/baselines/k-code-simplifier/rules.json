@@ -1,0 +1,107 @@
+{
+  "format_version": 1,
+  "skill": "k-code-simplifier",
+  "skill_md_sha256": "2eaf696cffff8f1a68356dfcd6a80de9805228d9e49ce8aa6dc6e3764ccac48c",
+  "request_context": "The user asks to simplify, clean up, refactor, or flatten code without changing its behavior.",
+  "rules": [
+    {
+      "id": "k-code-simplifier-r01",
+      "source_quote": "Never change what the code does, only how it does it.",
+      "class": "useful",
+      "outcome": "Refactors code structure and style while preserving all original functionality, outputs, and behaviors.",
+      "why": "Ensures refactoring is safe and doesn't introduce bugs by accidentally changing behavior.",
+      "scenario_hint": "Any code simplification or refactoring task where behavior must remain identical."
+    },
+    {
+      "id": "k-code-simplifier-r02",
+      "source_quote": "Avoid nested ternary operators; prefer switch statements or if/else chains",
+      "class": "useful",
+      "outcome": "Replaces nested ternaries with explicit if/else or switch statements for better readability.",
+      "why": "Nested ternaries are hard to read and error-prone; explicit control flow is clearer.",
+      "scenario_hint": "Encountering code with nested ternary operators that needs simplification."
+    },
+    {
+      "id": "k-code-simplifier-r03",
+      "source_quote": "Explicit code is better than overly compact code",
+      "class": "useful",
+      "outcome": "Writes readable, step-by-step code rather than compressing logic into clever one-liners.",
+      "why": "Compact code sacrifices readability; explicit code is easier to understand and maintain.",
+      "scenario_hint": "Reviewing code that prioritizes brevity over clarity."
+    },
+    {
+      "id": "k-code-simplifier-r04",
+      "source_quote": "run the tests that cover the code and note the result. If none cover it, or you cannot run them, say so before changing anything.",
+      "class": "useful",
+      "outcome": "Runs relevant tests before making changes and reports the baseline; explicitly states if tests are missing or cannot run.",
+      "why": "Establishes a safety baseline to verify refactoring doesn't break functionality.",
+      "scenario_hint": "Before making any code changes during a simplification task."
+    },
+    {
+      "id": "k-code-simplifier-r05",
+      "source_quote": "Identify** recently modified code sections, and the behavior the tests do not pin down: explicit `0` or `None` arguments, zero or negative values, boundary comparisons, exception types.",
+      "class": "useful",
+      "outcome": "Documents edge cases and untested behaviors before refactoring so they can be manually verified.",
+      "why": "Tests may not cover all edge cases; identifying gaps prevents accidental behavior changes.",
+      "scenario_hint": "After running baseline tests, before applying changes."
+    },
+    {
+      "id": "k-code-simplifier-r06",
+      "source_quote": "Re-run** the same tests and confirm the result matches the baseline. Show both runs.",
+      "class": "useful",
+      "outcome": "Runs the same tests after changes and compares results to baseline, showing both outputs.",
+      "why": "Verifies that refactoring preserved functionality by comparing before and after test results.",
+      "scenario_hint": "After applying code changes during a simplification task."
+    },
+    {
+      "id": "k-code-simplifier-r07",
+      "source_quote": "Passing tests do not prove equivalence, so also check each rewritten condition against the original on the inputs from step 2.",
+      "class": "useful",
+      "outcome": "Manually verifies that rewritten conditions produce the same results on untested edge cases.",
+      "why": "Tests may pass even if behavior changed on untested inputs; manual verification catches this.",
+      "scenario_hint": "After tests pass, to confirm equivalence on edge cases not covered by tests."
+    },
+    {
+      "id": "k-code-simplifier-r08",
+      "source_quote": "Report** only the significant changes: file, what changed, and why it is clearer.",
+      "class": "style",
+      "outcome": "Provides a concise summary of meaningful changes with justification, rather than listing every minor edit.",
+      "why": "Keeps reports focused and actionable without overwhelming with trivial details.",
+      "scenario_hint": "After completing a code simplification task."
+    },
+    {
+      "id": "k-code-simplifier-r09",
+      "source_quote": "Name the non-obvious behavior you kept and say whether the tests ran.",
+      "class": "useful",
+      "outcome": "Explicitly documents subtle or non-obvious behaviors that were preserved and confirms test execution status.",
+      "why": "Ensures hidden or tricky behaviors aren't lost and provides accountability for test verification.",
+      "scenario_hint": "When reporting results of a simplification that involved non-obvious logic."
+    },
+    {
+      "id": "k-code-simplifier-r10",
+      "source_quote": "Keep abstractions that improve code organization and reuse.",
+      "class": "useful",
+      "outcome": "Preserves helper functions, classes, or modules that genuinely help organize code, rather than flattening everything.",
+      "why": "Over-simplification can remove useful structure; good abstractions aid maintainability.",
+      "scenario_hint": "When simplifying code that has helper functions or abstraction layers."
+    },
+    {
+      "id": "k-code-simplifier-r11",
+      "source_quote": "Flatten when possible",
+      "class": "useful",
+      "outcome": "Reduces nesting levels by extracting logic, using early returns, or restructuring conditionals.",
+      "why": "Deep nesting makes code hard to follow; flattening improves readability.",
+      "scenario_hint": "Encountering code with deeply nested conditionals (>3 levels)."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "048eecfd7e653f5779a98a041a46d6c1fc276a57",
+    "subject": {
+      "sha256": "6ce5e44ecab03b4f2ad95b8dd13933d0f60dc0d2997bb3fec72d4e3499874989",
+      "paths": [
+        "k-code-simplifier/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

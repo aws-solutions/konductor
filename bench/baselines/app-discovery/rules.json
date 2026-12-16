@@ -1,0 +1,107 @@
+{
+  "format_version": 1,
+  "skill": "app-discovery",
+  "skill_md_sha256": "f454a98fc6f8ad6ed6f1183c08e79a45042ad44c74ed562677f490a3e25fa5d8",
+  "request_context": "Requests to map and discover pages, controls, and form rules of a deployed web application before writing E2E tests or test plans.",
+  "rules": [
+    {
+      "id": "app-discovery-r01",
+      "source_quote": "If `credentials_file` is empty or absent, skip this phase (the app requires no authentication).",
+      "class": "useful",
+      "outcome": "Skips the authentication phase entirely when no credentials file is provided.",
+      "why": "Prevents unnecessary login attempts on apps that don't require authentication.",
+      "scenario_hint": "Running discovery on a public-facing website with no login requirement."
+    },
+    {
+      "id": "app-discovery-r02",
+      "source_quote": "Reuse the session for all subsequent pages — do NOT re-authenticate on every page",
+      "class": "useful",
+      "outcome": "Logs in once and maintains the same browser session throughout the entire crawl.",
+      "why": "Avoids redundant authentication calls and prevents session conflicts.",
+      "scenario_hint": "Crawling a multi-page SPA after OAuth login."
+    },
+    {
+      "id": "app-discovery-r03",
+      "source_quote": "If the login does NOT trigger a navigation/redirect (single-page apps that authenticate in place), do NOT use `waitForURL` — it will hang waiting for a redirect that never happens.",
+      "class": "useful",
+      "outcome": "Uses alternative wait strategies for SPAs instead of waitForURL during login.",
+      "why": "Prevents the discovery from hanging indefinitely on in-page authentication.",
+      "scenario_hint": "Logging into a React SPA with an AJAX-based login form."
+    },
+    {
+      "id": "app-discovery-r04",
+      "source_quote": "Track all visited URLs — do NOT visit the same URL twice",
+      "class": "useful",
+      "outcome": "Maintains a visited URL list and checks before navigating to prevent duplicates.",
+      "why": "Avoids infinite loops and wasted time on already-discovered pages.",
+      "scenario_hint": "Crawling an app with cross-linking between pages."
+    },
+    {
+      "id": "app-discovery-r05",
+      "source_quote": "Stop after 50 pages or 30 minutes, whichever comes first — if the limit is reached, note the cutoff in the report",
+      "class": "useful",
+      "outcome": "Enforces maximum page and time limits and documents when limits are hit.",
+      "why": "Prevents runaway crawls on large applications.",
+      "scenario_hint": "Discovering a large enterprise app with hundreds of pages."
+    },
+    {
+      "id": "app-discovery-r06",
+      "source_quote": "Do NOT navigate outside the app's domain (identity-provider redirects during authentication are permitted)",
+      "class": "useful",
+      "outcome": "Stops navigation when a link would leave the application's domain.",
+      "why": "Keeps discovery scoped to the target app and avoids crawling external sites.",
+      "scenario_hint": "Encountering external links or third-party integrations during crawl."
+    },
+    {
+      "id": "app-discovery-r07",
+      "source_quote": "For every form on each page, apply the `dom-inspection` skill",
+      "class": "useful",
+      "outcome": "Runs DOM inspection on all discovered forms to extract validation rules.",
+      "why": "Ensures form validation logic is captured for test generation.",
+      "scenario_hint": "Discovering a page with a registration or data entry form."
+    },
+    {
+      "id": "app-discovery-r08",
+      "source_quote": "MUST NOT log or display password values",
+      "class": "style",
+      "outcome": "Never writes password values to logs, reports, or output.",
+      "why": "Protects sensitive credentials from exposure in artifacts.",
+      "scenario_hint": "Handling credentials during authenticated discovery."
+    },
+    {
+      "id": "app-discovery-r09",
+      "source_quote": "If navigation fails or authentication is rejected, surface the error and stop — do not produce a partial report without noting the failure",
+      "class": "useful",
+      "outcome": "Reports errors immediately and halts rather than continuing with incomplete data.",
+      "why": "Prevents misleading partial discoveries that would lead to incomplete tests.",
+      "scenario_hint": "Login credentials are rejected or a page fails to load."
+    },
+    {
+      "id": "app-discovery-r10",
+      "source_quote": "`ui_framework` not detected and set",
+      "class": "useful",
+      "outcome": "Detects and records the UI framework (Cloudscape, Material-UI, or plain HTML) in the report.",
+      "why": "Enables framework-specific selector generation in downstream test creation.",
+      "scenario_hint": "Processing the first authenticated page after login."
+    },
+    {
+      "id": "app-discovery-r11",
+      "source_quote": "Forms present on page but `dom-inspection` not run",
+      "class": "useful",
+      "outcome": "Ensures DOM inspection is executed whenever forms are discovered.",
+      "why": "Guarantees form validation rules are captured for test coverage.",
+      "scenario_hint": "Finding a contact form or settings page with input fields."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "089311a9437512edc6b082d839a28140c23182df",
+    "subject": {
+      "sha256": "a8beadd8a1983bbabcb99309635b3e09f8059be0bd099345f11254b561035f4c",
+      "paths": [
+        "app-discovery/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

@@ -1,0 +1,238 @@
+{
+  "format_version": 1,
+  "skill": "socratic-elicitation",
+  "batch": "b",
+  "rules": {
+    "socratic-elicitation-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "socratic-elicitation-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "socratic-elicitation-r03": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "socratic-elicitation-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "socratic-elicitation-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "socratic-elicitation-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "socratic-elicitation-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "socratic-elicitation-r08": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "socratic-elicitation-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "socratic-elicitation-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "socratic-elicitation-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "socratic-elicitation-r12": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "socratic-elicitation-r13": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "socratic-elicitation-r14": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "socratic-elicitation-r15": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "socratic-elicitation-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r14"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r10"
+      }
+    },
+    "socratic-elicitation-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r13"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r12"
+      }
+    },
+    "socratic-elicitation-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r10"
+      }
+    },
+    "socratic-elicitation-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r11"
+      }
+    },
+    "socratic-elicitation-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r14"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r11"
+      }
+    },
+    "socratic-elicitation-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r12"
+      }
+    },
+    "socratic-elicitation-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r13"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "socratic-elicitation-r12"
+      }
+    }
+  }
+}

@@ -1,0 +1,201 @@
+{
+  "format_version": 1,
+  "skill": "progress-tracking",
+  "batch": "a",
+  "rules": {
+    "progress-tracking-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "progress-tracking-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "progress-tracking-r03": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "progress-tracking-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "progress-tracking-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "progress-tracking-r06": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "progress-tracking-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "progress-tracking-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "progress-tracking-r09": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "progress-tracking-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "progress-tracking-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "progress-tracking-r12": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "progress-tracking-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r01"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "progress-tracking-r09"
+      }
+    },
+    "progress-tracking-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r04"
+      }
+    },
+    "progress-tracking-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r10"
+      }
+    },
+    "progress-tracking-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r07"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "progress-tracking-r09"
+      }
+    },
+    "progress-tracking-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r08"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "progress-tracking-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r11"
+      }
+    },
+    "progress-tracking-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r11"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r11"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "progress-tracking-r11"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "progress-tracking-r09"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "progress-tracking-r09"
+      }
+    }
+  }
+}

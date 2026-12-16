@@ -1,0 +1,100 @@
+{
+  "format_version": 1,
+  "skill": "legacy-to-agentic-estimate",
+  "skill_md_sha256": "1e1469b640c924e88e89c1a2ba84b37cb2df81d5b21536c10aa8377ea9bd78a8",
+  "request_context": "Requests to convert legacy effort estimates into agentic SDLC estimates using tier inference and banded outputs.",
+  "rules": [
+    {
+      "id": "legacy-to-agentic-estimate-r01",
+      "source_quote": "Every item is `{ E_legacy, description }`",
+      "class": "useful",
+      "outcome": "Accepts only legacy value plus description per item, inferring tier rather than accepting explicit tier parameters.",
+      "why": "Keeps tiering honest by forcing inference from the description rather than allowing the user to cherry-pick tiers.",
+      "scenario_hint": "A user provides a batch of backlog items to re-baseline and expects the skill to classify them automatically."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-r02",
+      "source_quote": "A missing or non-numeric value is a **validation error** (`InvalidELegacyError`) — the agent will ask the user to clarify that row rather than failing with a stack trace.",
+      "class": "useful",
+      "outcome": "Prompts the user to fix invalid legacy values instead of crashing or silently defaulting.",
+      "why": "Prevents garbage-in-garbage-out and maintains user trust by surfacing problems cleanly.",
+      "scenario_hint": "An item arrives with E_legacy set to 'TBD' or a text string; the agent asks for a numeric value for that row."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-r03",
+      "source_quote": "A missing or empty description is a **validation error** (`MissingDescriptionError`), not a silent default.",
+      "class": "useful",
+      "outcome": "Rejects items without descriptions and asks the user to supply one rather than guessing or defaulting a tier.",
+      "why": "The entire tiering method depends on inferring from the description; skipping it would corrupt the estimate.",
+      "scenario_hint": "A user submits an item with only a legacy value and no task description."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-r04",
+      "source_quote": "The output is always a **range**, not a point — agentic work has higher oversight variance.",
+      "class": "useful",
+      "outcome": "Emits low/mid/high banded estimates rather than a single number.",
+      "why": "Reflects the inherent uncertainty in agentic work and prevents false precision.",
+      "scenario_hint": "A stakeholder asks for a converted estimate; the agent presents a band showing the variance."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-r05",
+      "source_quote": "Never apply the AI speedup to the invariant fraction — that is what `(1 − v)` protects.",
+      "class": "useful",
+      "outcome": "Applies compression only to the agent-variable (authoring) portion, leaving review/integration/security work uncompressed.",
+      "why": "Avoids the anti-pattern of applying blanket AI speedup to work that does not actually shrink.",
+      "scenario_hint": "A task includes significant stakeholder alignment and security review; the agent correctly excludes those from compression."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-r06",
+      "source_quote": "**Capability maturity (`C`)** as the dominant lever — the same task swings from big savings (−42%) to **nearly break-even (−2%)** purely by dropping `C`",
+      "class": "useful",
+      "outcome": "Emphasizes that mature, evaluator-backed capabilities drive savings more than task type alone.",
+      "why": "Sets correct expectations: without mature capabilities, even high-leverage tasks show minimal savings.",
+      "scenario_hint": "A team expects big savings on CRUD work but has no packaged capability; the agent surfaces the C parameter impact."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-r07",
+      "source_quote": "Surface the guess, never hide it.",
+      "class": "style",
+      "outcome": "Shows tier source (keyword or LLM) and confidence percentage in the output table, widening bands for low confidence.",
+      "why": "Makes uncertainty visible so users know which estimates are less reliable and should be reviewed.",
+      "scenario_hint": "An ambiguous description triggers model classification at low confidence; the agent flags it as inferred-llm with the confidence score."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-r08",
+      "source_quote": "Always include the measured-vs-assumed caveat; always flag escalated rows.",
+      "class": "style",
+      "outcome": "Ends every output with a reminder that parameters should be recalibrated from actual telemetry and highlights any LLM-escalated items.",
+      "why": "Maintains intellectual honesty about the limits of preset parameters and draws attention to the least certain classifications.",
+      "scenario_hint": "The output includes items classified via model fallback; the agent explicitly flags them for user review."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-r09",
+      "source_quote": "Treat this skill as a transitional tool: its credibility rests entirely on `L`, `τ`, `v`, and `C` measured from your own cycle-time telemetry.",
+      "class": "useful",
+      "outcome": "Advises the user that presets are starting points and credible estimates require team-specific calibration.",
+      "why": "Prevents over-trust in uncalibrated estimates and sets expectations for ongoing refinement.",
+      "scenario_hint": "A user treats the converted estimates as definitive; the agent reminds them to track actuals and recalibrate."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-r10",
+      "source_quote": "the bundled script is **deterministic and sandboxed (stdlib only, no network/LLM access)**",
+      "class": "useful",
+      "outcome": "Uses the prepare/finalize seam where the script handles math and the agent handles semantic classification.",
+      "why": "Maintains a clean separation: deterministic computation in the script, judgment from the agent.",
+      "scenario_hint": "Items need model classification; the agent runs prepare, classifies the low-confidence items, then runs finalize."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "87290548e90d7324dbc67c545d17f0d526d4eb76",
+    "subject": {
+      "sha256": "6f35e479d9cb9f3a7a83283ab4728a7f8e7f78124e2c51503a70b80bac55bcbd",
+      "paths": [
+        "legacy-to-agentic-estimate/SKILL.md",
+        "legacy-to-agentic-estimate/scripts/convert_estimates.py"
+      ],
+      "unresolved": []
+    }
+  }
+}

@@ -1,0 +1,216 @@
+{
+  "format_version": 1,
+  "skill": "docx-conversion",
+  "batch": "a",
+  "rules": {
+    "docx-conversion-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "docx-conversion-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "docx-conversion-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "docx-conversion-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "docx-conversion-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "docx-conversion-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "docx-conversion-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "docx-conversion-r08": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "docx-conversion-r09": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "docx-conversion-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r06"
+      }
+    },
+    "docx-conversion-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r04"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r06"
+      }
+    },
+    "docx-conversion-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r06"
+      }
+    },
+    "docx-conversion-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r06"
+      }
+    },
+    "docx-conversion-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r06"
+      }
+    },
+    "docx-conversion-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r06"
+      }
+    },
+    "docx-conversion-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r04"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "docx-conversion-r06"
+      }
+    }
+  }
+}

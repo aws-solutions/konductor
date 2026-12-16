@@ -1,0 +1,217 @@
+{
+  "format_version": 1,
+  "skill": "legacy-to-agentic-estimate",
+  "batch": "a",
+  "rules": {
+    "legacy-to-agentic-estimate-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "legacy-to-agentic-estimate-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "legacy-to-agentic-estimate-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "legacy-to-agentic-estimate-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "legacy-to-agentic-estimate-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "legacy-to-agentic-estimate-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "legacy-to-agentic-estimate-r07": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "legacy-to-agentic-estimate-r08": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "legacy-to-agentic-estimate-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "legacy-to-agentic-estimate-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "legacy-to-agentic-estimate-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r09"
+      }
+    },
+    "legacy-to-agentic-estimate-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r09"
+      }
+    },
+    "legacy-to-agentic-estimate-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r09"
+      }
+    },
+    "legacy-to-agentic-estimate-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r09"
+      }
+    },
+    "legacy-to-agentic-estimate-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r09"
+      }
+    },
+    "legacy-to-agentic-estimate-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r09"
+      }
+    },
+    "legacy-to-agentic-estimate-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r10"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r09"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "legacy-to-agentic-estimate-r04"
+      }
+    }
+  }
+}

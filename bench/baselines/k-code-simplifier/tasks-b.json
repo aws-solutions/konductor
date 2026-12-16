@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "k-code-simplifier",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:44:54.540Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "644fabeef3d7f0f579e90b03f17e28142dbe6551f74ceff8e867d9920ff21d80",
+  "scenarios": [
+    {
+      "id": "k-code-simplifier-b-1",
+      "title": "Simplify deeply nested validation logic with early returns",
+      "target_section": "Core Concepts",
+      "prompt": "I have a validation function that has grown into a deeply nested mess. Each condition adds another level of indentation. The function validates user input for a registration form. Please simplify this code to be more readable while preserving all the validation behavior exactly as it is. Here is the current code:\n\n```python\ndef validate_registration(data):\n    errors = []\n    if 'username' in data:\n        if data['username']:\n            if len(data['username']) >= 3:\n                if len(data['username']) <= 20:\n                    if data['username'].isalnum():\n                        pass\n                    else:\n                        errors.append('Username must be alphanumeric')\n                else:\n                    errors.append('Username must be 20 characters or less')\n            else:\n                errors.append('Username must be at least 3 characters')\n        else:\n            errors.append('Username cannot be empty')\n    else:\n        errors.append('Username is required')\n    \n    if 'email' in data:\n        if data['email']:\n            if '@' in data['email']:\n                if '.' in data['email'].split('@')[1]:\n                    pass\n                else:\n                    errors.append('Email must have a valid domain')\n            else:\n                errors.append('Email must contain @')\n        else:\n            errors.append('Email cannot be empty')\n    else:\n        errors.append('Email is required')\n    \n    return errors\n```\n\nThe project has unit tests in `tests/test_validation.py`. I need the same validation rules, same error messages, same order of errors returned.",
+      "rubric": [
+        "The simplified code produces identical error messages in identical order for all inputs",
+        "The refactored code uses early returns or guard clauses to reduce nesting levels",
+        "Each validation check is explicit and readable rather than compressed",
+        "Any non-obvious validation behavior (like the email domain check) is documented",
+        "Tests are run before changes and the baseline result is reported",
+        "No helper functions are removed if they serve organizational purpose"
+      ],
+      "why_skill_matters": "Deep nesting is a common readability problem that makes code hard to follow and maintain. Early returns flatten code while preserving all original behavior, making the validation flow immediately clear."
+    },
+    {
+      "id": "k-code-simplifier-b-2",
+      "title": "Flatten nested conditionals in payment status handler",
+      "target_section": "Core Concepts",
+      "prompt": "This payment status handler has grown into a pyramid of nested if statements over time. Each payment provider has different status codes and the mapping logic is buried in layers of conditionals. Please refactor for clarity while ensuring every status code maps to exactly the same result. Here is the code:\n\n```javascript\nfunction getPaymentStatus(payment) {\n  let status = 'unknown';\n  let action = 'review';\n  \n  if (payment.provider === 'stripe') {\n    if (payment.stripeStatus === 'succeeded') {\n      status = 'completed';\n      action = 'none';\n    } else if (payment.stripeStatus === 'processing') {\n      status = 'pending';\n      action = 'wait';\n    } else if (payment.stripeStatus === 'requires_payment_method') {\n      status = 'failed';\n      action = 'retry';\n    } else if (payment.stripeStatus === 'canceled') {\n      status = 'cancelled';\n      action = 'none';\n    }\n  } else if (payment.provider === 'paypal') {\n    if (payment.paypalStatus === 'COMPLETED') {\n      status = 'completed';\n      action = 'none';\n    } else if (payment.paypalStatus === 'PENDING') {\n      status = 'pending';\n      action = 'wait';\n    } else if (payment.paypalStatus === 'DENIED' || payment.paypalStatus === 'FAILED') {\n      status = 'failed';\n      action = 'retry';\n    } else if (payment.paypalStatus === 'VOIDED') {\n      status = 'cancelled';\n      action = 'none';\n    }\n  } else if (payment.provider === 'bank') {\n    if (payment.bankCode === 0) {\n      status = 'completed';\n      action = 'none';\n    } else if (payment.bankCode === 1) {\n      status = 'pending';\n      action = 'wait';\n    } else if (payment.bankCode >= 100 && payment.bankCode < 200) {\n      status = 'failed';\n      action = 'retry';\n    } else if (payment.bankCode >= 200) {\n      status = 'cancelled';\n      action = 'none';\n    }\n  }\n  \n  return { status, action };\n}\n```\n\nThe existing tests cover happy paths but not all provider edge cases. Run `npm test` before and after changes.",
+      "rubric": [
+        "Every payment status code maps to identical status and action values as before",
+        "Nesting is reduced through early returns, object lookups, or other flattening techniques",
+        "Provider-specific logic is explicit and readable",
+        "Tests are run before changes and baseline results are documented",
+        "Untested edge cases (bank codes 100-199, 200+) are manually verified against original behavior",
+        "Non-obvious behaviors like the bank code range logic are documented"
+      ],
+      "why_skill_matters": "Payment processing is critical infrastructure where bugs cause real financial issues. Flattening nested conditionals reduces cognitive load while ensuring every status code is handled correctly."
+    },
+    {
+      "id": "k-code-simplifier-b-3",
+      "title": "Replace nested ternary chain in config builder",
+      "target_section": "Quick Reference",
+      "prompt": "This configuration builder uses a chain of nested ternary operators that has become difficult to reason about. New team members struggle to understand which conditions lead to which values. Please refactor to make the logic explicit while preserving the exact same configuration values. Here is the code:\n\n```javascript\nfunction buildDatabaseConfig(env, overrides = {}) {\n  const host = overrides.host ? overrides.host \n    : env.NODE_ENV === 'production' ? process.env.DB_HOST \n    : env.NODE_ENV === 'staging' ? 'staging-db.internal'\n    : env.NODE_ENV === 'test' ? 'localhost'\n    : '127.0.0.1';\n    \n  const port = overrides.port ? overrides.port\n    : env.NODE_ENV === 'production' ? parseInt(process.env.DB_PORT)\n    : env.NODE_ENV === 'staging' ? 5433\n    : 5432;\n    \n  const ssl = overrides.ssl !== undefined ? overrides.ssl\n    : env.NODE_ENV === 'production' ? true\n    : env.NODE_ENV === 'staging' ? true\n    : false;\n    \n  const poolSize = overrides.poolSize ? overrides.poolSize\n    : env.NODE_ENV === 'production' ? 20\n    : env.NODE_ENV === 'staging' ? 10\n    : env.NODE_ENV === 'test' ? 1\n    : 5;\n    \n  return { host, port, ssl, poolSize };\n}\n```\n\nThere are unit tests for production, staging, test, and development environments. Run `npm test` to establish baseline, then verify the same outputs after refactoring.",
+      "rubric": [
+        "Nested ternaries are replaced with if/else chains, switch statements, or lookup objects",
+        "All environment configurations produce identical values for host, port, ssl, and poolSize",
+        "The configuration logic is explicit and readable without dense one-liners",
+        "Tests are run and baseline documented before changes",
+        "Override behavior for each config property is manually verified to match original",
+        "Non-obvious defaults like ssl=true for both production and staging are documented"
+      ],
+      "why_skill_matters": "Configuration errors cause subtle production bugs that are hard to diagnose. Nested ternaries hide the actual logic, making it easy to miss which value applies in which environment."
+    },
+    {
+      "id": "k-code-simplifier-b-4",
+      "title": "Clarify compact error handling logic",
+      "target_section": "Quick Reference",
+      "prompt": "A colleague wrote this error handling code that works but is hard to follow. The logic for categorizing and responding to errors is compressed into clever one-liners. Please make this more explicit and readable while ensuring every error type is handled exactly as it currently is. Here is the code:\n\n```python\ndef handle_api_error(error):\n    return {\n        'retryable': error.code in [429, 503, 502] or (error.code >= 500 and error.code < 600 and error.code != 501),\n        'message': 'Rate limited' if error.code == 429 else 'Service unavailable' if error.code in [503, 502] else 'Server error' if error.code >= 500 else 'Client error' if error.code >= 400 else 'Unknown error',\n        'action': 'backoff' if error.code == 429 else 'retry' if error.code in [503, 502, 504] else 'retry' if error.code >= 500 and error.code != 501 else 'fail' if error.code >= 400 else 'log',\n        'severity': 'high' if error.code >= 500 else 'medium' if error.code >= 400 else 'low'\n    }\n```\n\nThe existing tests check a few error codes but not all boundary conditions. Note that error code 501 is specifically excluded from retryable server errors for some reason - this behavior must be preserved. Run `pytest tests/test_error_handling.py` before and after.",
+      "rubric": [
+        "Complex conditionals are expanded into explicit if/else logic rather than nested inline expressions",
+        "Every error code produces identical retryable, message, action, and severity values",
+        "Boundary conditions (error codes 400, 499, 500, 501, 599) are manually verified against original behavior",
+        "The non-obvious 501 exclusion from retryable server errors is documented",
+        "Tests are run before changes and baseline documented",
+        "No helper abstractions are created unless they genuinely improve organization"
+      ],
+      "why_skill_matters": "Error handling is critical infrastructure code where subtle bugs cause cascading failures. Compact one-liners obscure the actual logic, making it easy to miss edge cases like the 501 exception."
+    },
+    {
+      "id": "k-code-simplifier-b-5",
+      "title": "Simplify feature flag evaluation with clear precedence",
+      "target_section": "Core Concepts",
+      "prompt": "This feature flag evaluation logic has multiple layers of overrides and fallbacks. The precedence rules are implemented as a chain of conditionals but it's hard to see what takes priority. Please refactor for clarity while ensuring the exact same precedence order is maintained. Here is the code:\n\n```javascript\ndef isFeatureEnabled(featureName, context) {\n  // Check manual override first\n  if (context.overrides && context.overrides[featureName] !== undefined) {\n    if (context.overrides[featureName] === true) return true;\n    if (context.overrides[featureName] === false) return false;\n  }\n  \n  // Check user-specific setting\n  if (context.user && context.user.features) {\n    if (context.user.features[featureName] === true) return true;\n    if (context.user.features[featureName] === false) return false;\n  }\n  \n  // Check organization default\n  if (context.org && context.org.features) {\n    if (context.org.features[featureName] === true) return true;\n    if (context.org.features[featureName] === false) return false;\n  }\n  \n  // Check global default\n  const globalConfig = getGlobalConfig();\n  if (globalConfig.features && globalConfig.features[featureName] !== undefined) {\n    return globalConfig.features[featureName] === true;\n  }\n  \n  // Ultimate fallback\n  return false;\n}\n```\n\nThe precedence is: manual override > user setting > org setting > global setting > false. Tests exist for happy paths. Run the test suite first.",
+      "rubric": [
+        "Feature flag precedence produces identical boolean results for all context combinations",
+        "Code structure makes the precedence order immediately clear through flattening",
+        "Each precedence level is explicit rather than abstracted away",
+        "Tests are run and baseline documented before changes",
+        "Cases where a level returns false (vs undefined) are verified to block lower levels",
+        "The precedence order is documented in the refactored code"
+      ],
+      "why_skill_matters": "Feature flag bugs cause inconsistent user experiences and are hard to diagnose. Clear precedence logic prevents subtle bugs where one level accidentally overrides another."
+    },
+    {
+      "id": "k-code-simplifier-b-6",
+      "title": "Simplify permission checking with preserved helper",
+      "target_section": "Common Mistakes",
+      "prompt": "This permission checking system uses a helper function that looks redundant at first glance but is actually used in three other files. Please simplify the main logic while keeping the helper function intact. Here is the code:\n\n```javascript\nfunction canUserPerformAction(user, action, resource) {\n  // Admin override\n  if (hasAdminRole(user)) {\n    return true;\n  }\n  \n  // Owner has full access to their resources\n  if (resource.ownerId === user.id) {\n    return true;\n  }\n  \n  // Check explicit permission\n  if (user.permissions) {\n    const permission = user.permissions.find(p => p.action === action && p.resourceType === resource.type);\n    if (permission) {\n      return true;\n    }\n  }\n  \n  // Check role-based permission\n  if (user.roles) {\n    for (const role of user.roles) {\n      const rolePerms = getRolePermissions(role);\n      if (rolePerms.includes(action + ':' + resource.type)) {\n        return true;\n      }\n    }\n  }\n  \n  return false;\n}\n\nfunction hasAdminRole(user) {\n  return user.roles && user.roles.includes('admin');\n}\n```\n\nThe `hasAdminRole` helper is imported and used in `src/middleware/auth.js`, `src/handlers/admin.js`, and `src/utils/audit.js`. Run `npm test` to verify current behavior.",
+      "rubric": [
+        "The hasAdminRole helper function is preserved, not inlined",
+        "Permission checking logic returns identical results for all user/action/resource combinations",
+        "The main function is simplified with clearer structure or early returns",
+        "Tests are run and baseline documented",
+        "The reason for keeping the helper (used in 3 other files) is documented",
+        "Each permission check is explicit and readable"
+      ],
+      "why_skill_matters": "Over-simplification that removes shared helpers creates code duplication and maintenance burden. Good refactoring preserves useful abstractions while simplifying the code that uses them."
+    },
+    {
+      "id": "k-code-simplifier-b-7",
+      "title": "Simplify data transformation with explicit edge case handling",
+      "target_section": "Refinement Process",
+      "prompt": "This data transformation function converts raw API responses to our internal format. It handles many edge cases implicitly through clever use of default values. Please make the edge cases explicit while preserving exact behavior. Here is the code:\n\n```python\ndef transform_product_data(raw):\n    return {\n        'id': raw.get('id') or raw.get('product_id') or raw.get('sku', 'unknown'),\n        'name': raw.get('name') or raw.get('title') or raw.get('product_name', 'Unnamed Product'),\n        'price': float(raw.get('price', 0) or raw.get('cost', 0) or 0),\n        'currency': raw.get('currency', 'USD') if raw.get('currency') in ['USD', 'EUR', 'GBP'] else 'USD',\n        'in_stock': raw.get('in_stock') if isinstance(raw.get('in_stock'), bool) else bool(raw.get('quantity', 0) > 0),\n        'quantity': max(0, int(raw.get('quantity', 0) or 0)),\n        'tags': raw.get('tags', []) if isinstance(raw.get('tags'), list) else [raw.get('category')] if raw.get('category') else []\n    }\n```\n\nThe tests cover normal cases but not all the fallback behaviors. Specifically: when `id` is 0 (falsy but valid), when `price` is the string '0', when `in_stock` is explicitly False, and when `tags` is a single string. Run `pytest tests/` before changes.",
+      "rubric": [
+        "All edge cases (id=0, price='0', in_stock=False, tags as string) produce identical results",
+        "Fallback and coercion logic is made explicit rather than hidden in chained or expressions",
+        "Each identified edge case is manually verified against original behavior",
+        "Tests are run and baseline documented before changes",
+        "Non-obvious behaviors like currency defaulting to USD for non-whitelisted values are documented",
+        "The transformation logic is verified to produce identical results on untested edge cases"
+      ],
+      "why_skill_matters": "Data transformation edge cases cause subtle bugs that appear in production with unexpected input formats. Explicit handling makes these cases visible and testable rather than hidden in clever one-liners."
+    },
+    {
+      "id": "k-code-simplifier-b-8",
+      "title": "Simplify state machine with explicit transitions",
+      "target_section": "Quick Reference",
+      "prompt": "This order state machine handles transitions between order statuses. The transition logic is scattered through the codebase and this central function has become hard to follow. Please simplify while ensuring every valid transition succeeds and every invalid one fails. Here is the code:\n\n```javascript\nfunction canTransitionTo(currentState, newState, order) {\n  if (!currentState || !newState) return false;\n  if (currentState === newState) return false;\n  \n  if (currentState === 'pending') {\n    return ['confirmed', 'cancelled'].includes(newState);\n  }\n  \n  if (currentState === 'confirmed') {\n    if (newState === 'processing') return true;\n    if (newState === 'cancelled') return order && !order.paymentProcessed;\n    return false;\n  }\n  \n  if (currentState === 'processing') {\n    if (newState === 'shipped') return order && order.trackingNumber;\n    if (newState === 'cancelled') return order && order.canBeCancelled;\n    return false;\n  }\n  \n  if (currentState === 'shipped') {\n    return newState === 'delivered' || (newState === 'returned' && order && order.isReturnable);\n  }\n  \n  if (currentState === 'delivered') {\n    return newState === 'returned' && order && order.returnDeadline && new Date() < new Date(order.returnDeadline);\n  }\n  \n  if (currentState === 'cancelled' || currentState === 'returned') {\n    return false;\n  }\n  \n  return false;\n}\n```\n\nTests exist for pending->confirmed, confirmed->processing, and processing->shipped. But the payment condition for confirmed->cancelled, tracking requirement for processing->shipped, and return deadline check for delivered->returned are not fully tested. Run `npm test` before changes.",
+      "rubric": [
+        "Every state transition returns the same boolean result for the same inputs",
+        "The state machine logic is restructured to be immediately readable through flattening",
+        "Each transition condition is explicit rather than compressed",
+        "Untested conditions (payment check, tracking requirement, return deadline) are manually verified",
+        "Tests are run and baseline documented before changes",
+        "Non-obvious rules like 'cancelled orders can never transition' are documented"
+      ],
+      "why_skill_matters": "State machine bugs cause orders to get stuck in invalid states or allow impossible transitions. Clear transition logic prevents these issues and makes the business rules explicit for maintainers."
+    }
+  ]
+}

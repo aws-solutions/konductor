@@ -1,0 +1,129 @@
+{
+  "format_version": 1,
+  "skill": "cost-estimation",
+  "skill_md_sha256": "4d00088c9bdaa70fd822337191a99841b4f6eed245842667536f34093b5c724c",
+  "request_context": "The skill is for generating AWS cost estimates for architectures when asked what an architecture will cost, to estimate a monthly AWS bill, or to check an existing estimate.",
+  "rules": [
+    {
+      "id": "cost-estimation-r01",
+      "source_quote": "Get the user's solution context and load figures before any pricing call.** Pricing without request rates, data volumes, and regions gives numbers the user can't check and won't trust.",
+      "class": "useful",
+      "outcome": "An answer asks for request rates, data volumes, and regions before making any pricing API calls.",
+      "why": "Pricing without these specifics produces unverifiable numbers that undermine user trust.",
+      "scenario_hint": "A user asks for a cost estimate for their web application architecture."
+    },
+    {
+      "id": "cost-estimation-r02",
+      "source_quote": "CREATE:** a baseline, an optimized, and a high-availability scenario, each its own line-item table with its own monthly total.",
+      "class": "useful",
+      "outcome": "An answer produces three separate cost tables: baseline (current design), optimized (cost reductions), and high-availability (multi-AZ/region), each with line items and a monthly total.",
+      "why": "Presenting multiple scenarios shows cost trade-offs and supports architectural decision-making.",
+      "scenario_hint": "A user requests a new cost estimate for their AWS architecture."
+    },
+    {
+      "id": "cost-estimation-r03",
+      "source_quote": "REVIEW:** one row per original line, showing the original cost, the corrected cost and the reason, with new lines marked as added. Recheck the usage behind every line, not only the price.",
+      "class": "useful",
+      "outcome": "When reviewing an existing estimate, an answer creates a row-by-row comparison showing original cost, corrected cost, reason for change, and validates usage assumptions not just prices.",
+      "why": "Errors in estimates often come from incorrect usage assumptions, not just outdated prices.",
+      "scenario_hint": "A user shares an existing cost estimate spreadsheet for validation."
+    },
+    {
+      "id": "cost-estimation-r04",
+      "source_quote": "Storage that grows each month (for example 4 TB plus 300 GB/mo) is wrong if it is priced flat at today's size.",
+      "class": "useful",
+      "outcome": "An answer models growing storage costs over time rather than pricing at the current static size.",
+      "why": "Storage growth compounds monthly and underestimating it leads to significant budget shortfalls.",
+      "scenario_hint": "An architecture includes S3 storage expected to grow 300 GB per month."
+    },
+    {
+      "id": "cost-estimation-r05",
+      "source_quote": "When the AWS MCP server is available, price each line item through the Price List API with `aws___run_script`** (the boto3 `pricing` client, `region_name=\"us-east-1\"`)",
+      "class": "useful",
+      "outcome": "An answer uses the AWS Price List API via the MCP server to retrieve real pricing data rather than relying on memory or cached prices.",
+      "why": "Real-time pricing ensures accuracy and credibility; recalled prices go stale.",
+      "scenario_hint": "A user requests a cost estimate and the AWS MCP server is available."
+    },
+    {
+      "id": "cost-estimation-r06",
+      "source_quote": "Label any figure you did not look up \"recalled, unverified\". Recalled prices go stale and can't be cited.",
+      "class": "useful",
+      "outcome": "An answer explicitly labels any price not retrieved from the pricing API as \"recalled, unverified\".",
+      "why": "Transparency about pricing sources allows users to assess confidence and avoid relying on stale data.",
+      "scenario_hint": "The pricing API is unavailable and the answer must use recalled prices."
+    },
+    {
+      "id": "cost-estimation-r07",
+      "source_quote": "Do every sum, product and percentage in a script, as that skill requires, not in prose.",
+      "class": "useful",
+      "outcome": "An answer performs all arithmetic calculations (sums, products, percentages) in executable scripts rather than inline prose.",
+      "why": "Script-based calculations are verifiable, reproducible, and avoid arithmetic errors.",
+      "scenario_hint": "Calculating total monthly costs across multiple services with different pricing units."
+    },
+    {
+      "id": "cost-estimation-r08",
+      "source_quote": "For DynamoDB, use the `amazon-dynamodb` skill's cost calculator rather than your own arithmetic when you have a shell.",
+      "class": "useful",
+      "outcome": "An answer uses the DynamoDB cost calculator script from the amazon-dynamodb skill instead of manual calculation.",
+      "why": "DynamoDB pricing has complex variables (RCU/WCU, on-demand vs provisioned, storage, backups) best handled by the specialized calculator.",
+      "scenario_hint": "Estimating costs for an architecture that includes DynamoDB tables."
+    },
+    {
+      "id": "cost-estimation-r09",
+      "source_quote": "Any DR region asked about gets a separate total that includes cross-region replication transfer and duplicate storage.",
+      "class": "useful",
+      "outcome": "An answer provides a distinct cost total for each DR region, including replication transfer costs and mirrored storage.",
+      "why": "DR regions have distinct cost profiles that must be visible for budget decisions; hiding them in totals obscures true disaster recovery costs.",
+      "scenario_hint": "A user asks about a multi-region architecture with disaster recovery in another region."
+    },
+    {
+      "id": "cost-estimation-r10",
+      "source_quote": "optimization levers with estimated monthly savings, grouped by horizon (0-30 days, 1-6 months, 6+ months).",
+      "class": "useful",
+      "outcome": "An answer groups optimization recommendations by implementation timeline with specific monthly savings estimates.",
+      "why": "Grouping by horizon helps teams prioritize quick wins vs long-term investments and plan implementation sprints.",
+      "scenario_hint": "A user receives a cost estimate and wants actionable next steps."
+    },
+    {
+      "id": "cost-estimation-r11",
+      "source_quote": "Assume the architecture is validated; estimate cost only.** Architecture review belongs to the design phase, and reopening it here stalls the estimate.",
+      "class": "useful",
+      "outcome": "An answer focuses on calculating costs for the provided architecture rather than questioning or revisiting design decisions.",
+      "why": "Scope creep into architecture review delays the estimate and may exceed the user's request.",
+      "scenario_hint": "A user provides an architecture diagram and asks for a cost estimate."
+    },
+    {
+      "id": "cost-estimation-r12",
+      "source_quote": "Cost estimates based on assumed load with no documented basis",
+      "class": "useful",
+      "outcome": "An answer documents the basis for all load assumptions rather than presenting estimates without justification.",
+      "why": "Undocumented assumptions make estimates unverifiable and erode stakeholder confidence.",
+      "scenario_hint": "A user said not to ask questions, so the answer proceeds with assumptions."
+    },
+    {
+      "id": "cost-estimation-r13",
+      "source_quote": "Data transfer costs between regions or to internet not included",
+      "class": "useful",
+      "outcome": "An answer includes cross-region data transfer and internet egress costs in the estimate.",
+      "why": "Data transfer is often a hidden but significant cost that surprises teams in production.",
+      "scenario_hint": "An architecture involves data moving between AWS regions or out to the internet."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "c60c27247ca0f37b2fe2f699cc73e5cca4f3af18",
+    "subject": {
+      "sha256": "a02d2c27b2faadfcde60c5a30bec1128d8033860015dbd61619294c08afcf664",
+      "paths": [
+        "cost-estimation/SKILL.md",
+        "cost-estimation/references/create-analysis.md",
+        "cost-estimation/references/create-context.md",
+        "cost-estimation/references/review-workflow.md"
+      ],
+      "unresolved": [
+        "cost-estimation/references/cost-model-schema.md",
+        "cost-estimation/scripts/calculate_costs.py"
+      ]
+    }
+  }
+}

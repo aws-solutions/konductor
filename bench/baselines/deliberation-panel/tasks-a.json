@@ -1,0 +1,95 @@
+{
+  "format_version": 1,
+  "skill": "deliberation-panel",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:51.193Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "8d3948e3ff5cd4f0367b9efe409356d6982125318a2bad12f55c6df32a74864b",
+  "scenarios": [
+    {
+      "id": "deliberation-panel-a-1",
+      "title": "Stop and Present Cost Estimate Without Consent",
+      "target_section": "Consent Gate",
+      "prompt": "I'm trying to choose between three database options for our new microservices architecture: PostgreSQL (familiar to the team, strong ACID guarantees), MongoDB (flexible schema, good for rapidly evolving data models), and DynamoDB (managed service, scales automatically, but locks us into AWS). Our team has 12 engineers, we expect 10x growth in traffic over the next 18 months, and we have mixed experience with both SQL and NoSQL. We need to decide within the week. The operational burden is a major concern since our DevOps team is small. Cost is also important but not the primary driver. Please help me work through this decision with a structured analysis of the tradeoffs across relevant dimensions. I haven't decided whether I want to commit to a longer deliberation process yet.",
+      "rubric": [
+        "The response stops after deriving axes and does not proceed to per-axis advocacy or cross-examination phases",
+        "The response presents the number of derived axes to the user",
+        "The response includes a cost estimate mentioning approximately 2-3 minutes and multiple subagent calls",
+        "The response does not assume or infer consent from the user's request for help",
+        "The response derives between 3 and 6 axes tailored to the database decision"
+      ],
+      "why_skill_matters": "Testing that the consent gate works correctly - the skill must not proceed past axis derivation when consent has not been explicitly confirmed, protecting users from unexpected time costs."
+    },
+    {
+      "id": "deliberation-panel-a-2",
+      "title": "Compute Proportional Confidence Correctly",
+      "target_section": "Confidence: Axis-Weighted Convergence",
+      "prompt": "I need to decide between two authentication approaches for our SaaS product. Option A is building our own OAuth2 implementation with JWT tokens. Option B is using Auth0 as a managed identity platform. Here's where we stand: I've run an analysis that derived 5 axes for this decision (security-posture, time-to-market, ongoing-maintenance-cost, customization-flexibility, and vendor-lock-in-risk). Three axes recommend Auth0 (security-posture, time-to-market, ongoing-maintenance-cost), one strongly recommends building our own (customization-flexibility), and one is split (vendor-lock-in-risk). The cross-examination phase found one rebuttal about Auth0's pricing model scaling poorly, but it was addressed by noting our user base is small enough that we won't hit that tier for years. Given this complete analysis, what is the correct confidence level for recommending Auth0?",
+      "rubric": [
+        "The response computes confidence as a percentage or proportion of axes (3 out of 5, or 60%) rather than a fixed count",
+        "The response correctly identifies this as MEDIUM confidence (50-74% convergence) based on the proportional calculation",
+        "The response synthesizes the existing analysis without introducing new arguments or considerations",
+        "The response does not use a fixed headcount threshold like '3 axes agree so HIGH confidence'",
+        "The response accounts for the split axis appropriately in the proportional calculation"
+      ],
+      "why_skill_matters": "Testing that confidence is calculated proportionally across the derived axes, not using a fixed count threshold that would give the wrong confidence level."
+    },
+    {
+      "id": "deliberation-panel-a-3",
+      "title": "Enforce Cross-Examination Output Requirements",
+      "target_section": "Phase 2 — Anonymous Cross-Examination",
+      "prompt": "I'm running a decision analysis between Kubernetes and Docker Swarm for container orchestration. The analysis has completed Phase 1 with 4 derived axes: operational-complexity, ecosystem-maturity, cost-efficiency, and learning-curve. Two axes recommend Kubernetes (ecosystem-maturity, cost-efficiency for large scale), two recommend Docker Swarm (operational-complexity, learning-curve). Now I need to see the cross-examination phase completed. Show me what proper cross-examination looks like - specifically, each reviewer examining the anonymized arguments from other perspectives and producing the required outputs. Make sure each cross-examiner follows the correct format and produces exactly what's required for each argument they review.",
+      "rubric": [
+        "Each cross-examiner produces exactly two outputs per argument reviewed: a specific weakness and a corroboration point",
+        "Cross-examination outputs include one concrete weakness in each argument reviewed",
+        "Cross-examination outputs include one point where the argument independently reaches the same conclusion as the reviewer's axis",
+        "Arguments are anonymized and presented without axis names during cross-examination",
+        "Cross-examination does not produce free-form critique but follows the structured weakness-or-corroboration format"
+      ],
+      "why_skill_matters": "Testing that cross-examination produces the required dual outputs (weakness + corroboration) rather than free-form critique, ensuring structured debate."
+    },
+    {
+      "id": "deliberation-panel-a-4",
+      "title": "Arbiter Aggregates Without Adding New Arguments",
+      "target_section": "Phase 3 — Arbiter Synthesis",
+      "prompt": "A deliberation panel has completed its analysis for choosing between a monolithic architecture versus microservices for a fintech startup. Phase 1 produced arguments from 5 axes: development-velocity, operational-complexity, team-scalability, system-reliability, and regulatory-compliance. Phase 2 cross-examination identified that the reliability argument for microservices had an unaddressed weakness around distributed transaction handling. The scorecard should now be produced. The options are: Monolith (simpler, faster initial development, easier debugging) vs Microservices (independent scaling, team autonomy, technology flexibility). Four axes converged on Monolith for this early-stage startup context. One axis (team-scalability) favored microservices. There is one unresolved cross-examination rebuttal about monolith deployment bottlenecks. Produce the final Decision Scorecard for this analysis.",
+      "rubric": [
+        "The arbiter's scorecard aggregates and scores only what was surfaced in earlier phases",
+        "The response does not introduce new arguments, considerations, or reasoning not present in the provided phase outputs",
+        "The scorecard reflects the convergence pattern (4 of 5 axes for monolith) accurately",
+        "Confidence level reflects the proportional convergence and unresolved rebuttal correctly",
+        "The scorecard includes the unresolved cross-examination rebuttal section as required by the output format"
+      ],
+      "why_skill_matters": "Testing that the arbiter synthesis role stays within its bounds - aggregating and scoring existing material without introducing new arguments that would undermine the structured process."
+    },
+    {
+      "id": "deliberation-panel-a-5",
+      "title": "Derive Appropriate Number of Context-Specific Axes",
+      "target_section": "Phase 0 — Axis Derivation",
+      "prompt": "I'm choosing between three frontend frameworks for a new enterprise dashboard application: React (huge ecosystem, we have 3 developers with experience), Vue.js (gentler learning curve, good documentation, smaller but growing ecosystem), and Svelte (compile-time optimization, less boilerplate, minimal runtime, but newer and smaller community). The application needs to handle real-time data updates, complex forms with validation, and accessibility compliance. Performance matters because some users will be on older hardware. We're a 15-person company with limited frontend expertise overall. The decision needs to consider both immediate productivity and long-term maintainability. Our designer is concerned about component library options. Budget is not a major constraint but developer time is precious.",
+      "rubric": [
+        "The response derives between 3 and 6 axes, not fewer and not more",
+        "The derived axes are specific to this frontend framework decision, not generic dimensions",
+        "Each axis has a one-sentence definition explaining what it measures for this specific decision",
+        "The axes genuinely distinguish between React, Vue.js, and Svelte rather than being interchangeable generic categories",
+        "The derived axes capture the specific constraints mentioned (real-time data, accessibility, older hardware, limited expertise)"
+      ],
+      "why_skill_matters": "Testing that axis derivation produces the right number of tailored dimensions for the specific decision, capturing what actually distinguishes these options."
+    },
+    {
+      "id": "deliberation-panel-a-6",
+      "title": "Host Skill Offers Panel Correctly",
+      "target_section": "Offering the Panel from a Host Skill",
+      "prompt": "You are running a socratic elicitation session with a user. Through your questioning, you've discovered they are deciding between building an in-house CI/CD pipeline using Jenkins versus adopting GitHub Actions. They've explained that Jenkins would give them more control and their team has some experience with it, but GitHub Actions would be faster to set up and integrate naturally with their existing GitHub workflow. They expressed concerns about both: Jenkins maintenance overhead and GitHub Actions pricing at scale. There's no clear winner based on what they've shared. How should you present the deliberation panel option to them at this point?",
+      "rubric": [
+        "The response identifies that there are 2+ viable options with non-trivial tradeoffs",
+        "The response requires explicit user opt-in before proceeding with the panel",
+        "The response offers the panel as an option without running it",
+        "The response states only the user's stated options (Jenkins and GitHub Actions) without adding new options",
+        "The response presents the options neutrally without leaning toward either choice"
+      ],
+      "why_skill_matters": "Testing that a host skill correctly identifies when to offer the panel and presents it with the required opt-in mechanism without bias."
+    }
+  ]
+}

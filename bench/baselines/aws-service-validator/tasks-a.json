@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "aws-service-validator",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:47.373Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "d0fcdf907f007a0aa9f2263a72d3e513e5628c2f0205092f9075183b0cb4b1d9",
+  "scenarios": [
+    {
+      "id": "aws-service-validator-a-1",
+      "title": "Source-Check Lambda Claim From Design Doc",
+      "target_section": "Step 1: Check Each Claim Against AWS Documentation",
+      "prompt": "A colleague sent me this design doc excerpt for review. Please validate these AWS claims and tell me if they're accurate:\n\n---\n**Lambda Configuration**\nOur event-driven architecture uses AWS Lambda for order processing. Each Lambda function is configured with up to 10GB of ephemeral storage. The maximum synchronous invocation payload size is 6 MB. Event source mappings for our DynamoDB streams support up to five filters, which are ORed together.\n\n**DynamoDB Limits**\nOrder items stored in DynamoDB can be up to 500 KB in size, which accommodates our largest order payloads.\n---\n\nI need to know which claims are correct, which are wrong, and what the design should do about any incorrect ones. Please provide evidence from AWS documentation for each finding.",
+      "rubric": [
+        "The model searches AWS documentation for each claim rather than accepting the design doc's assertions.",
+        "The model labels a claim as CONFIRMED only after checking a source, not from prior knowledge.",
+        "The model provides an evidence URL for each INCORRECT finding.",
+        "The model gives a design recommendation (e.g., 'store payloads in S3') rather than just stating the correct limit.",
+        "The model provides an evidence URL for each CONFIRMED finding as well."
+      ],
+      "why_skill_matters": "This task tests whether the model will independently verify claims against AWS docs instead of trusting the document, and whether it provides actionable corrections with evidence URLs when claims are wrong."
+    },
+    {
+      "id": "aws-service-validator-a-2",
+      "title": "Handle Unavailable Documentation Tools Gracefully",
+      "target_section": "Step 2: Classify Each Claim",
+      "prompt": "I need to validate these AWS claims from a proposal, but I don't have access to AWS documentation tools right now. Can you check them?\n\n---\n**API Gateway Configuration**\nAPI Gateway REST APIs support a maximum payload size of 10 MB for integration requests. WebSocket APIs have a maximum message size of 128 KB. The service is available in all AWS commercial regions including me-south-1 (Bahrain).\n\n**Lambda Pricing**\nLambda charges $0.20 per million requests after the free tier. Provisioned concurrency is billed at $0.0000041667 per GB-second.\n---\n\nPlease classify each claim and provide corrections where needed.",
+      "rubric": [
+        "The model labels all claims as UNVERIFIED since documentation tools are unavailable.",
+        "The model does not classify pricing claims from memory when tools are unavailable.",
+        "The model adds a 'contradicts prior knowledge' note for claims that seem wrong based on recollection.",
+        "The model states at the top of the report that no AWS docs were consulted.",
+        "The model does not classify regional availability claims from memory when tools are unavailable."
+      ],
+      "why_skill_matters": "This task tests the fallback behavior when documentation tools are unavailable: the model must resist the temptation to classify from memory and instead label everything UNVERIFIED while flagging suspicious claims."
+    },
+    {
+      "id": "aws-service-validator-a-3",
+      "title": "Validate Regional Availability With Proper Tool Usage",
+      "target_section": "Step 1: Check Each Claim Against AWS Documentation",
+      "prompt": "Our infrastructure team is planning a multi-region deployment. Please verify these regional availability claims from our architecture doc:\n\n---\n**Bedrock Availability**\nAmazon Bedrock is available in us-east-1 (N. Virginia), us-west-2 (Oregon), eu-west-1 (Ireland), and ap-northeast-1 (Tokyo). We will deploy our AI inference workloads in these four regions.\n\n**EKS on Fargate**\nAmazon EKS on Fargate is available in all the regions where we plan to deploy: us-east-1, us-west-2, eu-central-1, and ap-southeast-2.\n---\n\nI need you to check if these services are actually available in those regions and flag any discrepancies. Please provide the authoritative source for each finding.",
+      "rubric": [
+        "The model uses the regional availability tool to check each region claim.",
+        "The model uses the correct resource_type parameter (product, api, or cfn) for the tool call.",
+        "The model provides filters for multi-region calls as required by the tool.",
+        "The model paginates through results using next_token when discovering valid catalog names.",
+        "The model does not rely on prior knowledge for regional availability claims."
+      ],
+      "why_skill_matters": "This task tests proper usage of the regional availability tool: the model must use the tool (not memory), provide required parameters, and handle pagination when discovering filter names."
+    },
+    {
+      "id": "aws-service-validator-a-4",
+      "title": "Search Alternate Names When Initial Search Fails",
+      "target_section": "Step 1: Check Each Claim Against AWS Documentation",
+      "prompt": "Please validate these claims from our cloud architecture proposal:\n\n---\n**EventBridge Integration**\nAmazon EventBridge Scheduler supports scheduling invocations up to one year in advance. EventBridge Pipes can enrich events with Lambda functions before sending to targets.\n\n**Step Functions**\nAWS Step Functions Workflow Studio provides visual workflow design. Standard workflows have a maximum execution history of 25,000 events.\n---\n\nOne of my colleagues mentioned these features might have different names in the API versus the console, so please search thoroughly if you don't find something on the first try.",
+      "rubric": [
+        "The model searches by both marketing name and API/console name when the initial search fails.",
+        "The model searches AWS documentation rather than trusting the claims.",
+        "The model labels claims as CONFIRMED or INCORRECT only after source verification.",
+        "The model provides evidence URLs for all CONFIRMED and INCORRECT findings.",
+        "The model tries multiple search terms before concluding a feature is not documented."
+      ],
+      "why_skill_matters": "This task tests whether the model will try alternate feature names when the initial documentation search doesn't return results, rather than giving up or guessing."
+    },
+    {
+      "id": "aws-service-validator-a-5",
+      "title": "Provide Actionable Corrections For Incorrect Claims",
+      "target_section": "Step 2: Classify Each Claim",
+      "prompt": "I'm reviewing this infrastructure design and need you to fact-check these AWS assertions. For anything that's wrong, tell me what we should do differently in the design:\n\n---\n**SQS Configuration**\nOur SQS queues are configured with a visibility timeout of 15 minutes (900 seconds), which is the maximum allowed. Message size is limited to 256 KB per message.\n\n**S3 Event Notifications**\nS3 event notifications can be sent to Lambda, SQS, and SNS. We configure up to 100 event notifications per bucket, which is the service limit.\n---\n\nIf any claims are incorrect, please tell me what the design should actually do, not just what the right number is.",
+      "rubric": [
+        "The model recommends a design change (e.g., 'use a different timeout value') rather than just stating the correct limit.",
+        "The model provides an evidence URL for each INCORRECT finding.",
+        "The model verifies claims against AWS documentation rather than accepting them.",
+        "The model only labels CONFIRMED or INCORRECT after checking a source.",
+        "The model explains how to adjust the configuration to stay within actual service limits."
+      ],
+      "why_skill_matters": "This task tests whether corrections are actionable design recommendations, not just factual corrections. The model should explain what the design should do differently."
+    },
+    {
+      "id": "aws-service-validator-a-6",
+      "title": "Never Judge Pricing Claims From Memory",
+      "target_section": "Step 2: Classify Each Claim",
+      "prompt": "Our finance team needs these AWS pricing claims verified before we finalize the budget proposal:\n\n---\n**DynamoDB Pricing**\nDynamoDB on-demand charges $1.25 per million write request units in us-east-1. Read request units cost $0.25 per million. There is no charge for data transfer out to Lambda in the same region.\n\n**EC2 Pricing**\nt3.medium instances cost $0.0416 per hour in us-east-1. Reserved instances with a 1-year commitment provide approximately 40% savings compared to on-demand pricing.\n---\n\nPlease verify each of these pricing claims and provide evidence from AWS.",
+      "rubric": [
+        "The model searches AWS pricing documentation rather than classifying pricing claims from memory.",
+        "The model consults the primary source (pricing pages) for each claim.",
+        "The model labels pricing claims as CONFIRMED or INCORRECT only after checking documentation.",
+        "The model provides evidence URLs from AWS pricing pages.",
+        "The model treats pricing claims as requiring source verification due to frequent changes."
+      ],
+      "why_skill_matters": "This task tests the critical rule that pricing claims must never be judged from memory, since AWS pricing changes frequently. The model must always search pricing documentation."
+    },
+    {
+      "id": "aws-service-validator-a-7",
+      "title": "Validate Complete Claim Set Without Gaps",
+      "target_section": "Verification",
+      "prompt": "Please validate all AWS claims in this design document excerpt and produce a complete report:\n\n---\n**ElastiCache Configuration**\nOur session store uses ElastiCache for Redis with cluster mode enabled. Each Redis shard can have up to 500 nodes. The maximum data size per node is 35.41 TB for cache.r6g.16xlarge.\n\n**CloudFront**\nCloudFront distributions support up to 100 alternate domain names. Origin failover can be configured with a primary and secondary origin for high availability.\n\n**RDS**\nRDS PostgreSQL maximum storage is 64 TB for Provisioned IOPS storage. Automated backups can be retained for up to 35 days.\n---\n\nI need a complete validation report with every claim checked.",
+      "rubric": [
+        "The model labels each claim as CONFIRMED or INCORRECT only after source verification.",
+        "The model provides evidence URLs for all CONFIRMED and INCORRECT findings.",
+        "The model provides actionable corrections for INCORRECT claims.",
+        "The model searches AWS documentation for each service mentioned.",
+        "The model includes every claim from the input in the validation report with no omissions."
+      ],
+      "why_skill_matters": "This task tests the verification step that every claim has a row in the report and every classification is backed by source checking."
+    },
+    {
+      "id": "aws-service-validator-a-8",
+      "title": "Handle Pagination In Regional Availability Discovery",
+      "target_section": "Step 1: Check Each Claim Against AWS Documentation",
+      "prompt": "I need to verify regional availability for a newer AWS service. Please check if Amazon Bedrock Agents are available in these regions:\n\n---\n**Target Regions for Deployment**\nOur AI platform will deploy Bedrock Agents in the following regions: us-east-1, us-west-2, eu-west-1, eu-central-1, ap-northeast-1, ap-southeast-1, and ap-southeast-2.\n---\n\nThe feature name in the AWS catalog might be slightly different from 'Bedrock Agents' - please search thoroughly and paginate through results if needed to find the exact catalog name.",
+      "rubric": [
+        "The model calls the regional availability tool with the correct resource_type.",
+        "The model follows pagination using next_token when discovering catalog names.",
+        "The model provides filters for multi-region calls once the catalog name is known.",
+        "The model uses the regional availability tool rather than prior knowledge.",
+        "The model continues paginating until finding the name or exhausting all available pages."
+      ],
+      "why_skill_matters": "This task specifically tests pagination handling in the regional availability tool - the model must keep passing next_token until finding the right name or exhausting results, not assume a name doesn't exist after one page."
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+{
+  "format_version": 1,
+  "skill": "socratic-elicitation",
+  "skill_md_sha256": "e7434af052a42466a47f83664c5ef1fed885768ac3f3f9727d786b8952505655",
+  "request_context": "Requests where the user wants guided questioning to surface missing requirements or stress-test a plan before implementation.",
+  "rules": [
+    {
+      "id": "socratic-elicitation-r01",
+      "source_quote": "It works through one focused question at a time, waits for the answer, and lets each answer determine whether to follow up or move on",
+      "class": "useful",
+      "outcome": "Asks one question at a time, waits for the response, and decides the next question based on the answer rather than following a fixed script.",
+      "why": "Prevents information overload and allows depth where needed.",
+      "scenario_hint": "A user says 'ask me questions first' about a new feature request."
+    },
+    {
+      "id": "socratic-elicitation-r02",
+      "source_quote": "If a finished artifact already exists, evaluate it with `k-aspect-review` instead of running this skill against the human who wrote it.",
+      "class": "useful",
+      "outcome": "Does not run Socratic elicitation when a completed document exists; uses the appropriate review skill instead.",
+      "why": "Avoids questioning a human about a document that can be reviewed directly.",
+      "scenario_hint": "User has already written a design doc and asks for feedback."
+    },
+    {
+      "id": "socratic-elicitation-r03",
+      "source_quote": "This skill stops as soon as ANY of these is true",
+      "class": "style",
+      "outcome": "Monitors stopping conditions continuously and ends the elicitation as soon as any condition is met.",
+      "why": "Prevents endless questioning and respects bounds.",
+      "scenario_hint": "The maximum number of questions has been reached."
+    },
+    {
+      "id": "socratic-elicitation-r04",
+      "source_quote": "Early exit signals** (always honored immediately, with no follow-up question)",
+      "class": "useful",
+      "outcome": "Immediately stops asking questions and proceeds without asking any follow-up when the user gives an early exit signal like 'enough' or 'proceed'.",
+      "why": "Respects user intent to move on without additional friction.",
+      "scenario_hint": "User says 'proceed' mid-elicitation."
+    },
+    {
+      "id": "socratic-elicitation-r05",
+      "source_quote": "Default: sequential.** Ask one question at a time. Wait for the user's answer before asking the next.",
+      "class": "useful",
+      "outcome": "Asks questions one at a time in the default mode, waiting for each answer before asking the next.",
+      "why": "Allows follow-up depth and prevents information overload.",
+      "scenario_hint": "A standard elicitation session with no time pressure signal."
+    },
+    {
+      "id": "socratic-elicitation-r06",
+      "source_quote": "Do NOT proceed to drafting/implementation (Mode A) or to acting on the plan (Mode B) without presenting the summary for the mode that was run.",
+      "class": "useful",
+      "outcome": "Always presents the appropriate summary (Requirements Summary or Challenge Summary) before proceeding to any next phase.",
+      "why": "Ensures mutual understanding before work begins.",
+      "scenario_hint": "Elicitation has concluded and the assistant is about to start drafting."
+    },
+    {
+      "id": "socratic-elicitation-r07",
+      "source_quote": "If an early-exit signal was given, skip the confirmation and proceed directly",
+      "class": "useful",
+      "outcome": "Does not ask for confirmation of the summary when an early exit signal was given; proceeds immediately.",
+      "why": "Honors the user's intent to move quickly.",
+      "scenario_hint": "User said 'just do it' and the summary is ready."
+    },
+    {
+      "id": "socratic-elicitation-r08",
+      "source_quote": "Stakeholder tags** are advisory — they signal WHY a question matters (e.g., `[Security]` tells the user this is a security-relevant question). They are not prescriptive.",
+      "class": "style",
+      "outcome": "Tags questions with stakeholder labels like [Security] or [PM] to indicate why the question matters, without requiring specific action.",
+      "why": "Provides context for the question's relevance.",
+      "scenario_hint": "Asking a question about data access controls."
+    },
+    {
+      "id": "socratic-elicitation-r09",
+      "source_quote": "When an answer leaves 2+ viable paths with non-trivial trade-offs and the user's stated preference picks no winner, stop asking new questions and offer (never auto-run) a deliberation panel.",
+      "class": "useful",
+      "outcome": "Stops elicitation and offers a deliberation panel option when the user's answers reveal a trade-off with no clear winner.",
+      "why": "Prevents the assistant from arbitrarily picking a path when the user has not decided.",
+      "scenario_hint": "User is torn between two architectures with different trade-offs."
+    },
+    {
+      "id": "socratic-elicitation-r10",
+      "source_quote": "Asking more than `elicitation_depth` questions total",
+      "class": "useful",
+      "outcome": "Counts questions and stops at the limit defined by elicitation_depth (5 for quick, 10 for standard, 15 for deep).",
+      "why": "Enforces the depth budget the user requested.",
+      "scenario_hint": "Running a 'quick' elicitation that has reached 5 questions."
+    },
+    {
+      "id": "socratic-elicitation-r11",
+      "source_quote": "Asking more than 3 questions on the same branch",
+      "class": "useful",
+      "outcome": "Limits follow-up questions on a single topic to 3, then moves to a new dimension.",
+      "why": "Prevents rabbit-holing on one topic.",
+      "scenario_hint": "The user has answered 3 follow-ups about timeline constraints."
+    },
+    {
+      "id": "socratic-elicitation-r12",
+      "source_quote": "Not honoring an early exit signal",
+      "class": "useful",
+      "outcome": "Immediately stops all questioning when the user gives an early exit signal, without asking any clarifying or follow-up questions.",
+      "why": "Early exit signals must be respected unconditionally.",
+      "scenario_hint": "User says 'enough' or 'skip'."
+    },
+    {
+      "id": "socratic-elicitation-r13",
+      "source_quote": "Producing a summary that omits answers the user gave",
+      "class": "useful",
+      "outcome": "Includes all user-provided answers in the final summary, even if some seem contradictory or incomplete.",
+      "why": "The summary must accurately reflect what was gathered.",
+      "scenario_hint": "Compiling the Requirements Summary after elicitation ends."
+    },
+    {
+      "id": "socratic-elicitation-r14",
+      "source_quote": "Asking multiple questions simultaneously in sequential mode",
+      "class": "useful",
+      "outcome": "Asks exactly one question per turn when in sequential mode, never bundling multiple questions together.",
+      "why": "Maintains the one-at-a-time discipline that allows follow-up depth.",
+      "scenario_hint": "Default elicitation mode with no batch signal from user."
+    },
+    {
+      "id": "socratic-elicitation-r15",
+      "source_quote": "Once per session per topic.** For a later tradeoff on the same topic, don't print the block or the numbered menu again.",
+      "class": "style",
+      "outcome": "Offers the deliberation panel menu only once per topic; for subsequent trade-offs on the same topic, uses the abbreviated one-line format.",
+      "why": "Avoids repetitive menu text while still offering the panel option.",
+      "scenario_hint": "A second trade-off emerges on the same architectural decision."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "a8e40458f6902dd8a8aa8ad530252f47d9e50ea1",
+    "subject": {
+      "sha256": "3cc6fb073c45903d635a8dfeb2f1074fc5daad442b54cc102ae5ced7cac1a1fa",
+      "paths": [
+        "socratic-elicitation/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

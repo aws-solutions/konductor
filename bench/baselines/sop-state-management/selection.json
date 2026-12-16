@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "sop-state-management",
+  "requests": [
+    {
+      "id": "sop-state-management-sel-load-0",
+      "prompt": "I'm writing a long multi-phase SOP that runs for hours and keeps dying halfway. I need it to resume where it left off after a restart. design the state file and resume logic",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "sop-state-management-sel-load-1",
+      "prompt": "our agent workflow writes progress to a yaml file but when two parallel workers bump the fix-cycle counter we lose increments. how should the read-modify-write work",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "sop-state-management-sel-load-2",
+      "prompt": "how should a resumable workflow tell whether a leftover session file belongs to the same project or a different one that happens to share the description",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "sop-state-management-sel-load-3",
+      "prompt": "review sops/release-sop.md, it has its own hand-rolled state file and resume check. should it move onto a shared session-state mechanism, and what's wrong with the current one",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "sop-state-management-sel-load-4",
+      "prompt": "write the python that mints a session yaml per run, lists sessions newest first, skips corrupted ones, and resumes the newest matching in-progress one",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "sop-state-management-sel-none-10",
+      "prompt": "persist user preferences across sessions in .konductor/memory/USER.md",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "sop-state-management-sel-none-11",
+      "prompt": "redux state is lost on page refresh, add redux-persist to the store",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "sop-state-management-sel-none-12",
+      "prompt": "terraform state lock is stuck in dynamodb, how do I force-unlock safely",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "sop-state-management-sel-none-13",
+      "prompt": "design a step functions state machine with retries for order processing",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "sop-state-management-sel-none-14",
+      "prompt": "my React useState isn't updating after setState inside a loop",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

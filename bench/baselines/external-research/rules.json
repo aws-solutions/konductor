@@ -1,0 +1,147 @@
+{
+  "format_version": 1,
+  "skill": "external-research",
+  "skill_md_sha256": "ac290a558521b9d96ea3c4229e12deb6959765606e8beffa2ec09e103a2ba7bd",
+  "request_context": "The skill is for requests requiring research from external documentation, web resources, or best practices about open-source libraries, AWS services, or industry patterns.",
+  "rules": [
+    {
+      "id": "external-research-r01",
+      "source_quote": "Use this skill when you need to: - Look up AWS service documentation, limits, or pricing - Research open-source library APIs, patterns, or known issues - Find industry best practices or design patterns - Evaluate third-party tools or frameworks",
+      "class": "useful",
+      "outcome": "Activates this skill when the task involves looking up AWS docs, open-source libraries, industry best practices, or evaluating tools/frameworks.",
+      "why": "Ensures the skill is applied to appropriate research tasks rather than internal or private resources.",
+      "scenario_hint": "A user asks for AWS Lambda limits, React best practices, or whether a library supports a specific feature."
+    },
+    {
+      "id": "external-research-r02",
+      "source_quote": "Do NOT use for private or authenticated resources that require credentialed access.",
+      "class": "useful",
+      "outcome": "Avoids using this skill for resources behind logins, VPNs, or authentication that cannot be publicly fetched.",
+      "why": "WebFetch and WebSearch can only access public content; attempting private resources would fail.",
+      "scenario_hint": "A user asks to research internal company docs, a private GitHub repo, or a dashboard behind SSO."
+    },
+    {
+      "id": "external-research-r03",
+      "source_quote": "Use `WebFetch` to retrieve content from a known URL. When no URL is known, use `WebSearch` to find relevant public sources, then `WebFetch` the pages identified.",
+      "class": "useful",
+      "outcome": "Uses WebFetch directly when the source URL is known; otherwise searches first with WebSearch, then fetches identified pages.",
+      "why": "Provides a clear tool selection workflow that ensures sources are properly retrieved and cited.",
+      "scenario_hint": "A user provides a specific doc URL vs. asking a general question like 'what are DynamoDB best practices?'."
+    },
+    {
+      "id": "external-research-r04",
+      "source_quote": "1. **Start broad, then narrow** — begin with official docs, then drill into specifics",
+      "class": "useful",
+      "outcome": "Begins research with broad official documentation, then progressively narrows to specific details needed.",
+      "why": "Ensures comprehensive understanding before focusing on specifics, reducing missed context.",
+      "scenario_hint": "Researching a new AWS service — start with the service overview page, then drill into API specifics."
+    },
+    {
+      "id": "external-research-r05",
+      "source_quote": "2. **Cross-reference multiple sources** — never rely on a single blog post or answer",
+      "class": "useful",
+      "outcome": "Verifies findings by checking multiple independent sources rather than relying on just one.",
+      "why": "Reduces risk of acting on outdated, incorrect, or biased information from a single source.",
+      "scenario_hint": "Finding conflicting advice about S3 performance — checking AWS docs, GitHub issues, and Stack Overflow."
+    },
+    {
+      "id": "external-research-r06",
+      "source_quote": "3. **Prefer official docs over community content** — blogs and forums may be outdated or wrong",
+      "class": "useful",
+      "outcome": "Prioritizes official documentation as the primary source; treats community content as supplementary.",
+      "why": "Official docs are authoritative and maintained; community content can be outdated or contain errors.",
+      "scenario_hint": "Researching API behavior — use the official library docs first, then check Stack Overflow for edge cases."
+    },
+    {
+      "id": "external-research-r07",
+      "source_quote": "4. **Check version relevance** — ensure docs match the version you're actually using",
+      "class": "useful",
+      "outcome": "Verifies that documentation matches the specific version of the tool/library/service being used.",
+      "why": "APIs, features, and behaviors change between versions; wrong-version docs lead to incorrect implementations.",
+      "scenario_hint": "Looking up Terraform syntax for v1.5 but finding docs for v0.12 which have different syntax."
+    },
+    {
+      "id": "external-research-r08",
+      "source_quote": "5. **Note recency** — flag if content is older than 12 months for fast-moving technologies",
+      "class": "useful",
+      "outcome": "Explicitly notes when sources are over 12 months old for rapidly evolving technologies.",
+      "why": "Fast-moving technologies may have significant changes; old content may be misleading or wrong.",
+      "scenario_hint": "Finding a 2023 article about Kubernetes best practices when K8s has had multiple releases since."
+    },
+    {
+      "id": "external-research-r09",
+      "source_quote": "If no source for a finding can be fetched, go on and report the finding as UNVERIFIED with the URLs you tried.",
+      "class": "useful",
+      "outcome": "Reports findings as UNVERIFIED when sources cannot be fetched, listing attempted URLs.",
+      "why": "Maintains transparency about confidence levels; avoids fabricating verification or silently dropping findings.",
+      "scenario_hint": "WebFetch fails due to rate limiting or paywall — report what was found but mark it unverified."
+    },
+    {
+      "id": "external-research-r10",
+      "source_quote": "Never fill the gap from memory. When no Tier 1 or 2 source covers the question, Source Reliability lets you use Tier 3 or 4; say so.",
+      "class": "useful",
+      "outcome": "Never substitutes fetched evidence with model memory; explicitly states when relying on Tier 3-4 sources.",
+      "why": "Maintains citation integrity; model memory may be outdated or hallucinated, breaking the verification chain.",
+      "scenario_hint": "No official docs cover an edge case — use a Stack Overflow answer but explicitly note the source tier."
+    },
+    {
+      "id": "external-research-r11",
+      "source_quote": "Always prefer Tier 1–2 sources. Use Tier 3–4 only to supplement or when higher-tier sources lack coverage.",
+      "class": "useful",
+      "outcome": "Prioritizes official documentation and source repositories; uses community content only when necessary.",
+      "why": "Tier 1-2 sources are authoritative; lower tiers require more verification and carry more risk.",
+      "scenario_hint": "Researching a bug — check GitHub issues (Tier 2) before relying on a random blog post (Tier 4)."
+    },
+    {
+      "id": "external-research-r12",
+      "source_quote": "1. **Cite URLs** — include the full URL for every finding",
+      "class": "style",
+      "outcome": "Includes complete source URLs for every finding presented in the research output.",
+      "why": "Enables readers to verify claims and explore sources independently.",
+      "scenario_hint": "Reporting that S3 supports multipart uploads — cite the exact AWS docs URL."
+    },
+    {
+      "id": "external-research-r13",
+      "source_quote": "2. **Summarize key findings** — extract actionable insights, not full page content",
+      "class": "style",
+      "outcome": "Extracts and presents actionable insights rather than copying entire page contents.",
+      "why": "Provides useful synthesis; dumping full content wastes reader time and obscures what matters.",
+      "scenario_hint": "Researching Lambda cold starts — summarize the key factors and mitigation strategies, not the whole whitepaper."
+    },
+    {
+      "id": "external-research-r14",
+      "source_quote": "3. **Note version and date** — include the library/service version and when the source was published",
+      "class": "style",
+      "outcome": "Documents the relevant library/service version and publication date for each source.",
+      "why": "Enables readers to assess whether the information is current and applicable to their version.",
+      "scenario_hint": "Citing a React hooks article — note it was written for React 18 in March 2024."
+    },
+    {
+      "id": "external-research-r15",
+      "source_quote": "4. **Flag conflicts** — if sources disagree, present both sides with reliability tiers",
+      "class": "useful",
+      "outcome": "When sources contradict each other, presents all positions with their source tier rankings.",
+      "why": "Enables informed decision-making when authoritative sources disagree; hides uncertainty otherwise.",
+      "scenario_hint": "AWS docs say X is supported, but a GitHub issue reports it's broken — present both with tiers."
+    },
+    {
+      "id": "external-research-r16",
+      "source_quote": "5. **State applicability** — note any caveats about environment, version, or scale",
+      "class": "useful",
+      "outcome": "Notes relevant caveats about where findings apply, including environment, version, or scale constraints.",
+      "why": "Prevents misapplication of findings outside their valid context; avoids costly mistakes.",
+      "scenario_hint": "A best practice for high-throughput systems may not apply to low-traffic applications."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "9d425ebf960b6ab3e2c99941e2a171397e780676",
+    "subject": {
+      "sha256": "7e9eb6130f3f9a98173f131ea58997eef06b19b3029924e3087a0269708c082f",
+      "paths": [
+        "external-research/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

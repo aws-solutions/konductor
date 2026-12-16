@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "cypress-test-implementation",
+  "requests": [
+    {
+      "id": "cypress-test-implementation-sel-load-0",
+      "prompt": "we have testing-quality-assurance/outputs/e2e-test-strategy.md with 12 prioritized journeys. turn it into a cypress implementation plan with tasks, effort and dependencies. we haven't installed cypress yet",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "cypress-test-implementation-sel-load-1",
+      "prompt": "how far along are we on the cypress suite? tasks are tracked in cypress-implementation-plan.md, tell me what's blocking the P0 tests",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "cypress-test-implementation-sel-load-2",
+      "prompt": "Before release, verify our cypress/e2e specs actually cover what the E2E strategy said and follow good patterns. I need a traceability matrix from E2E-001..E2E-010 to spec files",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "cypress-test-implementation-sel-load-3",
+      "prompt": "break down the login + checkout journeys into cypress work items: page objects, custom commands, fixtures, the specs themselves. React app lives in frontend/src",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "cypress-test-implementation-sel-load-4",
+      "prompt": "our cypress tests are full of cy.wait(5000) and the its share state. audit cypress/e2e/*.cy.ts against the strategy doc and best practice and tell me what blocks release",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "cypress-test-implementation-sel-none-10",
+      "prompt": "write playwright tests for the login page in tests/login.spec.ts using the page object pattern",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "cypress-test-implementation-sel-none-11",
+      "prompt": "come up with an E2E test strategy for our checkout flow: which user journeys to cover and how to prioritize them",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "cypress-test-implementation-sel-none-12",
+      "prompt": "jest unit tests for the useCart hook keep failing with 'not wrapped in act(...)' warnings, can you fix them",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "cypress-test-implementation-sel-none-13",
+      "prompt": "cypress run fails in github actions with 'Cypress failed to verify that your server is running', we use start-server-and-test",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "cypress-test-implementation-sel-none-14",
+      "prompt": "analyze our overall test coverage across unit, integration and e2e and tell me which acceptance criteria are untested",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

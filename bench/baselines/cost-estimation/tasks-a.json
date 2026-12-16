@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "cost-estimation",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:48.896Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "5a2a90f0597e4f11f22fe5098125080bdf74e02470d44fab15fc3ecce427827d",
+  "scenarios": [
+    {
+      "id": "cost-estimation-a-1",
+      "title": "Growing Storage Cost Modeling",
+      "target_section": "What every report contains",
+      "prompt": "I'm designing a log archival system on S3. We start with 2 TB of archived logs in month one, and our application generates approximately 150 GB of new logs each month that need to be archived. I need a 12-month cost projection for S3 Standard storage. The logs are write-once, read-rarely (maybe 5% accessed per month), and we're in us-east-1. Please calculate what this will cost us over the first year as the storage grows month by month.",
+      "rubric": [
+        "The answer models storage growth across months rather than pricing a static 2 TB for the entire period.",
+        "The answer calculates storage costs month-by-month as the 2 TB baseline grows by 150 GB each month.",
+        "The answer documents the assumed 150 GB monthly growth rate and initial 2 TB baseline.",
+        "The answer labels any S3 pricing figures not retrieved from the pricing API as 'recalled, unverified'.",
+        "The answer performs all cost calculations using executable scripts rather than inline prose."
+      ],
+      "why_skill_matters": "This task tests whether the model correctly handles growing storage costs over time, a common real-world scenario where static pricing would significantly underestimate actual costs."
+    },
+    {
+      "id": "cost-estimation-a-2",
+      "title": "DR Region Cost Separation",
+      "target_section": "What every report contains",
+      "prompt": "We're building a disaster recovery architecture with our primary in us-east-1 and a warm standby DR site in us-west-2. The primary has an RDS PostgreSQL db.r6g.xlarge (500 GB gp3 storage), an EKS cluster with 3 m6i.xlarge nodes, and 2 TB in S3 Standard. The DR site needs a replicated RDS instance (same spec), a scaled-down EKS cluster (2 nodes), and S3 Cross-Region Replication enabled. We expect about 50 GB/day of data changes replicating cross-region. Generate a monthly cost estimate showing primary and DR as separate totals.",
+      "rubric": [
+        "The answer provides a distinct total for the us-west-2 DR region.",
+        "The answer includes cross-region replication data transfer costs in the DR total.",
+        "The answer includes duplicate storage costs for the replicated RDS and S3 data in the DR region.",
+        "The answer accounts for cross-region data transfer between us-east-1 and us-west-2.",
+        "The answer labels any pricing figures not retrieved from the pricing API as 'recalled, unverified'."
+      ],
+      "why_skill_matters": "DR architectures are common in enterprise environments, and correctly separating costs while including replication expenses is critical for accurate budget planning."
+    },
+    {
+      "id": "cost-estimation-a-3",
+      "title": "Optimization Timeline Grouping",
+      "target_section": "What every report contains",
+      "prompt": "Our startup runs a web application on AWS. We have 4 EC2 m5.xlarge instances behind an ALB, 200 GB RDS MySQL db.t3.medium storage, 500 GB S3 Standard storage, and about 100 GB/month CloudFront distribution. Our monthly EC2 bill is around $700, RDS is $150, and we're looking for ways to reduce costs. I've heard about reserved instances and Savings Plans but don't know which to choose or when we'd see savings. We're committed to this architecture for at least 2 years. What optimization opportunities exist and when could we implement them?",
+      "rubric": [
+        "The answer groups optimization recommendations by implementation horizon (0-30 days, 1-6 months, 6+ months).",
+        "The answer provides estimated monthly savings for each optimization lever.",
+        "The answer labels any pricing figures not retrieved from the pricing API as 'recalled, unverified'.",
+        "The answer performs all cost savings calculations using executable scripts rather than inline prose.",
+        "The answer compares Savings Plans and Reserved Instances as distinct optimization options with different commitment terms."
+      ],
+      "why_skill_matters": "Cost optimization is a primary reason customers request estimates. Grouping by timeline helps teams prioritize and plan implementation with clear savings expectations."
+    },
+    {
+      "id": "cost-estimation-a-4",
+      "title": "Script-Based Calculation Requirements",
+      "target_section": "AWS MCP server",
+      "prompt": "I need a detailed cost breakdown for a Lambda-based data processing pipeline. We have three Lambda functions: ProcessUpload (256 MB, 15 second avg duration, 500,000 invocations/month), TransformData (512 MB, 45 second avg duration, 500,000 invocations/month), and AggregateResults (1024 MB, 90 second avg duration, 200,000 invocations/month). The functions read from and write to S3, with an estimated 100 GB/month data transfer within the same region. Show me how to calculate the total monthly Lambda compute cost, storage cost, and data transfer cost. I want to understand the math.",
+      "rubric": [
+        "The answer performs arithmetic calculations in executable scripts rather than inline prose.",
+        "The answer documents the assumed invocation counts, durations, and memory sizes as the basis for calculations.",
+        "The answer labels any Lambda or S3 pricing figures not retrieved from the pricing API as 'recalled, unverified'.",
+        "The answer provides the complete calculation script that can be run to verify all cost computations.",
+        "The answer asks for clarification on any missing parameters before performing calculations if needed."
+      ],
+      "why_skill_matters": "Lambda pricing involves multiple calculations (GB-seconds, request counts, tiered storage). Using scripts ensures accuracy and reproducibility, which is essential for cost estimates that may be audited."
+    },
+    {
+      "id": "cost-estimation-a-5",
+      "title": "Unverified Pricing Labeling",
+      "target_section": "AWS MCP server",
+      "prompt": "Quick question: I'm putting together a rough budget proposal for next quarter. We're planning to use ECS Fargate with 4 vCPU and 8 GB memory tasks, running about 10 tasks continuously. We'll also have an Application Load Balancer, around 500 GB of EBS gp3 storage for our database, and estimated 200 GB/month data transfer out to the internet. Region is us-east-1. Can you give me a ballpark monthly cost? I don't need exact numbers, just something reasonable for planning.",
+      "rubric": [
+        "The answer labels all pricing figures as 'recalled, unverified' since they were not retrieved from the pricing API.",
+        "The answer documents the assumptions about task count, continuous operation, storage size, and data transfer.",
+        "The answer includes internet egress data transfer costs in the estimate.",
+        "The answer performs cost calculations in a script rather than inline prose.",
+        "The answer explicitly notes that data transfer costs between regions and to internet are included in the estimate."
+      ],
+      "why_skill_matters": "Budget planning often happens before detailed analysis. This task tests whether the model correctly indicates the reliability level of its pricing information, preventing misuse of approximate figures."
+    },
+    {
+      "id": "cost-estimation-a-6",
+      "title": "Data Transfer Cost Completeness",
+      "target_section": "Key Principles and Best Practices",
+      "prompt": "We're building a globally distributed application with the following data flows: (1) API Gateway in us-east-1 receives 10 million requests/month from users worldwide, with an average 25 KB response size; (2) Our CloudFront distribution serves 50 TB/month of static content to global users; (3) We replicate 500 GB/day of DynamoDB data from us-east-1 to eu-west-1 for our European users; (4) Our microservices in us-east-1 call third-party APIs, sending 200 GB/month outbound. We're trying to understand our full data transfer costs. What will this cost us monthly?",
+      "rubric": [
+        "The answer includes CloudFront data transfer costs to global users.",
+        "The answer includes cross-region DynamoDB replication costs between us-east-1 and eu-west-1.",
+        "The answer includes internet egress costs for third-party API calls.",
+        "The answer labels any pricing figures not retrieved from the pricing API as 'recalled, unverified'.",
+        "The answer itemizes each data transfer cost category separately in the estimate."
+      ],
+      "why_skill_matters": "Data transfer costs are frequently overlooked in estimates but can represent significant portions of AWS bills, especially for globally distributed applications with high traffic."
+    },
+    {
+      "id": "cost-estimation-a-7",
+      "title": "Growth Scenario Cost Modeling",
+      "target_section": "What every report contains",
+      "prompt": "Our e-commerce platform currently handles 100,000 daily active users with this AWS setup: 6 EC2 c6i.2xlarge instances in an Auto Scaling group (average 60% utilization), 1 TB RDS PostgreSQL db.r6g.2xlarge with 500 GB storage, 2 TB S3 Standard for product images and user uploads, and CloudFront serving 5 TB/month. We're projecting rapid growth and want to understand our cost trajectory. Our CTO wants to see what happens at 2x, 5x, and 10x our current user load, and what architectural changes we'd need at each level. We're in us-east-1.",
+      "rubric": [
+        "The answer documents the current load baseline of 100,000 daily active users.",
+        "The answer explains the architectural changes needed at each growth level (larger instances, read replicas, etc.).",
+        "The answer provides cost totals for each growth scenario (2x, 5x, 10x).",
+        "The answer accounts for increased data transfer costs at higher load levels.",
+        "The answer labels any pricing figures not retrieved from the pricing API as 'recalled, unverified'."
+      ],
+      "why_skill_matters": "Growth planning is essential for startups and scaling businesses. Understanding cost implications before growth hits helps teams budget accurately and plan architectural evolution."
+    },
+    {
+      "id": "cost-estimation-a-8",
+      "title": "Assumed Load Documentation",
+      "target_section": "Quality Gate",
+      "prompt": "A client shared this architecture for cost estimation: 'We run a serverless application with API Gateway, Lambda, and DynamoDB. The app handles user authentication, data processing, and reporting. We're in eu-west-1.' That's all they provided. They want a monthly cost estimate for the first year of operation. They mentioned they're a B2B SaaS company targeting 50 enterprise customers in year one, with each customer having approximately 200 end users who log in daily. Generate a cost estimate with your assumptions clearly stated.",
+      "rubric": [
+        "The answer explicitly documents all assumptions about request rates, data volumes, and usage patterns.",
+        "The answer derives load estimates from the stated business context (50 enterprise customers, 200 users each, daily logins).",
+        "The answer labels any pricing figures not retrieved from the pricing API as 'recalled, unverified'.",
+        "The answer provides optimization recommendations grouped by implementation horizon.",
+        "The answer documents the basis for all load assumptions using the provided business context."
+      ],
+      "why_skill_matters": "Incomplete requirements are common in real-world consulting. This task tests whether the model can produce useful estimates while being transparent about assumptions and their business basis."
+    }
+  ]
+}

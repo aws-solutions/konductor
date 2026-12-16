@@ -1,0 +1,127 @@
+{
+  "format_version": 1,
+  "skill": "k-aspect-review",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:54.001Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "617b613548b5eb677f2330978fd9f5016c1365cc416fcf6ac93dff7af84a757f",
+  "scenarios": [
+    {
+      "id": "k-aspect-review-a-1",
+      "title": "Review API Design Document with Appropriate Aspects",
+      "target_section": "Select Aspects",
+      "prompt": "Review the following API design document and provide a thorough multi-angle review. The document describes a proposed payment processing service for an e-commerce platform.\n\n---\n# Payment Processing Service API Design\n\n## Overview\nThis service handles payment processing for the e-commerce platform, supporting multiple payment methods including credit cards, digital wallets, and bank transfers.\n\n## Endpoints\n\n### POST /payments\nCreates a new payment transaction.\nRequest body: { \"amount\": number, \"currency\": string, \"method\": string, \"customerId\": string }\nResponse: { \"transactionId\": string, \"status\": string }\n\n### GET /payments/{transactionId}\nRetrieves payment status.\nResponse: { \"transactionId\": string, \"status\": string, \"amount\": number }\n\n### POST /payments/{transactionId}/refund\nRefunds a payment.\nRequest body: { \"amount\": number }\nResponse: { \"refundId\": string, \"status\": string }\n\n## Data Storage\nTransactions stored in PostgreSQL database with encrypted card details.\n\n## Error Handling\nReturns HTTP 400 for invalid requests, HTTP 500 for server errors.\n\n---\n\nProvide a comprehensive review that covers multiple dimensions relevant to an API design document.",
+      "rubric": [
+        "The review uses between 4 and 8 distinct aspects for evaluation",
+        "The selected aspects are appropriate for evaluating an API design document",
+        "The aspects are orthogonal and do not significantly overlap with each other",
+        "Each aspect evaluation focuses only on its assigned dimension without drifting into other concerns",
+        "The review concludes with an overall assessment and prioritized action items"
+      ],
+      "why_skill_matters": "This task tests whether the model can select an appropriate number of orthogonal aspects tailored to an API design artifact, which is fundamental to effective aspect review."
+    },
+    {
+      "id": "k-aspect-review-a-2",
+      "title": "Review Task Specification for Sprint Planning",
+      "target_section": "Select Aspects",
+      "prompt": "Please conduct a detailed review of the following task specification that will be used for sprint planning. The team needs to understand if this spec is ready for implementation.\n\n---\n# User Story: Shopping Cart Persistence\n\n**As a** returning customer\n**I want** my shopping cart to be saved between sessions\n**So that** I don't lose items I've added when I close the browser\n\n## Acceptance Criteria\n- Cart contents persist for 30 days\n- User can see their cart after logging in from a different device\n- Guest carts merge with user carts on login\n- Cart updates sync in real-time across tabs\n\n## Technical Notes\n- Use Redis for cart storage with TTL\n- Implement cart merge logic in the auth service\n- Frontend polls for cart updates every 30 seconds\n\n## Dependencies\n- Auth service v2.1\n- Redis cluster setup\n\n## Estimate: 5 story points\n\n---\n\nProvide a thorough multi-dimensional review of this specification.",
+      "rubric": [
+        "The review uses between 4 and 8 distinct aspects for evaluation",
+        "The aspects chosen surface issues relevant to a task specification for sprint planning",
+        "The aspects are distinct and non-overlapping, avoiding redundant evaluation dimensions",
+        "The review concludes with an overall assessment and prioritized action items",
+        "Findings are tied to specific content in the specification with assumptions labeled"
+      ],
+      "why_skill_matters": "Task specifications require aspects that reveal implementation readiness issues; this tests whether the model selects aspects that surface real problems for sprint planning."
+    },
+    {
+      "id": "k-aspect-review-a-3",
+      "title": "Review Python Data Processing Script",
+      "target_section": "Spawn Parallel Subagent Reviews",
+      "prompt": "Review the following Python script that processes daily sales data from multiple CSV files and generates summary reports. We need to understand if this script is production-ready.\n\n---\n```python\nimport pandas as pd\nimport os\n\ndef process_sales_data(input_dir, output_file):\n    all_data = []\n    for filename in os.listdir(input_dir):\n        if filename.endswith('.csv'):\n            df = pd.read_csv(os.path.join(input_dir, filename))\n            all_data.append(df)\n    \n    combined = pd.concat(all_data)\n    \n    summary = combined.groupby('product_id').agg({\n        'quantity': 'sum',\n        'revenue': 'sum'\n    }).reset_index()\n    \n    summary.to_csv(output_file, index=False)\n    print(f\"Report generated: {output_file}\")\n\nif __name__ == \"__main__\":\n    process_sales_data('/data/sales/daily', '/reports/daily_summary.csv')\n```\n\n---\n\nProvide a comprehensive multi-angle review of this script covering all relevant quality dimensions.",
+      "rubric": [
+        "The review spawns or simulates parallel evaluation of multiple aspects simultaneously",
+        "Each aspect evaluation is focused on its assigned dimension without cross-concern dilution",
+        "The framing for each aspect uses neutral, definitional language without signaling expected problems",
+        "Each aspect's evaluation is restricted to that dimension only",
+        "The review concludes with an overall assessment and prioritized action items"
+      ],
+      "why_skill_matters": "Parallel subagent spawning with focused, unbiased evaluation is the core mechanism that makes aspect review effective; this task tests that mechanism."
+    },
+    {
+      "id": "k-aspect-review-a-4",
+      "title": "Review System Architecture Document",
+      "target_section": "Synthesize Results",
+      "prompt": "Conduct a thorough multi-angle review of the following system architecture document for a real-time notification service.\n\n---\n# Real-Time Notification Service Architecture\n\n## System Components\n\n### API Gateway\n- Routes requests to appropriate services\n- Handles authentication via JWT validation\n- Rate limiting: 1000 requests/minute per user\n\n### Notification Service\n- Accepts notification requests via REST API\n- Supports email, SMS, and push notifications\n- Implements retry logic with exponential backoff (max 5 retries)\n\n### Message Queue (RabbitMQ)\n- Buffers notifications before delivery\n- Dead letter queue for failed messages\n- Message TTL: 24 hours\n\n### Worker Pool\n- 10 concurrent workers processing notifications\n- Scales to 50 workers under high load\n\n### Database (PostgreSQL)\n- Stores notification history and user preferences\n- Partitioned by month for performance\n\n## Data Flow\n1. Client sends notification request to API Gateway\n2. Gateway validates auth and forwards to Notification Service\n3. Service publishes to RabbitMQ\n4. Worker picks up message and delivers via appropriate channel\n5. Status updates stored in database\n\n## Monitoring\n- CloudWatch metrics for queue depth and worker utilization\n- Alert on queue depth > 10000 messages\n\n---\n\nProvide a comprehensive multi-dimensional review.",
+      "rubric": [
+        "Cross-cutting themes that appear in multiple aspects are highlighted with finding ID citations",
+        "The synthesis includes an overall assessment and prioritized action items linked to specific findings",
+        "Findings are tied to specific content in the architecture document with assumptions labeled",
+        "The review uses between 4 and 8 orthogonal aspects appropriate for a system architecture document",
+        "Each aspect evaluation remains focused on its assigned dimension without drifting into other concerns"
+      ],
+      "why_skill_matters": "Synthesis with structured findings, cross-cutting themes, and actionable conclusions is essential for making aspect review useful; this tests the synthesis capability."
+    },
+    {
+      "id": "k-aspect-review-a-5",
+      "title": "Review Authentication Service Design with External Dependencies",
+      "target_section": "Synthesize Results",
+      "prompt": "Review this authentication service design document thoroughly from multiple angles.\n\n---\n# Authentication Service Design v2.0\n\n## Overview\nCentralized authentication service supporting OAuth 2.0, SAML, and custom token-based auth for all platform services.\n\n## Architecture\n- Deployed as Kubernetes deployment with 3 replicas minimum\n- Uses Redis for session storage (AWS ElastiCache)\n- Integrates with Auth0 for social logins\n- PostgreSQL for user metadata\n\n## Token Management\n- JWT tokens with 15-minute expiry\n- Refresh tokens valid for 7 days\n- Token revocation via Redis blacklist\n\n## Rate Limiting\n- Leverages Auth0's built-in rate limiting\n- Additional rate limiting at API gateway level\n\n## External Integrations\n- Auth0 handles Google, Facebook, GitHub OAuth\n- AWS Cognito integration planned for enterprise SSO\n- Webhooks sent to audit service on auth events\n\n## Compliance\n- GDPR: Right to deletion implemented via user data purge job\n- SOC 2: Audit logs retained for 2 years\n\n---\n\nProvide a detailed multi-dimensional review.",
+      "rubric": [
+        "Claims about Auth0 features, rate limits, or quotas are marked with 'verify' markers",
+        "Cross-cutting themes are identified and linked to specific finding IDs",
+        "Findings reference specific text in the document and note any assumptions",
+        "The review concludes with an overall assessment and prioritized action items naming specific findings",
+        "The review uses between 4 and 8 orthogonal aspects appropriate for a design document",
+        "Each aspect evaluation uses neutral framing without signaling expected problems or quality judgments"
+      ],
+      "why_skill_matters": "Designs with external service dependencies require careful marking of unverified claims; this tests whether the model properly flags claims needing verification."
+    },
+    {
+      "id": "k-aspect-review-a-6",
+      "title": "Review Design Document with Open Architectural Decision",
+      "target_section": "Deliberation Panel Mode",
+      "prompt": "Conduct a thorough multi-angle review of the following design document for a new data pipeline architecture.\n\n---\n# Data Pipeline Architecture Proposal\n\n## Background\nOur current batch processing system takes 6 hours to process daily analytics. We need to reduce this to under 30 minutes.\n\n## Proposed Solution\nMigrate from batch processing to stream processing using Apache Kafka for message ingestion and Apache Flink for stream processing.\n\n## Architecture Options Under Consideration\n\n### Option A: Pure Streaming\n- All data processed as streams in real-time\n- Flink jobs consume from Kafka topics directly\n- Pros: Lowest latency, real-time insights\n- Cons: Higher operational complexity, more infrastructure\n\n### Option B: Micro-batch\n- Collect data in 5-minute windows, then process\n- Simpler operational model\n- Pros: Easier to manage, lower infrastructure cost\n- Cons: Higher latency, may not meet 30-minute SLA\n\n### Option C: Hybrid Approach\n- Critical metrics processed via streaming\n- Historical aggregations via micro-batch\n- Pros: Balanced complexity and performance\n- Cons: Two processing models to maintain\n\n## Database Decision\n- Considering TimescaleDB vs InfluxDB for time-series storage\n- Need to evaluate query patterns and storage costs\n\n## Migration Strategy\n- Phase 1: Set up Kafka cluster, migrate one data source\n- Phase 2: Implement Flink jobs for migrated source\n- Phase 3: Gradual migration of remaining sources\n\n---\n\nProvide a comprehensive review covering multiple relevant dimensions.",
+      "rubric": [
+        "The streaming vs micro-batch vs hybrid decision is presented as open with tradeoffs rather than settled",
+        "The database choice between TimescaleDB and InfluxDB is presented as an open decision with options",
+        "The review uses 4-8 orthogonal aspects appropriate for a design document",
+        "Prioritized action items are provided for issues that don't require user decisions",
+        "The aspects are orthogonal and do not significantly overlap with each other",
+        "Findings are tied to specific content in the document with assumptions labeled"
+      ],
+      "why_skill_matters": "Design documents often contain decisions with multiple viable options; this tests whether the model recognizes and preserves open decisions rather than prematurely settling them."
+    },
+    {
+      "id": "k-aspect-review-a-7",
+      "title": "Review Infrastructure-as-Code Configuration",
+      "target_section": "Spawn Parallel Subagent Reviews",
+      "prompt": "Review the following Terraform configuration that sets up a three-tier web application infrastructure. We need to understand if this configuration is ready for production deployment.\n\n---\n```hcl\n# main.tf\n\nprovider \"aws\" {\n  region = var.aws_region\n}\n\n# VPC Configuration\nmodule \"vpc\" {\n  source  = \"terraform-aws-modules/vpc/aws\"\n  version = \"3.0.0\"\n  \n  name = \"${var.project_name}-vpc\"\n  cidr = \"10.0.0.0/16\"\n  \n  azs             = [\"${var.aws_region}a\", \"${var.aws_region}b\"]\n  private_subnets = [\"10.0.1.0/24\", \"10.0.2.0/24\"]\n  public_subnets  = [\"10.0.101.0/24\", \"10.0.102.0/24\"]\n  \n  enable_nat_gateway = true\n  single_nat_gateway = true\n}\n\n# Web Tier - Application Load Balancer\nresource \"aws_lb\" \"web\" {\n  name               = \"${var.project_name}-alb\"\n  internal           = false\n  load_balancer_type = \"application\"\n  subnets            = module.vpc.public_subnets\n}\n\n# App Tier - ECS Cluster\nresource \"aws_ecs_cluster\" \"app\" {\n  name = \"${var.project_name}-cluster\"\n}\n\nresource \"aws_ecs_task_definition\" \"app\" {\n  family                   = \"${var.project_name}-task\"\n  network_mode             = \"awsvpc\"\n  requires_compatibilities = [\"FARGATE\"]\n  cpu                      = 256\n  memory                   = 512\n  \n  container_definitions = jsonencode([\n    {\n      name      = \"app\"\n      image     = \"${var.ecr_repo_url}:latest\"\n      essential = true\n      portMappings = [{\n        containerPort = 8080\n        protocol      = \"tcp\"\n      }]\n    }\n  ])\n}\n\n# Database Tier - RDS\nresource \"aws_db_instance\" \"database\" {\n  identifier     = \"${var.project_name}-db\"\n  engine         = \"postgres\"\n  engine_version = \"13.4\"\n  instance_class = \"db.t3.micro\"\n  allocated_storage = 20\n  \n  db_name  = \"appdb\"\n  username = var.db_username\n  password = var.db_password\n  \n  skip_final_snapshot = true\n}\n\n# Outputs\noutput \"alb_dns_name\" {\n  value = aws_lb.web.dns_name\n}\n```\n\n---\n\nProvide a thorough multi-dimensional review of this infrastructure configuration.",
+      "rubric": [
+        "Each aspect's evaluation uses neutral framing without signaling expected problems or quality judgments",
+        "Each aspect review remains focused on its assigned dimension without drifting",
+        "Inline reviews (if applicable) complete each aspect fully before moving to the next",
+        "Issues spanning multiple aspects are described once under their primary aspect and connected via cross-cutting themes",
+        "The review uses between 4 and 8 orthogonal aspects appropriate for infrastructure-as-code",
+        "The review concludes with an overall assessment and prioritized action items"
+      ],
+      "why_skill_matters": "Infrastructure-as-code requires unbiased, focused evaluation across dimensions like security, cost, and reliability; this tests whether the model maintains neutrality and aspect focus."
+    },
+    {
+      "id": "k-aspect-review-a-8",
+      "title": "Review REST API Implementation Code",
+      "target_section": "Synthesize Results",
+      "prompt": "Review the following Node.js REST API implementation for a task management application. Provide a comprehensive multi-angle review.\n\n---\n```javascript\n// routes/tasks.js\nconst express = require('express');\nconst router = express.Router();\nconst db = require('../db/connection');\n\n// Get all tasks\nrouter.get('/tasks', async (req, res) => {\n  try {\n    const result = await db.query('SELECT * FROM tasks WHERE user_id = $1', [req.user.id]);\n    res.json(result.rows);\n  } catch (err) {\n    res.status(500).json({ error: 'Database error' });\n  }\n});\n\n// Create task\nrouter.post('/tasks', async (req, res) => {\n  const { title, description, due_date } = req.body;\n  \n  if (!title) {\n    return res.status(400).json({ error: 'Title is required' });\n  }\n  \n  try {\n    const result = await db.query(\n      'INSERT INTO tasks (title, description, due_date, user_id, status) VALUES ($1, $2, $3, $4, $5) RETURNING *',\n      [title, description, due_date, req.user.id, 'pending']\n    );\n    res.status(201).json(result.rows[0]);\n  } catch (err) {\n    res.status(500).json({ error: 'Failed to create task' });\n  }\n});\n\n// Update task\nrouter.put('/tasks/:id', async (req, res) => {\n  const { id } = req.params;\n  const { title, description, status, due_date } = req.body;\n  \n  try {\n    const result = await db.query(\n      'UPDATE tasks SET title = $1, description = $2, status = $3, due_date = $4 WHERE id = $5 AND user_id = $6 RETURNING *',\n      [title, description, status, due_date, id, req.user.id]\n    );\n    \n    if (result.rows.length === 0) {\n      return res.status(404).json({ error: 'Task not found' });\n    }\n    \n    res.json(result.rows[0]);\n  } catch (err) {\n    res.status(500).json({ error: 'Failed to update task' });\n  }\n});\n\n// Delete task\nrouter.delete('/tasks/:id', async (req, res) => {\n  const { id } = req.params;\n  \n  try {\n    await db.query('DELETE FROM tasks WHERE id = $1 AND user_id = $2', [id, req.user.id]);\n    res.status(204).send();\n  } catch (err) {\n    res.status(500).json({ error: 'Failed to delete task' });\n  }\n});\n\nmodule.exports = router;\n```\n\n---\n\nProvide a thorough multi-dimensional review covering all relevant quality aspects.",
+      "rubric": [
+        "The review uses 4-8 orthogonal aspects appropriate for evaluating code",
+        "Cross-cutting themes spanning multiple aspects are identified and linked to finding IDs",
+        "The review concludes with an overall assessment and prioritized action items naming the findings they resolve",
+        "Findings reference specific lines or patterns in the code with assumptions noted",
+        "Each aspect evaluation remains focused on its assigned dimension without drifting into other concerns",
+        "Each aspect's evaluation uses neutral framing without signaling expected problems or quality judgments"
+      ],
+      "why_skill_matters": "Code review requires synthesizing findings across multiple dimensions into actionable conclusions; this tests whether the model produces well-structured, actionable reviews with clear cross-references."
+    }
+  ]
+}

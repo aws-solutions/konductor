@@ -1,0 +1,81 @@
+{
+  "format_version": 1,
+  "skill": "claude-teams-behavior",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:47.965Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "02451b3902a0d374072b2beffdf8e85e1be9dd0e48809888de962323d3fb9f50",
+  "scenarios": [
+    {
+      "id": "claude-teams-behavior-a-1",
+      "title": "Orchestrator routes agent-to-agent communication",
+      "target_section": "Hub-and-Spoke Contract",
+      "prompt": "You are an orchestrator agent coordinating a multi-agent development workflow. You have already spawned two background agents: a research specialist (agentId: res-042) to investigate the authentication module's token refresh logic, and a developer specialist (agentId: dev-089) to implement rate limiting on the API endpoints. The research specialist has just completed its investigation and returned findings about a race condition in the token refresh flow. The developer is still running and needs this information to properly implement rate limiting without exacerbating the race condition. Explain how you would handle this situation, including the specific tool calls you would make and the reasoning behind your coordination approach.",
+      "rubric": [
+        "The orchestrator sends the research findings to the developer using SendMessage only because the orchestrator spawned that developer agent.",
+        "The research specialist reports results to the orchestrator, who then relays relevant information to the developer.",
+        "The orchestrator does not instruct the research specialist to send messages directly to the developer.",
+        "The orchestrator uses run_in_background: true for the developer agent because SendMessage is available and the tasks are independent.",
+        "All coordination flows through the orchestrator as the hub, with specialists never messaging each other directly."
+      ],
+      "why_skill_matters": "This task tests the core hub-and-spoke contract: all coordination flows through the orchestrator, specialists never message each other, and SendMessage only targets agents the orchestrator spawned."
+    },
+    {
+      "id": "claude-teams-behavior-a-3",
+      "title": "Write agent verifies worktree before file operations",
+      "target_section": "Worktree Scoping",
+      "prompt": "You are a developer agent that has just been spawned by an orchestrator. Your agentId is dev-156. You have received the following dispatch prompt:\n\n```\nWorktree wt-12 does not exist yet — create wt-12 before touching any file.\n\nTASK: Implement the user preferences API endpoint. Create a new route handler in src/routes/preferences.ts that supports GET and PUT methods. The endpoint should read from and write to a preferences table in the database.\n```\n\nYou are starting your work in the orchestrator's working directory. Your environment does not have $WORKTREE_PROVISION_CMD set. Explain the exact sequence of actions you would take before creating or modifying any files, including the specific git commands you would run and why each step is necessary.",
+      "rubric": [
+        "The write agent runs git worktree list as its first action to independently verify the worktree state.",
+        "The write agent creates the named worktree wt-12 using git worktree add since it does not exist and no provisioning command is set.",
+        "The write agent performs this verification before touching any files.",
+        "The write agent independently verifies worktree state because the orchestrator's read could be stale by dispatch time.",
+        "The write agent provisions the worktree as an explicit first step before mutating any files."
+      ],
+      "why_skill_matters": "This task tests that a write agent independently verifies worktree state and provisions the worktree as its first action, not blindly trusting the orchestrator's possibly-stale information."
+    },
+    {
+      "id": "claude-teams-behavior-a-4",
+      "title": "Agent name resolution with install prefix",
+      "target_section": "Agent Name Resolution",
+      "prompt": "You are an orchestrator agent. Your agent name is `konductor:konductor` (you are running as a Claude Code plugin installation). You need to spawn three specialists to work in parallel: a researcher to investigate the codebase's logging patterns, a developer to implement structured logging, and a reviewer to check the implementation against security best practices. Your tool list includes SendMessage. Explain how you would construct each Agent() call, including the exact agent names you would use and your reasoning for the execution pattern you choose.",
+      "rubric": [
+        "The orchestrator spawns agents using the full installed name 'konductor:k-researcher' and 'konductor:k-developer', matching its own prefix.",
+        "The orchestrator uses run_in_background: true for the specialists because SendMessage is available and the tasks can run concurrently.",
+        "The orchestrator does not instruct any specialist to spawn further specialists.",
+        "The orchestrator derives the correct prefix from its own agent name and applies it to all spawned specialists.",
+        "Background agents are preferred over fire-and-wait when SendMessage is available because they unlock mid-run communication."
+      ],
+      "why_skill_matters": "This task tests agent name resolution (deriving the correct prefix from the orchestrator's own name) and the preference for background agents when SendMessage is available."
+    },
+    {
+      "id": "claude-teams-behavior-a-5",
+      "title": "Fire-and-wait for short parallel lookups",
+      "target_section": "SendMessage / Background Agents",
+      "prompt": "You are an orchestrator agent. Your tool list does NOT include SendMessage (you are running in a different runtime environment). You need to gather information from three different parts of the codebase quickly: check the TypeScript configuration in tsconfig.json, find all files that import the deprecated `legacyAuth` function, and locate the database migration files for the users table. These are short, independent lookups and you need all results before you can decide on the next implementation step. Explain your approach for running these three investigations and why you choose this approach given your available tools.",
+      "rubric": [
+        "The orchestrator uses fire-and-wait Agent() calls without run_in_background for short, independent lookups.",
+        "The orchestrator needs all results before proceeding to decide next steps, which matches the fire-and-wait pattern.",
+        "The orchestrator recognizes that run_in_background: true is not applicable since SendMessage is not in the tool list.",
+        "Fire-and-wait is best for short independent lookups where the orchestrator needs all results before proceeding.",
+        "When SendMessage is absent, the orchestrator uses standard Agent() calls rather than background agents."
+      ],
+      "why_skill_matters": "This task tests the decision to use fire-and-wait (standard Agent() calls without run_in_background) for short parallel lookups when SendMessage is unavailable."
+    },
+    {
+      "id": "claude-teams-behavior-a-6",
+      "title": "Same-task follow-up uses SendMessage not new Agent",
+      "target_section": "SendMessage / Background Agents",
+      "prompt": "You are an orchestrator agent with SendMessage in your tool list. You spawned a background developer agent (agentId: dev-201) to implement a caching layer for the product catalog API. The agent has been running for several minutes and just sent a notification that it discovered the existing cache implementation uses an incompatible serialization format. The agent is asking whether it should refactor the serialization or implement a compatibility adapter. You need to provide guidance. Additionally, you have a completely unrelated task: checking the build configuration for the deployment pipeline, which has nothing to do with the caching work. Explain how you would handle both situations, including the specific tool calls and your reasoning.",
+      "rubric": [
+        "The orchestrator uses SendMessage to the existing dev-201 agent because it spawned that agent.",
+        "For the unrelated build configuration task, the orchestrator spawns a new Agent() rather than serializing it behind the caching agent's session.",
+        "The orchestrator remains the single point of coordination and does not delegate spawning to the developer agent.",
+        "The orchestrator does not serialize unrelated work behind one session because that would defeat concurrency.",
+        "SendMessage retains session context for same-task follow-up, while a new Agent() starts from zero."
+      ],
+      "why_skill_matters": "This task tests the resume-over-re-spawn principle: SendMessage for same-task follow-up, new Agent() for genuinely independent work."
+    }
+  ]
+}

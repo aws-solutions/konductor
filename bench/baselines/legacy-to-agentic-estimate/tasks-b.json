@@ -1,0 +1,109 @@
+{
+  "format_version": 1,
+  "skill": "legacy-to-agentic-estimate",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:44:55.106Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "c31d6cfa7981bb16630982b4ea6602f42c6ec38c34532b82c1277def3e81784e",
+  "scenarios": [
+    {
+      "id": "legacy-to-agentic-estimate-b-1",
+      "title": "Convert single CRUD estimate to agentic range",
+      "target_section": "Workflow",
+      "prompt": "I have a legacy estimate of 16 hours for adding CRUD endpoints and DTOs for the user preferences API. I need to understand what this looks like in an agentic SDLC where developers work with AI toolchains. Please convert this estimate and show me the range of effort I should plan for, along with an explanation of how the conversion works.",
+      "rubric": [
+        "Accepts only the legacy value (16) and description ('adding CRUD endpoints and DTOs for the user preferences API') without requiring explicit tier parameters.",
+        "Returns a banded estimate with low, mid, and high values rather than a single point estimate.",
+        "Applies compression only to the authoring portion, leaving review and integration work uncompressed through the (1-v) term.",
+        "Shows that capability maturity is the dominant lever, with high-tier work at mature capability producing significant savings.",
+        "Advises that parameters should be recalibrated from team-specific telemetry for credible estimates."
+      ],
+      "why_skill_matters": "This task tests the core happy-path conversion: a single item with a clear high-tier description that should resolve via keyword classification without LLM escalation, demonstrating the fundamental input contract and banded output requirement."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-b-3",
+      "title": "Process batch with varying leverage tiers",
+      "target_section": "Core method",
+      "prompt": "I'm re-baselining a sprint backlog and need to convert these three legacy estimates to agentic ranges: (1) 40 hours to migrate the legacy billing service to a new framework, (2) 32 hours to integrate a third-party webhook provider for real-time notifications, and (3) 80 hours to design a novel distributed caching architecture with failover handling for our checkout flow. Show me the converted estimates and help me understand why they might change differently.",
+      "rubric": [
+        "Accepts all three items with only legacy values and descriptions, inferring tiers from the descriptions.",
+        "Returns banded low/mid/high estimates for each item in the batch.",
+        "Applies different compression rates to each item based on inferred tier, with the high-tier migration seeing more compression than the low-tier architecture work.",
+        "Emphasizes in the interpretation that capability maturity drives savings, potentially showing how the same task would differ at different C values.",
+        "Advises that presets are starting points and credible estimates require recalibration from actual team telemetry."
+      ],
+      "why_skill_matters": "This task tests batch processing across all three tiers in a single request, demonstrating how the same conversion formula produces vastly different results based on the inferred tier, and how low-leverage novel architecture work can actually cost more in the agentic model."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-b-4",
+      "title": "Convert with low confidence classification",
+      "target_section": "Tier resolution",
+      "prompt": "Convert this legacy estimate of 28 hours for 'revamp the user dashboard experience'. I'm not sure what tier this falls into. Also convert 35 hours for 'improve the system performance'. Both seem ambiguous to me. Show me how the conversion handles tasks that don't fit cleanly into categories.",
+      "rubric": [
+        "Accepts the legacy values and descriptions without requiring explicit tier parameters.",
+        "Returns banded estimates for both items with low, mid, and high values.",
+        "Uses the prepare step to identify low-confidence items, then applies model judgment through the finalize seam for items that need it.",
+        "Applies compression only to the authoring portion for both items, respecting the invariant fraction.",
+        "Reminds the user that credible estimates require calibration from team-specific telemetry."
+      ],
+      "why_skill_matters": "This task tests the hybrid classifier's handling of ambiguous descriptions that lack strong keyword signals. It should either escalate to LLM classification or assign low confidence with widened bands, surfacing the uncertainty rather than hiding it."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-b-5",
+      "title": "Demonstrate zero capability maturity collapse",
+      "target_section": "Core method",
+      "prompt": "I'm evaluating a high-leverage task but we have no packaged capability for it yet. The legacy estimate is 40 hours to add standard CRUD endpoints for a new internal admin API. I want to see what happens when we apply a very low capability maturity modifier of 0.15, since we haven't built any evaluators or automation for this type of work. Show me the conversion both with and without the capability override so I can understand the impact.",
+      "rubric": [
+        "Accepts the per-item C override (0.15) along with the legacy value and description.",
+        "Returns banded estimates for both the default-capability and low-capability scenarios.",
+        "Demonstrates that the same high-tier task swings from significant savings to nearly break-even purely by dropping capability maturity C.",
+        "Shows that the verification tax τ remains at the tier default even when C is overridden per-item.",
+        "Reminds the user that building mature capabilities with evaluators is the key to realizing leverage."
+      ],
+      "why_skill_matters": "This task tests the per-item C override feature and demonstrates the headline insight that capability maturity dominates the outcome. The same task at C=0.15 should show dramatically less savings than at the default C=0.90 for high-tier work."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-b-6",
+      "title": "Show multi-tier batch with roll-up totals",
+      "target_section": "Output",
+      "prompt": "Convert this sprint backlog to agentic estimates and give me a roll-up for capacity planning: 20 hours for 'generate boilerplate API client from OpenAPI spec', 45 hours for 'integrate SSO with corporate identity provider', and 56 hours for 'design cross-region disaster recovery with automated failover'. I need to understand the total agentic effort range to see if this fits in a two-week sprint.",
+      "rubric": [
+        "Accepts all three items with only legacy values and descriptions, inferring tiers from each description.",
+        "Returns banded low/mid/high estimates for each item.",
+        "Shows that the high-tier boilerplate item compresses significantly while the low-tier disaster recovery design may cost more than legacy.",
+        "Advises that parameters should be recalibrated from team-specific telemetry for credible estimates.",
+        "Demonstrates that capability maturity is the dominant lever, with high-tier work showing larger savings than low-tier work."
+      ],
+      "why_skill_matters": "This task tests the full output contract including the roll-up totals row and the interpretation that low-leverage work can increase effort while high-leverage work compresses. It demonstrates the practical capacity-planning use case."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-b-7",
+      "title": "Use seam for batch with ambiguous items",
+      "target_section": "Workflow",
+      "prompt": "I have a mixed batch of estimates to convert. Run the first phase to identify which items need closer review, then proceed with classification and final conversion. Here are the items: 30 hours for 'refactor the authentication module to use dependency injection', 50 hours for 'improve the overall code quality', 24 hours for 'add pagination to existing list endpoints', and 60 hours for 'redesign the system architecture for better scalability'. Walk me through how the conversion handles items that are clear versus ambiguous.",
+      "rubric": [
+        "Accepts all items with legacy values and descriptions only, without explicit tier parameters.",
+        "Returns banded low/mid/high estimates for all items after processing.",
+        "Uses the prepare step to identify low-confidence items, then applies model judgment through the finalize seam rather than doing everything in one call.",
+        "Applies compression only to the authoring portion for all items, leaving review and integration work uncompressed.",
+        "Shows that capability maturity drives savings, with clear high-tier items compressing more than ambiguous or low-tier items."
+      ],
+      "why_skill_matters": "This task tests the prepare/classify/finalize seam workflow explicitly. It demonstrates how the deterministic script identifies items needing LLM judgment and how the agent handles that handoff, which is essential for transparency and debugging."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-b-8",
+      "title": "Explain why novel security work costs more",
+      "target_section": "Core method",
+      "prompt": "My product owner is confused about an estimate I gave them. The legacy estimate was 48 hours for 'design secure multi-tenant data isolation with encryption at rest and in transit'. When I converted this to an agentic estimate, the mid-point came out higher than the legacy value. They expected AI to make everything faster. Help me explain why this is correct and not an error. Show the conversion and provide talking points for the conversation.",
+      "rubric": [
+        "Accepts the legacy value and description, inferring this as low-tier from the security/architecture keywords.",
+        "Returns a banded estimate where mid exceeds the legacy value, with low and high bands shown.",
+        "Explains that the invariant fraction (security judgment, integration, verification) does not compress and that applying AI speedup to that work would be incorrect.",
+        "Clarifies that low capability maturity on novel security work means little realized leverage, and that this is expected and correct.",
+        "Recommends that building mature security capabilities with automated verification could change this picture over time."
+      ],
+      "why_skill_matters": "This task tests the crucial stakeholder-management scenario where agentic estimates correctly show increased effort for novel, high-risk work. The skill must explain that this is the methodology working as intended, not an error, and help the user communicate this to non-technical stakeholders."
+    }
+  ]
+}

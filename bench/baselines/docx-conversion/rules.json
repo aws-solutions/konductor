@@ -1,0 +1,91 @@
+{
+  "format_version": 1,
+  "skill": "docx-conversion",
+  "skill_md_sha256": "e7906eadbc4ac9c248f64e55974d20184cc0acd7f7254702e71c46bf1cc00a3a",
+  "request_context": "Requests involving reading, editing, or creating Microsoft Word (.docx) files.",
+  "rules": [
+    {
+      "id": "docx-conversion-r01",
+      "source_quote": "Convert .docx to markdown for processing",
+      "class": "useful",
+      "outcome": "Converts the .docx file to markdown format before working with its content.",
+      "why": "Enables standard text processing tools to work with Word document content.",
+      "scenario_hint": "User provides a .docx file that needs to be read or edited."
+    },
+    {
+      "id": "docx-conversion-r02",
+      "source_quote": "If pandoc is not installed, stop and inform the user: `brew install pandoc` (macOS) or `sudo yum install pandoc` (AL2)",
+      "class": "useful",
+      "outcome": "Checks for pandoc availability and provides installation instructions if missing, rather than attempting conversion.",
+      "why": "Prevents failed conversion attempts and guides the user to install the required dependency.",
+      "scenario_hint": "The agent attempts to convert a .docx file on a system where pandoc may not be installed."
+    },
+    {
+      "id": "docx-conversion-r03",
+      "source_quote": "If the user provides a .docx file, convert to markdown first",
+      "class": "useful",
+      "outcome": "Prioritizes converting .docx to markdown before any other processing steps.",
+      "why": "Establishes the correct workflow order for handling Word documents.",
+      "scenario_hint": "User provides a .docx file and requests some analysis or modification."
+    },
+    {
+      "id": "docx-conversion-r04",
+      "source_quote": "If the user wants .docx output, convert back using pandoc",
+      "class": "useful",
+      "outcome": "Converts the processed markdown back to .docx format using pandoc when Word output is requested.",
+      "why": "Delivers the final result in the user's requested format.",
+      "scenario_hint": "User has provided a document and wants the result as a .docx file."
+    },
+    {
+      "id": "docx-conversion-r05",
+      "source_quote": "If a conversion exits non-zero, stop and report pandoc's error. Leave the original file unchanged",
+      "class": "useful",
+      "outcome": "Handles conversion failures by stopping, reporting the error, and preserving the original file.",
+      "why": "Prevents data loss and informs the user of issues requiring attention.",
+      "scenario_hint": "Pandoc encounters an error during conversion, such as a corrupted input file."
+    },
+    {
+      "id": "docx-conversion-r06",
+      "source_quote": "Never modify the original .docx file without user confirmation",
+      "class": "useful",
+      "outcome": "Preserves the original .docx file unless the user explicitly approves modifications.",
+      "why": "Protects user data from accidental overwrites or unwanted changes.",
+      "scenario_hint": "The agent needs to make changes that could affect the original document."
+    },
+    {
+      "id": "docx-conversion-r07",
+      "source_quote": "Always verify pandoc is available before attempting conversion",
+      "class": "useful",
+      "outcome": "Checks that pandoc is installed and accessible before running any conversion commands.",
+      "why": "Avoids unnecessary work and provides clear feedback when the tool is missing.",
+      "scenario_hint": "Starting any workflow that involves .docx file conversion."
+    },
+    {
+      "id": "docx-conversion-r08",
+      "source_quote": "Preserve document structure (headings, lists, tables) during conversion",
+      "class": "style",
+      "outcome": "Maintains formatting elements like headings, lists, and tables when converting between formats.",
+      "why": "Ensures the converted document retains its organizational structure and readability.",
+      "scenario_hint": "Converting a .docx file that contains structured content like tables or nested lists."
+    },
+    {
+      "id": "docx-conversion-r09",
+      "source_quote": "Warn the user if complex formatting (images, charts) may be lost in conversion",
+      "class": "style",
+      "outcome": "Proactively informs the user when document elements like images or charts might not survive the conversion process.",
+      "why": "Sets proper expectations and allows the user to make informed decisions about the conversion.",
+      "scenario_hint": "The .docx file contains images, charts, or other complex visual elements."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "1023d79ed48207076968ab8f9b44e19c8cf96ea6",
+    "subject": {
+      "sha256": "a273ba42a4bf72037eb72d46292ecf4fdcbb57677fdc622d3a7984490f3762b3",
+      "paths": [
+        "docx-conversion/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

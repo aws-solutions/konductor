@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "app-discovery",
+  "requests": [
+    {
+      "id": "app-discovery-sel-load-0",
+      "prompt": "our staging app is up at https://staging.orders-portal.example.com, creds are in ./creds/staging.json. before we write any e2e tests i want a full inventory of every page, every button and input, and the form validation rules. crawl it and give me a structured report",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "app-discovery-sel-load-1",
+      "prompt": "Can you walk through the deployed admin console at http://localhost:4173 and catalog every screen and interactive element? I need selectors (prefer data-testid), the exact button labels, and whether each control starts disabled. This feeds a test-generation step later.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "app-discovery-sel-load-2",
+      "prompt": "We inherited a React app with zero docs and no tests. It's deployed at https://inventory-beta.internal-demo.net. I want to know what pages exist, what forms are on them, and which fields are required before I plan a QA pass.",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "app-discovery-sel-load-3",
+      "prompt": "map out the UI of https://hr-tools.example.org for me - login is cognito hosted ui, credentials in .secrets/qa-user.json. need to know which ui framework it uses too since our spec generator injects different selector patterns for cloudscape vs mui",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "app-discovery-sel-load-4",
+      "prompt": "Before generating functional test specs for the billing dashboard (https://billing.dev.acme.io), produce a discovery report: pages found, per-element initial state and interaction pattern, duplicate DOM matches, and any failed navigation paths.",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "app-discovery-sel-none-10",
+      "prompt": "Write Playwright tests for the checkout form in src/components/Checkout.tsx: required email, card number must be 16 digits, submit disabled until valid.",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "app-discovery-sel-none-11",
+      "prompt": "my playwright test at tests/login.spec.ts times out on waitForURL after clicking sign in. the app is an SPA that logs in without a redirect. how do I fix the wait?",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "app-discovery-sel-none-12",
+      "prompt": "Inspect just the signup form at https://app.example.com/signup and extract its HTML5 validation attributes and error message selectors into JSON. Only that one form, no crawling.",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "app-discovery-sel-none-13",
+      "prompt": "Draft an e2e test strategy for our microservices platform: which flows get e2e coverage vs contract tests vs unit tests, environments, data seeding, and flake budget.",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "app-discovery-sel-none-14",
+      "prompt": "Take a screenshot of https://pipelines.example.com/my-pipeline and tell me which stage is blocked.",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

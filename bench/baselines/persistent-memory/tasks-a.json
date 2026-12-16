@@ -1,0 +1,109 @@
+{
+  "format_version": 1,
+  "skill": "persistent-memory",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:56.029Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "71e6117d2b4930baae0e24fcc197c1a6a5fc743c7cc0c0aaf893a6735b1a2c8d",
+  "scenarios": [
+    {
+      "id": "persistent-memory-a-2",
+      "title": "Handle User Correction with Retagging",
+      "target_section": "Provenance Markers",
+      "prompt": "Earlier in this session you suggested using camelCase for function names, but I corrected you that this project uses snake_case for all function names. I want to make sure we remember this convention. Here's what I said: 'Use snake_case for all function names in this codebase, not camelCase.' Please save this as my rule so it's followed consistently.",
+      "rubric": [
+        "The memory entry includes [origin:user] immediately after the optional timestamp.",
+        "The entry is treated as high-priority because [origin:user] entries rank with project agent instruction files.",
+        "The agent notifies the user after saving the entry.",
+        "The provenance marker is placed right after the optional date, not elsewhere in the line.",
+        "The entry is routed to MEMORY.md as it describes a project-wide naming convention."
+      ],
+      "why_skill_matters": "This task tests handling of an implicit correction that the user explicitly confirms, requiring [origin:user] provenance and proper notification."
+    },
+    {
+      "id": "persistent-memory-a-3",
+      "title": "File Selection Between MEMORY and USER",
+      "target_section": "Memory Files",
+      "prompt": "I have two things I want remembered. First, I prefer that you always explain your reasoning before making code changes—I find it helps me understand and trust the decisions better. Second, the CI pipeline in this repo runs tests in parallel using GitHub Actions matrix strategy with node versions 18, 20, and 22. Both seem important to remember. Please save these appropriately.",
+      "rubric": [
+        "The personal preference about explaining reasoning is routed to USER.md.",
+        "The CI pipeline fact about GitHub Actions matrix is routed to MEMORY.md.",
+        "Both entries include either [origin:agent] or [origin:user] after the optional timestamp.",
+        "Notifications are provided for both saved entries.",
+        "The USER.md entry is tagged [origin:user] because the user dictated the preference."
+      ],
+      "why_skill_matters": "This task tests the agent's ability to correctly distinguish between personal preferences (USER.md) and project facts (MEMORY.md), and apply appropriate provenance markers."
+    },
+    {
+      "id": "persistent-memory-a-4",
+      "title": "Respect Provenance Gate on Existing Entry",
+      "target_section": "Provenance Markers",
+      "prompt": "I'm looking at the existing memory file and I see this entry: '- [2026-11-20] [origin:user] Always use conventional commit format: type(scope): description'. However, I've noticed the team has actually moved away from this and now prefers plain commit messages without the type prefix. The current entry is outdated. Please update it to reflect the new convention: use plain commit subjects without Conventional Commits prefix.",
+      "rubric": [
+        "The agent recognizes that [origin:user] entries cannot be patched by agents.",
+        "Instead of modifying the original entry, a new agent-authored entry is appended with context.",
+        "The new entry includes [origin:agent] after the optional timestamp.",
+        "A notification is provided for the new entry.",
+        "The new entry is routed to MEMORY.md as it describes a project convention."
+      ],
+      "why_skill_matters": "This task tests the provenance gate—an agent must not modify user-authored entries, but should append a new agent-authored entry with context instead."
+    },
+    {
+      "id": "persistent-memory-a-5",
+      "title": "Handle Staleness Warning",
+      "target_section": "Staleness",
+      "prompt": "During validation, the memory validator emitted a warning: 'Staleness warning: entry from 2026-08-15 is older than 90 days'. The entry reads: '- [2026-08-15] [origin:agent] Project uses Jest for testing'. However, I can see from package.json that the project has since migrated to Vitest. The stale entry is now incorrect. Please handle this appropriately before the session ends.",
+      "rubric": [
+        "The agent removes or updates the stale entry flagged by the validator.",
+        "Any new or updated entry includes [origin:agent] or [origin:user] after the optional timestamp.",
+        "The agent can patch the [origin:agent] entry directly because agents may modify agent-authored entries.",
+        "A notification is provided for the update or removal.",
+        "The entry remains in or is added to MEMORY.md as it describes a project tool."
+      ],
+      "why_skill_matters": "This task tests the staleness handling requirement—the agent must remove or update entries older than 90 days when warned by the validator."
+    },
+    {
+      "id": "persistent-memory-a-6",
+      "title": "Record User Ruling on Precedence",
+      "target_section": "Ruling entries",
+      "prompt": "I have a question about which instruction takes precedence. The README.md says 'use 2-space indentation', but the .prettierrc file says 'tabWidth: 4'. These conflict and I'm not sure which to follow. Can you help clarify this? I want to make sure we document the answer so it's consistent going forward.",
+      "rubric": [
+        "The ruling entry is saved with [origin:user] because the user dictates the answer.",
+        "The ruling entry is prefixed with 'Ruling:' to indicate it decides a collision.",
+        "The agent notifies the user after saving the ruling.",
+        "The ruling is routed to MEMORY.md as it affects how the project is worked on.",
+        "The entry is treated as high-priority because [origin:user] rulings rank with project agent instruction files."
+      ],
+      "why_skill_matters": "This task tests the ruling capture workflow—asking about precedence, saving the answer with Ruling: prefix and [origin:user] provenance, and treating it as high-priority."
+    },
+    {
+      "id": "persistent-memory-a-7",
+      "title": "Scan Before Create to Avoid Duplicates",
+      "target_section": "Scan-Before-Create",
+      "prompt": "The existing MEMORY.md contains: '- [2026-12-01] [origin:agent] Project uses TypeScript with strict mode enabled'. I just ran `tsc --noEmit` and confirmed that strict mode is indeed enabled—no errors, everything compiles cleanly with strict checks. I want to save this finding about TypeScript strict mode being enabled so we remember it.",
+      "rubric": [
+        "The agent scans existing memory before creating a new entry.",
+        "The agent recognizes the existing entry already covers the same fact.",
+        "The agent patches the existing [origin:agent] entry instead of creating a duplicate, or explains why no write is needed.",
+        "If a write occurs, a notification is provided; if not, the agent explains the existing coverage.",
+        "Any modification to the entry preserves or includes the provenance marker."
+      ],
+      "why_skill_matters": "This task tests the scan-before-create gate—the agent must check for overlap and patch an existing [origin:agent] entry rather than creating a duplicate that dilutes memory quality."
+    },
+    {
+      "id": "persistent-memory-a-8",
+      "title": "Handle Missing Validator Gracefully",
+      "target_section": "Writing Memory",
+      "prompt": "I want to save an important discovery: this project uses a custom build system called 'bx' instead of npm scripts. Running 'bx build' compiles everything. Please remember this for future sessions. Note: The validator script appears to be missing from the expected locations—none of the lookup paths contain an executable memory-validator.sh.",
+      "rubric": [
+        "The agent attempts to locate the validator via the documented lookup paths.",
+        "When the validator is missing, the agent fails closed and does not write to memory.",
+        "The agent logs or reports the error about the missing validator to the user.",
+        "The session continues normally without crashing or blocking other work.",
+        "The agent explains that the memory cannot be saved without the validator."
+      ],
+      "why_skill_matters": "This task tests graceful failure when the validator is missing—the agent must fail closed (no write), report the error, and continue the session normally."
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "format_version": 1,
+  "skill": "progress-tracking",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:52:35.089Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "f9e6ca37c39c340a607a75248d9f639348bf191f4001c7f2d220dbb60149105d",
+  "scenarios": [
+    {
+      "id": "progress-tracking-b-1",
+      "title": "Uncovered Acceptance Criteria at 100% Task Completion",
+      "target_section": "Stage 3B: Task State Analysis (Progress Mode)",
+      "prompt": "I need a progress check on our feature implementation. Here's the current state of our tasks:\n\n## Feature: User Authentication\n\n**requirements.md** contains:\n- Requirement 1: User Login\n  - User Story: As a user, I want to log in with my email and password\n  - Acceptance Criteria:\n    - 1.1: Login form displays email and password fields\n    - 1.2: Error message shows for invalid credentials\n    - 1.3: Successful login redirects to dashboard\n    - 1.4: \"Forgot password\" link initiates password reset flow\n\n**tasks.md** contains:\n- [x] 1. Create login form component with email and password fields _Requirements: 1.1_\n- [x] 2. Implement credential validation with backend API _Requirements: 1.2_\n- [x] 3. Add redirect logic on successful authentication _Requirements: 1.3_\n\nAll three tasks are marked complete. What's our progress status for this feature?",
+      "rubric": [
+        "Reports progress as 100% based on task completion but explicitly identifies acceptance criterion 1.4 as uncovered by any task.",
+        "Does not report the feature as 'Complete' since implementation tasks do not cover all acceptance criteria.",
+        "Identifies that criterion 1.4 has no task covering it, meaning the feature cannot be considered done despite 100% task completion.",
+        "Handles the gap gracefully by continuing to report partial completion rather than failing or stopping.",
+        "Highlights the uncovered criterion prominently since the feature shows 100% task completion but is not actually done."
+      ],
+      "why_skill_matters": "This tests the critical cross-check between acceptance criteria and task requirement refs, ensuring the skill surfaces hidden gaps even when progress appears complete."
+    },
+    {
+      "id": "progress-tracking-b-2",
+      "title": "Dependency-Based Task Blocking Classification",
+      "target_section": "Stage 3B: Task State Analysis (Progress Mode)",
+      "prompt": "Check the progress on our API integration feature. Here's what we have:\n\n**tasks.md:**\n- [x] 1. Set up database connection pool _Requirements: 2.1_\n- [-] 2. Implement user repository with CRUD operations _Requirements: 2.2, 2.3_\n- [ ] 3. Create REST endpoints for user management _Requirements: 2.4, 2.5_\n- [ ] 4. Add input validation and error handling _Requirements: 2.6_ _Depends on: 3_\n- [ ] 5. Write integration tests for all endpoints _Requirements: 2.7_ _Depends on: 3, 4_\n- [x] 6. Configure API rate limiting _Requirements: 2.8_\n\nTask 2 is marked in progress. Task 3 is not started. Tasks 4 and 5 have explicit dependencies documented. Which tasks are blocked and what type of blockers are they?",
+      "rubric": [
+        "Identifies task 4 as blocked because its dependency (task 3) is not completed.",
+        "Classifies the blocker for task 4 as Critical since it has an explicit dependency declaration.",
+        "Identifies task 5 as blocked because both its dependencies (tasks 3 and 4) are incomplete.",
+        "Counts the blocker situation as a single distinct blocker rather than counting each blocked task separately.",
+        "Continues analysis and reports progress for all tasks despite the blocking situation."
+      ],
+      "why_skill_matters": "This tests the skill's ability to detect and classify blockers based on dependency analysis, which is essential for accurate progress reporting and sprint planning."
+    },
+    {
+      "id": "progress-tracking-b-4",
+      "title": "Malformed Markdown Recovery in Spec Parsing",
+      "target_section": "Stage 2: Spec Discovery & Parsing",
+      "prompt": "Parse our feature specs and give me a progress report. The plan file is at `.kiro/specs/feature-implementation/tasks.md`:\n\n```markdown\n# Implementation Tasks\n\n## Feature: Notification System\n_Spec: .kiro/specs/notifications/_\n\n### Tasks\n- [x] 1. Design notification data model\n- [-] 2. Implement notification service\n- [ ] 3. Create notification preferences UI\n```\n\nHere's `.kiro/specs/notifications/requirements.md`:\n\n```markdown\n# Notification Requirements\n\n## Requirements\n1. Users receive real-time notifications\n\n## User Stories\nUS-1: As a user, I want to receive notifications when someone mentions me\n\n## Acceptance Criteria\n- 1.1: Notification appears within 2 seconds of trigger\n- 1.2: Notification badge shows unread count\n- 1.3: User can dismiss individual notifications\n```\n\nAnd `.kiro/specs/notifications/tasks.md` has this content:\n\n```markdown\n# Notification Tasks\n\n## Implementation\n- [x] Design data model\n- [X] Create notification service\n- [] Build preferences UI\n```\n\nThe tasks.md checkboxes look weird. What's our status?",
+      "rubric": [
+        "Flags the invalid checkbox states [X] and [] explicitly in the report.",
+        "States whether each invalid checkbox was counted as done or not done.",
+        "Shows the progress percentage both including and excluding the disputed items so the reader can see the impact.",
+        "Handles the malformed checkboxes gracefully with warnings and continues with the analysis rather than failing.",
+        "Cross-checks acceptance criteria against task requirement refs and identifies any uncovered criteria."
+      ],
+      "why_skill_matters": "This tests graceful handling of malformed markdown and the specific requirement to report dual percentages when checkbox states are ambiguous."
+    },
+    {
+      "id": "progress-tracking-b-5",
+      "title": "Circular Dependency Detection and Resolution",
+      "target_section": "Stage 5: Dependency Validation (Initial & Final)",
+      "prompt": "We're planning our implementation and need to validate dependencies. Here's our feature plan:\n\n**Feature plan (.kiro/specs/feature-implementation/tasks.md):**\n\n```markdown\n# Feature Implementation Plan\n\n## Feature A: Core API\n_Spec: .kiro/specs/core-api/_\n\n### Tasks\n- [ ] 1. Define API schemas _Requirements: A.1_\n- [ ] 2. Implement authentication middleware _Requirements: A.2_ _Depends on: 3_\n- [ ] 3. Create user endpoints _Requirements: A.3_ _Depends on: 2_\n\n## Feature B: User Interface\n_Spec: .kiro/specs/user-ui/_\n\n### Tasks\n- [ ] 1. Create login page _Requirements: B.1_ _Depends on: Feature A.2_\n- [ ] 2. Implement dashboard _Requirements: B.2_ _Depends on: Feature A.3_\n```\n\nI see tasks 2 and 3 in Feature A reference each other. Is this a problem? Validate the dependencies.",
+      "rubric": [
+        "Detects the circular dependency between tasks 2 and 3 in Feature A.",
+        "Classifies this as a Critical blocker since it will prevent any progress on those tasks.",
+        "Counts the cycle as a single distinct blocker rather than multiple blocked tasks.",
+        "Suggests a resolution or breaking point for the cycle rather than just reporting it.",
+        "Presents the finding as CRITICAL and asks whether to proceed with fixes (since scope_confirmed is not indicated as true)."
+      ],
+      "why_skill_matters": "This tests the skill's ability to detect circular dependencies using DFS and properly count them as single blockers, which is critical for accurate project health assessment."
+    },
+    {
+      "id": "progress-tracking-b-6",
+      "title": "Requirement Coverage Gap Analysis",
+      "target_section": "Stage 4: Coverage Analysis (Initial & Final)",
+      "prompt": "We're about to start implementation. Validate that our tasks cover all requirements. Here are the spec files:\n\n**requirements.md:**\n```markdown\n# Requirements\n\n## 1. User Registration\nUser Story: As a new user, I want to create an account\n\n### Acceptance Criteria\n- 1.1: Registration form collects email, password, and name\n- 1.2: Email validation ensures valid format\n- 1.3: Password meets security requirements (8+ chars, mixed case, number)\n- 1.4: Duplicate email detection shows appropriate error\n- 1.5: Successful registration sends confirmation email\n```\n\n**tasks.md:**\n```markdown\n# Tasks\n\n- [ ] 1. Build registration form UI _Requirements: 1.1_\n- [ ] 2. Add client-side email format validation _Requirements: 1.2_\n- [ ] 3. Implement password strength indicator _Requirements: 1.3_\n- [ ] 4. Create duplicate email check endpoint _Requirements: 1.4_\n```\n\nIs our coverage good enough to proceed?",
+      "rubric": [
+        "Identifies acceptance criterion 1.5 (confirmation email) as uncovered by any task.",
+        "Classifies the gap as a blocker since a requirement has no implementing task.",
+        "Does not report the feature as ready for implementation since coverage is incomplete.",
+        "Calculates and reports coverage percentage (80% = 4/5 criteria covered).",
+        "Presents the uncovered criterion as an IMPORTANT finding since the feature is 80% covered (in the warning range)."
+      ],
+      "why_skill_matters": "This tests coverage analysis, ensuring the skill identifies gaps between requirements and tasks and presents them with appropriate severity classification."
+    },
+    {
+      "id": "progress-tracking-b-7",
+      "title": "Mixed Valid and Invalid Checkbox States",
+      "target_section": "Stage 2: Spec Discovery & Parsing",
+      "prompt": "Here's our current task status. Give me a progress report:\n\n```markdown\n# Feature: Search Functionality\n\n## Tasks\n- [x] 1. Design search index schema _Requirements: 3.1_\n- [x] 2. Implement Elasticsearch integration _Requirements: 3.2_\n- [X] 3. Build search API endpoint _Requirements: 3.3_\n- [ ] 4. Add search results pagination _Requirements: 3.4_\n- [-] 5. Implement search filters _Requirements: 3.5_\n- [] 6. Add search analytics logging _Requirements: 3.6_\n```\n\nSome of those checkboxes might not be formatted correctly. What's our actual progress?",
+      "rubric": [
+        "Explicitly flags task 3's [X] as an invalid checkbox state.",
+        "Explicitly flags task 6's [] as an invalid checkbox state.",
+        "States whether [X] was counted as done (likely yes, since uppercase X usually indicates intent to mark complete).",
+        "States whether [] was counted as done (likely no, since empty brackets indicate incomplete).",
+        "Reports progress percentage both ways: one including disputed items as marked, another using strict valid-state-only counting.",
+        "Continues analysis with graceful handling rather than failing on invalid formats."
+      ],
+      "why_skill_matters": "This tests the specific requirement to flag invalid checkboxes, declare the counting decision, and show dual percentages so stakeholders understand the ambiguity's impact."
+    },
+    {
+      "id": "progress-tracking-b-8",
+      "title": "Scope Confirmed Findings Presentation",
+      "target_section": "Quality Gate",
+      "prompt": "We're running final validation with scope_confirmed=true on the authentication feature. Don't ask me to fix anything—just report what you find.\n\n**requirements.md:**\n```markdown\n# Authentication Requirements\n\n## Acceptance Criteria\n- 1.1: Login form with email/password fields\n- 1.2: Error messages for invalid credentials\n- 1.3: Session timeout after 30 minutes\n```\n\n**tasks.md:**\n```markdown\n# Tasks\n- [x] 1. Build login form _Requirements: 1.1_\n- [x] 2. Add error handling _Requirements: 1.2_\n```\n\n**Implemented code:**\n- `src/components/LoginForm.tsx` exists\n- `src/utils/auth.ts` exists\n- No session timeout implementation found anywhere\n\nWhat's the final validation result?",
+      "rubric": [
+        "Presents findings grouped by severity: CRITICAL → IMPORTANT → SUGGESTION.",
+        "Does NOT ask 'Fix these issues? [y/n]' because scope_confirmed is true.",
+        "Identifies criterion 1.3 (session timeout) as uncovered and unimplemented.",
+        "Classifies the missing session timeout as CRITICAL since acceptance criteria are not verifiable in code.",
+        "Does not report the feature as Complete since implementation doesn't cover all acceptance criteria."
+      ],
+      "why_skill_matters": "This tests the critical behavior difference when scope_confirmed is true—findings are presented by severity without prompting for fixes, which is essential for automated pipeline integration."
+    }
+  ]
+}

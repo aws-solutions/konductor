@@ -1,0 +1,237 @@
+{
+  "format_version": 1,
+  "skill": "external-research",
+  "batch": "a",
+  "rules": {
+    "external-research-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "external-research-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "external-research-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "external-research-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "external-research-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "external-research-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "external-research-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "external-research-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "external-research-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "external-research-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "external-research-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "external-research-r12": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "external-research-r13": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "external-research-r14": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "external-research-r15": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "external-research-r16": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "external-research-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "external-research-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "external-research-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "external-research-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "external-research-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "external-research-r06"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "external-research-r11"
+      }
+    },
+    "external-research-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "external-research-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "external-research-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "external-research-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "external-research-r08"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "external-research-r11"
+      }
+    },
+    "external-research-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "external-research-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "external-research-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "external-research-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "external-research-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "external-research-r11"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "external-research-r15"
+      }
+    },
+    "external-research-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "external-research-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "external-research-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "external-research-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "external-research-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "external-research-r11"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "external-research-r16"
+      }
+    },
+    "external-research-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "external-research-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "external-research-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "external-research-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "external-research-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "external-research-r11"
+      }
+    },
+    "external-research-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "external-research-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "external-research-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "external-research-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "external-research-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "external-research-r07"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "external-research-r16"
+      }
+    }
+  }
+}

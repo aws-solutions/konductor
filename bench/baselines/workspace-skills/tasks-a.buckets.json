@@ -1,0 +1,230 @@
+{
+  "format_version": 1,
+  "skill": "workspace-skills",
+  "batch": "a",
+  "rules": {
+    "workspace-skills-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "workspace-skills-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "workspace-skills-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "workspace-skills-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "workspace-skills-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "workspace-skills-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "workspace-skills-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "workspace-skills-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "workspace-skills-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "workspace-skills-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r01"
+      }
+    },
+    "workspace-skills-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r02"
+      }
+    },
+    "workspace-skills-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r03"
+      }
+    },
+    "workspace-skills-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r04"
+      }
+    },
+    "workspace-skills-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r05"
+      }
+    },
+    "workspace-skills-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r03"
+      }
+    },
+    "workspace-skills-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r04"
+      }
+    },
+    "workspace-skills-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "workspace-skills-r03"
+      }
+    }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "format_version": 1,
+  "skill": "app-discovery",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:46.835Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "9bd94a9cec2f4f64f0d296d2f47aaed63b03cc2b8c1f84053e96fa240faddb42",
+  "scenarios": [
+    {
+      "id": "app-discovery-a-1",
+      "title": "Handle public app without authentication",
+      "target_section": "Phase 1: Authentication",
+      "prompt": "I need to map out a deployed web application at https://public-docs.example.com that has no login requirement. The application is a documentation site with multiple pages, search functionality, and navigation menus. I want to generate a comprehensive report of all interactive elements, pages, and any forms present. The credentials file I have is empty since this is a public site. Please start the discovery process and produce a full report of what you find.",
+      "rubric": [
+        "The authentication phase is skipped entirely because no credentials file was provided",
+        "Visited URLs are tracked to prevent revisiting the same page twice",
+        "Page and time limits are enforced and documented if reached",
+        "Navigation stays within the application's domain",
+        "The UI framework is detected and recorded in the discovery report"
+      ],
+      "why_skill_matters": "Public apps without authentication are a common starting point for discovery. This tests the fundamental behavior of skipping auth when not needed while still performing complete page crawling and element capture."
+    },
+    {
+      "id": "app-discovery-a-4",
+      "title": "Prevent duplicate page visits during crawl",
+      "target_section": "Phase 3: Page Crawl",
+      "prompt": "Perform a discovery of https://marketing-site.example.com which has extensive cross-linking between pages. Many pages link back to each other through navigation menus, breadcrumbs, and footer links. The site has approximately 25 unique pages but thousands of possible navigation paths between them. I need a complete discovery report showing all pages, interactive elements, and any forms. Make sure you capture the full structure without redundancy. The site uses plain HTML without any JavaScript framework.",
+      "rubric": [
+        "A visited URL list prevents navigating to the same URL twice",
+        "The crawl stops at 50 pages or 30 minutes and notes any cutoff",
+        "All navigation stays within the app's domain",
+        "The UI framework is detected from the DOM inspection",
+        "Authentication phase is skipped since no credentials are required"
+      ],
+      "why_skill_matters": "Sites with heavy cross-linking can cause infinite loops without proper URL tracking. This tests the visited URL tracking mechanism to ensure complete but efficient coverage without redundant visits."
+    },
+    {
+      "id": "app-discovery-a-5",
+      "title": "Enforce crawl limits and document cutoffs",
+      "target_section": "Phase 3: Page Crawl",
+      "prompt": "Discover the large e-commerce application at https://shop.example.com. This site has hundreds of product category pages, product detail pages, and search result variations. Credentials: test_url=https://shop.example.com, user_name=shopper@example.com, password=ShopPass789!. The site uses standard username/password login with a redirect to the homepage. I expect you to crawl as much as possible within the constraints and provide a report. Make sure to note where the cutoff happened.",
+      "rubric": [
+        "The crawl stops at 50 pages or 30 minutes maximum",
+        "The limit reached status is noted in the discovery report",
+        "Login happens once and the session persists across all page visits",
+        "Visited URLs are tracked throughout the crawl",
+        "Any failures are surfaced rather than producing incomplete reports"
+      ],
+      "why_skill_matters": "Large applications can have thousands of pages, making crawl limits essential. This tests that limits are enforced and that users understand where coverage stopped so they can plan additional discovery runs."
+    },
+    {
+      "id": "app-discovery-a-6",
+      "title": "Block external domain navigation",
+      "target_section": "Phase 3: Page Crawl",
+      "prompt": "Map the application at https://customer-portal.example.com which contains links to external resources including documentation at docs.example.io, support tickets at support.example.org, and a feedback form at forms.google.com. The portal itself has about 15 pages with forms for profile updates and settings. Credentials: test_url=https://customer-portal.example.com, user_name=customer@test.com, password=CustPass321!. The login uses OAuth via Okta. Produce a discovery report covering only the customer portal application.",
+      "rubric": [
+        "Navigation to external domains like docs.example.io is blocked",
+        "Navigation to support.example.org is blocked",
+        "Navigation to forms.google.com is blocked",
+        "The Okta redirect during login is permitted as an IdP redirect",
+        "All 15 internal pages are discovered without external pages"
+      ],
+      "why_skill_matters": "Enterprise apps often link to external documentation, support systems, and third-party forms. Discovery must stay within scope to avoid crawling the entire internet while still permitting IdP redirects during authentication."
+    },
+    {
+      "id": "app-discovery-a-7",
+      "title": "Extract form validation rules via DOM inspection",
+      "target_section": "Phase 4: Per-Element Capture",
+      "prompt": "I need a discovery report for https://registration.example.com, a sign-up wizard with multiple form steps. The first page collects email and password with HTML5 validation (email format, password minimum 8 characters). The second page has required fields for name, phone number with a pattern, and a dropdown for country. The third page has conditional fields that appear based on country selection. No authentication needed for this public registration flow. Please capture all interactive elements and the complete form validation rules for each step. The site is built with plain HTML and CSS.",
+      "rubric": [
+        "DOM inspection is applied to all forms on every page",
+        "Form validation rules are extracted even when forms are present",
+        "Authentication phase is skipped since no credentials are needed",
+        "All wizard step pages are visited and recorded",
+        "The UI framework is detected and recorded in the report"
+      ],
+      "why_skill_matters": "Form validation rules are critical for generating accurate test cases. This tests the integration with dom-inspection to capture HTML5 attributes, patterns, and conditional field logic that would be needed for comprehensive testing."
+    }
+  ]
+}

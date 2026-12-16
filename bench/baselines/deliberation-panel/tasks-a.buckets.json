@@ -1,0 +1,216 @@
+{
+  "format_version": 1,
+  "skill": "deliberation-panel",
+  "batch": "a",
+  "rules": {
+    "deliberation-panel-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "deliberation-panel-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "deliberation-panel-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "deliberation-panel-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "deliberation-panel-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "deliberation-panel-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "deliberation-panel-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "deliberation-panel-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "deliberation-panel-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "deliberation-panel-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "deliberation-panel-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "deliberation-panel-r12": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "deliberation-panel-r13": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "deliberation-panel-r14": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "deliberation-panel-r15": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "deliberation-panel-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r05"
+      }
+    },
+    "deliberation-panel-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r02"
+      }
+    },
+    "deliberation-panel-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r03"
+      }
+    },
+    "deliberation-panel-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r04"
+      }
+    },
+    "deliberation-panel-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r05"
+      }
+    },
+    "deliberation-panel-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r13"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "deliberation-panel-r13"
+      }
+    }
+  }
+}

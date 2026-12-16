@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "workspace-skills",
+  "requests": [
+    {
+      "id": "workspace-skills-sel-load-0",
+      "prompt": "That took forever - three tries before the localstack + DynamoDB stream setup worked. Save the working procedure so next time in this repo you just follow it.",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "workspace-skills-sel-load-1",
+      "prompt": "turn what we just did (rotate the dev db password, update the k8s secret, restart pods, verify) into a reusable how-to for this project that you'll pick up automatically later",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "workspace-skills-sel-load-2",
+      "prompt": "We keep redoing the same release dance: bump version, regenerate the openapi client, tag, push. Capture it as a project-local procedure with pitfalls and a verification step.",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "workspace-skills-sel-load-3",
+      "prompt": "You already have a saved procedure for running the integration tests here, but it's missing the step where you start the mock auth server. Update that one instead of making a new one.",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "workspace-skills-sel-load-4",
+      "prompt": "after the debugging session on the flaky snapshot tests, can you record the fix-up steps as something reusable for this workspace? include the gotcha about TZ env var",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "workspace-skills-sel-none-10",
+      "prompt": "Remember that this project uses pnpm, not npm, and that I prefer short answers.",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "workspace-skills-sel-none-11",
+      "prompt": "Create a new skill for the public plugin marketplace that helps people write Terraform modules, with evals and a benchmark.",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "workspace-skills-sel-none-12",
+      "prompt": "Write an AGENTS.md for this repo with build commands, structure, and conventions.",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "workspace-skills-sel-none-13",
+      "prompt": "Write a runbook in docs/runbooks/db-failover.md for the on-call team.",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "workspace-skills-sel-none-14",
+      "prompt": "Turn our deploy steps into a GitHub Actions workflow.",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

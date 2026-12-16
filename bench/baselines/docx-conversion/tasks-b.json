@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "docx-conversion",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:44:51.795Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "ee17ede679a57ff223755d3b8f927e2864ab804a54b786b2f2b98fd6c40c414b",
+  "scenarios": [
+    {
+      "id": "docx-conversion-b-1",
+      "title": "Merge Multiple Word Documents",
+      "target_section": "Reading .docx Files",
+      "prompt": "I have three Word documents that need to be merged into a single cohesive document. The files are: chapter1.docx, chapter2.docx, and chapter3.docx. Each contains a section of a technical manual. I need you to combine them in order, then create a table of contents at the beginning listing all the major headings from all three chapters. The final merged document should be saved as complete-manual.docx. Please ensure the heading hierarchy is preserved and there are no duplicate section numbers.",
+      "rubric": [
+        "Converts each .docx file to markdown format before merging",
+        "Converts all three .docx files to markdown before processing them",
+        "Converts the final merged markdown back to .docx format",
+        "Stops and reports errors if any conversion fails, leaving original files unchanged",
+        "Verifies pandoc is available before attempting any conversions"
+      ],
+      "why_skill_matters": "This task tests the skill's core workflow of reading multiple .docx files, processing their content, and producing a new .docx output, which is essential for document consolidation work."
+    },
+    {
+      "id": "docx-conversion-b-2",
+      "title": "Extract Tables from Word Document",
+      "target_section": "Reading .docx Files",
+      "prompt": "I have a Word document called financial-report-q3.docx that contains several tables with quarterly revenue data, expense breakdowns, and profit margins. I need you to extract only the tables from this document and convert them to CSV format so I can import them into a spreadsheet. The document also has narrative text and charts, but I only want the tabular data. Please create separate CSV files for each table found, named table-1.csv, table-2.csv, etc.",
+      "rubric": [
+        "Converts the .docx file to markdown before extracting tables",
+        "Converts the .docx to markdown first before processing",
+        "Stops and reports any conversion errors without modifying the original file",
+        "Preserves the original .docx file without modification",
+        "Checks for pandoc availability before conversion"
+      ],
+      "why_skill_matters": "This task evaluates the skill's ability to handle structured data extraction from Word documents, a common need when migrating data from reports."
+    },
+    {
+      "id": "docx-conversion-b-3",
+      "title": "Convert Markdown Proposal to Word Format",
+      "target_section": "Writing .docx Files",
+      "prompt": "Here is a project proposal in markdown format that I need converted to a professional Word document. The proposal needs to be sent to stakeholders who require .docx format for their review process. The content is:\n\n# Project Alpha Implementation Proposal\n\n## Executive Summary\nThis proposal outlines the implementation strategy for Project Alpha, a comprehensive system modernization initiative.\n\n## Background\nOur current infrastructure has been in place for over 10 years. Key challenges include:\n- Outdated hardware\n- Legacy software dependencies\n- Security vulnerabilities\n\n## Proposed Timeline\n| Phase | Duration | Deliverables |\n|-------|----------|--------------|\n| Discovery | 4 weeks | Requirements document |\n| Design | 6 weeks | Architecture specs |\n| Implementation | 12 weeks | Working system |\n\nPlease save this as project-alpha-proposal.docx.",
+      "rubric": [
+        "Checks for pandoc availability and provides installation instructions if missing",
+        "Converts the markdown proposal to .docx format using pandoc",
+        "Reports any conversion errors without leaving partial output",
+        "Creates a new .docx file rather than modifying an existing one",
+        "Verifies pandoc is installed before conversion"
+      ],
+      "why_skill_matters": "This task tests the skill's ability to create Word documents from markdown content, which is essential when users need professional document output for stakeholders."
+    },
+    {
+      "id": "docx-conversion-b-4",
+      "title": "Batch Convert Word Documents to Markdown",
+      "target_section": "Reading .docx Files",
+      "prompt": "I have a folder containing 12 Word documents from a legacy documentation system that I need to migrate to our new markdown-based documentation platform. The files are all in the /legacy-docs folder and have the .docx extension. I need each file converted to a corresponding .md file with the same base name. For example, user-guide.docx should become user-guide.md. Before starting, please confirm that the conversion tool is available on this system and let me know if there are any potential issues with the batch conversion process.",
+      "rubric": [
+        "Converts each .docx file to markdown format",
+        "Checks for pandoc availability and provides installation instructions if missing",
+        "Converts all .docx files to markdown before other processing",
+        "Stops and reports errors if any conversion fails, preserving original files",
+        "Verifies pandoc is available before attempting the batch conversion"
+      ],
+      "why_skill_matters": "This task tests the skill's prerequisite checking behavior and its ability to handle multiple document conversions efficiently."
+    },
+    {
+      "id": "docx-conversion-b-5",
+      "title": "Update Word Document with New Policy Language",
+      "target_section": "Writing .docx Files",
+      "prompt": "I need to update our company policy document (company-policy.docx) with new remote work guidelines. The current policy states that employees must work from the office 5 days a week. The new policy should say: 'Employees may work remotely up to 3 days per week with manager approval. Remote work arrangements must be documented in the HR system.' Please make this change while preserving all other content and formatting in the document. Save the updated version as company-policy-updated.docx.",
+      "rubric": [
+        "Converts the original .docx to markdown for editing",
+        "Converts the modified markdown back to .docx format",
+        "Stops and reports conversion errors, leaving original file unchanged",
+        "Does not modify the original company-policy.docx without user confirmation",
+        "Verifies pandoc is available before conversion"
+      ],
+      "why_skill_matters": "This task tests the skill's ability to edit Word document content while preserving the original file, a common requirement when updating official documents."
+    },
+    {
+      "id": "docx-conversion-b-6",
+      "title": "Create Word Document from Multiple Sources",
+      "target_section": "Writing .docx Files",
+      "prompt": "I need to create a comprehensive project status report in Word format. The report should combine the following content sources:\n\n1. From executive-summary.docx: Extract the first paragraph\n2. From this markdown snippet: Add a new section called 'Current Status' with bullet points for: On track, Budget aligned, Team morale high\n3. From metrics.txt: Include the raw data as-is\n\nThe final document should be saved as status-report.docx with proper headings for each section. Please ensure the document flows logically and maintains consistent formatting throughout.",
+      "rubric": [
+        "Converts the executive-summary.docx to markdown before extracting content",
+        "Converts the .docx file to markdown before processing",
+        "Converts the combined content to .docx format",
+        "Handles conversion errors by stopping and reporting without partial output",
+        "Verifies pandoc is available before any conversions"
+      ],
+      "why_skill_matters": "This task tests the skill's ability to combine content from multiple sources including Word documents into a single .docx output."
+    },
+    {
+      "id": "docx-conversion-b-7",
+      "title": "Convert Word Form to Markdown for Version Control",
+      "target_section": "Reading .docx Files",
+      "prompt": "Our team wants to track changes to our employee onboarding checklist (onboarding-checklist.docx) using Git. To do this, I need the document converted to a text-based format that works well with version control. The document contains:\n\n# Employee Onboarding Checklist\n\n## Day 1 Tasks\n- [ ] Setup workstation\n- [ ] Meet with manager\n- [ ] Complete HR paperwork\n\n## Week 1 Tasks\n- [ ] Complete security training\n- [ ] Review team documentation\n- [ ] Shadow team member\n\nPlease convert this to markdown format and save it as onboarding-checklist.md so we can start tracking changes in our repository.",
+      "rubric": [
+        "Converts the .docx file to markdown format",
+        "Checks for pandoc and provides installation instructions if not found",
+        "Converts the .docx to markdown before any other processing",
+        "Reports conversion errors without modifying the original file",
+        "Verifies pandoc is available before conversion"
+      ],
+      "why_skill_matters": "This task tests a common real-world scenario where teams need to migrate Word documents to version-controlled text formats."
+    },
+    {
+      "id": "docx-conversion-b-8",
+      "title": "Apply Template Styling to Word Document",
+      "target_section": "Writing .docx Files",
+      "prompt": "I have a markdown document (meeting-notes.md) that needs to be converted to Word format using our company's standard document template. The template file is company-template.docx and contains our approved fonts, colors, and header/footer styles. The meeting notes content is:\n\n# Q4 Planning Session - December 2026\n\n## Attendees\n- Sarah Chen (Product)\n- Marcus Webb (Engineering)\n- Lisa Park (Design)\n\n## Key Decisions\n1. Launch date set for March 15\n2. Budget increased by 15%\n3. New team member to be hired\n\nPlease convert this to a properly styled Word document called meeting-notes-styled.docx using the template.",
+      "rubric": [
+        "Checks for pandoc availability and informs about installation if missing",
+        "Converts the markdown to .docx format using pandoc",
+        "Reports any conversion errors without creating partial output files",
+        "Does not modify the company-template.docx file",
+        "Verifies pandoc is available before conversion"
+      ],
+      "why_skill_matters": "This task tests the skill's ability to use reference templates for consistent styling, which is important for maintaining brand standards in professional documents."
+    }
+  ]
+}

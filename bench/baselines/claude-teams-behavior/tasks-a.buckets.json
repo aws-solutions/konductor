@@ -1,0 +1,174 @@
+{
+  "format_version": 1,
+  "skill": "claude-teams-behavior",
+  "batch": "a",
+  "rules": {
+    "claude-teams-behavior-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "claude-teams-behavior-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "claude-teams-behavior-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "claude-teams-behavior-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "claude-teams-behavior-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "claude-teams-behavior-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "claude-teams-behavior-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "claude-teams-behavior-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "claude-teams-behavior-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "claude-teams-behavior-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "claude-teams-behavior-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "claude-teams-behavior-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r08"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r02"
+      }
+    },
+    "claude-teams-behavior-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r05"
+      }
+    },
+    "claude-teams-behavior-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r08"
+      }
+    },
+    "claude-teams-behavior-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r10"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r08"
+      }
+    },
+    "claude-teams-behavior-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "claude-teams-behavior-r01"
+      }
+    }
+  }
+}

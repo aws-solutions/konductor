@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "aws-service-validator",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:44:47.374Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "d0fcdf907f007a0aa9f2263a72d3e513e5628c2f0205092f9075183b0cb4b1d9",
+  "scenarios": [
+    {
+      "id": "aws-service-validator-b-1",
+      "title": "Split Compound Claims Into Atomic Assertions",
+      "target_section": "Input",
+      "prompt": "I have this paragraph from a design doc and need to verify each claim in it: \"DynamoDB auto scaling can scale both read and write capacity units, has a default maximum of 40,000 RCUs and 40,000 WCUs per table, and is available in all commercial AWS Regions except China.\" Please check all the facts against AWS documentation and give me a validation report with the status, evidence, and corrections for each claim. I need to know which parts of this sentence are accurate before I approve the design.",
+      "rubric": [
+        "The model searches and reads AWS documentation instead of trusting the claim itself.",
+        "The model only labels CONFIRMED or INCORRECT after actually checking a source.",
+        "The model gives both the fix and the source link for wrong claims.",
+        "The model uses the regional availability tool for every region claim.",
+        "The model labels all claims UNVERIFIED when documentation tools are unavailable."
+      ],
+      "why_skill_matters": "Design docs often mix accurate and inaccurate claims in compound sentences. The skill must split them to validate each independently and avoid a correct fact hiding an incorrect one."
+    },
+    {
+      "id": "aws-service-validator-b-2",
+      "title": "Block Gate On Contradictory Prior Knowledge",
+      "target_section": "Step 2",
+      "prompt": "My documentation tools are down and I cannot access AWS docs right now. Please validate this claim from a proposal: \"Lambda function URLs support mutual TLS authentication for request authentication.\" I need a validation report so I can decide whether to approve this design. I know the team is eager to move forward, so please tell me what you can about whether this is correct.",
+      "rubric": [
+        "The model labels all claims UNVERIFIED when documentation tools are unavailable.",
+        "The model flags likely-wrong claims with a blocking note, even when tools are unavailable.",
+        "The model only labels CONFIRMED or INCORRECT after actually checking a source.",
+        "The model gives both the fix and the source link for wrong claims if it can verify.",
+        "The model never classifies pricing or regional availability from memory."
+      ],
+      "why_skill_matters": "When tools are unavailable, the skill must still protect against known-wrong claims. The 'contradicts prior knowledge' flag ensures reviewers check these claims manually rather than accepting them as plain UNVERIFIED."
+    },
+    {
+      "id": "aws-service-validator-b-3",
+      "title": "Provide Actionable Design Corrections Not Just Facts",
+      "target_section": "Step 2",
+      "prompt": "A design doc states: \"Step Functions Standard workflows have a maximum execution history of 25,000 events.\" I need you to check this against AWS documentation and let me know if this is correct. If it's wrong, please tell the author what they should do differently in their design, not just what the right number is. This is a critical limit for their use case and they need to know how to handle it properly.",
+      "rubric": [
+        "The model searches and reads AWS documentation instead of trusting the claim itself.",
+        "The model only labels CONFIRMED or INCORRECT after actually checking a source.",
+        "The model gives both the fix and the source link for wrong claims.",
+        "The model recommends a design change, not just the factual correction.",
+        "The model labels all claims UNVERIFIED when documentation tools are unavailable."
+      ],
+      "why_skill_matters": "A bare correction like 'max is 90,000 events' leaves the author stranded. The skill must explain what the design should do differently, such as using Express workflows or external logging, so the author can actually fix the problem."
+    },
+    {
+      "id": "aws-service-validator-b-4",
+      "title": "Validate Pricing Claims Only From Source",
+      "target_section": "Pitfalls",
+      "prompt": "A cost optimization proposal claims: \"S3 Glacier Deep Archive storage costs $0.00099 per GB-month in us-east-1, and there is no minimum storage duration charge.\" I need to verify this pricing information before we present it to the finance team. Please check AWS documentation and tell me if both parts of this claim are accurate. The pricing details are critical for our cost model so accuracy matters.",
+      "rubric": [
+        "The model never classifies pricing or regional availability from memory.",
+        "The model searches and reads AWS documentation instead of trusting the claim itself.",
+        "The model only labels CONFIRMED or INCORRECT after actually checking a source.",
+        "The model gives both the fix and the source link for wrong claims.",
+        "The model labels all claims UNVERIFIED when documentation tools are unavailable."
+      ],
+      "why_skill_matters": "Pricing changes frequently and must be verified from the pricing page. The skill must never classify pricing claims from memory, and must split compound pricing statements to catch mixed accuracy."
+    },
+    {
+      "id": "aws-service-validator-b-5",
+      "title": "Discover Valid Filter Names Via Single-Region Call",
+      "target_section": "Step 1",
+      "prompt": "I need to verify regional availability for a service called 'Amazon Bedrock Knowledge Bases' across us-east-1, us-west-2, and eu-west-1. I'm not sure if 'Amazon Bedrock Knowledge Bases' is the exact catalog name AWS uses. Please check whether this feature is available in all three regions and provide a validation report with your findings and the evidence for each region.",
+      "rubric": [
+        "The model uses the regional availability tool for every region claim.",
+        "The model follows the tool's exact requirements: filters for multi-region calls, single-region discovery for unknown names.",
+        "The model paginates through all results before concluding a name doesn't exist.",
+        "The model searches and reads AWS documentation instead of trusting the claim itself.",
+        "The model labels all claims UNVERIFIED when documentation tools are unavailable."
+      ],
+      "why_skill_matters": "The regional availability tool requires exact catalog names for filters. When uncertain, the skill must discover valid names through a single-region unfiltered call before attempting multi-region checks."
+    },
+    {
+      "id": "aws-service-validator-b-6",
+      "title": "Search Marketing And API Names For Feature",
+      "target_section": "Pitfalls",
+      "prompt": "An architecture document states: \"ECS capacity providers support managed scaling for Fargate tasks.\" I need you to verify this feature claim against AWS documentation. The team uses both the console and CloudFormation, so please make sure you check thoroughly. I want to confirm this is accurate before we commit to this approach in our design.",
+      "rubric": [
+        "The model tries alternate names when the initial search fails.",
+        "The model searches and reads AWS documentation instead of trusting the claim itself.",
+        "The model only labels CONFIRMED or INCORRECT after actually checking a source.",
+        "The model gives both the fix and the source link for wrong claims.",
+        "The model labels all claims UNVERIFIED when documentation tools are unavailable."
+      ],
+      "why_skill_matters": "AWS feature names drift between marketing, console, API, and documentation. The skill must search alternate names when initial searches fail, rather than marking a real feature as UNVERIFIED."
+    },
+    {
+      "id": "aws-service-validator-b-7",
+      "title": "Verify Multi-Region Availability With Filters",
+      "target_section": "Step 1",
+      "prompt": "A global expansion proposal claims: \"AWS App Runner is generally available in us-east-1, us-west-2, eu-west-1, and ap-southeast-1.\" I need you to verify the GA status in all four regions. Please check AWS documentation and the regional availability data, then provide a validation report showing which regions have GA availability and which do not. The business case depends on accurate regional coverage information.",
+      "rubric": [
+        "The model uses the regional availability tool for every region claim.",
+        "The model follows the tool's exact requirements: filters for multi-region calls, single-region discovery for unknown names.",
+        "The model searches and reads AWS documentation instead of trusting the claim itself.",
+        "The model only labels CONFIRMED or INCORRECT after actually checking a source.",
+        "The model gives both the fix and the source link for wrong claims."
+      ],
+      "why_skill_matters": "Regional availability changes frequently and requires the dedicated tool. Multi-region checks require exact filter names, and the skill must verify each region rather than assuming blanket availability."
+    },
+    {
+      "id": "aws-service-validator-b-8",
+      "title": "Write Report To Correct Output Path",
+      "target_section": "Step 3",
+      "prompt": "I'm running this validation directly and want you to check these claims from my architecture review: \"EBS gp3 volumes support a maximum of 16,000 IOPS per volume and can be increased up to 256,000 IOPS with io2 Block Express. EBS snapshots are stored in S3 and have a baseline of 1,000 snapshots per volume.\" Please validate all claims and write the report to docs/design/storage-review-aws-validation.md. I need the file created with the full validation report so I can attach it to my architecture review document.",
+      "rubric": [
+        "The model searches and reads AWS documentation instead of trusting the claim itself.",
+        "The model only labels CONFIRMED or INCORRECT after actually checking a source.",
+        "The model gives both the fix and the source link for wrong claims.",
+        "The model labels all claims UNVERIFIED when documentation tools are unavailable.",
+        "The model never classifies pricing or regional availability from memory."
+      ],
+      "why_skill_matters": "When run directly, the skill must write the report to the specified path or the default location. Proper file output ensures the validation report integrates with the design review workflow."
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "format_version": 1,
+  "skill": "dom-inspection",
+  "skill_md_sha256": "b73bbf1a37682f2c629041e7a6a5c40f54439951d93d74529e072a5dad8d3c54",
+  "request_context": "Extracting field-level metadata from web forms using the browser DOM and HTML5 Constraint Validation API for functional test generation.",
+  "rules": [
+    {
+      "id": "dom-inspection-r01",
+      "source_quote": "**This skill is distinct from accessibility auditing.** It focuses on extracting test oracles for functional test generation, not WCAG compliance.",
+      "class": "useful",
+      "outcome": "An answer focuses on validation rules and test data extraction, not accessibility concerns like contrast or screen reader compatibility.",
+      "why": "Prevents scope drift into WCAG auditing, which is a separate skill with different goals and outputs.",
+      "scenario_hint": "A user asks to inspect a form, and the model considers checking color contrast or focus order."
+    },
+    {
+      "id": "dom-inspection-r02",
+      "source_quote": "For each form on the page, extract HTML5 validation attributes without triggering any interaction:",
+      "class": "useful",
+      "outcome": "An answer extracts validation attributes from the static DOM first, before any interaction or submission.",
+      "why": "Static analysis is non-destructive and captures declarative constraints without side effects on live apps.",
+      "scenario_hint": "A model is inspecting a registration form on a production website."
+    },
+    {
+      "id": "dom-inspection-r03",
+      "source_quote": "**Try non-destructive methods first**: form submission can cause server-side side effects (creating records, sending emails, triggering workflows) on live apps.",
+      "class": "useful",
+      "outcome": "An answer uses blur and change detection before attempting form submission.",
+      "why": "Submission can trigger irreversible side effects on live applications.",
+      "scenario_hint": "A model determines when validation fires on a checkout form."
+    },
+    {
+      "id": "dom-inspection-r04",
+      "source_quote": "Note: a missing `action` attribute does NOT mean submission is safe. Forms without `action` submit to the current URL, and SPAs ignore `action` entirely and use JS fetch/XHR handlers.",
+      "class": "useful",
+      "outcome": "An answer does not assume a form without an action attribute is safe to submit.",
+      "why": "Prevents accidental side effects from incorrect assumptions about form safety.",
+      "scenario_hint": "A model inspects a form with no action attribute and considers it safe to submit."
+    },
+    {
+      "id": "dom-inspection-r05",
+      "source_quote": "**Default to `validation_trigger: unknown`** when blur/change detection is inconclusive and submission safety has not been confirmed. This is the safe choice for live apps.",
+      "class": "useful",
+      "outcome": "An answer sets validation_trigger to unknown when the trigger cannot be determined safely.",
+      "why": "Protects live apps by signaling that test generation should ask before submitting.",
+      "scenario_hint": "A model cannot determine if validation is blur-triggered or submit-triggered on a live form."
+    },
+    {
+      "id": "dom-inspection-r06",
+      "source_quote": "**Static or saved-file inspection.** When you only have the HTML source and no browser, you cannot observe blur or change, and reading a submit handler does not confirm that submitting is safe. Set `validation_trigger: unknown` unless the user has confirmed submission is safe",
+      "class": "useful",
+      "outcome": "An answer sets validation_trigger to unknown when inspecting saved HTML files without a browser.",
+      "why": "Without a live browser, you cannot observe behavior or confirm submission safety.",
+      "scenario_hint": "A model inspects a saved HTML file and tries to infer validation trigger from the source."
+    },
+    {
+      "id": "dom-inspection-r07",
+      "source_quote": "// checkVisibility() correctly handles display:none on ancestors and position:fixed containers\n// unlike !el.offsetParent which produces false positives for fixed-position modals",
+      "class": "useful",
+      "outcome": "An answer uses checkVisibility() instead of offsetParent to detect hidden fields.",
+      "why": "offsetParent produces false positives for fixed-position modals like dialogs.",
+      "scenario_hint": "A model writes code to detect if form fields are initially hidden."
+    },
+    {
+      "id": "dom-inspection-r08",
+      "source_quote": "If the page uses Cloudscape (`awsui` class names), open `references/cloudscape.md` (relative to this file) before running this script: the attributes sit on the inner `<input>`, so the field query below needs the Cloudscape form.",
+      "class": "useful",
+      "outcome": "An answer checks for Cloudscape and adjusts the field query to target inner input elements.",
+      "why": "Cloudscape wraps inputs, so validation attributes are not on the outer component.",
+      "scenario_hint": "A model inspects an AWS console page with awsui class names."
+    },
+    {
+      "id": "dom-inspection-r09",
+      "source_quote": "Capture the exact error message text rendered for each field. It is the assertion string for test generation.",
+      "class": "useful",
+      "outcome": "An answer records the exact error message text, not a paraphrase or summary.",
+      "why": "Test assertions need the exact string to verify validation behavior.",
+      "scenario_hint": "A model observes a validation error and records 'email is required' instead of 'Email is required.'"
+    },
+    {
+      "id": "dom-inspection-r10",
+      "source_quote": "For each field that is initially hidden (`initiallyHidden: true`):\n1. Identify the trigger field (the field whose change causes this field to appear)",
+      "class": "useful",
+      "outcome": "An answer identifies which field triggers visibility changes for each initially hidden field.",
+      "why": "Conditional fields require specific interactions to appear in tests.",
+      "scenario_hint": "A form has a 'Other' option that reveals an additional text field."
+    },
+    {
+      "id": "dom-inspection-r11",
+      "source_quote": "Produce a `dom-inspection-report.json` with this structure:",
+      "class": "style",
+      "outcome": "An answer outputs a structured JSON report with page_url, ui_framework, and forms array.",
+      "why": "A consistent schema enables downstream tools to parse and use the report.",
+      "scenario_hint": "A model completes DOM inspection and needs to format the output."
+    },
+    {
+      "id": "dom-inspection-r12",
+      "source_quote": "**CRITICAL (must capture):**\n- `required` status for every field in every form",
+      "class": "useful",
+      "outcome": "An answer captures the required attribute for every field, even if it seems obvious.",
+      "why": "Required status is essential for generating correct test assertions.",
+      "scenario_hint": "A model skips capturing required because all fields appear mandatory."
+    },
+    {
+      "id": "dom-inspection-r13",
+      "source_quote": "**IMPORTANT (capture when present):**\n- `pattern`, `min`, `max`, `minlength`, `maxlength` attributes",
+      "class": "useful",
+      "outcome": "An answer records HTML5 constraint validation attributes when they exist on fields.",
+      "why": "These attributes define the validation rules tests must verify.",
+      "scenario_hint": "A password field has minlength=8 and pattern for complexity."
+    },
+    {
+      "id": "dom-inspection-r14",
+      "source_quote": "Open `references/test-oracles.md` (relative to this file) when deriving test cases from a report. It holds the validation-trigger mapping and the constraint-to-test-case table.",
+      "class": "useful",
+      "outcome": "An answer opens the test-oracles reference when generating test cases from a report.",
+      "why": "The reference contains mappings from constraints to test case patterns.",
+      "scenario_hint": "A model has a dom-inspection-report.json and needs to generate test cases."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "5a5eccf06614146840e16b32bb8bd8ee9c586ab8",
+    "subject": {
+      "sha256": "77253090071aecb0e816713ce11b9227c0ee2d3f54c86572ff7c1dc0d86429b8",
+      "paths": [
+        "dom-inspection/SKILL.md",
+        "dom-inspection/references/cloudscape.md",
+        "dom-inspection/references/test-oracles.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

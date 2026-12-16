@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "cost-estimation",
+  "requests": [
+    {
+      "id": "cost-estimation-sel-load-0",
+      "prompt": "We're about to build the claims-processing service: API GW, ~40 Lambdas, DynamoDB on-demand, S3 for docs (~2TB growing 200GB/mo), us-east-1, about 3M requests/day. What's it going to cost per month? Leadership wants baseline vs optimized vs multi-region HA.",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "cost-estimation-sel-load-1",
+      "prompt": "how much would it cost to run 6 m7i.xlarge behind an ALB plus an Aurora Postgres r6g.large writer + 1 reader in us-west-2, 24/7? and what do we save with a 1yr compute savings plan",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "cost-estimation-sel-load-2",
+      "prompt": "finance asked me to justify the AWS budget for the new analytics platform (Kinesis 10 shards, Firehose, S3, nightly Glue jobs ~2 DPU-hrs, Athena ~5TB scanned/mo). Need a monthly breakdown with assumptions spelled out",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "cost-estimation-sel-load-3",
+      "prompt": "here's last year's pricing spreadsheet for the platform (costs/estimate-v2.csv). can you sanity-check it against current AWS prices and tell me what's missing? I think they forgot data transfer",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "cost-estimation-sel-load-4",
+      "prompt": "Comparing two options for the image resize feature: Lambda (1.5GB, ~800ms, 20M invocations/mo) vs ECS Fargate (2 vCPU/4GB tasks, autoscaling 2-8). Which is cheaper and by how much, now and at 5x load?",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "cost-estimation-sel-none-10",
+      "prompt": "Our AWS bill jumped 40% last month. How do I find which resources caused it using Cost Explorer and the CUR?",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "cost-estimation-sel-none-11",
+      "prompt": "How many engineer-weeks will it take to build the claims-processing service? here's the task list",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "cost-estimation-sel-none-12",
+      "prompt": "set up AWS Budgets alerts at 80% and 100% of $12k/mo with SNS email to the team, terraform please",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "cost-estimation-sel-none-13",
+      "prompt": "Convert these legacy LOE numbers to account for engineers using AI coding agents: 24d CRUD API, 40d failover redesign",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "cost-estimation-sel-none-14",
+      "prompt": "write a python function that computes the monthly price of a provisioned DynamoDB table from RCUs and WCUs, with unit tests",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

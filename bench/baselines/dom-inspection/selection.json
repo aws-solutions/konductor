@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "dom-inspection",
+  "requests": [
+    {
+      "id": "dom-inspection-sel-load-0",
+      "prompt": "here's the signup page at http://localhost:3000/signup. pull every form field's validation rules (required, pattern, min/max length) and the element that shows each field's error, as JSON I can feed into test generation",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "dom-inspection-sel-load-1",
+      "prompt": "before generating functional tests for our checkout form I need to know which fields appear conditionally (company name only shows for business accounts) and what triggers them",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "dom-inspection-sel-load-3",
+      "prompt": "our Cloudscape settings form: the validation attrs don't show up when I query awsui-input. how do I pull the real constraints and error text selectors for test oracles",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "dom-inspection-sel-load-4",
+      "prompt": "the booking form has 'end date must be after start' and the city dropdown filters by country. capture these cross-field rules from the live page so QA can write tests",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "dom-inspection-sel-load-5",
+      "prompt": "figure out whether the contact form validates on blur, on change, or only on submit. careful, submitting creates a real support ticket in prod",
+      "expect": "load",
+      "note": "skill-evals queries.json #5"
+    },
+    {
+      "id": "dom-inspection-sel-none-10",
+      "prompt": "run an accessibility audit on the signup form: color contrast, focus order, screen reader labels, WCAG 2.1 AA",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "dom-inspection-sel-none-11",
+      "prompt": "my react-hook-form + zod form isn't showing the error for the email field, here's the component",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "dom-inspection-sel-none-12",
+      "prompt": "scrape the product prices from this html table into a csv",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "dom-inspection-sel-none-13",
+      "prompt": "write cypress tests for the signup form based on our E2E strategy doc",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "dom-inspection-sel-none-14",
+      "prompt": "why does document.querySelector return null inside my useEffect on first render",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

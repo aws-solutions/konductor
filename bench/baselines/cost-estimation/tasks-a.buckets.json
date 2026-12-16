@@ -1,0 +1,250 @@
+{
+  "format_version": 1,
+  "skill": "cost-estimation",
+  "batch": "a",
+  "rules": {
+    "cost-estimation-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cost-estimation-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cost-estimation-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cost-estimation-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cost-estimation-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cost-estimation-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cost-estimation-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cost-estimation-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cost-estimation-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cost-estimation-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cost-estimation-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cost-estimation-r12": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cost-estimation-r13": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "cost-estimation-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r07"
+      }
+    },
+    "cost-estimation-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r06"
+      }
+    },
+    "cost-estimation-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r05"
+      }
+    },
+    "cost-estimation-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r01"
+      }
+    },
+    "cost-estimation-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r13"
+      }
+    },
+    "cost-estimation-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r13"
+      }
+    },
+    "cost-estimation-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r06"
+      }
+    },
+    "cost-estimation-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cost-estimation-r12"
+      }
+    }
+  }
+}

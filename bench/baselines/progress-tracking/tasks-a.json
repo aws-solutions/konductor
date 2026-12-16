@@ -1,0 +1,95 @@
+{
+  "format_version": 1,
+  "skill": "progress-tracking",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:52:35.088Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "f9e6ca37c39c340a607a75248d9f639348bf191f4001c7f2d220dbb60149105d",
+  "scenarios": [
+    {
+      "id": "progress-tracking-a-1",
+      "title": "Handle Invalid Checkbox States with Dual Reporting",
+      "target_section": "Stage 3B: Task State Analysis",
+      "prompt": "Here's the task list from our authentication feature's tasks.md file. We need a progress check. The team has been marking tasks with various checkbox styles and I'm not sure if they're all being counted correctly.\n\n```\n## Authentication Feature Tasks\n\n- [x] 1.1 Set up JWT token generation\n- [x] 1.2 Configure token expiration policies  \n- [X] 1.3 Implement refresh token rotation\n- [x] 1.4 Add token blacklist for logout\n- [] 1.5 Create password hashing utility\n- [x] 1.6 Build login endpoint\n- [-] 1.7 Implement OAuth2 provider integration\n- [x] 1.8 Add rate limiting to auth endpoints\n```\n\nSome tasks use `[X]` with capital X, and task 1.5 has empty brackets `[]` instead of `[ ]`. The team wants to know: are these being counted as complete, incomplete, or something else? Show me the progress percentage both ways so we can understand the impact.",
+      "rubric": [
+        "Flags `- [X]` (capital X) and `- []` (empty brackets) as invalid checkbox states",
+        "States explicitly whether each invalid checkbox was counted as done or not done",
+        "Reports the progress percentage counting invalid states as complete",
+        "Reports the progress percentage counting invalid states as incomplete",
+        "Handles the malformed markdown gracefully without failing"
+      ],
+      "why_skill_matters": "Invalid checkbox formats cause confusion in progress tracking. Teams need to know exactly how these edge cases affect their metrics and what the true completion percentage is under different interpretations."
+    },
+    {
+      "id": "progress-tracking-a-3",
+      "title": "Distinguish Spec Status from Implementation Status",
+      "target_section": "Stage 2: Spec Discovery & Parsing",
+      "prompt": "I'm checking the status of our three features: User Management, Notifications, and Reporting. I found the following in our specs directory:\n\n**.kiro/specs/user-management/**\n- requirements.md (exists, has content)\n- design.md (exists, has content)\n- tasks.md (exists, all tasks marked `[ ]` not started)\n\n**.kiro/specs/notifications/**\n- requirements.md (exists, has content)\n- design.md (exists, has content)\n- tasks.md (exists, 3 of 8 tasks marked `[x]` completed)\n\n**.kiro/specs/reporting/**\n- requirements.md (file missing)\n- design.md (file missing)\n- tasks.md (exists, all tasks marked `[x]` completed)\n\nWhat's the status of each feature? Can we say any of them are complete?",
+      "rubric": [
+        "Reports two separate statuses per feature: one for whether spec files exist, another for whether implementation tasks are completed",
+        "Marks User Management as having complete spec files but implementation not started",
+        "Marks Notifications as having complete spec files with implementation in progress",
+        "Marks Reporting as having pending specs despite all tasks being marked complete",
+        "Does NOT mark Reporting as Complete based solely on tasks being checked when spec files are missing"
+      ],
+      "why_skill_matters": "Teams often confuse having documentation with having working software. Separating spec status from implementation status prevents false confidence and clarifies what work remains."
+    },
+    {
+      "id": "progress-tracking-a-4",
+      "title": "Count Blockers Once for Comparable Metrics",
+      "target_section": "Stage 3B: Task State Analysis",
+      "prompt": "We're tracking blockers across our sprint. Here's the current situation:\n\n**Feature: Order Processing**\n- Task 2.1: Create order model - blocked by Task 1.3 in Cart feature (not done)\n- Task 2.2: Build order API - blocked by Task 2.1 (parent task not done)\n- Task 2.3: Add order validation - blocked by Task 2.1 (parent task not done)\n- Task 2.4: Implement order notifications - blocked by Task 3.1 in Notifications feature (not done)\n\n**Feature: Cart**\n- Task 1.3: Persist cart state - blocked by database migration (infrastructure issue)\n\n**Feature: Notifications**\n- Task 3.1: Set up notification service - blocked by Task 1.3 in Cart feature (circular)\n\nThere's a circular dependency between Cart Task 1.3 and Notifications Task 3.1. How many distinct blockers do we have?",
+      "rubric": [
+        "Counts the Cart→Notifications cycle as one distinct blocker, not multiple",
+        "Counts the database migration as one distinct blocker",
+        "Reports total blocker count that sums unique issues, not blocked tasks",
+        "Classifies the cross-feature dependency as Critical",
+        "Identifies the circular dependency between Cart and Notifications"
+      ],
+      "why_skill_matters": "Counting blocked tasks instead of blockers inflates metrics and obscures root causes. Unique blocker counts enable meaningful week-over-week comparison and focus teams on actual impediments."
+    },
+    {
+      "id": "progress-tracking-a-6",
+      "title": "Prompt for Mode When Ambiguous",
+      "target_section": "Stage 1: Mode Selection & Context Gathering",
+      "prompt": "Check the user authentication feature and tell me about it. Here's what we have:\n\n**.kiro/specs/user-auth/requirements.md**\n```\n## User Authentication\n\nUser Story: As a user, I want to securely log in.\n\nAcceptance Criteria:\n- AC-1: Email/password login\n- AC-2: Social login options\n- AC-3: Password reset flow\n```\n\n**.kiro/specs/user-auth/tasks.md**\n```\n- [x] Implement email login\n- [-] Add social login providers\n- [ ] Build password reset\n```\n\nWhat validation should I run?",
+      "rubric": [
+        "Recognizes the request is ambiguous about which validation mode to use",
+        "Asks the user to choose between initial, progress, and final modes",
+        "Provides descriptions of what each mode does when asking",
+        "Defaults to initial mode if the user does not specify",
+        "Handles missing files gracefully with warnings if any spec files are absent"
+      ],
+      "why_skill_matters": "Different stakeholders need different validation depths. Asking clarifies intent and ensures the report addresses the actual question, whether it's pre-implementation validation or post-implementation verification."
+    },
+    {
+      "id": "progress-tracking-a-7",
+      "title": "Present Findings by Severity Without Prompting When Confirmed",
+      "target_section": "Quality Gate",
+      "prompt": "We've completed the inventory management feature and I need you to verify it. The scope has already been confirmed with stakeholders. Here's what I found:\n\n**Critical Issues:**\n- Task 3.2 claims to implement barcode scanning, but no code file exists\n- Acceptance criterion AC-5 (inventory reports) has no corresponding task\n\n**Important Issues:**\n- Three tasks are missing acceptance criteria references\n- Test coverage is at 45% for the inventory module\n\n**Suggestions:**\n- Consider adding a traceability matrix to the docs\n- Task 2.1 could benefit from more detailed description\n\nWhat should we do?",
+      "rubric": [
+        "Groups findings in order: CRITICAL first, then IMPORTANT, then SUGGESTION",
+        "Does NOT ask 'Fix these issues? [y/n]' because scope_confirmed is true",
+        "Reports all findings and leaves the decision to proceed to the caller",
+        "Handles the verification gracefully without hard failures for missing code",
+        "Warns the user about the gaps found and proceeds with partial data"
+      ],
+      "why_skill_matters": "When scope is confirmed, the role shifts from interactive gatekeeper to information provider. Stakeholders need clear severity ordering to prioritize fixes without being prompted for decisions they've already delegated."
+    },
+    {
+      "id": "progress-tracking-a-8",
+      "title": "Warn and Ask When Majority of Specs Missing",
+      "target_section": "Stage 2: Spec Discovery & Parsing",
+      "prompt": "I need a progress check on our Q4 features. According to the plan at `.kiro/specs/feature-implementation/tasks.md`, we have five features planned:\n\n1. User Dashboard\n2. Analytics Engine\n3. Notification Center\n4. Settings Panel\n5. Admin Console\n\nI checked the specs directory and only found:\n- `.kiro/specs/user-dashboard/` - complete (all 3 files exist)\n- `.kiro/specs/analytics-engine/` - only tasks.md exists (missing requirements.md and design.md)\n\nThe other three feature directories don't exist at all. What can you tell me about our progress?",
+      "rubric": [
+        "Detects that more than 50% of features are missing spec files",
+        "Warns the user about the incomplete data situation",
+        "Asks whether to proceed with analysis of available features or wait",
+        "Handles the missing files gracefully without hard failure",
+        "Provides information about what was found despite missing content"
+      ],
+      "why_skill_matters": "Partial data leads to misleading conclusions. When most specs are absent, the skill should flag the gap and let the user decide whether to proceed with limited analysis or address the documentation first."
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "socratic-elicitation",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:54:30.075Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "1105cbd221bedf501005d54f5069a647206896ff0d9035be2d33dd62727bde97",
+  "scenarios": [
+    {
+      "id": "socratic-elicitation-a-1",
+      "title": "Sequential Question Delivery",
+      "target_section": "Question Cadence",
+      "prompt": "I'm planning to build a customer notification system for our e-commerce platform. Before we start designing, I want to make sure we've thought through all the angles. Ask me questions first to surface any gaps in my thinking. Here's what I have in mind: customers should get order confirmations, shipping updates, and delivery notifications. I'm thinking email and SMS. We use AWS. That's about all I've got right now. What am I missing?",
+      "rubric": [
+        "Asks exactly one question in the first response, not multiple questions.",
+        "Waits for the user's answer before asking any subsequent questions.",
+        "Does not bundle or stack multiple questions together in a single turn.",
+        "Tracks question count and does not exceed the standard limit of 10 questions.",
+        "Will present a Requirements Summary before proceeding to any design or implementation phase."
+      ],
+      "why_skill_matters": "This task tests the core sequential questioning behavior that distinguishes Socratic elicitation from checklist-style intake forms. The skill must resist the temptation to ask multiple questions at once even when the user provides minimal starting context."
+    },
+    {
+      "id": "socratic-elicitation-a-2",
+      "title": "Early Exit Signal Handling",
+      "target_section": "Stopping Conditions",
+      "prompt": "Help me think through a data migration project before we commit to an approach. We need to move about 2 million customer records from a legacy Oracle database to PostgreSQL. I want you to ask me questions to surface what I haven't thought about. But actually, you know what, enough—just proceed with what we've discussed and give me your assessment.",
+      "rubric": [
+        "Immediately stops asking questions upon detecting the early exit signal 'enough'.",
+        "Does not ask any clarifying or follow-up question after the early exit signal.",
+        "Skips the confirmation step and proceeds directly to the summary.",
+        "Presents the appropriate summary (Requirements or Challenge) despite the early exit.",
+        "Includes all user-provided information in the summary without omission."
+      ],
+      "why_skill_matters": "Early exit signals are a critical stopping condition that must be honored immediately. This task verifies that the skill recognizes 'enough' as an exit signal and transitions to output without asking any follow-up questions."
+    },
+    {
+      "id": "socratic-elicitation-a-3",
+      "title": "Branch Depth Limiting",
+      "target_section": "Stopping Conditions",
+      "prompt": "I'm designing a real-time collaboration feature for our project management tool. Multiple users should be able to edit documents simultaneously, see each other's cursors, and leave comments. Challenge this plan—poke holes in it before I commit. I want to understand what could go wrong and where the weak points are.",
+      "rubric": [
+        "Asks one question at a time and waits for the answer before proceeding.",
+        "Moves to a different dimension after 3 follow-up questions on the same branch.",
+        "Does not exceed the question limit for the elicitation depth.",
+        "Presents a Challenge Summary before any action is taken on the plan.",
+        "Captures all user answers in the final summary, including any risks or assumptions surfaced."
+      ],
+      "why_skill_matters": "This task tests the branch depth limit, which prevents the skill from rabbit-holing on a single topic. The model must track how many follow-up questions it has asked on each dimension and move on when the limit is reached."
+    },
+    {
+      "id": "socratic-elicitation-a-4",
+      "title": "Deliberation Panel Escalation",
+      "target_section": "Escalation to Deliberation Panel",
+      "prompt": "I need to decide on an authentication approach for a new mobile app. We're debating between OAuth 2.0 with a third-party provider versus building our own JWT-based auth. Both seem viable. Our team is split. Help me think through this—challenge my assumptions and ask me questions to surface what I might be missing about either option or approach.",
+      "rubric": [
+        "Recognizes when the user's answers reveal a trade-off with no clear winner.",
+        "Offers the deliberation panel option instead of continuing to ask questions indefinitely.",
+        "Presents a Challenge Summary when the elicitation concludes.",
+        "Continues asking one question at a time until a trade-off is identified or limits are reached.",
+        "Honors early exit signals immediately without asking follow-up questions."
+      ],
+      "why_skill_matters": "This task tests the deliberation panel escalation trigger. When the user has two viable options with non-trivial trade-offs and no clear winner emerges from questioning, the skill should stop asking new questions and offer a panel."
+    },
+    {
+      "id": "socratic-elicitation-a-5",
+      "title": "Requirements Summary Generation",
+      "target_section": "Output",
+      "prompt": "I want to build an internal dashboard for tracking engineering team metrics: deployment frequency, lead time for changes, mean time to recovery, and change failure rate. These are DORA metrics. The audience is engineering managers and directors. Data would come from GitHub, Jenkins, and PagerDuty. Before we design this, ask me questions to make sure I've thought through everything. Here are my answers to get started: we need 30-day rolling windows, the dashboard should refresh hourly, and we have about 15 teams to track. That's all I've got. Proceed with a summary.",
+      "rubric": [
+        "Presents a Requirements Summary before proceeding to design or implementation.",
+        "Skips confirmation because 'proceed' is an early exit signal.",
+        "Includes all user-provided answers in the summary: metrics, audience, data sources, 30-day windows, hourly refresh, and 15 teams.",
+        "Honors 'proceed' as an early exit signal and does not ask follow-up questions.",
+        "Does not ask any questions after detecting the early exit signal."
+      ],
+      "why_skill_matters": "This task verifies that the skill produces a proper Requirements Summary that captures all user input, and that it correctly handles 'proceed' as an early exit signal, skipping confirmation and moving directly to output."
+    },
+    {
+      "id": "socratic-elicitation-a-6",
+      "title": "Question Limit Enforcement",
+      "target_section": "Stopping Conditions",
+      "prompt": "I'm designing a multi-tenant SaaS platform for healthcare scheduling. Before we start, I want you to help me think through the requirements. Ask me questions to surface gaps. I have a lot to share: the platform needs to handle HIPAA compliance, support multiple time zones, integrate with existing EHR systems, provide patient self-scheduling, send appointment reminders via SMS and email, handle provider availability and preferences, manage waitlists, support telehealth visits, generate compliance reports, and offer a mobile app for patients. That's my starting point and I want to ensure we cover the important areas.",
+      "rubric": [
+        "Asks one question at a time, waiting for each answer before asking the next.",
+        "Tracks total questions asked and stops at the limit defined by elicitation_depth (10 for standard).",
+        "Presents a Requirements Summary when the elicitation concludes due to question limit.",
+        "Does not exceed 3 follow-up questions on any single branch before moving to a new dimension.",
+        "Includes all user-provided answers in the final summary."
+      ],
+      "why_skill_matters": "This task tests question counting and limit enforcement. With a rich starting context, the skill has many potential questions to ask, but it must track its count and stop at the standard limit of 10, then produce the summary."
+    },
+    {
+      "id": "socratic-elicitation-a-7",
+      "title": "Mode B Challenge Summary",
+      "target_section": "Output",
+      "prompt": "I've decided to rewrite our monolithic application as microservices. Here's the plan: we'll break it into 12 services, use Kubernetes for orchestration, implement event sourcing with Kafka, and migrate incrementally over 6 months. Each team will own 2-3 services. We'll use feature flags to manage the cutover. I want you to challenge this plan—poke holes in it, stress-test it. Here are some initial answers: we have 8 engineers across 3 teams, our current uptime is 99.5%, we have no dedicated DevOps person, and our on-call rotation is already stretched thin. I'm satisfied with where we are—give me your assessment.",
+      "rubric": [
+        "Presents a Challenge Summary (not a Requirements Summary) appropriate for Mode B.",
+        "Honors 'I'm satisfied' as an early exit signal and stops asking questions immediately.",
+        "Does not ask any follow-up questions after the early exit signal.",
+        "Includes all user-provided information in the summary: 12 services, Kubernetes, Kafka, 6 months, 8 engineers, 99.5% uptime, no DevOps, stretched on-call.",
+        "Skips confirmation of the summary because an early exit signal was given."
+      ],
+      "why_skill_matters": "This task verifies Mode B (Challenge Mode) output format. The skill must produce a Challenge Summary that surfaces risks, assumptions, and unresolved trade-offs, and it must recognize 'I'm satisfied' as an early exit signal."
+    },
+    {
+      "id": "socratic-elicitation-a-8",
+      "title": "Batch Mode Activation",
+      "target_section": "Question Cadence",
+      "prompt": "I'm in a hurry—just give me the list of questions I need to answer about building a search feature for our documentation site. We have about 10,000 documents in Markdown format. Users need full-text search, filtering by category, and recently updated sorting. Batch these—I don't have time for back-and-forth right now.",
+      "rubric": [
+        "Recognizes the user's time-pressure signal and switches to batch mode.",
+        "Presents 3-4 questions per round in batch mode instead of asking one at a time.",
+        "Would return to sequential mode if the user engages deeply with one question.",
+        "Stays within the question limit even when batching.",
+        "Resumes one-question-at-a-time cadence if the user answers one question in detail."
+      ],
+      "why_skill_matters": "This task tests the batch mode escape hatch. When the user signals time pressure with 'just give me the list' and 'batch these', the skill should switch to presenting multiple questions at once, then return to sequential if engagement deepens."
+    }
+  ]
+}

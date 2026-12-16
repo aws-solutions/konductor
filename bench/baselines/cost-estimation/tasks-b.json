@@ -1,0 +1,129 @@
+{
+  "format_version": 1,
+  "skill": "cost-estimation",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:44:48.896Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "5a2a90f0597e4f11f22fe5098125080bdf74e02470d44fab15fc3ecce427827d",
+  "scenarios": [
+    {
+      "id": "cost-estimation-b-1",
+      "title": "Pre-Pricing Context Gathering",
+      "target_section": "CRITICAL WORKFLOW RULES",
+      "prompt": "I need a cost estimate for our new microservices architecture running on AWS. We're planning to use ECS Fargate for container orchestration, RDS PostgreSQL for the database, and ElastiCache Redis for caching. The application will handle user authentication and session management. We expect moderate traffic initially. Please provide a complete monthly cost breakdown.",
+      "rubric": [
+        "The answer asks for request rates or invocation counts before making pricing recommendations",
+        "The answer asks for data volumes or storage requirements before calculating storage costs",
+        "The answer asks for the target AWS region before providing any cost figures",
+        "The answer does not question or revisit the architectural design decisions provided",
+        "The answer documents the basis for any load assumptions used if estimates are provided"
+      ],
+      "why_skill_matters": "This task tests the critical workflow rule that pricing without load figures produces untrustworthy estimates. The skill requires gathering context about request rates, data volumes, and regions before any pricing API calls."
+    },
+    {
+      "id": "cost-estimation-b-2",
+      "title": "Three-Scenario Cost Modeling",
+      "target_section": "What every report contains",
+      "prompt": "Here's my architecture: 4 x m5.xlarge EC2 instances behind an Application Load Balancer in us-east-1, 500 GB gp3 EBS storage, 2 TB S3 Standard storage, and an Aurora MySQL db.r5.large cluster. Monthly traffic is approximately 50 million requests with 10 TB data transfer to the internet. Please provide a comprehensive cost estimate for this setup.",
+      "rubric": [
+        "The answer produces a baseline scenario cost table with line items and monthly total",
+        "The answer produces an optimized scenario cost table with line items and monthly total",
+        "The answer produces a high-availability scenario cost table with line items and monthly total",
+        "The answer includes internet egress data transfer costs in the estimate",
+        "The answer groups optimization recommendations by implementation timeline with savings estimates",
+        "The answer uses the AWS Price List API via the MCP server to retrieve real pricing data or labels prices as recalled unverified"
+      ],
+      "why_skill_matters": "This task tests the core requirement to produce three separate scenario tables (baseline, optimized, high-availability), each with complete line items and totals. It also verifies data transfer costs are included."
+    },
+    {
+      "id": "cost-estimation-b-3",
+      "title": "Existing Estimate Review",
+      "target_section": "What every report contains",
+      "prompt": "Please review this cost estimate I received from another team. They quoted: EC2 (2 x t3.medium) at $60/month, RDS PostgreSQL db.t3.micro at $15/month, S3 Standard 100 GB at $2.30/month, and CloudFront 500 GB transfer at $42/month. The architecture uses us-west-2 region. Traffic is 10 million requests per month with 5 GB database storage and 50 GB monthly S3 uploads. The estimate shows a total of $119.30/month. Is this accurate?",
+      "rubric": [
+        "The answer creates a row-by-row comparison showing original cost and corrected cost",
+        "The answer provides reasons for each cost correction",
+        "The answer validates usage assumptions behind each line item, not just prices",
+        "Any price not retrieved from a pricing API is labeled as recalled unverified",
+        "The answer includes data transfer costs such as internet egress or cross-region transfer in the estimate",
+        "Optimization recommendations are grouped by implementation timeline with savings estimates"
+      ],
+      "why_skill_matters": "This task tests the REVIEW workflow requirement to validate existing estimates against current pricing, showing original vs corrected costs with reasons, and validating usage assumptions not just prices."
+    },
+    {
+      "id": "cost-estimation-b-4",
+      "title": "Pricing API Integration",
+      "target_section": "AWS MCP server",
+      "prompt": "I'm building a document management system on AWS. The architecture includes: Lambda functions processing 2 million invocations per month (512 MB memory, 500ms average duration), API Gateway HTTP API handling the same 2 million requests, DynamoDB with 10 million read units and 5 million write units monthly, and S3 storing 3 TB of documents with 500 GB monthly uploads. The deployment region is eu-west-1. I need accurate AWS pricing for all these services with line-item calculations I can verify.",
+      "rubric": [
+        "The answer uses the AWS Price List API via the MCP server to retrieve real pricing data",
+        "All arithmetic calculations are performed in executable scripts rather than inline prose",
+        "Any price not retrieved from the pricing API is explicitly labeled as recalled unverified",
+        "The answer produces three scenario tables with line items and monthly totals",
+        "The answer includes data transfer costs such as Lambda data transfer or S3 transfer costs",
+        "Optimization levers are grouped by implementation timeline with savings estimates"
+      ],
+      "why_skill_matters": "This task tests the requirement to use the AWS Price List API through the MCP server for pricing lookups, perform calculations in scripts, and label any unverified prices accordingly."
+    },
+    {
+      "id": "cost-estimation-b-5",
+      "title": "DynamoDB Cost Calculator Usage",
+      "target_section": "AWS MCP server",
+      "prompt": "We're designing a gaming leaderboard system using DynamoDB. The table will have 50 million items averaging 2 KB each. We expect 100 million reads per month (eventually consistent) and 20 million writes per month. We'll use Global Secondary Indexes on the score attribute. Query patterns include getting top 100 players (4 million queries/month) and updating scores (20 million updates/month). The application runs in us-east-1. We need a detailed DynamoDB cost breakdown with on-demand and provisioned capacity options.",
+      "rubric": [
+        "The answer uses the DynamoDB cost calculator script from the amazon-dynamodb skill or uses the Price List API as fallback",
+        "All calculations for sums, products, and percentages are done in scripts not prose",
+        "The answer produces three scenario tables baseline optimized and high-availability",
+        "Optimization levers are grouped by implementation timeline with savings estimates",
+        "The answer uses the AWS Price List API via the MCP server to retrieve real pricing data",
+        "Any price not retrieved from the pricing API is labeled as recalled unverified"
+      ],
+      "why_skill_matters": "This task tests the specific requirement to use the DynamoDB cost calculator from the amazon-dynamodb skill rather than manual arithmetic, and verifies script-based calculation practices."
+    },
+    {
+      "id": "cost-estimation-b-6",
+      "title": "Disaster Recovery Region Costs",
+      "target_section": "What every report contains",
+      "prompt": "Our e-commerce platform needs a disaster recovery setup. The primary architecture in us-east-1 includes: 6 x m6i.2xlarge EC2 instances in an Auto Scaling group, Aurora PostgreSQL cluster with 2 writers and 1 reader (db.r6g.xlarge), 2 TB EBS gp3 volumes, 10 TB S3 Standard for product images, and 5 TB monthly CloudFront transfer. We need a DR region in eu-central-1 with the same capacity. The database uses synchronous replication. We expect 2 TB of data transfer between regions monthly for replication. What will the DR region cost us?",
+      "rubric": [
+        "The answer provides a distinct cost total for the DR region separate from primary region",
+        "The answer includes cross-region replication transfer costs in the DR total",
+        "The answer includes duplicate storage costs in the DR region total",
+        "The answer includes cross-region data transfer costs between primary and DR regions",
+        "The answer produces three scenario tables with line items and monthly totals for the primary and DR regions",
+        "Optimization levers are grouped by implementation timeline with savings estimates"
+      ],
+      "why_skill_matters": "This task tests the requirement to provide separate cost totals for DR regions, including replication transfer costs and mirrored storage, ensuring DR costs are not mixed with primary region costs."
+    },
+    {
+      "id": "cost-estimation-b-7",
+      "title": "Load Assumption Documentation",
+      "target_section": "Quality Gate",
+      "prompt": "A startup wants to launch a social media analytics platform. They're considering: ECS Fargate with 4 vCPU and 8 GB memory per task, running 10 tasks continuously; RDS MySQL with 500 GB storage; ElastiCache Redis cluster with 3 nodes; S3 for storing 5 TB of analytics data; and Kinesis Data Streams processing 100 TB monthly. They have no historical traffic data since this is a new product. They want to know their monthly AWS bill. Please provide an estimate.",
+      "rubric": [
+        "The answer documents the basis for all load assumptions used in the estimate",
+        "The answer asks for or clarifies request rates data volumes and regions before pricing",
+        "The answer does not question the architecture design and focuses on cost estimation",
+        "The answer produces baseline optimized and high-availability scenario tables",
+        "The answer includes data transfer costs such as internet egress or cross-region transfer in the estimate",
+        "Optimization recommendations are grouped by implementation timeline with savings estimates"
+      ],
+      "why_skill_matters": "This task tests the quality gate requirement that cost estimates based on assumed load must have documented basis. Since this is a new product without historical data, assumptions must be clearly stated."
+    },
+    {
+      "id": "cost-estimation-b-8",
+      "title": "Multi-Service Data Transfer Costs",
+      "target_section": "Quality Gate",
+      "prompt": "We're building a data lake architecture with the following components in us-east-1: S3 Data Lake storing 50 TB with 10 TB monthly uploads from on-premises; 20 TB monthly downloads by analytics teams; EMR cluster processing 30 TB monthly, reading from and writing to S3; Redshift cluster with 5 TB storage, loading 8 TB monthly from S3; and Direct Connect 1 Gbps port with 10 TB monthly transfer to on-premises. We also replicate 15 TB monthly to a backup account in us-west-2. Please estimate the monthly data transfer costs alongside compute and storage.",
+      "rubric": [
+        "The answer includes internet egress costs for downloads from S3",
+        "The answer includes cross-region data transfer costs to us-west-2",
+        "The answer includes data transfer costs between services (S3 to EMR, S3 to Redshift)",
+        "The answer produces three scenario tables with line items and monthly totals",
+        "Optimization recommendations are grouped by timeline with monthly savings estimates"
+      ],
+      "why_skill_matters": "This task tests the quality gate requirement that data transfer costs between regions and to internet must be included. This complex architecture has multiple data transfer paths that must all be accounted for."
+    }
+  ]
+}

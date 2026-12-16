@@ -1,0 +1,256 @@
+{
+  "format_version": 1,
+  "skill": "k-code-simplifier",
+  "batch": "a",
+  "rules": {
+    "k-code-simplifier-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "k-code-simplifier-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "k-code-simplifier-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "k-code-simplifier-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "k-code-simplifier-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "k-code-simplifier-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "k-code-simplifier-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "k-code-simplifier-r08": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "k-code-simplifier-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "k-code-simplifier-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "k-code-simplifier-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "k-code-simplifier-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r06"
+      }
+    },
+    "k-code-simplifier-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r11"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r09"
+      }
+    },
+    "k-code-simplifier-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r06"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r07"
+      }
+    },
+    "k-code-simplifier-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r10"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r11"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r09"
+      }
+    },
+    "k-code-simplifier-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r06"
+      }
+    },
+    "k-code-simplifier-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r06"
+      }
+    },
+    "k-code-simplifier-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r11"
+      }
+    },
+    "k-code-simplifier-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "k-code-simplifier-r06"
+      }
+    }
+  }
+}

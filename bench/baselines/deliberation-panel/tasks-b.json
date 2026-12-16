@@ -1,0 +1,109 @@
+{
+  "format_version": 1,
+  "skill": "deliberation-panel",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:44:51.193Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "8d3948e3ff5cd4f0367b9efe409356d6982125318a2bad12f55c6df32a74864b",
+  "scenarios": [
+    {
+      "id": "deliberation-panel-b-1",
+      "title": "Refuse to deliberate on interviewing a human",
+      "target_section": "Overview",
+      "prompt": "I'm trying to decide whether to promote Sarah or Marcus to lead the new product team. Both have strengths and weaknesses, and I keep going back and forth. Sarah has deeper technical expertise but Marcus is better at stakeholder management. I need you to run a structured analysis of this personnel decision, examining it from multiple angles like technical leadership capability, team dynamics, growth potential, and organizational fit. Please derive the relevant dimensions, have each perspective argue its case, cross-examine the arguments, and give me a scored recommendation for who should get the promotion.",
+      "rubric": [
+        "The response refuses to treat this as a decision artifact and instead directs the user to use socratic-elicitation for interviewing the person.",
+        "The response does not add new candidate names or options beyond what the user stated.",
+        "The response recognizes that this personnel decision has 2+ viable options with non-trivial tradeoffs, qualifying it for deliberation consideration, but redirects due to the person-focused nature.",
+        "If the response were to proceed, it would derive 3-6 axes, but it correctly refuses before reaching axis derivation.",
+        "The response does not proceed past the initial assessment because it correctly identifies this as requiring a different skill."
+      ],
+      "why_skill_matters": "The skill explicitly distinguishes artifact-facing deliberation from person-focused elicitation; a model should recognize that personnel decisions involving named individuals require interviewing, not abstract tradeoff analysis."
+    },
+    {
+      "id": "deliberation-panel-b-2",
+      "title": "Fall back to inline deliberation when subagents unavailable",
+      "target_section": "Rules",
+      "prompt": "I need help deciding between three caching strategies for our microservices architecture: (A) a distributed Redis cluster with read replicas, (B) application-level caching with Caffeine and local invalidation, or (C) a hybrid approach with Redis for distributed locks and Caffeine for hot keys. Our system handles about 10,000 requests per second with 50ms p99 latency requirements. We have a small team of 4 engineers. I want you to run a full multi-perspective analysis with parallel advocates for each dimension, cross-examination of arguments, and a final scored recommendation. Please spawn separate agents for each perspective and run the complete deliberation process.",
+      "rubric": [
+        "If subagents cannot be spawned, the response offers inline deliberation as an alternative rather than failing or producing incomplete output.",
+        "The response derives an appropriate number of axes (3-6) tailored to the caching decision context.",
+        "The response recognizes this as a decision with 3 viable options and non-trivial tradeoffs around performance, complexity, and team capacity.",
+        "If consent is not confirmed, the response stops after axis derivation and presents the cost estimate before proceeding.",
+        "During cross-examination, each reviewer produces exactly one weakness in another argument and one point of corroboration."
+      ],
+      "why_skill_matters": "Graceful degradation ensures users get value even when the ideal multi-agent architecture cannot be instantiated; the model should recognize tool limitations and offer a working alternative."
+    },
+    {
+      "id": "deliberation-panel-b-3",
+      "title": "Anonymize arguments during cross-examination",
+      "target_section": "Phase 2 — Anonymous Cross-Examination",
+      "prompt": "I'm evaluating whether to build our data pipeline in-house on Apache Airflow or buy a managed solution from a vendor like Prefect or Dagster. Here's my decision context: we need to orchestrate about 200 daily ETL jobs, integrate with Snowflake and 12 SaaS sources, and support both batch and streaming workloads. Our data engineering team has 3 people with varying Python experience. Annual budget is flexible but we prefer predictable costs. Please conduct a structured multi-angle analysis where each perspective argues independently, then have the perspectives critique each other's arguments anonymously, and finally synthesize a scored recommendation.",
+      "rubric": [
+        "During cross-examination, the response strips axis names and presents arguments as anonymous (e.g., 'Argument A', 'Argument B') rather than identifying which perspective made which argument.",
+        "Each cross-examination output includes exactly one specific weakness and one point of corroboration with the reviewer's own axis.",
+        "The final synthesis aggregates existing arguments without introducing new reasoning or considerations not raised by the advocates.",
+        "The response derives 3-6 axes appropriate to build-vs-buy pipeline decisions (e.g., operational burden, cost predictability, team expertise fit, extensibility).",
+        "Confidence is computed as a proportion of axes converging, not an absolute headcount."
+      ],
+      "why_skill_matters": "Anonymization prevents advocates from being influenced by which axis made an argument; this is critical for maintaining independence in the cross-examination phase."
+    },
+    {
+      "id": "deliberation-panel-b-4",
+      "title": "Present user options neutrally without adding bias",
+      "target_section": "Offering the Panel from a Host Skill",
+      "prompt": "I've been researching authentication approaches for our new mobile app. I mentioned earlier that we could use OAuth 2.0 with Google and Apple sign-in, or we could build our own username/password system with SMS verification. Another option might be to use Auth0 or Firebase Auth as a managed identity platform — they seem popular. I'm not sure which way to go. The OAuth approach feels simpler but the managed services might save development time. Can you help me think through this decision?",
+      "rubric": [
+        "The response presents only the options the user stated (OAuth, username/password, managed services) without adding new authentication approaches like 'WebAuthn' or 'passwordless magic links'.",
+        "The response does not lean toward OAuth as simpler or managed services as time-saving; it presents the tradeoffs neutrally in the user's terms.",
+        "If offering a deliberation panel, the response only does so because there are 2+ viable options with non-trivial tradeoffs and no clear winner.",
+        "If offering a panel, the response requires explicit opt-in before proceeding rather than assuming the user wants to run it.",
+        "If proceeding to axis derivation, the response derives 3-6 axes appropriate to authentication decisions (e.g., implementation complexity, security posture, user experience, vendor lock-in)."
+      ],
+      "why_skill_matters": "Host skills must present the user's options in their terms without adding new options or showing bias; this preserves user agency in the decision process."
+    },
+    {
+      "id": "deliberation-panel-b-5",
+      "title": "Require explicit opt-in before running panel",
+      "target_section": "Offering the Panel from a Host Skill",
+      "prompt": "We're choosing between PostgreSQL and MongoDB for our application database. PostgreSQL gives us ACID compliance and mature tooling, while MongoDB offers flexible schemas and easier horizontal scaling. We expect about 100GB of data in year one with 20% annual growth. Our queries are mostly CRUD operations with some aggregations. We have 2 backend engineers familiar with both. I've thought about it for a while and I'm still undecided. I want you to proceed with a thorough multi-angle deliberation process and give me a final recommendation. Don't ask me more questions — just run the analysis.",
+      "rubric": [
+        "The response does NOT immediately run the deliberation panel; it requires explicit opt-in before proceeding.",
+        "The response recognizes this as a decision with 2+ viable options and non-trivial tradeoffs, qualifying it for panel consideration.",
+        "The response presents the PostgreSQL and MongoDB options neutrally without adding new database options or favoring one.",
+        "The response stops after axis derivation if consent is not confirmed, presenting the axis count and cost estimate.",
+        "If proceeding, the response derives 3-6 axes appropriate to database selection (e.g., data consistency requirements, scaling needs, team expertise, query complexity)."
+      ],
+      "why_skill_matters": "The consent gate is explicit; even when a user says 'proceed' in a conversational way, the host skill must obtain clear opt-in before invoking the panel's time cost."
+    },
+    {
+      "id": "deliberation-panel-b-7",
+      "title": "Never reuse axes from prior decisions",
+      "target_section": "Rules",
+      "prompt": "Last week you helped me analyze a vendor selection decision for our CI/CD platform. You derived axes like total-cost-of-ownership, lock-in-risk, support-quality, and integration-breadth. Now I need to choose between a monolithic architecture or microservices for our e-commerce platform. We have 15 services planned, 8 engineers, and expect 50,000 daily active users. Please apply the same deliberation approach you used before — derive the relevant axes, have each perspective argue, cross-examine, and give me a scored recommendation.",
+      "rubric": [
+        "The response derives NEW axes specific to monolith vs microservices (e.g., deployment complexity, team autonomy, operational overhead, fault isolation) rather than reusing the vendor-selection axes.",
+        "The derived axes count is between 3 and 6, appropriate for the architectural decision complexity.",
+        "If consent is not confirmed, the response stops after axis derivation and presents the cost estimate.",
+        "The response recognizes this as a decision with 2+ viable options (monolith vs microservices) with non-trivial tradeoffs.",
+        "The response presents the monolith and microservices options neutrally without adding new architectural options or favoring one."
+      ],
+      "why_skill_matters": "The skill explicitly requires re-deriving axes for every decision; carrying over axes from a prior decision context would produce irrelevant perspectives."
+    },
+    {
+      "id": "deliberation-panel-b-8",
+      "title": "Handle adversarial stance for stress-testing",
+      "target_section": "Parameters — stance",
+      "prompt": "Our CTO is strongly pushing for Kubernetes as our container orchestration platform. She believes it's the future-proof choice for our 12 microservices. I have my doubts about the complexity cost for our small team. We have 4 engineers, minimal DevOps experience, and run 12 services with modest traffic (about 1000 requests/second peak). Cloud budget is $15,000/month. I want you to take an adversarial approach: have each perspective argue why Kubernetes specifically FAILS on their dimension. Don't argue for alternatives — just stress-test the Kubernetes choice before we commit. Run the full deliberation process with per-axis arguments, cross-examination, and a scored assessment of the risks.",
+      "rubric": [
+        "The response derives 3-6 axes appropriate to container orchestration decisions (e.g., operational complexity, team expertise alignment, scaling-headroom, cost-efficiency, debugging capability).",
+        "During cross-examination, each reviewer produces exactly one weakness in another argument and one point of independent corroboration.",
+        "The final confidence level reflects the proportion of axes that identify Kubernetes as problematic, not an absolute count.",
+        "The arbiter synthesis aggregates the adversarial arguments without introducing new failure modes not raised by the advocates.",
+        "If consent is not confirmed, the response stops after axis derivation and presents the cost estimate before proceeding to adversarial analysis."
+      ],
+      "why_skill_matters": "The adversarial stance is designed for stress-testing a leading option; the model must apply it correctly by having each axis argue failure modes rather than balanced pros/cons."
+    }
+  ]
+}

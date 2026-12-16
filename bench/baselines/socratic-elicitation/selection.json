@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "socratic-elicitation",
+  "requests": [
+    {
+      "id": "socratic-elicitation-sel-load-0",
+      "prompt": "before you write anything: I want to build an internal tool that lets support agents refund orders. ask me questions first so we don't miss stuff",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "socratic-elicitation-sel-load-1",
+      "prompt": "what am I missing? planning to add multi-tenancy to our saas app next quarter. help me think it through before we start on the design",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "socratic-elicitation-sel-load-2",
+      "prompt": "poke holes in my plan. I'm going to move the monolith's auth to Cognito in a single weekend cutover",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "socratic-elicitation-sel-load-3",
+      "prompt": "I'm about to tell my manager we should rewrite the billing service in rust. stress-test that idea before I commit, ask me the hard questions",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "socratic-elicitation-sel-load-4",
+      "prompt": "help me figure out the requirements for a data export feature, I only have a vague idea. interview me",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "socratic-elicitation-sel-none-10",
+      "prompt": "review this finished design doc for completeness and gaps, docs/webhooks-design.md",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "socratic-elicitation-sel-none-11",
+      "prompt": "write the requirements doc for a refund tool from these meeting notes",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "socratic-elicitation-sel-none-12",
+      "prompt": "generate interview questions for hiring a senior backend engineer",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "socratic-elicitation-sel-none-13",
+      "prompt": "write a FAQ section for our product's help center",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "socratic-elicitation-sel-none-14",
+      "prompt": "here's my finished design doc. do an adversarial review of its decisions",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

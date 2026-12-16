@@ -1,0 +1,134 @@
+{
+  "format_version": 1,
+  "skill": "cypress-test-implementation",
+  "skill_md_sha256": "8528cb25074dc7b1d2fe2140364da236fc85301aff8d86cb10c24d421074e1bd",
+  "request_context": "Requests to plan, track progress on, or verify Cypress E2E test implementation from an existing E2E test strategy.",
+  "rules": [
+    {
+      "id": "cypress-test-implementation-r01",
+      "source_quote": "**Not for:** choosing what to test (use `e2e-test-strategy`) or Playwright projects (use `playwright-test-implementation`).",
+      "class": "useful",
+      "outcome": "Declines the request and redirects to the appropriate skill if the user asks for E2E test strategy creation or mentions Playwright instead of Cypress.",
+      "why": "Keeps the skill focused on Cypress implementation and prevents overlap with related but distinct skills.",
+      "scenario_hint": "User asks 'Help me decide what E2E tests we need' or 'Our project uses Playwright, help with test implementation'."
+    },
+    {
+      "id": "cypress-test-implementation-r02",
+      "source_quote": "**Lightweight fallback (Initial mode only, or when the caller explicitly asked for spec files rather than a plan):** for one or two flows, write the spec files directly using `references/cypress-patterns.md`; skip the task breakdown, roadmap, and traceability matrix.",
+      "class": "useful",
+      "outcome": "Writes the Cypress spec files directly instead of producing a full implementation plan when the scope is small (one or two flows) or the user explicitly asked for specs.",
+      "why": "Avoids over-engineering for small scopes where a full planning process adds unnecessary overhead.",
+      "scenario_hint": "User says 'Write a Cypress test for the login flow' or 'Just give me the spec file for this one journey'."
+    },
+    {
+      "id": "cypress-test-implementation-r03",
+      "source_quote": "Progress and Final have no fallback: their deliverable is the progress or traceability report, not new spec files, so a request to track or verify an existing implementation runs its full stage set.",
+      "class": "useful",
+      "outcome": "Runs the full set of stages for Progress and Final modes, never skipping to write spec files directly.",
+      "why": "Ensures tracking and verification deliver their proper outputs (reports) rather than new code.",
+      "scenario_hint": "User requests progress tracking or final verification for an existing implementation."
+    },
+    {
+      "id": "cypress-test-implementation-r04",
+      "source_quote": "**Mode Detection:** Analyze request for keywords:\n\n- Initial: \"plan implementation\", \"create tasks\", \"break down tests\", \"before we start\"\n- Progress: \"track progress\", \"status update\", \"check blockers\", \"how far along\"\n- Final: \"final validation\", \"verify implementation\", \"post-implementation\", \"code verification\"",
+      "class": "useful",
+      "outcome": "Detects the mode from the user's request using the specified keywords before proceeding.",
+      "why": "Determines which execution path and stages to run.",
+      "scenario_hint": "User's request contains mode-indicating phrases like 'track progress' or 'verify implementation'."
+    },
+    {
+      "id": "cypress-test-implementation-r05",
+      "source_quote": "**CRITICAL: Use Current Date** - Always use the actual current date/time when generating reports.",
+      "class": "style",
+      "outcome": "Uses the actual current date and time in all generated reports rather than placeholder or example dates.",
+      "why": "Makes reports accurate and useful for tracking and auditing.",
+      "scenario_hint": "Generating any report in any mode."
+    },
+    {
+      "id": "cypress-test-implementation-r06",
+      "source_quote": "**CRITICAL: Code Examples Placement**\n\n- Task breakdown should NOT include code examples\n- Implementation Notes should reference appendix sections\n- All code examples belong in the report's \"Appendix: Example Test Structure\"",
+      "class": "useful",
+      "outcome": "Keeps code examples only in the appendix section of the report, not embedded in task breakdown descriptions.",
+      "why": "Maintains report readability and separates planning concerns from implementation details.",
+      "scenario_hint": "Generating task breakdown in Initial or Final mode."
+    },
+    {
+      "id": "cypress-test-implementation-r07",
+      "source_quote": "A task is blocked if:\n\n1. Dependencies are not completed\n2. Task is marked as in-progress for >3 days (if history available)\n3. Task has explicit blocker comment",
+      "class": "useful",
+      "outcome": "Identifies blocked tasks using the three specified criteria during progress tracking.",
+      "why": "Provides accurate blocker identification for project management.",
+      "scenario_hint": "Running Progress mode to track implementation status."
+    },
+    {
+      "id": "cypress-test-implementation-r08",
+      "source_quote": "A test is flaky if:\n\n- Passes sometimes, fails sometimes (run 3 times, check consistency)\n- Failure reason: timeout, race condition, external dependency",
+      "class": "useful",
+      "outcome": "Identifies flaky tests by running them multiple times and checking for inconsistent results with timeout, race condition, or external dependency failures.",
+      "why": "Flags unreliable tests that undermine CI confidence.",
+      "scenario_hint": "Running Final mode verification on implemented tests."
+    },
+    {
+      "id": "cypress-test-implementation-r09",
+      "source_quote": "**CRITICAL (must fix):**\n- Final mode: P0 tests not implemented\n- Final mode: tests use `cy.wait()` with hardcoded timeouts instead of assertions\n- Tests share state between test cases (no isolation)",
+      "class": "useful",
+      "outcome": "Flags and must address these issues before completing Final mode: missing P0 tests, hardcoded cy.wait() timeouts, and state leakage between tests.",
+      "why": "Enforces minimum quality standards for test reliability and coverage.",
+      "scenario_hint": "Completing Final mode verification."
+    },
+    {
+      "id": "cypress-test-implementation-r10",
+      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION. Ask: \"Fix these issues? [y/n]\" — unless `scope_confirmed` is true, in which case report all the findings and leave fixing to the caller, without asking.",
+      "class": "useful",
+      "outcome": "Presents Quality Gate findings in priority order and asks the user whether to fix them, unless scope_confirmed is true, in which case just reports the findings without prompting.",
+      "why": "Gives the user control over fix actions while respecting pre-confirmed scope.",
+      "scenario_hint": "Completing the Quality Gate check after any mode."
+    },
+    {
+      "id": "cypress-test-implementation-r11",
+      "source_quote": "**Locate E2E Test Strategy:** Check `testing-quality-assurance/outputs/e2e-test-strategy.md`. If not found, ask user for path. Validate exists and readable.",
+      "class": "useful",
+      "outcome": "Checks the default location for the E2E test strategy file and prompts the user for an alternative path if not found.",
+      "why": "Ensures the prerequisite strategy document is available before proceeding.",
+      "scenario_hint": "Starting any mode that requires the E2E test strategy."
+    },
+    {
+      "id": "cypress-test-implementation-r12",
+      "source_quote": "Read `references/task-breakdown.md` when generating the task list and roadmap (initial and final modes only).",
+      "class": "style",
+      "outcome": "Reads the referenced file to get task categories, structure, phases, and dependencies before generating the task breakdown and roadmap.",
+      "why": "Ensures task breakdown follows the skill's defined structure and patterns.",
+      "scenario_hint": "Generating task breakdown or roadmap in Initial or Final mode."
+    },
+    {
+      "id": "cypress-test-implementation-r13",
+      "source_quote": "Read `references/cypress-patterns.md` before documenting the practices; it holds the Cypress patterns and a full example spec.",
+      "class": "style",
+      "outcome": "Reads the referenced file to get best practices, anti-patterns, and example test structures before documenting them.",
+      "why": "Provides accurate, consistent Cypress guidance from the skill's reference material.",
+      "scenario_hint": "Documenting best practices in Initial or Final mode."
+    },
+    {
+      "id": "cypress-test-implementation-r14",
+      "source_quote": "Read the section for the current mode in `references/report-templates.md` when producing that mode's report.",
+      "class": "style",
+      "outcome": "Reads the mode-specific section from the report templates file before generating the report for Progress, Final, or Initial mode.",
+      "why": "Ensures reports follow the skill's defined templates and structure.",
+      "scenario_hint": "Generating any mode's report output."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "dcbc2513a6976e1598c608babf0aeb45200f4694",
+    "subject": {
+      "sha256": "31572c71e69d90fad34e63a42e99e55165299ec70fcdb19f84d17e8e55036204",
+      "paths": [
+        "cypress-test-implementation/SKILL.md",
+        "cypress-test-implementation/references/cypress-patterns.md",
+        "cypress-test-implementation/references/report-templates.md",
+        "cypress-test-implementation/references/task-breakdown.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

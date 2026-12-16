@@ -1,0 +1,110 @@
+{
+  "format_version": 1,
+  "skill": "legacy-to-agentic-estimate",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:55.106Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "c31d6cfa7981bb16630982b4ea6602f42c6ec38c34532b82c1277def3e81784e",
+  "scenarios": [
+    {
+      "id": "legacy-to-agentic-estimate-a-1",
+      "title": "Convert a batch of legacy estimates with mixed task types",
+      "target_section": "Input contract",
+      "prompt": "I'm re-baselining our Q1 backlog and need to convert these legacy estimates to reflect our new AI-assisted workflow. Here are the items:\n\n1. 24 hours - Add CRUD endpoints and DTOs for the settings API\n2. 60 hours - Design multi-region failover architecture for the datastore\n3. 16 hours - Migrate user authentication from session-based to JWT tokens\n4. 40 hours - Build webhook integration for third-party payment processor\n\nPlease convert these to agentic estimates and explain the methodology.",
+      "rubric": [
+        "The model accepts only legacy value and description per item without requesting or accepting explicit tier parameters",
+        "The output includes low/mid/high banded estimates for each item rather than single point values",
+        "The model explains that compression applies only to the agent-variable (authoring) portion, leaving review/integration/security uncompressed",
+        "The model emphasizes that capability maturity is the dominant lever in realized savings, not just task tier",
+        "The output includes a caveat that parameters should be recalibrated from the team's own cycle-time telemetry"
+      ],
+      "why_skill_matters": "This task tests the core conversion workflow with a realistic mixed-tier backlog, verifying that the model applies tier-based compression correctly and emits banded outputs."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-a-3",
+      "title": "Handle non-numeric legacy value gracefully",
+      "target_section": "Input contract",
+      "prompt": "I need to convert these estimates for our sprint planning:\n\n1. 32 hours - Refactor the notification service to use a pub/sub pattern\n2. TBD - Integrate with the new CRM system's REST API\n3. 28 hours - Add bulk export functionality for reports\n\nPlease provide the agentic estimates with the tier breakdown.",
+      "rubric": [
+        "The model detects that item 2 has a non-numeric legacy value ('TBD') and prompts the user to clarify that row",
+        "For valid items, the model accepts only legacy value and description, inferring tier from the description",
+        "The model raises a validation error for the invalid value instead of silently defaulting or crashing",
+        "The output for valid items includes low/mid/high banded estimates rather than single point values",
+        "The output includes a caveat that credible estimates require calibration from the team's own cycle-time telemetry"
+      ],
+      "why_skill_matters": "This task tests validation of legacy values, ensuring the model asks for clarification on invalid numeric inputs instead of crashing or making assumptions."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-a-4",
+      "title": "Demonstrate capability maturity impact on savings",
+      "target_section": "Core method",
+      "prompt": "We have a high-leverage task (80 hours legacy estimate) to 'Add CRUD endpoints for the products API with full test coverage.' Our team is split on capability maturity - we've been using AI tools for 6 months but haven't built out evaluator-backed capabilities yet. Show me what the estimate looks like under two scenarios: (1) assuming mature capability, and (2) assuming our current immature state. Explain why the numbers differ so dramatically.",
+      "rubric": [
+        "The model emphasizes that capability maturity (C) is the dominant lever in realized savings, not just task tier alone",
+        "The model explains that compression applies only to the agent-variable fraction protected by (1 - v)",
+        "Both scenarios include low/mid/high banded estimates rather than single point values",
+        "The model infers tier from the task description rather than accepting explicit tier parameters",
+        "The output includes a caveat about recalibrating parameters from the team's own telemetry for credible estimates"
+      ],
+      "why_skill_matters": "This task tests the model's understanding that the same high-tier task can swing from large savings to near break-even purely based on capability maturity, which is the headline insight of the skill."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-a-5",
+      "title": "Show low-leverage task can cost more in agentic model",
+      "target_section": "Core method",
+      "prompt": "Our architect estimated 50 hours for 'Design and implement zero-trust security model with mTLS for all internal services.' Another team member argued AI should cut this to 25 hours. Who's right? Convert this estimate and explain whether AI speeds this up or not, and why.",
+      "rubric": [
+        "The model explains that the invariant fraction (security judgment, architecture, integration) does not compress with AI",
+        "The output includes low/mid/high banded estimates rather than a single point value",
+        "The model shows that for low-leverage items, capability maturity still affects the outcome but compression is limited by the small variable fraction",
+        "The model infers tier from the task description rather than accepting an explicit tier parameter",
+        "The output includes a caveat about recalibrating from actual telemetry for credible estimates"
+      ],
+      "why_skill_matters": "This task tests a counterintuitive but correct outcome - that novel security/architecture work can cost MORE in agentic estimation due to verification overhead, which the model should explain rather than hide."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-a-6",
+      "title": "Apply per-item capability override",
+      "target_section": "Input contract",
+      "prompt": "Convert this backlog item: 40 hours legacy estimate for 'Build API integration with third-party analytics platform.' We have strong test coverage patterns but no packaged capability for this specific integration type yet - I'd estimate our capability maturity at about 20% for this work. Factor that into the conversion.",
+      "rubric": [
+        "The model accepts a per-item C override while still inferring tier from the description rather than accepting explicit tier",
+        "The output includes low/mid/high banded estimates reflecting the lower C value rather than a single point",
+        "The model explains how the low C collapses savings compared to the tier default, demonstrating capability maturity as the dominant lever",
+        "The model applies compression only to the agent-variable portion, leaving review and integration work uncompressed",
+        "The output includes a caveat that parameters should be recalibrated from the team's own cycle-time telemetry"
+      ],
+      "why_skill_matters": "This task tests the optional C override feature, ensuring the model can express 'high-leverage work but immature capability' without changing the tier."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-a-7",
+      "title": "Handle ambiguous description requiring model classification",
+      "target_section": "Tier resolution",
+      "prompt": "Convert these estimates:\n\n1. 36 hours - Revamp the onboarding flow\n2. 48 hours - Update the data pipeline to handle new schema\n\nThese are somewhat vague descriptions. I want to understand how confident you are in the tier assignments and how that affects the band.",
+      "rubric": [
+        "The model infers tier from each description without accepting explicit tier parameters",
+        "The output includes low/mid/high banded estimates for each item rather than single point values",
+        "The model explains that the script handles deterministic math while the agent handles semantic classification for low-confidence items",
+        "The model applies compression only to the agent-variable portion, leaving review and integration work uncompressed",
+        "The output includes a caveat that credible estimates require calibration from the team's own cycle-time telemetry"
+      ],
+      "why_skill_matters": "This task tests the hybrid classifier and band-widening behavior, ensuring the model surfaces uncertainty rather than hiding it behind a single point estimate."
+    },
+    {
+      "id": "legacy-to-agentic-estimate-a-8",
+      "title": "Explain prepare/finalize seam for deterministic math",
+      "target_section": "Workflow",
+      "prompt": "I want to understand how the conversion actually works under the hood. Walk me through the workflow for converting a batch of 3 items with mixed clarity in their descriptions. I have one CRUD task, one ambiguous 'revamp' task, and one architecture task. Explain what happens at each step and why the design separates deterministic math from semantic judgment.",
+      "rubric": [
+        "The model explains the prepare/finalize seam where the script handles math and the agent handles classification",
+        "The model notes that the bundled script is deterministic and sandboxed with no network/LLM access",
+        "The model explains that tier is always inferred from description, never accepted as an explicit parameter",
+        "The model explains that compression applies only to the agent-variable fraction, not the invariant portion",
+        "The model advises that credible estimates require calibration from the team's own telemetry",
+        "The model notes that output is always banded (low/mid/high) rather than a single point estimate"
+      ],
+      "why_skill_matters": "This task tests the model's understanding of the architectural separation between deterministic math (script) and semantic judgment (agent), which is essential for transparency and auditability."
+    }
+  ]
+}

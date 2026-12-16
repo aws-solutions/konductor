@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "decision-research",
+  "requests": [
+    {
+      "id": "decision-research-sel-load-0",
+      "prompt": "before I write the ADR on replacing our cron jobs with step functions, dig up what we have today in the repo, any prior ADRs, and real alternatives with evidence",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "decision-research-sel-load-1",
+      "prompt": "gather an evidence base for choosing between Aurora Serverless v2, DynamoDB and plain RDS for the new reporting service. sources, constraints, and what data we're missing",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "decision-research-sel-load-2",
+      "prompt": "here's a slack thread export (thread.txt) where 5 people argued monorepo vs polyrepo. pull out each person's position and reasoning so I can base a decision record on it",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "decision-research-sel-load-3",
+      "prompt": "fact check our design doc. it claims 'there is no retry utility in the codebase' and 'SQS FIFO has unlimited throughput'. verify against the code and docs",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "decision-research-sel-load-4",
+      "prompt": "about to decide on feature flags (LaunchDarkly vs AppConfig vs homegrown). research it properly, don't just go with the first thing you think of",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "decision-research-sel-none-10",
+      "prompt": "write the ADR for choosing EventBridge. research is already done, notes are in research.md",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "decision-research-sel-none-11",
+      "prompt": "just pick for me: Redis or DynamoDB for the session store, one line answer",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "decision-research-sel-none-12",
+      "prompt": "research the OWASP top 10 and summarize each item in a sentence",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "decision-research-sel-none-13",
+      "prompt": "summarize this slack thread into 3 bullets for my manager",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "decision-research-sel-none-14",
+      "prompt": "score this design doc for slop, hedging and passive voice",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

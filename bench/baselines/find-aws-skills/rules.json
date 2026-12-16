@@ -1,0 +1,101 @@
+{
+  "format_version": 1,
+  "skill": "find-aws-skills",
+  "skill_md_sha256": "ad272f55a19917c2e4f366283a258f8b787d3558c3c20a28ad9c875f5744e707",
+  "request_context": "Requests for AWS service guidance, such as designing a DynamoDB data model, configuring S3, writing IAM policies, or working with CloudFormation or CDK.",
+  "rules": [
+    {
+      "id": "find-aws-skills-r01",
+      "source_quote": "Use `aws___search_documentation` with the translated search phrase as `search_phrase`, `topics=[\"agent_skills\"]`, and `limit=3`.",
+      "class": "useful",
+      "outcome": "Calls the AWS documentation search tool with the user's translated intent as the search phrase, scoped to agent_skills, and limits to 3 results.",
+      "why": "Ensures the agent searches for an existing AWS skill before attempting to answer from general knowledge.",
+      "scenario_hint": "The user asks for help with any AWS service task."
+    },
+    {
+      "id": "find-aws-skills-r02",
+      "source_quote": "Translate the user's intent into a somewhat verbose search phrase that preserves context — this improves vector search relevance over minimal keywords.",
+      "class": "useful",
+      "outcome": "Expands the user's brief request into a descriptive search phrase that includes relevant context words.",
+      "why": "Verbose phrases with context yield better vector search results than terse keywords.",
+      "scenario_hint": "Preparing the search phrase for the documentation search."
+    },
+    {
+      "id": "find-aws-skills-r03",
+      "source_quote": "New skills are added regularly. Do not assume a skill does not exist without searching first.",
+      "class": "useful",
+      "outcome": "Always performs the search step before concluding that no skill is available for the user's request.",
+      "why": "Prevents the agent from missing newly added skills that could provide specialized guidance.",
+      "scenario_hint": "The user asks about an AWS service or task."
+    },
+    {
+      "id": "find-aws-skills-r04",
+      "source_quote": "Read the returned results' descriptions and scores. Results are ordered by relevance — the first result is the strongest match.",
+      "class": "useful",
+      "outcome": "Examines the descriptions and relevance scores of search results and gives priority to the first result.",
+      "why": "Helps the agent select the most relevant skill based on the search ranking.",
+      "scenario_hint": "Multiple skills are returned from the search."
+    },
+    {
+      "id": "find-aws-skills-r05",
+      "source_quote": "Use `aws___retrieve_skill` with the exact `skill_name` from the selected result. Skill names are opaque identifiers — do not guess or fabricate them.",
+      "class": "useful",
+      "outcome": "Uses the exact skill name from the search result to retrieve the skill, without inventing or guessing a name.",
+      "why": "Skill names are system identifiers; guessing would cause retrieval failures.",
+      "scenario_hint": "Loading a skill after selecting the best match from search results."
+    },
+    {
+      "id": "find-aws-skills-r06",
+      "source_quote": "Follow the loaded skill's instructions. If the skill references additional files (e.g., `references/architecture.md`), retrieve them by calling `aws___retrieve_skill` again with the same `skill_name` and the `file` parameter set to the referenced path.",
+      "class": "useful",
+      "outcome": "After loading a skill, reads and follows its instructions and fetches any referenced supplementary files using the same skill name and a file path.",
+      "why": "Skills may provide core instructions and point to additional resources needed to complete the task.",
+      "scenario_hint": "A skill has been successfully loaded."
+    },
+    {
+      "id": "find-aws-skills-r07",
+      "source_quote": "If none of the returned results are relevant to the user's request, treat it the same as no results and proceed to Step 3.",
+      "class": "useful",
+      "outcome": "When search results are not applicable to the user's specific request, moves to the failure handling step.",
+      "why": "Irrelevant results should not be forced; the agent should fall back to graceful failure handling.",
+      "scenario_hint": "The search returns results that do not match what the user needs."
+    },
+    {
+      "id": "find-aws-skills-r08",
+      "source_quote": "If the search returns no results, no result is relevant, or skill retrieval fails for any reason, give the user a friendly message explaining what happened and offer options",
+      "class": "useful",
+      "outcome": "Provides a clear, friendly explanation of the failure and presents the user with choices for how to proceed.",
+      "why": "Keeps the user informed and empowered rather than leaving them stuck or confused.",
+      "scenario_hint": "Skill search fails, returns nothing relevant, or skill retrieval errors."
+    },
+    {
+      "id": "find-aws-skills-r09",
+      "source_quote": "When you have `aws___run_script`, do not silently fall back to direct AWS API calls through it. Wait for the user's confirmation first.",
+      "class": "useful",
+      "outcome": "If the sandboxed Python script tool is available, asks the user before using it as a fallback for AWS API operations.",
+      "why": "Direct AWS API calls can have real effects; the user should explicitly consent to this fallback approach.",
+      "scenario_hint": "The skill search or retrieval has failed and the script tool is available."
+    },
+    {
+      "id": "find-aws-skills-r10",
+      "source_quote": "Use for AWS service guidance such as a DynamoDB data model, S3, IAM, CloudFormation or CDK, even when a local skill covers part of the task.",
+      "class": "useful",
+      "outcome": "Invokes this skill for AWS service tasks, prioritizing it even if some local documentation exists.",
+      "why": "AWS-specific skills provide authoritative, up-to-date guidance that local skills may not fully cover.",
+      "scenario_hint": "The user asks for help with AWS services."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "61c8b3b273e8f362500fffe429d1c616a79f6612",
+    "subject": {
+      "sha256": "b0b9badc7cfe2414a303e5fe72bbe9fed25b08e372a89cacfe34772356a70f0a",
+      "paths": [
+        "find-aws-skills/SKILL.md"
+      ],
+      "unresolved": [
+        "find-aws-skills/references/architecture.md"
+      ]
+    }
+  }
+}

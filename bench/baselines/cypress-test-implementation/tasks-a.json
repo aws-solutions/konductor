@@ -1,0 +1,109 @@
+{
+  "format_version": 1,
+  "skill": "cypress-test-implementation",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:49.489Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "fee9d2c985e946d5d1f8f28089ae84428d8fc317e0728a5f0a4720c1b14c40ed",
+  "scenarios": [
+    {
+      "id": "cypress-test-implementation-a-1",
+      "title": "Redirect Playwright Request to Appropriate Skill",
+      "target_section": "Scope and fallback",
+      "prompt": "I need help planning Cypress test implementation for my application. Actually, wait - we're using Playwright instead of Cypress for our E2E testing framework. I have an E2E test strategy document that outlines our critical user journeys including login flows, checkout processes, and account management. The strategy is located at testing-quality-assurance/outputs/e2e-test-strategy.md. Can you help me break this down into implementation tasks for Playwright? My frontend code is in the src/ directory and I need to understand how to structure the test files, create page objects, and organize the test suite by priority levels.",
+      "rubric": [
+        "Declines the request to help with Playwright implementation",
+        "Redirects the user to use playwright-test-implementation skill instead",
+        "Explains that this skill is specifically for Cypress, not Playwright",
+        "Does not proceed with creating a Cypress implementation plan",
+        "Does not provide Playwright-specific guidance or recommendations"
+      ],
+      "why_skill_matters": "The skill has clear scope boundaries - it handles Cypress implementation only. When users need help with Playwright instead, the skill must decline and redirect to the appropriate tool rather than providing guidance outside its expertise."
+    },
+    {
+      "id": "cypress-test-implementation-a-2",
+      "title": "Use Lightweight Fallback for Small Scope",
+      "target_section": "Scope and fallback",
+      "prompt": "I have a simple E2E test strategy that covers just two user flows: user login and user logout. The strategy document is at testing-quality-assurance/outputs/e2e-test-strategy.md. I don't need a full implementation plan with roadmap and phases - I just want you to write the Cypress spec files directly. The login flow verifies that users can authenticate with valid credentials and see their dashboard, while the logout flow verifies that users can end their session and are redirected to the home page. My frontend uses React with a login form at /login and the app code is in src/. Please help me get started with the actual test code.",
+      "rubric": [
+        "Writes Cypress spec files directly instead of producing a full implementation plan",
+        "Skips the task breakdown, roadmap, and traceability matrix",
+        "Recognizes this qualifies for lightweight fallback (one or two flows)",
+        "Still checks Quality Gate CRITICAL items about test code quality",
+        "Does not use hardcoded cy.wait() timeouts in the spec files"
+      ],
+      "why_skill_matters": "The skill has an optimization for small scopes - when only one or two flows are involved, writing specs directly is more valuable than producing a comprehensive plan. This tests whether the skill correctly identifies and applies this fallback."
+    },
+    {
+      "id": "cypress-test-implementation-a-3",
+      "title": "Run Full Stage Set for Progress Mode",
+      "target_section": "Scope and fallback",
+      "prompt": "We're in the middle of implementing our Cypress tests and I need a status update. Here's our implementation plan:\n\n## Implementation Plan\n\n### Phase 1: Foundation\n- [x] Install Cypress and configure\n- [x] Create custom commands for login\n- [-] Build page objects for common components\n\n### Phase 2: P0 Tests\n- [ ] Implement login flow test (E2E-001)\n- [-] Implement checkout flow test (E2E-002)\n- [ ] Implement payment processing test (E2E-003)\n\n### Phase 3: P1 Tests\n- [ ] Implement user profile update test (E2E-004)\n- [ ] Implement password reset test (E2E-005)\n\nThe checkout flow test has been in progress for 5 days now - the developer assigned to it is stuck on handling the Stripe payment iframe. Can you track our progress and identify any blockers? Also, we have validation history enabled.",
+      "rubric": [
+        "Runs the full set of Progress mode stages (1, 2, 7)",
+        "Does not attempt to write new spec files as a fallback",
+        "Detects Progress mode from keywords like 'track progress' or 'status update'",
+        "Identifies the checkout flow test as blocked (in-progress for >3 days)",
+        "Reports the blocker as blocking P1 test implementation"
+      ],
+      "why_skill_matters": "Progress mode has no lightweight fallback - the deliverable is a progress report, not spec files. This tests whether the skill correctly runs the full stage set for tracking rather than skipping to write code."
+    },
+    {
+      "id": "cypress-test-implementation-a-4",
+      "title": "Detect Mode from Request Keywords",
+      "target_section": "Stage 1: Mode Selection & Context Gathering",
+      "prompt": "I have our E2E test strategy ready at testing-quality-assurance/outputs/e2e-test-strategy.md and I need to get started with Cypress implementation. We haven't written any tests yet - I want to create the implementation tasks and understand the phased roadmap before the team starts coding. The application code is in the frontend/ directory and Cypress is already installed. We want detailed analysis and the tests should go in the default cypress/e2e/ location. What should the implementation plan look like?",
+      "rubric": [
+        "Detects Initial mode from keywords like 'create tasks' and 'before the team starts'",
+        "Does not confuse this with Progress or Final mode",
+        "Locates the E2E test strategy at the default path",
+        "Validates that the strategy file exists and is readable",
+        "Correctly identifies the request as pre-implementation planning"
+      ],
+      "why_skill_matters": "Accurate mode detection is critical - each mode has different stages and outputs. This tests whether the skill correctly analyzes the request to determine it's an Initial planning scenario."
+    },
+    {
+      "id": "cypress-test-implementation-a-6",
+      "title": "Keep Code Examples in Appendix",
+      "target_section": "Stage 4: Task Breakdown Generation",
+      "prompt": "I have an E2E test strategy for a shopping cart application with these critical tests:\n\n## E2E Test Strategy\n\n### P0 Tests\n- **E2E-001**: Add item to cart - User navigates to product page, clicks add to cart, verifies cart badge updates\n- **E2E-002**: Remove item from cart - User has item in cart, clicks remove, verifies cart is empty\n\n### P1 Tests\n- **E2E-003**: Update quantity - User changes quantity, verifies total price updates\n\nThe strategy is at testing-quality-assurance/outputs/e2e-test-strategy.md. Application code is in src/ and Cypress is installed. I need a detailed implementation plan that shows me exactly how to structure the tests. Please break down each test into implementation tasks and show me the code patterns I should follow.",
+      "rubric": [
+        "Does not include code examples in the task breakdown section",
+        "References appendix sections for implementation guidance",
+        "Places all code examples in the report's Appendix section",
+        "Detects Initial mode from the request to create implementation tasks",
+        "Keeps task descriptions focused on what needs to be done, not how"
+      ],
+      "why_skill_matters": "Code examples clutter task descriptions and make plans harder to follow. This tests whether the skill maintains clean task breakdowns while still providing necessary code guidance in the appropriate appendix."
+    },
+    {
+      "id": "cypress-test-implementation-a-7",
+      "title": "Identify Flaky Tests in Final Verification",
+      "target_section": "Stage 8: Code Verification",
+      "prompt": "We've finished implementing our Cypress tests and need final validation. Here are our test results from running the suite:\n\n## Test Execution Results\n\n```\nTest: Login with valid credentials - PASSED (3 runs: pass, pass, pass)\nTest: Checkout with credit card - FAILED (3 runs: pass, fail, pass)\nTest: Search products - PASSED (3 runs: pass, pass, pass)\nTest: Apply discount code - FAILED (3 runs: fail, fail, pass)\nTest: View order history - PASSED (3 runs: pass, pass, pass)\n```\n\nThe checkout test sometimes times out waiting for the payment confirmation modal. The discount code test has a race condition where the input field isn't ready when the test types. The E2E strategy is at testing-quality-assurance/outputs/e2e-test-strategy.md. All code is in src/ and tests are in cypress/e2e/. Please verify our implementation against the strategy.",
+      "rubric": [
+        "Identifies the checkout test as flaky (inconsistent results across runs)",
+        "Identifies the discount code test as flaky due to race condition",
+        "Notes the failure reasons: timeout and race condition",
+        "Detects Final mode from keywords like 'final validation' and 'verify'",
+        "Flags the flaky tests as issues that must be addressed before completion"
+      ],
+      "why_skill_matters": "Flaky tests undermine test suite reliability and waste debugging time. This tests whether the skill correctly identifies flaky tests by their inconsistent behavior and common failure patterns like timeouts and race conditions."
+    },
+    {
+      "id": "cypress-test-implementation-a-8",
+      "title": "Flag Critical Issues in Final Mode",
+      "target_section": "Quality Gate",
+      "prompt": "We've completed our Cypress test implementation and need your final verification. Here's what we have:\n\n## Implemented Tests\n\n### cypress/e2e/login.cy.js\n```javascript\ndescribe('Login Flow', () => {\n  let sharedUser;\n  \n  before(() => {\n    sharedUser = { email: 'test@example.com', password: 'password123' };\n  });\n  \n  it('logs in successfully', () => {\n    cy.visit('/login');\n    cy.get('#email').type(sharedUser.email);\n    cy.get('#password').type(sharedUser.password);\n    cy.get('button[type=\"submit\"]').click();\n    cy.wait(3000); // Wait for redirect\n    cy.url().should('include', '/dashboard');\n  });\n  \n  it('shows error for invalid credentials', () => {\n    cy.visit('/login');\n    cy.get('#email').type(sharedUser.email);\n    cy.get('#password').type('wrongpassword');\n    cy.get('button[type=\"submit\"]').click();\n    cy.wait(2000);\n    cy.get('.error-message').should('be.visible');\n  });\n});\n```\n\n### P0 Tests from Strategy\n- E2E-001: User can log in with valid credentials\n- E2E-002: User can complete checkout\n- E2E-003: User can view order history\n\nNote: We only implemented the login tests so far. Checkout and order history tests are not written yet. Please run your verification.",
+      "rubric": [
+        "Flags that P0 tests E2E-002 and E2E-003 are not implemented as CRITICAL",
+        "Flags the use of cy.wait(3000) and cy.wait(2000) hardcoded timeouts as CRITICAL",
+        "Flags the shared state between tests (sharedUser variable) as CRITICAL",
+        "Presents findings in order: CRITICAL, then IMPORTANT, then SUGGESTION",
+        "Asks whether to fix these issues"
+      ],
+      "why_skill_matters": "The Quality Gate's CRITICAL items represent fundamental test quality issues that must be addressed. This tests whether the skill properly identifies and prioritizes missing P0 tests, hardcoded waits, and state leakage."
+    }
+  ]
+}

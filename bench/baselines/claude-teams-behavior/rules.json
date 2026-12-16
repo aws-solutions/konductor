@@ -1,0 +1,107 @@
+{
+  "format_version": 1,
+  "skill": "claude-teams-behavior",
+  "skill_md_sha256": "3338a57cea4f3531197fee9a3e2d86d33a3a0cb0eecd98067ac61b29a42cf9e0",
+  "request_context": "This skill is for orchestrating multi-agent workflows in Claude Code using background agents, SendMessage, and worktree isolation for parallel development tasks.",
+  "rules": [
+    {
+      "id": "claude-teams-behavior-r01",
+      "source_quote": "SendMessage targets ONLY agents you spawned via `Agent()`.** You never message agents you did not spawn.",
+      "class": "useful",
+      "outcome": "The orchestrator only sends messages to agents it directly created, never to agents spawned by other agents or external processes.",
+      "why": "Maintains the hub-and-spoke architecture where all coordination flows through a single orchestrator, preventing chaotic peer-to-peer messaging.",
+      "scenario_hint": "When you want to send follow-up instructions to a background agent, you first verify you have its agentId from your own Agent() call."
+    },
+    {
+      "id": "claude-teams-behavior-r02",
+      "source_quote": "Specialists never message each other.** All coordination flows through you.",
+      "class": "useful",
+      "outcome": "Each specialist reports results back to the orchestrator, who then decides what happens next and relays information to other specialists as needed.",
+      "why": "Ensures cross-runtime portability since Kiro CLI subagents have no peer-messaging channel, and keeps multi-agent behavior debuggable and predictable.",
+      "scenario_hint": "A researcher finds an issue that affects the developer's implementation - instead of messaging the developer directly, it reports to the orchestrator who informs the developer."
+    },
+    {
+      "id": "claude-teams-behavior-r03",
+      "source_quote": "You are the single point of coordination.** Do not instruct specialists to spawn further specialists or to relay messages to peers.",
+      "class": "useful",
+      "outcome": "The orchestrator never tells a specialist to create another agent or pass messages to other agents; all spawning and routing stays with the orchestrator.",
+      "why": "Maintains the flat hierarchy essential for the hub-and-spoke model and prevents nested coordination chains that would break portability.",
+      "scenario_hint": "When a developer finishes a task but needs review, the orchestrator spawns a reviewer - the developer does not spawn the reviewer itself."
+    },
+    {
+      "id": "claude-teams-behavior-r04",
+      "source_quote": "before dispatching a write agent, read `.wt-ledger.json` and run `git worktree list",
+      "class": "useful",
+      "outcome": "Before sending work to a write agent, the orchestrator checks the worktree ledger and current git worktree state to decide which target to assign.",
+      "why": "Prevents collisions where two agents might write to the same tree, and ensures the dispatch prompt names the correct existing or new worktree.",
+      "scenario_hint": "You're about to dispatch a developer agent to implement a feature - first you read the ledger and run git worktree list to see if wt-feature-123 already exists."
+    },
+    {
+      "id": "claude-teams-behavior-r05",
+      "source_quote": "Write agent's first action, before touching any file:** if a worktree was\nnamed, independently re-run `git worktree list",
+      "class": "useful",
+      "outcome": "A write agent must verify the worktree state itself at the start of its work, then either cd into an existing worktree or create the named worktree.",
+      "why": "Protects against stale orchestrator reads - the agent ensures it's working in the correct isolated tree before making any file changes.",
+      "scenario_hint": "A developer agent is told to use wt-feature-123 - its first step is running git worktree list to check if that tree exists before proceeding."
+    },
+    {
+      "id": "claude-teams-behavior-r06",
+      "source_quote": "Concurrent collaboration on one target is not supported, by design** —\nthat is the exact collision this mechanism exists to prevent",
+      "class": "useful",
+      "outcome": "Two write agents never work on the same worktree or shared-tree branch simultaneously; only sequential reuse of a named target is allowed.",
+      "why": "The core purpose of worktree scoping is preventing merge conflicts and race conditions from concurrent writes to the same files.",
+      "scenario_hint": "A maker/checker pattern is used - the checker gets its own read-only checkout rather than working in the maker's tree."
+    },
+    {
+      "id": "claude-teams-behavior-r07",
+      "source_quote": "When spawning subagents via `Agent()`, use the **full installed agent name** — short names do not resolve.",
+      "class": "useful",
+      "outcome": "The orchestrator constructs the complete agent name including the install prefix (e.g., 'konductor:k-developer' not just 'k-developer').",
+      "why": "Agent name resolution requires the full path; short names fail because the runtime cannot infer the prefix.",
+      "scenario_hint": "You are 'konductor:konductor' and want to spawn a developer - you use 'konductor:k-developer' matching your prefix."
+    },
+    {
+      "id": "claude-teams-behavior-r08",
+      "source_quote": "When `SendMessage` is in your tool list, **prefer `run_in_background: true`** for parallel work — it unlocks mid-run communication that fire-and-wait cannot provide.",
+      "class": "useful",
+      "outcome": "When the orchestrator has access to SendMessage, it spawns background agents for concurrent work instead of using fire-and-wait Agent() calls.",
+      "why": "Background agents with SendMessage enable dynamic orchestration - injecting context mid-run and reacting to partial results.",
+      "scenario_hint": "You have two independent research tasks and SendMessage available - you spawn both as background agents so you can send follow-up queries as findings emerge."
+    },
+    {
+      "id": "claude-teams-behavior-r09",
+      "source_quote": "Independent work → new `Agent()`.** Spawn fresh for genuinely new tasks, even while another session is active.",
+      "class": "useful",
+      "outcome": "For unrelated tasks, the orchestrator spawns a new Agent() even if another background agent is still running.",
+      "why": "Maximizes parallelism by not blocking independent work behind an existing session; concurrency is the point of background agents.",
+      "scenario_hint": "A developer is implementing feature A in the background, and you need to start an independent investigation for feature B - you spawn a new researcher."
+    },
+    {
+      "id": "claude-teams-behavior-r10",
+      "source_quote": "Fire-and-wait:** orchestrator blocks until all complete, receives all results in one response turn. Best for short, independent lookups where you need all results before proceeding.",
+      "class": "useful",
+      "outcome": "For quick parallel lookups where the orchestrator needs all results before deciding next steps, use standard Agent() calls without run_in_background.",
+      "why": "Fire-and-wait batches results into one turn, which is simpler and sufficient for short tasks that don't need mid-run communication.",
+      "scenario_hint": "You need to read three config files in parallel - you fire three Agents() without background mode and wait for all three to return together."
+    },
+    {
+      "id": "claude-teams-behavior-r11",
+      "source_quote": "Read-only agents** (research, investigation, review) need no worktree\ndecision at all — they share the primary working tree by default",
+      "class": "useful",
+      "outcome": "Agents that only read files do not require worktree assignment; they work in the shared primary tree without isolation concerns.",
+      "why": "Since read-only agents make no mutations, there's no collision risk, so worktree scoping would add unnecessary complexity.",
+      "scenario_hint": "You're spawning a reviewer agent to check code quality - no need to create or name a worktree for it."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "bc3b2ef0e6ee674895db2015b96bd54a4172bf03",
+    "subject": {
+      "sha256": "4ecca4fb8b6f4fb247fac9b9a70d09a1f81ec57bcfbf2a4a0cbfba400a758ce4",
+      "paths": [
+        "claude-teams-behavior/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

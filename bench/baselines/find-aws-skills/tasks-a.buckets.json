@@ -1,0 +1,323 @@
+{
+  "format_version": 1,
+  "skill": "find-aws-skills",
+  "batch": "a",
+  "rules": {
+    "find-aws-skills-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "find-aws-skills-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "find-aws-skills-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "find-aws-skills-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "find-aws-skills-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "find-aws-skills-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "find-aws-skills-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "find-aws-skills-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "find-aws-skills-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "find-aws-skills-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "find-aws-skills-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r07"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r08"
+      },
+      "8": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r10"
+      }
+    },
+    "find-aws-skills-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r08"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r10"
+      }
+    },
+    "find-aws-skills-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r06"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r06"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r08"
+      },
+      "8": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r10"
+      }
+    },
+    "find-aws-skills-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r07"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r08"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r08"
+      },
+      "8": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r10"
+      }
+    },
+    "find-aws-skills-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r06"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r08"
+      },
+      "8": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r10"
+      }
+    },
+    "find-aws-skills-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r06"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r06"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r10"
+      }
+    },
+    "find-aws-skills-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r06"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r08"
+      },
+      "8": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r10"
+      }
+    },
+    "find-aws-skills-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r07"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r08"
+      },
+      "8": {
+        "bucket": "value",
+        "rule_id": "find-aws-skills-r10"
+      }
+    }
+  }
+}

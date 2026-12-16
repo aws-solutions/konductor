@@ -1,0 +1,115 @@
+{
+  "format_version": 1,
+  "skill": "aws-service-validator",
+  "skill_md_sha256": "17a92a90fde9a3785d67d4653ccc5641999098ec0ac8a3a860a8b67079faf68e",
+  "request_context": "Fact-checking AWS feature, limit, pricing, and regional availability claims against AWS documentation.",
+  "rules": [
+    {
+      "id": "aws-service-validator-r01",
+      "source_quote": "Do not accept the document's own assertion as evidence. Always consult the primary source.",
+      "class": "useful",
+      "outcome": "The model searches and reads AWS documentation instead of trusting the claim itself.",
+      "why": "Prevents circular validation where a wrong claim confirms itself.",
+      "scenario_hint": "A design doc claims Lambda supports a feature; the model must check docs.aws.amazon.com rather than assuming the doc is correct."
+    },
+    {
+      "id": "aws-service-validator-r02",
+      "source_quote": "For INCORRECT claims, provide the correction and the evidence URL.",
+      "class": "useful",
+      "outcome": "The model gives both the fix and the source link for wrong claims.",
+      "why": "Authors need actionable fixes and reviewers need to verify the source.",
+      "scenario_hint": "A claim says max payload is 10 MB when it's 6 MB; the model links the Lambda limits page and states the correct value."
+    },
+    {
+      "id": "aws-service-validator-r03",
+      "source_quote": "A correction says what the design should do instead, not just the right limit.",
+      "class": "useful",
+      "outcome": "The model recommends a design change, not just the factual correction.",
+      "why": "Knowing a limit is wrong doesn't help; knowing how to work around it does.",
+      "scenario_hint": "DynamoDB item exceeds 400 KB; the model suggests storing payload in S3 with a pointer rather than just stating 400 KB is the limit."
+    },
+    {
+      "id": "aws-service-validator-r04",
+      "source_quote": "CONFIRMED and INCORRECT always mean source-checked: memory alone never gives either.",
+      "class": "useful",
+      "outcome": "The model only labels CONFIRMED or INCORRECT after actually checking a source.",
+      "why": "AWS limits and features change; memory is unreliable for definitive classification.",
+      "scenario_hint": "The model remembers a limit but cannot label it CONFIRMED without opening the doc page."
+    },
+    {
+      "id": "aws-service-validator-r05",
+      "source_quote": "With no way to read the docs, every claim stays UNVERIFIED, because a limit you remember may have changed.",
+      "class": "useful",
+      "outcome": "The model labels all claims UNVERIFIED when documentation tools are unavailable.",
+      "why": "Prevents false confidence from stale knowledge.",
+      "scenario_hint": "aws-mcp tools are down; the model cannot confirm even well-known limits and must label them UNVERIFIED."
+    },
+    {
+      "id": "aws-service-validator-r06",
+      "source_quote": "Do not judge pricing and Region claims from memory at all, since both change often and must come from the pricing page or the regional availability tool.",
+      "class": "useful",
+      "outcome": "The model never classifies pricing or regional availability from memory.",
+      "why": "Pricing and region rollouts change frequently; memory is especially unreliable here.",
+      "scenario_hint": "A claim says a service costs $0.01 per request; the model must check the pricing page even if it seems familiar."
+    },
+    {
+      "id": "aws-service-validator-r07",
+      "source_quote": "Regional availability changes frequently**: always call `aws___get_regional_availability` rather than relying on prior knowledge.",
+      "class": "useful",
+      "outcome": "The model uses the regional availability tool for every region claim.",
+      "why": "New regions launch often; prior knowledge quickly becomes outdated.",
+      "scenario_hint": "A claim says Bedrock is in ap-southeast-1; the model calls the tool rather than relying on what it remembers."
+    },
+    {
+      "id": "aws-service-validator-r08",
+      "source_quote": "`filters` is required when checking more than one region. If you are unsure of the exact name, call once for one region with no filters to list the valid names.",
+      "class": "useful",
+      "outcome": "The model follows the tool's exact requirements: filters for multi-region calls, single-region discovery for unknown names.",
+      "why": "The tool fails without proper filter syntax; discovery prevents guessing wrong catalog names.",
+      "scenario_hint": "Checking 5 regions for Bedrock availability; the model first lists valid names with an unfiltered single-region call."
+    },
+    {
+      "id": "aws-service-validator-r09",
+      "source_quote": "That list is paginated, so keep passing the returned `next_token` until the name you need appears or no `next_token` comes back",
+      "class": "useful",
+      "outcome": "The model paginates through all results before concluding a name doesn't exist.",
+      "why": "Stopping early causes false negatives when the service name is on a later page.",
+      "scenario_hint": "The model looks for an API name; it follows next_token through 3 pages rather than assuming it's not there after page 1."
+    },
+    {
+      "id": "aws-service-validator-r10",
+      "source_quote": "Feature names drift**: search by both the marketing name and the API/console name if the first search returns no results.",
+      "class": "useful",
+      "outcome": "The model tries alternate names when the initial search fails.",
+      "why": "AWS uses different names in marketing, console, and API docs; one search isn't enough.",
+      "scenario_hint": "A claim mentions 'Response Streaming' but search finds nothing; the model retries with 'InvokeWithResponseStream' API name."
+    },
+    {
+      "id": "aws-service-validator-r11",
+      "source_quote": "When you believe a claim contradicts a documented AWS limit or behavior, add the note \"contradicts prior knowledge, check <doc page>\"",
+      "class": "useful",
+      "outcome": "The model flags likely-wrong claims with a blocking note, even when tools are unavailable.",
+      "why": "Prevents known-bad claims from slipping through as plain UNVERIFIED.",
+      "scenario_hint": "A claim says Lambda timeout is 30 minutes; the model knows it's 15 and flags 'contradicts prior knowledge, check Lambda limits' even without source access."
+    },
+    {
+      "id": "aws-service-validator-r12",
+      "source_quote": "one row per atomic assertion, so a sentence that mixes a correct and a wrong fact becomes two claims.",
+      "class": "style",
+      "outcome": "The model splits compound sentences into separate claims for independent validation.",
+      "why": "Allows partial confirmation instead of all-or-nothing on complex sentences.",
+      "scenario_hint": "A sentence says 'Lambda supports 15-minute timeout and 10 GB memory'; the model creates two claims to validate each separately."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "26a624a36936e29d72bffe4476a7db45d864aef7",
+    "subject": {
+      "sha256": "203ea4a93925905c1f3a98ec7b1bfe500f011dc6dfaf648630ebd6f54dbf7f41",
+      "paths": [
+        "aws-service-validator/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

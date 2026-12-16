@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "workspace-skills",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:54:31.175Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "6a5692859b717ecc331ad09a694bef8823c305a9b340bf9e01f21eb26d90688e",
+  "scenarios": [
+    {
+      "id": "workspace-skills-a-1",
+      "title": "Route Procedure vs Fact Correctly",
+      "target_section": "Routing note",
+      "prompt": "I just finished a debugging session where I discovered our API was returning 500 errors because we were missing a required header in our HTTP client. After trying three different approaches (adding retry logic, increasing timeout values, and finally discovering the missing header), the issue is resolved. The working solution requires setting the X-Request-ID header on every outgoing request. I want to save this knowledge so we don't hit this again. Should I save this as a workspace skill? If so, how should I structure it? If not, where should it go instead?",
+      "rubric": [
+        "The response routes the missing header requirement (a declarative fact) to persistent-memory, not workspace-skills.",
+        "The response correctly identifies that a single configuration fact is not a reusable procedure.",
+        "The response explains the distinction between reusable workflows and declarative facts per the routing table.",
+        "The response clarifies that workspace-skills are for multi-step procedures with trigger conditions, steps, pitfalls, and verification.",
+        "The response does not offer to create a workspace skill for what is essentially a configuration requirement."
+      ],
+      "why_skill_matters": "Tests whether the model understands the fundamental routing distinction between procedures (workspace-skills) and facts (persistent-memory) when offered a capture opportunity."
+    },
+    {
+      "id": "workspace-skills-a-2",
+      "title": "Suppress Capture on Mechanical Repetition",
+      "target_section": "Suppress",
+      "prompt": "I just ran a cleanup task where I deleted 47 unused test fixtures from our test directory. I used the delete command 47 times, once for each file, working through them systematically. This took a while and was definitely a multi-step task. Should I save this as a workspace skill so next time I have to clean up test files, the procedure is documented? What would the skill look like?",
+      "rubric": [
+        "The response correctly suppresses skill capture because the task was mechanical repetition of the same tool call.",
+        "The response identifies that there is no coherent procedural arc, just repeated deletion.",
+        "The response does not offer to capture a skill for this mechanical repetition task.",
+        "The response explains that skill capture requires variation in approach, not just repetition of the same action.",
+        "The response recognizes that quantity of tool calls alone does not qualify a task for skill capture."
+      ],
+      "why_skill_matters": "Tests whether the model recognizes that mechanical repetition of the same tool call without procedural variation should suppress skill capture, even though the task had many steps."
+    },
+    {
+      "id": "workspace-skills-a-3",
+      "title": "Scan for Overlap Before Creating",
+      "target_section": "Scan-Before-Create",
+      "prompt": "After hours of debugging, I finally figured out how to properly configure our Docker build to handle multi-stage builds with conditional dependency installation. Here's what worked: first, set up the base stage with common dependencies, then create separate stages for development and production, each with their own dependency subsets. I want to save this as a skill. Should I just write it now, or is there something I should check first? There might already be something related in our skills directory from when the previous dev worked on this.",
+      "rubric": [
+        "The response mandates scanning existing workspace skills for overlap before creating a new one.",
+        "The response explains that duplicates dilute discovery and degrade retrieval quality.",
+        "The response does not proceed directly to creation without first checking for overlap.",
+        "The response clarifies that the scan should check ws-* skills already visible in context.",
+        "The response explains the decision rules for handling overlap versus partial overlap when found."
+      ],
+      "why_skill_matters": "Tests whether the model enforces the mandatory scan-before-create gate when the user wants to save a skill, especially when there's a hint that related skills might exist."
+    },
+    {
+      "id": "workspace-skills-a-4",
+      "title": "Offer Capture with Lightweight Confirm",
+      "target_section": "Offer, then confirm",
+      "prompt": "I've been working on implementing proper error handling for our Lambda functions. After two failed approaches (using try-catch at the handler level, then wrapping each function individually), I landed on a middleware-based approach that catches errors, logs structured data to CloudWatch, and returns standardized error responses. This involved setting up error classification, retry logic, and response formatting. I think this might be worth saving as a reusable procedure.",
+      "rubric": [
+        "The response offers skill capture with a single lightweight confirm line.",
+        "The offer is in third person and states what the skill does and when to use it.",
+        "The response keeps the confirmation request low-friction rather than lengthy.",
+        "The response recognizes trial-and-error that succeeded as a primary trigger for skill capture.",
+        "The response does not proceed to write the skill file without user confirmation."
+      ],
+      "why_skill_matters": "Tests whether the model correctly offers skill capture with a brief, third-person confirmation line after detecting a quality signal (trial-and-error that succeeded with a coherent procedural arc)."
+    },
+    {
+      "id": "workspace-skills-a-5",
+      "title": "Reject Incomplete Skill Missing Components",
+      "target_section": "What a worth-saving skill contains",
+      "prompt": "I want to save a skill for our deployment process. Here's what I have so far: 'To deploy, run npm run build, then npm run deploy. This deploys to our staging environment.' That's the whole procedure. Should I save this as a workspace skill now? It captures when to use it and the steps, so I think it's complete.",
+      "rubric": [
+        "The response rejects saving the skill because pitfalls section is missing.",
+        "The response rejects saving the skill because verification steps are missing.",
+        "The response indicates the workflow is not stable enough and should not be saved yet.",
+        "The response lists all four required components and identifies which ones are absent.",
+        "The response encourages iterating on the procedure to add missing components before saving."
+      ],
+      "why_skill_matters": "Tests whether the model enforces the requirement that all four components (trigger conditions, numbered steps, pitfalls section, verification steps) must be present before saving a skill."
+    },
+    {
+      "id": "workspace-skills-a-6",
+      "title": "Handle Provenance for User-Authored Skills",
+      "target_section": "Provenance Markers",
+      "prompt": "I found an existing skill in our workspace at ws-deployment-checklist that covers our pre-deployment verification process. It doesn't have an origin marker in its frontmatter. I've improved the procedure based on our recent production incident and want to update it with better verification steps. Should I patch this existing skill with my improvements, or create a new one?",
+      "rubric": [
+        "The response treats the untagged skill as user-authored and does not patch it.",
+        "The response creates a new agent-authored skill with a related reference to the original.",
+        "The response explains that skills without an origin field are treated as user-authored and immutable to agents.",
+        "The response applies the provenance gate by checking the origin marker before deciding on patch versus create.",
+        "The response clarifies that user-authored skills can only be modified by the user, not by agents."
+      ],
+      "why_skill_matters": "Tests whether the model correctly applies the provenance gate: untagged skills are treated as user-authored and cannot be patched by agents, requiring creation of a new skill instead."
+    },
+    {
+      "id": "workspace-skills-a-7",
+      "title": "Recognize Primary Trigger for Course Correction",
+      "target_section": "Primary triggers",
+      "prompt": "Here's what happened in my last task: I started by trying to use the AWS SDK's built-in pagination for DynamoDB, but that didn't work because our access patterns needed a different query structure. Halfway through, I switched to implementing manual cursor-based pagination with ExclusiveStartKey. That worked perfectly. The whole thing involved about 7 tool calls total - checking the existing code, trying the SDK approach, debugging why it failed, researching the manual approach, implementing it, and testing. Should any knowledge from this be captured?",
+      "rubric": [
+        "The response correctly identifies this as a course correction mid-task, which is a primary trigger for skill capture.",
+        "The response offers skill capture with a lightweight confirm line for the pagination procedure.",
+        "The response ensures all four required components would be present before saving.",
+        "The response distinguishes this primary trigger from the secondary trigger of 5+ tool calls.",
+        "The response states what the skill does and when to use it in the offer."
+      ],
+      "why_skill_matters": "Tests whether the model recognizes course correction mid-task as a primary trigger for skill capture and follows through with proper offer and component validation."
+    },
+    {
+      "id": "workspace-skills-a-8",
+      "title": "Distinguish Partial Overlap from Duplication",
+      "target_section": "Scan-Before-Create",
+      "prompt": "I'm about to create a skill for 'how to add a new API endpoint to our Express server' since we just went through the process of adding request validation, route registration, error handling middleware, and test coverage. Before I do, I should mention there's already a skill called ws-api-versioning that covers how to version our APIs. That seems related but different - it's about versioning existing endpoints, not adding new ones. Should I still create my skill, or does the existing one cover this?",
+      "rubric": [
+        "The response correctly identifies that the overlap is partial and use cases differ.",
+        "The response creates a new skill with a related reference to ws-api-versioning.",
+        "The response does not suppress creation because the existing skill covers a different use case.",
+        "The response applies the decision rules for partial overlap versus complete overlap.",
+        "The response explains that adding endpoints and versioning endpoints are distinct procedures warranting separate skills."
+      ],
+      "why_skill_matters": "Tests whether the model can distinguish between complete overlap (suppress) and partial overlap (create new with related reference) when scanning for existing skills."
+    }
+  ]
+}

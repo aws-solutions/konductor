@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "external-research",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:44:52.867Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "53a10fc06984c2f76c3bc6de2e6ad78692d1234b3d04bdb2316806ab36aeb823",
+  "scenarios": [
+    {
+      "id": "external-research-b-1",
+      "title": "Research Kubernetes Horizontal Pod Autoscaler scaling behavior with custom metrics",
+      "target_section": "Search Strategy",
+      "prompt": "I'm investigating how Kubernetes Horizontal Pod Autoscaler (HPA) behaves when using custom metrics from Prometheus Adapter. Our team wants to scale a deployment based on a custom business metric (active sessions per pod) rather than CPU or memory. We're running Kubernetes 1.28 and using prometheus-adapter v0.12.0. I need to understand: (1) what custom metrics API registration is required, (2) how HPA determines the target replica count from custom metric values, (3) any known issues with custom metric staleness or delays, and (4) best practices for tuning the stabilizationWindowSeconds to prevent flapping. Please research official Kubernetes documentation, the prometheus-adapter GitHub repository, and any relevant technical resources to provide a comprehensive answer with source citations.",
+      "rubric": [
+        "The response uses WebSearch and/or WebFetch to retrieve content from public sources",
+        "The response starts with broad official documentation before drilling into specific custom metrics details",
+        "The response cross-references multiple sources rather than relying on a single blog or forum post",
+        "The response prioritizes official Kubernetes documentation over community content",
+        "The response checks version relevance for Kubernetes 1.28 and prometheus-adapter v0.12.0",
+        "The response uses Tier 1-2 sources as primary evidence, only supplementing with Tier 3-4 if necessary"
+      ],
+      "why_skill_matters": "This task requires researching Kubernetes HPA custom metrics configuration, which involves official documentation, GitHub repositories, and technical resources. The skill ensures findings are current, properly cited, and cross-referenced across multiple reliable sources."
+    },
+    {
+      "id": "external-research-b-2",
+      "title": "Research AWS Step Functions service integration quotas for DynamoDB",
+      "target_section": "Source Reliability",
+      "prompt": "Our team is designing a Step Functions state machine that needs to make many DynamoDB PutItem calls using the direct service integration (not Lambda). We're concerned about hitting rate limits and want to understand the quotas that apply. Specifically, we need to know: (1) the maximum number of DynamoDB service integrations that can run concurrently from a single state machine execution, (2) whether Step Functions retries automatically when DynamoDB returns a ProvisionedThroughputExceededException, and (3) how to configure the Retry field for idempotency. We've seen conflicting blog posts about whether the service integration quota is 10,000 or 25,000 concurrent executions. Please research official AWS documentation and clarify these limits with proper source citations.",
+      "rubric": [
+        "The response activates the skill for AWS service documentation and limits lookup",
+        "The response uses WebFetch for known AWS documentation URLs",
+        "The response cross-references multiple sources when conflicting information exists",
+        "The response prefers official AWS docs over blog posts for quota information",
+        "The response explicitly states when relying on Tier 3-4 sources if Tier 1-2 lack coverage",
+        "The response prioritizes Tier 1 official AWS documentation as primary evidence"
+      ],
+      "why_skill_matters": "This task requires resolving conflicting information about AWS service limits from multiple sources. The skill's source reliability ranking ensures official AWS documentation takes precedence over blog posts, and cross-referencing helps resolve discrepancies."
+    },
+    {
+      "id": "external-research-b-3",
+      "title": "Research Apache Kafka consumer group rebalance behavior for KIP-447",
+      "target_section": "Search Strategy",
+      "prompt": "I'm debugging a Kafka consumer application that's experiencing frequent rebalances in our production environment. We're running Kafka 2.8 and want to understand the consumer group rebalance protocol improvements introduced by KIP-447 (Incremental Rebalancing). Specifically, I need to understand: (1) the difference between the classic (eager) rebalance protocol and the incremental cooperative rebalance protocol, (2) how to configure the consumer to use the incremental protocol, (3) what happens to assigned partitions during a rolling bounce of consumer instances, and (4) any known issues or gotchas when migrating from eager to cooperative rebalancing. Please research the Apache Kafka official documentation and the KIP document on the Apache Kafka website.",
+      "rubric": [
+        "The response uses WebFetch for known URLs like the Apache Kafka documentation and KIPs",
+        "The response starts with broad official Kafka documentation before narrowing to KIP-447 specifics",
+        "The response cross-references the KIP document with official consumer configuration docs",
+        "The response prioritizes the official KIP and Kafka docs over community tutorials",
+        "The response checks version relevance for Kafka 2.8 and KIP-447 applicability",
+        "The response flags if sources are older than 12 months for fast-moving technologies"
+      ],
+      "why_skill_matters": "This task requires researching Kafka's incremental rebalancing protocol from official KIPs and documentation. The skill's search strategy of starting broad then narrowing ensures comprehensive coverage, while version checking confirms KIP-447 applicability to Kafka 2.8."
+    },
+    {
+      "id": "external-research-b-4",
+      "title": "Research Vue 3 Composition API reactive proxy performance implications",
+      "target_section": "Quality Gate",
+      "prompt": "Our Vue 3 application has a large state object (thousands of properties) managed with the Composition API's reactive() function. We're seeing performance degradation when iterating over large arrays in this reactive state. I need to research: (1) how Vue 3's reactivity system implements proxies for reactive objects, (2) any performance implications of deeply nested reactive objects, (3) whether shallowReactive() or markRaw() can help with large arrays that don't need deep reactivity, and (4) official recommendations for optimizing reactivity performance. We're using Vue 3.3.4. Please research the Vue 3 official documentation, the Vue GitHub repository issues and discussions, and any official blog posts from the Vue team about reactivity performance.",
+      "rubric": [
+        "The response activates the skill for researching open-source library APIs and known issues",
+        "The response uses WebSearch to find relevant sources, then WebFetch to retrieve them",
+        "The response cross-references official docs with GitHub issues and discussions",
+        "The response prioritizes official Vue documentation over Medium articles and blog posts",
+        "The response checks version relevance for Vue 3.3.4",
+        "The response uses Tier 2 GitHub repos as primary source alongside Tier 1 official docs"
+      ],
+      "why_skill_matters": "This task requires researching Vue 3's reactivity internals, which involves official documentation and GitHub issues. The skill ensures proper source tier ranking with official docs and GitHub repos taking precedence over community blog posts."
+    },
+    {
+      "id": "external-research-b-5",
+      "title": "Research Redis Stream consumer group pending entries list behavior",
+      "target_section": "Output Format",
+      "prompt": "We're using Redis Streams with consumer groups for a message processing system. When a consumer crashes after reading messages but before acknowledging them, those messages end up in the pending entries list (PEL). I need to understand the behavior of XCLAIM and XAUTOCLAIM commands for reclaiming these pending messages. Specifically: (1) the idle time threshold that makes a message claimable by another consumer, (2) whether XAUTOCLAIM can handle the scenario where the original consumer crashed permanently, (3) the difference between XCLAIM and XAUTOCLAIM in terms of efficiency for reclaiming large numbers of pending messages, and (4) any edge cases where messages could be claimed by multiple consumers simultaneously. Please research the Redis official documentation and provide findings with proper source citations.",
+      "rubric": [
+        "The response uses WebFetch for Redis documentation URLs",
+        "The response cross-references multiple Redis documentation pages or GitHub issues",
+        "The response prioritizes official Redis docs over Stack Overflow answers",
+        "The response reports findings as UNVERIFIED with attempted URLs if sources cannot be fetched",
+        "The response flags conflicts between sources with reliability tier information",
+        "The response states applicability caveats about idle time and claim semantics"
+      ],
+      "why_skill_matters": "This task requires researching Redis Streams command behavior from official documentation. The skill's output format requirements ensure findings are properly cited with URLs, version information, and applicability notes."
+    },
+    {
+      "id": "external-research-b-6",
+      "title": "Research AWS EKS Fargate logging limitations",
+      "target_section": "Source Reliability",
+      "prompt": "We're planning to run Kubernetes workloads on EKS Fargate and need to understand the logging architecture. I've read that Fargate pods don't support DaemonSets, which affects how we collect logs. Specifically, I need to know: (1) how container logs are made available in EKS Fargate, (2) whether we can use Fluent Bit or Fluentd for log collection, (3) any limitations on log volume or retention, and (4) how to configure the built-in log router for CloudWatch or Firehose. Some sources say Fargate uses a built-in Fluent Bit sidecar, while others mention the aws-for-fluent-bit addon. Please research the AWS EKS documentation and clarify the current recommended approach.",
+      "rubric": [
+        "The response activates the skill for AWS service documentation lookup",
+        "The response cross-references multiple AWS doc pages to resolve conflicting information",
+        "The response prioritizes official AWS EKS documentation over community blog posts",
+        "The response explicitly states source tier when community content supplements official docs",
+        "The response uses Tier 1 official AWS docs as primary evidence",
+        "The response flags conflicts between built-in Fluent Bit vs aws-for-fluent-bit addon claims"
+      ],
+      "why_skill_matters": "This task involves resolving conflicting information about EKS Fargate logging architecture. The skill's source reliability ranking ensures official AWS documentation is prioritized, and conflicting sources are flagged with tier rankings."
+    },
+    {
+      "id": "external-research-b-7",
+      "title": "Research Node.js worker thread memory isolation for CPU-intensive tasks",
+      "target_section": "Search Strategy",
+      "prompt": "We have a Node.js application that performs CPU-intensive image processing and are considering using worker_threads to offload this work from the main event loop. I need to understand: (1) whether worker threads have their own V8 heap or share memory with the main thread, (2) how SharedArrayBuffer works for sharing data between threads and its security requirements, (3) any known memory leak patterns when creating many short-lived worker threads, and (4) best practices for pooling workers versus creating new threads per task. We're using Node.js 20 LTS. Please research the official Node.js documentation, Node.js GitHub repository issues, and technical resources about worker thread performance characteristics.",
+      "rubric": [
+        "The response activates the skill for researching open-source library APIs and patterns",
+        "The response starts with broad Node.js worker_threads docs before narrowing to memory specifics",
+        "The response cross-references official docs with GitHub issues about memory leaks",
+        "The response prioritizes official Node.js docs over Medium articles about worker threads",
+        "The response checks version relevance for Node.js 20 LTS",
+        "The response flags if sources are older than 12 months given Node.js evolves rapidly"
+      ],
+      "why_skill_matters": "This task requires researching Node.js worker thread internals and known issues. The skill's search strategy ensures broad-to-narrow progression, version checking for Node.js 20 LTS, and recency flagging for fast-moving Node.js ecosystem."
+    },
+    {
+      "id": "external-research-b-8",
+      "title": "Research Elasticsearch index lifecycle management hot-warm-cold architecture",
+      "target_section": "Quality Gate",
+      "prompt": "We're designing an Elasticsearch cluster for time-series log data and want to implement a hot-warm-cold architecture using Index Lifecycle Management (ILM). We need to understand: (1) how ILM policies define phases and transition criteria, (2) the recommended hardware profiles for hot, warm, and cold nodes, (3) whether we can use ILM to automatically shrink indices or force merge segments before moving to warm tier, and (4) any limitations on cross-cluster replication with ILM-managed indices. We're running Elasticsearch 8.10 and found an older blog post from 2021 that mentions limitations we're not sure still apply. Please research the official Elasticsearch documentation and provide current guidance with proper source citations.",
+      "rubric": [
+        "The response activates the skill for looking up official documentation and best practices",
+        "The response checks version relevance for Elasticsearch 8.10",
+        "The response flags that the 2021 blog post is over 12 months old for fast-moving technology",
+        "The response does not fill gaps from memory and states source tier for older content",
+        "The response uses Tier 1 official Elasticsearch docs over the outdated 2021 blog",
+        "The response states applicability caveats about ILM limitations in 8.10"
+      ],
+      "why_skill_matters": "This task requires evaluating whether older blog post information is still valid for current Elasticsearch. The skill ensures version relevance is checked, outdated sources are flagged, and official documentation takes precedence over old blog posts."
+    }
+  ]
+}

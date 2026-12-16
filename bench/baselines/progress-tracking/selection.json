@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "progress-tracking",
+  "requests": [
+    {
+      "id": "progress-tracking-sel-load-0",
+      "prompt": "We have .kiro/specs/feature-implementation/tasks.md plus specs for 4 features. Before anyone starts coding, check the plan: are all specs present, do the tasks cover every requirement, any circular deps?",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "progress-tracking-sel-load-1",
+      "prompt": "how far along are we on the checkout revamp? the tasks.md files under .kiro/specs/ have checkboxes, some are [-]. give me percentages per feature and anything blocked",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "progress-tracking-sel-load-2",
+      "prompt": "Implementation for the notifications feature is supposedly done. Verify the code actually matches design.md and that every requirement in requirements.md traces to a task and to real code before we hand off to QA.",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "progress-tracking-sel-load-3",
+      "prompt": "Sprint is half over. Read the task lists in .kiro/specs/*/tasks.md, tell me which tasks are blocked by unfinished dependencies and estimate remaining effort.",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "progress-tracking-sel-load-4",
+      "prompt": "I've got requirements, design and tasks for the billing-export feature. Check that every acceptance criterion has a task referencing it (_Requirements: x.y_) and flag orphaned tasks.",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "progress-tracking-sel-none-10",
+      "prompt": "Split this HLD (docs/hld.md) and the user stories in docs/stories.md into independent feature tracks for 4 engineers.",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "progress-tracking-sel-none-11",
+      "prompt": "Generate tasks.md for the notifications feature from its requirements.md and design.md.",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "progress-tracking-sel-none-12",
+      "prompt": "Write the weekly exec status update for the platform migration program: overall RAG, top 3 accomplishments, blockers, asks.",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "progress-tracking-sel-none-13",
+      "prompt": "Plan next sprint: we have 40 story points of capacity and this backlog in backlog.csv. Pick what fits by priority.",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "progress-tracking-sel-none-14",
+      "prompt": "Create a RAID log for the data center exit program with risks, owners and mitigations.",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

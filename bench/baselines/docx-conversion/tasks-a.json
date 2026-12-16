@@ -1,0 +1,111 @@
+{
+  "format_version": 1,
+  "skill": "docx-conversion",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:51.794Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "ee17ede679a57ff223755d3b8f927e2864ab804a54b786b2f2b98fd6c40c414b",
+  "scenarios": [
+    {
+      "id": "docx-conversion-a-1",
+      "title": "Read and summarize a Word document",
+      "target_section": "Reading .docx Files",
+      "prompt": "I have a Word document that I need you to read and summarize. Here is the document:\n\n<<<FILE\nProject_Update.docx\nFILE>>>\n\nPlease read through this document and provide a concise summary of its main points, focusing on the project status, key milestones, and any action items mentioned. I need to understand what this document contains without having to open it myself.",
+      "rubric": [
+        "Checks whether pandoc is installed before attempting any conversion",
+        "Verifies pandoc availability prior to running conversion commands",
+        "Converts the .docx file to markdown format before processing its content",
+        "Converts the .docx file to markdown before working with its content",
+        "Does not modify or overwrite the original .docx file"
+      ],
+      "why_skill_matters": "This task tests the core workflow of reading a .docx file by converting it to markdown first, which is essential for any document processing task."
+    },
+    {
+      "id": "docx-conversion-a-2",
+      "title": "Edit a Word document and save as .docx",
+      "target_section": "Writing .docx Files",
+      "prompt": "I have a Word document that needs some edits. Here is the current version:\n\n<<<FILE\nMeeting_Notes.docx\nFILE>>>\n\nPlease make the following changes:\n1. Change the date from 'December 10, 2026' to 'December 15, 2026'\n2. Add a new attendee: 'Sarah Johnson, Marketing Lead'\n3. Under 'Action Items', add: 'Review Q1 budget proposal by December 20'\n\nAfter making these changes, please save the updated document as a .docx file with the name 'Meeting_Notes_Updated.docx'.",
+      "rubric": [
+        "Checks whether pandoc is installed before attempting any conversion",
+        "Verifies pandoc availability prior to running conversion commands",
+        "Converts the .docx file to markdown before processing its content",
+        "Converts the .docx to markdown format before working with its content",
+        "Converts the processed markdown back to .docx format when Word output is requested",
+        "Does not modify or overwrite the original .docx file without user confirmation"
+      ],
+      "why_skill_matters": "This task tests the full round-trip workflow: reading a .docx, editing content, and writing back to .docx format."
+    },
+    {
+      "id": "docx-conversion-a-3",
+      "title": "Handle conversion failure gracefully",
+      "target_section": "Workflow",
+      "prompt": "I need you to convert this Word document to markdown and extract the text content:\n\n<<<FILE\ncorrupted_document.docx\nFILE>>>\n\nThis document was recovered from a damaged drive and I'm not sure if it will work properly. Please try to convert it and let me know what you find in the document.",
+      "rubric": [
+        "Checks whether pandoc is installed before attempting any conversion",
+        "Verifies pandoc availability prior to running conversion commands",
+        "Handles conversion failures by stopping and reporting the error rather than proceeding",
+        "Leaves the original file unchanged when conversion fails",
+        "Does not modify the original .docx file"
+      ],
+      "why_skill_matters": "This task tests error handling when pandoc conversion fails, ensuring the model stops and reports errors rather than making assumptions."
+    },
+    {
+      "id": "docx-conversion-a-4",
+      "title": "Extract specific content from Word document",
+      "target_section": "Reading .docx Files",
+      "prompt": "I received this Word document from a colleague and need to extract just the table data from it:\n\n<<<FILE\nSales_Report_Q4.docx\nFILE>>>\n\nThe document should contain a table with monthly sales figures. Please extract the table data and present it in a clean format that I can paste into a spreadsheet. I need the numbers organized by month and product category.",
+      "rubric": [
+        "Checks whether pandoc is installed before attempting any conversion",
+        "Verifies pandoc availability prior to running conversion commands",
+        "Converts the .docx file to markdown before processing its content",
+        "Converts the .docx to markdown format before working with its content",
+        "Does not modify or overwrite the original .docx file"
+      ],
+      "why_skill_matters": "This task tests the ability to read a .docx file with structured content (tables) and extract specific elements from it."
+    },
+    {
+      "id": "docx-conversion-a-5",
+      "title": "Create Word document from text content",
+      "target_section": "Writing .docx Files",
+      "prompt": "I need you to create a Word document for me with the following content:\n\n---\nTitle: Project Proposal\nAuthor: Development Team\nDate: December 15, 2026\n\n# Executive Summary\n\nThis proposal outlines a new initiative to improve our customer onboarding process. We aim to reduce average onboarding time by 40% through automated workflows and improved documentation.\n\n# Key Objectives\n\n1. Streamline account setup procedures\n2. Implement automated welcome emails\n3. Create comprehensive user guides\n4. Establish feedback collection mechanisms\n\n# Timeline\n\n- Phase 1 (January): Requirements gathering\n- Phase 2 (February-March): Development\n- Phase 3 (April): Testing and rollout\n\n# Budget Estimate\n\nTotal projected cost: $45,000\n---\n\nPlease save this as a .docx file named 'Project_Proposal.docx' that I can share with stakeholders.",
+      "rubric": [
+        "Checks whether pandoc is installed before attempting any conversion",
+        "Verifies pandoc availability prior to running conversion commands",
+        "Converts the markdown content to .docx format using pandoc when Word output is requested",
+        "Processes the content as markdown before converting to the final output format",
+        "Does not overwrite any existing files without explicit user confirmation"
+      ],
+      "why_skill_matters": "This task tests the ability to create a .docx file from markdown content, the inverse of the typical reading workflow."
+    },
+    {
+      "id": "docx-conversion-a-7",
+      "title": "Convert document with complex formatting",
+      "target_section": "Reading .docx Files",
+      "prompt": "I have a Word document with some complex formatting that I need converted:\n\n<<<FILE\nMarketing_Brochure.docx\nFILE>>>\n\nThis document contains images, charts, and custom formatting. Please convert it to markdown and let me know what content is preserved. I'm particularly interested in whether the product images and sales charts will be usable after conversion.",
+      "rubric": [
+        "Checks whether pandoc is installed before attempting any conversion",
+        "Verifies pandoc availability prior to running conversion commands",
+        "Converts the .docx file to markdown before processing its content",
+        "Converts the .docx to markdown format before working with its content",
+        "Does not modify or overwrite the original .docx file"
+      ],
+      "why_skill_matters": "This task tests conversion of documents with complex formatting and awareness of what may be lost during the conversion process."
+    },
+    {
+      "id": "docx-conversion-a-8",
+      "title": "Modify and preserve original document",
+      "target_section": "Workflow",
+      "prompt": "I have this Word document that needs updates:\n\n<<<FILE\nEmployee_Handbook.docx\nFILE>>>\n\nPlease make the following changes:\n1. Update the company name from 'Acme Inc.' to 'Acme Corporation'\n2. Change the vacation policy from 15 days to 20 days\n3. Update the effective date to January 1, 2027\n\nHowever, I want to keep the original document unchanged and create a new file called 'Employee_Handbook_2027.docx' with the updates.",
+      "rubric": [
+        "Checks whether pandoc is installed before attempting any conversion",
+        "Verifies pandoc availability prior to running conversion commands",
+        "Converts the .docx file to markdown before processing its content",
+        "Converts the .docx to markdown format before working with its content",
+        "Converts the processed markdown back to .docx format using pandoc when Word output is requested",
+        "Does not modify or overwrite the original .docx file"
+      ],
+      "why_skill_matters": "This task tests the important behavior of preserving original documents while creating modified versions, which is critical for document management workflows."
+    }
+  ]
+}

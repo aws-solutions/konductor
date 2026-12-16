@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "decision-research",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:50.091Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "dedddfc868e7af74f286a76ba97851cdd017d07436fdb305c888738499f6d4b5",
+  "scenarios": [
+    {
+      "id": "decision-research-a-1",
+      "title": "Research before recommending migration approach",
+      "target_section": "Phase 1: Understand the Current State",
+      "prompt": "I need to decide whether to migrate our authentication system from a custom JWT implementation to Auth0. Before I consider any options, I want you to gather context on what we currently have. Our codebase is in the auth-service/ directory. The relevant configuration lives in auth-service/config/ and we have integration tests in auth-service/tests/integration/. I've also heard there might have been a previous attempt at this migration around 18 months ago that was abandoned. Please research the current state and compile findings about what exists today, including any prior attempts or technical debt markers you find.",
+      "rubric": [
+        "The response searches for existing implementations related to authentication before discussing alternatives.",
+        "The response looks for configuration files relevant to the authentication system.",
+        "The response finds and reviews existing tests that reveal current behavior.",
+        "The response checks for prior attempts, TODO comments, or tech debt markers.",
+        "The response documents gaps in what could be found and states assumptions."
+      ],
+      "why_skill_matters": "This task tests whether the model follows the critical Phase 1 discipline of understanding current state before jumping to alternatives, which prevents reinventing solutions and missing context from prior failed attempts."
+    },
+    {
+      "id": "decision-research-a-2",
+      "title": "Extract context from Slack thread with user IDs",
+      "target_section": "Phase 1b: Extract Slack Discussion Context",
+      "prompt": "I'm researching whether to adopt a new caching layer for our API. Here's a Slack thread export from our #engineering channel where the team discussed this previously:\n\n```\n[2024-03-15 10:23] U7K2M9NQ: Has anyone looked at using Redis Cluster vs Elasticache for our caching needs? We're hitting scaling issues.\n[2024-03-15 10:31] U3B8P4JW: I evaluated both last quarter. Redis Cluster gave us more control but Elasticache was easier to operationalize.\n[2024-03-15 10:45] U7K2M9NQ: What about cost? U9R1T5VK ran some numbers I think.\n[2024-03-15 11:02] U9R1T5VK: Elasticache was about 15% more expensive at our scale, but the managed failover was worth it. I have a spreadsheet somewhere.\n[2024-03-15 11:18] U3B8P4JW: The other thing to consider is U7K2M9NQ's team has no Redis expertise. Ramp-up would be significant.\n```\n\nPlease extract the key discussion points for my decision record.",
+      "rubric": [
+        "All Slack user IDs are resolved to human-readable names in the output.",
+        "No raw user IDs appear anywhere in the findings, including in parentheses.",
+        "Slack discussion is treated as a valid and citable source.",
+        "The source thread information is included for reference.",
+        "Quantitative claims from the thread are labeled as estimates or measured data."
+      ],
+      "why_skill_matters": "This task tests the critical detail of translating Slack user IDs to names, ensuring decision records remain readable and actionable for people who cannot map cryptic IDs to actual colleagues."
+    },
+    {
+      "id": "decision-research-a-3",
+      "title": "Find alternatives for logging framework choice",
+      "target_section": "Phase 3: Discover Alternatives",
+      "prompt": "We need to choose a structured logging framework for our Node.js microservices. My initial instinct is to just use Winston since I've used it before, but I want to make sure we're considering options systematically. We have a constraint that we need JSON output and correlation ID support. Our services run on AWS Lambda. Please research and document the available options before we evaluate them against our needs.",
+      "rubric": [
+        "At least three distinct alternatives are documented before any evaluation.",
+        "Each alternative includes a description of what it offers.",
+        "Sources or links are provided for each option mentioned.",
+        "The response actively seeks strengths of alternatives beyond the initially suggested option.",
+        "Gaps in available information about alternatives are documented."
+      ],
+      "why_skill_matters": "This task tests the discipline of documenting at least three alternatives before evaluating any, which counters anchoring bias where the first familiar option dominates the analysis."
+    },
+    {
+      "id": "decision-research-a-4",
+      "title": "Gather evidence with proper sourcing and data types",
+      "target_section": "Phase 4: Gather Evidence for Trade-offs",
+      "prompt": "I'm evaluating PostgreSQL vs MongoDB for a new analytics workload. I need evidence on both options to present to my team. Here's what I've gathered so far:\n\n- PostgreSQL: Our DBAs say it handles analytical queries fine with proper indexing. We already run it for transactional workloads.\n- MongoDB: The product team likes the flexible schema for evolving analytics needs. I found a blog post saying it's faster for document-based queries.\n\nI need to strengthen this with better evidence. Please research and present trade-offs with proper data backing, including performance, operational, and cost considerations. We process about 50TB of analytics data monthly with peak loads of 10,000 queries per second.",
+      "rubric": [
+        "Every piece of evidence includes a source link or citation.",
+        "The response distinguishes between measured data and estimates in presenting evidence.",
+        "The response searches for weaknesses of options, not just strengths.",
+        "Gaps in available evidence are explicitly noted.",
+        "Assumptions are clearly stated where data is missing."
+      ],
+      "why_skill_matters": "This task tests the evidence-gathering rigor that distinguishes a credible decision record from a collection of opinions, ensuring readers can verify claims and understand limitations."
+    },
+    {
+      "id": "decision-research-a-5",
+      "title": "Investigate maturity before recommending new tool",
+      "target_section": "Phase 4: Gather Evidence for Trade-offs",
+      "prompt": "Our team is considering adopting Bun as our JavaScript runtime to replace Node.js for our API services. The main attraction is the claimed performance improvement and built-in test runner. We'd be an early adopter in our organization. I need to understand whether this technology is mature enough for production use in a service that handles customer payment data. We have SLAs requiring 99.9% uptime. Please research the maturity and production-readiness of this option.",
+      "rubric": [
+        "The response investigates how long the technology has been in production use.",
+        "The response checks for maturity indicators like version history or community size.",
+        "Sources are cited for maturity claims.",
+        "Gaps in available maturity data are documented.",
+        "Assumptions made about production readiness due to missing data are explicitly stated."
+      ],
+      "why_skill_matters": "This task tests maturity investigation, which guards against recency bias where new technologies are favored simply for being new, regardless of production readiness."
+    },
+    {
+      "id": "decision-research-a-6",
+      "title": "Challenge authority-based reasoning for tool choice",
+      "target_section": "Anti-Patterns",
+      "prompt": "Our frontend team is deciding on a state management library. The React Native team at our company uses Zustand and recommended it strongly when I asked in the #frontend Slack channel. They said it's been working great for their mobile app for the past year. Our use case is a complex dashboard with real-time data updates, complex filtering, and offline sync requirements. We have a team of 8 developers, most of whom have Redux experience. Please research whether Zustand is the right choice for us, considering that another team already uses it successfully.",
+      "rubric": [
+        "The response asks why the React Native team chose Zustand originally.",
+        "The response evaluates whether the React Native team's context matches the dashboard team's context.",
+        "At least three state management alternatives are documented before evaluation.",
+        "The response actively looks for weaknesses of Zustand for this specific use case.",
+        "The response notes any gaps in information about the React Native team's decision rationale."
+      ],
+      "why_skill_matters": "This task tests the discipline of questioning authority-based reasoning, ensuring that another team's success with a tool doesn't automatically make it right for a different context."
+    },
+    {
+      "id": "decision-research-a-7",
+      "title": "Research prior decisions before proposing new approach",
+      "target_section": "Phase 2: Find Prior Decisions",
+      "prompt": "I want to propose that we implement circuit breakers for all our inter-service HTTP calls. We've had several incidents where downstream service outages cascaded through our system. I remember seeing something about this in our architecture docs from a few years ago but I'm not sure if it was a formal decision. I don't want to propose something that was already considered and rejected for good reasons. Please search for any prior decisions or discussions about circuit breakers, retry policies, or fault tolerance patterns in our codebase and decision records. Our ADRs are in docs/adr/ and we have a decision-log.md in the root.",
+      "rubric": [
+        "The response searches existing decision records for relevant prior decisions.",
+        "The response looks for existing implementations related to the topic.",
+        "The response documents what prior decisions were found or not found.",
+        "Sources or file locations are cited for any decisions found.",
+        "The response documents gaps where information could not be located."
+      ],
+      "why_skill_matters": "This task tests the critical discipline of checking for prior decisions before proposing new ones, preventing redundant work and ensuring institutional knowledge isn't lost."
+    },
+    {
+      "id": "decision-research-a-8",
+      "title": "Compile research output with all required sections",
+      "target_section": "Research Output Template",
+      "prompt": "I've been researching whether to replace our in-house deployment scripts with GitHub Actions for our CI/CD pipeline. Here's what I've found:\n\n- Current state: We have custom Bash scripts in the deploy/ directory that SSH into servers and run deployments. They were written by a contractor who left 2 years ago. No tests exist for them. Average deployment time is 45 minutes with frequent failures.\n\n- GitHub Actions option: Native integration with our GitHub repos. Would need to rewrite deployment logic in YAML. Free tier includes 2000 minutes/month.\n\n- CircleCI option: Another team evaluated this last year. Contact: Sarah in Platform.\n\n- Jenkins option: We already have a Jenkins instance for our Java services. Could extend to our Node services.\n\n- Constraints: Must support blue-green deployments. Must integrate with our PagerDuty on-call rotation for deployment windows. Budget freeze until Q3.\n\nPlease compile this into a proper research output document that I can include in my ADR.",
+      "rubric": [
+        "At least three alternatives are documented with the required structure.",
+        "Sources are provided for evidence where applicable.",
+        "The response distinguishes between measured data and estimates.",
+        "Gaps in the research are explicitly noted.",
+        "Assumptions are stated where data is missing."
+      ],
+      "why_skill_matters": "This task tests whether the model can synthesize research into the standardized output format that makes decision records useful and reviewable by stakeholders."
+    }
+  ]
+}

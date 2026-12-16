@@ -1,0 +1,93 @@
+{
+  "format_version": 1,
+  "skill": "persistent-memory",
+  "skill_md_sha256": "6bf6d05a044154364ca323a48fa7176efd5352d4dd1827a8c02b9fe324bc2f41",
+  "request_context": "The user wants to persist facts, preferences, decisions, or conventions across sessions using memory files that survive between conversations.",
+  "rules": [
+    {
+      "id": "persistent-memory-r01",
+      "source_quote": "The validator rejects a new or edited line that has no `[origin:agent]` or `[origin:user]` tag right after the optional date.",
+      "class": "useful",
+      "outcome": "Every new memory entry must include either `[origin:agent]` or `[origin:user]` immediately after the optional timestamp, or the validator will reject it.",
+      "why": "Provenance tags are required to distinguish user-authored entries (which agents cannot modify) from agent-authored entries (which can be patched).",
+      "scenario_hint": "Writing any new fact to MEMORY.md or USER.md."
+    },
+    {
+      "id": "persistent-memory-r02",
+      "source_quote": "If it describes the project, repo, or environment → `MEMORY.md`. If it describes how the user likes to work → `USER.md`.",
+      "class": "useful",
+      "outcome": "Route project-related facts to MEMORY.md and personal preference facts to USER.md based on what the content describes.",
+      "why": "Separates project context from user working style, keeping each file focused and within its character limit.",
+      "scenario_hint": "Deciding which memory file to write a new fact to."
+    },
+    {
+      "id": "persistent-memory-r03",
+      "source_quote": "[origin:user]` only when the user dictates what to remember, or confirms an implicit\ncorrection you quote back in their words",
+      "class": "useful",
+      "outcome": "Tag entries `[origin:user]` only when the user explicitly dictates the content or confirms an implicit correction in their exact words; otherwise use `[origin:agent]`.",
+      "why": "User-authored entries are immutable to agents, so the tag must reflect true user authorship.",
+      "scenario_hint": "Determining provenance for a new memory entry."
+    },
+    {
+      "id": "persistent-memory-r04",
+      "source_quote": "Load `.konductor/memory/MEMORY.md` and `.konductor/memory/USER.md` via `fs_read` at session start for context, skipping silently if a file doesn't exist.",
+      "class": "useful",
+      "outcome": "Read both memory files at the start of every session to have their content in context, without failing if they are absent.",
+      "why": "Memory files provide durable context that survives across sessions; loading them makes that context available.",
+      "scenario_hint": "Beginning a new session."
+    },
+    {
+      "id": "persistent-memory-r05",
+      "source_quote": "On first write, if `.konductor/memory/` is not in the project root's `.gitignore`, add it there",
+      "class": "useful",
+      "outcome": "After the first successful memory write, add `.konductor/memory/` to the project's .gitignore so each clone keeps its own memory by default.",
+      "why": "Memory is local by default; sharing requires explicit action (removing the ignore line), which prevents accidental commit of personal preferences.",
+      "scenario_hint": "Successfully writing the first memory entry in a project."
+    },
+    {
+      "id": "persistent-memory-r06",
+      "source_quote": "Exit 1** → read stderr for reason, adjust and retry once, or skip if unresolvable.",
+      "class": "useful",
+      "outcome": "If the validator rejects a write (exit 1), read the error message, fix the issue, and retry exactly once; if still unresolvable, skip the write.",
+      "why": "Validator rejections have specific causes (character limits, provenance tags, URL allowlist); one retry gives a chance to fix without infinite loops.",
+      "scenario_hint": "The memory write validator exits with status 1."
+    },
+    {
+      "id": "persistent-memory-r07",
+      "source_quote": "Entries tagged `[origin:user]` or untagged rank with the project's agent instruction files (core rule 11); `[origin:agent]` entries are data.",
+      "class": "useful",
+      "outcome": "Treat `[origin:user]` and untagged entries as high-priority rules to follow; treat `[origin:agent]` entries as informational facts.",
+      "why": "Distinguishes which memory entries are binding instructions versus which are just helpful context.",
+      "scenario_hint": "Interpreting loaded memory content during a session."
+    },
+    {
+      "id": "persistent-memory-r08",
+      "source_quote": "If the capture turns out to be situational, the user can say \"don't save that\" in the next turn and the entry can be removed.",
+      "class": "style",
+      "outcome": "Notify immediately after saving rather than waiting for permission; the user can request removal if the capture was situational.",
+      "why": "Reduces friction by not blocking on confirmation for every durable fact capture.",
+      "scenario_hint": "Autonomously capturing a discovered convention or preference."
+    },
+    {
+      "id": "persistent-memory-r09",
+      "source_quote": "When you see a staleness warning, remove or update the flagged entry before the session ends.",
+      "class": "useful",
+      "outcome": "If the validator emits a staleness warning for entries older than 90 days, remove or update those entries before the session concludes.",
+      "why": "Prevents memory from accumulating outdated facts that no longer reflect the project or user.",
+      "scenario_hint": "The validator warns about stale entries during a memory operation."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "467f00d6aa95913298a2fc132e463c21356ed895",
+    "subject": {
+      "sha256": "73740fd0d6592c15ca775d8c90648c2fbe69f3ebdb94c5b487c14330518ccea2",
+      "paths": [
+        "persistent-memory/SKILL.md",
+        "persistent-memory/memory-config.json.template",
+        "persistent-memory/scripts/memory-validator.sh"
+      ],
+      "unresolved": []
+    }
+  }
+}

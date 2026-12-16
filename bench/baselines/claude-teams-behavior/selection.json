@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "claude-teams-behavior",
+  "requests": [
+    {
+      "id": "claude-teams-behavior-sel-load-0",
+      "prompt": "as the orchestrator I need a researcher and a developer running at the same time, and I want to feed the researcher's findings to the dev mid run. how do I spawn them",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "claude-teams-behavior-sel-load-1",
+      "prompt": "the developer subagent finished but needs one more tweak on the same task. spawn a new Agent() or message the existing one?",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "claude-teams-behavior-sel-load-2",
+      "prompt": "can my k-developer subagent just SendMessage the k-reviewer directly when it's done instead of going through me?",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "claude-teams-behavior-sel-load-3",
+      "prompt": "Agent(subagent_type: 'k-developer') says agent not found, but I'm running as konductor:konductor. what name should I use",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "claude-teams-behavior-sel-load-4",
+      "prompt": "two write agents both ended up editing the main checkout and clobbered each other. how should I word dispatch prompts so this never happens again",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "claude-teams-behavior-sel-none-10",
+      "prompt": "dispatch the dev task into a new cmux pane split to the right",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "claude-teams-behavior-sel-none-11",
+      "prompt": "set up a tmux session with 3 panes for my dev servers",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "claude-teams-behavior-sel-none-12",
+      "prompt": "configure claude code hooks to run prettier after every edit",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "claude-teams-behavior-sel-none-13",
+      "prompt": "how do I create a git worktree for my feature branch",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "claude-teams-behavior-sel-none-14",
+      "prompt": "write a CrewAI multi-agent pipeline in python",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

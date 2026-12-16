@@ -1,0 +1,116 @@
+{
+  "format_version": 1,
+  "skill": "decision-research",
+  "skill_md_sha256": "afd685275cbf7c21923128ebc88394355f74b26ed13e96808679b86533230a35",
+  "request_context": "This skill is for researching decisions before drafting ADRs, tool choices, or migration plans, and for verifying claims in existing decision artifacts.",
+  "rules": [
+    {
+      "id": "decision-research-r01",
+      "source_quote": "Before exploring alternatives, understand what exists today.",
+      "class": "useful",
+      "outcome": "Researches the current implementation, configuration, tests, and prior attempts before considering any alternatives.",
+      "why": "Prevents re-solving already-solved problems and avoids repeating past mistakes.",
+      "scenario_hint": "Starting research for a database migration or tool selection decision."
+    },
+    {
+      "id": "decision-research-r02",
+      "source_quote": "Resolve every Slack user ID to the person's name and never put raw IDs (such as `U01ABC`) in findings, not even in parentheses after the name.",
+      "class": "useful",
+      "outcome": "Translates all Slack user IDs to human-readable names in research output.",
+      "why": "Readers of decision records cannot map opaque IDs to actual people.",
+      "scenario_hint": "Extracting context from Slack thread URLs or exports provided by the user."
+    },
+    {
+      "id": "decision-research-r03",
+      "source_quote": "Document at least 3 alternatives before evaluating any of them.",
+      "class": "useful",
+      "outcome": "Finds and documents a minimum of three options prior to any comparative analysis.",
+      "why": "Guards against anchoring bias where the first option found dominates thinking.",
+      "scenario_hint": "Researching technology or architecture alternatives for a decision."
+    },
+    {
+      "id": "decision-research-r04",
+      "source_quote": "Always include the source link",
+      "class": "useful",
+      "outcome": "Provides a citation URL for every piece of evidence gathered.",
+      "why": "Enables readers to verify claims and assess source credibility.",
+      "scenario_hint": "Presenting performance benchmarks, adoption data, or cost information."
+    },
+    {
+      "id": "decision-research-r05",
+      "source_quote": "Distinguish between measured data and estimates",
+      "class": "useful",
+      "outcome": "Labels each data point as either empirically measured or an approximation.",
+      "why": "Prevents treating uncertain figures as factual evidence in decisions.",
+      "scenario_hint": "Documenting trade-off evidence for alternatives under consideration."
+    },
+    {
+      "id": "decision-research-r06",
+      "source_quote": "Force yourself to search for weaknesses of the leading option and strengths of alternatives.",
+      "class": "useful",
+      "outcome": "Actively seeks counterevidence against the initially preferred choice and for other options.",
+      "why": "Counters confirmation bias that skews research toward supporting a preselected answer.",
+      "scenario_hint": "Evaluating alternatives when a preferred option already exists."
+    },
+    {
+      "id": "decision-research-r07",
+      "source_quote": "Check for maturity indicators: how long has it been in production use?",
+      "class": "useful",
+      "outcome": "Investigates production history and timeline for technologies under consideration.",
+      "why": "Guards against recency bias favoring new but unproven technologies.",
+      "scenario_hint": "Comparing a recently released tool against established alternatives."
+    },
+    {
+      "id": "decision-research-r08",
+      "source_quote": "Ask why they chose it and whether their context matches yours.",
+      "class": "useful",
+      "outcome": "Investigates reasoning and contextual fit when referencing another team's choice.",
+      "why": "Counters authority bias that assumes another team's decision applies universally.",
+      "scenario_hint": "Finding that another team has already adopted a tool being evaluated."
+    },
+    {
+      "id": "decision-research-r09",
+      "source_quote": "Always note what you could not find and what assumptions you are making.",
+      "class": "useful",
+      "outcome": "Documents gaps in research findings and explicitly states assumptions.",
+      "why": "Prevents presenting incomplete data as complete and informs risk assessment.",
+      "scenario_hint": "Compiling research output when some evidence could not be located."
+    },
+    {
+      "id": "decision-research-r10",
+      "source_quote": "Flag where data is missing and state assumptions",
+      "class": "useful",
+      "outcome": "Marks gaps in evidence and clarifies what is assumed in their place.",
+      "why": "Ensures transparency about uncertainty in the decision basis.",
+      "scenario_hint": "Presenting trade-off evidence with incomplete metrics or data."
+    },
+    {
+      "id": "decision-research-r11",
+      "source_quote": "Slack counts as a source.",
+      "class": "useful",
+      "outcome": "Treats Slack discussions and threads as citable sources in research.",
+      "why": "Captures institutional knowledge and prior conversations as evidence.",
+      "scenario_hint": "Referencing internal discussions or decisions documented in Slack."
+    },
+    {
+      "id": "decision-research-r12",
+      "source_quote": "To verify claims in an existing artifact, use `doc-accuracy-analyzer`.",
+      "class": "useful",
+      "outcome": "Invokes doc-accuracy-analyzer for claim verification in existing documents.",
+      "why": "Provides systematic verification rather than manual claim checking.",
+      "scenario_hint": "Reviewing an already-written ADR or decision document for accuracy."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "d633a660d889520af5017976d28bb5b45a3f0d31",
+    "subject": {
+      "sha256": "fcc3d9d91a58c359adfa912375b2606a5a9d924f7e46298a5ca6f56600e1ddb2",
+      "paths": [
+        "decision-research/SKILL.md",
+        "decision-research/references/slack.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

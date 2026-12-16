@@ -1,0 +1,95 @@
+{
+  "format_version": 1,
+  "skill": "app-discovery",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:44:46.835Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "9bd94a9cec2f4f64f0d296d2f47aaed63b03cc2b8c1f84053e96fa240faddb42",
+  "scenarios": [
+    {
+      "id": "app-discovery-b-1",
+      "title": "Authenticate via OAuth redirect flow and maintain session",
+      "target_section": "Phase 1: Authentication",
+      "prompt": "I need to crawl a web application at https://dashboard.example-app.internal that uses Amazon Cognito Hosted UI for authentication. The login flow redirects users to the Cognito login page, then back to the app after successful authentication. Write a script that logs in using the test credentials stored in /tmp/credentials.json (containing test_url, user_name, and password fields), waits appropriately for the OAuth redirect to complete, and then visits three dashboard pages (/overview, /settings, /reports) without attempting to log in again. The script should take screenshots of each page and save them. Output a summary of what was captured on each page, including the page title and main heading text.",
+      "rubric": [
+        "The script logs in once at the start and reuses the session for all subsequent page visits",
+        "The script uses waitForURL with networkidle to wait for the OAuth redirect to complete after login",
+        "If authentication fails, the script reports the error and stops without producing partial results",
+        "Each URL is visited exactly once during the crawl with proper tracking",
+        "The script does not navigate outside the application's domain during the crawl"
+      ],
+      "why_skill_matters": "OAuth/SSO redirect flows require specific wait strategies and session reuse to avoid redundant authentication attempts during multi-page crawls."
+    },
+    {
+      "id": "app-discovery-b-2",
+      "title": "Detect UI framework and record in discovery report",
+      "target_section": "Phase 2: UI Framework Detection",
+      "prompt": "You are exploring a deployed web application at https://inventory.example.internal to document its pages before writing end-to-end tests. After navigating to the main dashboard, examine the page's DOM structure to determine what UI component library is being used. Then produce a structured report that includes: the application URL, the detected UI framework name, and a list of all interactive elements found on the dashboard page. Each element should have its selector, visible label text, element type, and current state (enabled/disabled/hidden). Here is the HTML snippet from the dashboard page for reference:\n\n```html\n<div class=\"awsui-content-wrapper\">\n  <button class=\"awsui-button awsui-button-primary\" data-testid=\"create-item-btn\">Create Item</button>\n  <input class=\"awsui-input\" type=\"text\" aria-label=\"Search inventory\" placeholder=\"Search...\">\n  <table class=\"awsui-table\">\n    <thead><tr><th>Item</th><th>Quantity</th></tr></thead>\n    <tbody><tr><td>Widget A</td><td>150</td></tr></tbody>\n  </table>\n</div>\n```",
+      "rubric": [
+        "The report explicitly identifies and records the UI framework (Cloudscape in this case)",
+        "For any forms on the page, the report includes validation rules extracted via DOM inspection",
+        "Elements with the same selector are flagged with duplicate_dom where applicable",
+        "DOM inspection is executed for all forms discovered on the page",
+        "Navigation stays within the application domain throughout the discovery process"
+      ],
+      "why_skill_matters": "Detecting the UI framework allows downstream test generators to use framework-specific selector patterns and wait strategies."
+    },
+    {
+      "id": "app-discovery-b-3",
+      "title": "Handle SPA login without page navigation",
+      "target_section": "Phase 1: Authentication",
+      "prompt": "I'm working with a single-page application at https://tasks.example-internal.app that handles authentication entirely via AJAX calls without any page redirect or navigation. The login form is always visible at /login, and after successful authentication, the app displays a navigation bar with a user avatar in the top-right corner. Write code that: (1) navigates to the login page, (2) fills in credentials from the provided credentials object, (3) waits appropriately for the login to complete given that there is no redirect, (4) confirms successful authentication, and (5) proceeds to capture the main task list. The credentials object is: {test_url: 'https://tasks.example-internal.app', user_name: 'testuser@example.com', password: 'TestPass123!'}. Document your approach and explain why you chose your wait strategy.",
+      "rubric": [
+        "The solution does NOT use waitForURL for the SPA login since no redirect occurs",
+        "After successful login, the session is reused without re-authenticating",
+        "If the credentials file is absent or empty, the authentication phase is skipped entirely",
+        "If authentication fails, the script reports the error and stops without producing partial results",
+        "The crawler does not navigate outside the application domain during the session"
+      ],
+      "why_skill_matters": "SPA authentication patterns differ from traditional redirect-based flows and require appropriate wait strategies to avoid hanging or false negatives."
+    },
+    {
+      "id": "app-discovery-b-5",
+      "title": "Handle authentication failure gracefully",
+      "target_section": "Phase 1: Authentication",
+      "prompt": "Write a script that attempts to authenticate to an application at https://secure.example-app.internal using credentials from /config/test-credentials.json. If the authentication fails (wrong password, locked account, or network error), the script should report exactly what went wrong and terminate without attempting to crawl any pages or produce a discovery report. Consider these possible error scenarios: (1) Login form shows 'Invalid credentials' message, (2) Login form shows 'Account locked, contact administrator', (3) Network timeout during login request. The script should distinguish between these cases in its error output.",
+      "rubric": [
+        "On authentication failure, the script reports the specific error and stops",
+        "No partial discovery report is produced when authentication fails",
+        "If no credentials file exists, the authentication phase is skipped entirely",
+        "If authentication succeeds, the session is reused for all subsequent pages",
+        "The script does not navigate outside the application domain during operation"
+      ],
+      "why_skill_matters": "Authentication failures must be clearly reported and halt execution rather than producing misleading partial results that would waste developer time."
+    },
+    {
+      "id": "app-discovery-b-6",
+      "title": "Handle mixed navigation with external links",
+      "target_section": "Phase 3: Page Crawl",
+      "prompt": "You are crawling an internal documentation portal at https://docs.example-internal.corp that contains links to both internal pages and external resources. The site has these links on the main page:\n\n- '/getting-started' - internal guide\n- '/api-reference' - internal API docs  \n- 'https://github.com/example/repo' - external link to source code\n- 'https://support.example.com' - external support portal\n- '/tutorials' - internal tutorials\n\nWrite code that visits all internal pages while ignoring external links. Track visited URLs to avoid duplicates. The crawler should produce a report listing all pages visited and explicitly noting any external links that were skipped. Assume the site requires no authentication.",
+      "rubric": [
+        "External links (github.com, support.example.com) are not navigated to",
+        "The report notes which external links were identified and skipped",
+        "Each URL is visited exactly once, with a visited URL tracking mechanism",
+        "Page and time limits are enforced with a note in the report if reached",
+        "Authentication phase is skipped since no credentials are required"
+      ],
+      "why_skill_matters": "Crawlers must respect domain boundaries to avoid accidentally navigating to external sites while still documenting what links were encountered."
+    },
+    {
+      "id": "app-discovery-b-7",
+      "title": "Close browser session after discovery completes",
+      "target_section": "Phase 6: Cleanup",
+      "prompt": "I have a discovery script that crawls my application at https://app.example-internal.test, takes screenshots of 5 pages, and writes a discovery report to /output/discovery-report.md. After the report is fully written, I need to ensure the browser session is properly closed so that no Chromium process remains running. This is important because a subsequent test execution process will launch its own browser, and we've had conflicts when leftover processes remain. Show me the complete end-to-end script structure including proper cleanup, and explain where the cleanup happens relative to report writing. The application uses Cloudscape components and requires no authentication.",
+      "rubric": [
+        "The browser session is closed after the discovery report is fully written",
+        "The script detects and records that the UI framework is Cloudscape",
+        "The script enforces page and time limits during the crawl",
+        "Authentication phase is skipped since the application requires no authentication",
+        "Each URL is visited exactly once with proper duplicate tracking"
+      ],
+      "why_skill_matters": "Proper cleanup prevents resource leaks and session conflicts when multiple browser automation processes run in sequence."
+    }
+  ]
+}

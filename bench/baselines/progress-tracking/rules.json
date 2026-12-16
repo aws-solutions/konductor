@@ -1,0 +1,116 @@
+{
+  "format_version": 1,
+  "skill": "progress-tracking",
+  "skill_md_sha256": "fabd98149c2a8198b6f3306bfcc27d55dc4a82891f5cbf58289876be3138a573",
+  "request_context": "Requests to validate feature plans, track implementation progress, or verify requirements traceability against code.",
+  "rules": [
+    {
+      "id": "progress-tracking-r01",
+      "source_quote": "A checkbox outside the valid set (`- [X]`, `- []`) is an invalid state: flag it, say whether you counted it as done, and give the percentage both ways so the reader can see what it changes.",
+      "class": "useful",
+      "outcome": "Reports invalid checkbox states explicitly, states whether they were counted as done, and shows the progress percentage both with and without the disputed items.",
+      "why": "Invalid checkboxes can silently skew progress metrics, so transparency lets the reader judge the true status.",
+      "scenario_hint": "A progress check finds `- [X]` or `- []` in tasks.md and must report them without hiding their impact on percentages."
+    },
+    {
+      "id": "progress-tracking-r02",
+      "source_quote": "For each feature, compare the acceptance criteria in requirements.md against the tasks' `_Requirements:_` refs and list any criterion no task covers. Call this out most clearly for features at 100%, since every box is ticked but the feature is not done.",
+      "class": "useful",
+      "outcome": "Cross-checks acceptance criteria against task requirement refs, surfacing uncovered criteria, and highlights this most prominently for features showing 100% task completion.",
+      "why": "A feature can appear complete by checkbox count while still missing implementation of acceptance criteria, creating a false sense of readiness.",
+      "scenario_hint": "A feature has all tasks marked [x] but acceptance criteria in requirements.md have no corresponding task references."
+    },
+    {
+      "id": "progress-tracking-r03",
+      "source_quote": "Distinguish Spec Status (files exist) from Implementation Status (tasks done)",
+      "class": "style",
+      "outcome": "Reports two separate statuses per feature: one for whether spec files exist, another for whether implementation tasks are completed.",
+      "why": "Conflating spec existence with implementation completion misleads stakeholders about actual delivery progress.",
+      "scenario_hint": "Generating a status report where requirements.md, design.md, and tasks.md exist but tasks are still unchecked."
+    },
+    {
+      "id": "progress-tracking-r04",
+      "source_quote": "NEVER** report a feature as \"Complete\" just because spec files exist. A feature is only complete when implementation tasks are done.",
+      "class": "useful",
+      "outcome": "Only marks a feature as Complete when implementation tasks are finished, never based solely on the presence of spec files.",
+      "why": "Prevents false-positive completion signals that could lead to premature handoff or release.",
+      "scenario_hint": "All three spec files exist for a feature but tasks.md shows `[ ]` for every task."
+    },
+    {
+      "id": "progress-tracking-r05",
+      "source_quote": "Count each distinct blocker once (a dependency cycle is one blocker, however many tasks it holds up) so counts compare across weeks.",
+      "class": "useful",
+      "outcome": "Counts unique blockers rather than blocked tasks, so a single cycle or dependency issue counts as one blocker regardless of how many tasks it affects.",
+      "why": "Duplicate-counting blockers makes trend comparison across progress reports meaningless.",
+      "scenario_hint": "A dependency cycle blocks 5 tasks; the report should count it as 1 blocker, not 5."
+    },
+    {
+      "id": "progress-tracking-r06",
+      "source_quote": "CRITICAL: Use Current Date** - Always use the actual current date/time when generating reports. Never use hardcoded example dates. Get the current date from the system.",
+      "class": "style",
+      "outcome": "Uses the system's current date and time in all reports instead of placeholder or example dates.",
+      "why": "Reports must reflect when validation actually occurred for accurate record-keeping and trend analysis.",
+      "scenario_hint": "Generating the validation header with date/time for any report."
+    },
+    {
+      "id": "progress-tracking-r07",
+      "source_quote": "If ambiguous, ask: \"Which validation mode? (initial/progress/final)\" with descriptions. Default: initial.",
+      "class": "useful",
+      "outcome": "When mode cannot be determined from the request, asks the user to choose with descriptions, defaulting to initial if no response.",
+      "why": "Running the wrong mode wastes time and produces irrelevant validation results.",
+      "scenario_hint": "User request says 'check the feature' without keywords like 'validate,' 'progress,' or 'final.'"
+    },
+    {
+      "id": "progress-tracking-r08",
+      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION. Ask: \"Fix these issues? [y/n]\" — unless `scope_confirmed` is true, in which case report all the findings and leave fixing to the caller, without asking.",
+      "class": "useful",
+      "outcome": "Groups findings by severity in order CRITICAL, IMPORTANT, SUGGESTION, and asks whether to proceed with fixes unless scope_confirmed is true, in which case just reports.",
+      "why": "Provides a clear priority order for remediation and respects caller autonomy when scope is pre-confirmed.",
+      "scenario_hint": "Completing validation and presenting recommendations to the user or a calling process."
+    },
+    {
+      "id": "progress-tracking-r09",
+      "source_quote": "Apply error handling patterns for missing files, malformed markdown, invalid formats.",
+      "class": "generic",
+      "outcome": "Handles missing files, malformed markdown, and invalid formats gracefully with warnings and continuation rather than hard failures.",
+      "why": "Robust error handling prevents validation from stopping entirely due to minor issues.",
+      "scenario_hint": "Parsing spec files that may have missing sections or formatting problems."
+    },
+    {
+      "id": "progress-tracking-r10",
+      "source_quote": "For each incomplete task, check if dependencies completed. If not → blocked. Types: Critical (explicit, parent, cross-feature) | Warning (sequential, soft).",
+      "class": "useful",
+      "outcome": "For every incomplete task, verifies whether its dependencies are completed; if not, flags it as blocked and classifies the blocker as Critical or Warning.",
+      "why": "Identifying blocked tasks is essential for accurate progress tracking and unblocking action.",
+      "scenario_hint": "A task depends on another task that is not yet marked complete."
+    },
+    {
+      "id": "progress-tracking-r11",
+      "source_quote": "If >50% missing → warn, ask to continue.",
+      "class": "useful",
+      "outcome": "When more than half of expected spec files or features are missing, warns the user and asks whether to proceed with partial data.",
+      "why": "Running validation with mostly missing data produces low-value results; user should decide whether to continue.",
+      "scenario_hint": "Discovery phase finds that 3 of 5 expected features have no spec files."
+    },
+    {
+      "id": "progress-tracking-r12",
+      "source_quote": "Use consistently across all reports:\n- ✅ Pass/Completed | ❌ Fail/Missing | ⚠️ Warning/At-Risk | 🔄 In Progress | 🚫 Blocked | ⏳ Not Started\n- 📊 Coverage/Metrics | 💻 Code | 🔍 Pattern | 🔗 Traceability/Dependencies",
+      "class": "style",
+      "outcome": "Uses the defined emoji indicators consistently for status, phases, and categories across every report.",
+      "why": "Consistent visual language makes reports scannable and comparable across runs.",
+      "scenario_hint": "Formatting any progress or validation report output."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "247ecb798424e16fdff61235d625fe4a962d3110",
+    "subject": {
+      "sha256": "c1e6045cd734a3ace07f63638174820245d97b4c4f4e2069edc1ee196bf0d00e",
+      "paths": [
+        "progress-tracking/SKILL.md",
+        "progress-tracking/references/final-mode.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

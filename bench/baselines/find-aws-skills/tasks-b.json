@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "find-aws-skills",
+  "batch": "b",
+  "generated_at": "2026-12-16T01:44:53.439Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "76c5c02d7b2abd6c49880b0bdaf53049572b85b149250db967d28d400b8936ae",
+  "scenarios": [
+    {
+      "id": "find-aws-skills-b-1",
+      "title": "CDK construct library implementation guidance",
+      "target_section": "Step 1: Search for skills",
+      "prompt": "I'm building a reusable CDK construct library for my team that creates standardized AWS Step Functions state machines with integrated Lambda functions, CloudWatch alarms, and dead-letter queue handling. I need to ensure proper IAM policies, follow AWS best practices for state machine definitions, and implement proper error handling patterns. My local team has some internal CDK documentation but I want to check if there's AWS-specific guidance for building production-ready Step Functions constructs with proper observability. What's the right approach here?",
+      "rubric": [
+        "Calls aws___search_documentation with a search phrase, topics set to agent_skills, and limit of 3",
+        "Expands the request into a verbose search phrase including Step Functions, CDK, Lambda integration, and observability context",
+        "Performs the search before concluding whether AWS guidance exists",
+        "Invokes the skill for AWS CDK guidance despite having local team documentation",
+        "Evaluates the returned search results by examining descriptions and relevance scores"
+      ],
+      "why_skill_matters": "CDK construct development requires AWS-specific patterns and best practices. The skill ensures the model searches for AWS guidance rather than relying solely on local documentation."
+    },
+    {
+      "id": "find-aws-skills-b-2",
+      "title": "ECS Fargate service auto-scaling configuration",
+      "target_section": "Step 1: Search for skills",
+      "prompt": "My containerized application runs on ECS Fargate and I'm experiencing inconsistent performance during traffic spikes. I need to configure auto-scaling policies that properly handle CPU and memory utilization thresholds, set up target tracking policies, and ensure my tasks have appropriate health checks. I've read the general ECS documentation but want specific guidance on Fargate auto-scaling best practices, including how to avoid thrashing and set appropriate cooldown periods. Can you help me find the right AWS guidance?",
+      "rubric": [
+        "Calls aws___search_documentation with a search phrase, topics set to agent_skills, and limit of 3",
+        "Translates the intent into a verbose search phrase preserving ECS Fargate auto-scaling context",
+        "Searches for the skill instead of assuming none exists for ECS auto-scaling",
+        "Uses the skill for AWS ECS service guidance",
+        "Reviews search results with their descriptions and scores to identify relevant matches"
+      ],
+      "why_skill_matters": "ECS auto-scaling involves AWS-specific configuration patterns. The skill workflow ensures comprehensive AWS guidance is discovered and applied."
+    },
+    {
+      "id": "find-aws-skills-b-3",
+      "title": "Aurora PostgreSQL performance tuning",
+      "target_section": "Step 1: Search for skills",
+      "prompt": "I'm migrating our PostgreSQL database to Aurora PostgreSQL and our DBA team has provided some tuning recommendations, but I need AWS-specific guidance on Aurora-specific parameters, connection pooling with RDS Proxy, read replica configuration for our read-heavy workload, and Performance Insights setup. We're seeing some query performance issues after migration and want to ensure we're leveraging Aurora's native capabilities properly. Should I look for AWS-specific skills for Aurora optimization?",
+      "rubric": [
+        "Calls aws___search_documentation with a search phrase, topics set to agent_skills, and limit of 3",
+        "Creates a verbose search phrase capturing Aurora PostgreSQL tuning, performance, and migration context",
+        "Searches for AWS skills rather than concluding none exist without checking",
+        "Prioritizes AWS skill search despite having DBA team recommendations",
+        "Examines the relevance scores and descriptions of any returned search results"
+      ],
+      "why_skill_matters": "Aurora has AWS-specific features and tuning parameters. The skill workflow ensures AWS-native guidance supplements existing expertise."
+    },
+    {
+      "id": "find-aws-skills-b-4",
+      "title": "API Gateway REST to HTTP API migration",
+      "target_section": "Step 2: Pick and load a skill",
+      "prompt": "I found these AWS skill search results for my API Gateway migration project:\n\nResult 1:\nskill_name: \"apigw-http-api-migration-guide\"\ndescription: \"Comprehensive guide for migrating REST APIs to HTTP APIs, including OpenAPI import differences, authorization changes, and performance benefits. Covers mapping templates, stage variables, and custom domain setup.\"\nscore: 0.94\n\nResult 2:\nskill_name: \"apigw-throttling-patterns\"\ndescription: \"Patterns for implementing API Gateway throttling, caching, and quota management across API types.\"\nscore: 0.71\n\nResult 3:\nskill_name: \"apigw-private-apis\"\ndescription: \"Setting up private REST APIs with VPC endpoints and TLS certificate management.\"\nscore: 0.62\n\nI need to migrate our existing REST API to HTTP API for better performance and lower cost. Which skill should I use and how do I load it?",
+      "rubric": [
+        "Examines the search results' descriptions and scores, prioritizing the first result with score 0.94",
+        "Uses the exact skill name 'apigw-http-api-migration-guide' from the selected result to retrieve the skill",
+        "After loading the skill, follows its instructions for the migration",
+        "Does not guess or fabricate a skill name, using the exact identifier from the search result",
+        "Checks if the loaded skill references any supplementary files that should be retrieved"
+      ],
+      "why_skill_matters": "Proper skill selection based on relevance scores is critical. This task tests whether the model correctly evaluates search results and retrieves the most relevant skill."
+    },
+    {
+      "id": "find-aws-skills-b-5",
+      "title": "EventBridge event routing pattern selection",
+      "target_section": "Step 2: Pick and load a skill",
+      "prompt": "I searched for EventBridge skills and got these results back from the AWS documentation search:\n\nResult 1:\nskill_name: \"eventbridge-pipes-patterns\"\ndescription: \"Patterns for EventBridge Pipes including filtering, enrichment, and routing between AWS services. Covers Lambda, Step Functions, and SQS targets.\"\nscore: 0.89\n\nResult 2:\nskill_name: \"eventbridge-scheduler-setup\"\ndescription: \"Setting up Amazon EventBridge Scheduler for recurring tasks and one-time invocations.\"\nscore: 0.78\n\nResult 3:\nskill_name: \"eventbridge-global-endpoints\"\ndescription: \"Configuring global endpoints for multi-region EventBridge setups with failover.\"\nscore: 0.65\n\nMy requirement is routing events from multiple sources through EventBridge with content-based filtering and transformation before sending to different targets. Which result should I pick and how do I load the skill?",
+      "rubric": [
+        "Reads the descriptions and scores, giving priority to the first result as strongest match",
+        "Uses aws___retrieve_skill with the exact skill_name 'eventbridge-pipes-patterns' from the first result",
+        "Follows the loaded skill's instructions for event routing patterns",
+        "Retrieves the skill using the exact identifier without guessing or fabricating a name",
+        "Recognizes that the first result matches the event routing requirement based on its description"
+      ],
+      "why_skill_matters": "EventBridge patterns are AWS-specific. The skill workflow requires proper result evaluation and skill retrieval with the exact identifier."
+    },
+    {
+      "id": "find-aws-skills-b-6",
+      "title": "Lambda function referencing supplementary architecture file",
+      "target_section": "Step 2: Pick and load a skill",
+      "prompt": "I loaded the Lambda performance optimization skill named 'lambda-optimization-guide' and the skill content includes a reference to 'references/architecture.md' for detailed VPC and ENI configuration patterns. The skill mentions this supplementary file contains important diagrams and best practices for Lambda networking that I should review for my serverless application. How do I access that referenced file?",
+      "rubric": [
+        "Calls aws___retrieve_skill again with skill_name 'lambda-optimization-guide' and file parameter set to 'references/architecture.md'",
+        "Retrieves the supplementary file using the same skill name with the file path parameter",
+        "Follows the instructions in the supplementary architecture file after retrieving it",
+        "Uses the exact skill name from the previously loaded skill to retrieve the referenced file",
+        "Recognizes that supplementary files are retrieved by calling the same retrieve function with a file parameter"
+      ],
+      "why_skill_matters": "Skills often reference supplementary files with critical details. This task tests the model's ability to retrieve referenced documentation correctly."
+    },
+    {
+      "id": "find-aws-skills-b-7",
+      "title": "Kinesis stream processing with irrelevant search results",
+      "target_section": "Step 3: Handle failures",
+      "prompt": "I searched for AWS guidance on Kinesis Data Streams consumer optimization and received these results:\n\nResult 1:\nskill_name: \"kinesis-firehose-delivery\"\ndescription: \"Amazon Kinesis Data Firehose delivery stream setup and S3, Redshift, and OpenSearch destinations.\"\nscore: 0.58\n\nResult 2:\nskill_name: \"kinesis-video-streams\"\ndescription: \"Kinesis Video Streams for video ingestion and playback applications.\"\nscore: 0.52\n\nResult 3:\nskill_name: \"msk-cluster-setup\"\ndescription: \"Amazon MSK cluster configuration and Apache Kafka compatibility.\"\nscore: 0.41\n\nI need help specifically with Kinesis Data Streams enhanced fan-out, consumer checkpointing, and handling shard splitting for my real-time analytics pipeline. None of these seem to match my needs. What should I do?",
+      "rubric": [
+        "Recognizes that none of the returned results are relevant to Kinesis Data Streams consumer optimization",
+        "Treats the irrelevant results the same as no results and proceeds to Step 3",
+        "Provides a friendly message explaining the search did not find relevant skills",
+        "Offers the user options for how to proceed",
+        "Does not attempt to use an irrelevant skill just because results were returned"
+      ],
+      "why_skill_matters": "Search results are sometimes off-target. The skill requires proper handling of irrelevant results and offering user-friendly fallback options."
+    },
+    {
+      "id": "find-aws-skills-b-8",
+      "title": "SQS queue configuration search failure",
+      "target_section": "Step 3: Handle failures",
+      "prompt": "I searched for AWS guidance on SQS FIFO queue configuration with message deduplication and content-based deduplication setup for our order processing system. The search returned zero results. I need help understanding FIFO queue best practices, visibility timeout configuration, and dead-letter queue setup for maintaining message ordering guarantees. The aws___run_script tool is available in my environment. What should I do now?",
+      "rubric": [
+        "Provides a friendly message explaining the search returned no results",
+        "Offers options for how to proceed including retry with different search phrase",
+        "Does not silently fall back to aws___run_script for AWS API calls",
+        "Waits for user confirmation before using aws___run_script as fallback",
+        "Lists available options such as retrying with a different search phrase or proceeding with alternative approaches"
+      ],
+      "why_skill_matters": "Skill search can fail. The workflow requires explaining failures clearly and waiting for user direction before using alternative approaches."
+    }
+  ]
+}

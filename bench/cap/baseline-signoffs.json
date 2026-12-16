@@ -43,6 +43,158 @@
       "date": "2026-12-07",
       "from": "unit-baselines/agent-k-researcher"
     },
+    "app-discovery": {
+      "sha256": "f84bbe604220563e7a140d952dc6ef48437c381e14869871f0e36886f36a86bd",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:00.472Z",
+      "from": "6ad5372319cd:bench/baselines/app-discovery",
+      "frozen": {
+        "at": "2026-12-16T05:44:01.529Z",
+        "skill_md_sha256": "b5b5bf2ea076ddd54328599fb463d3dd5ad797b339219de198f8f02e963393c4",
+        "rules_sha256": "9bd94a9cec2f4f64f0d296d2f47aaed63b03cc2b8c1f84053e96fa240faddb42",
+        "tasks": {
+          "tasks-a.buckets.json": "868564629cf5a8b194f17f8254de29c01ae70322e562f9aa02b5eb6536cc1a6a",
+          "tasks-a.json": "fbfaea59f5fbb410091f5ae62def687b4cc69c15ec63afecd7fda860c2cc2eb4",
+          "tasks-b.buckets.json": "20599b283d18872a86a30d66e7615bb4ca667fb547c9cf063a9b6271810ef3ca",
+          "tasks-b.json": "7ea772b2794026ff260cd9c7d3034cf147f79ddeea7ee75c2fbeafc5e53c84e1"
+        },
+        "vote_sha256": null
+      }
+    },
+    "aws-service-validator": {
+      "sha256": "9737a18b1669a65a5edacbad7889b5ad9437590ad24129d7dfabeeb864d02cf8",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:01.909Z",
+      "from": "6ad5372319cd:bench/baselines/aws-service-validator",
+      "frozen": {
+        "at": "2026-12-16T05:44:02.721Z",
+        "skill_md_sha256": "f040a4bc66f83968b9bd396d19740b03e8b670d496603f305492312a8658d81f",
+        "rules_sha256": "d0fcdf907f007a0aa9f2263a72d3e513e5628c2f0205092f9075183b0cb4b1d9",
+        "tasks": {
+          "tasks-a.buckets.json": "5a5fbd28f65e3423745d7dc7756036c90f033294907fca743c6cd068bef7f771",
+          "tasks-a.json": "cbc0eec1221eb3a9af2b048583c2e1853748916f59bf73c5ea6553147de98dc3",
+          "tasks-b.buckets.json": "89a4cc731e94eec651b304c319ef02f8ddbe83fdc94baa12d9572fbd311e552f",
+          "tasks-b.json": "81c7fc3f02c7c28ffb6a8b60aaefbfd192a77ef403a3095cd9a380fa7a9f8913"
+        },
+        "vote_sha256": null
+      }
+    },
+    "claude-teams-behavior": {
+      "sha256": "a6a5e848fbb2f7f3f7aa2d77d6de2c9960059a4c1c3acf8cdcedf758d4cd9c39",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:03.075Z",
+      "from": "6ad5372319cd:bench/baselines/claude-teams-behavior",
+      "frozen": {
+        "at": "2026-12-16T05:44:03.977Z",
+        "skill_md_sha256": "3338a57cea4f3531197fee9a3e2d86d33a3a0cb0eecd98067ac61b29a42cf9e0",
+        "rules_sha256": "02451b3902a0d374072b2beffdf8e85e1be9dd0e48809888de962323d3fb9f50",
+        "tasks": {
+          "tasks-a.buckets.json": "ca4b6f599f415f1cc1fc1786520f297802f553d9c5da0da87f3b88870b967fa5",
+          "tasks-a.json": "6dd72d219c78ff9e5b278cfb95c72beb737ffcb0dda10caa11b60909807f2351",
+          "tasks-b.buckets.json": "fa838313a9eb917243d1531f16adf32d2537dc82cc1f90709c36254639620343",
+          "tasks-b.json": "2ce0f1c886a19c2ea53cb6a3a5cdf4d844c6be2c0ae0c3c23e484a072dd4eeb1"
+        },
+        "vote_sha256": null
+      }
+    },
+    "cost-estimation": {
+      "sha256": "6174247df038be512ee90718854a68046dae0ace6b11dbe95585f3d01b9e2d59",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:04.388Z",
+      "from": "6ad5372319cd:bench/baselines/cost-estimation",
+      "frozen": {
+        "at": "2026-12-16T05:44:05.262Z",
+        "skill_md_sha256": "4d00088c9bdaa70fd822337191a99841b4f6eed245842667536f34093b5c724c",
+        "rules_sha256": "5a2a90f0597e4f11f22fe5098125080bdf74e02470d44fab15fc3ecce427827d",
+        "tasks": {
+          "tasks-a.buckets.json": "778fa3e4322f58964d3b2e17b9bf5a9e9225d736d5d021abb28a32e7b90bbf84",
+          "tasks-a.json": "9f8be2e2a06420aeceedf7e3e25d1b072e659afca4efc8eb90972e31b82abe4c",
+          "tasks-b.buckets.json": "ad0ab81b18a1928395bec788522123347fe99187721a7ef8f817a993b42ac3d5",
+          "tasks-b.json": "8794822d3354ecbb2f91d6d59750c02d8337718c2cbf00600e39237b25cfa164"
+        },
+        "vote_sha256": null
+      }
+    },
+    "cypress-test-implementation": {
+      "sha256": "607986818630ceb3c4976d688228e2c477727c0e4dc8bb84c222313f9b60e488",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:05.698Z",
+      "from": "6ad5372319cd:bench/baselines/cypress-test-implementation",
+      "frozen": {
+        "at": "2026-12-16T05:44:06.621Z",
+        "skill_md_sha256": "8528cb25074dc7b1d2fe2140364da236fc85301aff8d86cb10c24d421074e1bd",
+        "rules_sha256": "fee9d2c985e946d5d1f8f28089ae84428d8fc317e0728a5f0a4720c1b14c40ed",
+        "tasks": {
+          "tasks-a.buckets.json": "ab529695b043a5802e9be49c13f9d5831dc7c74906723d693bac052e206e2314",
+          "tasks-a.json": "d65942459b39bfd4ba26340de331b993635a2e978fbe42a0d5a8ce965b73b0a4",
+          "tasks-b.buckets.json": "25156a622d78e8eaf50a8f3d3822ed91ae038640c72e5f327dcc75367d194104",
+          "tasks-b.json": "e568320bea1c9874f5015ff10e48d00004497c5f5775a842ae928efb898a0ddb"
+        },
+        "vote_sha256": null
+      }
+    },
+    "decision-research": {
+      "sha256": "de1eb68728a6a6fa225a58aa3a16cfc951d9ebe5f4adf3e94786a4b1631692b0",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:07.071Z",
+      "from": "6ad5372319cd:bench/baselines/decision-research",
+      "frozen": {
+        "at": "2026-12-16T05:44:08.059Z",
+        "skill_md_sha256": "afd685275cbf7c21923128ebc88394355f74b26ed13e96808679b86533230a35",
+        "rules_sha256": "dedddfc868e7af74f286a76ba97851cdd017d07436fdb305c888738499f6d4b5",
+        "tasks": {
+          "tasks-a.buckets.json": "761b4dae71568ad57a7b54979562da145ab46af44e5045d2a4ca91ee152431b7",
+          "tasks-a.json": "8023ed41376695ae557bee11e567d4fc6ada6384380edb72151930497c8ac097",
+          "tasks-b.buckets.json": "9aa5a53ece0e1a8e130c3b714c61a754c0730acf6096b3bc93017e2966dc374d",
+          "tasks-b.json": "cc60c9b7f9d553e334cf04f80d0719ef927954be93f2cacecc96694424cdb107"
+        },
+        "vote_sha256": null
+      }
+    },
+    "delegation-protocol": {
+      "sha256": "5fb7f3cb4183cc46227acd8914eedb35298f32c495ad351bd1128cc17e8a6c38",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:08.466Z",
+      "from": "6ad5372319cd:bench/baselines/delegation-protocol",
+      "frozen": {
+        "at": "2026-12-16T05:44:09.410Z",
+        "skill_md_sha256": "8aef7681d68a1effa7d45ffaa561b98e695b9ebdd06a43f17ec29f3cc4757810",
+        "rules_sha256": "984e8c9af9be5822f53bebd2288632165be42db7e9a9e952ff6e02c1accb2a50",
+        "tasks": {
+          "tasks-a.buckets.json": "d62baa68bd52df46aa23c528c26fd8cfd3de9468fa3ebfc8d773869c1fd0a9e8",
+          "tasks-a.json": "94e23944b6f095d375bf01e877d6b63ed9e67da678842f695c4e9de0d110212f",
+          "tasks-b.buckets.json": "4ea255bccf87b9bda9ef1b3f490771f7b648731d52c602fee501e5760701073a",
+          "tasks-b.json": "d44e4724822132b1449c74ec7af78fe42efbd543f9095908ef93e201e44bdcda"
+        },
+        "vote_sha256": null
+      }
+    },
+    "deliberation-panel": {
+      "sha256": "3be7a0bd3e983c6481183c97f2051b31d67a8e7327f67c6e2c1ce982f1e40347",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:09.946Z",
+      "from": "6ad5372319cd:bench/baselines/deliberation-panel",
+      "frozen": {
+        "at": "2026-12-16T05:44:10.950Z",
+        "skill_md_sha256": "472d4d01bff302079499ffdb2456e91816750796953af65dcc7e126538063d45",
+        "rules_sha256": "8d3948e3ff5cd4f0367b9efe409356d6982125318a2bad12f55c6df32a74864b",
+        "tasks": {
+          "tasks-a.buckets.json": "585ad472e58b81097e7f277ab5ce89bf2426cc09ce196c602ffee153419e1dc5",
+          "tasks-a.json": "94427ebc3ff8d688c24267411efd0508727a9f01b4979df21badd16cd44e7053",
+          "tasks-b.buckets.json": "f4a4fefc9b8f384c67caaf13c0d99d4f2420dfdf882d9de6b3ba64b243360d69",
+          "tasks-b.json": "4ba44d045bad3330109ded5dd3d2268a7a211fdb22d16d5e6270ffa0ef192983"
+        },
+        "vote_sha256": null
+      }
+    },
     "design-quality-check": {
       "sha256": "2b1711ca964053bbec145c4fce392a8d3f05a84fb943ddde12c4dd47632972d4",
       "by": "nihitkas (owner approved in chat 2026-11-30; recorded by Mate)",
@@ -55,11 +207,163 @@
       "date": "2026-11-30",
       "from": "../../../../../../../../../../var/tmp/konductor-skill-review/reviewed"
     },
+    "docx-conversion": {
+      "sha256": "db4f3e8bbae2e86e308d02ad58b3095d064f1fc9dcf89efb49d8951c2d869a89",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:11.404Z",
+      "from": "6ad5372319cd:bench/baselines/docx-conversion",
+      "frozen": {
+        "at": "2026-12-16T05:44:12.308Z",
+        "skill_md_sha256": "0c360ba23b32b9672171ade1ff01c03001c1375980d52f43ee93372e9e750f76",
+        "rules_sha256": "ee17ede679a57ff223755d3b8f927e2864ab804a54b786b2f2b98fd6c40c414b",
+        "tasks": {
+          "tasks-a.buckets.json": "3e55bb3fcf44d5b5410f80d22f2843037e437d3dc0f48c48fd39527f955632df",
+          "tasks-a.json": "1422daae72bbe0cb5e68843f437c04411e5fd34591ac042070901c54ff99e44b",
+          "tasks-b.buckets.json": "750cef0fef80313ac27d1f47c7a3b09443c1b6e77fee63e16ad8bd43cab0030a",
+          "tasks-b.json": "2ae2593906096ddbf9a96b9c48329e4830ca85a4d632bb1210717686a57106d3"
+        },
+        "vote_sha256": null
+      }
+    },
+    "dom-inspection": {
+      "sha256": "f4697b9c026a23ab22d917102f4ee8ea9593a0635aa513bf5cddb3d6b12e50ac",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:12.843Z",
+      "from": "6ad5372319cd:bench/baselines/dom-inspection",
+      "frozen": {
+        "at": "2026-12-16T05:44:13.835Z",
+        "skill_md_sha256": "df7206c515391f70536aa27ad7642afec8d5a833abfb30425e8f7a234f9c4492",
+        "rules_sha256": "29f5da19c17bf506c7997410bee1d5ea0ffce56152ebb411fc0fc39d2b4ebfba",
+        "tasks": {
+          "tasks-a.buckets.json": "770f98ca1a394b42610ed65f5885eb3e8c8550b4aa0df4df3ccf0d836263a5be",
+          "tasks-a.json": "75783c2bcf65adba9f88d0f59598db7720db477b9b44b884e34f296dd221ae03",
+          "tasks-b.buckets.json": "102a711e0cca81b9db5ee54e685f60c1680d2d22a334ed0eb3ae5e5b337a5660",
+          "tasks-b.json": "bedd34f13d63f49609eea6517ad1a1fee93d7760d276238aac22fd5013f6eb36"
+        },
+        "vote_sha256": null
+      }
+    },
+    "external-research": {
+      "sha256": "0eb5ecda54a411aa5e56545de3a6cc62404cce0db9f8e0e3509bc36b626fae53",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:14.343Z",
+      "from": "6ad5372319cd:bench/baselines/external-research",
+      "frozen": {
+        "at": "2026-12-16T05:44:15.381Z",
+        "skill_md_sha256": "701e272251bd4d63475b3c3cc2ccbeb3724ebffee2607ab54ac6ea0620a6da52",
+        "rules_sha256": "53a10fc06984c2f76c3bc6de2e6ad78692d1234b3d04bdb2316806ab36aeb823",
+        "tasks": {
+          "tasks-a.buckets.json": "87e2a1238e05828bbff371f488ba886e9b38db7627943092e528601fc2b5202f",
+          "tasks-a.json": "150f33e8f1853df4fe9454561061c04d867733795bd7ffd94c505c97b4b6c1b5",
+          "tasks-b.buckets.json": "9bf532bd656a318e83b9730f7332c1e51ad71be10da19f621d676a20e2b8df72",
+          "tasks-b.json": "7ef9ba3b5b62428f1efd8a682036d3a00deed16daf120ca90caa48ea78871bc1"
+        },
+        "vote_sha256": null
+      }
+    },
+    "find-aws-skills": {
+      "sha256": "3d9024304fc7917e0cd910d0941564a4ca53ba8d6883bd6ef59598a4d488c997",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:15.867Z",
+      "from": "6ad5372319cd:bench/baselines/find-aws-skills",
+      "frozen": {
+        "at": "2026-12-16T05:44:16.814Z",
+        "skill_md_sha256": "ad272f55a19917c2e4f366283a258f8b787d3558c3c20a28ad9c875f5744e707",
+        "rules_sha256": "76c5c02d7b2abd6c49880b0bdaf53049572b85b149250db967d28d400b8936ae",
+        "tasks": {
+          "tasks-a.buckets.json": "95985d340a01a5ab4c68bf6cdeff6f5805f38082c9181464ff5546969e721d25",
+          "tasks-a.json": "05e6280e0551059842bc6d0ee4f2d721c961de94d989b71aa857f2a4e3eaab0a",
+          "tasks-b.buckets.json": "9651420f935027efcdc2276bb39208ce57d51e15f124773f82165c0e389c0bf1",
+          "tasks-b.json": "99255247dd93b3b64666a1c61bf33d5251d4e41e62c16c2e7a073a838fd1bcc6"
+        },
+        "vote_sha256": null
+      }
+    },
+    "k-aspect-review": {
+      "sha256": "c89263c615b038d1efa5ef161e25116e0bf2aa05ed1ed05e0c2f23d828169843",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:17.231Z",
+      "from": "6ad5372319cd:bench/baselines/k-aspect-review",
+      "frozen": {
+        "at": "2026-12-16T05:44:18.238Z",
+        "skill_md_sha256": "5b8f147f90560b249479db9fa9bbabdae4d2fc0efc4aac64d462dee3253eba20",
+        "rules_sha256": "617b613548b5eb677f2330978fd9f5016c1365cc416fcf6ac93dff7af84a757f",
+        "tasks": {
+          "tasks-a.buckets.json": "aecd1a8bb4229629061b56b1e90495fce56eb13e13faef5592bde786c8977d41",
+          "tasks-a.json": "525bed639d7f7acf63b2b3084002d7e0f943e2ad9e746446be2e2c750157a529",
+          "tasks-b.buckets.json": "7cf548448068edbbc27f9f6b49352b4056e2027667769a75e2cb6eedf3513587",
+          "tasks-b.json": "e8232088fa404aa5ccad508fddadc25079873ec2b7ae5e0c8d16e52ff24cc600"
+        },
+        "vote_sha256": null
+      }
+    },
+    "k-code-simplifier": {
+      "sha256": "8aa5acba05b3e729ef394b87082f172218923f607e6bf64ed9fb49bd014db44d",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:18.703Z",
+      "from": "6ad5372319cd:bench/baselines/k-code-simplifier",
+      "frozen": {
+        "at": "2026-12-16T05:44:19.617Z",
+        "skill_md_sha256": "2eaf696cffff8f1a68356dfcd6a80de9805228d9e49ce8aa6dc6e3764ccac48c",
+        "rules_sha256": "644fabeef3d7f0f579e90b03f17e28142dbe6551f74ceff8e867d9920ff21d80",
+        "tasks": {
+          "tasks-a.buckets.json": "4914aa22331a5ef0ab825dac3a446c24741aa2a79874f611102a4926a4d5cabf",
+          "tasks-a.json": "faacf12f270a29ee262f24ee953b4b20e7626926b38b967c4e962eced87ad5d4",
+          "tasks-b.buckets.json": "745fd1faa5005721aeee2971251de105bbbebe2ca384d4a2cbd6f7cfc59b32ab",
+          "tasks-b.json": "af5d49bbbcf4d637f6b768e4827f98ac2ecf1e59a29ef4f2436c78692a2c6d6b"
+        },
+        "vote_sha256": null
+      }
+    },
     "kiro-requirements-generation": {
       "sha256": "9075009757771056957b754fa0bd1713108d47ba493a32aa39fa97a87d58739c",
       "by": "nihitkas",
       "date": "2026-12-07",
       "from": "../../../../../../../../../../tmp/sign-skill.yRUF/kiro-requirements-generation"
+    },
+    "legacy-to-agentic-estimate": {
+      "sha256": "3ab81f50330ac94ce03d315809e49c1bec9f02e57474aeedfd09df358a1dfd5c",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:20.090Z",
+      "from": "6ad5372319cd:bench/baselines/legacy-to-agentic-estimate",
+      "frozen": {
+        "at": "2026-12-16T05:44:21.239Z",
+        "skill_md_sha256": "1e1469b640c924e88e89c1a2ba84b37cb2df81d5b21536c10aa8377ea9bd78a8",
+        "rules_sha256": "c31d6cfa7981bb16630982b4ea6602f42c6ec38c34532b82c1277def3e81784e",
+        "tasks": {
+          "tasks-a.buckets.json": "681c6b1df1e8b28838e07f71a1c4bb4274ba6a38b2fc63e971ca8bdf8732e794",
+          "tasks-a.json": "c2efd7929dc1ddc67af3736a4ebbc9ff47ed6f21c1d6a636bbb3cbfc15cb01e2",
+          "tasks-b.buckets.json": "28b2f2f20d90b43e9c76cc7acb839dedac1d56dcf913d8bb38163f525720991d",
+          "tasks-b.json": "692d32b88b3bc0f01258e555e126e62c5a6ebb6f5af462a3228a30167217d9b9"
+        },
+        "vote_sha256": null
+      }
+    },
+    "persistent-memory": {
+      "sha256": "402ab8c855c1c2d304d84d3b4ecd099f246e47fd4423dcc302e1d2fa22fc0816",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:21.630Z",
+      "from": "6ad5372319cd:bench/baselines/persistent-memory",
+      "frozen": {
+        "at": "2026-12-16T05:44:22.540Z",
+        "skill_md_sha256": "6bf6d05a044154364ca323a48fa7176efd5352d4dd1827a8c02b9fe324bc2f41",
+        "rules_sha256": "71e6117d2b4930baae0e24fcc197c1a6a5fc743c7cc0c0aaf893a6735b1a2c8d",
+        "tasks": {
+          "tasks-a.buckets.json": "c1835a41a694ae85854f288b95df41755f84fb5d5706df5c7b62f4c9b3287275",
+          "tasks-a.json": "3c9111ed1d1742423da068b33125b5678c9146cb43ffe05c4db30df66ea69852",
+          "tasks-b.buckets.json": "0a184af586bb9f6dd534b2348868e204aabd6528b65d89cf77961f933b4a23ab",
+          "tasks-b.json": "5bb80ed95064e53b7dc31cf6405475c990e7f3850582094ef094604d464c7e0c"
+        },
+        "vote_sha256": null
+      }
     },
     "pre-planning-analysis": {
       "sha256": "6e921f0a2092b85bc2abb572ba767b7a0c12d40bc0b32c6b0f09fd0defbb536f",
@@ -73,6 +377,25 @@
       "date": "2026-12-07",
       "from": "../../../../../../../../../../tmp/sign-skill.yRUF/program-planning"
     },
+    "progress-tracking": {
+      "sha256": "e2cee0795e9af554b60c3d8d0192fac195393a7d9fa2e3ab11e2364a4b7b990b",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:22.975Z",
+      "from": "6ad5372319cd:bench/baselines/progress-tracking",
+      "frozen": {
+        "at": "2026-12-16T05:44:23.948Z",
+        "skill_md_sha256": "fabd98149c2a8198b6f3306bfcc27d55dc4a82891f5cbf58289876be3138a573",
+        "rules_sha256": "f9e6ca37c39c340a607a75248d9f639348bf191f4001c7f2d220dbb60149105d",
+        "tasks": {
+          "tasks-a.buckets.json": "6fe4c02ca8cc42339a68a062c1fbc50f80c1636ec253d112272500d30aad62f3",
+          "tasks-a.json": "7191eac4c1dd9f944957cd17a80562ab435fcaa2b9a6427316af15dd02a46df0",
+          "tasks-b.buckets.json": "abfbe13d81dccea83ce02eff472edf11fc248c24f15edebf40514946eca4c188",
+          "tasks-b.json": "51bc1583be15d39057594221174d490161de6ec46bf26fe453f97818cf41be29"
+        },
+        "vote_sha256": null
+      }
+    },
     "risk-management": {
       "sha256": "1e4fc84c36155fbca1fa989c226836b0cfff1d417cb5ed21e062643c1849f4d5",
       "by": "nihitkas",
@@ -84,6 +407,44 @@
       "by": "nihitkas",
       "date": "2026-12-07",
       "from": "../../../../../../../../../../tmp/sign-skill.yRUF/security-test-generation"
+    },
+    "socratic-elicitation": {
+      "sha256": "f2bbe86435fc16aae5d8a24c231d36e9eecac7561bde20a561fd297fbc5f615e",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:24.428Z",
+      "from": "6ad5372319cd:bench/baselines/socratic-elicitation",
+      "frozen": {
+        "at": "2026-12-16T05:44:25.340Z",
+        "skill_md_sha256": "e7434af052a42466a47f83664c5ef1fed885768ac3f3f9727d786b8952505655",
+        "rules_sha256": "1105cbd221bedf501005d54f5069a647206896ff0d9035be2d33dd62727bde97",
+        "tasks": {
+          "tasks-a.buckets.json": "0d19cdcc7207c12510b0f0bb0c4e4ab34ea5b1efa4291a0c55af57dad5950400",
+          "tasks-a.json": "606d3a30649615cedf2ca6e3340841c85a423a6c632f5180faf71087322873a1",
+          "tasks-b.buckets.json": "38d1aaac46cd91ba3acb7e90ed5b73fac25682efdad0893f607d08f83682f8c7",
+          "tasks-b.json": "21214e2a0823d58a3ac968bb58779ebd3a8e72b8d827936382fcda8cd76fe020"
+        },
+        "vote_sha256": null
+      }
+    },
+    "sop-state-management": {
+      "sha256": "26f050623420df0c09b6201bef2ffa5d210da70c55970ebb1ba9c599ab45ddc1",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:25.832Z",
+      "from": "6ad5372319cd:bench/baselines/sop-state-management",
+      "frozen": {
+        "at": "2026-12-16T05:44:26.978Z",
+        "skill_md_sha256": "8840e490533c87c7b836aadbc53b040b6c0091b313cd30da678923273f919c2d",
+        "rules_sha256": "e475b6d2982dc38db489c17aa6e4978ad730eb920f8ad831e1270468572a73c2",
+        "tasks": {
+          "tasks-a.buckets.json": "97a1a43e3790ebecb4a5d8133954ba324a32fab6d3a062749e430585e6badeef",
+          "tasks-a.json": "ea2b0fac818d507712357f4ef8f438f27f25648666be0c74bb617966f55e37a4",
+          "tasks-b.buckets.json": "7cafb793785951aba9402f4201d66e682aade9ceb2822dcf33161dd274a04d9b",
+          "tasks-b.json": "535a6c181f45f794bb44c836b0fe815f5683d2a10d6f0e89fda35fd68ad2ca94"
+        },
+        "vote_sha256": null
+      }
     },
     "task-decomposition": {
       "sha256": "b222c49832e497ad13b6d44b396e2e75b0649127d13a768db209313ec238bc62",
@@ -102,6 +463,25 @@
       "by": "nihitkas (owner approved in chat 2026-11-30; recorded by Mate)",
       "date": "2026-11-30",
       "from": "../../../../../../../../../../var/tmp/konductor-skill-review/reviewed"
+    },
+    "workspace-skills": {
+      "sha256": "35705d4bb8d862579d765915dd4505a2bf835de8ad21c7af356d0b052e155801",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T05:44:27.571Z",
+      "from": "6ad5372319cd:bench/baselines/workspace-skills",
+      "frozen": {
+        "at": "2026-12-16T05:44:28.575Z",
+        "skill_md_sha256": "82413c4384d89600d5aa0c13aeecebafed5937554bafd8c985e17d3c369a431a",
+        "rules_sha256": "6a5692859b717ecc331ad09a694bef8823c305a9b340bf9e01f21eb26d90688e",
+        "tasks": {
+          "tasks-a.buckets.json": "a467acf0f9fc3517df89ab90efff59b1b8016629d5285fa5ea1083eae7c7e99a",
+          "tasks-a.json": "0830bb7190e2b95fadfc28095506753cbe460b7ed62303e85297b1f5be59445a",
+          "tasks-b.buckets.json": "f90b6a5971be7a8ffef443de9f799f2e293e3afc30d206b4e34ed5fee87e7390",
+          "tasks-b.json": "08ee3bd8636cbcf09893a7d50159a023bb4eb7cf9675f4b2d49c5eaacb4fedeb"
+        },
+        "vote_sha256": null
+      }
     }
   }
 }

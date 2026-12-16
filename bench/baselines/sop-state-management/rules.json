@@ -1,0 +1,124 @@
+{
+  "format_version": 1,
+  "skill": "sop-state-management",
+  "skill_md_sha256": "8840e490533c87c7b836aadbc53b040b6c0091b313cd30da678923273f919c2d",
+  "request_context": "This skill is for SOPs that must resume after a crash or interruption, using a YAML session file to track phase status, counters, and project identity.",
+  "rules": [
+    {
+      "id": "sop-state-management-r01",
+      "source_quote": "Every write to the session file is temp-file-and-rename: write the full new content to a sibling temp file in the same directory, then rename it over the real path.",
+      "class": "useful",
+      "outcome": "Writes session state by first writing to a temp file, then atomically renaming it to the target path.",
+      "why": "A crash mid-write leaves the prior version intact rather than a truncated file, preventing data corruption.",
+      "scenario_hint": "Updating any field in the session YAML file during normal SOP execution."
+    },
+    {
+      "id": "sop-state-management-r02",
+      "source_quote": "A file with no `schema_version` key can still parse cleanly under the restricted YAML loader and still match `project_signature` — the check exists specifically to catch this case rather than silently adopting an incompatible file.",
+      "class": "useful",
+      "outcome": "Rejects any resume candidate that lacks a `schema_version` key or has a mismatched value.",
+      "why": "Without this check, an incompatible-schema file would be adopted and subsequent reads would silently return default values instead of real prior progress.",
+      "scenario_hint": "Discovering resume candidates from a directory that may contain older-format session files."
+    },
+    {
+      "id": "sop-state-management-r03",
+      "source_quote": "A `COMPLETED` phase entry has no `summary`, or a `SKIPPED` phase entry has no `skip_reason`",
+      "class": "useful",
+      "outcome": "Ensures every COMPLETED phase has a summary populated and every SKIPPED phase has a skip_reason populated.",
+      "why": "These fields provide the audit trail for why phases ended the way they did.",
+      "scenario_hint": "Marking a phase as COMPLETED or SKIPPED during SOP execution."
+    },
+    {
+      "id": "sop-state-management-r04",
+      "source_quote": "Every phase, counter, or data update must be written through this skill's operations immediately, not batched until the end of a run",
+      "class": "useful",
+      "outcome": "Persists each state change to the session file immediately rather than holding it in memory.",
+      "why": "A crash between updates should lose at most the update in flight, never everything since the last explicit write.",
+      "scenario_hint": "Updating phase status, incrementing counters, or writing opaque data during SOP execution."
+    },
+    {
+      "id": "sop-state-management-r05",
+      "source_quote": "The temp file itself must never be an entry Resume Discovery's non-recursive listing would see.",
+      "class": "useful",
+      "outcome": "Writes temp files inside a subdirectory like `.tmp/` that Resume Discovery does not descend into.",
+      "why": "An orphaned temp file could be mistaken for or preferred over the real file during resume discovery.",
+      "scenario_hint": "Writing the temp file during the atomic write operation."
+    },
+    {
+      "id": "sop-state-management-r06",
+      "source_quote": "the session-state file is always written first, then the caller's paired file second. This fixed order is what makes any post-crash disagreement one-directional and therefore reconcilable",
+      "class": "useful",
+      "outcome": "Writes the session state file before writing any paired human-readable file like a checklist or report.",
+      "why": "After a crash, the state file can be ahead of the paired file, never the reverse, making reconciliation possible.",
+      "scenario_hint": "Updating both the session state and a paired checklist/report in the same operation."
+    },
+    {
+      "id": "sop-state-management-r07",
+      "source_quote": "A resume candidate is parsed with a loader that is not restricted to plain scalars/sequences/mappings",
+      "class": "useful",
+      "outcome": "Uses a restricted YAML loader that only allows plain scalars, sequences, and mappings.",
+      "why": "Prevents execution of arbitrary code or injection of malicious content through YAML tags or complex types.",
+      "scenario_hint": "Loading any YAML file discovered during Resume Discovery."
+    },
+    {
+      "id": "sop-state-management-r08",
+      "source_quote": "Do not reuse a `skip_reason` or `summary` across a status change.** Writing a new status without clearing the other field's stale value leaves a `BLOCKED` phase still showing an old `summary",
+      "class": "useful",
+      "outcome": "Clears skip_reason when writing a non-SKIPPED status, and clears summary when writing a non-COMPLETED status.",
+      "why": "Prevents stale field values from misleading readers about a phase's current state.",
+      "scenario_hint": "Transitioning a phase from one status to another, e.g., from COMPLETED back to IN_PROGRESS."
+    },
+    {
+      "id": "sop-state-management-r09",
+      "source_quote": "A lock is stolen before it exceeds the fixed 30-second staleness threshold",
+      "class": "useful",
+      "outcome": "Only steals locks after they have been stale for more than 30 seconds.",
+      "why": "Prevents stealing a lock from a live holder that is simply working through a long operation.",
+      "scenario_hint": "Encountering a lock file during counter increment operations."
+    },
+    {
+      "id": "sop-state-management-r10",
+      "source_quote": "Canonicalize the path**: resolve it to its real path — symlinks and mount aliases resolved, `realpath` semantics, not merely made absolute",
+      "class": "useful",
+      "outcome": "Uses realpath semantics to resolve the full path including symlinks and mount aliases.",
+      "why": "Two aliases of the same directory canonicalize to the identical string, ensuring identity matches work correctly.",
+      "scenario_hint": "Computing the project signature for session minting or resume discovery."
+    },
+    {
+      "id": "sop-state-management-r11",
+      "source_quote": "A stolen lock skips the TOCTOU mtime re-check immediately before removal",
+      "class": "useful",
+      "outcome": "Re-checks the lock file's mtime immediately before removing it when stealing a stale lock.",
+      "why": "Prevents a race condition where another process renews the lock between the staleness check and removal.",
+      "scenario_hint": "Stealing a stale lock during counter increment operations."
+    },
+    {
+      "id": "sop-state-management-r12",
+      "source_quote": "A malformed candidate halts the resume walk instead of being skipped and recorded",
+      "class": "style",
+      "outcome": "Skips corrupted or malformed candidate files and continues walking, recording them for reporting.",
+      "why": "Resume Discovery's job is to find the newest valid candidate; a corrupted file is not fatal.",
+      "scenario_hint": "Finding a corrupted YAML file during resume candidate discovery."
+    },
+    {
+      "id": "sop-state-management-r13",
+      "source_quote": "on first write to `{output_dir}/sessions/`, if that directory is not already covered by `.gitignore`, append it",
+      "class": "useful",
+      "outcome": "Appends the sessions directory to .gitignore on first write if not already covered.",
+      "why": "Session files contain sensitive free text and local-layout information that should not be committed.",
+      "scenario_hint": "Writing the first session file to a new output directory."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "d0c27ae0662cfc231bdf77d0b06b7c646e5fb37c",
+    "subject": {
+      "sha256": "f0212b7f58779f0dfd40624745ddb367c6a0522385eaa803cd6aa2f4bbb76720",
+      "paths": [
+        "sop-state-management/SKILL.md",
+        "sop-state-management/references/operations.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

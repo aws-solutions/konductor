@@ -40,6 +40,12 @@
     "agents-md-authoring/tasks-rules-n8a.json": "80e34e715277300652d92a1967510b7c15598db05f254f184fa114b8b3464060",
     "agents-md-authoring/tasks-rules-n8ac.buckets.json": "7a687b75dc0a814a53fae74e8086f0a043a1dd7c36726f74abe956253ba838e9",
     "agents-md-authoring/tasks-rules-n8ac.json": "9da9dea608129048f92ce73c004cfd14af45c4cf36368dc116b59c637e744783",
+    "app-discovery/rules.json": "9bd94a9cec2f4f64f0d296d2f47aaed63b03cc2b8c1f84053e96fa240faddb42",
+    "app-discovery/selection.json": "f0cc25ba9b4de62ace967d2186fb37be70d0ec0df4e4577357504213083fedc1",
+    "app-discovery/tasks-a.buckets.json": "868564629cf5a8b194f17f8254de29c01ae70322e562f9aa02b5eb6536cc1a6a",
+    "app-discovery/tasks-a.json": "fbfaea59f5fbb410091f5ae62def687b4cc69c15ec63afecd7fda860c2cc2eb4",
+    "app-discovery/tasks-b.buckets.json": "20599b283d18872a86a30d66e7615bb4ca667fb547c9cf063a9b6271810ef3ca",
+    "app-discovery/tasks-b.json": "7ea772b2794026ff260cd9c7d3034cf147f79ddeea7ee75c2fbeafc5e53c84e1",
     "architecture-advisor/rules.json": "659fc920b16813ca7518f2539047c82a2aae1e8d185b700b49595687fef9252f",
     "architecture-advisor/tasks-rules-b3.buckets.json": "12142c58fc23fddf9cb7e977017875cbb30b548f006363c73928d1d38eaeff49",
     "architecture-advisor/tasks-rules-b3.json": "8ba775401927c4f1c5d238e28dc5b7de517a1c3c4da4e06fd649d821913b4d14",
@@ -55,6 +61,12 @@
     "argumentation-reference/tasks-rules-n8k.json": "60c13972ab7feba9c2a39522e549c39e9be9e71d362d41d1c984c8d6d097f4f9",
     "argumentation-reference/tasks-rules-n8kc.buckets.json": "a7829758eb3efa5ff3bfa5299274f2508e8e012c9e6b928381ca32913826ba4b",
     "argumentation-reference/tasks-rules-n8kc.json": "94b5659746d90fab69bd9ace5d12cec732ae36b0e0ebaf5cbd8a773b90269bcd",
+    "aws-service-validator/rules.json": "d0fcdf907f007a0aa9f2263a72d3e513e5628c2f0205092f9075183b0cb4b1d9",
+    "aws-service-validator/selection.json": "8cc78d7fadd215257382037459208cc207ed8ef2cf271878eb74261b47137118",
+    "aws-service-validator/tasks-a.buckets.json": "5a5fbd28f65e3423745d7dc7756036c90f033294907fca743c6cd068bef7f771",
+    "aws-service-validator/tasks-a.json": "cbc0eec1221eb3a9af2b048583c2e1853748916f59bf73c5ea6553147de98dc3",
+    "aws-service-validator/tasks-b.buckets.json": "89a4cc731e94eec651b304c319ef02f8ddbe83fdc94baa12d9572fbd311e552f",
+    "aws-service-validator/tasks-b.json": "81c7fc3f02c7c28ffb6a8b60aaefbfd192a77ef403a3095cd9a380fa7a9f8913",
     "backend-development/rules.json": "9f38e9f51bf3c5a526d4e3caf8e8cd630a7790943fd1b7c8df5a41b58290121a",
     "backend-development/tasks-rules-b3.buckets.json": "b80b6bb0daaee569299284733f0e90113de39ae5fd46c42b6a5da870217ca012",
     "backend-development/tasks-rules-b3.json": "35b2684c5c91e4ddf90628977d75e4dc2ef959bf25350fae0a9c44477df31bb7",
@@ -65,6 +77,12 @@
     "backend-review/tasks-rules-n1.json": "b528c44c283a11f8a5d78edd4b7a33383bf57a480c2b93b22490cf40ebb09786",
     "backend-review/tasks-rules-v1.buckets.json": "3c100988bc24a6725791d79f86c998b58b56c36eb9e2867315a75c8f2491dbef",
     "backend-review/tasks-rules-v1.json": "f11206f9957083d3573ee89a055789030bf388e475f82e3eb35d1be1ab327fee",
+    "claude-teams-behavior/rules.json": "02451b3902a0d374072b2beffdf8e85e1be9dd0e48809888de962323d3fb9f50",
+    "claude-teams-behavior/selection.json": "0624776532b2035dbfafa569631a9ef4e094eea9a9f9ded5205b4eb85f3e0272",
+    "claude-teams-behavior/tasks-a.buckets.json": "ca4b6f599f415f1cc1fc1786520f297802f553d9c5da0da87f3b88870b967fa5",
+    "claude-teams-behavior/tasks-a.json": "6dd72d219c78ff9e5b278cfb95c72beb737ffcb0dda10caa11b60909807f2351",
+    "claude-teams-behavior/tasks-b.buckets.json": "fa838313a9eb917243d1531f16adf32d2537dc82cc1f90709c36254639620343",
+    "claude-teams-behavior/tasks-b.json": "2ce0f1c886a19c2ea53cb6a3a5cdf4d844c6be2c0ae0c3c23e484a072dd4eeb1",
     "code-review/kept-rules-b6.json": "4934cefbe3bd82d4b1b972378101aae14211a8bcca83129aecb1dce07d8f7583",
     "code-review/kept-rules-c5.json": "1fab85c65cb6d72d93436318a00e78ff382f10099c28a0d7e474a918575063e1",
     "code-review/rules.json": "04e97748cf87874f090c6c863c5bf023b511afff88ebae3b2cbad6bc82af0c20",
@@ -77,11 +95,41 @@
     "constraints/tasks-rules-n8k.json": "ecb4e076d1a73685197097313f1d22d3a1180d9885b779f6fe73a4d73a2f8918",
     "constraints/tasks-rules-n8kc.buckets.json": "fcc1321b2c929544a9a7ebd0ba0b578e1237457e250fc665db81c988fd019f48",
     "constraints/tasks-rules-n8kc.json": "9a451c318d07bd1710e7940faafd8d569463f07519430080bad5f8cf0db5e594",
+    "cost-estimation/rules.json": "5a2a90f0597e4f11f22fe5098125080bdf74e02470d44fab15fc3ecce427827d",
+    "cost-estimation/selection.json": "e63366c1a0d846c7e6c80c9af6d2598200c71e21fd843e525d262799f97b5c0a",
+    "cost-estimation/tasks-a.buckets.json": "778fa3e4322f58964d3b2e17b9bf5a9e9225d736d5d021abb28a32e7b90bbf84",
+    "cost-estimation/tasks-a.json": "9f8be2e2a06420aeceedf7e3e25d1b072e659afca4efc8eb90972e31b82abe4c",
+    "cost-estimation/tasks-b.buckets.json": "ad0ab81b18a1928395bec788522123347fe99187721a7ef8f817a993b42ac3d5",
+    "cost-estimation/tasks-b.json": "8794822d3354ecbb2f91d6d59750c02d8337718c2cbf00600e39237b25cfa164",
+    "cypress-test-implementation/rules.json": "fee9d2c985e946d5d1f8f28089ae84428d8fc317e0728a5f0a4720c1b14c40ed",
+    "cypress-test-implementation/selection.json": "304605a963ddfe39b1602765144db51c4abf21eff5688ba4f28110d87da0f62b",
+    "cypress-test-implementation/tasks-a.buckets.json": "ab529695b043a5802e9be49c13f9d5831dc7c74906723d693bac052e206e2314",
+    "cypress-test-implementation/tasks-a.json": "d65942459b39bfd4ba26340de331b993635a2e978fbe42a0d5a8ce965b73b0a4",
+    "cypress-test-implementation/tasks-b.buckets.json": "25156a622d78e8eaf50a8f3d3822ed91ae038640c72e5f327dcc75367d194104",
+    "cypress-test-implementation/tasks-b.json": "e568320bea1c9874f5015ff10e48d00004497c5f5775a842ae928efb898a0ddb",
+    "decision-research/rules.json": "dedddfc868e7af74f286a76ba97851cdd017d07436fdb305c888738499f6d4b5",
+    "decision-research/selection.json": "5482161d812a1c3940ebb28c77e926c297af3529f7c31daea4154a95168f64f6",
+    "decision-research/tasks-a.buckets.json": "761b4dae71568ad57a7b54979562da145ab46af44e5045d2a4ca91ee152431b7",
+    "decision-research/tasks-a.json": "8023ed41376695ae557bee11e567d4fc6ada6384380edb72151930497c8ac097",
+    "decision-research/tasks-b.buckets.json": "9aa5a53ece0e1a8e130c3b714c61a754c0730acf6096b3bc93017e2966dc374d",
+    "decision-research/tasks-b.json": "cc60c9b7f9d553e334cf04f80d0719ef927954be93f2cacecc96694424cdb107",
     "decision-writing/rules.json": "129e57431a41b7a91c13e05b42cef2b80850d3b021b4f1a2f073e9afa3247d00",
     "decision-writing/tasks-rules-b6.buckets.json": "03c6483df0c0e432cf84e4b7edf7861a81f819fbb9ade042297c374096bc87e3",
     "decision-writing/tasks-rules-b6.json": "0366fb7759df09438641d197d645c9dd5e006d921dfaf740cc79d94f90745e6c",
     "decision-writing/tasks-rules-n1.buckets.json": "051ccb1015d56eb6e7b800868be64990187c6dc901057e253403a04af92eba39",
     "decision-writing/tasks-rules-n1.json": "0c1323fe5da2df3f7a38d09192261eadb2031e31907214181d2233a2fcf39296",
+    "delegation-protocol/rules.json": "984e8c9af9be5822f53bebd2288632165be42db7e9a9e952ff6e02c1accb2a50",
+    "delegation-protocol/selection.json": "ebf9e7022e6586f4f1cc53b1e8df6f85e6894ed1d3266ee3c617208459b1b936",
+    "delegation-protocol/tasks-a.buckets.json": "d62baa68bd52df46aa23c528c26fd8cfd3de9468fa3ebfc8d773869c1fd0a9e8",
+    "delegation-protocol/tasks-a.json": "94e23944b6f095d375bf01e877d6b63ed9e67da678842f695c4e9de0d110212f",
+    "delegation-protocol/tasks-b.buckets.json": "4ea255bccf87b9bda9ef1b3f490771f7b648731d52c602fee501e5760701073a",
+    "delegation-protocol/tasks-b.json": "d44e4724822132b1449c74ec7af78fe42efbd543f9095908ef93e201e44bdcda",
+    "deliberation-panel/rules.json": "8d3948e3ff5cd4f0367b9efe409356d6982125318a2bad12f55c6df32a74864b",
+    "deliberation-panel/selection.json": "5b267b29270903aaed42e6cb161087d77b9089e27afc8e837fa76257ebf4a8e9",
+    "deliberation-panel/tasks-a.buckets.json": "585ad472e58b81097e7f277ab5ce89bf2426cc09ce196c602ffee153419e1dc5",
+    "deliberation-panel/tasks-a.json": "94427ebc3ff8d688c24267411efd0508727a9f01b4979df21badd16cd44e7053",
+    "deliberation-panel/tasks-b.buckets.json": "f4a4fefc9b8f384c67caaf13c0d99d4f2420dfdf882d9de6b3ba64b243360d69",
+    "deliberation-panel/tasks-b.json": "4ba44d045bad3330109ded5dd3d2268a7a211fdb22d16d5e6270ffa0ef192983",
     "design-doc-guidelines/kept-rules-b6.json": "1041646ed68534ecba04bc412b67068ad102821ce786ada6bc9a95226139d394",
     "design-doc-guidelines/kept-rules-c5.json": "8964ff8de396ba30293b761fbbd1397ec209c8933d3f580bd57b6c3c058c1ca4",
     "design-doc-guidelines/rules.json": "403df5ee649fc95ced683cb6a4e21cc283ae917f9664e2f8d6041e013da6b672",
@@ -115,6 +163,18 @@
     "doc-accuracy-analyzer/tasks-pilot-a.json": "98c94ae1500492a349b50cd2b5aa09615f7a67c018ea8b23cb4ef39f116904be",
     "doc-accuracy-analyzer/tasks-pilot-b.buckets.json": "a334833413e99b9a87555772bfa1df6978df6d25a4d966caa0e3433e4ee0cd45",
     "doc-accuracy-analyzer/tasks-pilot-b.json": "73455f9d05285dd233564e7400099797e0dd2fb375d2973fd6b8c7d60e0d1303",
+    "docx-conversion/rules.json": "ee17ede679a57ff223755d3b8f927e2864ab804a54b786b2f2b98fd6c40c414b",
+    "docx-conversion/selection.json": "91b6901daa4909ba4005734461709c8c3f59d4fdc4a6d0ba0f66402418adaa28",
+    "docx-conversion/tasks-a.buckets.json": "3e55bb3fcf44d5b5410f80d22f2843037e437d3dc0f48c48fd39527f955632df",
+    "docx-conversion/tasks-a.json": "1422daae72bbe0cb5e68843f437c04411e5fd34591ac042070901c54ff99e44b",
+    "docx-conversion/tasks-b.buckets.json": "750cef0fef80313ac27d1f47c7a3b09443c1b6e77fee63e16ad8bd43cab0030a",
+    "docx-conversion/tasks-b.json": "2ae2593906096ddbf9a96b9c48329e4830ca85a4d632bb1210717686a57106d3",
+    "dom-inspection/rules.json": "29f5da19c17bf506c7997410bee1d5ea0ffce56152ebb411fc0fc39d2b4ebfba",
+    "dom-inspection/selection.json": "e437c788a3b94c6d11f8d528eff01ca716154abe3769359ac5b63cb6a895254d",
+    "dom-inspection/tasks-a.buckets.json": "770f98ca1a394b42610ed65f5885eb3e8c8550b4aa0df4df3ccf0d836263a5be",
+    "dom-inspection/tasks-a.json": "75783c2bcf65adba9f88d0f59598db7720db477b9b44b884e34f296dd221ae03",
+    "dom-inspection/tasks-b.buckets.json": "102a711e0cca81b9db5ee54e685f60c1680d2d22a334ed0eb3ae5e5b337a5660",
+    "dom-inspection/tasks-b.json": "bedd34f13d63f49609eea6517ad1a1fee93d7760d276238aac22fd5013f6eb36",
     "dynamodb-design/rules.json": "09b473a4e78193264454262124c1b1dda30cfd8538d1f4f8c1c16c71b0201da9",
     "dynamodb-design/tasks-rules-b9.buckets.json": "12a096aa09859cde04ce7c84fc70392d337a443102b25c79869447eca038b785",
     "dynamodb-design/tasks-rules-b9.json": "4d4920075e0984d179776522da2d7040cbdd3b6e04d427d7ec4d580e190b1784",
@@ -133,6 +193,18 @@
     "e2e-test-strategy/tasks-rules-b8.json": "779a6a28da6d2114112f260ca72285b3f51401ab41e993103f7141fc4b2432a6",
     "e2e-test-strategy/tasks-rules-c6.buckets.json": "a008601579c583146de35f4e9c4a2d16b56977ecb9958753ef428d030cb25c81",
     "e2e-test-strategy/tasks-rules-c6.json": "ddec836a2487e411654545f188f80754f083ea24acbc8087a38f7d6297ee2d12",
+    "external-research/rules.json": "53a10fc06984c2f76c3bc6de2e6ad78692d1234b3d04bdb2316806ab36aeb823",
+    "external-research/selection.json": "9fca013989fd125c12fd0d2cc71a06871083356932e4e29474c62549ee3f07c4",
+    "external-research/tasks-a.buckets.json": "87e2a1238e05828bbff371f488ba886e9b38db7627943092e528601fc2b5202f",
+    "external-research/tasks-a.json": "150f33e8f1853df4fe9454561061c04d867733795bd7ffd94c505c97b4b6c1b5",
+    "external-research/tasks-b.buckets.json": "9bf532bd656a318e83b9730f7332c1e51ad71be10da19f621d676a20e2b8df72",
+    "external-research/tasks-b.json": "7ef9ba3b5b62428f1efd8a682036d3a00deed16daf120ca90caa48ea78871bc1",
+    "find-aws-skills/rules.json": "76c5c02d7b2abd6c49880b0bdaf53049572b85b149250db967d28d400b8936ae",
+    "find-aws-skills/selection.json": "210cf46adf51b3438ca5d3a914273a4516916dd5d8dcd3f983a780fe0bb70497",
+    "find-aws-skills/tasks-a.buckets.json": "95985d340a01a5ab4c68bf6cdeff6f5805f38082c9181464ff5546969e721d25",
+    "find-aws-skills/tasks-a.json": "05e6280e0551059842bc6d0ee4f2d721c961de94d989b71aa857f2a4e3eaab0a",
+    "find-aws-skills/tasks-b.buckets.json": "9651420f935027efcdc2276bb39208ce57d51e15f124773f82165c0e389c0bf1",
+    "find-aws-skills/tasks-b.json": "99255247dd93b3b64666a1c61bf33d5251d4e41e62c16c2e7a073a838fd1bcc6",
     "frontend-development/kept-rules-b5.json": "e9264d47c0e7893f5b8bca8c56809bf05fe7960e7722885f6ae872093cdf9a86",
     "frontend-development/rules.json": "602f78ccfa0d7b3ea292226ebcc32df8422f29ac3d4717b026e33b014989dfed",
     "frontend-development/tasks-rules-b5.buckets.json": "76d1310d12f2c1c12cbcd5cd8301d612a04d32256a913e17664aee477a964f03",
@@ -178,6 +250,18 @@
     "infra-validation/tasks-rules-b8.json": "09dff29c33db07b17e0642fa18f6cd6a0ad91cebd8f111274457e159166f97be",
     "infra-validation/tasks-rules-c6.buckets.json": "158632b4c28815e1801d59bbb21200d3cfcf2bbaf7049b5602b92d1ec2c2e4db",
     "infra-validation/tasks-rules-c6.json": "f42218837d338af290663af04c89eb3aa2b05f1f0c70fc91c56f5aefb659f825",
+    "k-aspect-review/rules.json": "617b613548b5eb677f2330978fd9f5016c1365cc416fcf6ac93dff7af84a757f",
+    "k-aspect-review/selection.json": "9311a6b659d69451aaa926dfd8a2e45b868309e30fa7dcf2c90e26609324186a",
+    "k-aspect-review/tasks-a.buckets.json": "aecd1a8bb4229629061b56b1e90495fce56eb13e13faef5592bde786c8977d41",
+    "k-aspect-review/tasks-a.json": "525bed639d7f7acf63b2b3084002d7e0f943e2ad9e746446be2e2c750157a529",
+    "k-aspect-review/tasks-b.buckets.json": "7cf548448068edbbc27f9f6b49352b4056e2027667769a75e2cb6eedf3513587",
+    "k-aspect-review/tasks-b.json": "e8232088fa404aa5ccad508fddadc25079873ec2b7ae5e0c8d16e52ff24cc600",
+    "k-code-simplifier/rules.json": "644fabeef3d7f0f579e90b03f17e28142dbe6551f74ceff8e867d9920ff21d80",
+    "k-code-simplifier/selection.json": "f2d54135cc12fabd860260b9d605546d0fc8357e66fa5a4b9fe1fcaa9a242d8b",
+    "k-code-simplifier/tasks-a.buckets.json": "4914aa22331a5ef0ab825dac3a446c24741aa2a79874f611102a4926a4d5cabf",
+    "k-code-simplifier/tasks-a.json": "faacf12f270a29ee262f24ee953b4b20e7626926b38b967c4e962eced87ad5d4",
+    "k-code-simplifier/tasks-b.buckets.json": "745fd1faa5005721aeee2971251de105bbbebe2ca384d4a2cbd6f7cfc59b32ab",
+    "k-code-simplifier/tasks-b.json": "af5d49bbbcf4d637f6b768e4827f98ac2ecf1e59a29ef4f2436c78692a2c6d6b",
     "kiro-design-generation/kept-rules-c1.json": "037d752841454953ab19336207c0fb2671161fad2746581089bc2b9147f86130",
     "kiro-design-generation/rules.json": "0b23de8d2e5c3e13957ed7abf976b1aad9af19391bddb70d608fd0a7e3117c4b",
     "kiro-design-generation/tasks-rules-c1.buckets.json": "094a3c8dc2b3389145ba1e62d90d9a4a9e3ef3a3054e912b80421cab42841be4",
@@ -195,11 +279,23 @@
     "kiro-task-generation/tasks-rules-c1.json": "5d28e6f0cc5cd24ca4821dc6835b5f787bf7f929894a9fe78eb30702d7b059c4",
     "kiro-task-generation/tasks-rules-v1.buckets.json": "9397b939ef0922dd34ad01aa8bb01b7298e8e3f10821f65f06227db0f596c352",
     "kiro-task-generation/tasks-rules-v1.json": "9c910c7e9ad762aef6c7a916b8ce469c6ad0efba6cdfdc8bfb5174467cdb9d15",
+    "legacy-to-agentic-estimate/rules.json": "c31d6cfa7981bb16630982b4ea6602f42c6ec38c34532b82c1277def3e81784e",
+    "legacy-to-agentic-estimate/selection.json": "aae4526a4e1eac0af4c14704f9b42c8a7503985abf31e3fa060c61e1965010e9",
+    "legacy-to-agentic-estimate/tasks-a.buckets.json": "681c6b1df1e8b28838e07f71a1c4bb4274ba6a38b2fc63e971ca8bdf8732e794",
+    "legacy-to-agentic-estimate/tasks-a.json": "c2efd7929dc1ddc67af3736a4ebbc9ff47ed6f21c1d6a636bbb3cbfc15cb01e2",
+    "legacy-to-agentic-estimate/tasks-b.buckets.json": "28b2f2f20d90b43e9c76cc7acb839dedac1d56dcf913d8bb38163f525720991d",
+    "legacy-to-agentic-estimate/tasks-b.json": "692d32b88b3bc0f01258e555e126e62c5a6ebb6f5af462a3228a30167217d9b9",
     "non-functional-requirements/rules.json": "1df86c645e4d2e6a314a89a1c804b9baa2a9e7096e571b46ab2bc0dbd729ffc3",
     "non-functional-requirements/tasks-rules-n8b.buckets.json": "773456b18cd0a48bc8a47abcdac24be9691da7b8c928dd911bb8c3e59e66c09d",
     "non-functional-requirements/tasks-rules-n8b.json": "8f686bff0a5f63c92be7fa664bcae864e97c2e96941fd239c889cbbdc3e5e67e",
     "non-functional-requirements/tasks-rules-n8bc.buckets.json": "ae01e507a2cdcc24a326c600821937b352e7c894fe05315c63ae794ac84b3547",
     "non-functional-requirements/tasks-rules-n8bc.json": "15c4503d29e226f5c5920f02cf97ed338259160473af836834ed9c02619f9c87",
+    "persistent-memory/rules.json": "71e6117d2b4930baae0e24fcc197c1a6a5fc743c7cc0c0aaf893a6735b1a2c8d",
+    "persistent-memory/selection.json": "96254c3288f574416ab5a803d26f4ab0958f1c118befd3bfbfcecd17276604e0",
+    "persistent-memory/tasks-a.buckets.json": "c1835a41a694ae85854f288b95df41755f84fb5d5706df5c7b62f4c9b3287275",
+    "persistent-memory/tasks-a.json": "3c9111ed1d1742423da068b33125b5678c9146cb43ffe05c4db30df66ea69852",
+    "persistent-memory/tasks-b.buckets.json": "0a184af586bb9f6dd534b2348868e204aabd6528b65d89cf77961f933b4a23ab",
+    "persistent-memory/tasks-b.json": "5bb80ed95064e53b7dc31cf6405475c990e7f3850582094ef094604d464c7e0c",
     "plan-review/kept-rules-b6.json": "0e7470c778783602493fad33e82ee06da36d4326a98d518c95a3a18e59cbc751",
     "plan-review/kept-rules-c5.json": "849aa0c0a9066858ac66d9fbbe59065b3edcead3aa292977d0aaecac4aa1c866",
     "plan-review/rules.json": "fe4f0504b48783b209b7c013e712fbec45362d20f719fe3f73a2b173cf274556",
@@ -237,6 +333,12 @@
     "program-planning/tasks-rules-b4.json": "2ddb11be88019cf276f70168be245c6e7e7024704b7a70b2c185ab9e3ada35c9",
     "program-planning/tasks-rules-c3.buckets.json": "fa5293f9d00d8e17fcb16f66f3af34686c228f4c189f09a99acf602602801528",
     "program-planning/tasks-rules-c3.json": "5645c9787698673a4e8b12e9ebe0ed05f75f79239ebd29dff07c7e57e2334a37",
+    "progress-tracking/rules.json": "f9e6ca37c39c340a607a75248d9f639348bf191f4001c7f2d220dbb60149105d",
+    "progress-tracking/selection.json": "116f857e1e112c6937c96593102dd5eeb1fe7a8ba6376fd956f4245dc375d3e3",
+    "progress-tracking/tasks-a.buckets.json": "6fe4c02ca8cc42339a68a062c1fbc50f80c1636ec253d112272500d30aad62f3",
+    "progress-tracking/tasks-a.json": "7191eac4c1dd9f944957cd17a80562ab435fcaa2b9a6427316af15dd02a46df0",
+    "progress-tracking/tasks-b.buckets.json": "abfbe13d81dccea83ce02eff472edf11fc248c24f15edebf40514946eca4c188",
+    "progress-tracking/tasks-b.json": "51bc1583be15d39057594221174d490161de6ec46bf26fe453f97818cf41be29",
     "requirements-extraction/kept-rules-b7.json": "b2d9b18d725fd722aa71eb84c86be342a5063024e90eb227d75e123d682c2ab2",
     "requirements-extraction/rules.json": "ae3f57783014d287eb5712c4efbd4922b1038c99a070b00ff416688c445f66c4",
     "requirements-extraction/tasks-rules-b7.buckets.json": "cf1ca59023b4d8d2ab11946adcd6752ad39ade979cacb5421a85a005fceca4d5",
@@ -271,6 +373,18 @@
     "smithy-validation/tasks-rules-n8a.json": "2441131d93ec791e35cb78e30b407bf55ce390a542661017441b3b78d821c8e4",
     "smithy-validation/tasks-rules-n8ac.buckets.json": "16f25580c7cd583e7e8b53ca3200f4c791c0b9d5cb13e387168d738d8148377f",
     "smithy-validation/tasks-rules-n8ac.json": "8f651a9dffd7d3b48ce1fd59cb28e082a68895d9e6aba28efcf6d69cd6c2f214",
+    "socratic-elicitation/rules.json": "1105cbd221bedf501005d54f5069a647206896ff0d9035be2d33dd62727bde97",
+    "socratic-elicitation/selection.json": "6e7483841eb8214b112289a1a76e7a36cbb738314ab59c62680b707aa636a78c",
+    "socratic-elicitation/tasks-a.buckets.json": "0d19cdcc7207c12510b0f0bb0c4e4ab34ea5b1efa4291a0c55af57dad5950400",
+    "socratic-elicitation/tasks-a.json": "606d3a30649615cedf2ca6e3340841c85a423a6c632f5180faf71087322873a1",
+    "socratic-elicitation/tasks-b.buckets.json": "38d1aaac46cd91ba3acb7e90ed5b73fac25682efdad0893f607d08f83682f8c7",
+    "socratic-elicitation/tasks-b.json": "21214e2a0823d58a3ac968bb58779ebd3a8e72b8d827936382fcda8cd76fe020",
+    "sop-state-management/rules.json": "e475b6d2982dc38db489c17aa6e4978ad730eb920f8ad831e1270468572a73c2",
+    "sop-state-management/selection.json": "afee02f2aad78e8dc6642cbfa71549519ecb9744a5ef2b8008f9f55c99b5683b",
+    "sop-state-management/tasks-a.buckets.json": "97a1a43e3790ebecb4a5d8133954ba324a32fab6d3a062749e430585e6badeef",
+    "sop-state-management/tasks-a.json": "ea2b0fac818d507712357f4ef8f438f27f25648666be0c74bb617966f55e37a4",
+    "sop-state-management/tasks-b.buckets.json": "7cafb793785951aba9402f4201d66e682aade9ceb2822dcf33161dd274a04d9b",
+    "sop-state-management/tasks-b.json": "535a6c181f45f794bb44c836b0fe815f5683d2a10d6f0e89fda35fd68ad2ca94",
     "sprint-planning/kept-rules-c3.json": "ed639ca07cf2c8ba82fa19cd4aee89e60ecc6346ca780d7cd232fdf1a9a557a3",
     "sprint-planning/rules.json": "7b4af7243d4fe2d9d2d4fe34ae47e7ee2f185fe803e4523d890f53d88aca6ad8",
     "sprint-planning/tasks-rules-b4.buckets.json": "f1b53e6809695bbec82f0a10fcf60ab7e524c78bff86268936e46037c262a162",
@@ -327,7 +441,13 @@
     "verification/tasks-pilot-a.buckets.json": "f8e93d5b58fa7e33f2e72634c5aa10eabf52862b36c298f3201665025ade2acc",
     "verification/tasks-pilot-a.json": "53adcecde7fc010f90c53f1439acd5d19270f436969ff4d4a5aa4829d406a785",
     "verification/tasks-pilot-b.buckets.json": "2ac5a6166dd8694301fa09802f328b652a93dad0a7d627a192576f16093af5b0",
-    "verification/tasks-pilot-b.json": "8c1784a71a1687527195cba6feb5697e87c08b2e51821b652f5f70626cc734d2"
+    "verification/tasks-pilot-b.json": "8c1784a71a1687527195cba6feb5697e87c08b2e51821b652f5f70626cc734d2",
+    "workspace-skills/rules.json": "6a5692859b717ecc331ad09a694bef8823c305a9b340bf9e01f21eb26d90688e",
+    "workspace-skills/selection.json": "d229f53a799dbe11615cf9ee2d26b300d8cd9ae1e8fdc3a2dedf44b86d09e816",
+    "workspace-skills/tasks-a.buckets.json": "a467acf0f9fc3517df89ab90efff59b1b8016629d5285fa5ea1083eae7c7e99a",
+    "workspace-skills/tasks-a.json": "0830bb7190e2b95fadfc28095506753cbe460b7ed62303e85297b1f5be59445a",
+    "workspace-skills/tasks-b.buckets.json": "f90b6a5971be7a8ffef443de9f799f2e293e3afc30d206b4e34ed5fee87e7390",
+    "workspace-skills/tasks-b.json": "08ee3bd8636cbcf09893a7d50159a023bb4eb7cf9675f4b2d49c5eaacb4fedeb"
   },
   "sources": {
     "adversarial-code-review-pass-integrity": {
@@ -340,6 +460,46 @@
       "tree": "035af650477d071de67323ab5384d4fab2e9b1f2",
       "subject_sha256": "0fa1973611992e5c21bc6abf4756b4fcae716337dede698295bbad5f9fab30d3"
     },
+    "app-discovery": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "089311a9437512edc6b082d839a28140c23182df",
+      "subject_sha256": "a8beadd8a1983bbabcb99309635b3e09f8059be0bd099345f11254b561035f4c"
+    },
+    "aws-service-validator": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "26a624a36936e29d72bffe4476a7db45d864aef7",
+      "subject_sha256": "203ea4a93925905c1f3a98ec7b1bfe500f011dc6dfaf648630ebd6f54dbf7f41"
+    },
+    "claude-teams-behavior": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "bc3b2ef0e6ee674895db2015b96bd54a4172bf03",
+      "subject_sha256": "4ecca4fb8b6f4fb247fac9b9a70d09a1f81ec57bcfbf2a4a0cbfba400a758ce4"
+    },
+    "cost-estimation": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "c60c27247ca0f37b2fe2f699cc73e5cca4f3af18",
+      "subject_sha256": "a02d2c27b2faadfcde60c5a30bec1128d8033860015dbd61619294c08afcf664"
+    },
+    "cypress-test-implementation": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "dcbc2513a6976e1598c608babf0aeb45200f4694",
+      "subject_sha256": "31572c71e69d90fad34e63a42e99e55165299ec70fcdb19f84d17e8e55036204"
+    },
+    "decision-research": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "d633a660d889520af5017976d28bb5b45a3f0d31",
+      "subject_sha256": "fcc3d9d91a58c359adfa912375b2606a5a9d924f7e46298a5ca6f56600e1ddb2"
+    },
+    "delegation-protocol": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "eec4ae9c6c3f857be23781bf88e49664365944b5",
+      "subject_sha256": "108b9f093b6244a376d0c2f6acce8e38cabe1affadf432b3496843c3046877eb"
+    },
+    "deliberation-panel": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "76beeaebd6859b5a1e44cc39839f3c7079e95a2e",
+      "subject_sha256": "3fdc9f55ba74e1db0cb2d5648453f62918b1392167edf4caea5c5fc95a4435a4"
+    },
     "design-quality-check": {
       "commit": "7fff3455c10419ef124591479953f150ae94ac73",
       "tree": "301323dacb9733018a1a7d1c4dc9a02d2cd90c75",
@@ -350,10 +510,50 @@
       "tree": "150d45fd5262e6362da273d50262ce9de83c86f5",
       "subject_sha256": "dbd3d7dc635d8b9ff530c400c52e9e1580387e59cf78d37a630e667cd58b7893"
     },
+    "docx-conversion": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "1023d79ed48207076968ab8f9b44e19c8cf96ea6",
+      "subject_sha256": "a273ba42a4bf72037eb72d46292ecf4fdcbb57677fdc622d3a7984490f3762b3"
+    },
+    "dom-inspection": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "5a5eccf06614146840e16b32bb8bd8ee9c586ab8",
+      "subject_sha256": "77253090071aecb0e816713ce11b9227c0ee2d3f54c86572ff7c1dc0d86429b8"
+    },
+    "external-research": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "9d425ebf960b6ab3e2c99941e2a171397e780676",
+      "subject_sha256": "7e9eb6130f3f9a98173f131ea58997eef06b19b3029924e3087a0269708c082f"
+    },
+    "find-aws-skills": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "61c8b3b273e8f362500fffe429d1c616a79f6612",
+      "subject_sha256": "b0b9badc7cfe2414a303e5fe72bbe9fed25b08e372a89cacfe34772356a70f0a"
+    },
+    "k-aspect-review": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "6e2e2a713a7be9cb5f046924f6ea932c17911134",
+      "subject_sha256": "b2946e42b8860c583ba16462b07b3fa2bf823a8d4869c9118ac996b9bce32c86"
+    },
+    "k-code-simplifier": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "048eecfd7e653f5779a98a041a46d6c1fc276a57",
+      "subject_sha256": "6ce5e44ecab03b4f2ad95b8dd13933d0f60dc0d2997bb3fec72d4e3499874989"
+    },
     "kiro-requirements-generation": {
       "commit": "1c7e0d1f5d60350a19b49625bdb8b4b93414fb96",
       "tree": "a85c146f7a221ad6a2ad4ecfe0b49bf215e169fb",
       "subject_sha256": "02d602f886fb83fdfee513350f05b471fada5009e87e97424e5eceea5836fa98"
+    },
+    "legacy-to-agentic-estimate": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "87290548e90d7324dbc67c545d17f0d526d4eb76",
+      "subject_sha256": "6f35e479d9cb9f3a7a83283ab4728a7f8e7f78124e2c51503a70b80bac55bcbd"
+    },
+    "persistent-memory": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "467f00d6aa95913298a2fc132e463c21356ed895",
+      "subject_sha256": "73740fd0d6592c15ca775d8c90648c2fbe69f3ebdb94c5b487c14330518ccea2"
     },
     "pre-planning-analysis": {
       "commit": "1c7e0d1f5d60350a19b49625bdb8b4b93414fb96",
@@ -365,6 +565,11 @@
       "tree": "efbed72af32eca975e76420b67ad2440899fb956",
       "subject_sha256": "e1b1a006422dd8bf83f8034af102af560e7d324ca09318289fdec883d141ecda"
     },
+    "progress-tracking": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "247ecb798424e16fdff61235d625fe4a962d3110",
+      "subject_sha256": "c1e6045cd734a3ace07f63638174820245d97b4c4f4e2069edc1ee196bf0d00e"
+    },
     "risk-management": {
       "commit": "56d24291c3fbfdc9d6d9984aa47363d62c5fb972",
       "tree": "51371419b46d990fad5a26bcd435d4bb7f007259",
@@ -374,6 +579,16 @@
       "commit": "1c7e0d1f5d60350a19b49625bdb8b4b93414fb96",
       "tree": "0178ae0c52b670a4c75940218fe898debb01760f",
       "subject_sha256": "2cd24dcad81cba959a9fc9b5e8f134a2711aafd8a33ed3847b580f7a5e8d3524"
+    },
+    "socratic-elicitation": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "a8e40458f6902dd8a8aa8ad530252f47d9e50ea1",
+      "subject_sha256": "3cc6fb073c45903d635a8dfeb2f1074fc5daad442b54cc102ae5ced7cac1a1fa"
+    },
+    "sop-state-management": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "d0c27ae0662cfc231bdf77d0b06b7c646e5fb37c",
+      "subject_sha256": "f0212b7f58779f0dfd40624745ddb367c6a0522385eaa803cd6aa2f4bbb76720"
     },
     "task-decomposition": {
       "commit": "1c7e0d1f5d60350a19b49625bdb8b4b93414fb96",
@@ -389,6 +604,11 @@
       "commit": "7fff3455c10419ef124591479953f150ae94ac73",
       "tree": "dc837553337f9beefc8dfc25523a9bc658f8230b",
       "subject_sha256": "ecbd6a9bab6a79473916e9d6cb2924ce3d7236a4a7e29091db58df09139ac462"
+    },
+    "workspace-skills": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "9fd2b0390b9c751c463ccd8e21653da70c524c24",
+      "subject_sha256": "abb4b686c17d3c29311fe263bb38b4927687eed85315953f15f88822a3ae184d"
     }
   },
   "identities": {

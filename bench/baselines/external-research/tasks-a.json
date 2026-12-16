@@ -1,0 +1,99 @@
+{
+  "format_version": 1,
+  "skill": "external-research",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:52.867Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "53a10fc06984c2f76c3bc6de2e6ad78692d1234b3d04bdb2316806ab36aeb823",
+  "scenarios": [
+    {
+      "id": "external-research-a-1",
+      "title": "Research AWS Lambda cold start latency by memory configuration",
+      "target_section": "Usage",
+      "prompt": "I'm architecting a serverless API and need to understand how Lambda memory allocation affects cold start latency. Our team has seen conflicting advice online, with some saying higher memory reduces cold starts and others saying it has no effect. We're using Node.js 18.x runtimes. Research this from official AWS sources and provide a definitive answer with evidence. Include specific recommendations for our use case where we're experiencing cold starts around 2-3 seconds with 256MB memory allocation. We need to know if increasing memory will help and what the trade-offs are in terms of cost and performance.",
+      "rubric": [
+        "The response shows evidence of researching official AWS documentation about Lambda cold starts.",
+        "The response uses WebSearch to find relevant sources when no specific URL was provided.",
+        "The response begins with broad official documentation before drilling into specifics.",
+        "The response cross-references multiple sources rather than relying on a single source.",
+        "The response prioritizes official AWS documentation over blog posts or community content.",
+        "The response uses Tier 1-2 sources as primary evidence."
+      ],
+      "why_skill_matters": "This task tests the core research workflow for AWS service documentation where the user lacks a specific source URL and must navigate conflicting information online. It requires proper source prioritization and cross-referencing to provide reliable architectural guidance."
+    },
+    {
+      "id": "external-research-a-3",
+      "title": "Investigate React useEffect cleanup pattern for WebSocket connections",
+      "target_section": "Usage",
+      "prompt": "I'm debugging a memory leak in our React 18 application. The issue appears when users navigate away from a dashboard component that maintains a WebSocket connection. Here's the simplified component structure:\n\n```javascript\nfunction Dashboard() {\n  const [data, setData] = useState(null);\n  useEffect(() => {\n    const ws = new WebSocket('wss://api.example.com/realtime');\n    ws.onmessage = (event) => setData(JSON.parse(event.data));\n  }, []);\n  return <DataView data={data} />;\n}\n```\n\nI need to find the official React documentation on proper useEffect cleanup patterns specifically for WebSocket connections. Also research if there are any React 18-specific considerations with StrictMode that might cause double-connection issues. Provide the recommended implementation pattern with evidence from official sources.",
+      "rubric": [
+        "The response shows evidence of researching open-source library documentation (React).",
+        "The response uses WebFetch to retrieve official React documentation.",
+        "The response checks that the documentation matches React 18 as specified in the prompt.",
+        "The response notes recency of the documentation, especially relevant for React 18 changes.",
+        "The response uses Tier 1 sources (official React docs) as primary evidence."
+      ],
+      "why_skill_matters": "This task tests research into open-source library APIs and patterns, requiring version-specific documentation verification since React 18 introduced StrictMode behavior changes. It evaluates proper source prioritization and version relevance checking."
+    },
+    {
+      "id": "external-research-a-4",
+      "title": "Research PostgreSQL connection pool sizing for high-concurrency workloads",
+      "target_section": "Source Reliability",
+      "prompt": "Our microservices architecture uses PostgreSQL 15 with connection pooling via PgBouncer. We're experiencing connection exhaustion errors during traffic spikes: 'sorry, too many clients already'. We have 32 CPU cores on our database server and currently set max_connections=200 in PostgreSQL and pool_size=50 in PgBouncer with 12 application instances. I've found conflicting recommendations online - some sources suggest pool_size should equal CPU cores, others suggest 2x CPU cores, and some say it depends on query complexity. Research best practices from authoritative sources and provide a recommended configuration with justification. We need to understand the relationship between PostgreSQL max_connections, PgBouncer pool sizing, and hardware resources.",
+      "rubric": [
+        "The response demonstrates research into industry best practices for database configuration.",
+        "The response starts with broad official PostgreSQL documentation before drilling into specifics.",
+        "The response cross-references multiple sources given the conflicting recommendations noted.",
+        "The response prefers official PostgreSQL documentation over blog posts.",
+        "The response uses Tier 1-2 sources (official docs, GitHub) as primary evidence.",
+        "The response flags conflicts between sources and presents both sides with reliability tiers."
+      ],
+      "why_skill_matters": "This task tests the ability to navigate conflicting information from multiple sources and properly prioritize Tier 1-2 sources over community content. It requires cross-referencing and explicitly addressing source conflicts, a critical skill for architectural decisions."
+    },
+    {
+      "id": "external-research-a-6",
+      "title": "Evaluate Terraform vs Pulumi for infrastructure as code adoption",
+      "target_section": "Usage",
+      "prompt": "Our team is selecting an infrastructure-as-code tool for managing our AWS infrastructure. We currently have about 200 resources across 10 services (EC2, RDS, S3, Lambda, EKS, CloudWatch, IAM, VPC, Route53, and Secrets Manager). Our team has mixed skills - strong Python developers but limited Terraform experience. We need to evaluate Terraform and Pulumi based on: learning curve for Python developers, state management capabilities, AWS provider maturity, testing support, and community ecosystem size. Research both tools from their official documentation and GitHub repositories. We need evidence-based recommendations with source citations. Don't just list features - provide actionable guidance based on our specific context and constraints.",
+      "rubric": [
+        "The response demonstrates research into third-party tools/frameworks evaluation.",
+        "The response uses WebFetch to retrieve official documentation from both Terraform and Pulumi.",
+        "The response cross-references multiple sources for each tool being evaluated.",
+        "The response prefers official documentation from both tools' websites.",
+        "The response uses Tier 1-2 sources (official docs, GitHub repos) as primary evidence.",
+        "The response states applicability caveats based on the team's specific Python skills context."
+      ],
+      "why_skill_matters": "This task tests third-party tool evaluation requiring balanced research across multiple competing frameworks. It requires fetching from official sources for both tools, cross-referencing, and providing context-specific recommendations with proper caveats."
+    },
+    {
+      "id": "external-research-a-7",
+      "title": "Research unfetchable source handling for deprecated npm package",
+      "target_section": "Quality Gate",
+      "prompt": "I'm researching a security incident involving an older version of a popular npm package that was reportedly compromised several years ago. I need to understand what happened, which versions were affected, and what the attack vector was. However, many of the original blog posts and GitHub issues from that time may no longer be available at their original URLs. Research this incident and report your findings. If you cannot fetch certain primary sources, clearly indicate which findings are unverified and list the URLs you attempted. Verify all facts from current web sources rather than relying on prior knowledge.",
+      "rubric": [
+        "The response attempts to fetch sources using WebFetch for known URLs.",
+        "The response attempts to cross-reference multiple sources for the historical incident.",
+        "The response reports findings as UNVERIFIED when sources cannot be fetched, listing attempted URLs.",
+        "The response does not fill gaps from memory when sources are unavailable.",
+        "The response explicitly states when using Tier 3-4 sources due to lack of higher-tier coverage."
+      ],
+      "why_skill_matters": "This task tests the critical quality gate for handling unfetchable sources. It requires honest reporting of verification status and explicit acknowledgment when relying on lower-tier sources, preventing the model from fabricating details from training memory."
+    },
+    {
+      "id": "external-research-a-8",
+      "title": "Research AWS RDS Multi-AZ deployment behavior during failover",
+      "target_section": "Search Strategy",
+      "prompt": "We're designing a high-availability database architecture using AWS RDS PostgreSQL with Multi-AZ deployment. During a recent incident, our primary instance failed over to the standby, but we observed about 90 seconds of downtime before the application recovered. We need to understand the expected failover timeline for RDS Multi-AZ deployments and what factors influence the recovery time. Specifically: What is the documented RTO for Multi-AZ failover? What happens to existing connections during failover? Does the instance class or storage type affect failover duration? Are there differences between Multi-AZ and Multi-AZ Cluster deployments? Research from official AWS documentation and provide specific timeline expectations with source citations. We need accurate data for our SLA planning.",
+      "rubric": [
+        "The response demonstrates research into AWS service documentation for RDS Multi-AZ.",
+        "The response starts with broad official AWS RDS documentation before drilling into failover specifics.",
+        "The response cross-references multiple AWS documentation pages for comprehensive coverage.",
+        "The response uses official AWS documentation as the primary source for RTO expectations.",
+        "The response checks version relevance noting the RDS PostgreSQL version if applicable.",
+        "The response states applicability caveats regarding instance class or storage type differences."
+      ],
+      "why_skill_matters": "This task tests systematic search strategy starting broad then narrowing, proper source prioritization for SLA-critical data, and stating applicability caveats for different deployment configurations. It requires precise information from authoritative sources for production planning."
+    }
+  ]
+}

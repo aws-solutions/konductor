@@ -1,0 +1,230 @@
+{
+  "format_version": 1,
+  "skill": "persistent-memory",
+  "batch": "b",
+  "rules": {
+    "persistent-memory-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "persistent-memory-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "persistent-memory-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "persistent-memory-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "persistent-memory-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "persistent-memory-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "persistent-memory-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "persistent-memory-r08": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "persistent-memory-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "persistent-memory-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r05"
+      }
+    },
+    "persistent-memory-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r05"
+      }
+    },
+    "persistent-memory-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r06"
+      }
+    },
+    "persistent-memory-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r06"
+      }
+    },
+    "persistent-memory-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r07"
+      }
+    },
+    "persistent-memory-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r03"
+      }
+    },
+    "persistent-memory-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r05"
+      }
+    },
+    "persistent-memory-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "persistent-memory-r01"
+      }
+    }
+  }
+}

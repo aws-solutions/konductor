@@ -1,0 +1,147 @@
+{
+  "format_version": 1,
+  "skill": "k-aspect-review",
+  "skill_md_sha256": "5b8f147f90560b249479db9fa9bbabdae4d2fc0efc4aac64d462dee3253eba20",
+  "request_context": "Requests for multi-dimensional (aspect) review of artifacts such as designs, specs, code, or documents.",
+  "rules": [
+    {
+      "id": "k-aspect-review-r01",
+      "source_quote": "Choose aspects appropriate to the artifact type. The user may specify aspects, a count, or leave it to your judgment. Default to 4 aspects for a focused review or 8 for a comprehensive one.",
+      "class": "useful",
+      "outcome": "Selects 4-8 orthogonal aspects tailored to the artifact type rather than applying a fixed set.",
+      "why": "Proper aspect selection ensures comprehensive coverage without redundancy or gaps.",
+      "scenario_hint": "User requests 'a thorough review' of a design document without specifying aspects."
+    },
+    {
+      "id": "k-aspect-review-r02",
+      "source_quote": "The best aspects are always the ones most likely to surface real issues for the artifact in front of you.",
+      "class": "useful",
+      "outcome": "Prioritizes aspects based on what will reveal actual problems over following a preset menu.",
+      "why": "Generic aspect lists may miss critical concerns specific to the artifact being reviewed.",
+      "scenario_hint": "Reviewing a security-sensitive authentication component where 'security' outweighs 'readability'."
+    },
+    {
+      "id": "k-aspect-review-r03",
+      "source_quote": "Aspects should be as orthogonal as possible. Overlapping aspects (e.g., \"readability\" and \"clarity\") waste a subagent slot.",
+      "class": "useful",
+      "outcome": "Ensures aspects are distinct and non-overlapping to maximize coverage efficiency.",
+      "why": "Overlapping aspects duplicate effort and reduce the breadth of review coverage.",
+      "scenario_hint": "Selecting aspects for a code review and considering both 'clarity' and 'readability'."
+    },
+    {
+      "id": "k-aspect-review-r04",
+      "source_quote": "Launch one subagent per aspect in a single call.",
+      "class": "useful",
+      "outcome": "Spawns all aspect reviews in parallel rather than sequentially.",
+      "why": "Parallel execution maintains aspect isolation and prevents anchoring bias across dimensions.",
+      "scenario_hint": "Conducting a 6-aspect review where each dimension needs independent evaluation."
+    },
+    {
+      "id": "k-aspect-review-r05",
+      "source_quote": "The orchestrator must not signal expected findings, use leading language, or share opinions about the artifact's quality.",
+      "class": "useful",
+      "outcome": "Uses neutral, definitional framing when delegating to subagents without hinting at conclusions.",
+      "why": "Biased delegation contaminates subagent results and defeats the purpose of independent review.",
+      "scenario_hint": "Prompting a subagent to review error handling when the orchestrator suspects it's weak."
+    },
+    {
+      "id": "k-aspect-review-r06",
+      "source_quote": "Each subagent focuses on exactly one aspect, producing a focused critique free from cross-concern dilution.",
+      "class": "useful",
+      "outcome": "Constrains each subagent to evaluate only its assigned aspect, ignoring other dimensions.",
+      "why": "Cross-concern dilution reduces finding depth and spreads attention too thin.",
+      "scenario_hint": "A subagent reviewing 'performance' starts commenting on code style instead."
+    },
+    {
+      "id": "k-aspect-review-r07",
+      "source_quote": "Present each aspect's findings grouped under its heading, with its rating. Give each finding a short ID (R1, S2) so the rest of the review can point to it.",
+      "class": "style",
+      "outcome": "Structures synthesis with aspect headings, ratings, and cross-referenceable finding IDs.",
+      "why": "Structured output enables cross-cutting theme identification and actionable prioritization.",
+      "scenario_hint": "Synthesizing results from 6 subagent reviews into a unified review document."
+    },
+    {
+      "id": "k-aspect-review-r08",
+      "source_quote": "Highlight cross-cutting themes that appeared in multiple aspects, citing the finding IDs.",
+      "class": "useful",
+      "outcome": "Identifies issues that span multiple aspects and references them by ID.",
+      "why": "Cross-cutting themes reveal systemic issues that isolated aspect reviews might miss.",
+      "scenario_hint": "Multiple subagents independently flag a retry mechanism affecting reliability and scalability."
+    },
+    {
+      "id": "k-aspect-review-r09",
+      "source_quote": "Claims about a third-party service's features, quotas, or limits that you are recalling rather than checking get marked as \"verify\"",
+      "class": "useful",
+      "outcome": "Labels unverified claims about external services with 'verify' markers.",
+      "why": "Readers need to know which conclusions rest on unchecked assumptions about external systems.",
+      "scenario_hint": "Stating that an API 'supports rate limiting' without actually checking the documentation."
+    },
+    {
+      "id": "k-aspect-review-r10",
+      "source_quote": "If subagent spawning is unavailable (environment limitation, token budget, or tool unavailability), offer the user the option to review the aspects inline instead",
+      "class": "useful",
+      "outcome": "Provides fallback to sequential inline review when parallel subagents aren't available.",
+      "why": "Graceful degradation ensures the review can proceed even without subagent capabilities.",
+      "scenario_hint": "Operating in an environment where the subagent tool is not available."
+    },
+    {
+      "id": "k-aspect-review-r11",
+      "source_quote": "finish one aspect before starting the next, and file each finding under the one aspect it mainly affects",
+      "class": "useful",
+      "outcome": "Completes each aspect review fully before moving to the next, avoiding interleaved findings.",
+      "why": "Discipline in inline review preserves some of the isolation benefits of parallel subagents.",
+      "scenario_hint": "Conducting inline review without subagent support available."
+    },
+    {
+      "id": "k-aspect-review-r12",
+      "source_quote": "When an issue touches several aspects (say a retry loop that hurts both reliability and scalability), describe it once under its main aspect and connect it to the others in the cross-cutting themes rather than repeating it in each section.",
+      "class": "useful",
+      "outcome": "Describes multi-aspect issues once under their primary aspect and links via cross-cutting themes.",
+      "why": "Avoids redundant findings across aspects while preserving cross-aspect visibility.",
+      "scenario_hint": "An authentication timeout affects both security and user experience aspects."
+    },
+    {
+      "id": "k-aspect-review-r13",
+      "source_quote": "Summarize with an overall assessment and prioritized action items (for example must-fix, should-fix, nice-to-have), each naming the findings it resolves.",
+      "class": "useful",
+      "outcome": "Concludes synthesis with an overall rating and prioritized action items linked to specific findings.",
+      "why": "Actionable prioritization turns findings into concrete next steps for improvement.",
+      "scenario_hint": "Presenting the final synthesis of an 8-aspect design review."
+    },
+    {
+      "id": "k-aspect-review-r14",
+      "source_quote": "For a design artifact only (system design, ADR, design doc), when the review finds a decision with multiple viable options or a significant ambiguity and no clear winner, do not settle it inside the review.",
+      "class": "useful",
+      "outcome": "Keeps design decisions open when multiple viable options exist, presenting tradeoffs instead of settling.",
+      "why": "Premature settlement of ambiguous design decisions bypasses necessary stakeholder deliberation.",
+      "scenario_hint": "Reviewing an ADR where two database choices both have valid tradeoffs."
+    },
+    {
+      "id": "k-aspect-review-r15",
+      "source_quote": "Keep findings tied to the artifact's text and label any assumption you made.",
+      "class": "useful",
+      "outcome": "Anchors findings to specific artifact content and explicitly notes any assumptions.",
+      "why": "Traceability to source text makes findings verifiable and assumptions transparent.",
+      "scenario_hint": "Inferring intent from ambiguous wording in a specification document."
+    },
+    {
+      "id": "k-aspect-review-r16",
+      "source_quote": "Evaluate strengths and weaknesses related to [ASPECT] only.",
+      "class": "useful",
+      "outcome": "Restricts each subagent prompt to evaluate only the assigned aspect dimension.",
+      "why": "Explicit restriction in the prompt template prevents aspect drift during subagent review.",
+      "scenario_hint": "Constructing the prompt for a subagent assigned to review 'test coverage'."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "6e2e2a713a7be9cb5f046924f6ea932c17911134",
+    "subject": {
+      "sha256": "b2946e42b8860c583ba16462b07b3fa2bf823a8d4869c9118ac996b9bce32c86",
+      "paths": [
+        "k-aspect-review/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

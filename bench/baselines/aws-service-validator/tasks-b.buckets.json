@@ -1,0 +1,245 @@
+{
+  "format_version": 1,
+  "skill": "aws-service-validator",
+  "batch": "b",
+  "rules": {
+    "aws-service-validator-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "aws-service-validator-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "aws-service-validator-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "aws-service-validator-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "aws-service-validator-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "aws-service-validator-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "aws-service-validator-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "aws-service-validator-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "aws-service-validator-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "aws-service-validator-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "aws-service-validator-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "aws-service-validator-r12": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "aws-service-validator-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r05"
+      }
+    },
+    "aws-service-validator-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r11"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r06"
+      }
+    },
+    "aws-service-validator-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r05"
+      }
+    },
+    "aws-service-validator-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r05"
+      }
+    },
+    "aws-service-validator-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r05"
+      }
+    },
+    "aws-service-validator-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r05"
+      }
+    },
+    "aws-service-validator-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r02"
+      }
+    },
+    "aws-service-validator-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "aws-service-validator-r06"
+      }
+    }
+  }
+}

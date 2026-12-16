@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "find-aws-skills",
+  "requests": [
+    {
+      "id": "find-aws-skills-sel-load-0",
+      "prompt": "I need to set up AWS IoT Greengrass v2 on a fleet of Raspberry Pis with a custom component. is there a guided workflow for this I can follow?",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "find-aws-skills-sel-load-1",
+      "prompt": "help me configure Amazon Connect contact flows with a Lex bot for after-hours routing. none of the usual serverless stuff covers this",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "find-aws-skills-sel-load-2",
+      "prompt": "We're moving to Aurora DSQL from regular Aurora Postgres. Find whatever AWS guidance exists for the migration and follow it",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "find-aws-skills-sel-load-3",
+      "prompt": "how do I set up AWS Control Tower with account factory for terraform for a new org? want the official step by step",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "find-aws-skills-sel-load-4",
+      "prompt": "need to stand up an Amazon MSK Serverless cluster with IAM auth and a Lambda consumer. is there an AWS-provided skill/workflow for MSK?",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "find-aws-skills-sel-none-10",
+      "prompt": "write a Lambda function in python that resizes images uploaded to S3, with the API Gateway trigger",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "find-aws-skills-sel-none-11",
+      "prompt": "set up a GKE autopilot cluster with workload identity on Google Cloud",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "find-aws-skills-sel-none-12",
+      "prompt": "my CDK deploy fails with 'Resource handler returned message: Invalid request provided'. here's the stack trace",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "find-aws-skills-sel-none-13",
+      "prompt": "write an IAM policy that only lets our CI role push to one ECR repo",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "find-aws-skills-sel-none-14",
+      "prompt": "configure Azure Front Door with WAF rules for our app",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

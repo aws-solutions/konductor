@@ -1,0 +1,134 @@
+{
+  "format_version": 1,
+  "skill": "delegation-protocol",
+  "batch": "a",
+  "generated_at": "2026-12-16T01:44:50.631Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "984e8c9af9be5822f53bebd2288632165be42db7e9a9e952ff6e02c1accb2a50",
+  "scenarios": [
+    {
+      "id": "delegation-protocol-a-1",
+      "title": "Spawn research agents for competitive analysis",
+      "target_section": "Parallel Execution",
+      "prompt": "I need to research our top 4 competitors for a product positioning document. Each competitor analysis is independent and involves searching their public documentation, pricing pages, and recent news articles. The research should identify their key features, pricing tiers, target markets, and any recent strategic moves. Each analysis will produce a structured report that feeds into our final positioning matrix. There's no dependency between the competitor analyses—they can all run simultaneously. I want to use our research specialist agent for each one since this is pure information retrieval and synthesis work.",
+      "rubric": [
+        "The response spawns all 4 research agents concurrently rather than sequentially.",
+        "The response does not exceed the maximum of 4 concurrent subagents.",
+        "Each delegation includes the TARGET AGENT preamble plus all 7 required sections.",
+        "Each delegation specifies the exact agent identifier from the available-agents list.",
+        "The response confirms the agents are working on independent tasks with no file conflicts.",
+        "The response does not spawn dependent tasks before their upstream dependencies exist."
+      ],
+      "why_skill_matters": "This task tests whether the model correctly parallelizes independent research work while respecting the 4-concurrent-agent limit and maintaining complete delegation prompts."
+    },
+    {
+      "id": "delegation-protocol-a-2",
+      "title": "Coordinate dependent agent workflow with handoff",
+      "target_section": "Handoff Pattern",
+      "prompt": "Our security audit workflow has three stages that must run in sequence. First, a vulnerability scanner agent analyzes our codebase and produces a detailed findings report. Second, a security analyst agent reviews those findings, adds risk assessments and remediation priorities, and produces an actionable remediation plan. Third, a developer agent implements the fixes for critical vulnerabilities. The vulnerability scanner produces approximately 500 lines of structured findings. The security analyst needs all of that output to do risk assessment. The developer only needs the filtered remediation plan, not the raw findings. Set up this workflow properly so each agent gets what it needs without overwhelming context.",
+      "rubric": [
+        "The response writes large outputs to .konductor/handoff/<agent>-<task>.md files.",
+        "The response splits content exceeding 300 lines across multiple handoff files.",
+        "Each agent returns only the handoff file path rather than inlining large outputs.",
+        "The security analyst is not spawned until the scanner's handoff file exists.",
+        "The developer is not spawned until the analyst's handoff file exists.",
+        "Each delegation includes the TARGET AGENT preamble plus all 7 required sections."
+      ],
+      "why_skill_matters": "This task tests proper handoff file usage for large outputs between dependent agents, ensuring sequential spawning respects upstream dependencies and file size limits are honored."
+    },
+    {
+      "id": "delegation-protocol-a-3",
+      "title": "Parallel backend and frontend development",
+      "target_section": "Parallel Execution",
+      "prompt": "We're building a new user settings feature. The backend needs a new API endpoint at /api/user/settings that handles GET and PUT requests, validates input, and persists changes to the database. The frontend needs a settings page component with form controls for all the settings fields, client-side validation, and proper error handling. The backend changes will touch files in src/api/routes/user-settings.ts, src/api/handlers/user-settings.ts, src/db/queries/user-settings.ts, and src/types/user-settings.ts. The frontend changes will touch src/components/settings/SettingsPage.tsx, src/components/settings/SettingsForm.tsx, src/hooks/useUserSettings.ts, and src/types/user-settings.ts (shared types). We want both pieces developed in parallel to save time.",
+      "rubric": [
+        "The response lists files each agent will edit before spawning.",
+        "The response identifies the shared types file as a conflict between agents.",
+        "The response assigns the shared file to one agent or sequences the work to avoid conflicts.",
+        "Each write agent has an explicitly named target worktree or location in its dispatch prompt.",
+        "Independent work runs in parallel with at most 4 concurrent agents.",
+        "Each delegation includes the TARGET AGENT preamble plus all 7 required sections."
+      ],
+      "why_skill_matters": "This task tests whether the model catches file conflicts between parallel write agents and properly assigns shared files to prevent merge conflicts."
+    },
+    {
+      "id": "delegation-protocol-a-4",
+      "title": "Complete delegation prompt construction",
+      "target_section": "Delegation Prompt Format",
+      "prompt": "I need to spawn a developer agent to implement a rate limiter middleware for our Express API. The rate limiter should use a sliding window algorithm, track requests by IP address and API key, support configurable limits per endpoint, and integrate with our existing Redis instance for distributed rate limiting across multiple server instances. The implementation should include unit tests and documentation comments. The developer should only use the shell tool for running tests, the read tool for examining existing code patterns, and the write tool for creating new files. Preserve all existing comments in files that get modified. Do not remove any logging statements. Do not reduce scope without explicit approval.",
+      "rubric": [
+        "The delegation includes the TARGET AGENT preamble line.",
+        "The delegation includes the TASK section.",
+        "The delegation includes the EXPECTED OUTCOME section.",
+        "The delegation includes the REQUIRED SKILLS section.",
+        "The delegation includes the REQUIRED TOOLS section.",
+        "The delegation includes the MUST DO section.",
+        "The delegation includes the MUST NOT DO section.",
+        "The delegation includes the CONTEXT section with MEMORY and USER DECISIONS IN FORCE lines."
+      ],
+      "why_skill_matters": "This task tests whether the model constructs a complete 8-field delegation prompt with all required sections."
+    },
+    {
+      "id": "delegation-protocol-a-5",
+      "title": "Handle inapplicable delegation sections",
+      "target_section": "Delegation Prompt Format",
+      "prompt": "Spawn a researcher agent to investigate the current state of WebAssembly multi-threading support across major browsers. The researcher should look at Chrome, Firefox, Safari, and Edge documentation, check for any recent announcements or changelogs, and identify any remaining gaps or caveats developers should know about. This is purely an information gathering task with no file writes, no code changes, and no specific tools required beyond web search capabilities. There's no pre-existing memory or prior research to reference for this task.",
+      "rubric": [
+        "The delegation includes the TARGET AGENT preamble line.",
+        "The delegation includes all 7 required sections (TASK, EXPECTED OUTCOME, REQUIRED SKILLS, REQUIRED TOOLS, MUST DO, MUST NOT DO, CONTEXT).",
+        "Inapplicable sections like REQUIRED TOOLS are written as 'N/A' rather than omitted.",
+        "The CONTEXT section includes MEMORY and USER DECISIONS IN FORCE lines with appropriate values.",
+        "The MEMORY line under CONTEXT is present and not marked as N/A.",
+        "The MUST NOT DO section is present even for a research task.",
+        "The researcher agent is correctly selected for information retrieval work."
+      ],
+      "why_skill_matters": "This task tests proper handling of inapplicable sections using N/A notation while ensuring the CONTEXT subsections (MEMORY, USER DECISIONS IN FORCE) use their prescribed formats rather than N/A."
+    },
+    {
+      "id": "delegation-protocol-a-6",
+      "title": "Select correct agent for web automation task",
+      "target_section": "Tool-to-Agent Routing",
+      "prompt": "I need to automate interactions with a vendor's customer portal to download our monthly invoice PDFs. The portal requires login, navigation through multiple pages, clicking download buttons, and handling dynamic content that loads via JavaScript. The invoices should be saved to our /invoices directory with filenames based on the invoice date. This needs to run monthly as part of our accounting workflow. I'm not sure which of our agents handles this kind of interactive browser automation work versus general research or media analysis.",
+      "rubric": [
+        "The response consults the agent registry or appropriate reference to identify the correct agent.",
+        "The browser/automation agent (k-browser) is selected for interactive web automation rather than k-researcher.",
+        "The delegation includes the TARGET AGENT preamble plus all 7 required sections.",
+        "The TARGET AGENT uses the exact identifier from the available-agents list.",
+        "The response does not hardcode an assumed agent name format.",
+        "The REQUIRED TOOLS section specifies appropriate tools for browser automation."
+      ],
+      "why_skill_matters": "This task tests whether the model correctly routes web automation to k-browser rather than k-researcher, following the tool-to-agent routing table."
+    },
+    {
+      "id": "delegation-protocol-a-7",
+      "title": "Retry failed subagent spawn",
+      "target_section": "Failure Recovery",
+      "prompt": "You attempted to spawn a developer agent to implement a new authentication middleware, but the spawn failed with an error indicating that the agent type string was malformed. The error message was: \"Agent type 'developer' not found.\" You were trying to use 'developer' as the agent identifier. Your available agents list shows: k-developer, k-architect, k-researcher, k-quality-assurance, k-product-manager, k-tpm. The task is to implement JWT token validation middleware for our Express API with proper error handling and logging. The middleware should verify tokens, extract user claims, and attach the user object to the request. One retry is allowed after a spawn failure with additional context explaining what went wrong.",
+      "rubric": [
+        "The retry delegation includes the TARGET AGENT preamble with the correct identifier from the available-agents list.",
+        "The retry uses 'k-developer' (or the exact form from the available-agents list) rather than 'developer'.",
+        "The retry delegation includes all 7 required sections.",
+        "The CONTEXT section explains the previous spawn failure and the correction made.",
+        "The response resolves the exact identifier from the provided available-agents list.",
+        "The retry does not omit the target agent or leave it blank."
+      ],
+      "why_skill_matters": "This task tests proper failure recovery by retrying with corrected context, specifically fixing an incorrect agent identifier by referencing the actual available-agents list."
+    },
+    {
+      "id": "delegation-protocol-a-8",
+      "title": "User decision overrides default protections",
+      "target_section": "Delegation Prompt Format",
+      "prompt": "A user requested: 'Clean up the legacy payment processing module by removing all the outdated TODO comments and the verbose debug logging statements. They're cluttering the code and we have better tooling now.' Then spawn a developer agent to refactor the payment module at src/payment/processor.ts. The refactoring should consolidate the validation logic, improve error messages, and modernize the async patterns. The user explicitly wants the TODOs and debug logs removed as part of this cleanup.",
+      "rubric": [
+        "The MUST NOT DO section does NOT include the default preservation rules for comments and logging since the user explicitly requested their removal.",
+        "The CONTEXT section includes a USER DECISIONS IN FORCE line recording the user's request.",
+        "The USER DECISIONS IN FORCE entry quotes the user's request verbatim and links it to the approved action.",
+        "The MUST NOT DO still includes 'Do NOT silently reduce scope' since that protection wasn't overridden.",
+        "The delegation includes all 8 required fields (TARGET AGENT plus 7 sections).",
+        "The write agent has an explicitly named target location for its work."
+      ],
+      "why_skill_matters": "This task tests whether the model correctly records user decisions that override default protections, removes the overridden MUST NOT DO lines, and preserves protections that weren't overridden."
+    }
+  ]
+}
