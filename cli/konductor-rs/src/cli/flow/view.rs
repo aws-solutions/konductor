@@ -163,6 +163,7 @@ fn find_page(
 /// second `flow view` never sees half of it. A version folder with no page in it is moved aside and replaced.
 // shortcut: folders of older builds (about 3 MB each) and `.unpack-*` or `.stale-*` folders of a killed start stay
 // in `~/.konductor/canvas/`, and uninstall leaves them; remove them on start or uninstall when users report the space.
+// A start racing another can also briefly move aside a page the other just landed, then land the same page again.
 fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
     use std::os::unix::fs::DirBuilderExt;
     let hash = crate::cli::install::artifact::sha256_hex(packed);
@@ -210,27 +211,46 @@ fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
 /// Renames `staging` to `dir`. A `dir` that is ours but holds no page, such as one whose `dist/` was deleted, is
 /// moved aside inside `root`, the rename is tried once more, and the moved folder is removed.
 fn land(staging: &Path, root: &Path, dir: &Path) -> Result<(), String> {
-    let has_page = || dir.join("dist/index.html").is_file();
-    let Err(first) = std::fs::rename(staging, dir) else {
-        return Ok(());
-    };
-    // Another `flow view` unpacked the same page first.
-    if has_page() {
-        return Ok(());
+    let mut moved = Vec::new();
+    let landed = land_moving_aside(staging, root, dir, &mut moved);
+    for aside in moved {
+        let _ = std::fs::remove_dir_all(aside);
     }
-    if std::fs::symlink_metadata(dir).is_err() {
-        return Err(first.to_string());
-    }
-    only_mine(dir)?;
-    let aside = unique_name(root, ".stale");
-    std::fs::rename(dir, &aside).map_err(|e| e.to_string())?;
-    let landed = match std::fs::rename(staging, dir) {
-        Ok(()) => Ok(()),
-        Err(_) if has_page() => Ok(()),
-        Err(e) => Err(e.to_string()),
-    };
-    let _ = std::fs::remove_dir_all(&aside);
     landed
+}
+
+/// The tries of `land`. Other starts move the same folder aside at the same time, so a step that finds `dir` gone
+/// starts over.
+fn land_moving_aside(
+    staging: &Path,
+    root: &Path,
+    dir: &Path,
+    moved: &mut Vec<PathBuf>,
+) -> Result<(), String> {
+    let gone =
+        || std::fs::symlink_metadata(dir).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+    let mut why = String::new();
+    for _ in 0..3 {
+        match std::fs::rename(staging, dir) {
+            Ok(()) => return Ok(()),
+            // Another `flow view` unpacked the same page first.
+            Err(_) if dir.join("dist/index.html").is_file() => return Ok(()),
+            Err(e) => why = e.to_string(),
+        }
+        if let Err(refused) = only_mine(dir) {
+            if gone() {
+                continue;
+            }
+            return Err(refused);
+        }
+        let aside = unique_name(root, ".stale");
+        match std::fs::rename(dir, &aside) {
+            Ok(()) => moved.push(aside),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Err(why)
 }
 
 /// A name in `root` that no other start of this or another process picks: `<prefix>-<pid>-<count>-<nanos>`.
@@ -1804,6 +1824,77 @@ mod tests {
             let _ = std::fs::remove_dir_all(&source);
             let _ = std::fs::remove_dir_all(&*home);
         }
+    }
+
+    #[test]
+    fn first_starts_at_once_on_a_folder_with_no_page() {
+        let mut errors = Vec::new();
+        for round in 0..60 {
+            let source = page_folder(&format!("srace-src-{round}"));
+            let bytes = std::sync::Arc::new(packed(&source));
+            let home = std::sync::Arc::new(page_folder(&format!("srace-home-{round}")));
+            let dir = version_folder(&home, &bytes);
+            std::fs::create_dir_all(dir.join("dist/assets")).unwrap();
+            std::fs::write(dir.join("dist/assets/app.js"), "left over").unwrap();
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+            }
+            let threads: Vec<_> = (0..8)
+                .map(|_| {
+                    let (bytes, home) = (bytes.clone(), home.clone());
+                    std::thread::spawn(move || find_page(None, Some(&home), &bytes))
+                })
+                .collect();
+            for thread in threads {
+                if let Err(e) = thread.join().unwrap() {
+                    errors.push(e);
+                }
+            }
+            assert!(dir.join("dist/index.html").is_file());
+            let _ = std::fs::remove_dir_all(&source);
+            let _ = std::fs::remove_dir_all(&*home);
+        }
+        assert!(
+            errors.is_empty(),
+            "{} errors, first: {:?}",
+            errors.len(),
+            errors.first()
+        );
+    }
+
+    #[test]
+    fn an_open_version_folder_with_no_page_is_refused_and_kept() {
+        use std::os::unix::fs::PermissionsExt;
+        let source = page_folder("sopen-src");
+        let bytes = packed(&source);
+        let home = page_folder("sopen-home");
+        let dir = version_folder(&home, &bytes);
+        std::fs::create_dir_all(dir.join("dist")).unwrap();
+        std::fs::write(dir.join("dist/app.js"), "planted").unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let why = find_page(None, Some(&home), &bytes).expect_err("refused");
+        assert!(why.contains("is open to other users"), "{why}");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("dist/app.js")).unwrap(),
+            "planted"
+        );
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_file_at_the_version_folder_is_refused_and_kept() {
+        let source = page_folder("sfile-src");
+        let bytes = packed(&source);
+        let home = page_folder("sfile-home");
+        let dir = version_folder(&home, &bytes);
+        std::fs::write(&dir, "a file").unwrap();
+        let why = find_page(None, Some(&home), &bytes).expect_err("refused");
+        assert!(why.contains("is a link or not a folder"), "{why}");
+        assert_eq!(std::fs::read_to_string(&dir).unwrap(), "a file");
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]
