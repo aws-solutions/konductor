@@ -1470,12 +1470,14 @@ directory or anything bigger is treated as not there, and a link is never follow
   `konductor` program. A `dist/` next to the program is refused with exit `74` when it, or any file or folder in it, can
   be written by every user (the world-writable bit; a group-writable folder is fine), since whoever changes the page
   controls what the browser runs with your token. It is refused too when a file or folder in it cannot be read, or when
-  it has more than 10,000 entries, because then it cannot be shown safe. Build the page with `npm run build` in
-  `workflow-canvas/`, which makes `dist/`. When neither folder holds an `index.html`, `flow view` exits `74` and names
-  the variable and the build command. The page is not inside the program, and how it is shipped with the installer is
-  not decided yet. `flow view` looks for the workflow as `flow run` does: in `.konductor/workflows/` of the project
-  root, found as `flow run` finds it, and then in `~/.konductor/workflows/`, so a project file shadows a home file of
-  the same name, from a subfolder too. Where no project root can be found it looks in the current directory, as `flow
+  it has more than 10,000 entries, because then it cannot be shown safe. When the variable is not set and no `dist/`
+  next to the program holds an `index.html`, a release build serves the page packed into it, unpacked once into
+  `~/.konductor/canvas/`. A build from a checkout has
+  no packed page unless `KONDUCTOR_CANVAS_DIST` names a built page when it is compiled. Build the page with
+  `npm run build` in `workflow-canvas/`, which makes `dist/`. With no page at all, `flow view` exits `74` and names the
+  variable and the build command. `flow view` looks for the workflow as `flow run` does: in `.konductor/workflows/` of
+  the project root, found as `flow run` finds it, and then in `~/.konductor/workflows/`, so a project file shadows a
+  home file of the same name, from a subfolder too. Where no project root can be found it looks in the current directory, as `flow
   check` and `flow show` do, and needs no `HOME`. `library/<name>`, and a bare name that only the program has, exit
   `64` and start no server, because a built-in workflow cannot be the root of a session. The Library page lists the
   built-in workflows, opens one read only and copies it into the project once this build can read every key of it. A
