@@ -721,6 +721,21 @@ test('row 46b writes the 23 group-e baselines against today\'s main 715c8f2d8 (1
   assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap-credits', value: 3105, unit: 'credits' }]);
 });
 
+test('row 66 asks again only grok\'s cached judgments of rows 54, 56a and 56-b1, from its own checkout on their data; not approved, cap $41 (12-16)', () => {
+  const r = loadRows(REAL_ROWS).find((x) => x.id === '66');
+  assert.equal(r.approved, null);
+  assert.deepEqual(r.caps, [{ via: 'fixed', value: 41, unit: 'USD' }]);
+  assert.equal(r.checkout, 'r66-bench');
+  assert.deepEqual(r.needs, ['56-b2']);
+  assert.equal(r.each.length, 29);
+  for (const e of r.each) {
+    assert.equal(e[0], 'judge');
+    assert.deepEqual(e.slice(-2), ['--redo-cached', 'grok'], JSON.stringify(e));
+    assert.ok(['worktrees/r56-bench', 'worktrees/r54-bench'].includes(e[e.indexOf('--root') + 1]), JSON.stringify(e));
+    assert.match(e[e.indexOf('--config') + 1], /^worktrees\/r66-bench\/bench\/ops\/row5[46]\//);
+  }
+});
+
 test('row 63 is a new clean run as row 9 on today\'s konductor main, judged as row 48 by luna, Ergo and grok, in its own study folder, approved by the owner 12-14', () => {
   const rows = loadRows(REAL_ROWS);
   const [r48, r] = ['48', '63'].map((id) => rows.find((x) => x.id === id));
