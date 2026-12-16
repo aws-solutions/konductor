@@ -78,6 +78,8 @@ Replace `<workspace>` with the workspace state directory (`.konductor`), so `<wo
 
 1. Check whether `AGENTS.md` exists at the repo root. If it does, read it and patch rather than replace.
 2. Draft/update the sections above, always including the Context Loading block.
-3. Ensure a `CLAUDE.md` exists with `@AGENTS.md` (create it if missing) for Claude Code compatibility.
+3. Plan a `CLAUDE.md` with `@AGENTS.md` if it is missing, for Claude Code compatibility.
 4. Confirm the relevant agent specs list `file://AGENTS.md` in `clientConfig.kiroCli.resources`.
-5. Show the proposed content to the user and confirm before writing.
+5. Show the proposed content to the user and confirm before writing either file.
+
+If a step fails: in step 1 (the file cannot be read) stop and report why; in step 4 (the spec is not found) go on and name the gap in your reply; in step 5, if the user declines, stop without writing, and if CLAUDE.md cannot be written, go on and name the gap.

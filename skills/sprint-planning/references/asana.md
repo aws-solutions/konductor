@@ -15,12 +15,14 @@ Before starting, verify Asana tools are available:
 Run these before the Session Start steps in `SKILL.md`:
 
 1. Use the **workspace GID** obtained during Asana MCP Detection above
-2. Ask the user which project to plan the sprint in. Then use the Asana search capability (search projects/tasks in the workspace) with the project name and resource type `project` to find matching projects. Alternatively, browse portfolios and their items to let the user select.
+2. Take the project from the request; if it names none, ask which project to plan the sprint in. Then use the Asana search capability (search projects/tasks in the workspace) with the project name and resource type `project` to find matching projects. Alternatively, browse portfolios and their items to let the user select.
 3. List the project's sections (columns) for the target project
 
-Then confirm the sprint parameters and team size as `SKILL.md` describes, and present a project/section/capacity summary for confirmation.
+Then confirm the sprint parameters and team size as `SKILL.md` describes, and show the project/section/capacity summary with the plan, asking the user to correct any assumption. The writes still wait for the user's go-ahead.
 
-If there is no connection yet or the user said not to ask, read the workspace, project, sections, members and custom fields from any export the user supplied, and use those GIDs. Never make up a GID; where one is unknown, name the lookup that will resolve it at execution time.
+If there is no connection yet or the user said not to ask, read the workspace, project, sections, members and custom fields from any export the user supplied, and use those GIDs.
+
+Never make up a GID, connected or not. Where one is unknown, write `<unresolved: lookup>`, naming the lookup that will resolve it at execution time. When a search returns several matches, list them and let the user pick; do not choose one.
 
 **Note:** Asana sprint/iteration setup (date ranges, custom fields for story points) must be configured in the Asana UI. Use the capabilities to read project details and list the project's sections to discover existing sprint sections.
 
@@ -42,8 +44,8 @@ Standard project hierarchy levels map to Asana as follows:
 Rules:
 
 - Create parent tasks first, then nest children by creating a task with a parent GID or by nesting the task under a parent (subtask)
-- Use **sections** to group tasks by epic, sprint, or workflow stage. Sections are flat and a task sits in one section per project, so when the sections are sprints (`Sprint 14`), make each epic a parent task in the sprint section with its stories as subtasks. Do not record the epic only in a text custom field. Keep it to two levels: when you split an oversized story, make the pieces subtasks of the epic and keep the ticket ID in their names (`PAY-130a`, `PAY-130b`).
-- Only leaf tasks carry story points; a parent task created for an epic or a split item carries none
+- Use **sections** to group tasks by epic, sprint, or workflow stage. Sections are flat and a task sits in one section per project, so when the sections are sprints (`Sprint 14`), make each epic a parent task in the sprint section with its stories as subtasks. Do not record the epic only in a text custom field. Keep it to two levels: when you split an oversized story, make the pieces subtasks of the epic and keep the ticket ID in their names (`PAY-130a`, `PAY-130b`). While the split is only a proposal, the pieces carry no points: write `proposed N` in their notes. The points move to the pieces when the user accepts the split. Never put the story's points on the epic. The capacity tally counts the story's points once, whether they sit in notes or on the pieces.
+- Keep an estimate the user gave on the parent it was given for. Points you size yourself go on leaf tasks, and a parent that is only a container carries none
 - Asana has no explicit task "type" field — hierarchy is controlled via sections and parent/subtask relationships, not a type attribute. The `SKILL.md` rule to always set a type does not apply.
 
 ## Story Points

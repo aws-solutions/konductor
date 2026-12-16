@@ -1,7 +1,7 @@
 ---
 name: trade-off-evaluator
 description: 'Scores 2-5 options for a design decision on cost, latency, complexity, scalability and operability, then picks one. Use when asked for a side-by-side comparison and a pick.'
-version: 1.0.1
+version: 1.0.2
 tags: [skill, design, trade-offs, evaluation, decision, architecture]
 ---
 
@@ -37,6 +37,8 @@ Extract from context:
 - **Options** — at least 2, at most 5; each with a name and brief description
 - **Dimensions** — default to all five; omit a dimension only if it is genuinely not applicable (state why)
 
+If this step fails (fewer than 2 options, or no decision context): stop and return what is missing to the caller; do not invent options.
+
 ### Step 2: Score Each Option
 
 For each option × dimension pair:
@@ -46,6 +48,8 @@ For each option × dimension pair:
 3. Write a one-line justification
 
 Do not assign scores from memory alone for AWS service characteristics — cross-reference with `aws-service-validator` findings. When `aws-service-validator` is not used, you MUST note the assumption explicitly.
+
+If this step fails (a service characteristic cannot be checked): go on, score it, and write the assumption in the one-line justification.
 
 ### Step 3: Produce Comparison Table
 
@@ -80,6 +84,8 @@ requirement.
 ### Step 5: Write Report
 
 When a caller asks for a report file, write it to `<name>-tradeoffs.md` in the caller's output dir (default `docs/design/`); `k-design-doc-creation` passes `validation_output_dir`. During that SOP, also embed the table in the relevant ADR's Alternatives section. When invoked standalone, report inline and write a file only if the user asks for one.
+
+If this step fails (the output directory cannot be written): return the report inline and say where the write failed.
 
 ## Pitfalls
 
