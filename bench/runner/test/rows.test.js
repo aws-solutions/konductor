@@ -120,6 +120,9 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
   // 12-15 about 21:30: the owner raised the shared USD cap through 56-b1 from 85 to 90 (rep 2's plan projected $85.74).
   assert.equal(r['56-b1'].caps[1].value, 65);
   assert.match(r['56-b1'].approved, /owner 12-15: USD cap 85 -> 90/);
+  // 12-16 (owner): a partial judge stop (exit 3, a judgment that failed every try) does not end the row, as on row 57;
+  // the next pass tries it again and the row ends with 3, so the gap still shows. No other exit is let through.
+  for (const id of ids) assert.deepEqual(r[id].continueOnExit, [3], `${id}: goes on past a partial judge job only`);
   let credits = 0;
   let dollars = 0;
   for (const id of ids) {
