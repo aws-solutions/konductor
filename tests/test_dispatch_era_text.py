@@ -17,7 +17,7 @@ def test_delegation_protocol_names_the_shared_owner_table_without_a_mode():
     assert "loaded at startup by the mux and cmux orchestrators. When any of them conflicts" in text
     assert (
         "`konductor` does these tasks itself and spawns only as `context/k-direct-work.md` says; "
-        "the When to Spawn column names the owner when it does."
+        "the When to Spawn column of the Agents table in `references/agent-registry.md` names the owner when it does."
     ) in text
 
 

@@ -1,7 +1,7 @@
 ---
 name: design-quality-check
-description: 'Scores a design doc for writing quality, structure and KISS/YAGNI. Use when asked if a doc is ready for review. Triggers: "check doc quality", "slop detection", "is this doc ready".'
-version: 1.0.1
+description: 'Scores a design doc for writing quality, structure and KISS/YAGNI. Use when asked if a doc is ready for review. Triggers: "check doc quality", "slop detection", "is this doc ready". Not for writing or restructuring (use design-doc-guidelines).'
+version: 1.0.4
 tags: [skill, design, quality, slop-detection, completeness, clarity, checker]
 ---
 
@@ -53,12 +53,22 @@ Do NOT use when:
 
    Flag unjustified complexity as `yagni_violation`.
 
-5. **Score** - Compute overall score 1-5:
-   - 5: No issues
-   - 4: Only SUGGESTION issues (≤3)
-   - 3: SUGGESTION issues (>3) or IMPORTANT issues (1-2)
-   - 2: IMPORTANT issues (3+), no missing required sections
-   - 1: IMPORTANT issues (3+) AND one or more missing sections (structural gaps)
+5. **Score** - Count the IMPORTANT issues (`missing_section` issues included), the SUGGESTION issues and the missing sections, then run the score script. It applies the Rubric table below:
+
+   ```bash
+   ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
+   PROJECT="" CHECKOUT=""
+   [ -n "$ROOT" ] && [ -f "$ROOT/.konductor/manifest" ] && PROJECT="$ROOT/.konductor/skills/design-quality-check"
+   [ -n "$ROOT" ] && grep -qs '"name": *"konductor"' "$ROOT/.claude-plugin/marketplace.json" && CHECKOUT="$ROOT/skills/design-quality-check"
+   SCRIPT=""
+   for d in "${CLAUDE_SKILL_DIR}" "${SKILLS_HOME:-$HOME/.konductor/skills}/design-quality-check" "$PROJECT" "$CHECKOUT"; do
+     [ -n "$d" ] && [ -f "$d/scripts/score.py" ] && { SCRIPT="$d/scripts/score.py"; break; }
+   done
+   [ -n "$SCRIPT" ] || { echo "ERROR: score.py not found; score by hand" >&2; exit 1; }
+   python3 "$SCRIPT" --important <N> --suggestion <N> --missing-sections <N>
+   ```
+
+   Replace each `<N>` with its count. It prints, for example, `{"score": 3, "gate": "Advance with revision notes", "advance": true, ...}`. If the block prints `ERROR:` or `python3` is missing, read the Rubric table, score by hand, and say in the output that the score was computed by hand. If the script prints an `error:` line, read it and correct the counts.
 
 6. **Output** - Return:
 
@@ -79,6 +89,8 @@ Do NOT use when:
 | 1     | 3 or more IMPORTANT issues plus one or more missing sections | Rewrite required            |
 
 **Quality gate:** Score ≥ 3 required to advance to adversarial review. Score < 3 blocks advancement and requires revision.
+
+**Round cap:** when an SOP drives the loop, its own round limit and stop handling win. Otherwise score one doc at most twice: the first score and one re-score after one revision, as the review ceiling in the `constraints` skill's Review findings says. A caller that starts a fresh reviewer for the re-score passes the round number; with none given, treat the run as round 1. If the score is still below 3 after the re-score, stop. List the open IMPORTANT issues under `UNRESOLVED:` with what would close each one, and report that the doc is still below the gate.
 
 ## Pitfalls
 
