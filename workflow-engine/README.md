@@ -105,8 +105,6 @@ write into the checks of a finished run.
 
 ### `adapters`
 
-`adapters` holds what touches the world.
-
 | File | What it does |
 | ---- | ------------ |
 | `file_source.rs`, `lookup.rs` | The file source, and the lookup of a bare name |
@@ -131,7 +129,7 @@ write into the checks of a finished run.
 workflows built into the binary. `shipped.rs` embeds the files of `library/`, works out whether this build can read
 each, and is held to the canvas stub's table of the same rows by `workflow-canvas/api/library.json`.
 
-**Run store.** The run store and the workspace lock live under `.konductor/runs/`.
+**Run store.** Each run has a folder under `.konductor/runs/`.
 
 - Each state write also appends the stage changes and the end of the run to `events.jsonl` in the run folder, after the
   state. The next state write of the run completes a log that a crash cut short. The log is for display, so no decision
@@ -246,8 +244,8 @@ adapter's standard input and output. The parts are:
   `SESSION_FAILED` with the tool in the message, and the run halts. The agent file is the only source of allow rules
   that the runner uses. Kiro sends a permission request only when its own policy did not allow the tool, and the harness
   then answers from the agent file alone. Kiro also holds rules of its own, in its user and workspace permission stores
-  and in what a user chose to always allow, and applies them without a request. Those stores were not verified, so a
-  tool that one of them allows can run with no request and no mention in the agent file.
+  and in what a user chose to always allow, and applies them without a request. Konductor does not read those stores,
+  so a tool that one of them allows can run with no request and no mention in the agent file.
 - `acp_process.rs` starts the adapter with `SystemLauncher::spawn_piped`: its own process group, piped input and output,
   and the group and start time recorded through the same callback as `launch`, so the sweep of a killed owner ends it. A
   reader thread and a writer thread keep every wait bounded by the time limit. Frames that wait for the client are
@@ -265,15 +263,19 @@ adapter's standard input and output. The parts are:
   ended when the stage ends. The agent file is hashed before the adapter starts and after the stage, and a stage during
   which the adapter rewrote the file fails. Every refusal names the agent file as the trust summary shows it, with the
   reason: a denied permission names the file whose rules decided it, and a rewrite says whether the file is gone or its
-  content differs. A link to an agent file counts as that file, as in the config scan. Some Kiro CLI builds, 3.5.0 among
-  them, rewrite a writable agent file at the start of a session, so on them every `kiro-cli-acp` stage fails with this
-  message. A read-only agent file in a read-only `.kiro/agents` folder avoids the rewrite. The check detects the rewrite
-  after the stage. It does not prevent it. The harness reports a session as timed out only when the stage limit passed
-  in the conversation, because the runner treats that verdict as the whole of the time limit. An adapter that exits with
-  124 or 137 early is a failed session, and so is every other end. The message text keeps its last 1 MiB, which is where
-  the result line is, and that is the amount the runner reads. The Claude harness keeps the first 64 KiB and the last 16
-  MiB of a JSON reply, because its `result` comes before the usage fields, so a long reply is read from its start. The
-  ACP message text has its result line at the end, so only the last 1 MiB is read and no head is kept.
+  content differs.
+
+A link to an agent file counts as that file, as in the config scan. Some Kiro CLI builds, 3.5.0 among them, rewrite a
+writable agent file at the start of a session, so on them every `kiro-cli-acp` stage fails with this message. A
+read-only agent file in a read-only `.kiro/agents` folder avoids the rewrite. The check detects the rewrite after the
+stage. It does not prevent it.
+
+The harness reports a session as timed out only when the stage limit passed in the conversation, because the runner
+treats that verdict as the whole of the time limit. An adapter that exits with 124 or 137 early is a failed session, and
+so is every other end. The message text keeps its last 1 MiB, which is where the result line is, and that is the amount
+the runner reads. The Claude harness keeps the first 64 KiB and the last 16 MiB of a JSON reply, because its `result`
+comes before the usage fields, so a long reply is read from its start. The ACP message text has its result line at the
+end, so only the last 1 MiB is read and no head is kept.
 
 The agent is chosen the way each adapter allows, and the answer to `session/new` has to name it, or the stage fails.
 Kiro's V2 engine takes `--agent <id>`, and its V3 engine takes the agent as the session mode in `_meta.kiro.modeId`.

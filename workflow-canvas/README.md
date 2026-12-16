@@ -13,9 +13,9 @@
 > the API can still change between releases.
 
 This folder is its own npm project (Vite, React, TypeScript, Cloudscape). It is
-not part of the agent package or the CLI. The real server is
-`konductor flow view`. A stub in this folder stands in for it while you work on
-the page.
+not part of the agent package. Release builds of `konductor` carry the built
+page. The real server is `konductor flow view`. A stub in this folder stands in
+for it while you work on the page.
 
 ## Start here
 
@@ -58,9 +58,11 @@ is enough there.
   [Your workflows](#your-workflows), [Stub API](#stub-api),
   [The Library rows](#the-library-rows),
   [Choose the API backend](#choose-the-api-backend), [The canvas](#the-canvas),
+  [The Library in detail](#the-library-in-detail),
   [The Design view in detail](#the-design-view-in-detail),
   [The Run view in detail](#the-run-view-in-detail),
   [The Runs place in detail](#the-runs-place-in-detail),
+  [Theme in detail](#theme-in-detail),
   [End-to-end tests](#end-to-end-tests), [Screenshots](#screenshots)
 
 ## What you see
@@ -158,10 +160,8 @@ after a Library choice, and to the Run tab when the trust note is closed.
 
 ### The New recipe wizard
 
-A recipe is a workflow file: the word the UI uses for one. The command line
-calls the same file a workflow, keeps it in `.konductor/workflows/` and runs it
-with `konductor flow`, so wherever the page hands over one of those commands it
-says once that a recipe is a workflow file.
+Wherever the page hands over a `konductor flow` command, it says once that a
+recipe is a workflow file.
 
 **New recipe**, in the Library view's header, opens a wizard of two steps.
 Step 1 takes the recipe name, the outcome of the run, and a starter recipe.
@@ -172,8 +172,8 @@ command's word; **Cancel**, **Previous** and
 **Create** are its controls. Create opens the new recipe in Design, ready to
 edit, save and run.
 
-The starter recipes are the page's own, not the server's. Each uses only the
-keys of this release and runs its stages in sequence: **Blank** has one stage,
+The starter recipes are the page's own, not the server's. Each uses only keys
+the engine reads, and runs its stages in sequence: **Blank** has one stage,
 **Draft then review** has two, and **Build, test and fix** has three that pass
 a test report from one stage to the next through `outputs` and a
 `{test.report}` reference, with an `intent.accept` check on the file that a
@@ -189,8 +189,8 @@ A refusal from the server stays on the review step, so the name or the starter
 can be changed and tried again. It goes as soon as any detail changes, because
 it was about the recipe it was given and not the one being typed.
 
-**New recipe** stays focusable but unavailable while a run is active, with the
-same reason as the copy button. Opening a new recipe over unsaved changes asks
+**New recipe** stays focusable but unavailable while a run is active, and says
+why. Opening a new recipe over unsaved changes asks
 first, in the words of what is opening.
 
 ### The Library
@@ -203,12 +203,7 @@ to change or run it. **Copy and edit** asks for a recipe name, copies the entry
 into the workflows folder, where recipes live, and
 opens the copy in Design so it can be edited, saved and run. Planned entries
 come last, under **Upcoming**, and show what they are waiting for, with no
-button to open or copy them. A ready shipped
-source omits the top-level `name` key. The lookup id supplies its name, and the
-copy gets the name entered in the copy dialog without rewriting the YAML. A valid
-empty response says that no shipped recipes are available. The contract
-allows at most 100 entries, 120 characters per title, and 240 characters per
-summary or planned reason.
+button to open or copy them.
 
 After **Start from Library** the copy button reads **Copy and run**, and the
 copy opens on Run.
@@ -227,45 +222,17 @@ Each ready recipe's text is in `workflow-engine/library/`.
 [The Library rows](#the-library-rows) lists them, with the drift checks that keep
 the stub's and the engine's copies the same.
 
-The server lists the Library's entries in the order of their workflow names.
-That is the `library/<name>` id rather than the title on the card, so the
-titles a reader sees are not always in alphabetical order. The page keeps that
-order within the ready entries and within the planned ones below them.
+The Library sorts entries by their `library/<name>` id, so the titles are not
+always in alphabetical order. Ready entries come first, then planned ones.
 
-The page calls `GET /api/library`, `GET /api/library/{name}` and
-`POST /api/library/{name}/copy`. The stub serves every ported SOP as a ready
-entry, plus the planned ones. A successful
-copy moves the session root to the new project recipe, which starts untrusted.
-Save, check, and run requests name the recipe the page shows; a stale page
-gets 403 `read_only_workflow`, changes nothing, and must reload.
-A server that lists the capability `startLibraryRun` also takes
-`POST /api/run` with `name: library/<name>` of a ready entry and runs it as it
-ships, with no copy and no move of the root. It needs trust only when the
-recipe has a `run` check or the repository has tool configuration files. On
-such a server an opened ready entry has **Run**, which takes it to the Run view
-with the goal and params it declares, while the open recipe stays as it was.
-A finished Library run stays on Run until you leave Run. The Runs place does not
-list Library runs. A Library run refused for trust is asked for again from
-the Library entry.
+On a server that can run a Library recipe as it ships, an opened ready entry
+has **Run**. It takes the recipe to the Run view with its goal and params, with
+no copy. It asks for trust only when the recipe has a `run` check or the
+project has tool configuration files. A finished Library run stays on Run until
+you leave Run. The Runs place does not list Library runs. A Library run refused
+for trust is asked for again from the Library entry.
 
-On a server that does not serve them, the page says so instead of calling
-them. The session's `capabilities` names every operation the server serves,
-and `src/api/capabilities.ts` turns the ones the Library needs into reasons
-that the view puts on its controls:
-
-| Operation it lacks    | What the page does                                                                                         |
-| --------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `listLibrary`         | The list is not asked for. In its place: "This version of Konductor does not have the recipe library yet." |
-| `getLibraryWorkflow`  | **Open** is greyed, focusable, with that reason.                                                           |
-| `copyLibraryWorkflow` | The copy button and **Create copy** are greyed with that reason, and no copy dialog opens.                 |
-| `createWorkflow`      | **New recipe** is greyed with "This version of Konductor cannot create a recipe from the page yet."        |
-| `getRunEvents`        | The run is followed by reading `GET /api/runs/{id}`, and the view says no output of a stage is reported.   |
-
-A session that lists no `capabilities` at all counts as serving everything, so
-a server from before the field keeps every control. These reasons go through
-the same `disabled` and `disabledReason` pair as the active-run reason, so one
-control never carries two: the capability reason comes first, because a run
-that ends does not add a route to the server.
+Every rule of the Library: [The Library in detail](#the-library-in-detail).
 
 ### The Design view
 
@@ -316,80 +283,15 @@ code and small labels, and a violet accent. Every button is a pill: filled for
 the main action of a view, outlined for the rest. A row of the components tray
 is a card rather than a control, so it keeps the card radius.
 
-- `src/theme/tokens.ts` holds every colour, font and radius of the theme, as
-  two palettes and the Cloudscape token map built from them. Nothing else
-  names a colour of Cloudscape. The colours of the canvas itself are in
-  `src/canvas/canvas.css`, with their dark values under
-  `:root[data-theme='dark']`. A test checks that they match the palettes.
-- `src/theme/install.ts` applies the token map with `applyTheme` from
-  `@cloudscape-design/components/theming` (colours, fonts and radii only,
-  with a value for each mode), publishes the active palette as `--wf-*` CSS
-  variables, and switches the mode with `applyMode` from
-  `@cloudscape-design/global-styles`. The root element gets `data-theme` (`light` or `dark`) and `color-scheme`; a
-  small script in `index.html` sets both before the first paint, so a dark page
-  does not flash white.
-- `src/theme/fonts.ts` loads Outfit and JetBrains Mono from the pinned
-  `@fontsource/outfit` and `@fontsource/jetbrains-mono` packages (SIL Open
-  Font License 1.1). The Latin files are bundled, so the page makes no request
-  to a font site.
-- The top bar (`src/chrome/TopBar.tsx`) has the product mark and name, the
-  Library, Canvas and Runs places, and the **Theme: light** / **Theme: dark**
-  button. The first visit follows the system setting (`prefers-color-scheme`).
-  Pressing the button saves the mode in local storage (`src/theme/mode.ts`),
-  and the saved mode wins from then on. A page that was never switched keeps
-  following the system, but only as it was at load: a later change of the
-  system setting, or of the choice in another tab, shows after a reload.
-- The page header has the uppercase label `Recipes > <recipe>` above the title
-  (the page has no separate index, so no crumb is a link), then what the recipe
-  is for as the title, with the name of its file beside it in the code font. A
-  recipe whose intent says nothing, or still holds the Blank starter's
-  outcome line, falls back to the file name alone, and the
-  title is "Workflow canvas" until one has loaded. In dark mode that label is
-  drawn on the page's one gradient, lavender to sky blue, with near-black
-  words on it; light mode keeps it plain. Beside the title are the Design and
-  Run switch, the saved, unsaved or running state, and, on Design, **Save** as
-  an outlined pill with **Run** as the filled one. **Run** opens the Run view
-  with its goal panel open rather than starting a run: a run takes a goal and
-  whatever params the recipe declares, and that panel is what asks for them.
-  On Run the header counts the stages that passed out of all the run has, and
-  neither Save nor Run is shown
-  there. The switch is a tab list drawn as segments: Tab reaches the selected
-  one, and the arrow keys, Home and End select another.
-- The panes of the side column are labelled in the code font, small and
-  spaced, so they read as the labels of a panel.
-- The intent is a wider purple card. Each stage is a card with the number of
-  its step in the run order, a tile holding the glyph of its agent's kind, its
-  name in the code font, `agent · harness`, and one line for the stage outcome
-  or the first prompt line. A stage with `prompt_file` and no outcome shows no
-  prompt text. The card's `title` keeps the full source text.
-- The glyph set is in `src/canvas/agent-icon.tsx`, one shape per kind of work
-  (`code`, `design`, `test`, `plan`, `read`, and the plain `agent` robot for an
-  agent the page ships no glyph for), so a card reads by shape as well as by
-  colour. The colour of the tile is still deterministic per agent id. No card
-  carries initials or any other two-letter text. The number is drawn from the
-  place of the stage in the recipe, so a stage that moves is renumbered, and
-  it repeats what the node's accessible name already says
-  (`Stage draft, step 1 of 2, agent k-developer, harness kiro-cli`).
-- Run-order ports are green dots, 10 pixels across, in the middle of the top
-  edge (in) and the bottom edge (out). A link runs from the bottom edge of one
-  card to the top edge of the next. The selected stage has a purple ring, and
-  the last stage keeps the mark that says where the run ends.
-  `src/canvas/card-shape.ts` holds the
-  card outline, the focus ring sizes and the dot size. The keyboard focus ring
-  follows the rounded outline of the card.
+**Theme: light** / **Theme: dark** in the top bar switches the mode. The first
+visit follows the system setting. A press saves the mode in this browser. Text
+meets WCAG 2 AA in both modes.
 
-Text meets WCAG 2 AA (4.5:1) in both modes, and the edges of controls, nodes,
-ports and the selected segment of the switch reach 3:1. `src/theme/tokens.test.ts`
-and `test-support/canvas-contrast.test.ts` check each of these colour pairs
-for the palettes, the band and the canvas in both modes, and the end-to-end
-tests run axe (which checks text contrast) in both modes and read the colours
-of the switch.
+Every rule of the theme: [Theme in detail](#theme-in-detail).
 
 ---
 
 ## For contributors
-
-How the folder is laid out, how to build and test it, and the API the page calls.
 
 ### Layout
 
@@ -531,8 +433,8 @@ server it is: `konductor_version`, the `capabilities` it supports (the
 `operationId` of each operation, which is not renamed within an API major
 version) and its `limits` (text bytes, stages, outcome, prompt and goal
 lengths). The page reads `capabilities` and greys what a server does not serve
-(see [The Library](#the-library)). It does not read the version or the limits.
-The format itself is described in
+(see [The Library in detail](#the-library-in-detail)). It does not read the
+version or the limits. The format itself is described in
 [`docs/design/workflows-spec.md`](../docs/design/workflows-spec.md).
 
 A run uses the `kiro-cli` or `claude` harness, or `fake` in tests. A stage
@@ -700,21 +602,6 @@ A stage of a faked run that has passed or is blocked keeps a scripted output,
 a `prompt` record and one or two more, which `getStageOutput` reads by offset
 as the real server does, and its runs give `output_bytes` for each stage that
 kept one. A stopped stage keeps none.
-
-#### Library copies the page cannot confirm
-
-If a copy gets no reply, a 408, 429 or 5xx, or an unreadable 200 response,
-the page reads both `GET /api/workflow` and the selected Library source. It
-opens the requested copy only when the root has the requested name and its text
-matches the source byte for byte. An unedited copy of the same entry made by
-another tab is harmless because it has those same bytes. An edited or unrelated
-root, or either failed read, blocks editing and running until the page is
-reloaded. A non-retryable 4xx refusal is shown without a reconciliation read.
-
-The copy button stays focusable but unavailable while a run is active. Its reason
-says that the workspace already has an active run. The server also refuses a
-copy in that state with 409 `already_running` and the active `run_id`; it creates
-no file and does not move the session root.
 
 #### The Library rows
 
@@ -919,7 +806,7 @@ stub with no agent, which the real server cannot do. The server answers all 20 o
 
 The page reads that list and greys what the server has not got, rather than showing the server's own 404 sentence,
 "There is no such path.", to a person who has no idea what a path is. The Library and **New recipe** are covered in
-[The Library](#the-library) above. Without `getRunEvents` the Run view follows the run by reading
+[The Library in detail](#the-library-in-detail) below. Without `getRunEvents` the Run view follows the run by reading
 `GET /api/runs/{id}` instead, about once a second, until the run passes or halts: each stage shows the state the run
 reports, the progress strip says where the run is and how it ended, and **Run** comes back once it has. The one thing
 missing is the output of a stage, which `getRun` does not carry, and the view says so once: "This version of Konductor
@@ -1149,6 +1036,57 @@ The rest wraps the core, so the rules can be tested without a browser:
   card again. A node cuts a long name or
   outcome short and keeps the whole text in its `title`. A mark under the last
   stage says where the run ends.
+
+### The Library in detail
+
+A ready shipped source omits the top-level `name` key. The lookup id supplies
+its name, and the copy gets the name entered in the copy dialog without
+rewriting the YAML. A valid empty response says that no shipped recipes are
+available. The contract allows at most 100 entries, 120 characters per title,
+and 240 characters per summary or planned reason.
+
+The page calls `GET /api/library`, `GET /api/library/{name}` and `POST
+/api/library/{name}/copy`. The stub serves every ported SOP as a ready entry,
+plus the planned ones. A successful copy moves the session root to the new
+project recipe, which starts untrusted. Save, check, and run requests name the
+recipe the page shows; a stale page gets 403 `read_only_workflow`, changes
+nothing, and must reload. A server that lists the capability `startLibraryRun`
+also takes `POST /api/run` with `name: library/<name>` of a ready entry and runs
+it as it ships, with no copy and no move of the root.
+
+On a server that does not serve them, the page says so instead of calling them.
+The session's `capabilities` names every operation the server serves, and
+`src/api/capabilities.ts` turns the ones the Library needs into reasons that the
+view puts on its controls:
+
+| Operation it lacks    | What the page does                                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `listLibrary`         | The list is not asked for. In its place: "This version of Konductor does not have the recipe library yet." |
+| `getLibraryWorkflow`  | **Open** is greyed, focusable, with that reason.                                                           |
+| `copyLibraryWorkflow` | The copy button and **Create copy** are greyed with that reason, and no copy dialog opens.                 |
+| `createWorkflow`      | **New recipe** is greyed with "This version of Konductor cannot create a recipe from the page yet."        |
+| `getRunEvents`        | The run is followed by reading `GET /api/runs/{id}`, and the view says no output of a stage is reported.   |
+
+A session that lists no `capabilities` at all counts as serving everything, so a
+server from before the field keeps every control. These reasons go through the
+same `disabled` and `disabledReason` pair as the active-run reason, so one
+control never carries two: the capability reason comes first, because a run that
+ends does not add a route to the server.
+
+#### Library copies the page cannot confirm
+
+If a copy gets no reply, a 408, 429 or 5xx, or an unreadable 200 response, the
+page reads both `GET /api/workflow` and the selected Library source. It opens
+the requested copy only when the root has the requested name and its text
+matches the source byte for byte. An unedited copy of the same entry made by
+another tab is harmless because it has those same bytes. An edited or unrelated
+root, or either failed read, blocks editing and running until the page is
+reloaded. A non-retryable 4xx refusal is shown without a reconciliation read.
+
+The copy button stays focusable but unavailable while a run is active. Its
+reason says that the workspace already has an active run. The server also
+refuses a copy in that state with 409 `already_running` and the active `run_id`;
+it creates no file and does not move the session root.
 
 ### The Design view in detail
 
@@ -1770,7 +1708,7 @@ refuses leaves it on show.
 
   The pattern is one piece, `execution/core/attention.ts`, keyed by the stage
   and the reason: `attentionFor(stage, reason)` gives the three places their
-  words from one row per reason. This release has one reason,
+  words from one row per reason. There is one reason,
   `trust_required`: a start the server refused because the recipe is not
   trusted, which only a person can put right, in a terminal. The stage marked
   is the one that would have run first, since nothing can start. The notice's
@@ -1985,6 +1923,75 @@ to Canvas returns to the canvas view it was left from.
   a run is going, Resume is off with its reason. A resume with no answer, or
   a 202 the page cannot read, may have started a run, so it says the outcome
   is not known and Resume stays off for that run until it is opened again.
+
+### Theme in detail
+
+- `src/theme/tokens.ts` holds every colour, font and radius of the theme, as two
+  palettes and the Cloudscape token map built from them. Nothing else names a
+  colour of Cloudscape. The colours of the canvas itself are in
+  `src/canvas/canvas.css`, with their dark values under
+  `:root[data-theme='dark']`. A test checks that they match the palettes.
+- `src/theme/install.ts` applies the token map with `applyTheme` from
+  `@cloudscape-design/components/theming` (colours, fonts and radii only, with a
+  value for each mode), publishes the active palette as `--wf-*` CSS variables,
+  and switches the mode with `applyMode` from
+  `@cloudscape-design/global-styles`. The root element gets `data-theme`
+  (`light` or `dark`) and `color-scheme`; a small script in `index.html` sets
+  both before the first paint, so a dark page does not flash white.
+- `src/theme/fonts.ts` loads Outfit and JetBrains Mono from the pinned
+  `@fontsource/outfit` and `@fontsource/jetbrains-mono` packages (SIL Open Font
+  License 1.1). The Latin files are bundled, so the page makes no request to a
+  font site.
+- The top bar (`src/chrome/TopBar.tsx`) has the product mark and name, the
+  Library, Canvas and Runs places, and the **Theme: light** / **Theme: dark**
+  button. The first visit follows the system setting (`prefers-color-scheme`).
+  Pressing the button saves the mode in local storage (`src/theme/mode.ts`), and
+  the saved mode wins from then on. A page that was never switched keeps
+  following the system, but only as it was at load: a later change of the system
+  setting, or of the choice in another tab, shows after a reload.
+- The page header has the uppercase label `Recipes > <recipe>` above the title
+  (the page has no separate index, so no crumb is a link), then what the recipe
+  is for as the title, with the name of its file beside it in the code font. A
+  recipe whose intent says nothing, or still holds the Blank starter's outcome
+  line, falls back to the file name alone, and the title is "Workflow canvas"
+  until one has loaded. In dark mode that label is drawn on the page's one
+  gradient, lavender to sky blue, with near-black words on it; light mode keeps
+  it plain. Beside the title are the Design and Run switch, the saved, unsaved
+  or running state, and, on Design, **Save** as an outlined pill with **Run** as
+  the filled one. **Run** opens the Run view with its goal panel open rather
+  than starting a run: a run takes a goal and whatever params the recipe
+  declares, and that panel is what asks for them. On Run the header counts the
+  stages that passed out of all the run has, and neither Save nor Run is shown
+  there. The switch is a tab list drawn as segments: Tab reaches the selected
+  one, and the arrow keys, Home and End select another.
+- The panes of the side column are labelled in the code font, small and spaced,
+  so they read as the labels of a panel.
+- The intent is a wider purple card. Each stage is a card with the number of its
+  step in the run order, a tile holding the glyph of its agent's kind, its name
+  in the code font, `agent · harness`, and one line for the stage outcome or the
+  first prompt line. A stage with `prompt_file` and no outcome shows no prompt
+  text. The card's `title` keeps the full source text.
+- The glyph set is in `src/canvas/agent-icon.tsx`, one shape per kind of work
+  (`code`, `design`, `test`, `plan`, `read`, and the plain `agent` robot for an
+  agent the page ships no glyph for), so a card reads by shape as well as by
+  colour. The colour of the tile is still deterministic per agent id. No card
+  carries initials or any other two-letter text. The number is drawn from the
+  place of the stage in the recipe, so a stage that moves is renumbered, and it
+  repeats what the node's accessible name already says (`Stage draft, step 1 of
+2, agent k-developer, harness kiro-cli`).
+- Run-order ports are green dots, 10 pixels across, in the middle of the top
+  edge (in) and the bottom edge (out). A link runs from the bottom edge of one
+  card to the top edge of the next. The selected stage has a purple ring, and
+  the last stage keeps the mark that says where the run ends.
+  `src/canvas/card-shape.ts` holds the card outline, the focus ring sizes and
+  the dot size. The keyboard focus ring follows the rounded outline of the card.
+
+Text meets WCAG 2 AA (4.5:1) in both modes, and the edges of controls, nodes,
+ports and the selected segment of the switch reach 3:1.
+`src/theme/tokens.test.ts` and `test-support/canvas-contrast.test.ts` check each
+of these colour pairs for the palettes, the band and the canvas in both modes,
+and the end-to-end tests run axe (which checks text contrast) in both modes and
+read the colours of the switch.
 
 ### End-to-end tests
 
