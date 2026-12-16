@@ -111,7 +111,8 @@ contributing    docs/user-guide/appendix/contributing.md
 ```
 
 The prev/next chain through the SOP section runs `sop-plan` → `sop-design` → `sop-code` →
-`sop-test` → `sop-orch` → `agents`, which is the order `html_sop_edits.py` wires into `NAV`.
+`sop-test` → `sop-orch` → `workflows` → `wf-canvas` → `agents`, which is the order
+`html_sop_edits.py` and `html_workflow_edits.py` wire into `NAV`.
 
 A new Markdown file that is not in this list: add it to the list, to the sidebar section its
 directory implies, and to the prev/next chain — then say so in the build notes.
