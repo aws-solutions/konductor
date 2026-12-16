@@ -4,7 +4,7 @@
 
 [← Workflows](README.md)
 
-**Preview.** The canvas can change between releases.
+The canvas can change between releases.
 
 The canvas is a page in your browser. It draws a recipe as a column of stage cards, lets you edit it,
 and runs it. The page talks only to a small server that `konductor flow view` starts on your own
@@ -33,8 +33,7 @@ machine.
 
 ## Start the canvas
 
-Install konductor with `scripts/konductor-install.sh`, or run `konductor update --cli`. Then run
-`konductor flow view` in your project. The page is built into the program.
+Install konductor with `scripts/konductor-install.sh`, or run `konductor update --cli`. The page is built into the program.
 
 The project must be a git project with a `.konductor/` folder. Run `konductor init` there once. Then:
 
@@ -76,7 +75,7 @@ read-only. To change or run it on the canvas, press **Copy and edit**
 (or **Copy and run**, after Start from Library) and give the copy a name. The copy
 goes into `.konductor/workflows/` of the project.
 
-Recipes marked **Upcoming** are not in this build yet. Each says what it waits for.
+Recipes marked **Upcoming** do not run in this build. Each says what it waits for.
 
 ---
 
@@ -172,7 +171,7 @@ A recipe with such a stage always needs trust.
 
 ![Stop run in the header](../../../workflow-canvas/e2e/screenshots/next-run-stoppable.png)
 
-While a run goes on, **Run** in the header turns into **Stop run**. Press it to ask the run to stop. The
+While a run is active, **Run** in the header turns into **Stop run**. Press it to ask the run to stop. The
 run ends its open session, marks that stage `STOPPED` and halts. This can take about 12 seconds.
 
 Closing the page does not stop a run. It only stops the page from reading it.
@@ -208,7 +207,7 @@ says **Resumed from** and links to the old run.
 Resume is refused when the recipe file has changed since the old run, or when an output of a passed
 stage is gone or has changed.
 
-Resume is off while another run is active, and says why. There is no resume from the terminal.
+Resume is off while another run is active, and says why.
 
 ---
 

@@ -4,8 +4,7 @@
 
 [← User guide](../README.md)
 
-**Preview.** Workflows can change between releases. [What is not there yet](#what-is-not-there-yet)
-lists what this build lacks.
+Workflows can change between releases. [Not in this build](#not-in-this-build) lists what is missing.
 
 A workflow lets the `konductor` CLI run work for you, step by step, with no chat. You write the steps
 once in a file, and Konductor runs them the same way each time.
@@ -21,7 +20,7 @@ once in a file, and Konductor runs them the same way each time.
 5. [Stop and verify a run](#stop-and-verify-a-run)
 6. [Where things are kept](#where-things-are-kept)
 7. [Exit codes](#exit-codes)
-8. [What is not there yet](#what-is-not-there-yet)
+8. [Not in this build](#not-in-this-build)
 9. [Use the canvas](use-the-canvas.md): the same work in a browser page
 
 ---
@@ -146,15 +145,15 @@ secret. The values of `--goal` and `--param` show as `<hidden>` in `~/.konductor
 | `65` | The recipe has errors. `flow check` lists them |
 | `74` | `flow view` found no page, could not unpack the page in the program, would not serve it, or could not use the port. Also a trust record that cannot be kept, or no usable `HOME` |
 | `75` | Another run is active in this project |
-| `77` | The recipe is not trusted, and you said no or there was no terminal |
+| `77` | The recipe is not trusted: you said no, there was no terminal, or a `--trust` hash did not match. Also a project root that is your home folder |
 
 The [CLI reference](../reference.md#exit-code-contract) has the codes of every command.
 
 ---
 
-## What is not there yet
+## Not in this build
 
-`flow check` reports a key this build does not read as `NOT_SUPPORTED_BY_THIS_BUILD`. Not there yet:
+This build does not have the items below. `flow check` reports each key it does not read as `NOT_SUPPORTED_BY_THIS_BUILD`.
 
 - loops (`on_fail`, `max_iterations`)
 - human gates (`human_review`, `human_input`)

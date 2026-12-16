@@ -44,7 +44,7 @@ def _page(key, eyebrow, title, intro, prev, nxt, sections):
 
 _WORKFLOWS = _page(
     "workflows", "WORKFLOWS / PREVIEW", "Workflows (Preview)",
-    "A workflow lets the konductor CLI run work for you, step by step, with no chat. You write the steps once in a file, and Konductor runs them the same way each time. Workflows can change between releases. What is not there yet, at the end of this page, lists what this build lacks.",
+    "A workflow lets the konductor CLI run work for you, step by step, with no chat. You write the steps once in a file, and Konductor runs them the same way each time. Workflows can change between releases. Not in this build, at the end of this page, lists what is missing.",
     ["sop-orch", "Orchestration and orientation"], ["wf-canvas", "Use the canvas"],
     [
         _sec("wf-words", "The words", "The words", h1="WORD", h2="WHAT IT IS", rows=[
@@ -102,10 +102,10 @@ _WORKFLOWS = _page(
             {"k": "65", "v": "The recipe has errors. flow check lists them"},
             {"k": "74", "v": "flow view found no page, could not unpack the page in the program, would not serve it, or could not use the port. Also a trust record that cannot be kept, or no usable HOME"},
             {"k": "75", "v": "Another run is active in this project"},
-            {"k": "77", "v": "The recipe is not trusted, and you said no or there was no terminal"},
+            {"k": "77", "v": "The recipe is not trusted: you said no, there was no terminal, or a --trust hash did not match. Also a project root that is your home folder"},
         ], note="The CLI reference has the codes of every command."),
-        _sec("wf-later", "What is not there yet", "What is not there yet",
-             paras=["flow check reports a key this build does not read as NOT_SUPPORTED_BY_THIS_BUILD. Not there yet:"],
+        _sec("wf-later", "Not in this build", "Not in this build",
+             paras=["This build does not have the items below. flow check reports each key it does not read as NOT_SUPPORTED_BY_THIS_BUILD."],
              bullets=["loops (on_fail, max_iterations)", "human gates (human_review, human_input)", "parallel stages (parallel)",
                       "one recipe that uses another (uses)", "a model for each stage (model)", "resume from the terminal"],
              note="Next: Use the canvas."),
@@ -118,7 +118,7 @@ _CANVAS = _page(
     ["workflows", "Workflows (Preview)"], ["agents", "Agents reference"],
     [
         _sec("cv-start", "Start the canvas", "Start the canvas",
-             paras=["Install konductor with scripts/konductor-install.sh, or run konductor update --cli. Then run konductor flow view in your project. The page is built into the program.",
+             paras=["Install konductor with scripts/konductor-install.sh, or run konductor update --cli. The page is built into the program.",
                     "The project must be a git project with a .konductor/ folder. Run konductor init there once. Then:"],
              code="konductor flow view",
              bullets=["It prints one address, such as http://127.0.0.1:34227/#<code>. Open it in your browser within 60 seconds. No browser opens by itself. The code works once.",
@@ -135,7 +135,7 @@ _CANVAS = _page(
              note="The top bar has three places: Library, Canvas and Runs."),
         _sec("cv-library", "The Library", "The Library",
              paras=["The Library lists the recipes that ship with konductor. Open one to read it. A Library recipe is read-only. To change or run it on the canvas, press Copy and edit (or Copy and run, after Start from Library) and give the copy a name. The copy goes into .konductor/workflows/ of the project.",
-                    "Recipes marked Upcoming are not in this build yet. Each says what it waits for."],
+                    "Recipes marked Upcoming do not run in this build. Each says what it waits for."],
              imgs=[_img("next-library.png", "The Library")]),
         _sec("cv-new", "Make a new recipe", "Make a new recipe",
              paras=["New recipe in the Library opens a wizard. Step 1 asks for a name, the outcome of a run, and a starter recipe. Step 2 shows the file it will write. Create writes it and opens it in Design."],
@@ -172,7 +172,7 @@ _CANVAS = _page(
              imgs=[_img("next-run-typed-input.png", "A message box under a stage")],
              note="A box then shows under the stage's output. Enter sends. Shift+Enter adds a line. The agent reads the message when its current step ends. On kiro-cli, or in a run started with flow run in a terminal, the box stays off and says why. A recipe with such a stage always needs trust."),
         _sec("cv-stop", "Stop a run", "Stop a run",
-             paras=["While a run goes on, Run in the header turns into Stop run. Press it to ask the run to stop. The run ends its open session, marks that stage STOPPED and halts. This can take about 12 seconds."],
+             paras=["While a run is active, Run in the header turns into Stop run. Press it to ask the run to stop. The run ends its open session, marks that stage STOPPED and halts. This can take about 12 seconds."],
              imgs=[_img("next-run-stoppable.png", "Stop run in the header")],
              note="Closing the page does not stop a run. It only stops the page from reading it."),
         _sec("cv-runs", "Past runs", "Past runs",
@@ -186,7 +186,7 @@ _CANVAS = _page(
              paras=["Open a halted run in Runs. A stopped run counts as halted. Press Resume in its head.",
                     "Resume starts a new run. It begins at the first stage that did not pass, and keeps the stages that passed, with their outputs. It uses the recipe and the params the old run kept. The new run's head says Resumed from and links to the old run.",
                     "Resume is refused when the recipe file has changed since the old run, or when an output of a passed stage is gone or has changed."],
-             note="Resume is off while another run is active, and says why. There is no resume from the terminal."),
+             note="Resume is off while another run is active, and says why."),
         _sec("cv-remote", "On a remote host", "On a remote host",
              paras=["The server listens on 127.0.0.1 only. To use the canvas on a remote host, forward one port over ssh, with the same number on both ends. Then run flow view on the host with that port:"],
              code="ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8123:127.0.0.1:8123 <host>\nkonductor flow view --port 8123",
@@ -341,7 +341,7 @@ WORKFLOW_EDITS = [
     ("reference: flow exit codes",
      'or a run still in progress without --allow-running"},',
      'or a run still in progress without --allow-running"},'
-     '{"k":"74 (EXIT_RECORD)","v":"flow only. flow view found no page folder, cannot unpack the page in the program, will not serve it, or cannot bind its port. Also a trust record that cannot be kept, or no usable HOME"},'
+     '{"k":"74 (EXIT_RECORD)","v":"flow only. flow view found no page folder, could not unpack the page in the program, would not serve it, or could not use the port. Also a trust record that cannot be kept, or no usable HOME"},'
      '{"k":"75 (EXIT_ALREADY_RUNNING)","v":"flow only. Another run (or flow verify) is active in the workspace"},'
      '{"k":"77 (EXIT_NOT_TRUSTED)","v":"flow only. The recipe is not trusted and you said no, there was no terminal, or a --trust hash did not match. Also a project root that would be the home folder"},'
      '{"k":"1 and 65 under flow","v":"1 is a run that halted, a flow verify that says failed, or a flow stop for a run that is not active. 65 is a recipe with errors. The Workflows page has the flow codes on one page"},'),
