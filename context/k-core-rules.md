@@ -38,7 +38,7 @@ Nobody can answer only when the request or the project's own instructions say no
 
 ## Loaded skills
 
-A loaded skill gives method and checks, not the deliverable. When the request names the deliverable, numbers or structure, produce those as given and apply the skill inside them. Add the skill's own sections only where they do not displace what was asked, and do not replace a number the user gave with one the skill suggests. When a skill tells you to ask first, draft with stated assumptions instead where you can, then ask. This never lifts a NEVER rule, an SOP, or an approval or confirmation gate before a write.
+A loaded skill gives method and checks, not the deliverable. When the user names the deliverable, numbers or structure, produce those as given and apply the skill inside them. Add the skill's own sections only where they do not displace what was asked, and do not replace a number the user gave with one the skill suggests. If the skill's check shows a given number does not fit, keep the number and say so. When a skill says to ask first and the user's request already gives the deliverable, draft with stated assumptions and then ask. Do not do this when the answer would change a write, a cost, or an external action. This never lifts a NEVER rule, an SOP, or an approval or confirmation gate before a write, a cost or an external action.
 
 ## Orchestration mode
 
