@@ -118,8 +118,11 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
   assert.deepEqual([r['56a'].needs, r['56-b1'].needs, r['56-b2'].needs, r['56-b3'].needs], [['55'], ['56a'], ['56-b1'], ['56-b2']]);
   assert.match(r['56-b4'].blocked, /baseline/, '56-b4 waits for the 23 baselines to be written and signed');
   // 12-15 about 21:30: the owner raised the shared USD cap through 56-b1 from 85 to 90 (rep 2's plan projected $85.74).
-  assert.equal(r['56-b1'].caps[1].value, 65);
+  // 12-16 about 01:50: 90 -> 97 (rep 2's plan projected $93.13 at p90; end p90 $96.43).
+  assert.equal(r['56-b1'].caps[1].value, 72);
   assert.match(r['56-b1'].approved, /owner 12-15: USD cap 85 -> 90/);
+  assert.match(r['56-b1'].approved, /owner 12-16: USD cap 90 -> 97/);
+  assert.match(r['56-b1'].note, /rep 1 spent \$33\.03.*expected end \$66\.80, p90 \$96\.43/);
   // 12-16 (owner): a partial judge stop (exit 3, a judgment that failed every try) does not end the row, as on row 57;
   // the next pass tries it again and the row ends with 3, so the gap still shows. No other exit is let through.
   for (const id of ids) assert.deepEqual(r[id].continueOnExit, [3], `${id}: goes on past a partial judge job only`);
