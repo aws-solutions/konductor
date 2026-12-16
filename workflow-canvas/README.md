@@ -19,8 +19,8 @@ the page.
 
 ## Start here
 
-Use Node 24.15 or later (`.nvmrc` picks 24). Try the page on the stub. It needs
-no agents and no `konductor` binary:
+Use Node 24.15 or later in the 24 line, or Node 26 or later (`.nvmrc` picks
+24). Try the page on the stub. It needs no agents and no `konductor` binary:
 
 ```bash
 cd workflow-canvas
@@ -30,8 +30,8 @@ npm run dev:stub    # starts the stub and the page, then prints an address
 
 Open the address it prints. Ctrl+C stops both.
 
-To run real agents, build the page and point `konductor flow view` at it, from
-your project folder:
+To run real agents you need `konductor` on your `PATH`. Build the page, then
+start `konductor flow view` from your project folder with the page folder set:
 
 ```bash
 npm run build                  # in workflow-canvas/, makes dist/
@@ -39,7 +39,11 @@ cd /path/to/your/project
 KONDUCTOR_CANVAS_DIR=/path/to/workflow-canvas/dist konductor flow view
 ```
 
-`flow view` prints a launch address. Open it within 60 seconds. It works once.
+`flow view` prints a launch address. Open it within 60 seconds. The address
+works once.
+
+A release build of `konductor` carries the page, so `konductor flow view` alone
+is enough there.
 
 ## Contents
 
@@ -52,18 +56,22 @@ KONDUCTOR_CANVAS_DIR=/path/to/workflow-canvas/dist konductor flow view
 - **For contributors:** [Layout](#layout), [Commands](#commands),
   [API contract](#api-contract), [Creating a workflow](#creating-a-workflow),
   [Your workflows](#your-workflows), [Stub API](#stub-api),
+  [The Library rows](#the-library-rows),
   [Choose the API backend](#choose-the-api-backend), [The canvas](#the-canvas),
+  [The Design view in detail](#the-design-view-in-detail),
+  [The Run view in detail](#the-run-view-in-detail),
+  [The Runs place in detail](#the-runs-place-in-detail),
   [End-to-end tests](#end-to-end-tests), [Screenshots](#screenshots)
 
 ## What you see
 
 The top bar has three places:
 
-| Place   | What it does                                                                                       |
-| ------- | -------------------------------------------------------------------------------------------------- |
-| Library | Lists the shipped workflows. Opens ready ones read-only, and copies one into your workflow folder. |
-| Canvas  | Shows the open workflow. A switch in the page header picks the Design or Run view.                 |
-| Runs    | Lists the past runs of the open workflow, and draws the one you open.                              |
+| Place   | What it does                                                                                                     |
+| ------- | ---------------------------------------------------------------------------------------------------------------- |
+| Library | Lists your recipes and the shipped ones. Opens shipped ones read-only, and copies one into your workflow folder. |
+| Canvas  | Shows the open workflow. A switch in the page header picks the Design or Run view.                               |
+| Runs    | Lists the past runs of the open workflow, and draws the one you open.                                            |
 
 **Design** draws the workflow and lets you change it.
 
@@ -110,8 +118,6 @@ The top bar has three places:
 ---
 
 ## Use the page
-
-These sections describe each screen in detail.
 
 ### The start screen
 
@@ -217,116 +223,9 @@ takes the keyboard as the dialog opens. A field's error shows only once
 something is typed in it. A name that only its capitals break gets the
 lowercase name to use, such as "Use lowercase: test-run".
 
-If a copy gets no reply, a 408, 429 or 5xx, or an unreadable 200 response,
-the page reads both `GET /api/workflow` and the selected Library source. It
-opens the requested copy only when the root has the requested name and its text
-matches the source byte for byte. An unedited copy of the same entry made by
-another tab is harmless because it has those same bytes. An edited or unrelated
-root, or either failed read, blocks editing and running until the page is
-reloaded. A non-retryable 4xx refusal is shown without a reconciliation read.
-
-The copy button stays focusable but unavailable while a run is active. Its reason
-says that the workspace already has an active run. The server also refuses a
-copy in that state with 409 `already_running` and the active `run_id`; it creates
-no file and does not move the session root.
-
-The text the stub serves for `library/k-adversarial-pull-request-review` is
-the real recipe ported from `agent-sops/k-adversarial-pull-request-review.sop.md`.
-It lives in
-[`workflow-engine/library/k-adversarial-pull-request-review.yml`](../workflow-engine/library/k-adversarial-pull-request-review.yml),
-and `stub-api/core/library-review.ts` embeds that file's text the way the
-engine will embed it in its binary. `stub-api/core/library-review.test.ts`
-fails if the two copies drift apart, so edit the file and copy it across in
-the same change. Each review stage of it names the review skill it loads, in
-its prompt, because the format has no key for a skill.
-
-`library/k-comprehensive-search` and `library/k-context-gathering` are served
-the same way, from their files in `workflow-engine/library/`, embedded by
-`stub-api/core/library-comprehensive-search.ts` and
-`stub-api/core/library-context-gathering.ts`, with
-`stub-api/core/library-search-ports.test.ts` holding each copy to its file.
-
-`library/k-pre-cr-critique` is served the same way, from
-[`workflow-engine/library/k-pre-cr-critique.yml`](../workflow-engine/library/k-pre-cr-critique.yml),
-embedded in `stub-api/core/library-pre-cr-critique.ts`, with
-`stub-api/core/library-critique-port.test.ts` holding the copy to its file.
-
-`library/k-code-cleanup` is a planned row, not a ready one. It is the one SOP
-here that edits source, and nothing below the prompt can yet hold a run to the
-files it may change, so its row says what it waits for and the recipe arrives
-with that mechanism.
-
-`library/k-plan` and `library/k-verify` are ported the same way, from
-`agent-sops/k-plan.sop.md` and `agent-sops/k-verify.sop.md`, with their text in
-[`workflow-engine/library/k-plan.yml`](../workflow-engine/library/k-plan.yml)
-and
-[`workflow-engine/library/k-verify.yml`](../workflow-engine/library/k-verify.yml),
-embedded by `stub-api/core/library-plan.ts` and `stub-api/core/library-verify.ts`
-and held to the file by their own drift tests. `library/k-verify` is the first
-shipped recipe with `run` checks. Each one greps a one-line status file the
-stage wrote about its own work, so the gate holds the build, test or lint status
-the stage reported. A reported failure skips the later checks and halts the run
-at the evidence stage, after the evidence report is written. It runs the
-checkout's own build, test and lint scripts, so it is for a checkout you trust.
-Nothing in the
-recipe runs a build, a test or a linter itself: re-running the command a stage
-recorded would mean executing a command that stage chose.
-
-`library/k-code-review-workflow` and `library/k-codebase-analysis` are ported
-the same way, from `agent-sops/k-code-review-workflow.sop.md` and
-`agent-sops/k-codebase-analysis.sop.md`, with their text in
-[`workflow-engine/library/k-code-review-workflow.yml`](../workflow-engine/library/k-code-review-workflow.yml)
-and
-[`workflow-engine/library/k-codebase-analysis.yml`](../workflow-engine/library/k-codebase-analysis.yml),
-embedded by `stub-api/core/library-code-review-workflow.ts` and
-`stub-api/core/library-codebase-analysis.ts` and held to the file by
-`stub-api/core/library-analysis-ports.test.ts`. The code review recipe names the
-review skill it loads per file category, as the adversarial one does, and leaves
-its own adversarial step to whoever runs that recipe next, writing the inputs for
-it to a handoff file. The analysis recipe writes each section to its own file and
-assembles them into one report at the end.
-
-`library/k-test-coverage-review` is ported the same way, from
-`agent-sops/k-test-coverage-review.sop.md`, with its text in
-[`workflow-engine/library/k-test-coverage-review.yml`](../workflow-engine/library/k-test-coverage-review.yml),
-embedded by `stub-api/core/library-test-coverage-review.ts` and held to the file
-by `stub-api/core/library-coverage-port.test.ts`. Its required `e2e_planning`
-param takes the SOP's two scope flags as one answer. It plans end-to-end and
-security tests only on `plan`. `skip` takes the SOP's declined path: no tests
-are planned, the security findings read NOT EVALUATED, and the report still
-runs. The answer is read trimmed and in any case, and any other word stops the
-run at its first stage, before the analysis. The run cannot tell
-who gave the answer, so it is the caller's claim about the user's answer.
-`dry_run` set to `true` also stops the run at the confirm stage.
-
-`library/k-principal-engineer-design-review` is ported the same way, from
-`agent-sops/k-principal-engineer-design-review.sop.md`, with its text in
-[`workflow-engine/library/k-principal-engineer-design-review.yml`](../workflow-engine/library/k-principal-engineer-design-review.yml),
-embedded by `stub-api/core/library-principal-engineer-design-review.ts` and held
-to the file by `stub-api/core/library-design-review-port.test.ts`. It never
-edits the document it is given: round 1 copies it to `pe-review/revised-doc.md`,
-and every round reviews and corrects that copy. The SOP's loop of at most five
-rounds is five round stages, so a run that no check halts starts all nine
-sessions. A round after the loop has ended writes only
-`Round status: skipped (<why>)` and still shows as passed. A missing document, a
-document or `output_file` under `pe-review/`, a document equal to
-`output_file`, a quality score under 3, and a score under 3 after a round's
-corrections each halt the run; there is no override. An
-architectural CRITICAL from round 2 on ends the loop, and the report says
-FUNDAMENTAL REDESIGN REQUIRED. The review runs single-voice, with no
-deliberation panel.
-
-The stub and the engine each hold their own table of the Library's rows.
-[`api/library.json`](api/library.json) is the stub's table written out in name
-order, and both sides are held to it: `stub-api/core/library-parity.test.ts`
-checks it against what the stub serves, and the engine checks it against the
-table built into its binary (`workflow-engine/adapters/src/shipped.rs`). A row
-added, renamed or reworded on one side alone fails one of the two suites. The
-file carries the status the stub declares, and the engine's test does not
-compare status to it: a built-in row with a text is ready only once the build
-can read every key of that text. What it holds instead is that a row the stub
-calls ready has a text, and a row it calls planned has none and gives the same
-reason.
+Each ready recipe's text is in `workflow-engine/library/`.
+[The Library rows](#the-library-rows) lists them, with the drift checks that keep
+the stub's and the engine's copies the same.
 
 The server lists the Library's entries in the order of their workflow names.
 That is the `library/<name>` id rather than the title on the card, so the
@@ -334,12 +233,11 @@ titles a reader sees are not always in alphabetical order. The page keeps that
 order within the ready entries and within the planned ones below them.
 
 The page calls `GET /api/library`, `GET /api/library/{name}` and
-`POST /api/library/{name}/copy`. The local stub serves every SOP ported so far
-as a ready entry, plus the planned ones. A successful
+`POST /api/library/{name}/copy`. The stub serves every ported SOP as a ready
+entry, plus the planned ones. A successful
 copy moves the session root to the new project recipe, which starts untrusted.
 Save, check, and run requests name the recipe the page shows; a stale page
-gets 403 `read_only_workflow`, changes nothing, and must reload. The Library
-runs against the stub until the workflow server implements those routes.
+gets 403 `read_only_workflow`, changes nothing, and must reload.
 A server that lists the capability `startLibraryRun` also takes
 `POST /api/run` with `name: library/<name>` of a ready entry and runs it as it
 ships, with no copy and no move of the root. It needs trust only when the
@@ -347,7 +245,7 @@ recipe has a `run` check or the repository has tool configuration files. On
 such a server an opened ready entry has **Run**, which takes it to the Run view
 with the goal and params it declares, while the open recipe stays as it was.
 A finished Library run stays on Run until you leave Run. The Runs place does not
-list Library runs yet. A Library run refused for trust is asked for again from
+list Library runs. A Library run refused for trust is asked for again from
 the Library entry.
 
 On a server that does not serve them, the page says so instead of calling
@@ -370,6 +268,889 @@ control never carries two: the capability reason comes first, because a run
 that ends does not add a route to the server.
 
 ### The Design view
+
+The Design view draws the recipe and lets you change it.
+
+- The left column has **Add stage** and the Components tray. Press Enter on an
+  agent to add a stage at the end, or drag it onto the drawing.
+- The drawing shows the intent card, then one card per stage in run order.
+- The side column has **YAML**, the file text you can type over, and
+  **Properties**, the fields of the card you picked.
+- The floor bar has **Undo**, **Redo**, the flow-check pill and **Fit**.
+- The page header has **Save**, the saved or unsaved state, and **Run**.
+
+Every rule of this view: [The Design view in detail](#the-design-view-in-detail).
+
+### The Run view
+
+The Run view follows one run of the saved recipe.
+
+- **Run** in the page header opens the **Goal** box and a box for each other
+  param. The **Run** in that panel starts the run.
+- Each card shows its stage's state and latest output. The **Agent view** at
+  the side shows one stage.
+- The floor bar counts the stages that passed and opens the declared checks.
+- While a run goes on, **Stop run** takes the place of **Run**.
+- Closing the page stops the reading, not the run.
+
+Every rule of this view: [The Run view in detail](#the-run-view-in-detail).
+
+### The Runs place
+
+**Runs** in the top bar lists the past runs of the open recipe, newest first.
+
+- Each row has the state, the start time, the id, the goal and **Open**.
+- **Open** draws the run's floor, as the Run view does. **All runs** goes back.
+- **Details** give the run id, the harness, the times, the exit code and the
+  checks. A server that keeps params also gives the params of the run.
+- **Resume** starts a halted run again as a new run, on a server that serves
+  `resumeRun`.
+
+Every rule of this place: [The Runs place in detail](#the-runs-place-in-detail).
+
+### Theme
+
+The page uses a warm paper palette in light mode and deep violet surfaces on
+a near-black ground in dark mode. Both use Outfit for text, JetBrains Mono for
+code and small labels, and a violet accent. Every button is a pill: filled for
+the main action of a view, outlined for the rest. A row of the components tray
+is a card rather than a control, so it keeps the card radius.
+
+- `src/theme/tokens.ts` holds every colour, font and radius of the theme, as
+  two palettes and the Cloudscape token map built from them. Nothing else
+  names a colour of Cloudscape. The colours of the canvas itself are in
+  `src/canvas/canvas.css`, with their dark values under
+  `:root[data-theme='dark']`. A test checks that they match the palettes.
+- `src/theme/install.ts` applies the token map with `applyTheme` from
+  `@cloudscape-design/components/theming` (colours, fonts and radii only,
+  with a value for each mode), publishes the active palette as `--wf-*` CSS
+  variables, and switches the mode with `applyMode` from
+  `@cloudscape-design/global-styles`. The root element gets `data-theme` (`light` or `dark`) and `color-scheme`; a
+  small script in `index.html` sets both before the first paint, so a dark page
+  does not flash white.
+- `src/theme/fonts.ts` loads Outfit and JetBrains Mono from the pinned
+  `@fontsource/outfit` and `@fontsource/jetbrains-mono` packages (SIL Open
+  Font License 1.1). The Latin files are bundled, so the page makes no request
+  to a font site.
+- The top bar (`src/chrome/TopBar.tsx`) has the product mark and name, the
+  Library, Canvas and Runs places, and the **Theme: light** / **Theme: dark**
+  button. The first visit follows the system setting (`prefers-color-scheme`).
+  Pressing the button saves the mode in local storage (`src/theme/mode.ts`),
+  and the saved mode wins from then on. A page that was never switched keeps
+  following the system, but only as it was at load: a later change of the
+  system setting, or of the choice in another tab, shows after a reload.
+- The page header has the uppercase label `Recipes > <recipe>` above the title
+  (the page has no separate index, so no crumb is a link), then what the recipe
+  is for as the title, with the name of its file beside it in the code font. A
+  recipe whose intent says nothing, or still holds the Blank starter's
+  outcome line, falls back to the file name alone, and the
+  title is "Workflow canvas" until one has loaded. In dark mode that label is
+  drawn on the page's one gradient, lavender to sky blue, with near-black
+  words on it; light mode keeps it plain. Beside the title are the Design and
+  Run switch, the saved, unsaved or running state, and, on Design, **Save** as
+  an outlined pill with **Run** as the filled one. **Run** opens the Run view
+  with its goal panel open rather than starting a run: a run takes a goal and
+  whatever params the recipe declares, and that panel is what asks for them.
+  On Run the header counts the stages that passed out of all the run has, and
+  neither Save nor Run is shown
+  there. The switch is a tab list drawn as segments: Tab reaches the selected
+  one, and the arrow keys, Home and End select another.
+- The panes of the side column are labelled in the code font, small and
+  spaced, so they read as the labels of a panel.
+- The intent is a wider purple card. Each stage is a card with the number of
+  its step in the run order, a tile holding the glyph of its agent's kind, its
+  name in the code font, `agent · harness`, and one line for the stage outcome
+  or the first prompt line. A stage with `prompt_file` and no outcome shows no
+  prompt text. The card's `title` keeps the full source text.
+- The glyph set is in `src/canvas/agent-icon.tsx`, one shape per kind of work
+  (`code`, `design`, `test`, `plan`, `read`, and the plain `agent` robot for an
+  agent the page ships no glyph for), so a card reads by shape as well as by
+  colour. The colour of the tile is still deterministic per agent id. No card
+  carries initials or any other two-letter text. The number is drawn from the
+  place of the stage in the recipe, so a stage that moves is renumbered, and
+  it repeats what the node's accessible name already says
+  (`Stage draft, step 1 of 2, agent k-developer, harness kiro-cli`).
+- Run-order ports are green dots, 10 pixels across, in the middle of the top
+  edge (in) and the bottom edge (out). A link runs from the bottom edge of one
+  card to the top edge of the next. The selected stage has a purple ring, and
+  the last stage keeps the mark that says where the run ends.
+  `src/canvas/card-shape.ts` holds the
+  card outline, the focus ring sizes and the dot size. The keyboard focus ring
+  follows the rounded outline of the card.
+
+Text meets WCAG 2 AA (4.5:1) in both modes, and the edges of controls, nodes,
+ports and the selected segment of the switch reach 3:1. `src/theme/tokens.test.ts`
+and `test-support/canvas-contrast.test.ts` check each of these colour pairs
+for the palettes, the band and the canvas in both modes, and the end-to-end
+tests run axe (which checks text contrast) in both modes and read the colours
+of the switch.
+
+---
+
+## For contributors
+
+How the folder is laid out, how to build and test it, and the API the page calls.
+
+### Layout
+
+One `package.json` serves the whole folder.
+
+| Folder          | What it holds                                                                             |
+| --------------- | ----------------------------------------------------------------------------------------- |
+| `src/`          | The page (see the next table)                                                             |
+| `api/`          | The HTTP API contract (`openapi.yaml`), its test, the Library table and the shared corpus |
+| `stub-api/`     | A TypeScript stub server for the contract, for local development and tests                |
+| `e2e/`          | Playwright tests, the screenshot capture and the committed PNGs                           |
+| `scripts/`      | Scripts that run the page against the real server                                         |
+| `test-support/` | Tests that scan the whole source: purity, contrast and contract checks                    |
+
+In `e2e/`, `tests/` holds the Playwright tests and `editing/` the ones that save
+to the stub. `capture/` is the screenshot capture, `support/` the shared page
+objects and helpers, and `screenshots/` the committed PNGs. In `scripts/`,
+`dev-real.sh` and `e2e-real.sh` share their setup through `real-server.sh`. In
+`api/`, the Library table is `library.json` and the corpus is `corpus/`.
+
+The folders of `src/`:
+
+| Folder                           | What it does                                                            |
+| -------------------------------- | ----------------------------------------------------------------------- |
+| `graph/`                         | Turns a workflow into nodes and edges. Does no IO.                      |
+| `api/`                           | The typed client of the API, and the reading of `capabilities`          |
+| `launch/`, `workflow/`           | Open the session and load the workflow                                  |
+| `canvas/`, `canvas-parts/`       | Draw the workflow                                                       |
+| `design-view/`                   | The Design view                                                         |
+| `designer-view/`                 | The panels of the Design view                                           |
+| `designer/`                      | The editing core of the Design view                                     |
+| `code-pane/`                     | The text of the file beside the drawing                                 |
+| `run-view/`                      | Starts a run and shows it                                               |
+| `execution/`                     | The run floor                                                           |
+| `execution/core/`, `run-client/` | Follow a run through its events. Do no IO.                              |
+| `runs-view/`                     | The Runs place                                                          |
+| `library-view/`                  | Lists, previews and copies shipped workflows, and the New recipe wizard |
+| `start-view/`                    | The start screen                                                        |
+| `chrome/`, `theme/`              | The top bar, the page header and the theme                              |
+| `next-ui/`                       | The page's HTTP calls and the data the views share                      |
+| `test-support/`                  | Fakes and fixtures for the unit tests                                   |
+
+A run is followed through its events, a long poll the server may hold open for
+20 seconds. A call that fails is tried again after a second, doubling to 16,
+until eight in a row have failed. A 401 ends the following at once. A start that
+finds a run already active follows that run. Every run call takes a signal, and
+every call ends on its own: after 15 seconds, 30 for one long poll, or 120
+seconds for the launch code trade (see **The launch code trade** below). So a
+server that never answers cannot hold the tab. A failure counts only for the run
+it belongs to.
+
+### Commands
+
+From the repo root, `make canvas` runs install, lint, typecheck, unit tests,
+build and end-to-end tests in order (`make help` lists the individual
+`canvas-*` targets). It skips two CI checks: the Node 26 leg and the
+committed-screenshots check (`npm run screenshots`, which is OS and font
+sensitive). The e2e server uses port 4173, so only one run fits on a host at a
+time.
+
+Run from this folder with Node 24.15 or later (`.nvmrc` selects 24):
+
+```bash
+npm ci
+npm run dev         # Vite dev server on http://127.0.0.1:5173, /api goes to WC_API_TARGET or the stub
+npm run dev:stub    # The stub and the Vite dev server together; Ctrl+C stops both
+npm run dev:real <konductor>  # `flow view` on a temporary project and the Vite dev server against it (see below)
+npm run build       # production build into dist/
+npm run lint        # ESLint and Prettier check
+npm run typecheck
+npm test            # Vitest: UI, API contract and stub API
+npm run api:lint    # Only the API contract test
+npm run stub        # The stub API on http://127.0.0.1:5174
+npm run test:stub   # Only the stub API tests
+npm run test:e2e    # Playwright, headless Chromium, against the stub or WC_API_TARGET
+scripts/e2e-real.sh <konductor>  # Playwright against `flow view` with a stand-in kiro-cli (see below)
+npm run screenshots # Regenerate e2e/screenshots/*.png
+```
+
+`dev:stub` and `dev:real` open on the start screen, with the sample recipe `hello`
+to keep. **Blank** there, or Library > New recipe > Blank, makes a blank one.
+
+### API contract
+
+`api/openapi.yaml` is the OpenAPI 3.1 description of the HTTP API that the
+canvas calls. It covers these operations:
+
+| Method and path                            | `operationId`         | What it does                            |
+| ------------------------------------------ | --------------------- | --------------------------------------- |
+| `POST /api/session`                        | `createSession`       | Exchange the launch code for a token    |
+| `GET /api/workflow`                        | `getWorkflow`         | Load a workflow                         |
+| `PUT /api/workflow`                        | `saveWorkflow`        | Save a workflow                         |
+| `POST /api/workflow/open`                  | `openWorkflow`        | Open a project or user workflow         |
+| `GET /api/workflows`                       | `listWorkflows`       | List the project and user workflows     |
+| `POST /api/workflows`                      | `createWorkflow`      | Create a workflow and open it           |
+| `GET /api/library`                         | `listLibrary`         | List shipped workflows                  |
+| `GET /api/library/{name}`                  | `getLibraryWorkflow`  | Open a shipped workflow read-only       |
+| `POST /api/library/{name}/copy`            | `copyLibraryWorkflow` | Copy a shipped workflow                 |
+| `GET /api/agents`                          | `listAgents`          | List the agents a stage may name        |
+| `POST /api/validate`                       | `checkWorkflow`       | Check workflow text and report problems |
+| `POST /api/run`                            | `startRun`            | Start a run                             |
+| `GET /api/runs`                            | `listRuns`            | List the past runs, newest first        |
+| `GET /api/runs/{id}`                       | `getRun`              | Get the status of a run                 |
+| `GET /api/runs/{id}/events`                | `getRunEvents`        | Follow the events of a run              |
+| `GET /api/runs/{id}/workflow`              | `getRunWorkflow`      | Get the workflow a run used             |
+| `POST /api/runs/{id}/stop`                 | `stopRun`             | Ask a run to stop                       |
+| `GET /api/runs/{id}/stages/{stage}/output` | `getStageOutput`      | Read what a stage's session gave back   |
+| `POST /api/runs/{id}/resume`               | `resumeRun`           | Resume a halted run as a new run        |
+| `POST /api/runs/{id}/stages/{stage}/input` | `sendStageInput`      | Send a typed message to a running stage |
+
+A workflow in this version has a `format`, a `version`, an `intent` with an
+`outcome` and optional `accept` checks, optional `params`, and `stages`.
+`params.goal` declares the goal and the other params declare named run inputs.
+A stage has a `name`, an `agent`, optional `outcome`, optional `prompt` or
+`prompt_file`, optional `outputs`, and optional `done_when` check ids. A stage
+outcome is one line of 1 to 300 characters saying what the stage should
+produce. A prompt can refer to a run param or to an output of an earlier stage.
+Each stage of a parsed view also has a
+`kind` (`agent`, the one kind in this version) and a `range`, the lines of the
+text it takes up, so a client can draw a stage and mark its lines without
+reading YAML. `GET /api/workflow` also returns `stage_fields`: for each kind of
+stage, the keys a person may edit, with their type, whether they are required
+and their limits, so a form can be built from data. The file also holds what a
+backend needs to implement the calls: the accepted workflow text, the checks
+that make a text invalid, the list of diagnostic codes, how a file that is not
+a plain file is handled, and what a run does stage by stage. A client follows a
+run by polling `GET /api/runs/{id}`, or with the long poll of
+`GET /api/runs/{id}/events`: numbered events for stage changes, the end of the
+run and console lines. A client resumes from the last number it read. Console
+lines are live only: the server keeps at most the last 1000 of a run, while the
+run is active and for up to 60 seconds after `run_finished` (for at most 4 finished
+runs), and never stores them.
+`GET /api/runs` lists the runs of the workflow, newest first, with each run's
+start and end time, harness, status and goal (cut to the goal limit, with
+`goal_truncated` saying so).
+`GET /api/runs/{id}` gives the whole goal and every param value the run started with as
+`params`; the list gives neither in full. The session response also says which
+server it is: `konductor_version`, the `capabilities` it supports (the
+`operationId` of each operation, which is not renamed within an API major
+version) and its `limits` (text bytes, stages, outcome, prompt and goal
+lengths). The page reads `capabilities` and greys what a server does not serve
+(see [The Library](#the-library)). It does not read the version or the limits.
+The format itself is described in
+[`docs/design/workflows-spec.md`](../docs/design/workflows-spec.md).
+
+A run uses the `kiro-cli` or `claude` harness, or `fake` in tests. A stage
+passes on evidence, not on the exit status of its session, and a blocked stage
+carries a `reason`. Each run reports the state of every declared check by id.
+Only one run is active per workspace, whichever process started it.
+`POST /api/run` answers `trust_required` for a workflow that is not trusted,
+with the command that the user runs in a terminal. The contract has no call
+that grants trust, and a save that changes the workflow's bytes ends its trust.
+`konductor flow view` can ask a person at its terminal when a Run needs trust, so
+`POST /api/run` can take up to 12 seconds to answer, and `trust_pending` and
+`trust_declined` are the codes for a question that is open and one that was
+answered no. The question shows the text of the workflow, and a yes trusts that
+text: the goal and params of each Run are not part of it, so a later Run of the
+same bytes with another goal asks nothing. A question over 200 rows plus the
+closing three lines, or 16 KiB, is not asked.
+
+The contract is the one source of truth for the API. Every server of the API
+follows it, so a change to the API starts as a change to this file. Responses
+may gain fields without a new version, so clients ignore fields they do not
+know, and requests with a field the contract does not name are refused.
+
+`npm run api:lint` checks the file. The test in `api/openapi.test.ts`:
+
+- parses the file and validates it against the OpenAPI 3.1 specification,
+  including that every `$ref` resolves;
+- checks that the operations are exactly the ones above, that each has an
+  `operationId` and a `summary`, that every request and response body has an
+  example, and that every response declares the `X-Konductor-Api` header;
+- checks that every error response uses the one `Error` schema, that each error
+  example has a code that fits its status, and that the diagnostic codes in the
+  schema and in the description are the same;
+- checks that request schemas refuse unknown fields and response schemas do not;
+- validates every example, including the ones inside schemas, against its schema;
+- checks that the examples agree with the rules in the contract: a hash is the
+  SHA-256 of its text, a view is its text read as YAML (with each stage's kind
+  and lines worked out by a second reader), a diagnostic that names
+  a key points at that key, the counts of a check add up, and a run's stages
+  follow its status;
+- checks that the session example lists every `operationId` as a capability
+  and reports the limits that the rest of the file states, and that each pinned
+  `operationId` is still there, so a rename fails;
+- checks the format rules that a schema can hold: a version is `X.Y.Z`, a path
+  follows the specification's path rule (no empty, `.` or `..` segment, no `\`,
+  no drive letter, no control character), and a check has exactly one of `file`
+  and `run`.
+
+CI runs it on each pull request, and `npm test` includes it.
+
+### Creating a workflow
+
+`POST /api/workflows` writes `<name>.yml` in the project's workflow folder,
+whatever folder the root came from, and makes it the root of this session, as a
+Library copy does. A session with no project folder answers 409 `no_project`.
+The new file starts untrusted unless these exact bytes were confirmed under
+this name before. The body carries the `name` and the `text` to write, both required.
+The text is held to the rules of a save: it must pass the same check as
+`POST /api/validate` with no errors, a `name` key in it must equal the `name`
+asked for, and it is refused with the same 413 and the same 422
+`invalid_workflow` diagnostics. The check does not require the agents the text
+names to be installed, so a server with an empty agent catalog still creates.
+
+The refusals come in this order: the body, the text, a session with no project
+folder (409 `no_project`), a name the folder already
+has (409 `conflict`, never overwritten), and a run active anywhere in the
+workspace (409 `already_running`, which names that run). Each one writes no
+file and leaves the root where it was. If a create gets no reply, a 408, 429
+or 5xx, or an unreadable 200 response, the page reads `GET /api/workflow` and
+opens the new workflow only when the root is the name it asked for with the
+text it sent; anything else blocks editing and running until the page is
+reloaded, exactly as a Library copy does.
+
+### Your workflows
+
+The session names its project folder in `project_root`, with the home folder
+written as `~`, and leaves it out when it has none. `GET /api/workflows` lists
+the workflows of `<project>/.konductor/workflows/` and `~/.konductor/workflows/`
+by `name`, `scope` (`project` or `user`) and `path`, each name once: the
+project file wins, as a bare name opens it. The shipped workflows stay in
+`GET /api/library`. A session with no project folder lists and opens from the
+user folder only. Each folder is read up to its first 512 entries.
+
+`POST /api/workflow/open` takes a bare `name`, finds it with that same lookup
+and makes it the session root, writing nothing. A save then writes that file.
+A path or a `library/` id is 400 `bad_name`, a name neither folder has is 404
+`not_found`, and a run active anywhere in the workspace is 409
+`already_running`, as for a create. The stub serves a user folder of its own
+and names `~/projects/demo` as its project. In the stub an opened workflow needs
+trust, unless it is the root the stub started on. The real server asks it of a
+user workflow only when the workflow has a `run` check or the repo has tool
+configuration files.
+
+### Stub API
+
+`stub-api/` serves the calls of `api/openapi.yaml` from memory, so the UI
+and the real backend can be built against the same contract. It is a local
+development and test stub with no real auth: the launch code and the session
+token only exercise the session flow. It listens on `127.0.0.1` only and keeps
+nothing on disk, so a restart brings back the sample data.
+
+```bash
+npm run stub
+# Workflow canvas stub API (local development only, no real auth)
+# Listening on http://127.0.0.1:5174
+# The stub serves no page. With `npm run dev` running, open:
+# http://127.0.0.1:5173/#<launch code>
+```
+
+The launch code is new each time and works once, within 60 seconds of the
+moment the stub starts listening. A used address is dead: start `flow view`
+again and open the address it prints (the stub stands in for `flow view` and
+prints one each time it starts).
+`POST /api/session` trades the code for the token that the other calls send as
+`Authorization: Bearer <token>`. `STUB_PORT` sets the port (a whole number from 1 to 65535; anything else stops the command
+with a one-line error). `STUB_LAUNCH_CODE` sets the code, for tests only: it can be
+weaker than the contract asks.
+
+The contract has the code work once, and the page copes: it keeps the session in
+the storage of its tab, so a reload resumes without the code (see
+[The canvas](#the-canvas)). The stub of `npm run dev:stub` (it gets
+`--with-dev-server`) still takes the code again, with no time limit, and gives
+the same token, so opening the printed address twice is not a dead end. Set
+`STUB_STRICT=1` (for example `STUB_STRICT=1 npm run dev:stub`) to make it follow
+the contract: the code works once, within 60 seconds. `npm run stub` on its own
+and the stub that Playwright starts always follow the contract.
+
+The data is a workflow of keys this build reads, and the `kiro-cli` harness.
+It is a `hello` workflow with an `accept` check, a `goal` param, a
+`draft` stage (`k-developer`) and a `review` stage (`k-quality-assurance`). A
+saved change lasts until the stub stops. `GET /api/agents` lists the same
+eight agents that the Design view offers. The stub reads no files, so for a
+`prompt_file` it checks only the path rules: it accepts a path to a file that
+does not exist. A run is faked and calls no agent: its stages run for 3 seconds
+each, one after the other, each prints two scripted console lines, and all of
+them pass. `GET /api/runs` lists the runs it played since it started. It runs
+one run at a time and
+never fails a stage.
+
+`STUB_NO_ROOT=1` starts the session with no workflow open, as `konductor flow view` with no name does: the session has no
+`root`, and the calls that need one answer 409 `no_workflow_open` until `POST /api/workflow/open` or a create makes one.
+The page then opens on its start screen, which has no recipe to keep editing and lists the recipes to open. The two
+Library choices wait for a recipe, because the Library opens beside one.
+
+`STUB_WORKFLOW` picks the workflow of the session, to show the other answers of
+`POST /api/run`. `untrusted` refuses a run with `trust_required`. `blocked`
+ends a run with a blocked stage and its `reason`, and the stage after it stays
+`pending`. `busy` has a run that another program started, so a run answers
+`already_running` with its id. `hello`, the default, passes. The stub has no
+real trust record: `untrusted` stays untrusted, because the canvas cannot grant
+trust. The other workflows begin trusted, and a save that changes a workflow's
+bytes makes the next run answer `trust_required`, until a save puts the bytes
+back. A name that is not one of these stops the command with a one-line
+error.
+
+`STUB_WITHOUT` takes operations out of the `capabilities` of the session, as a
+comma separated list of `operationId`s, to show the page against a server that
+serves less than this contract does. The stub still answers the routes; only
+the list changes, and the page calls nothing that is not on it. It prints the
+names it left out when it starts. A value that is not a list of `operationId`s
+stops the command with a one-line error. See
+[Run the page against the Rust server](#run-the-page-against-the-rust-server)
+for what the page shows for each.
+
+A stage of a faked run that has passed or is blocked keeps a scripted output,
+a `prompt` record and one or two more, which `getStageOutput` reads by offset
+as the real server does, and its runs give `output_bytes` for each stage that
+kept one. A stopped stage keeps none.
+
+#### Library copies the page cannot confirm
+
+If a copy gets no reply, a 408, 429 or 5xx, or an unreadable 200 response,
+the page reads both `GET /api/workflow` and the selected Library source. It
+opens the requested copy only when the root has the requested name and its text
+matches the source byte for byte. An unedited copy of the same entry made by
+another tab is harmless because it has those same bytes. An edited or unrelated
+root, or either failed read, blocks editing and running until the page is
+reloaded. A non-retryable 4xx refusal is shown without a reconciliation read.
+
+The copy button stays focusable but unavailable while a run is active. Its reason
+says that the workspace already has an active run. The server also refuses a
+copy in that state with 409 `already_running` and the active `run_id`; it creates
+no file and does not move the session root.
+
+#### The Library rows
+
+Each ready recipe is ported from an SOP in `agent-sops/`. Its text is a file in
+`workflow-engine/library/`, and a stub module embeds that text the way the
+engine embeds it in its binary. A drift test fails when the two copies differ,
+so edit the file and copy it across in the same change.
+
+| Recipe                                       | Text                                                                                                          | Stub copy                                                   | Drift test                           |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------ |
+| `library/k-adversarial-pull-request-review`  | [`k-adversarial-pull-request-review.yml`](../workflow-engine/library/k-adversarial-pull-request-review.yml)   | `stub-api/core/library-review.ts`                           | `library-review.test.ts`             |
+| `library/k-code-review-workflow`             | [`k-code-review-workflow.yml`](../workflow-engine/library/k-code-review-workflow.yml)                         | `stub-api/core/library-code-review-workflow.ts`             | `library-analysis-ports.test.ts`     |
+| `library/k-codebase-analysis`                | [`k-codebase-analysis.yml`](../workflow-engine/library/k-codebase-analysis.yml)                               | `stub-api/core/library-codebase-analysis.ts`                | `library-analysis-ports.test.ts`     |
+| `library/k-comprehensive-search`             | [`k-comprehensive-search.yml`](../workflow-engine/library/k-comprehensive-search.yml)                         | `stub-api/core/library-comprehensive-search.ts`             | `library-search-ports.test.ts`       |
+| `library/k-context-gathering`                | [`k-context-gathering.yml`](../workflow-engine/library/k-context-gathering.yml)                               | `stub-api/core/library-context-gathering.ts`                | `library-search-ports.test.ts`       |
+| `library/k-plan`                             | [`k-plan.yml`](../workflow-engine/library/k-plan.yml)                                                         | `stub-api/core/library-plan.ts`                             | `library-plan.test.ts`               |
+| `library/k-pre-cr-critique`                  | [`k-pre-cr-critique.yml`](../workflow-engine/library/k-pre-cr-critique.yml)                                   | `stub-api/core/library-pre-cr-critique.ts`                  | `library-critique-port.test.ts`      |
+| `library/k-principal-engineer-design-review` | [`k-principal-engineer-design-review.yml`](../workflow-engine/library/k-principal-engineer-design-review.yml) | `stub-api/core/library-principal-engineer-design-review.ts` | `library-design-review-port.test.ts` |
+| `library/k-test-coverage-review`             | [`k-test-coverage-review.yml`](../workflow-engine/library/k-test-coverage-review.yml)                         | `stub-api/core/library-test-coverage-review.ts`             | `library-coverage-port.test.ts`      |
+| `library/k-verify`                           | [`k-verify.yml`](../workflow-engine/library/k-verify.yml)                                                     | `stub-api/core/library-verify.ts`                           | `library-verify.test.ts`             |
+
+The drift tests are in `stub-api/core/`. `library/k-code-cleanup` is listed under
+**Upcoming**. It edits source, and a run cannot be limited to the files it may
+change, so it does not run.
+
+What some recipes do:
+
+- **Review recipes.** Each review stage of `k-adversarial-pull-request-review`
+  names the review skill it loads, in its prompt, because the format has no key
+  for a skill. `k-code-review-workflow` names the review skill it loads per file
+  category the same way. It leaves its own adversarial step to whoever runs that
+  recipe next, and writes the inputs for it to a handoff file.
+- **`k-codebase-analysis`** writes each section to its own file and assembles
+  them into one report at the end.
+- **`k-verify`** has `run` checks. Each one greps a one-line status file the
+  stage wrote about its own work, so the gate holds the build, test or lint
+  status the stage reported. A reported failure skips the later checks and halts
+  the run at the evidence stage, after the evidence report is written. It runs
+  the checkout's own build, test and lint scripts, so it is for a checkout you
+  trust. Nothing in the recipe runs a build, a test or a linter itself:
+  re-running the command a stage recorded would mean executing a command that
+  stage chose.
+- **`k-test-coverage-review`** has a required `e2e_planning` param that takes
+  the SOP's two scope flags as one answer. It plans end-to-end and security
+  tests only on `plan`. `skip` takes the SOP's declined path: no tests are
+  planned, the security findings read NOT EVALUATED, and the report still runs.
+  The answer is read trimmed and in any case, and any other word stops the run at
+  its first stage, before the analysis. The run cannot tell who gave the answer,
+  so it is the caller's claim about the user's answer. `dry_run` set to `true`
+  also stops the run at the confirm stage.
+- **`k-principal-engineer-design-review`** never edits the document it is
+  given: round 1 copies it to `pe-review/revised-doc.md`, and every round
+  reviews and corrects that copy. The SOP's loop of at most five rounds is five
+  round stages, so a run that no check halts starts all nine sessions. A round
+  after the loop has ended writes only `Round status: skipped (<why>)` and still
+  shows as passed. A missing document, a document or `output_file` under
+  `pe-review/`, a document equal to `output_file`, a quality score under 3, and
+  a score under 3 after a round's corrections each halt the run; there is no
+  override. An architectural CRITICAL from round 2 on ends the loop, and the
+  report says FUNDAMENTAL REDESIGN REQUIRED. The review runs single-voice, with
+  no deliberation panel.
+
+The stub and the engine each hold their own table of the Library's rows.
+[`api/library.json`](api/library.json) is the stub's table written out in name
+order, and both sides are held to it: `stub-api/core/library-parity.test.ts`
+checks it against what the stub serves, and the engine checks it against the
+table built into its binary (`workflow-engine/adapters/src/shipped.rs`). A row
+added, renamed or reworded on one side alone fails one of the two suites. The
+file carries the status the stub declares, and the engine's test does not
+compare status to it: a built-in row with a text is ready only once the build
+can read every key of that text. What it holds instead is that a row the stub
+calls ready has a text, and a row it calls planned has none and gives the same
+reason.
+
+#### Run the page against the stub
+
+Run `npm run dev:stub`. It starts the stub and `npm run dev` together, and
+Ctrl+C stops both. Or start the stub in one terminal and `npm run dev` in
+another. Then open the address that the stub prints. The dev server forwards
+`/api` to the stub (`vite.config.ts`), so the page and the API share one
+origin. The stub sends no CORS headers and accepts only its own `Origin`, so
+the proxy swaps the page's `Origin` (`http://127.0.0.1:5173` or
+`http://localhost:5173`) for the stub's. Any other `Origin`, or none, goes
+through unchanged and the stub refuses a POST or PUT with a 403, so a page on
+another origin cannot use the dev server to call the API. The page reads the
+launch code from the address (`#<launch code>`), removes it from the address
+bar, trades it for a token with `POST /api/session` and loads the workflow with
+`GET /api/workflow`. The token is kept in the session storage of the tab, so a
+reload resumes; see [The canvas](#the-canvas). To try the calls by hand, send the `Origin` of the page:
+
+```bash
+curl -s -X POST http://127.0.0.1:5173/api/session \
+  -H 'Origin: http://127.0.0.1:5173' \
+  -H 'Content-Type: application/json' -d '{"code":"<launch code>"}'
+```
+
+The launcher sends SIGTERM to the other command when one exits, and SIGKILL
+to a command that is still running 5 seconds later. If the launcher itself is
+killed with SIGKILL, the stub and Vite may keep running; stop them yourself.
+
+### Choose the API backend
+
+The page always calls the relative `/api`. Only the proxy target changes, and
+one variable sets it: `WC_API_TARGET`, an origin such as
+`http://127.0.0.1:8080`. When it is unset, the target is the stub. A bad value
+(not an http or https origin, or one with a path) stops the command that needs
+it (`dev`, `preview`, `test:e2e`, `screenshots`) with a one-line error that
+hides any user, password or query in the value. `build` and `npm test` never
+read it, so a mistyped value in your shell cannot fail them (the tests of the
+Playwright config set it themselves). `stub-api/target.ts` is the only place
+that reads it.
+
+- Stubbed dev: `npm run dev:stub`
+- Real dev: `npm run dev:real <path to konductor>`, or `WC_API_TARGET=http://127.0.0.1:8080 npm run dev`
+- Stubbed e2e: `npm run test:e2e`
+- Real e2e: `WC_API_TARGET=http://127.0.0.1:8080 npm run test:e2e`
+
+`dev:stub` ignores `WC_API_TARGET`, since it starts the stub. For real e2e,
+Playwright does not start the stub, so start the real server first with the
+launch code `e2e-launch-code-0123456789`, and run the tests within 60 seconds
+of it listening. The launch code works once, so restart the server before each run;
+a second run against the same server fails with a 401.
+
+#### Run the page against the Rust server
+
+`konductor flow view [<name>]` is the real server. It prints a launch address, `http://127.0.0.1:<port>/#<code>`, and
+serves the page from the folder named by `KONDUCTOR_CANVAS_DIR` (build it with `npm run build`, which makes `dist/`).
+To use the dev server or the e2e tests with it, give the origin to `WC_API_TARGET`. Start `flow view` from a project
+that has the workflow, a folder with `.konductor/workflows/hello.yml`:
+
+```bash
+npm run build                   # in workflow-canvas/
+cd /path/to/a/project/that/has/hello
+KONDUCTOR_CANVAS_DIR=/path/to/workflow-canvas/dist konductor flow view hello --harness claude
+# in another terminal, in workflow-canvas/:
+WC_API_TARGET=http://127.0.0.1:<port> npm run dev
+```
+
+On a remote host, give `flow view` a port with `--port <n>` and tunnel it: see "On a remote host" in `cli/README.md`.
+Open `http://127.0.0.1:5173/#<code>` with the code that `flow view` printed. The code works once, for 60 seconds. A
+workflow that you save with changes needs `konductor flow trust <name>` again before a run, and the canvas shows the
+command. For tests, `--harness fake` with `KONDUCTOR_FAKE_SCRIPT` replays scripted replies, and then
+`KONDUCTOR_LAUNCH_CODE` sets the launch code, as `STUB_LAUNCH_CODE` does for the stub. The e2e tests need the code
+`e2e-launch-code-0123456789` and a trusted workflow, so run `konductor flow trust <name> --yes` first.
+
+To reach `flow view` on another machine, forward its port over SSH with the loopback address on both ends and the same
+port number: `ssh -L 127.0.0.1:<port>:127.0.0.1:<port> <host>`. Never add `-g` or bind the forward to `0.0.0.0`.
+Anyone who can reach the forwarded port and holds the token can start runs and type messages to a stage that takes
+typed input. The server checks that `Host` names its own port, so a forward to another local port is answered
+`forbidden_host`.
+
+`npm run dev:real <path to konductor>` does those steps for you, on the temporary project that `scripts/e2e-real.sh`
+uses (see below). It builds `dist/` once if `dist/index.html` is missing, because `flow view` will not start without it;
+after that Vite serves the page you work on, so it does not build again. It starts `flow view hello --harness kiro-cli`
+with the stand-in `kiro-cli`, then `npm run dev` with `WC_API_TARGET` set to the server, and prints the address to
+open, with the launch code. Open it within 60 seconds; for a new code, stop with Ctrl+C and start again. Ctrl+C stops
+both servers and removes the project. The setup it shares with `scripts/e2e-real.sh` is in `scripts/real-server.sh`.
+
+A read of a run that says `running` while its owner is dead settles the run: the server ends the session that the run
+recorded, and on Linux the processes that still carry its marker and are in the recorded group, and then the run reads
+`halted`. A marked process that left the group is listed in the log and not ended, and the list is shown once. The server holds the
+lock that every start and every other settle takes while it does that, and a process that ignores the terminate signal
+makes it wait for the grace period (2 seconds) and then the kill: up to about 4 seconds, and about 8 when the process group is
+stubborn too. What the sweep did (the processes it ended, one that could not be ended, and how many processes of yours
+could not be read) is written to the standard error of the server, because the run only reads `halted`.
+
+To run the HTTP tests of the stub against the real server, set `WC_SERVER_BIN` to the `konductor` binary:
+
+```bash
+WC_SERVER_BIN=/path/to/konductor npx vitest run stub-api
+```
+
+The real-server suite needs the `flock(1)` program on the host, which the clock of the tests uses to see that the server
+has given the workspace lock back. Linux has it, and a stock macOS does not.
+
+CI runs this on each pull request that changes `workflow-canvas/`, `workflow-engine/` or `cli/`, in
+`.github/workflows/workflow-canvas-real-server.yml`: it builds the binary, runs `npm run test:stub` with the variable
+set, and then runs the end-to-end tests against the same binary with `scripts/e2e-real.sh` (see below).
+
+Each test then starts `flow view` on a temporary project with the sample workflow, its prompt files and a fake harness.
+The fixtures of the stub are put into the real server: an `untrusted` root has no trust record, a `busy` one has a
+process that holds the workspace lock, a blocked stage is a fake reply that ends it badly, and a missing harness is
+one that is not on the `PATH`. A root with no file starts with a placeholder that the test removes once the server is
+up, because `flow view` of a name with no file is a usage error. Run it with `TMPDIR` set to a folder outside your home
+folder, since a scratch project there can see the agent files of the home folder above it. Of the 1319 tests, 1270 pass
+and 49 are skipped (`stub-api/test-support/real-server-skips.ts` names each opt-in skip and why). Of the tests that run on the
+real server because the fake script writes the files a stage declares and a stage can be made to fail a check, two are
+negative checks (an output that the stage does not declare, and one that is only on the prototype): they pass when
+nothing is blocked, and the others show the server judging the files and the checks. A test that follows a run
+starts it with `useStub({ hold: true })`: the real server holds the first stage of its fake script on a pipe until
+`release()` writes to it, so the test does not depend on how fast the fake harness ends a run, and the stub ignores
+the option. The skips are 15 tests that
+read the stub's clock, ids or start times, expect the stub's harness `kiro-cli`, compare message prose or the launch
+window, or ask for `/` to be a 404 (the real server serves the page there); 3 tests of the stub's reusable launch code;
+1 test that starts the stub without some operations, which a binary cannot be told to do; 2 tests of `getRunEvents` that
+read the 60 second keep time of console lines, which the Rust tests pin with a clock they move; 1 test that needs more
+than the stub gives (it makes a prompt over the 100 KiB cap that the stub does not have); 25 tests of the workflow
+library (24 that give the stub a library table of its own, which a binary cannot take, and 1 that reads the stub
+clock); and 2 tests of `createWorkflow` (`POST /api/workflows`), one that reads the stub clock and one that starts the
+stub with no agent, which the real server cannot do. The server answers all 20 operations of the contract, and
+`capabilities` lists them all. Without the variable all 1319 run on the stub.
+
+The page reads that list and greys what the server has not got, rather than showing the server's own 404 sentence,
+"There is no such path.", to a person who has no idea what a path is. The Library and **New recipe** are covered in
+[The Library](#the-library) above. Without `getRunEvents` the Run view follows the run by reading
+`GET /api/runs/{id}` instead, about once a second, until the run passes or halts: each stage shows the state the run
+reports, the progress strip says where the run is and how it ended, and **Run** comes back once it has. The one thing
+missing is the output of a stage, which `getRun` does not carry, and the view says so once: "This version of Konductor
+does not report the output of a stage. The state of each stage is read again while the run goes on.", with the Agent
+view's output box saying the same where the lines would be. A run opened from the Runs place is read the same way, so
+its stages show their states rather than reading as a run that reported nothing. There is no banner saying the run is
+no longer followed and no **Follow again** button that cannot work; a server that stops answering gives the same
+`failed` state and the same **Follow again** as the event follower does.
+
+To see any of that against the stub, start it with `STUB_WITHOUT` set to the operations its session should leave out.
+The routes stay, so the stub still answers them; only the list changes, and a page that reads the list calls none of
+them:
+
+```bash
+STUB_WITHOUT=listLibrary,getLibraryWorkflow,copyLibraryWorkflow,createWorkflow,getRunEvents npm run dev:stub
+```
+
+Playwright passes the variable through to the stub it starts, so the same setting works for an e2e run.
+`e2e/tests/capabilities.spec.ts` does not need it: it answers `POST /api/session` with the run's own session minus the
+operations under test, so it covers the greyed state against the stub and against a real server alike, axe in both
+themes included. `e2e/tests/server-capabilities.spec.ts` takes the other side: it answers with the session exactly as
+the server sent it, so the list a server really reports is read by a test and not only by a person at a browser.
+`test-support/e2e-contract-operations.test.ts` keeps the list those specs build a session from equal to the
+`operationId`s of `api/openapi.yaml`.
+
+#### The shared corpus
+
+`api/corpus/` holds workflow files, `<case>.yml`, with the diagnostics and the view that a check must give, in
+`<case>.json`. The messages are left out, because each loader words its own. The stub's tests
+(`stub-api/core/corpus.test.ts`) and the Rust loader's tests (`workflow-engine/adapters/tests/corpus.rs`) read the
+same folder, so a difference between the two loaders fails a test, except for the cases that the Rust test lists in
+`KNOWN_DIVERGENCES`. For those, `<case>.json` holds the stub's answer and `<case>.rust.json` the Rust loader's, and
+each test keeps checking its own side. The files also have to match each other: a `.yml` with no `.json` fails.
+Every diagnostic code has a case. There is no case with a valid `prompt_file`, because the corpus has no prompt
+files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow-adapters --test corpus` in
+`workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
+
+`scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server, 332 cases (229 in `functional` and 103 in `editing`), none left
+out. The script keeps a list of the cases that it leaves out, and the list is empty. It makes a
+temporary project with the sample workflow, a `review.md` prompt file and Kiro agent files, puts a stand-in `kiro-cli`
+first on the `PATH` (it waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
+`flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
+printed address, inside the 60 seconds that the code lasts, and with `WC_SCRATCH_PROJECT=1`. The e2e tests read the
+launch code from `WC_LAUNCH_CODE` and fall back to the stub's own code. The same tests run with `--harness fake`
+against a server started with `KONDUCTOR_LAUNCH_CODE`, but the ones that assert the harness `kiro-cli` or a stage that
+is `Running` then fail on purpose, because the fake harness reports `fake` and finishes at once.
+
+The `editing` project (`e2e/editing`) saves over the root workflow. It runs
+against the stub, and against a real server only with `WC_SCRATCH_PROJECT=1`,
+which says the server's project can be thrown away. Only `scripts/e2e-real.sh`
+sets it. With `WC_API_TARGET` set and no `WC_SCRATCH_PROJECT`, the project is
+left out of the project list, `--project=editing` fails with "not found", and
+the `functional` project runs alone, read-only. The fixture that puts the sample
+back between tests does nothing there, and `npm run screenshots` refuses to
+start. To run the write specs, unset `WC_API_TARGET`, or use
+`scripts/e2e-real.sh`.
+
+The proxy sends the `Origin` of the target in place of the page's own, and
+forwards any other `Origin` unchanged. A real server must pass the same Origin
+check as the stub (refuse a POST or PUT from any other `Origin`), and the same
+`POST /api/session` step from `api/openapi.yaml`, where the launch code is
+traded for the token that the other calls send. The e2e and contract tests then
+show whether the real server answers as the stub does.
+
+#### Code of the stub
+
+The code is in two parts, so the rules can be tested without a server:
+
+- `core/`: the workflow check, the file store and the run simulator. It does
+  no IO and takes its clock as a parameter. A test fails if a core file
+  imports anything but its own modules, `yaml` and `createHash`, or reads the
+  clock, randomness or the environment.
+- `http/`: a thin adapter on `node:http` that checks headers and bodies and
+  hands the rest to the core.
+
+`npm run test:stub` runs the tests. Those in `http/` start the stub on a free
+port, call it over HTTP and check each reply against the schema of the
+contract. They move a fake clock by hand, so none of them waits. A test
+compares the error codes, diagnostic codes, limits, patterns and the table of
+keys with their slices in the stub with the contract, so a change to one
+without the other fails. Another (`http/routes.test.ts`) checks that each
+method and path of the contract has exactly one route in `buildRoutes`, which
+asks for the token when the contract does, and that the stub serves no route
+the contract leaves out.
+
+Playwright starts the stub beside the app (`stub-api/web-servers.ts` holds its
+launch code and the server list), so an end-to-end test can call it. Its launch
+code works once, as the contract has it. With `WC_API_TARGET` set Playwright
+does not start it, and the same tests call that server instead.
+
+### The canvas
+
+`src/graph/` is the core of the canvas. `buildGraph(workflow, harness)` turns
+the recipe view into nodes (the intent and one per stage) and edges
+(one from each node to the next, from the bottom edge of a node to the top
+edge of the next), placed in one column, and marks each stage that no other
+stage follows with the mark that says the run ends there (`withStopMarks`). It imports
+only its own modules. A test (`test-support/graph-purity.test.ts`) fails if it
+imports anything else, or reads a clock, randomness, the environment or the
+network, and the stub core is held to the same rule by the same scan
+(`test-support/purity.ts`). The scan parses each file as TypeScript, so it
+catches an alias such as `const f = fetch`, `XMLHttpRequest`, `WebSocket`,
+`sendBeacon`, storage, `import.meta`, animation frames and dynamic imports,
+and it ignores a word in a comment or a string. It guards against accidents;
+it is not a sandbox. The run core, `src/execution/core/`, is held to it too,
+by `test-support/execution-purity.test.ts`: it may import only its own
+modules, the graph core and the wire types.
+
+The rest wraps the core, so the rules can be tested without a browser:
+
+- `api/`: `WorkflowApi` is the port with the calls that open a session and
+  load, save and check the workflow; `createHttpApi` is its
+  adapter over `fetch`. It ignores fields it does not know, refuses a reply
+  that breaks the contract, and turns a failed call into an `ApiError` with a
+  message fit to show.
+  The harness of a session and of a run is a string that is not empty. The
+  contract names `kiro-cli`, `claude` and `fake` (tests only) and lets a
+  response enum gain values, so the page reads any other name too; an empty or
+  missing harness is a bad reply. The page shows it on each stage as it is and
+  has no control to pick one.
+  `messageOf` (`api/message-of.ts`) is how every alert words a failure, and it
+  adds what to do next: for no answer, or a 5xx that is not the API's (the
+  answer of a proxy whose server is down), "If it stopped, start `flow view`
+  again and open the address it prints."; for the API's 401 (the session is
+  gone, as after the server started again), "Start `flow view` again and open
+  the address it prints." An address with no launch code gets the same
+  instruction. With the stub, which stands in for `flow view`, start the stub
+  again.
+- `launch/launch-code.ts` and `workflow/` take the launch code from the
+  address and load the recipe. `loadWorkflow` never rejects: it returns
+  `{ ok: true, workflow }` or `{ ok: false, message }`. `createWorkflowSource`
+  starts the first load once, before React renders, because a launch code
+  works once and strict mode runs effects twice. Pasting a launch address into
+  the open tab does not reload the page: when the fragment is shaped like a
+  launch code (16 to 256 characters, no whitespace; the API sets no alphabet)
+  the page opens a session with it and changes to the new recipe only if
+  that works, and shows its graph afresh. A refused code leaves the recipe on
+  the page. A short anchor such as `#top` changes nothing; a longer one is
+  offered as a code and refused. When several codes are in flight, the latest
+  one that works wins.
+- `launch/session-memory.ts` is the port through which the page keeps its
+  session (the token and the harness, never the launch code) in the session
+  storage of its tab. A load with no code in the address uses it, so a reload
+  resumes the open recipe although the code is spent. A code in the address
+  that fails (a spent one) falls back to the kept session with a notice that
+  says why, and its error is shown as the page's only if that fails too. The
+  session of a code in the address is kept as soon as the code opens it, in
+  place of a kept one unless a newer one was kept meanwhile, so a first load
+  that fails can be retried by a reload. A 401 on the kept token, on any call
+  (the server was started again), clears it and tells the user to start
+  `flow view` again (an address works once). A pasted code replaces the kept session only once
+  the recipe of that code is on the page. Until then its session waits under
+  a second key as the pending one, and a reload tries it before the kept
+  session, so a pasted address whose first load failed is not lost. A session
+  that answers after a newer one was kept is neither kept nor held. A pending
+  session that fails to load stays until the server refuses it (a 401) or a
+  newer session replaces it. Showing a recipe keeps its session and clears
+  the pending one.
+  The token lasts for the life of the tab, including copies made by Duplicate
+  tab or `window.open`, and a browser may restore it with the tab. Script on the
+  page can read it, so `index.html` carries a Content-Security-Policy that lets
+  the page run only its own files and allows no `<base>` or form target. That
+  `<meta>` policy cannot set `frame-ancestors` and is only a fallback. A server
+  that sends the page must send the same policy as an HTTP header, with
+  `frame-ancestors 'none'` added (see **The page** in `api/openapi.yaml`). The
+  server's token lasts until it stops, with no idle timeout, so a kept token
+  does not change how long a session lives.
+- The launch code trade (`createSession`) is the one call with no short limit:
+  the code works once, so giving up after the server has taken it would leave
+  the page with no way in. It is bounded in two ways. After 5 seconds with no
+  answer, `launch/LaunchWait.tsx` shows "Still waiting for the server" above
+  the views, with **Stop waiting**, which aborts the trade of the first load
+  (`WorkflowSource.cancel`). After 120 seconds (twice the validity of the
+  code) the trade ends on its own. Stopping, the limit, and a dropped
+  connection all end in the same error state, which says that the server may
+  have used the code and to get a new launch code from the terminal that
+  printed the launch address. A reload does not retry the trade, since the
+  code is removed from the address. A late answer after the
+  notice appeared still opens the recipe. A pasted code is not cancellable:
+  the recipe or error already on the page stays, and the 120 seconds end the
+  trade.
+- `workflow/WorkflowGate.tsx` shows the result before there is a recipe to
+  draw: loading, error, or empty (no file yet, or a file with errors, with
+  their messages). Once there is one, the Design and Run views draw it (next section).
+- `canvas/` draws the graph with [React Flow](https://reactflow.dev)
+  (`@xyflow/react`). The canvas does not move a node itself; a stage card is
+  dragged by its grip, which changes the order of the stages rather than the
+  place of the card. In the Design view the run-order dots join two cards,
+  which moves a stage in that order, and dedicated data handles create output
+  links. Each dot says on hover what dragging it does. Whenever the set of
+  nodes changes, the canvas measures every node's dots again
+  (`RefreshHandles`): a stage that stops being the last one gains a run-order
+  out dot, and React Flow keeps the dots it measured when a node was first
+  drawn, so without that the arrow into a stage just added is never drawn.
+  The view can be panned and zoomed with the corner zoom buttons, fitted again
+  with **Fit** on the floor bar, and read as a whole on the map in its bottom
+  right corner. The map is only read: React Flow draws it as an image no key
+  can reach, so it takes neither a pan nor a zoom and the zoom buttons and Fit
+  stay the one way to change the view. Fit is on the floor bar and nowhere
+  else, so every fit leaves the map's room free on the right and no card and no
+  data dot of one ends up under it. A stage can be selected,
+  with a click or with Enter or Space on the node. The keyboard instructions
+  say what that opens, which the caller states: the keys of the stage in
+  Design, and what the stage is doing in Run. Choosing a card asks for its
+  keys every time, the card that is picked already included, because React
+  Flow reports no change for that one and its controls are in Properties.
+  **Delete** or **Backspace** on a card asks for that stage to go; the drawing
+  asks and the view decides, so the key and the button refuse for the same
+  reasons. Once the card is gone the focus moves to the card that took its
+  place, or to the last card when the one deleted was last. A drawing that cannot be edited
+  shows no data handle and offers no action on an output link, though it still
+  draws those links. Each node can be reached with the Tab key and has a name
+  for screen readers, which ends with "selected" for the selected stage. The
+  view places the graph again when a stage is added or deleted. On Design, a
+  graph that reads whole at `READABLE_ZOOM` (0.8) or more is fitted whole. A
+  taller one opens fitted to the width and shown from its top, moved down only
+  as far as the picked card, which an added stage is; drag the background to
+  see the rest. The Run view always fits the whole graph. The Design drawing
+  is as tall as the window less a 32 pixel margin, so a long recipe fills the
+  screen once the page is scrolled to it, and its pane is never shorter than
+  `CANVAS_MIN_HEIGHT`. The zoom floor is derived from the tallest graph the API
+  allows, the intent and 40 stage cards with a run drawn on them
+  (`tallestGraphHeight`), in a pane of that height, so Fit always shows a
+  whole recipe. Every node states the size it draws
+  at, because a canvas that is not told a node's size throws away the bounds
+  of that node's ports and draws no edge from them until it has measured the
+  card again. A node cuts a long name or
+  outcome short and keeps the whole text in its `title`. A mark under the last
+  stage says where the run ends.
+
+### The Design view in detail
 
 A bar across the top of the floor carries the controls of the drawing: the
 file and what the recipe holds (`recipe · 2 stages · 0 output links`) on the
@@ -514,7 +1295,7 @@ the box's own undo takes back the keystrokes.
   page offers the agents Konductor ships (`designer/core/agents.ts`). A file
   that names an agent not on the list keeps it, shown first, and keeps it on
   offer when another agent is chosen (`designer-view/field-rules.ts`). There
-  is no field to type any other id yet. Its hint gives no length, since the
+  is no field to type any other id. Its hint gives no length, since the
   agent is picked, not typed.
 - **outcome** is shown as plain text when present. It says what the stage should produce; change it in the YAML pane.
 - **prompt** is a text area with the count of its characters against 32768, the
@@ -718,7 +1499,7 @@ The code follows the split of the Run view:
 - The API contract is unchanged. `test-support/editing-contract.test.ts`
   checks the limits and calls that the Design view assumes against it.
 
-### The Run view
+### The Run view in detail
 
 The view is the floor of the run: the drawing of the saved recipe down the
 middle, as tall as the window, with the state and the latest output of each
@@ -1083,7 +1864,7 @@ The code follows the ports-and-adapters split of the graph:
   the only follower of a run, and `RunView` draws what it holds. The Design
   and Run views share `WorkflowGate` (loading, error and empty states).
 
-### The Runs place
+### The Runs place in detail
 
 **Runs** in the top bar is a place of its own, beside Library and Canvas. It
 is headed **Runs of <recipe>** and lists the past runs of the open recipe,
@@ -1204,760 +1985,6 @@ to Canvas returns to the canvas view it was left from.
   a run is going, Resume is off with its reason. A resume with no answer, or
   a 202 the page cannot read, may have started a run, so it says the outcome
   is not known and Resume stays off for that run until it is opened again.
-
-### Theme
-
-The page uses a warm paper palette in light mode and deep violet surfaces on
-a near-black ground in dark mode. Both use Outfit for text, JetBrains Mono for
-code and small labels, and a violet accent. Every button is a pill: filled for
-the main action of a view, outlined for the rest. A row of the components tray
-is a card rather than a control, so it keeps the card radius.
-
-- `src/theme/tokens.ts` holds every colour, font and radius of the theme, as
-  two palettes and the Cloudscape token map built from them. Nothing else
-  names a colour of Cloudscape. The colours of the canvas itself are in
-  `src/canvas/canvas.css`, with their dark values under
-  `:root[data-theme='dark']`. A test checks that they match the palettes.
-- `src/theme/install.ts` applies the token map with `applyTheme` from
-  `@cloudscape-design/components/theming` (colours, fonts and radii only,
-  with a value for each mode), publishes the active palette as `--wf-*` CSS
-  variables, and switches the mode with `applyMode` from
-  `@cloudscape-design/global-styles`. The root element gets `data-theme` (`light` or `dark`) and `color-scheme`; a
-  small script in `index.html` sets both before the first paint, so a dark page
-  does not flash white.
-- `src/theme/fonts.ts` loads Outfit and JetBrains Mono from the pinned
-  `@fontsource/outfit` and `@fontsource/jetbrains-mono` packages (SIL Open
-  Font License 1.1). The Latin files are bundled, so the page makes no request
-  to a font site.
-- The top bar (`src/chrome/TopBar.tsx`) has the product mark and name, the
-  Library, Canvas and Runs places, and the **Theme: light** / **Theme: dark**
-  button. The first visit follows the system setting (`prefers-color-scheme`).
-  Pressing the button saves the mode in local storage (`src/theme/mode.ts`),
-  and the saved mode wins from then on. A page that was never switched keeps
-  following the system, but only as it was at load: a later change of the
-  system setting, or of the choice in another tab, shows after a reload.
-- The page header has the uppercase label `Recipes > <recipe>` above the title
-  (the page has no separate index, so no crumb is a link), then what the recipe
-  is for as the title, with the name of its file beside it in the code font. A
-  recipe whose intent says nothing, or still holds the Blank starter's
-  outcome line, falls back to the file name alone, and the
-  title is "Workflow canvas" until one has loaded. In dark mode that label is
-  drawn on the page's one gradient, lavender to sky blue, with near-black
-  words on it; light mode keeps it plain. Beside the title are the Design and
-  Run switch, the saved, unsaved or running state, and, on Design, **Save** as
-  an outlined pill with **Run** as the filled one. **Run** opens the Run view
-  with its goal panel open rather than starting a run: a run takes a goal and
-  whatever params the recipe declares, and that panel is what asks for them.
-  On Run the header counts the stages that passed out of all the run has, and
-  neither Save nor Run is shown
-  there. The switch is a tab list drawn as segments: Tab reaches the selected
-  one, and the arrow keys, Home and End select another.
-- The panes of the side column are labelled in the code font, small and
-  spaced, so they read as the labels of a panel.
-- The intent is a wider purple card. Each stage is a card with the number of
-  its step in the run order, a tile holding the glyph of its agent's kind, its
-  name in the code font, `agent · harness`, and one line for the stage outcome
-  or the first prompt line. A stage with `prompt_file` and no outcome shows no
-  prompt text. The card's `title` keeps the full source text.
-- The glyph set is in `src/canvas/agent-icon.tsx`, one shape per kind of work
-  (`code`, `design`, `test`, `plan`, `read`, and the plain `agent` robot for an
-  agent the page ships no glyph for), so a card reads by shape as well as by
-  colour. The colour of the tile is still deterministic per agent id. No card
-  carries initials or any other two-letter text. The number is drawn from the
-  place of the stage in the recipe, so a stage that moves is renumbered, and
-  it repeats what the node's accessible name already says
-  (`Stage draft, step 1 of 2, agent k-developer, harness kiro-cli`).
-- Run-order ports are green dots, 10 pixels across, in the middle of the top
-  edge (in) and the bottom edge (out). A link runs from the bottom edge of one
-  card to the top edge of the next. The selected stage has a purple ring, and
-  the last stage keeps the mark that says where the run ends.
-  `src/canvas/card-shape.ts` holds the
-  card outline, the focus ring sizes and the dot size. The keyboard focus ring
-  follows the rounded outline of the card.
-
-Text meets WCAG 2 AA (4.5:1) in both modes, and the edges of controls, nodes,
-ports and the selected segment of the switch reach 3:1. `src/theme/tokens.test.ts`
-and `test-support/canvas-contrast.test.ts` check each of these colour pairs
-for the palettes, the band and the canvas in both modes, and the end-to-end
-tests run axe (which checks text contrast) in both modes and read the colours
-of the switch.
-
----
-
-## For contributors
-
-How the folder is laid out, how to build and test it, and the API the page calls.
-
-### Layout
-
-One `package.json` serves the whole folder.
-
-| Folder          | What it holds                                                                             |
-| --------------- | ----------------------------------------------------------------------------------------- |
-| `src/`          | The page (see the next table)                                                             |
-| `api/`          | The HTTP API contract (`openapi.yaml`), its test, the Library table and the shared corpus |
-| `stub-api/`     | A TypeScript stub server for the contract, for local development and tests                |
-| `e2e/`          | Playwright tests, the screenshot capture and the committed PNGs                           |
-| `scripts/`      | Scripts that run the page against the real server                                         |
-| `test-support/` | Tests that scan the whole source: purity, contrast and contract checks                    |
-
-In `e2e/`, `tests/` holds the Playwright tests and `editing/` the ones that save
-to the stub. `capture/` is the screenshot capture, `support/` the shared page
-objects and helpers, and `screenshots/` the committed PNGs. In `scripts/`,
-`dev-real.sh` and `e2e-real.sh` share their setup through `real-server.sh`. In
-`api/`, the Library table is `library.json` and the corpus is `corpus/`.
-
-The folders of `src/`:
-
-| Folder                           | What it does                                                            |
-| -------------------------------- | ----------------------------------------------------------------------- |
-| `graph/`                         | Turns a workflow into nodes and edges. Does no IO.                      |
-| `api/`                           | The typed client of the API, and the reading of `capabilities`          |
-| `launch/`, `workflow/`           | Open the session and load the workflow                                  |
-| `canvas/`, `canvas-parts/`       | Draw the workflow                                                       |
-| `design-view/`                   | The Design view                                                         |
-| `designer-view/`                 | The panels of the Design view                                           |
-| `designer/`                      | The editing core of the Design view                                     |
-| `code-pane/`                     | The text of the file beside the drawing                                 |
-| `run-view/`                      | Starts a run and shows it                                               |
-| `execution/`                     | The run floor                                                           |
-| `execution/core/`, `run-client/` | Follow a run through its events. Do no IO.                              |
-| `runs-view/`                     | The Runs place                                                          |
-| `library-view/`                  | Lists, previews and copies shipped workflows, and the New recipe wizard |
-| `start-view/`                    | The start screen                                                        |
-| `chrome/`, `theme/`              | The top bar, the page header and the theme                              |
-| `next-ui/`                       | The page's HTTP calls and the data the views share                      |
-| `test-support/`                  | Fakes and fixtures for the unit tests                                   |
-
-A run is followed through its events, a long poll the server may hold open for
-20 seconds. A call that fails is tried again after a second, doubling to 16,
-until eight in a row have failed. A 401 ends the following at once. A start that
-finds a run already active follows that run. Every run call takes a signal, and
-every call ends on its own: after 15 seconds, 30 for one long poll, or 120
-seconds for the launch code trade (see **The launch code trade** below). So a
-server that never answers cannot hold the tab. A failure counts only for the run
-it belongs to.
-
-### Commands
-
-From the repo root, `make canvas` runs install, lint, typecheck, unit tests,
-build and end-to-end tests in order (`make help` lists the individual
-`canvas-*` targets). It skips two CI checks: the Node 26 leg and the
-committed-screenshots check (`npm run screenshots`, which is OS and font
-sensitive). The e2e server uses port 4173, so only one run fits on a host at a
-time.
-
-Run from this folder with Node 24.15 or later (`.nvmrc` selects 24):
-
-```bash
-npm ci
-npm run dev         # Vite dev server on http://127.0.0.1:5173, /api goes to WC_API_TARGET or the stub
-npm run dev:stub    # The stub and the Vite dev server together; Ctrl+C stops both
-npm run dev:real <konductor>  # `flow view` on a temporary project and the Vite dev server against it (see below)
-npm run build       # production build into dist/
-npm run lint        # ESLint and Prettier check
-npm run typecheck
-npm test            # Vitest: UI, API contract and stub API
-npm run api:lint    # Only the API contract test
-npm run stub        # The stub API on http://127.0.0.1:5174
-npm run test:stub   # Only the stub API tests
-npm run test:e2e    # Playwright, headless Chromium, against the stub or WC_API_TARGET
-scripts/e2e-real.sh <konductor>  # Playwright against `flow view` with a stand-in kiro-cli (see below)
-npm run screenshots # Regenerate e2e/screenshots/*.png
-```
-
-`dev:stub` and `dev:real` open on the start screen, with the sample recipe `hello`
-to keep. **Blank** there, or Library > New recipe > Blank, makes a blank one.
-
-### API contract
-
-`api/openapi.yaml` is the OpenAPI 3.1 description of the HTTP API that the
-canvas calls. It covers these operations:
-
-| Method and path                            | `operationId`         | What it does                            |
-| ------------------------------------------ | --------------------- | --------------------------------------- |
-| `POST /api/session`                        | `createSession`       | Exchange the launch code for a token    |
-| `GET /api/workflow`                        | `getWorkflow`         | Load a workflow                         |
-| `PUT /api/workflow`                        | `saveWorkflow`        | Save a workflow                         |
-| `POST /api/workflow/open`                  | `openWorkflow`        | Open a project or user workflow         |
-| `GET /api/workflows`                       | `listWorkflows`       | List the project and user workflows     |
-| `POST /api/workflows`                      | `createWorkflow`      | Create a workflow and open it           |
-| `GET /api/library`                         | `listLibrary`         | List shipped workflows                  |
-| `GET /api/library/{name}`                  | `getLibraryWorkflow`  | Open a shipped workflow read-only       |
-| `POST /api/library/{name}/copy`            | `copyLibraryWorkflow` | Copy a shipped workflow                 |
-| `GET /api/agents`                          | `listAgents`          | List the agents a stage may name        |
-| `POST /api/validate`                       | `checkWorkflow`       | Check workflow text and report problems |
-| `POST /api/run`                            | `startRun`            | Start a run                             |
-| `GET /api/runs`                            | `listRuns`            | List the past runs, newest first        |
-| `GET /api/runs/{id}`                       | `getRun`              | Get the status of a run                 |
-| `GET /api/runs/{id}/events`                | `getRunEvents`        | Follow the events of a run              |
-| `GET /api/runs/{id}/workflow`              | `getRunWorkflow`      | Get the workflow a run used             |
-| `POST /api/runs/{id}/stop`                 | `stopRun`             | Ask a run to stop                       |
-| `GET /api/runs/{id}/stages/{stage}/output` | `getStageOutput`      | Read what a stage's session gave back   |
-| `POST /api/runs/{id}/resume`               | `resumeRun`           | Resume a halted run as a new run        |
-| `POST /api/runs/{id}/stages/{stage}/input` | `sendStageInput`      | Send a typed message to a running stage |
-
-A workflow in this version has a `format`, a `version`, an `intent` with an
-`outcome` and optional `accept` checks, optional `params`, and `stages`.
-`params.goal` declares the goal and the other params declare named run inputs.
-A stage has a `name`, an `agent`, optional `outcome`, optional `prompt` or
-`prompt_file`, optional `outputs`, and optional `done_when` check ids. A stage
-outcome is one line of 1 to 300 characters saying what the stage should
-produce. A prompt can refer to a run param or to an output of an earlier stage.
-Each stage of a parsed view also has a
-`kind` (`agent`, the one kind in this version) and a `range`, the lines of the
-text it takes up, so a client can draw a stage and mark its lines without
-reading YAML. `GET /api/workflow` also returns `stage_fields`: for each kind of
-stage, the keys a person may edit, with their type, whether they are required
-and their limits, so a form can be built from data. The file also holds what a
-backend needs to implement the calls: the accepted workflow text, the checks
-that make a text invalid, the list of diagnostic codes, how a file that is not
-a plain file is handled, and what a run does stage by stage. A client follows a
-run by polling `GET /api/runs/{id}`, or with the long poll of
-`GET /api/runs/{id}/events`: numbered events for stage changes, the end of the
-run and console lines. A client resumes from the last number it read. Console
-lines are live only: the server keeps at most the last 1000 of a run, while the
-run is active and for up to 60 seconds after `run_finished` (for at most 4 finished
-runs), and never stores them.
-`GET /api/runs` lists the runs of the workflow, newest first, with each run's
-start and end time, harness, status and goal (cut to the goal limit, with
-`goal_truncated` saying so).
-`GET /api/runs/{id}` gives the whole goal and every param value the run started with as
-`params`; the list gives neither in full. The session response also says which
-server it is: `konductor_version`, the `capabilities` it supports (the
-`operationId` of each operation, which is not renamed within an API major
-version) and its `limits` (text bytes, stages, outcome, prompt and goal
-lengths). The page reads `capabilities` and greys what a server does not serve
-(see [The Library](#the-library)). It does not read the version or the limits
-yet. The format itself is described in
-[`docs/design/workflows-spec.md`](../docs/design/workflows-spec.md).
-
-A run uses the `kiro-cli` or `claude` harness, or `fake` in tests. A stage
-passes on evidence, not on the exit status of its session, and a blocked stage
-carries a `reason`. Each run reports the state of every declared check by id.
-Only one run is active per workspace, whichever process started it.
-`POST /api/run` answers `trust_required` for a workflow that is not trusted,
-with the command that the user runs in a terminal. The contract has no call
-that grants trust, and a save that changes the workflow's bytes ends its trust.
-`konductor flow view` can ask a person at its terminal when a Run needs trust, so
-`POST /api/run` can take up to 12 seconds to answer, and `trust_pending` and
-`trust_declined` are the codes for a question that is open and one that was
-answered no. The question shows the text of the workflow, and a yes trusts that
-text: the goal and params of each Run are not part of it, so a later Run of the
-same bytes with another goal asks nothing. A question over 200 rows plus the
-closing three lines, or 16 KiB, is not asked.
-
-The contract is the one source of truth for the API. Every server of the API
-follows it, so a change to the API starts as a change to this file. Responses
-may gain fields without a new version, so clients ignore fields they do not
-know, and requests with a field the contract does not name are refused.
-
-`npm run api:lint` checks the file. The test in `api/openapi.test.ts`:
-
-- parses the file and validates it against the OpenAPI 3.1 specification,
-  including that every `$ref` resolves;
-- checks that the operations are exactly the ones above, that each has an
-  `operationId` and a `summary`, that every request and response body has an
-  example, and that every response declares the `X-Konductor-Api` header;
-- checks that every error response uses the one `Error` schema, that each error
-  example has a code that fits its status, and that the diagnostic codes in the
-  schema and in the description are the same;
-- checks that request schemas refuse unknown fields and response schemas do not;
-- validates every example, including the ones inside schemas, against its schema;
-- checks that the examples agree with the rules in the contract: a hash is the
-  SHA-256 of its text, a view is its text read as YAML (with each stage's kind
-  and lines worked out by a second reader), a diagnostic that names
-  a key points at that key, the counts of a check add up, and a run's stages
-  follow its status;
-- checks that the session example lists every `operationId` as a capability
-  and reports the limits that the rest of the file states, and that each pinned
-  `operationId` is still there, so a rename fails;
-- checks the format rules that a schema can hold: a version is `X.Y.Z`, a path
-  follows the specification's path rule (no empty, `.` or `..` segment, no `\`,
-  no drive letter, no control character), and a check has exactly one of `file`
-  and `run`.
-
-CI runs it on each pull request, and `npm test` includes it.
-
-### Creating a workflow
-
-`POST /api/workflows` writes `<name>.yml` in the project's workflow folder,
-whatever folder the root came from, and makes it the root of this session, as a
-Library copy does. A session with no project folder answers 409 `no_project`.
-The new file starts untrusted unless these exact bytes were confirmed under
-this name before. The body carries the `name` and the `text` to write, both required.
-The text is held to the rules of a save: it must pass the same check as
-`POST /api/validate` with no errors, a `name` key in it must equal the `name`
-asked for, and it is refused with the same 413 and the same 422
-`invalid_workflow` diagnostics. The check does not require the agents the text
-names to be installed, so a server with an empty agent catalog still creates.
-
-The refusals come in this order: the body, the text, a session with no project
-folder (409 `no_project`), a name the folder already
-has (409 `conflict`, never overwritten), and a run active anywhere in the
-workspace (409 `already_running`, which names that run). Each one writes no
-file and leaves the root where it was. If a create gets no reply, a 408, 429
-or 5xx, or an unreadable 200 response, the page reads `GET /api/workflow` and
-opens the new workflow only when the root is the name it asked for with the
-text it sent; anything else blocks editing and running until the page is
-reloaded, exactly as a Library copy does.
-
-### Your workflows
-
-The session names its project folder in `project_root`, with the home folder
-written as `~`, and leaves it out when it has none. `GET /api/workflows` lists
-the workflows of `<project>/.konductor/workflows/` and `~/.konductor/workflows/`
-by `name`, `scope` (`project` or `user`) and `path`, each name once: the
-project file wins, as a bare name opens it. The shipped workflows stay in
-`GET /api/library`. A session with no project folder lists and opens from the
-user folder only. Each folder is read up to its first 512 entries.
-
-`POST /api/workflow/open` takes a bare `name`, finds it with that same lookup
-and makes it the session root, writing nothing. A save then writes that file.
-A path or a `library/` id is 400 `bad_name`, a name neither folder has is 404
-`not_found`, and a run active anywhere in the workspace is 409
-`already_running`, as for a create. The stub serves a user folder of its own
-and names `~/projects/demo` as its project. In the stub an opened workflow needs
-trust, unless it is the root the stub started on. The real server asks it of a
-user workflow only when the workflow has a `run` check or the repo has tool
-configuration files.
-
-### Stub API
-
-`stub-api/` serves the calls of `api/openapi.yaml` from memory, so the UI
-and the real backend can be built against the same contract. It is a local
-development and test stub with no real auth: the launch code and the session
-token only exercise the session flow. It listens on `127.0.0.1` only and keeps
-nothing on disk, so a restart brings back the sample data.
-
-```bash
-npm run stub
-# Workflow canvas stub API (local development only, no real auth)
-# Listening on http://127.0.0.1:5174
-# The stub serves no page. With `npm run dev` running, open:
-# http://127.0.0.1:5173/#<launch code>
-```
-
-The launch code is new each time and works once, within 60 seconds of the
-moment the stub starts listening. A used address is dead: start `flow view`
-again and open the address it prints (the stub stands in for `flow view` and
-prints one each time it starts).
-`POST /api/session` trades the code for the token that the other calls send as
-`Authorization: Bearer <token>`. `STUB_PORT` sets the port (a whole number from 1 to 65535; anything else stops the command
-with a one-line error). `STUB_LAUNCH_CODE` sets the code, for tests only: it can be
-weaker than the contract asks.
-
-The contract has the code work once, and the page copes: it keeps the session in
-the storage of its tab, so a reload resumes without the code (see
-[The canvas](#the-canvas)). The stub of `npm run dev:stub` (it gets
-`--with-dev-server`) still takes the code again, with no time limit, and gives
-the same token, so opening the printed address twice is not a dead end. Set
-`STUB_STRICT=1` (for example `STUB_STRICT=1 npm run dev:stub`) to make it follow
-the contract: the code works once, within 60 seconds. `npm run stub` on its own
-and the stub that Playwright starts always follow the contract.
-
-The data is a workflow of keys this build reads, and the `kiro-cli` harness.
-It is a `hello` workflow with an `accept` check, a `goal` param, a
-`draft` stage (`k-developer`) and a `review` stage (`k-quality-assurance`). A
-saved change lasts until the stub stops. `GET /api/agents` lists the same
-eight agents that the Design view offers. The stub reads no files, so for a
-`prompt_file` it checks only the path rules: it accepts a path to a file that
-does not exist. A run is faked and calls no agent: its stages run for 3 seconds
-each, one after the other, each prints two scripted console lines, and all of
-them pass. `GET /api/runs` lists the runs it played since it started. It runs
-one run at a time and
-never fails a stage.
-
-`STUB_NO_ROOT=1` starts the session with no workflow open, as `konductor flow view` with no name does: the session has no
-`root`, and the calls that need one answer 409 `no_workflow_open` until `POST /api/workflow/open` or a create makes one.
-The page then opens on its start screen, which has no recipe to keep editing and lists the recipes to open. The two
-Library choices wait for a recipe, because the Library opens beside one.
-
-`STUB_WORKFLOW` picks the workflow of the session, to show the other answers of
-`POST /api/run`. `untrusted` refuses a run with `trust_required`. `blocked`
-ends a run with a blocked stage and its `reason`, and the stage after it stays
-`pending`. `busy` has a run that another program started, so a run answers
-`already_running` with its id. `hello`, the default, passes. The stub has no
-real trust record: `untrusted` stays untrusted, because the canvas cannot grant
-trust. The other workflows begin trusted, and a save that changes a workflow's
-bytes makes the next run answer `trust_required`, until a save puts the bytes
-back. A name that is not one of these stops the command with a one-line
-error.
-
-`STUB_WITHOUT` takes operations out of the `capabilities` of the session, as a
-comma separated list of `operationId`s, to show the page against a server that
-serves less than this contract does. The stub still answers the routes; only
-the list changes, and the page calls nothing that is not on it. It prints the
-names it left out when it starts. A value that is not a list of `operationId`s
-stops the command with a one-line error. See
-[Run the page against the Rust server](#run-the-page-against-the-rust-server)
-for what the page shows for each.
-
-A stage of a faked run that has passed or is blocked keeps a scripted output,
-a `prompt` record and one or two more, which `getStageOutput` reads by offset
-as the real server does, and its runs give `output_bytes` for each stage that
-kept one. A stopped stage keeps none.
-
-#### Run the page against the stub
-
-Run `npm run dev:stub`. It starts the stub and `npm run dev` together, and
-Ctrl+C stops both. Or start the stub in one terminal and `npm run dev` in
-another. Then open the address that the stub prints. The dev server forwards
-`/api` to the stub (`vite.config.ts`), so the page and the API share one
-origin. The stub sends no CORS headers and accepts only its own `Origin`, so
-the proxy swaps the page's `Origin` (`http://127.0.0.1:5173` or
-`http://localhost:5173`) for the stub's. Any other `Origin`, or none, goes
-through unchanged and the stub refuses a POST or PUT with a 403, so a page on
-another origin cannot use the dev server to call the API. The page reads the
-launch code from the address (`#<launch code>`), removes it from the address
-bar, trades it for a token with `POST /api/session` and loads the workflow with
-`GET /api/workflow`. The token is kept in the session storage of the tab, so a
-reload resumes; see [The canvas](#the-canvas). To try the calls by hand, send the `Origin` of the page:
-
-```bash
-curl -s -X POST http://127.0.0.1:5173/api/session \
-  -H 'Origin: http://127.0.0.1:5173' \
-  -H 'Content-Type: application/json' -d '{"code":"<launch code>"}'
-```
-
-The launcher sends SIGTERM to the other command when one exits, and SIGKILL
-to a command that is still running 5 seconds later. If the launcher itself is
-killed with SIGKILL, the stub and Vite may keep running; stop them yourself.
-
-### Choose the API backend
-
-The page always calls the relative `/api`. Only the proxy target changes, and
-one variable sets it: `WC_API_TARGET`, an origin such as
-`http://127.0.0.1:8080`. When it is unset, the target is the stub. A bad value
-(not an http or https origin, or one with a path) stops the command that needs
-it (`dev`, `preview`, `test:e2e`, `screenshots`) with a one-line error that
-hides any user, password or query in the value. `build` and `npm test` never
-read it, so a mistyped value in your shell cannot fail them (the tests of the
-Playwright config set it themselves). `stub-api/target.ts` is the only place
-that reads it.
-
-- Stubbed dev: `npm run dev:stub`
-- Real dev: `npm run dev:real <path to konductor>`, or `WC_API_TARGET=http://127.0.0.1:8080 npm run dev`
-- Stubbed e2e: `npm run test:e2e`
-- Real e2e: `WC_API_TARGET=http://127.0.0.1:8080 npm run test:e2e`
-
-`dev:stub` ignores `WC_API_TARGET`, since it starts the stub. For real e2e,
-Playwright does not start the stub, so start the real server first with the
-launch code `e2e-launch-code-0123456789`, and run the tests within 60 seconds
-of it listening. The launch code works once, so restart the server before each run;
-a second run against the same server fails with a 401.
-
-#### Run the page against the Rust server
-
-`konductor flow view [<name>]` is the real server. It prints a launch address, `http://127.0.0.1:<port>/#<code>`, and
-serves the page from the folder named by `KONDUCTOR_CANVAS_DIR` (build it with `npm run build`, which makes `dist/`).
-To use the dev server or the e2e tests with it, give the origin to `WC_API_TARGET`. Start `flow view` from a project
-that has the workflow, a folder with `.konductor/workflows/hello.yml`:
-
-```bash
-npm run build                   # in workflow-canvas/
-cd /path/to/a/project/that/has/hello
-KONDUCTOR_CANVAS_DIR=/path/to/workflow-canvas/dist konductor flow view hello --harness claude
-# in another terminal, in workflow-canvas/:
-WC_API_TARGET=http://127.0.0.1:<port> npm run dev
-```
-
-On a remote host, give `flow view` a port with `--port <n>` and tunnel it: see "On a remote host" in `cli/README.md`.
-Open `http://127.0.0.1:5173/#<code>` with the code that `flow view` printed. The code works once, for 60 seconds. A
-workflow that you save with changes needs `konductor flow trust <name>` again before a run, and the canvas shows the
-command. For tests, `--harness fake` with `KONDUCTOR_FAKE_SCRIPT` replays scripted replies, and then
-`KONDUCTOR_LAUNCH_CODE` sets the launch code, as `STUB_LAUNCH_CODE` does for the stub. The e2e tests need the code
-`e2e-launch-code-0123456789` and a trusted workflow, so run `konductor flow trust <name> --yes` first.
-
-To reach `flow view` on another machine, forward its port over SSH with the loopback address on both ends and the same
-port number: `ssh -L 127.0.0.1:<port>:127.0.0.1:<port> <host>`. Never add `-g` or bind the forward to `0.0.0.0`.
-Anyone who can reach the forwarded port and holds the token can start runs and type messages to a stage that takes
-typed input. The server checks that `Host` names its own port, so a forward to another local port is answered
-`forbidden_host`.
-
-`npm run dev:real <path to konductor>` does those steps for you, on the temporary project that `scripts/e2e-real.sh`
-uses (see below). It builds `dist/` once if `dist/index.html` is missing, because `flow view` will not start without it;
-after that Vite serves the page you work on, so it does not build again. It starts `flow view hello --harness kiro-cli`
-with the stand-in `kiro-cli`, then `npm run dev` with `WC_API_TARGET` set to the server, and prints the address to
-open, with the launch code. Open it within 60 seconds; for a new code, stop with Ctrl+C and start again. Ctrl+C stops
-both servers and removes the project. The setup it shares with `scripts/e2e-real.sh` is in `scripts/real-server.sh`.
-
-A read of a run that says `running` while its owner is dead settles the run: the server ends the session that the run
-recorded, and on Linux the processes that still carry its marker and are in the recorded group, and then the run reads
-`halted`. A marked process that left the group is listed in the log and not ended, and the list is shown once. The server holds the
-lock that every start and every other settle takes while it does that, and a process that ignores the terminate signal
-makes it wait for the grace period (2 seconds) and then the kill: up to about 4 seconds, and about 8 when the process group is
-stubborn too. What the sweep did (the processes it ended, one that could not be ended, and how many processes of yours
-could not be read) is written to the standard error of the server, because the run only reads `halted`.
-
-To run the HTTP tests of the stub against the real server, set `WC_SERVER_BIN` to the `konductor` binary:
-
-```bash
-WC_SERVER_BIN=/path/to/konductor npx vitest run stub-api
-```
-
-The real-server suite needs the `flock(1)` program on the host, which the clock of the tests uses to see that the server
-has given the workspace lock back. Linux has it, and a stock macOS does not.
-
-CI runs this on each pull request that changes `workflow-canvas/`, `workflow-engine/` or `cli/`, in
-`.github/workflows/workflow-canvas-real-server.yml`: it builds the binary, runs `npm run test:stub` with the variable
-set, and then runs the end-to-end tests against the same binary with `scripts/e2e-real.sh` (see below).
-
-Each test then starts `flow view` on a temporary project with the sample workflow, its prompt files and a fake harness.
-The fixtures of the stub are put into the real server: an `untrusted` root has no trust record, a `busy` one has a
-process that holds the workspace lock, a blocked stage is a fake reply that ends it badly, and a missing harness is
-one that is not on the `PATH`. A root with no file starts with a placeholder that the test removes once the server is
-up, because `flow view` of a name with no file is a usage error. Run it with `TMPDIR` set to a folder outside your home
-folder, since a scratch project there can see the agent files of the home folder above it. Of the 1319 tests, 1270 pass
-and 49 are skipped (`stub-api/test-support/real-server-skips.ts` names each opt-in skip and why). Of the tests that run on the
-real server because the fake script writes the files a stage declares and a stage can be made to fail a check, two are
-negative checks (an output that the stage does not declare, and one that is only on the prototype): they pass when
-nothing is blocked, and the others show the server judging the files and the checks. A test that follows a run
-starts it with `useStub({ hold: true })`: the real server holds the first stage of its fake script on a pipe until
-`release()` writes to it, so the test does not depend on how fast the fake harness ends a run, and the stub ignores
-the option. The skips are 15 tests that
-read the stub's clock, ids or start times, expect the stub's harness `kiro-cli`, compare message prose or the launch
-window, or ask for `/` to be a 404 (the real server serves the page there); 3 tests of the stub's reusable launch code;
-1 test that starts the stub without some operations, which a binary cannot be told to do; 2 tests of `getRunEvents` that
-read the 60 second keep time of console lines, which the Rust tests pin with a clock they move; 1 test that needs more
-than the stub gives (it makes a prompt over the 100 KiB cap that the stub does not have); 25 tests of the workflow
-library (24 that give the stub a library table of its own, which a binary cannot take, and 1 that reads the stub
-clock); and 2 tests of `createWorkflow` (`POST /api/workflows`), one that reads the stub clock and one that starts the
-stub with no agent, which the real server cannot do. The server answers all 20 operations of the contract, and
-`capabilities` lists them all. Without the variable all 1319 run on the stub.
-
-The page reads that list and greys what the server has not got, rather than showing the server's own 404 sentence,
-"There is no such path.", to a person who has no idea what a path is. The Library and **New recipe** are covered in
-[The Library](#the-library) above. Without `getRunEvents` the Run view follows the run by reading
-`GET /api/runs/{id}` instead, about once a second, until the run passes or halts: each stage shows the state the run
-reports, the progress strip says where the run is and how it ended, and **Run** comes back once it has. The one thing
-missing is the output of a stage, which `getRun` does not carry, and the view says so once: "This version of Konductor
-does not report the output of a stage. The state of each stage is read again while the run goes on.", with the Agent
-view's output box saying the same where the lines would be. A run opened from the Runs place is read the same way, so
-its stages show their states rather than reading as a run that reported nothing. There is no banner saying the run is
-no longer followed and no **Follow again** button that cannot work; a server that stops answering gives the same
-`failed` state and the same **Follow again** as the event follower does.
-
-To see any of that against the stub, start it with `STUB_WITHOUT` set to the operations its session should leave out.
-The routes stay, so the stub still answers them; only the list changes, and a page that reads the list calls none of
-them:
-
-```bash
-STUB_WITHOUT=listLibrary,getLibraryWorkflow,copyLibraryWorkflow,createWorkflow,getRunEvents npm run dev:stub
-```
-
-Playwright passes the variable through to the stub it starts, so the same setting works for an e2e run.
-`e2e/tests/capabilities.spec.ts` does not need it: it answers `POST /api/session` with the run's own session minus the
-operations under test, so it covers the greyed state against the stub and against a real server alike, axe in both
-themes included. `e2e/tests/server-capabilities.spec.ts` takes the other side: it answers with the session exactly as
-the server sent it, so the list a server really reports is read by a test and not only by a person at a browser.
-`test-support/e2e-contract-operations.test.ts` keeps the list those specs build a session from equal to the
-`operationId`s of `api/openapi.yaml`.
-
-#### The shared corpus
-
-`api/corpus/` holds workflow files, `<case>.yml`, with the diagnostics and the view that a check must give, in
-`<case>.json`. The messages are left out, because each loader words its own. The stub's tests
-(`stub-api/core/corpus.test.ts`) and the Rust loader's tests (`workflow-engine/adapters/tests/corpus.rs`) read the
-same folder, so a difference between the two loaders fails a test, except for the cases that the Rust test lists in
-`KNOWN_DIVERGENCES`. For those, `<case>.json` holds the stub's answer and `<case>.rust.json` the Rust loader's, and
-each test keeps checking its own side. The files also have to match each other: a `.yml` with no `.json` fails.
-Every diagnostic code has a case. There is no case with a valid `prompt_file`, because the corpus has no prompt
-files. To add one, write the `.yml`, run `UPDATE_CORPUS=1 cargo test -p workflow-adapters --test corpus` in
-`workflow-engine/`, and check that the stub agrees. For a listed divergence, write the stub's answer to `<case>.json`.
-
-`scripts/e2e-real.sh <path to konductor>` runs both Playwright projects against the real server, 332 cases (229 in `functional` and 103 in `editing`), none left
-out. The script keeps a list of the cases that it leaves out, and the list is empty. It makes a
-temporary project with the sample workflow, a `review.md` prompt file and Kiro agent files, puts a stand-in `kiro-cli`
-first on the `PATH` (it waits two seconds and reports success, so a stage shows `Running`), trusts the workflow, starts
-`flow view hello --harness kiro-cli`, and runs Playwright with `WC_API_TARGET` and `WC_LAUNCH_CODE` set from the
-printed address, inside the 60 seconds that the code lasts, and with `WC_SCRATCH_PROJECT=1`. The e2e tests read the
-launch code from `WC_LAUNCH_CODE` and fall back to the stub's own code. The same tests run with `--harness fake`
-against a server started with `KONDUCTOR_LAUNCH_CODE`, but the ones that assert the harness `kiro-cli` or a stage that
-is `Running` then fail on purpose, because the fake harness reports `fake` and finishes at once.
-
-The `editing` project (`e2e/editing`) saves over the root workflow. It runs
-against the stub, and against a real server only with `WC_SCRATCH_PROJECT=1`,
-which says the server's project can be thrown away. Only `scripts/e2e-real.sh`
-sets it. With `WC_API_TARGET` set and no `WC_SCRATCH_PROJECT`, the project is
-left out of the project list, `--project=editing` fails with "not found", and
-the `functional` project runs alone, read-only. The fixture that puts the sample
-back between tests does nothing there, and `npm run screenshots` refuses to
-start. To run the write specs, unset `WC_API_TARGET`, or use
-`scripts/e2e-real.sh`.
-
-The proxy sends the `Origin` of the target in place of the page's own, and
-forwards any other `Origin` unchanged. A real server must pass the same Origin
-check as the stub (refuse a POST or PUT from any other `Origin`), and the same
-`POST /api/session` step from `api/openapi.yaml`, where the launch code is
-traded for the token that the other calls send. The e2e and contract tests then
-show whether the real server answers as the stub does.
-
-#### Code of the stub
-
-The code is in two parts, so the rules can be tested without a server:
-
-- `core/`: the workflow check, the file store and the run simulator. It does
-  no IO and takes its clock as a parameter. A test fails if a core file
-  imports anything but its own modules, `yaml` and `createHash`, or reads the
-  clock, randomness or the environment.
-- `http/`: a thin adapter on `node:http` that checks headers and bodies and
-  hands the rest to the core.
-
-`npm run test:stub` runs the tests. Those in `http/` start the stub on a free
-port, call it over HTTP and check each reply against the schema of the
-contract. They move a fake clock by hand, so none of them waits. A test
-compares the error codes, diagnostic codes, limits, patterns and the table of
-keys with their slices in the stub with the contract, so a change to one
-without the other fails. Another (`http/routes.test.ts`) checks that each
-method and path of the contract has exactly one route in `buildRoutes`, which
-asks for the token when the contract does, and that the stub serves no route
-the contract leaves out.
-
-Playwright starts the stub beside the app (`stub-api/web-servers.ts` holds its
-launch code and the server list), so an end-to-end test can call it. Its launch
-code works once, as the contract has it. With `WC_API_TARGET` set Playwright
-does not start it, and the same tests call that server instead.
-
-### The canvas
-
-`src/graph/` is the core of the canvas. `buildGraph(workflow, harness)` turns
-the recipe view into nodes (the intent and one per stage) and edges
-(one from each node to the next, from the bottom edge of a node to the top
-edge of the next), placed in one column, and marks each stage that no other
-stage follows with the mark that says the run ends there (`withStopMarks`). It imports
-only its own modules. A test (`test-support/graph-purity.test.ts`) fails if it
-imports anything else, or reads a clock, randomness, the environment or the
-network, and the stub core is held to the same rule by the same scan
-(`test-support/purity.ts`). The scan parses each file as TypeScript, so it
-catches an alias such as `const f = fetch`, `XMLHttpRequest`, `WebSocket`,
-`sendBeacon`, storage, `import.meta`, animation frames and dynamic imports,
-and it ignores a word in a comment or a string. It guards against accidents;
-it is not a sandbox. The run core, `src/execution/core/`, is held to it too,
-by `test-support/execution-purity.test.ts`: it may import only its own
-modules, the graph core and the wire types.
-
-The rest wraps the core, so the rules can be tested without a browser:
-
-- `api/`: `WorkflowApi` is the port with the calls that open a session and
-  load, save and check the workflow; `createHttpApi` is its
-  adapter over `fetch`. It ignores fields it does not know, refuses a reply
-  that breaks the contract, and turns a failed call into an `ApiError` with a
-  message fit to show.
-  The harness of a session and of a run is a string that is not empty. The
-  contract names `kiro-cli`, `claude` and `fake` (tests only) and lets a
-  response enum gain values, so the page reads any other name too; an empty or
-  missing harness is a bad reply. The page shows it on each stage as it is and
-  has no control to pick one.
-  `messageOf` (`api/message-of.ts`) is how every alert words a failure, and it
-  adds what to do next: for no answer, or a 5xx that is not the API's (the
-  answer of a proxy whose server is down), "If it stopped, start `flow view`
-  again and open the address it prints."; for the API's 401 (the session is
-  gone, as after the server started again), "Start `flow view` again and open
-  the address it prints." An address with no launch code gets the same
-  instruction. With the stub, which stands in for `flow view`, start the stub
-  again.
-- `launch/launch-code.ts` and `workflow/` take the launch code from the
-  address and load the recipe. `loadWorkflow` never rejects: it returns
-  `{ ok: true, workflow }` or `{ ok: false, message }`. `createWorkflowSource`
-  starts the first load once, before React renders, because a launch code
-  works once and strict mode runs effects twice. Pasting a launch address into
-  the open tab does not reload the page: when the fragment is shaped like a
-  launch code (16 to 256 characters, no whitespace; the API sets no alphabet)
-  the page opens a session with it and changes to the new recipe only if
-  that works, and shows its graph afresh. A refused code leaves the recipe on
-  the page. A short anchor such as `#top` changes nothing; a longer one is
-  offered as a code and refused. When several codes are in flight, the latest
-  one that works wins.
-- `launch/session-memory.ts` is the port through which the page keeps its
-  session (the token and the harness, never the launch code) in the session
-  storage of its tab. A load with no code in the address uses it, so a reload
-  resumes the open recipe although the code is spent. A code in the address
-  that fails (a spent one) falls back to the kept session with a notice that
-  says why, and its error is shown as the page's only if that fails too. The
-  session of a code in the address is kept as soon as the code opens it, in
-  place of a kept one unless a newer one was kept meanwhile, so a first load
-  that fails can be retried by a reload. A 401 on the kept token, on any call
-  (the server was started again), clears it and tells the user to start
-  `flow view` again (an address works once). A pasted code replaces the kept session only once
-  the recipe of that code is on the page. Until then its session waits under
-  a second key as the pending one, and a reload tries it before the kept
-  session, so a pasted address whose first load failed is not lost. A session
-  that answers after a newer one was kept is neither kept nor held. A pending
-  session that fails to load stays until the server refuses it (a 401) or a
-  newer session replaces it. Showing a recipe keeps its session and clears
-  the pending one.
-  The token lasts for the life of the tab, including copies made by Duplicate
-  tab or `window.open`, and a browser may restore it with the tab. Script on the
-  page can read it, so `index.html` carries a Content-Security-Policy that lets
-  the page run only its own files and allows no `<base>` or form target. That
-  `<meta>` policy cannot set `frame-ancestors` and is only a fallback. A server
-  that sends the page must send the same policy as an HTTP header, with
-  `frame-ancestors 'none'` added (see **The page** in `api/openapi.yaml`). The
-  server's token lasts until it stops, with no idle timeout, so a kept token
-  does not change how long a session lives.
-- The launch code trade (`createSession`) is the one call with no short limit:
-  the code works once, so giving up after the server has taken it would leave
-  the page with no way in. It is bounded in two ways. After 5 seconds with no
-  answer, `launch/LaunchWait.tsx` shows "Still waiting for the server" above
-  the views, with **Stop waiting**, which aborts the trade of the first load
-  (`WorkflowSource.cancel`). After 120 seconds (twice the validity of the
-  code) the trade ends on its own. Stopping, the limit, and a dropped
-  connection all end in the same error state, which says that the server may
-  have used the code and to get a new launch code from the terminal that
-  printed the launch address. A reload does not retry the trade, since the
-  code is removed from the address. A late answer after the
-  notice appeared still opens the recipe. A pasted code is not cancellable:
-  the recipe or error already on the page stays, and the 120 seconds end the
-  trade.
-- `workflow/WorkflowGate.tsx` shows the result before there is a recipe to
-  draw: loading, error, or empty (no file yet, or a file with errors, with
-  their messages). Once there is one, the Design and Run views draw it (next section).
-- `canvas/` draws the graph with [React Flow](https://reactflow.dev)
-  (`@xyflow/react`). The canvas does not move a node itself; a stage card is
-  dragged by its grip, which changes the order of the stages rather than the
-  place of the card. In the Design view the run-order dots join two cards,
-  which moves a stage in that order, and dedicated data handles create output
-  links. Each dot says on hover what dragging it does. Whenever the set of
-  nodes changes, the canvas measures every node's dots again
-  (`RefreshHandles`): a stage that stops being the last one gains a run-order
-  out dot, and React Flow keeps the dots it measured when a node was first
-  drawn, so without that the arrow into a stage just added is never drawn.
-  The view can be panned and zoomed with the corner zoom buttons, fitted again
-  with **Fit** on the floor bar, and read as a whole on the map in its bottom
-  right corner. The map is only read: React Flow draws it as an image no key
-  can reach, so it takes neither a pan nor a zoom and the zoom buttons and Fit
-  stay the one way to change the view. Fit is on the floor bar and nowhere
-  else, so every fit leaves the map's room free on the right and no card and no
-  data dot of one ends up under it. A stage can be selected,
-  with a click or with Enter or Space on the node. The keyboard instructions
-  say what that opens, which the caller states: the keys of the stage in
-  Design, and what the stage is doing in Run. Choosing a card asks for its
-  keys every time, the card that is picked already included, because React
-  Flow reports no change for that one and its controls are in Properties.
-  **Delete** or **Backspace** on a card asks for that stage to go; the drawing
-  asks and the view decides, so the key and the button refuse for the same
-  reasons. Once the card is gone the focus moves to the card that took its
-  place, or to the last card when the one deleted was last. A drawing that cannot be edited
-  shows no data handle and offers no action on an output link, though it still
-  draws those links. Each node can be reached with the Tab key and has a name
-  for screen readers, which ends with "selected" for the selected stage. The
-  view places the graph again when a stage is added or deleted. On Design, a
-  graph that reads whole at `READABLE_ZOOM` (0.8) or more is fitted whole. A
-  taller one opens fitted to the width and shown from its top, moved down only
-  as far as the picked card, which an added stage is; drag the background to
-  see the rest. The Run view always fits the whole graph. The Design drawing
-  is as tall as the window less a 32 pixel margin, so a long recipe fills the
-  screen once the page is scrolled to it, and its pane is never shorter than
-  `CANVAS_MIN_HEIGHT`. The zoom floor is derived from the tallest graph the API
-  allows, the intent and 40 stage cards with a run drawn on them
-  (`tallestGraphHeight`), in a pane of that height, so Fit always shows a
-  whole recipe. Every node states the size it draws
-  at, because a canvas that is not told a node's size throws away the bounds
-  of that node's ports and draws no edge from them until it has measured the
-  card again. A node cuts a long name or
-  outcome short and keeps the whole text in its `title`. A mark under the last
-  stage says where the run ends.
 
 ### End-to-end tests
 
