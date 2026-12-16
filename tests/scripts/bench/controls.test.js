@@ -202,15 +202,33 @@ test('agent: a control skill always runs under its fixed agent', () => {
   assert.equal(resolveAgent('no-such-skill', { agentsDir }).agent, null);
 });
 
-test('plan: the committed convention-control baseline is ready in this checkout', () => {
-  const layout = createLayout({ root: REPO_ROOT });
-  // bench/config.json is git-ignored, so a checkout has none: plan with the committed example settings.
-  const config = helpers.exampleConfig();
-  const plan = buildPlan({ layout, config, skills: [CONVENTION] });
-  assert.deepEqual(plan.refused, []);
-  assert.equal(plan.skills[0].status, 'ready');
-  assert.equal(plan.skills[0].agent, 'k-developer');
-});
+/**
+ * A root that links to this checkout's committed inputs and has an empty bench/out, so a plan reads the committed
+ * skills, agents and baselines but not the git-ignored ledger or run folders a past run left in the checkout.
+ */
+function committedInputsRoot(dir) {
+  const root = path.join(dir, 'repo');
+  fs.mkdirSync(path.join(root, 'bench'), { recursive: true });
+  for (const part of ['skills', 'agents', 'scripts'])
+    fs.symlinkSync(path.join(REPO_ROOT, part), path.join(root, part));
+  for (const part of ['baselines', 'exclusions.json'])
+    fs.symlinkSync(
+      path.join(REPO_ROOT, 'bench', part),
+      path.join(root, 'bench', part),
+    );
+  return root;
+}
+
+test('plan: the committed convention-control baseline is ready in this checkout', () =>
+  helpers.withTmp((dir) => {
+    const layout = createLayout({ root: committedInputsRoot(dir) });
+    // bench/config.json is git-ignored, so a checkout has none: plan with the committed example settings.
+    const config = helpers.exampleConfig();
+    const plan = buildPlan({ layout, config, skills: [CONVENTION] });
+    assert.deepEqual(plan.refused, []);
+    assert.equal(plan.skills[0].status, 'ready');
+    assert.equal(plan.skills[0].agent, 'k-developer');
+  }));
 
 test('exclusions: a control batch counts as known, so a record for it is matched, not a warning', () =>
   helpers.withTmp((dir) => {
