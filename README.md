@@ -416,7 +416,8 @@ konductor flow trust library/k-plan
 konductor flow run library/k-plan --goal "Plan the login page" --param objective="Add a login page"
 ```
 
-`flow trust` shows what the recipe will run and asks you to say yes. The plan lands in `work-plan.md`.
+`flow trust` shows what the recipe will run and asks you to say yes. A yes covers the recipe text only.
+The goal and params of each run are not covered. The plan lands in `work-plan.md`.
 If you installed Konductor for both Kiro CLI and Claude Code, or for neither, add `--harness kiro-cli` or
 `--harness claude`.
 
