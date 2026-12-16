@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.38.0
+  version: 1.39.0
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -195,6 +195,28 @@ info:
     `after` of `getRunEvents` now takes at most 9007199254740991, the largest
     `seq`, on a server as on the stub; a larger one is 400 `bad_request`. No
     event has a larger `seq`, so no call that could return an event changes.
+    Version 1.38.1 changes descriptions only: `resumeRun` says that a run of a
+    Library entry can be resumed and how its trust is named, with an example,
+    and `sendStageInput` says that a turn the agent does not read in time is
+    kept as not sent. No call answers differently.
+    Version 1.39.0 only adds: a workflow document gains `trusted` and
+    `can_ask_trust`. `trusted` is true when the workflow as stored would start
+    without a trust question. `can_ask_trust` is true when `flow view` can ask
+    a person about it in its terminal now. Both are read-only. They describe
+    the stored bytes at the time of the answer, and `POST /api/run` decides
+    again, so a client treats `trusted: true` as a hint that a Run needs no
+    question and never as a promise. A server before 1.39.0 leaves both out,
+    and a client treats an absent field as unknown, not as trusted. A client
+    that does not read them is not affected. No call grants trust. A
+    `trust_declined` answer also carries a `fix` that names the command, as
+    `trust_required` does, which a server before 1.39.0 leaves out. Both
+    carry an optional `reason` (`timed_out`, `cooldown`, `capped`, `declined`,
+    `ended`, `stopping`, `cannot_ask` or `locked`) that says why the refusal
+    came, so a client picks its line by it instead of by the sentence; a client
+    that finds none treats it as unknown.
+    `can_ask_trust` can be true for a workflow that is already trusted, so a
+    client reads it only when `trusted` is false. It is a hint: the question
+    can still be refused as too long or unavailable.
 
     **Conventions**
 
@@ -448,7 +470,9 @@ info:
     backticks in `fix`. This contract has no operation that grants trust, and
     no call of this contract grants trust or moves a trust record. A person can
     confirm in the terminal of `konductor flow view`, which asks when a Run
-    needs it and has a terminal. The page cannot answer that question. A save that changes the
+    needs it and has a terminal. The page cannot answer that question. A page
+    can use `trusted` and `can_ask_trust` to show its own explanation before it
+    presses Run. A save that changes the
     bytes of the workflow ends its trust: the server writes the file and leaves
     the record as it is, so the file no longer matches it, and the next run
     answers `trust_required`. This holds for every change, a prompt, a param,
@@ -907,6 +931,8 @@ paths:
                     text: "format: konductor/1\nname: hello\nversion: 0.1.0\nintent:\n  outcome: Add a greeting to the README\n  accept:\n    - id: readme-exists\n      file: README.md\nstages:\n  - name: write\n    agent: k-developer\n    prompt: Add the greeting to README.md.\n  - name: review\n    agent: k-quality-assurance\n"
                     hash: f404c7ec7ba6e7d46943ee65e281b950ef6728a6a0191caaac35e760fd84684b
                     read_only: false
+                    trusted: true
+                    can_ask_trust: true
                     view:
                       format: konductor/1
                       version: 0.1.0
@@ -964,6 +990,8 @@ paths:
                     text: null
                     hash: null
                     read_only: false
+                    trusted: false
+                    can_ask_trust: false
                     view: null
                     diagnostics: []
                     stage_fields:
@@ -1226,6 +1254,8 @@ paths:
                 text: "format: konductor/1\nname: review-this-change\nversion: 0.1.0\nintent:\n  outcome: The change is reviewed and the review notes are written down\nstages:\n  - name: draft\n    agent: k-developer\n    outcome: Write the review notes\n    prompt: Review the change and what you found.\n  - name: review\n    agent: k-quality-assurance\n    prompt: Check the review notes for anything they missed.\n"
                 hash: fab00f7907a9358c3b300d9ce4f420fc5b1d8162e86c3d3503e06af2b7a33837
                 read_only: false
+                trusted: false
+                can_ask_trust: true
                 view:
                   format: konductor/1
                   version: 0.1.0
@@ -1414,6 +1444,8 @@ paths:
                 text: "format: konductor/1\nname: review-this-change\nversion: 0.1.0\nintent:\n  outcome: The change is reviewed and the review notes are written down\nstages:\n  - name: draft\n    agent: k-developer\n    outcome: Write the review notes\n    prompt: Review the change and what you found.\n  - name: review\n    agent: k-quality-assurance\n    prompt: Check the review notes for anything they missed.\n"
                 hash: fab00f7907a9358c3b300d9ce4f420fc5b1d8162e86c3d3503e06af2b7a33837
                 read_only: false
+                trusted: false
+                can_ask_trust: true
                 view:
                   format: konductor/1
                   version: 0.1.0
@@ -1586,6 +1618,8 @@ paths:
                 text: "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Review a pull request for security, integrity, and schema risks\nstages:\n  - name: ingest\n    agent: k-researcher\n    prompt: Read the pull request diff and identify the changed contracts.\n  - name: review-security\n    agent: k-developer\n    prompt: Review the changes for information disclosure and authorization gaps.\n  - name: review-integrity\n    agent: k-quality-assurance\n    prompt: Review mutations for atomicity, ordering, and idempotency gaps.\n  - name: consolidate\n    agent: k-developer\n    prompt: Validate the findings and write one prioritized review.\n"
                 hash: 1da6f238bf67dc82b9cdd62624d3a1f8bc2de898ee478bba800f056ccf5fbc86
                 read_only: true
+                trusted: true
+                can_ask_trust: false
                 view:
                   format: konductor/1
                   version: 0.1.0
@@ -1734,6 +1768,8 @@ paths:
                 text: "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Review a pull request for security, integrity, and schema risks\nstages:\n  - name: ingest\n    agent: k-researcher\n    prompt: Read the pull request diff and identify the changed contracts.\n  - name: review-security\n    agent: k-developer\n    prompt: Review the changes for information disclosure and authorization gaps.\n  - name: review-integrity\n    agent: k-quality-assurance\n    prompt: Review mutations for atomicity, ordering, and idempotency gaps.\n  - name: consolidate\n    agent: k-developer\n    prompt: Validate the findings and write one prioritized review.\n"
                 hash: 1da6f238bf67dc82b9cdd62624d3a1f8bc2de898ee478bba800f056ccf5fbc86
                 read_only: false
+                trusted: false
+                can_ask_trust: true
                 view:
                   format: konductor/1
                   version: 0.1.0
@@ -2365,9 +2401,10 @@ paths:
             No workflow is open (`no_workflow_open`, with `fix`), which is checked before the rest. Otherwise the
             workflow is not trusted, or was changed by a save after it was
             trusted (`trust_required`, with `fix` naming the command to run in
-            a terminal), a question about it is open in the terminal of
-            `flow view` (`trust_pending`) or was answered no there
-            (`trust_declined`, with no `fix`), another run is active in the
+            a terminal in the project folder), a question about it is open in
+            the terminal of `flow view` (`trust_pending`) or was answered no
+            there (`trust_declined`, with `fix` naming the command to run in a
+            terminal in the project folder), another run is active in the
             workspace (`already_running`, with the `run_id` of that run), or the
             harness is not installed or not signed in (`harness_unavailable`,
             with `fix` saying what to do, or the harness is `fake` and the
@@ -2379,22 +2416,56 @@ paths:
               examples:
                 untrusted:
                   value:
-                    error: The workflow is not trusted yet.
+                    error: This recipe is not trusted yet, and flow view cannot ask in its terminal.
                     code: trust_required
-                    fix: Run `konductor flow trust hello` in a terminal, then try again.
+                    reason: cannot_ask
+                    fix: Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.
                 unanswered:
                   value:
-                    error: The trust question was not answered in time.
+                    error: The question in the flow view terminal timed out.
                     code: trust_required
-                    fix: Run `konductor flow trust hello` in a terminal, then try again.
+                    reason: timed_out
+                    fix: Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.
                 pending:
                   value:
                     error: A trust question is already open in the terminal of flow view.
                     code: trust_pending
+                cooldown:
+                  value:
+                    error: A trust question ended moments ago, so flow view waits 10 seconds before it asks again.
+                    code: trust_required
+                    reason: cooldown
+                    fix: Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.
+                capped:
+                  value:
+                    error: flow view stopped asking after three questions went unanswered or were refused. It asks again after it restarts.
+                    code: trust_required
+                    reason: capped
+                    fix: Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.
+                ended:
+                  value:
+                    error: The question in the flow view terminal ended before an answer, so nothing was trusted.
+                    code: trust_required
+                    reason: ended
+                    fix: Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.
+                stopping:
+                  value:
+                    error: flow view is stopping, so nothing was trusted.
+                    code: trust_required
+                    reason: stopping
+                    fix: Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.
+                locked:
+                  value:
+                    error: A run is using this project right now, so flow view cannot ask. Wait for it to end, then press Run again.
+                    code: trust_required
+                    reason: locked
+                    fix: Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.
                 declined:
                   value:
-                    error: The workflow was not trusted in the terminal of flow view.
+                    error: You answered no in the flow view terminal, so it will not ask about this version of the recipe again until flow view restarts.
                     code: trust_declined
+                    reason: declined
+                    fix: Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.
                 busy:
                   value:
                     error: A run is already active in this workspace.
@@ -3011,7 +3082,10 @@ paths:
         `passed`, with their `outputs`, from the old run, and its `checks`
         start `deferred`, as for any new run. The new run has its own
         `run_id` and names the old run in `resumed_from`. The old run is not
-        changed. A stopped run is `halted` too, so it can be resumed.
+        changed. A stopped run is `halted` too, so it can be resumed. A run
+        of a ready Library entry can be resumed as well: as for its start, it
+        needs trust only for a `run` check, and trust is named
+        `library/<name>`.
 
         The new run uses the workflow the old run kept and the params it kept,
         so no params are sent. The prompt files of the stages it runs are read
@@ -3111,9 +3185,16 @@ paths:
                     reason: outputs_changed
                 trust:
                   value:
-                    error: The workflow is not trusted yet.
+                    error: This recipe is not trusted yet, and flow view cannot ask in its terminal.
                     code: trust_required
-                    fix: Run `konductor flow trust hello` in a terminal, then try again.
+                    reason: cannot_ask
+                    fix: Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.
+                library_trust:
+                  value:
+                    error: This recipe is not trusted yet, and flow view cannot ask in its terminal.
+                    code: trust_required
+                    reason: cannot_ask
+                    fix: Run `konductor flow trust library/review` in a terminal in the project folder, then press Run again.
         '413':
           $ref: '#/components/responses/TooLarge'
         '422':
@@ -3150,10 +3231,13 @@ paths:
 
         The text is kept with the stage's output, cleaned as console lines
         are, when it is sent to the agent, or at the end of the stage with a
-        note when the session ended before it was sent. When it is sent, it
-        is also a `console` event of the stage, cleaned, as one line per
-        line of text that starts with `[input] `. The server never writes it
-        to its log, and no other answer holds it.
+        note when the session ended before it was sent, or did not read its
+        input within 2 seconds, which also ends the stage's input. A turn
+        that times out this way can still reach the agent if it starts
+        reading later. When it is sent, it is also a `console` event of the
+        stage, cleaned, as one line per line of text that starts with
+        `[input] `. The server never writes it to its log, and no other
+        answer holds it.
 
         The checks come in this order: the body (400 `bad_request`, then 400
         `input_command`), the run (404 `not_found`, for a malformed id as
@@ -4157,7 +4241,20 @@ components:
               description: The number of stages in `view`, or 0 when `view` is `null`.
     WorkflowDocumentFields:
       type: object
-      required: [text, hash, read_only, view, diagnostics, stage_fields]
+      description: >-
+        The fields every workflow document has. This server always sends `trusted` and `can_ask_trust`; a client still
+        treats an absent field as unknown, because older servers do not send them.
+      required:
+        [
+          text,
+          hash,
+          read_only,
+          trusted,
+          can_ask_trust,
+          view,
+          diagnostics,
+          stage_fields,
+        ]
       properties:
         text:
           type: [string, 'null']
@@ -4170,6 +4267,28 @@ components:
         read_only:
           type: boolean
           description: True when the file cannot be saved.
+        trusted:
+          type: boolean
+          description: >-
+            True when the workflow as stored in this answer would start without a trust question: its trust hash
+            matches the trust record, or it needs no confirmation. The trust hash also covers the prompt files and
+            the agent files, so it is not the `hash` of this document. False when it is not trusted, when there is no
+            file or `view` is `null`, and when the server cannot tell. It describes the bytes at the time of the
+            answer, and `startRun` decides again. No call grants trust. The answer for a `library/` name tells which
+            shipped recipes are trusted in this repository.
+        can_ask_trust:
+          type: boolean
+          description: >-
+            True when `flow view` could ask a person in its terminal about the stored bytes now: there is a terminal, a
+            trust record can be kept, no question is open, the person has not said no to these bytes since `flow view`
+            started, the wait after an unanswered question about other bytes is over, and `flow view` is under its
+            limit of refused or unanswered questions. A question about the same bytes that ran out of time can be asked again
+            at once, so this is true right after such a timeout. It does not say whether a run holds the workspace. It is false when a person cannot be asked,
+            when the bytes need no confirmation, and when `view` is `null`. A client treats it as false after any
+            `trust_required`, `trust_declined` or `trust_pending` answer until it loads the document again. It can be
+            true while `trusted` is true, when the bytes have a trust record and a question could still be put, so a
+            client reads it only when `trusted` is false. It is a fact at the time of the answer, with no time left
+            in it.
         view:
           oneOf:
             - $ref: '#/components/schemas/WorkflowView'
@@ -5210,8 +5329,32 @@ components:
         reason:
           type: string
           description: |
-            With `cannot_resume`. Why the run cannot be resumed. A later release
-            may add reasons, so a client shows `error` for one it does not know.
+            With `cannot_resume` or with a refusal for trust (`trust_required`
+            and `trust_declined`). Why. A later release may add reasons, so a
+            client shows `error` for one it does not know.
+
+            For `trust_required` and `trust_declined`, `reason` says why no
+            question was answered yes, next to the command in `fix`. A server
+            before 1.39.0 leaves it out, and a client treats an absent or an
+            unknown `reason` as unknown. `error` is the sentence for a person
+            in each case.
+
+            - `timed_out`: the question in the terminal of `flow view` was not
+              answered in time.
+            - `cooldown`: a question ended a moment ago, so `flow view` waits
+              before it asks again.
+            - `capped`: `flow view` stopped asking after too many questions went
+              unanswered or were refused, and asks again after it restarts.
+            - `declined`: the person answered no (`trust_declined`).
+            - `ended`: the question ended before an answer (Ctrl+C or the end of
+              the terminal's input), so nothing was trusted.
+            - `stopping`: `flow view` is stopping, so nothing was trusted.
+            - `cannot_ask`: `flow view` cannot ask: there is no terminal, the
+              file is too long to show, or the answer cannot be recorded.
+            - `locked`: a run or a verify is using the project, so nothing was
+              asked. Waiting for it to end, then starting again, also works.
+
+            For `cannot_resume`:
 
             - `not_halted`: the run is `running` or `passed`.
             - `workflow_not_kept`: the run kept no copy of its workflow.
@@ -5229,6 +5372,8 @@ components:
         fix:
           type: string
           description: |
-            With `harness_unavailable`, `trust_required`, `no_project` and `no_workflow_open`. What
-            to do about it, so the sentence depends on the cause. For
-            `trust_required` it holds the exact command between backticks.
+            With `harness_unavailable`, `trust_required`, `trust_declined`, `no_project` and
+            `no_workflow_open`. What to do about it, so the sentence depends on
+            the cause. For `trust_required` and `trust_declined` it holds the
+            exact command between backticks, and `reason` says why the refusal
+            came. A server before 1.39.0 leaves `fix` out of `trust_declined`.

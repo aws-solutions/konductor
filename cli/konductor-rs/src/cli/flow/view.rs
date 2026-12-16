@@ -29,7 +29,7 @@ use std::time::Duration;
 
 use workflow_adapters::canvas::{
     new_secret, probe_port, CanvasConfig, CanvasError, CanvasServer, OpenRoot, QuestionSlot,
-    RunEntry, StartRefusal, StartRequest, StartedRun, TrustAnswer, MAX_WAITS_IN_ALL,
+    RunEntry, StartRefusal, StartRequest, StartedRun, TrustAnswer, TrustState, MAX_WAITS_IN_ALL,
     MAX_WAITS_PER_RUN, OWNER_CHECK, WAIT_TICK,
 };
 use workflow_adapters::process::current_owner;
@@ -160,9 +160,10 @@ fn find_page(
 
 /// Unpacks `packed` once into `~/.konductor/canvas/<version>-<hash>/dist`, a folder only the user can open, and gives
 /// that folder. The hash keeps two builds of one version apart. The page lands by a rename of a whole folder, so a
-/// second `flow view` never sees half of it.
-// shortcut: folders of older builds (about 3 MB each) and `.unpack-*` folders of a killed start stay in
-// `~/.konductor/canvas/`, and uninstall leaves them; remove them on start or uninstall when users report the space.
+/// second `flow view` never sees half of it. A version folder with no page in it is moved aside and replaced.
+// shortcut: folders of older builds (about 3 MB each) and `.unpack-*` or `.stale-*` folders of a killed start stay
+// in `~/.konductor/canvas/`, and uninstall leaves them; remove them on start or uninstall when users report the space.
+// A start racing another can also briefly move aside a page the other just landed, then land the same page again.
 fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
     use std::os::unix::fs::DirBuilderExt;
     let hash = crate::cli::install::artifact::sha256_hex(packed);
@@ -188,15 +189,7 @@ fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
         return Ok(page);
     }
     builder.recursive(false);
-    static UNPACKS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let staging = root.join(format!(
-        ".unpack-{}-{}-{}",
-        std::process::id(),
-        UNPACKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos())
-    ));
+    let staging = unique_name(&root, ".unpack");
     builder
         .create(&staging)
         .map_err(|e| failed(&root, e.to_string()))?;
@@ -209,15 +202,68 @@ fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
                 Err("it has no index.html".to_string())
             }
         })
-        .and_then(|()| match std::fs::rename(&staging, &dir) {
-            Ok(()) => Ok(()),
-            // Another `flow view` unpacked the same page first.
-            Err(_) if page.join("index.html").is_file() => Ok(()),
-            Err(e) => Err(e.to_string()),
-        });
+        .and_then(|()| land(&staging, &root, &dir));
     let _ = std::fs::remove_dir_all(&staging);
     landed.map_err(|why| failed(&dir, why))?;
     Ok(page)
+}
+
+/// Renames `staging` to `dir`. A `dir` that is ours but holds no page, such as one whose `dist/` was deleted, is
+/// moved aside inside `root`, the rename is tried once more, and the moved folder is removed.
+fn land(staging: &Path, root: &Path, dir: &Path) -> Result<(), String> {
+    let mut moved = Vec::new();
+    let landed = land_moving_aside(staging, root, dir, &mut moved);
+    for aside in moved {
+        let _ = std::fs::remove_dir_all(aside);
+    }
+    landed
+}
+
+/// The tries of `land`. Other starts move the same folder aside at the same time, so a step that finds `dir` gone
+/// starts over.
+fn land_moving_aside(
+    staging: &Path,
+    root: &Path,
+    dir: &Path,
+    moved: &mut Vec<PathBuf>,
+) -> Result<(), String> {
+    let gone =
+        || std::fs::symlink_metadata(dir).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+    let mut why = String::new();
+    for _ in 0..3 {
+        match std::fs::rename(staging, dir) {
+            Ok(()) => return Ok(()),
+            // Another `flow view` unpacked the same page first.
+            Err(_) if dir.join("dist/index.html").is_file() => return Ok(()),
+            Err(e) => why = e.to_string(),
+        }
+        if let Err(refused) = only_mine(dir) {
+            if gone() {
+                continue;
+            }
+            return Err(refused);
+        }
+        let aside = unique_name(root, ".stale");
+        match std::fs::rename(dir, &aside) {
+            Ok(()) => moved.push(aside),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Err(why)
+}
+
+/// A name in `root` that no other start of this or another process picks: `<prefix>-<pid>-<count>-<nanos>`.
+fn unique_name(root: &Path, prefix: &str) -> PathBuf {
+    static NAMES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    root.join(format!(
+        "{prefix}-{}-{}-{}",
+        std::process::id(),
+        NAMES.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos())
+    ))
 }
 
 /// Refuses a link, or a folder that other users can open. An open folder is not closed and then used, since a page
@@ -824,6 +870,50 @@ impl RunEntry for ViewEntry {
         self.asker.begin()
     }
 
+    /// What `start` would decide about trust for these bytes, read from the same assessment, hash and record, with
+    /// nothing written. Anything that `start` would refuse for trust, and anything that cannot be assessed, is not
+    /// trusted. `can_ask` says whether a question could be put about the bytes now, whether or not they are trusted, so
+    /// that a client that saves and runs again still knows.
+    fn trust_state(
+        &self,
+        name: &str,
+        checked: &workflow_core::Checked,
+        found: &workflow_adapters::Found,
+    ) -> TrustState {
+        let none = TrustState::default();
+        let Ok(root) = &self.run_root else {
+            return none;
+        };
+        if !checked.is_valid() {
+            return none;
+        }
+        let context = self.context(root);
+        let assessment = assess_for(&context, &self.choice, checked, found);
+        let Some(hash) = assessment.hash.as_deref() else {
+            return none;
+        };
+        if !assessment.ambiguous_agents.is_empty() {
+            return none;
+        }
+        if !assessment.needed {
+            return TrustState {
+                trusted: true,
+                can_ask: false,
+            };
+        }
+        let Ok(key) = repo_key(&context) else {
+            return none;
+        };
+        let reference = found.reference(name);
+        let recorded = FileTrustStore::new(context.home).recorded(&key, &reference);
+        TrustState {
+            trusted: matches!(decide(hash, recorded.as_deref(), None), Verdict::Trusted),
+            can_ask: self
+                .asker
+                .can_ask(&trust_ask::BytesId::new(&reference, hash)),
+        }
+    }
+
     fn start(&self, request: &StartRequest) -> Result<StartedRun, StartRefusal> {
         // While a person reads a question, no run starts: it would write to the terminal that they are reading, and a
         // stage of it shares that terminal. The start that asked is tried again after the question has ended.
@@ -932,7 +1022,7 @@ impl RunEntry for ViewEntry {
         }
         let run_id = started.run.run_id.clone();
         let console = Some(console_taps(request.events, &started.run));
-        let typed = request.inputs.clone();
+        let typed = request.inputs.for_run(&run_id);
         let (cwd, home, root) = (self.cwd.clone(), self.home.clone(), root.clone());
         let (choice, script, color) = (self.choice.clone(), self.script.clone(), self.color);
         let interrupt = Arc::clone(&self.interrupt);
@@ -1636,6 +1726,76 @@ mod tests {
         let _ = std::fs::remove_dir_all(&home);
     }
 
+    fn version_folder(home: &Path, bytes: &[u8]) -> PathBuf {
+        use std::os::unix::fs::DirBuilderExt;
+        let hash = crate::cli::install::artifact::sha256_hex(bytes);
+        let root = home.join(".konductor/canvas");
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&root)
+            .unwrap();
+        root.join(format!("{}-{}", env!("CARGO_PKG_VERSION"), &hash[..12]))
+    }
+
+    #[test]
+    fn a_version_folder_with_files_but_no_page_is_replaced() {
+        use std::os::unix::fs::DirBuilderExt;
+        let source = page_folder("stale-src");
+        let bytes = packed(&source);
+        let home = page_folder("stale-home");
+        let dir = version_folder(&home, &bytes);
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(dir.join("dist/assets"))
+            .unwrap();
+        std::fs::write(dir.join("dist/assets/app.js"), "left over").unwrap();
+        let page = find_page(None, Some(&home), &bytes)
+            .unwrap()
+            .expect("a page");
+        assert_eq!(page, dir.join("dist"));
+        assert_eq!(
+            std::fs::read_to_string(page.join("index.html")).unwrap(),
+            "x"
+        );
+        assert_eq!(
+            std::fs::read_to_string(page.join("assets/app.js")).unwrap(),
+            "x"
+        );
+        let left: Vec<_> = std::fs::read_dir(home.join(".konductor/canvas"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(left.len(), 1, "{left:?}");
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_version_folder_link_with_no_page_is_refused_and_its_target_kept() {
+        let source = page_folder("stale-link-src");
+        let bytes = packed(&source);
+        let home = page_folder("stale-link-home");
+        let elsewhere = page_folder("stale-link-elsewhere");
+        std::fs::remove_file(elsewhere.join("index.html")).unwrap();
+        let dir = version_folder(&home, &bytes);
+        std::os::unix::fs::symlink(&elsewhere, &dir).unwrap();
+        let why = find_page(None, Some(&home), &bytes).expect_err("refused");
+        assert!(why.contains("is a link or not a folder"), "{why}");
+        assert!(std::fs::symlink_metadata(&dir)
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(
+            std::fs::read_to_string(elsewhere.join("assets/app.js")).unwrap(),
+            "x"
+        );
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&home);
+        let _ = std::fs::remove_dir_all(&elsewhere);
+    }
+
     #[test]
     fn a_version_folder_that_is_a_link_is_refused() {
         use std::os::unix::fs::DirBuilderExt;
@@ -1708,6 +1868,77 @@ mod tests {
             let _ = std::fs::remove_dir_all(&source);
             let _ = std::fs::remove_dir_all(&*home);
         }
+    }
+
+    #[test]
+    fn first_starts_at_once_on_a_folder_with_no_page() {
+        let mut errors = Vec::new();
+        for round in 0..60 {
+            let source = page_folder(&format!("srace-src-{round}"));
+            let bytes = std::sync::Arc::new(packed(&source));
+            let home = std::sync::Arc::new(page_folder(&format!("srace-home-{round}")));
+            let dir = version_folder(&home, &bytes);
+            std::fs::create_dir_all(dir.join("dist/assets")).unwrap();
+            std::fs::write(dir.join("dist/assets/app.js"), "left over").unwrap();
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+            }
+            let threads: Vec<_> = (0..8)
+                .map(|_| {
+                    let (bytes, home) = (bytes.clone(), home.clone());
+                    std::thread::spawn(move || find_page(None, Some(&home), &bytes))
+                })
+                .collect();
+            for thread in threads {
+                if let Err(e) = thread.join().unwrap() {
+                    errors.push(e);
+                }
+            }
+            assert!(dir.join("dist/index.html").is_file());
+            let _ = std::fs::remove_dir_all(&source);
+            let _ = std::fs::remove_dir_all(&*home);
+        }
+        assert!(
+            errors.is_empty(),
+            "{} errors, first: {:?}",
+            errors.len(),
+            errors.first()
+        );
+    }
+
+    #[test]
+    fn an_open_version_folder_with_no_page_is_refused_and_kept() {
+        use std::os::unix::fs::PermissionsExt;
+        let source = page_folder("sopen-src");
+        let bytes = packed(&source);
+        let home = page_folder("sopen-home");
+        let dir = version_folder(&home, &bytes);
+        std::fs::create_dir_all(dir.join("dist")).unwrap();
+        std::fs::write(dir.join("dist/app.js"), "planted").unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let why = find_page(None, Some(&home), &bytes).expect_err("refused");
+        assert!(why.contains("is open to other users"), "{why}");
+        assert_eq!(
+            std::fs::read_to_string(dir.join("dist/app.js")).unwrap(),
+            "planted"
+        );
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_file_at_the_version_folder_is_refused_and_kept() {
+        let source = page_folder("sfile-src");
+        let bytes = packed(&source);
+        let home = page_folder("sfile-home");
+        let dir = version_folder(&home, &bytes);
+        std::fs::write(&dir, "a file").unwrap();
+        let why = find_page(None, Some(&home), &bytes).expect_err("refused");
+        assert!(why.contains("is a link or not a folder"), "{why}");
+        assert_eq!(std::fs::read_to_string(&dir).unwrap(), "a file");
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]
@@ -1887,6 +2118,255 @@ mod ask_tests {
         fn begin(&self) -> Option<QuestionSlot> {
             None
         }
+    }
+
+    /// An asker that could ask a person now, as a terminal in its first minute would.
+    struct Willing;
+
+    impl TrustAsker for Willing {
+        fn ask(&self, _: &trust_ask::TrustOffer) -> TrustAnswer {
+            TrustAnswer::Unavailable
+        }
+        fn can_ask(&self, _: &trust_ask::BytesId) -> bool {
+            true
+        }
+    }
+
+    /// What the entry says about `text` as a document of `scope` under `name`. `run_check` adds a `run` check, which
+    /// makes a workflow of the user or the Library need trust.
+    fn trust_state_of(
+        bench: &Bench,
+        entry: &ViewEntry,
+        name: &str,
+        scope: Scope,
+        text: &str,
+        run_check: bool,
+    ) -> TrustState {
+        let found = workflow_adapters::Found {
+            scope,
+            text: text.to_string(),
+            source: FileSource::under(&bench.repo),
+        };
+        let mut checked = workflow_core::check_text(name, text, &found.source);
+        if run_check {
+            checked
+                .workflow
+                .as_mut()
+                .expect("a valid workflow")
+                .intent
+                .accept
+                .push(workflow_core::model::Check {
+                    id: "tests-pass".to_string(),
+                    kind: workflow_core::model::CheckKind::Run(vec!["make".to_string()]),
+                });
+        }
+        entry.trust_state(name, &checked, &found)
+    }
+
+    fn record_for(bench: &Bench, entry: &ViewEntry, name: &str, hash: &str) {
+        let key = repo_key(&entry.context(&bench.repo)).unwrap();
+        FileTrustStore::new(Some(&bench.home))
+            .record(&key, name, hash)
+            .unwrap();
+    }
+
+    #[test]
+    fn a_project_file_is_trusted_for_the_bytes_that_were_recorded_and_for_no_others() {
+        let bench = Bench::new("state-bytes");
+        let mut entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::No);
+        entry.asker = Box::new(Willing);
+        let project = |text: &str| trust_state_of(&bench, &entry, "x", Scope::Project, text, false);
+        // No record yet: not trusted, and a person could be asked.
+        assert_eq!(
+            project(X),
+            TrustState {
+                trusted: false,
+                can_ask: true
+            }
+        );
+        record_for(&bench, &entry, "x", &bench.hash(&entry));
+        assert!(project(X).trusted);
+        // One byte more or less is other bytes, and the record is for the first.
+        assert!(!project(&X.replace("Project", "Projecs")).trusted);
+        assert!(!project(&format!("{X}\n")).trusted);
+    }
+
+    #[test]
+    fn the_state_agrees_with_what_a_start_decides_about_trust() {
+        let bench = Bench::new("state-start");
+        let entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::No);
+        let hash = bench.hash(&entry);
+        let found = workflow_adapters::Found {
+            scope: Scope::Project,
+            text: X.to_string(),
+            source: FileSource::under(&bench.repo),
+        };
+        let checked = workflow_core::check_text("x", X, &found.source);
+        let prepared = workflow_core::runner::prepare(
+            checked.workflow.clone().unwrap(),
+            Some("Say hello"),
+            &std::collections::BTreeMap::new(),
+        )
+        .unwrap();
+        let events = RunEvents::new(Arc::new(SystemClock));
+        let request = StartRequest {
+            name: "x",
+            checked: &checked,
+            found: &found,
+            prepared: &prepared,
+            events: &events,
+            inputs: &workflow_core::input::StageInputs::new(),
+        };
+        let untrusted =
+            |entry: &ViewEntry| matches!(entry.start(&request), Err(StartRefusal::TrustRequired));
+        assert!(untrusted(&entry));
+        assert!(!entry.trust_state("x", &checked, &found).trusted);
+        record_for(&bench, &entry, "x", &hash);
+        assert!(!untrusted(&entry));
+        assert!(entry.trust_state("x", &checked, &found).trusted);
+        // A record of another hash does not trust these bytes in either.
+        record_for(&bench, &entry, "x", &"ab12cd34".repeat(8));
+        assert!(untrusted(&entry));
+        assert!(!entry.trust_state("x", &checked, &found).trusted);
+    }
+
+    #[test]
+    fn the_state_agrees_with_a_start_for_shipped_and_user_files_too() {
+        // (label, scope, whether a `run` check is added): a Shipped file and a User file need trust only with a `run`
+        // check, and their record is keyed by `found.reference`, which is `library/x` for a Shipped file.
+        let cases = [
+            ("shipped-run", Scope::Shipped, true),
+            ("shipped-plain", Scope::Shipped, false),
+            ("user-run", Scope::User, true),
+            ("user-plain", Scope::User, false),
+        ];
+        for (label, scope, run_check) in cases {
+            let bench = Bench::new(label);
+            let entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::No);
+            let found = workflow_adapters::Found {
+                scope,
+                text: X.to_string(),
+                source: FileSource::under(&bench.repo),
+            };
+            let mut checked = workflow_core::check_text("x", X, &found.source);
+            if run_check {
+                checked.workflow.as_mut().unwrap().intent.accept.push(
+                    workflow_core::model::Check {
+                        id: "tests-pass".to_string(),
+                        kind: workflow_core::model::CheckKind::Run(vec!["make".to_string()]),
+                    },
+                );
+            }
+            let prepared = workflow_core::runner::prepare(
+                checked.workflow.clone().unwrap(),
+                Some("Say hello"),
+                &std::collections::BTreeMap::new(),
+            )
+            .unwrap();
+            let events = RunEvents::new(Arc::new(SystemClock));
+            let request = StartRequest {
+                name: "x",
+                checked: &checked,
+                found: &found,
+                prepared: &prepared,
+                events: &events,
+                inputs: &workflow_core::input::StageInputs::new(),
+            };
+            let untrusted = |entry: &ViewEntry| {
+                matches!(entry.start(&request), Err(StartRefusal::TrustRequired))
+            };
+            let state = |entry: &ViewEntry| entry.trust_state("x", &checked, &found).trusted;
+            // A file that needs no trust starts, and the state says so.
+            assert_eq!(untrusted(&entry), !state(&entry), "{label}: no record");
+            if !run_check {
+                assert!(state(&entry), "{label}: needs no trust");
+                continue;
+            }
+            assert!(!state(&entry), "{label}: a `run` check needs a record");
+            // The record of another name does not trust it in either.
+            record_for(&bench, &entry, "other", &"ab12cd34".repeat(8));
+            assert_eq!(untrusted(&entry), !state(&entry), "{label}: other name");
+            assert!(!state(&entry), "{label}: other name");
+            let hash = assess_for(&entry.context(&bench.repo), &entry.choice, &checked, &found)
+                .hash
+                .unwrap();
+            record_for(&bench, &entry, &found.reference("x"), &hash);
+            assert!(!untrusted(&entry), "{label}: recorded");
+            assert!(state(&entry), "{label}: recorded");
+        }
+    }
+
+    #[test]
+    fn a_library_entry_is_trusted_by_the_record_of_library_slash_name() {
+        let bench = Bench::new("state-library");
+        let entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::No);
+        let library = |run_check: bool| {
+            trust_state_of(&bench, &entry, "x", Scope::Shipped, X, run_check).trusted
+        };
+        // A Library entry with no `run` check and no tool configuration needs nothing.
+        assert!(library(false));
+        // With a `run` check it needs the record that `start` reads, under `library/x`.
+        assert!(!library(true));
+        record_for(&bench, &entry, "x", &bench.hash(&entry));
+        assert!(!library(true), "the record of a project file `x` is not it");
+        let found = workflow_adapters::Found {
+            scope: Scope::Shipped,
+            text: X.to_string(),
+            source: FileSource::under(&bench.repo),
+        };
+        let mut checked = workflow_core::check_text("x", X, &found.source);
+        checked
+            .workflow
+            .as_mut()
+            .unwrap()
+            .intent
+            .accept
+            .push(workflow_core::model::Check {
+                id: "tests-pass".to_string(),
+                kind: workflow_core::model::CheckKind::Run(vec!["make".to_string()]),
+            });
+        let hash = assess_for(&entry.context(&bench.repo), &entry.choice, &checked, &found)
+            .hash
+            .unwrap();
+        record_for(&bench, &entry, "library/x", &hash);
+        assert!(library(true));
+    }
+
+    #[test]
+    fn anything_that_cannot_be_assessed_is_not_trusted_and_the_default_asker_asks_no_one() {
+        let bench = Bench::new("state-none");
+        let none = TrustState::default();
+        // Not in a project: no record can be keyed.
+        let no_root = bench.entry(Err("Start in a project.".to_string()), TrustAnswer::No);
+        assert_eq!(
+            trust_state_of(&bench, &no_root, "x", Scope::Project, X, false),
+            none
+        );
+        // A text that does not check.
+        let entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::No);
+        let found = workflow_adapters::Found {
+            scope: Scope::Project,
+            text: "format: konductor/1\n".to_string(),
+            source: FileSource::under(&bench.repo),
+        };
+        let checked = workflow_core::check_text("x", &found.text, &found.source);
+        assert!(!checked.is_valid());
+        assert_eq!(entry.trust_state("x", &checked, &found), none);
+        // An asker that does not implement `can_ask` says false.
+        assert!(!trust_state_of(&bench, &entry, "x", Scope::Project, X, false).can_ask);
+    }
+
+    #[test]
+    fn a_state_writes_no_record_and_asks_nobody() {
+        let bench = Bench::new("state-reads");
+        let entry = bench.entry(Ok(bench.repo.clone()), TrustAnswer::Yes);
+        let _ = trust_state_of(&bench, &entry, "x", Scope::Project, X, false);
+        assert!(bench.heard.offers.lock().unwrap().is_empty());
+        let key = repo_key(&entry.context(&bench.repo)).unwrap();
+        assert_eq!(
+            FileTrustStore::new(Some(&bench.home)).recorded(&key, "x"),
+            None
+        );
     }
 
     #[test]

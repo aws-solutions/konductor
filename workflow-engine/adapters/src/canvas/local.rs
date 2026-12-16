@@ -12,7 +12,7 @@ use workflow_core::rules::is_name;
 
 use crate::lookup::{Lookup, Scope};
 
-use super::api::{document, ok, only_fields, text_of, ApiError, Reply};
+use super::api::{document, ok, only_fields, text_of, trust_of, ApiError, Reply};
 use super::new_file::refuse_while_running;
 use super::{OpenRoot, Root, Shared};
 
@@ -124,11 +124,17 @@ pub(super) fn open_workflow_with(
             generation: root.generation + 1,
         };
     }
+    // The root has moved, so a start and a save no longer have to wait: the trust assessment reads prompt and agent
+    // files and needs only `found`, which no other request changes.
+    drop(_no_save);
+    drop(_no_start);
+    let trust = trust_of(shared, &name, &checked, &found);
     ok(document(
         &name,
         found.text.as_bytes(),
         &found.text,
         &checked,
+        trust,
     ))
 }
 

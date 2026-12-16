@@ -1311,7 +1311,7 @@ describe('workflow canvas API contract', () => {
       );
     });
 
-    it('puts trust_pending and trust_declined at the step of trust_required, with no fix for either', () => {
+    it('puts trust_pending and trust_declined at the step of trust_required, and gives trust_declined a fix', () => {
       expect(words(spec.info.description)).toMatch(
         /`trust_pending` and `trust_declined` come at the same step as `trust_required`, and take its place when `flow view` asks a person/,
       );
@@ -1320,24 +1320,108 @@ describe('workflow canvas API contract', () => {
         error: 'A trust question is already open in the terminal of flow view.',
         code: 'trust_pending',
       });
+      const fix =
+        'Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.';
       expect(namedExample(body, 'declined')).toEqual({
-        error: 'The workflow was not trusted in the terminal of flow view.',
+        error:
+          'You answered no in the flow view terminal, so it will not ask about this version of the recipe again until flow view restarts.',
         code: 'trust_declined',
+        reason: 'declined',
+        fix,
       });
-      const unanswered = namedExample(body, 'unanswered');
-      expect(unanswered['code']).toBe('trust_required');
-      expect(unanswered['error']).toBe(
-        'The trust question was not answered in time.',
-      );
-      expect(unanswered['fix']).toBe(
-        'Run `konductor flow trust hello` in a terminal, then try again.',
-      );
+      expect(namedExample(body, 'untrusted')).toEqual({
+        error:
+          'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
+        code: 'trust_required',
+        reason: 'cannot_ask',
+        fix,
+      });
+      expect(namedExample(body, 'cooldown')).toEqual({
+        error:
+          'A trust question ended moments ago, so flow view waits 10 seconds before it asks again.',
+        code: 'trust_required',
+        reason: 'cooldown',
+        fix,
+      });
+      expect(namedExample(body, 'capped')).toEqual({
+        error:
+          'flow view stopped asking after three questions went unanswered or were refused. It asks again after it restarts.',
+        code: 'trust_required',
+        reason: 'capped',
+        fix,
+      });
+      expect(namedExample(body, 'ended')).toEqual({
+        error:
+          'The question in the flow view terminal ended before an answer, so nothing was trusted.',
+        code: 'trust_required',
+        reason: 'ended',
+        fix,
+      });
+      expect(namedExample(body, 'stopping')).toEqual({
+        error: 'flow view is stopping, so nothing was trusted.',
+        code: 'trust_required',
+        reason: 'stopping',
+        fix,
+      });
+      expect(namedExample(body, 'locked')).toEqual({
+        error:
+          'A run is using this project right now, so flow view cannot ask. Wait for it to end, then press Run again.',
+        code: 'trust_required',
+        reason: 'locked',
+        fix,
+      });
+      expect(namedExample(body, 'unanswered')).toEqual({
+        error: 'The question in the flow view terminal timed out.',
+        code: 'trust_required',
+        reason: 'timed_out',
+        fix,
+      });
       const codes = (
         spec.components.schemas['ErrorCode'] as unknown as { enum: string[] }
       ).enum;
       expect(codes).toEqual(
         expect.arrayContaining(['trust_pending', 'trust_declined']),
       );
+    });
+
+    it('documents every reason of a trust refusal next to fix, and no example uses another', () => {
+      const reasons = [
+        'timed_out',
+        'cooldown',
+        'capped',
+        'declined',
+        'ended',
+        'stopping',
+        'cannot_ask',
+        'locked',
+      ];
+      const error = spec.components.schemas['Error'] as unknown as {
+        properties: { reason: { description: string } };
+      };
+      for (const reason of reasons) {
+        expect(error.properties.reason.description, reason).toContain(
+          `- \`${reason}\`:`,
+        );
+      }
+      expect(words(spec.info.description)).toMatch(
+        /Both carry an optional `reason` \(`timed_out`, `cooldown`, `capped`, `declined`, `ended`, `stopping`, `cannot_ask` or `locked`\)/,
+      );
+      // Every example of a trust refusal, on the Run and the resume, carries one of them.
+      for (const call of ['POST /api/run', 'POST /api/runs/{id}/resume']) {
+        const body = jsonBodyOf(spec, call, '409');
+        const examples = Object.values(
+          (body as unknown as { examples: Record<string, { value: unknown }> })
+            .examples,
+        ).map((entry) => entry.value as { code: string; reason?: string });
+        for (const example of examples) {
+          if (
+            example.code === 'trust_required' ||
+            example.code === 'trust_declined'
+          ) {
+            expect(reasons, JSON.stringify(example)).toContain(example.reason);
+          }
+        }
+      }
     });
 
     it('says that version 1.18.0 only adds the project root and the two calls of your workflows', () => {
@@ -1478,6 +1562,17 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('says that version 1.38.1 changes descriptions only and lets a Library run be resumed', () => {
+      expect(words(spec.info.description)).toMatch(
+        /Version 1\.38\.1 changes descriptions only: .* No call answers differently\./,
+      );
+      const resume =
+        spec.paths['/api/runs/{id}/resume']?.['post']?.description ?? '';
+      expect(words(resume)).toMatch(
+        /A run of a ready Library entry can be resumed as well: as for its start, it needs trust only for a `run` check, and trust is named `library\/<name>`\./,
+      );
+    });
+
     it('makes output_bytes of a stage optional and a stage output whole records', () => {
       const stage = spec.components.schemas['RunStage']!;
       expect(stage['required']).not.toContain('output_bytes');
@@ -1523,6 +1618,122 @@ describe('workflow canvas API contract', () => {
       expect(words(kind['description'] as string)).toMatch(
         /`prompt` for the prompt the session was given, which comes first in the file/,
       );
+    });
+
+    it('says that version 1.39.0 adds trusted and can_ask_trust to a workflow document', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /Version 1\.39\.0 only adds: a workflow document gains `trusted` and `can_ask_trust`\./,
+      );
+      expect(description).toMatch(
+        /`trusted` is true when the workflow as stored would start without a trust question\. `can_ask_trust` is true when `flow view` can ask a person about it in its terminal now\. Both are read-only\./,
+      );
+      expect(description).toMatch(/never as a promise/);
+      expect(description).toMatch(
+        /an absent field as unknown, not as trusted\. A client that does not read them is not affected\. No call grants trust\./,
+      );
+      const can = (
+        spec.components.schemas['WorkflowDocumentFields']![
+          'properties'
+        ] as Record<string, Schema>
+      )['can_ask_trust']!;
+      expect(words(can['description'] as string)).toMatch(
+        /has not said no to these bytes since `flow view` started/,
+      );
+      expect(words(can['description'] as string)).not.toMatch(/session/);
+      expect(description).toMatch(
+        /A `trust_declined` answer also carries a `fix` that names the command, as `trust_required` does, which a server before 1\.39\.0 leaves out\./,
+      );
+      // The schema says what a client does with a field an older server leaves out.
+      const fieldsSchema = spec.components.schemas['WorkflowDocumentFields']!;
+      expect(words(fieldsSchema['description'] as string)).toMatch(
+        /This server always sends `trusted` and `can_ask_trust`; a client still treats an absent field as unknown, because older servers do not send them\./,
+      );
+      expect(words(can['description'] as string)).toMatch(
+        /false after any `trust_required`, `trust_declined` or `trust_pending` answer until it loads the document again/,
+      );
+      expect(description).toMatch(
+        /`can_ask_trust` can be true for a workflow that is already trusted, so a client reads it only when `trusted` is false\./,
+      );
+      expect(description).toMatch(
+        /It is a hint: the question can still be refused as too long or unavailable\./,
+      );
+      expect(words(can['description'] as string)).toMatch(
+        /It can be true while `trusted` is true, when the bytes have a trust record and a question could still be put, so a client reads it only when `trusted` is false\./,
+      );
+      expect(words(can['description'] as string)).toMatch(
+        /false when a person cannot be asked, when the bytes need no confirmation/,
+      );
+      // The 1.39.0 paragraph comes after the newest one before it.
+      expect(description.indexOf('Version 1.39.0')).toBeGreaterThan(
+        description.indexOf('Version 1.38.0'),
+      );
+      expect(words(spec.info.description)).toMatch(
+        /A page can use `trusted` and `can_ask_trust` to show its own explanation before it presses Run\./,
+      );
+    });
+
+    it('requires trusted and can_ask_trust on every workflow document and nowhere else', () => {
+      const fields = spec.components.schemas['WorkflowDocumentFields']!;
+      expect(fields['required']).toEqual(
+        expect.arrayContaining(['trusted', 'can_ask_trust']),
+      );
+      const properties = fields['properties'] as Record<string, Schema>;
+      expect(properties['trusted']!['type']).toBe('boolean');
+      expect(properties['can_ask_trust']!['type']).toBe('boolean');
+      // Every document answer inherits the two fields from the one shared schema.
+      for (const name of [
+        'WorkflowDocument',
+        'ReadyLibraryDocument',
+        'NewWorkflowDocument',
+        'LibraryCopyDocument',
+        'OpenedWorkflowDocument',
+      ]) {
+        // The schemas are read with their references resolved, so the shared fields are inside.
+        const text = JSON.stringify(spec.components.schemas[name]);
+        expect(text, name).toContain('"can_ask_trust"');
+        expect(text, name).toContain('"trusted"');
+      }
+      // Not on a check of unsaved text and not on the answer of a save.
+      for (const name of ['CheckResponse', 'SaveResponse']) {
+        const schema = spec.components.schemas[name]!;
+        expect(schema['required'] ?? [], name).not.toContain('trusted');
+        expect(
+          Object.keys((schema['properties'] ?? {}) as object),
+          name,
+        ).not.toContain('can_ask_trust');
+      }
+    });
+
+    it.each([
+      ['GET /api/workflow'],
+      ['POST /api/workflow/open'],
+      ['POST /api/workflows'],
+      ['GET /api/library/{name}'],
+      ['POST /api/library/{name}/copy'],
+    ])('gives %s both fields in its example', (route) => {
+      const media = jsonBodyOf(spec, route, '200');
+      const example =
+        route === 'GET /api/workflow'
+          ? namedExample(media, 'existing')
+          : (media.example as Record<string, unknown>);
+      expect(typeof example['trusted']).toBe('boolean');
+      expect(typeof example['can_ask_trust']).toBe('boolean');
+    });
+
+    it('rejects a document without the trust fields', () => {
+      const media = jsonBodyOf(spec, 'GET /api/workflow', '200');
+      const example = namedExample(media, 'existing');
+      expect(valueMatchesSchema(media.schema!, example)).toBe(true);
+      for (const key of ['trusted', 'can_ask_trust']) {
+        const rest: Record<string, unknown> = { ...example };
+        delete rest[key];
+        expect(valueMatchesSchema(media.schema!, rest), key).toBe(false);
+        expect(
+          valueMatchesSchema(media.schema!, { ...example, [key]: 'yes' }),
+          key,
+        ).toBe(false);
+      }
     });
 
     it('lists a workflow of your folders by name, scope and path, never a shipped one', () => {
@@ -2083,7 +2294,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.38.0');
+      expect(info.version).toBe('1.39.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };

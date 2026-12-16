@@ -179,7 +179,7 @@ shorter.
 
 The golden files of the stage prompt are in `core/tests/golden/`. They hold the exact text, with no final newline.
 
-`examples/hello-plan.yml` is the example that the tests check. `tests/canvas.rs` runs the server on a loopback
+`examples/hello-plan.yml` is the example that the tests check. `tests/canvas/` runs the server on a loopback
 port with the fake harness, and `tests/corpus.rs` checks the workflow files in `workflow-canvas/api/corpus/`, which the
 stub's tests read too.
 
