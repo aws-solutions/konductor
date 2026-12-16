@@ -12,6 +12,25 @@ reference.
 
 ## [Unreleased]
 
+### Added
+
+- Skill benchmark (`scripts/bench/`): measures whether a skill makes an agent's answers better by
+  answering frozen tasks with and without it and having three judges score each answer on its own. A Kiro
+  Crew workflow (`scripts/bench/workflows/skill-benchmark.py`) runs the driver's `next` in a loop,
+  starts each job it names and writes the report. It takes `skills`, `max_usd` and `max_minutes`,
+  passes both limits to every `next`, and prints `STOP` with the reason when `next` stops.
+  Without Crew, the quickstart in `scripts/bench/README.md` runs the same loop from a shell, and
+  `scripts/bench/run-loop.sh` runs it unattended.
+  A rules writer refreshes a skill's baseline when its `SKILL.md` changes: the `rules`, `vote` and `tasks`
+  jobs of `job.js` extract candidate rules, have three judge seats vote on them and write two task
+  batches, with an owner's approval of the flagged rules in between; `finish-baseline.js` writes the
+  result into `bench/baselines/`.
+  Setup commands help a first run: `doctor.js` checks the host and settings, `upgrade-config.js` adds the
+  settings an older file lacks, and `approve.js` is the owner's check of the rules writer for many skills.
+  `plan` prices the dose ladder and adds both controls to a selection that names a skill (`--no-controls`,
+  or `NO_CONTROLS=1` for `run-loop.sh`, leaves them out). The default `max_usd` is 50. The `vote` job
+  refuses a skill that already has an `approval.json`.
+
 ## [2.1.0] - 2026-12-07
 
 ### Upgrade notes
@@ -20,17 +39,6 @@ reference.
 
 ### Added
 
-- Skill benchmark (`scripts/bench/`): measures whether a skill makes an agent's answers better by
-  answering frozen tasks with and without it and having three judges score each answer on its own. A Kiro
-  Crew workflow (`scripts/bench/workflows/skill-benchmark.py`) runs the driver's `next` in a loop,
-  starts each job it names and writes the report. It takes `skills`, `max_usd` and `max_minutes`,
-  passes both limits to every `next`, and prints `STOP` with the reason when `next` stops.
-  Without Crew, the quickstart in `scripts/bench/README.md` runs the same loop from a shell.
-  Setup commands help a first run: `doctor.js` checks the host and settings, `upgrade-config.js` adds the
-  settings an older file lacks, and `approve.js` is the owner's check of the rules writer for many skills.
-  `plan` prices the dose ladder and adds both controls to a selection that names a skill (`--no-controls`,
-  or `NO_CONTROLS=1` for `run-loop.sh`, leaves them out). The default `max_usd` is now 50, not 30. The
-  `vote` job refuses a skill that already has an `approval.json`.
 - `get_skill` reads a skill's reference files, as `<skill>/references/<file>`, with or without `.md`.
 - `get_skill` returns an SOP's steps when no skill has that name.
 - `konductor` picks working alone or a team for each task and says which in a `Plan:` line.
