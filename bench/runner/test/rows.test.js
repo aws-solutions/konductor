@@ -115,7 +115,8 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
   assert.equal(seen.size, 79, 'all 79 konductor skills');
   for (const s of ['task-decomposition', 'sprint-planning', 'frontend-development', 'e2e-test-strategy']) assert.notEqual(seen.get(s), '56a', `${s} was covered by rows 54/55`);
   assert.ok(r['56a'].each.some((e) => arg(e, '--skills') === 'convention-control') && r['56a'].each.some((e) => arg(e, '--ladder')), '56a runs both controls');
-  assert.deepEqual([r['56a'].needs, r['56-b1'].needs, r['56-b2'].needs, r['56-b3'].needs], [['55'], ['56a'], ['56-b1'], ['56-b2']]);
+  // 12-16: row 66 (grok rescore of k56-r1 and k56-r2) runs between 56-b2 and 56-b3.
+  assert.deepEqual([r['56a'].needs, r['56-b1'].needs, r['56-b2'].needs, r['56-b3'].needs], [['55'], ['56a'], ['56-b1'], ['66']]);
   assert.match(r['56-b4'].blocked, /baseline/, '56-b4 waits for the 23 baselines to be written and signed');
   // 12-15 about 21:30: the owner raised the shared USD cap through 56-b1 from 85 to 90 (rep 2's plan projected $85.74).
   // 12-16 about 01:50: 90 -> 97 (rep 2's plan projected $93.13 at p90; end p90 $96.43).
@@ -133,7 +134,8 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
     if (id === '56-b4') assert.equal(r[id].approved, null, '56-b4 waits for its baselines and the owner');
     else assert.match(r[id].approved, /^owner 12-14 about 15:00 UTC: 'approved and lets start each one'/, `${id}: approved by the owner`);
     credits += r[id].caps[0].value;
-    dollars += r[id].caps[1].value;
+    // Row 66 (12-16) books its 56 stages, USD 31.1 of its 41, into this ledger between 56-b2 and 56-b3.
+    dollars = Math.round((dollars + r[id].caps[1].value + (id === '56-b3' ? 31.1 : 0)) * 10) / 10;
     const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'row56', `config-${id}.json`), 'utf8'));
     assert.deepEqual([cfg.kiro_cap_credits, cfg.total_cap_usd], [credits, dollars], `${id}: the config caps are the row caps added up to this row`);
     assert.deepEqual([cfg.subject_backend, cfg.models.subject, cfg.skills_root], ['kiro', 'claude-sonnet-5.5', '../r56-skills']);
@@ -722,8 +724,14 @@ test('row 46b writes the 23 group-e baselines against today\'s main 715c8f2d8 (1
 });
 
 test('row 66 asks again only grok\'s cached judgments of rows 54, 56a and 56-b1, from its own checkout on their data; not approved, cap $41 (12-16)', () => {
-  const r = loadRows(REAL_ROWS).find((x) => x.id === '66');
-  assert.equal(r.approved, null);
+  const rows = loadRows(REAL_ROWS);
+  const r = rows.find((x) => x.id === '66');
+  assert.equal(r.approved, "owner 12-16 21:15 UTC: 'Approve row 66 at a $41 cap'");
+  assert.equal(r.env.AWS_PROFILE, 'default');
+  assert.equal(r.pinSkills.ref, '715c8f2d820585523534d5839d36cd46e3194183', 'the skills tree 56a and 56-b1 ran on');
+  // Its 56 stages book into the ledger 56-b2 and 56-b3 share: the 56-b3 and 56-b4 configs carry its 31.1 on top.
+  const cap = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../ops/row56', name), 'utf8')).total_cap_usd;
+  assert.deepEqual(['config-56-b2.json', 'config-66a.json', 'config-56-b3.json', 'config-56-b4.json'].map(cap), [157, 188.1, 258.1, 333.1]);
   assert.deepEqual(r.caps, [{ via: 'fixed', value: 41, unit: 'USD' }]);
   assert.equal(r.checkout, 'r66-bench');
   assert.deepEqual(r.needs, ['56-b2']);

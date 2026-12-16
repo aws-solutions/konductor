@@ -45,14 +45,16 @@ function cachedJudgments({ ledgerFile, runId, seat, scale, skills }) {
  * Moves the cached judgments of `seat` (cachedJudgments) out of the run's judgments folder, or only counts them on a
  * dry run. A judgment file already gone (asked again, or never stored) is skipped. An older copy in the aside folder is
  * kept: the new one gets a `.<n>` suffix.
- * @param {object} args { layout, seat, scale, skills, dryRun }.
+ * @param {object} args { layout, seat, scale, skills, dryRun, only } where `only` (a Set of labels, or null) keeps the
+ *   judgments the job's plan would ask: one it leaves out (stale rules, say) would be moved and never asked again.
  * @returns {{ seat, found: number, moved: number, labels: string[] }} `labels` the judgments that will be asked again.
  */
-function setAsideCached({ layout, seat, scale, skills, dryRun = false }) {
+function setAsideCached({ layout, seat, scale, skills, dryRun = false, only = null }) {
   const found = cachedJudgments({ ledgerFile: layout.ledgerFile, runId: layout.runId, seat, scale, skills });
   const labels = [];
   let moved = 0;
   for (const x of found) {
+    if (only && !only.has(x.label)) continue;
     const file = layout.judgmentFile(scale, x.skill, x.batch, x.taskId, seat, x.arm);
     if (!fs.existsSync(file)) continue;
     labels.push(x.label);

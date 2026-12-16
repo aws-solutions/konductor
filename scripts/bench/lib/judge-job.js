@@ -135,6 +135,8 @@ const {
   withRetry,
 } = require('./retry');
 const { ASIDE_DIR, setAsideCached } = require('./cached-redo');
+const { MIN_PANEL_FAMILIES, checkJudgeModel, checkPanel, families: panelFamilies } = require('../../../bench/judge/config');
+const { familyOf } = require('../../../bench/judge/family');
 const { viewOutcomeTask } = require('./scale-view');
 const { fileTime, supersede } = require('./supersede');
 const { judgeRequest, loadTaskSet } = require('./tasks');
@@ -1522,6 +1524,30 @@ async function openJudgingRun(ctx, { layout, config, getCredentials, readVersion
 }
 
 /**
+ * The plan of a `--redo-cached SEAT` run, or null when refused. A rescore keeps the SR-24 panel (3 judge families, none
+ * the subject's), checked before anything moves, dry run too. The seat's judgments of the plan that read a provider
+ * prompt cache are set aside and the plan is made again, so it sees them missing and asks only those (cached-redo.js).
+ * A judgment the plan would not ask (a reading it leaves out, such as stale rules) is never moved. A dry run only counts.
+ * @param {object} args { config, layout, scale, skills, seat, dryRun, summary, log, planFor }; `summary` is filled.
+ * @returns {object|null} the plan (planJudging), or null with summary.status 'refused'.
+ */
+function redoCachedPlan({ config, layout, scale, skills, seat, dryRun, summary, log, planFor }) {
+  const judges = Object.values(config.models.judges);
+  try {
+    for (const judge of judges) checkJudgeModel(judge, config.models.subject);
+    checkPanel(judges, { minFamilies: MIN_PANEL_FAMILIES });
+  } catch (error) {
+    summary.refused.push(`--redo-cached: the judge panel must be ${MIN_PANEL_FAMILIES} families other than the subject's: ${error.message}`);
+    summary.status = 'refused';
+    return null;
+  }
+  log(`judge: redo-cached: panel of ${MIN_PANEL_FAMILIES} families (${panelFamilies(judges).join(', ')}), none the subject's (${familyOf(config.models.subject)})`);
+  const planned = planFor();
+  summary.redo_cached = setAsideCached({ layout, seat, scale, skills, dryRun, only: new Set(planned.jobs.map((job) => job.label)) });
+  return summary.redo_cached.moved ? planFor() : planned;
+}
+
+/**
  * Runs the judge job for one reading. Options:
  *   layout, config   createLayout(...) and loadConfig(...)
  *   skills           the selected skill names (already checked to exist)
@@ -1582,9 +1608,6 @@ async function runJudging({
   const selected = selectJudged({ layout, config, skills, ladder, summary });
   if (!selected) return summary;
   const { judged, ladderSelected } = selected;
-  // --redo-cached SEAT: the seat's judgments that read a provider prompt cache are set aside before the plan, so the
-  // plan sees them missing and asks only those (cached-redo.js). A dry run only counts them.
-  if (redoCached) summary.redo_cached = setAsideCached({ layout, seat: redoCached, scale, skills, dryRun });
 
   // The subject runner stores an answer as it is. A text that holds one of the run's credential values stops that run
   // (claude-run.js, sweepTrace), so no stored answer holds one and the judge job, which has none of those values, needs
@@ -1600,7 +1623,8 @@ async function runJudging({
       armsTmpRoot,
       ladder: ladderSelected.length ? ladder : null,
     });
-  const planned = planFor();
+  const planned = redoCached ? redoCachedPlan({ config, layout, scale, skills, seat: redoCached, dryRun, summary, log, planFor }) : planFor();
+  if (!planned) return summary;
   const { jobs } = planned;
   summary.excluded = planned.excluded;
   summary.warnings.push(...planned.warnings);

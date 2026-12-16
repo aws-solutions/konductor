@@ -3612,21 +3612,43 @@ test('cachedJudgments: only the seat and scale asked, in this run and these skil
     assert.deepEqual(cachedJudgments({ ledgerFile: path.join(layout.root, 'none.jsonl'), runId: id, seat: 'xai', scale: 'items', skills: [SKILL] }), []);
   }));
 
+/** A panel of three families none of which is the subject's (claude): DeepSeek takes the anthropic seat. */
+const THREE_FAMILIES = { config: { models: { judges: { anthropic: 'deepseek.v3.2' } } } };
+
+test('--redo-cached refuses, with no call and nothing moved, a panel under 3 families or one sharing the subject family (SR-24)', () =>
+  withRepo(async ({ layout, run }) => {
+    const first = await run(stubJudge());
+    assert.equal(first.status, 'done');
+    fs.appendFileSync(layout.ledgerFile, settleLine(layout.runId, labelOf(TASKS[0], 'xai'), 1745));
+    const stub = stubJudge();
+    // The fixture panel seats a Claude judge beside a Claude subject.
+    const summary = await run(stub, { redoCached: 'xai' });
+    assert.equal(summary.status, 'refused');
+    assert.match(summary.refused.join('\n'), /--redo-cached: the judge panel must be 3 families other than the subject's: judge "us\.anthropic\.claude-opus-5-5" is a Claude model/);
+    assert.equal(stub.calls.length, 0);
+    assert.ok(fs.existsSync(layout.judgmentFile('items', SKILL, 'b1', TASKS[0], 'xai', 'with')));
+  }));
+
 test('--redo-cached xai: a dry run moves nothing and projects the cached ones; the run asks only those again and keeps the old files aside; a rerun asks none', () =>
   withRepo(async ({ layout, config, run }) => {
     const first = await run(stubJudge());
     assert.equal(first.status, 'done', JSON.stringify(first));
     const cached = [labelOf(TASKS[0], 'xai'), labelOf(TASKS[3], 'xai', 'items', 'without')];
-    fs.appendFileSync(layout.ledgerFile, cached.map((label) => settleLine(layout.runId, label, 1745)).join(''));
+    // A cached judgment the plan does not ask (no such task now) is never moved: it would not be asked again.
+    const unplanned = labelOf(`${SKILL}-rules-9`, 'xai');
+    const unplannedFile = layout.judgmentFile('items', SKILL, 'b1', `${SKILL}-rules-9`, 'xai', 'with');
+    fs.writeFileSync(unplannedFile, '{}\n');
+    fs.appendFileSync(layout.ledgerFile, [...cached, unplanned].map((label) => settleLine(layout.runId, label, 1745)).join(''));
     const before = judgmentFiles(layout, 'items');
 
     const lines = [];
     const dry = await run(stubJudge(), { dryRun: true, redoCached: 'xai', log: (line) => lines.push(line) });
     assert.equal(dry.status, 'dry-run');
-    assert.deepEqual(dry.redo_cached, { seat: 'xai', found: 2, moved: 0, labels: [...cached].sort() });
+    assert.deepEqual(dry.redo_cached, { seat: 'xai', found: 3, moved: 0, labels: [...cached].sort() });
     assert.deepEqual(judgmentFiles(layout, 'items'), before, 'a dry run moves nothing');
     assert.equal(dry.projected_usd, roundUsd(2 * SEAT_PRICES.xai.p90));
     assert.ok(lines.some((l) => /redo-cached: seat xai: 2 judgment\(s\) read a provider prompt cache; would set them aside and ask them again/.test(l)), lines.join('\n'));
+    assert.ok(lines.some((l) => /redo-cached: panel of 3 families \(deepseek, gpt, grok\), none the subject's \(claude\)/.test(l)), lines.join('\n'));
 
     // Like the real call, the stub books each call in the ledger it is given, here with no cache read.
     const stub = stubJudge(async (args) => {
@@ -3641,13 +3663,14 @@ test('--redo-cached xai: a dry run moves nothing and projects the cached ones; t
     assert.deepEqual(judgmentFiles(layout, 'items'), before, 'each is stored again in its place');
     const aside = path.join(layout.runDir, 'judgments-cached-aside', 'judgments', 'items', SKILL, 'b1');
     assert.deepEqual(fs.readdirSync(aside).sort(), [`${TASKS[0]}.xai.with.json`, `${TASKS[3]}.xai.without.json`]);
+    assert.ok(fs.existsSync(unplannedFile), 'the unplanned one stays');
 
     // The replacements settled with no cache read, so a rerun has nothing to redo.
     const again = stubJudge();
     const rerun = await run(again, { redoCached: 'xai' });
     assert.equal(again.calls.length, 0);
-    assert.equal(rerun.redo_cached.found, 0);
-  }));
+    assert.deepEqual([rerun.redo_cached.found, rerun.redo_cached.labels], [1, []], 'only the unplanned one is still listed');
+  }, THREE_FAMILIES));
 
 test('job main judge --redo-cached: refused on a seat the panel does not have and on a job that is not judge', () =>
   withRepo(async ({ layout, tmpRoot }) => {
@@ -3656,8 +3679,10 @@ test('job main judge --redo-cached: refused on a seat the panel does not have an
     assert.equal(code, 64);
     assert.match(err.join(''), /--redo-cached must name a judge seat of the panel \(anthropic, openai, xai\), got "nobody"/);
     assert.throws(() => launchLib.resolveJobRequest('pairs', { skills: SKILL, root: layout.root, redoCached: 'xai' }), /--redo-cached is an option of the judge job only/);
-    const ok = await runJobMain(['judge', '--scale', 'items', '--skills', SKILL, '--root', layout.root, '--redo-cached', 'xai', '--dry-run'], jobOptions(tmpRoot, stubJudge().judgeCall));
-    assert.equal(ok.code, 0, ok.out + ok.err);
+    // The flag reaches the job: on the fixture panel (a Claude judge, a Claude subject) even a dry run is refused.
+    const small = await runJobMain(['judge', '--scale', 'items', '--skills', SKILL, '--root', layout.root, '--redo-cached', 'xai', '--dry-run'], jobOptions(tmpRoot, stubJudge().judgeCall));
+    assert.equal(small.code, 1, small.out + small.err);
+    assert.match(small.out, /3 families other than the subject's/);
   }));
 
 test('the judge job runs the statuses the pairs job runs: one shared set', () => {
