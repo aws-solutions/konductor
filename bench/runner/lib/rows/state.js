@@ -101,12 +101,34 @@ function realOr(p) {
   try { return fs.realpathSync(p); } catch { return path.resolve(p); }
 }
 
-/** The first process that matches the row: every word of its matcher is in the process's command line. */
+/** True when `proc` is the row's free plan check: its command line has a planArgs flag (e.g. --plan, --dry-run) the start args lack. */
+function isPlan(row, proc) {
+  const start = new Set(row.args || []);
+  const flags = (row.planArgs || []).filter((a) => a.startsWith('-') && !start.has(a));
+  return flags.some((f) => proc.cmd.includes(f));
+}
+
+/**
+ * True when `proc` runs the row's script from the row's own checkout (by real path, D-452), or names the script by a bare word
+ * only. A copy of the script in another checkout (a stub test in scratch) is not this row (12-16: 46c refused on row 30).
+ */
+function fromCheckout(row, proc, ws) {
+  if (!ws) return true;
+  const name = path.basename(row.script);
+  const paths = proc.cmd.filter((c) => c.includes('/') && path.basename(c) === name);
+  if (!paths.length) return true;
+  const script = realOr(path.join(checkoutDir(row, ws), row.script));
+  return paths.some((c) => realOr(c) === script);
+}
+
+/** The first process that matches the row: every word of its matcher is in the process's command line. A plan check never counts. */
 function runningProc(row, procs, ws) {
   if (!row.script) return null;
-  if (row.each && !row.running && ws) return procs.find((p) => isEachJob(row, p, ws)) || null;
+  const live = procs.filter((p) => !isPlan(row, p));
+  if (row.each && !row.running && ws) return live.find((p) => isEachJob(row, p, ws)) || null;
   const words = matcher(row);
-  return procs.find((p) => words.every((w) => p.cmd.some((c) => c.includes(w)))) || null;
+  const local = row.running ? live : live.filter((p) => fromCheckout(row, p, ws));
+  return local.find((p) => words.every((w) => p.cmd.some((c) => c.includes(w)))) || null;
 }
 
 /** The pid that runs the row now, or null: its lock file when the row names one, else a process with its script in the command line. */

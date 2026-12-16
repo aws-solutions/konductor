@@ -404,6 +404,17 @@ test('a row with a lock file is running while the lock is held, whatever the com
   assert.equal(free.get('48').state, 'ready');
 });
 
+test('a --plan of the row, or a stub test of its script from another checkout, is not the row running (12-16: 46c refused on row 30)', () => {
+  const s = setUp([]);
+  const rows = [row('30', { args: [] })];
+  const own = path.join(s.ws, 'worktrees', 'co', 'bench', 'ops', 'workspace', 'run-x.sh');
+  const state = (cmd) => rowStates(rows, { ws: s.ws, procs: [{ pid: 9, cmd }] }).get('30').state;
+  assert.equal(state(['bash', own]), 'running');
+  assert.equal(state(['bash', own, '--foreground']), 'running');
+  assert.equal(state(['bash', own, '--plan']), 'ready', 'the free plan check is no run');
+  assert.equal(state(['bash', '/scratch/x/bench/ops/workspace/run-x.sh', '--foreground']), 'ready', 'a stub test of the script in another checkout');
+});
+
 test('rows that share one script and start with {each} are told apart by checkout and run id: a live job of one is not the others (12-11: 54, 55a, 55)', () => {
   const s = setUp([]);
   const each = (id, checkout, run) => row(id, { checkout, script: 'scripts/bench/job.js', args: ['{each}', '--root', '{CO}'], each: [['pairs', '--run', run], ['judge', '--run', run]] });
