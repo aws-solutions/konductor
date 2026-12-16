@@ -22,6 +22,7 @@ const { createJudgeInput } = require('../../../scripts/bench/lib/judge-input');
 const { judgeFor } = require('../../../scripts/bench/lib/judge-prompt');
 
 const { createLayout } = require('../../../scripts/bench/lib/layout');
+const { signinFile } = require('../../../scripts/bench/lib/aws-credentials');
 const launchLib = require('../../../scripts/bench/lib/launch');
 const { MAX_PROMPT_BYTES } = require('../../../scripts/bench/lib/opencode');
 const {
@@ -2395,6 +2396,30 @@ test('credentials near expiry are exported again before the next call; the job g
     assert.equal(summary.status, 'done', JSON.stringify(summary.stop));
     assert.equal(exports, 2, 'one renewal, then the fresh keys last');
     assert.deepEqual([...seen], ['later-token'], 'no call used the keys that were about to end');
+  }));
+
+// D-463 (12-16): 56-b1 stopped 3 times on exit 4, and the keys' end was only printed to the owner's terminal.
+test('the job writes the end of its AWS keys to the run folder (time only, never a key), and a renewal updates it', () =>
+  withRepo(async ({ layout, run }) => {
+    const soon = { ...FRESH, sessionToken: 'soon-token', expiration: new Date(NOW_MS + 8 * 60000).toISOString() };
+    const later = { ...FRESH, sessionToken: 'later-token', expiration: new Date(NOW_MS + 60 * 60000).toISOString() };
+    let exports = 0;
+    const summary = await run(stubJudge(), { getCredentials: async () => (++exports === 1 ? soon : later) });
+    assert.equal(summary.status, 'done', JSON.stringify(summary.stop));
+    const file = signinFile(layout.runDir);
+    const text = fs.readFileSync(file, 'utf8');
+    assert.deepEqual(Object.keys(JSON.parse(text)).sort(), ['expires_at', 'job', 'written_at']);
+    assert.equal(JSON.parse(text).expires_at, later.expiration);
+    assert.equal(JSON.parse(text).job, 'judge');
+    for (const secret of [FRESH.accessKeyId, FRESH.secretAccessKey, 'soon-token', 'later-token'])
+      assert.ok(!text.includes(secret), 'no key in the file');
+  }));
+
+test('a credentials stop from a call names when the keys in use end', () =>
+  withRepo(async ({ run }) => {
+    const stopped = await run(stubJudge(async () => failedResult('ExpiredTokenException: The security token included in the request is expired')));
+    assert.equal(stopped.stop.kind, 'credentials');
+    assert.match(stopped.stop.message, new RegExp(`the AWS keys in use end ${FRESH.expiration.replace(/[.]/g, '\\.')}`));
   }));
 
 test('a renewal that brings no fresher credentials keeps the old ones; the 3-minute stop still applies', () =>

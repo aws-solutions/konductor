@@ -11,7 +11,8 @@
 // only (its state still comes from `done`), done {file, contains?} (evidence that the row ran: the file exists and holds the word),
 // running {lock} (a lock file the job holds while it runs; read from /proc/locks) or {cmd} (words a live process has in its
 // command line; the default is the script name and the first plain argument), overrides {flag: ENV_NAME}, each [[args]] (one
-// script run per entry), eachOff [[args]] (entries parked: kept in the row but never run; move them back to each to run them), pinned (the checkout is an older tree than this one), detaches (the launcher starts the job in the background and exits 0 at once, so a
+// script run per entry), eachOff [[args]] (entries parked: kept in the row but never run; move them back to each to run them), pinned (the checkout is an older tree than this one), hours (how long the row is expected to run; `bench rows` and
+// `run-row --plan` warn when its AWS sign-in ends sooner, rows/signin.js), detaches (the launcher starts the job in the background and exits 0 at once, so a
 // record's exit 0 only means started: the row is done when its `done` file says so, and otherwise reads stopped with that file's first line). A row that `bench run-row` started is also
 // running while the pid in its record still has the recorded start time.
 
@@ -39,6 +40,8 @@ function checkRow(r, ids) {
   const off = r.eachOff;
   if (off !== undefined && (!Array.isArray(off) || !off.every(Array.isArray)))
     throw new Error(`row ${r.id}: eachOff must be a list of arg lists, like each`);
+  if (r.hours !== undefined && !(typeof r.hours === 'number' && r.hours > 0))
+    throw new Error(`row ${r.id}: hours must be a positive number`);
   const go = r.continueOnExit;
   if (go !== undefined && (!Array.isArray(go) || !go.every((c) => Number.isInteger(c) && c > 0 && c < 256)))
     throw new Error(`row ${r.id}: continueOnExit must be a list of exit codes 1 to 255`);

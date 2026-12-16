@@ -1443,6 +1443,7 @@ async function renewCredentials(ctx) {
           ctx.rebuildRedactor();
           ctx.credentials = fresh;
           ctx.log(`judge: AWS credentials renewed, now ending ${fresh.expiration}`);
+          ctx.recordSignin(fresh);
         }
       } catch (error) {
         // The old keys stay; the guard stops the job near their expiry if no renewal works.
@@ -1468,6 +1469,9 @@ async function openJudgingRun(ctx, { layout, config, getCredentials, readVersion
   const credentials = await getCredentials(config);
   awsCredentials.assertFresh(credentials, { now, label: 'the judge job' });
   ctx.credentials = credentials;
+  // The run folder records when the keys end, for `bench rows` and `run-row --plan` (D-463); time only, never a key.
+  ctx.recordSignin = (keys) => awsCredentials.writeSignin(layout.runDir, keys, { now, job: 'judge' });
+  ctx.recordSignin(credentials);
   // The guard reads the current keys: renewCredentials swaps in fresher ones during a long job.
   ctx.credentialGuard = {
     assertFresh: (label) => awsCredentials.assertFresh(ctx.credentials, { now, label }),
@@ -1638,6 +1642,8 @@ async function runJudging({
   } catch (error) {
     const stop = stopFor(error);
     if (!stop) throw error;
+    // The exit-4 line names the end of the keys it hit, which before showed only in the renewal log (D-463).
+    if (stop.kind === 'credentials') stop.message += awsCredentials.endNote(ctx.credentials);
     summary.stop = stop;
   } finally {
     summary.usd = roundUsd(ctx.usd);

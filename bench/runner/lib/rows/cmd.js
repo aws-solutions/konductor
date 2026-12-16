@@ -12,6 +12,7 @@ const { loadRegistry, rowsFilePath, checkoutDir } = require('./registry.js');
 const { listProcs, rowStates, writeRecord, procStart } = require('./state.js');
 const { buildCommands, awsProfileProblem } = require('./command.js');
 const { fetchPin, pinTree } = require('./pin.js');
+const { signinLine } = require('./signin.js');
 
 /** The cap column: each cap as "value unit", joined with " + ", or "-" for a row with none. */
 function capText(row) {
@@ -31,11 +32,13 @@ function shownState(row, rows, states) {
 }
 
 /** One line a row, then the next row to run (see nextLine). `order` is the owner's run order, row ids. */
-function renderRows(rows, states, order = []) {
+function renderRows(rows, states, order = [], signin = () => null) {
   const pad = (s, n) => String(s).padEnd(n);
   const lines = rows.map((r) => {
     const st = shownState(r, rows, states);
-    return `${pad(r.id, 5)} ${pad(st.state, 8)} ${pad(capText(r), 22)} ${r.title}${st.why ? ` (${st.why})` : ''}`;
+    // The AWS sign-in beside the row's hours, for a row still to run (D-463).
+    const si = ['done', 'superseded'].includes(st.state) ? null : signin(r);
+    return `${pad(r.id, 5)} ${pad(st.state, 8)} ${pad(capText(r), 22)} ${r.title}${si ? ` [${si}]` : ''}${st.why ? ` (${st.why})` : ''}`;
   });
   lines.push(nextLine(rows, states, order));
   return lines.join('\n');
@@ -126,7 +129,7 @@ function cmdRows(opts, deps = {}) {
   try {
     const c = context(deps);
     if (opts.json) out(JSON.stringify(c.rows.map((r) => ({ id: r.id, title: r.title, caps: capText(r), ...shownState(r, c.rows, c.states) })), null, 2));
-    else out(renderRows(c.rows, c.states, c.order));
+    else out(renderRows(c.rows, c.states, c.order, (r) => signinLine(r, c.ws, (deps.now || Date.now)())));
     return 0;
   } catch (e) {
     (deps.err || console.error)(`rows: ${e.message}`);
@@ -154,6 +157,8 @@ function cmdRunRow(opts, deps = {}) {
     if (opts.plan) {
       if (!cmds.length) return refuse(why);
       const exit = runAll(cmds, c.ws, { ...deps, out });
+      const si = signinLine(row, c.ws, (deps.now || Date.now)());
+      if (si) out(`row ${row.id}: ${si}`);
       out(why.length ? `a start would refuse: ${why.join('; ')}` : 'a start would pass every check');
       return exit;
     }

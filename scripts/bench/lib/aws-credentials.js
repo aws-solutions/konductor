@@ -17,6 +17,9 @@
  */
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
+
 const proc = require('./proc');
 const { childEnv } = require('./child-env');
 const { redact } = require('./redact');
@@ -150,10 +153,45 @@ function assertFresh(
     );
 }
 
+/** The sign-in status file of a run folder: when the AWS keys the last job exported end (D-463). */
+const signinFile = (runDir) => path.join(runDir, 'signin.json');
+
+/**
+ * Writes { expires_at, written_at, job } to the run folder's sign-in file: the end of `credentials` (null when the
+ * export gave none), the time it was written and the job that wrote it. Never a key. `bench rows` and
+ * `run-row --plan` read it (bench/runner/lib/rows/signin.js) to warn when a row needs longer than the keys last.
+ */
+function writeSignin(runDir, credentials, { now = Date.now, job } = {}) {
+  fs.mkdirSync(runDir, { recursive: true });
+  const record = {
+    expires_at: credentials && credentials.expiration ? String(credentials.expiration) : null,
+    written_at: new Date(now()).toISOString(),
+    job,
+  };
+  fs.writeFileSync(signinFile(runDir), `${JSON.stringify(record)}\n`);
+}
+
+/** The run folder's sign-in record, or null when there is none or it cannot be read. */
+function readSignin(runDir) {
+  try {
+    return JSON.parse(fs.readFileSync(signinFile(runDir), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** What a credentials stop adds: when the keys in use end, or '' when that is not known. */
+const endNote = (credentials) =>
+  credentials && credentials.expiration ? `; the AWS keys in use end ${credentials.expiration}` : '';
+
 module.exports = {
   EXPIRY_MARGIN_MS,
   CredentialError,
   resolveProfile,
   exportCredentials,
   assertFresh,
+  signinFile,
+  writeSignin,
+  readSignin,
+  endNote,
 };

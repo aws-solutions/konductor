@@ -242,6 +242,7 @@ async function runChecklists({
   } catch (error) {
     const stop = stopFor(error, run.runRedactor);
     if (!stop) throw error;
+    if (stop.kind === 'credentials') stop.message += awsCredentials.endNote(run.credentials);
     summary.stop = stop;
     // The calls made before the stop were paid: the job's spend and results must still say so.
     if (error.partial) keepResults(summary, error.partial);
@@ -413,6 +414,9 @@ async function writeChecklistsPaid({
   writer,
 }) {
   const credentials = await getCredentials(config);
+  run.credentials = credentials;
+  // When the keys end, for `bench rows` and `run-row --plan` (D-463); time only, never a key.
+  awsCredentials.writeSignin(layout.runDir, credentials, { now, job: 'checklists' });
   awsCredentials.assertFresh(credentials, { now, label: 'the checklist job' });
   const credentialGuard = {
     assertFresh: (label) =>

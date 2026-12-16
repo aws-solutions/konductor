@@ -241,3 +241,23 @@ test('assertFresh takes the margin it is passed, so a launch can require the cre
 test('a CredentialError is fatal for the retry helper: it is never retried', () => {
   assert.equal(classifyError(new creds.CredentialError('x')), 'fatal');
 });
+
+// D-463: the run folder records when the job's AWS keys end, so `bench rows` and `run-row --plan` can show it.
+test('writeSignin records the end of the keys and nothing of the keys; readSignin reads it back', () =>
+  require('./helpers').withTmp((dir) => {
+    const now = () => Date.parse('2030-01-01T11:00:00Z');
+    const exported = { accessKeyId: EXPORTED.AccessKeyId, secretAccessKey: EXPORTED.SecretAccessKey, sessionToken: EXPORTED.SessionToken, expiration: '2030-01-01T12:00:00Z' };
+    creds.writeSignin(dir, exported, { now, job: 'judge' });
+    const text = require('node:fs').readFileSync(creds.signinFile(dir), 'utf8');
+    for (const secret of [EXPORTED.AccessKeyId, EXPORTED.SecretAccessKey, EXPORTED.SessionToken]) assert.ok(!text.includes(secret));
+    assert.deepEqual(creds.readSignin(dir), { expires_at: '2030-01-01T12:00:00Z', written_at: '2030-01-01T11:00:00.000Z', job: 'judge' });
+    creds.writeSignin(dir, { ...exported, expiration: null }, { now, job: 'judge' });
+    assert.equal(creds.readSignin(dir).expires_at, null, 'keys with no end are written as null');
+    assert.equal(creds.readSignin(require('node:path').join(dir, 'missing')), null);
+  }));
+
+test('endNote names when the keys in use end, or nothing when that is not known', () => {
+  assert.equal(creds.endNote({ expiration: '2030-01-01T12:00:00Z' }), '; the AWS keys in use end 2030-01-01T12:00:00Z');
+  assert.equal(creds.endNote({ expiration: null }), '');
+  assert.equal(creds.endNote(undefined), '');
+});
