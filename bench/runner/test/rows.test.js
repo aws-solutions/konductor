@@ -413,6 +413,8 @@ test('a --plan of the row, or a stub test of its script from another checkout, i
   assert.equal(state(['bash', own, '--foreground']), 'running');
   assert.equal(state(['bash', own, '--plan']), 'ready', 'the free plan check is no run');
   assert.equal(state(['bash', '/scratch/x/bench/ops/workspace/run-x.sh', '--foreground']), 'ready', 'a stub test of the script in another checkout');
+  // 12-16 19:28: a probe whose command line named test-run-refs-split.sh held row 30's script name inside a longer name.
+  assert.equal(state(['bash', '/scratch/x/probe.sh', 'bench/ops/workspace/test-run-x.sh']), 'ready', 'a longer file name that ends in the script name');
 });
 
 test('rows that share one script and start with {each} are told apart by checkout and run id: a live job of one is not the others (12-11: 54, 55a, 55)', () => {

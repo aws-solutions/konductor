@@ -109,16 +109,17 @@ function isPlan(row, proc) {
 }
 
 /**
- * True when `proc` runs the row's script from the row's own checkout (by real path, D-452), or names the script by a bare word
- * only. A copy of the script in another checkout (a stub test in scratch) is not this row (12-16: 46c refused on row 30).
+ * True when `proc` runs the row's script: an argument whose file name is the script's (not a longer name that holds it, such
+ * as test-run-x.sh), and when it is a path, the row's own checkout script by real path (D-452). A copy of the script in another
+ * checkout (a stub test in scratch) is not this row (12-16: 46c refused twice on row 30).
  */
 function fromCheckout(row, proc, ws) {
-  if (!ws) return true;
   const name = path.basename(row.script);
-  const paths = proc.cmd.filter((c) => c.includes('/') && path.basename(c) === name);
-  if (!paths.length) return true;
+  const hits = proc.cmd.filter((c) => path.basename(c) === name);
+  if (!hits.length) return false;
+  if (!ws || hits.some((c) => !c.includes('/'))) return true;
   const script = realOr(path.join(checkoutDir(row, ws), row.script));
-  return paths.some((c) => realOr(c) === script);
+  return hits.some((c) => realOr(c) === script);
 }
 
 /** The first process that matches the row: every word of its matcher is in the process's command line. A plan check never counts. */
