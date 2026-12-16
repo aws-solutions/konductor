@@ -13,7 +13,8 @@ const { sha256 } = require('../lib/util.js');
 const { USAGE } = require('../bench.js');
 
 const BENCH = path.join(__dirname, '..', 'bench.js');
-const PINNED = { lines: 568, sha256: '944b9ca60e714e64729d70c0f02cdb22cc2bc8b4fb304c3cd45dfcd82f9c259d' };
+// 12-16: cap baseline-freeze takes --vote-file FILE (was --vote FILE, which the flag parser could not pass).
+const PINNED = { lines: 568, sha256: '3023f902ff56f9db0a1a20ddd6cf9d7d2d1d618fe4250ca76c49fcf715184c29' };
 
 test('the usage text is the pinned one (B-016: moving it must not change a byte)', () => {
   assert.equal(USAGE.split('\n').length, PINNED.lines);

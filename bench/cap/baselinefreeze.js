@@ -188,7 +188,8 @@ function cmdBaselineFreeze(opts) {
   const f = flagsOf(opts);
   const to = val(opts.to) ? path.resolve(val(opts.to)) : BASELINES_DIR;
   let r;
-  const voteFile = val(opts.vote) ? path.resolve(val(opts.vote)) : null;
+  // --vote-file, not --vote: `vote` is a switch of cap skill-author in the shared flag parser, so it takes no value.
+  const voteFile = val(opts['vote-file']) ? path.resolve(val(opts['vote-file'])) : null;
   try { r = freezeBaseline({ from: f.from, skill: f.skill, to, skillsDir: f.skillsDir, signoffsFile: f.signoffsFile, voteFile, dryRun: Boolean(opts['dry-run']) }); } finally { f.dispose(); }
   if (r.dryRun) { console.log(`dry run: would freeze ${f.skill}: ${r.files} files, ${r.replaced ? 'replacing the old baseline' : 'a new baseline'} in ${to}; every check passed, nothing written`); return; }
   console.log(`froze ${f.skill}: ${r.files} files, ${r.replaced ? 'replaced the old baseline' : 'a new baseline'} in ${to}; ${MANIFEST_NAME} merged and the verifier passes; provenance recorded with the sign-off`);

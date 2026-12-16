@@ -218,3 +218,17 @@ test('cap baseline-freeze puts the frozen folder back when the write itself fail
   assert.throws(() => freezeBaseline({ from: r.drafts, skill: SKILL, to: r.frozen, skillsDir: SKILLS, signoffsFile: r.signoffs, copy }), /not frozen, .* put back: disk full/);
   assert.deepEqual(snapshot(r), before);
 });
+
+// 12-16, the row 46c pilot plan: `--vote` is a switch of cap skill-author, so `cap baseline-freeze --vote FILE` was refused
+// by the parser ("unexpected argument") and the vote file could never reach the freeze. The freeze takes --vote-file FILE.
+test('cap baseline-freeze takes the vote file as --vote-file FILE from the command line and records its hash', (t) => {
+  const r = rig();
+  t.after(() => fs.rmSync(r.root, { recursive: true, force: true }));
+  signBaseline({ from: r.drafts, skill: SKILL, by: 'owner', skillsDir: SKILLS, signoffsFile: r.signoffs });
+  const vote = path.join(r.root, 'vote.json');
+  fs.writeFileSync(vote, JSON.stringify({ skill: SKILL, rules: [] }));
+  const run = require('node:child_process').spawnSync(process.execPath, [path.join(REPO, 'bench', 'runner', 'bench.js'), 'cap', 'baseline-freeze',
+    '--skill', SKILL, '--from', r.drafts, '--to', r.frozen, '--signoffs', r.signoffs, '--vote-file', vote], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(readSignoffs(r.signoffs)[SKILL].frozen.vote_sha256, require('node:crypto').createHash('sha256').update(fs.readFileSync(vote)).digest('hex'));
+});
