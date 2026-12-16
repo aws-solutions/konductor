@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "requirements-extraction",
-  "skill_md_sha256": "4a0fc00df2d2d47416273f2db13d406b00c8602cbcf4674dc16b8ba8e37d6dab",
-  "request_context": "A request to condense finished product requirements and user stories into a set of focused input documents that an architect can use to design the system.",
+  "skill_md_sha256": "760f9bf27831776ffc47c6488b6e6575d7e3f8f1346c8482f4998e5b07c2e707",
+  "request_context": "A request to turn a product's finished requirements document and user stories into concise handoff documents that an architect can use to start system design.",
   "rules": [
     {
       "id": "requirements-extraction-r01",
-      "source_quote": "Use specific, measurable targets: not \"fast\" but \"<500ms\".",
+      "source_quote": "Write all three files: `business-context.md`, `requirements-summary.md`, and `user-stories-extract.md`.",
       "class": "useful",
-      "outcome": "Every numeric target in the source, such as percentages, latency limits, time or cost savings and user counts, is carried over with its number. None is softened into vague words like quick or scalable.",
-      "why": "An architect cannot size components or choose patterns against a target that has lost its number.",
-      "scenario_hint": "Requirements doc that states latency, adoption and cost-reduction targets as figures."
+      "outcome": "Delivers three separate handoff documents: one on business background, one consolidating functional and quality requirements, and one presenting selected user stories with their design consequences. None of the three is omitted, including the story document.",
+      "why": "The story document is the one most often dropped, and without it the architect loses the per-story design drivers.",
+      "scenario_hint": "Long requirements document plus many user stories, where the work runs long before the last document is written."
     },
     {
       "id": "requirements-extraction-r02",
-      "source_quote": "**Remove:** marketing language, customer testimonials, press release formatting, epic descriptions without technical detail.",
+      "source_quote": "Use specific, measurable targets",
       "class": "useful",
-      "outcome": "Promotional phrasing, customer quotes and press-release style framing from the source are left out. Only the technical and business substance behind them is kept.",
-      "why": "Marketing prose buries the constraints the architect needs and invites design decisions based on hype.",
-      "scenario_hint": "Requirements doc written as a mock press release with customer quotes."
+      "outcome": "Every number in the source (percentages, latency limits, time or cost savings, user counts) is carried over with its exact value, and no requirement is softened into vague words like quick or scalable.",
+      "why": "An architect cannot size or validate a design against targets that have lost their numbers.",
+      "scenario_hint": "Source document stating figures such as a 40% time saving, sub-second responses and 200 concurrent users."
     },
     {
       "id": "requirements-extraction-r03",
-      "source_quote": "When the source is silent, write \"Not specified in source\" and add an open question",
+      "source_quote": "don't fill the section with plausible content",
       "class": "useful",
-      "outcome": "Topics the source does not cover, such as competitors, monitoring, uptime or peak load, are explicitly marked as not stated rather than filled with plausible content. Each such gap is raised as a question for the architect.",
-      "why": "Invented requirements look authoritative and steer the design toward needs nobody stated.",
-      "scenario_hint": "Source documents that say nothing about uptime targets, monitoring or competitors."
+      "outcome": "Where the source says nothing about a topic (for example competitors, monitoring, uptime, or peak load), the handoff says plainly that the source does not cover it and raises it as a question, instead of supplying believable but made-up content.",
+      "why": "Invented requirements get treated as real constraints and silently shape the architecture.",
+      "scenario_hint": "Source that covers features and security but says nothing about uptime, monitoring or competitive position."
     },
     {
       "id": "requirements-extraction-r04",
       "source_quote": "Tag anything you derive or assume as `[Assumption]`",
       "class": "useful",
-      "outcome": "Any figure or statement that was inferred rather than taken from the source is visibly marked as an assumption where it appears.",
-      "why": "Untagged inferences become indistinguishable from real requirements once handed over.",
-      "scenario_hint": "Source gives user counts but no data volume, so storage size must be estimated."
+      "outcome": "Any statement the assistant inferred rather than read directly in the source is visibly marked as an assumption at the place it appears, so it can be told apart from stated requirements.",
+      "why": "Untagged inferences are indistinguishable from stakeholder decisions and never get validated.",
+      "scenario_hint": "Source that implies but never states a data volume or a user count, so the figure has to be derived."
     },
     {
       "id": "requirements-extraction-r05",
       "source_quote": "keep vendor or service choices the source doesn't name out of the files",
       "class": "useful",
-      "outcome": "The documents name only the cloud services, databases or vendors that the source itself names. They do not propose specific products the source never mentions.",
-      "why": "Slipping in product choices pre-empts the architect's design decisions under the guise of requirements.",
-      "scenario_hint": "Source requires cloud deployment and search but names no database or search product."
+      "outcome": "The handoff does not name specific vendors, products or managed cloud services unless the source itself names them.",
+      "why": "Slipping in technology choices pre-empts the architect's decisions and misrepresents them as requirements.",
+      "scenario_hint": "Source that asks for cloud hosting, search and notifications without naming any provider or product."
     },
     {
       "id": "requirements-extraction-r06",
-      "source_quote": "stories with no acceptance criteria, requirements that conflict with each other, and constraints that leave a design choice open",
+      "source_quote": "Each run ends with an Open Questions list for the architect",
       "class": "useful",
-      "outcome": "The handoff ends with a list of unresolved points for the architect. The list names stories that lack conditions for acceptance and requirements that contradict each other. It also names constraints that still permit more than one design option, for example where supporting services must be hosted when data has to stay in one country.",
-      "why": "Ambiguities that are not surfaced get resolved silently and inconsistently during design.",
-      "scenario_hint": "Stories where some lack acceptance conditions and two requirements contradict each other on data retention."
+      "outcome": "Closes with a list of unresolved points for the architect naming stories without acceptance conditions, requirements that contradict one another, and design decisions a constraint forces but does not settle (for example where auxiliary data stores must be located under a data-location rule).",
+      "why": "Ambiguities that are not surfaced at handoff turn into rework once design is under way.",
+      "scenario_hint": "Stories where some lack acceptance conditions and two requirements disagree, under a rule that data must stay in one country."
     },
     {
       "id": "requirements-extraction-r07",
-      "source_quote": "The last one is the file most often skipped when a session runs long, so don't stop after the first two.",
+      "source_quote": "Select the 3-5 most architecturally significant stories per epic",
       "class": "useful",
-      "outcome": "All three documents are produced: the business context, the requirements summary, and the user stories extract. The answer does not stop after the first two.",
-      "why": "Without the story-level document the architect loses the per-story technical implications the design depends on.",
-      "scenario_hint": "Long requirements doc and a large story backlog that make the job lengthy."
+      "outcome": "For each group of stories, only a handful (about three to five) that shape the system's components or bring security, speed or integration demands are detailed; the remaining stories are listed with a short reason why they do not affect the architecture.",
+      "why": "Copying every story buries the design drivers, while silently dropping stories hides what was left out.",
+      "scenario_hint": "A backlog with several story groups of ten or more stories each, many of them simple screens or text changes."
     },
     {
       "id": "requirements-extraction-r08",
-      "source_quote": "Select the 3-5 most architecturally significant stories per epic",
+      "source_quote": "Technical implications must go past restating the story: name the mechanism it requires",
       "class": "useful",
-      "outcome": "For each epic, only a handful of stories are kept: those that determine component structure or have notable security, performance or integration consequences. The stories that were left out are listed with the reason each does not drive the architecture.",
-      "why": "Copying every story drowns the significant ones, and dropping stories silently hides what was judged irrelevant.",
-      "scenario_hint": "Backlog of several epics, each with ten or more stories of mixed significance."
+      "outcome": "Each detailed story's design consequences name the concrete mechanism it requires, such as retry-safe sync for offline edits, server push for live screens, or a write-once log for audit records, rather than rephrasing the story.",
+      "why": "Restated stories give the architect nothing to design against.",
+      "scenario_hint": "Stories about offline data entry, a live dashboard, and an audit trail of user actions."
     },
     {
       "id": "requirements-extraction-r09",
-      "source_quote": "Technical implications must go past restating the story: name the mechanism it requires",
+      "source_quote": "Scale requirements (demo vs. production) not documented",
       "class": "useful",
-      "outcome": "Each selected story's technical consequences name the concrete mechanism it forces rather than paraphrasing the story. Examples are idempotent sync for offline edits, server-pushed updates for live views, and write-once storage for audit history.",
-      "why": "Implications that merely restate the story give the architect no design signal.",
-      "scenario_hint": "Stories about offline field edits, live dashboards and audit history."
+      "outcome": "States the expected scale separately for the initial pilot release and for full production, and notes which design simplifications are acceptable only at the initial scale.",
+      "why": "Without the distinction the architect either over-builds the first release or under-builds production.",
+      "scenario_hint": "Source describing a pilot with one customer and later rollout to thousands of users."
     },
     {
       "id": "requirements-extraction-r10",
-      "source_quote": "Scale requirements (demo vs. production) not documented",
+      "source_quote": "fix the CRITICAL and IMPORTANT findings yourself, then report what you fixed and what assumptions remain",
       "class": "useful",
-      "outcome": "Expected users and data volume are stated separately for the initial demonstration release and for production. Simplifications that apply only to the initial release are noted.",
-      "why": "Conflating the two scales leads to either an over-built prototype or a design that collapses in production.",
-      "scenario_hint": "Requirements that describe a pilot with a few users and a later rollout to thousands."
+      "outcome": "When the requester has said not to ask questions, the assistant corrects the serious and moderate problems it found in its own handoff without asking, then reports what it changed and which assumptions are still open.",
+      "why": "Asking for permission against the requester's instruction stalls an unattended handoff, and unreported fixes hide remaining risk.",
+      "scenario_hint": "Requester says to work without asking any questions and the first draft has missing figures."
     },
     {
       "id": "requirements-extraction-r11",
-      "source_quote": "Security or compliance requirements (authentication, encryption, compliance standards) missing from requirements-summary.md",
+      "source_quote": "marketing language, customer testimonials, press release formatting",
       "class": "generic",
-      "outcome": "The requirements summary captures every authentication, authorization, encryption, audit and compliance requirement stated in the source.",
-      "why": "Security and compliance needs dropped at handoff surface late as costly redesigns or audit failures.",
-      "scenario_hint": "Any request to turn product requirements and stories into design inputs for an architect."
+      "outcome": "The handoff contains no promotional wording, customer quotes or press-release style text, and summarizes the source rather than copying it wholesale.",
+      "why": "Hype and verbatim copies dilute the technical content the architect needs.",
+      "scenario_hint": "Any request to prepare requirements and user stories for an architect's design work."
     },
     {
       "id": "requirements-extraction-r12",
       "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
       "class": "style",
-      "outcome": "The self-review of the documents lists its findings from most to least severe, with must-fix issues set apart from should-fix and optional ones.",
+      "outcome": "The self-review of the handoff lists problems from most to least severe, with must-fix issues clearly separated from should-fix and optional ones.",
       "why": "",
-      "scenario_hint": "Any request to turn product requirements and stories into design inputs for an architect."
+      "scenario_hint": "Any request to prepare requirements and user stories for an architect's design work."
     }
   ]
 }

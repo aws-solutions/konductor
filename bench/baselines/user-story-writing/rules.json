@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "user-story-writing",
-  "skill_md_sha256": "8fb58e3d6d519da84b9b9fe2b1525842dd32bee7cccf682cd93b3ce3a329cf80",
-  "request_context": "A request to turn a feature idea, requirements document or problem statement into a backlog of epics and user stories with acceptance criteria that a development team can plan and build from.",
+  "skill_md_sha256": "cbece124274c9069476e2d565d10f50dec6d656fd9693a2889aee7e26bef7bf3",
+  "request_context": "A request to turn a feature idea, business problem or requirements source into agile backlog items such as epics, user stories and acceptance criteria, or into a requirements document.",
   "rules": [
     {
       "id": "user-story-writing-r01",
-      "source_quote": "MVP produces 10-15 stories for fastest path to value.",
+      "source_quote": "Open the document with two scope requirements: one sentence that names everything in scope, and one that names everything out of scope.",
       "class": "useful",
-      "outcome": "The number of stories matches the requested scope: about ten to fifteen for a minimum viable release, twenty to thirty for a production release, and thirty to forty for a complete version that covers edge cases.",
-      "why": "A backlog far larger or smaller than the requested scope misleads planning and either pads the first release or leaves needed work out.",
-      "scenario_hint": "User asks for a minimum viable set of stories for a new feature described in a paragraph."
+      "outcome": "When a requirements document is asked for, it begins with one statement listing everything included and one statement listing everything excluded. Anything the request leaves unsaid is labelled as presumed rather than stated.",
+      "why": "Without an explicit boundary up front, readers argue later about what was promised and quietly expand the work.",
+      "scenario_hint": "Request to write a requirements document for a new feature, with no user stories asked for."
     },
     {
       "id": "user-story-writing-r02",
-      "source_quote": "The ranges are hard limits, not targets.",
+      "source_quote": "Keep the source's own numbers, timings and triggers, and don't invent limits, expiry periods or business rules it never states.",
       "class": "useful",
-      "outcome": "Every epic states between three and five distinct business objectives. A thinner epic is merged with a neighbour or widened, and one that needs more is split into two epics.",
-      "why": "Epics with one objective or with many objectives are mis-scoped, which makes them hard to prioritise and to call done.",
-      "scenario_hint": "Feature brief covering several loosely related capabilities that must be grouped into epics."
+      "outcome": "Figures, timings and triggers from the source are carried over unchanged, and no new limits, expiry windows or business rules are made up. Any value added to make a criterion testable is visibly marked as presumed, not stated.",
+      "why": "Invented rules look like real requirements and get built and tested as if stakeholders had asked for them.",
+      "scenario_hint": "Feature description that mentions a password reset link but gives no expiry time or retry limit."
     },
     {
       "id": "user-story-writing-r03",
       "source_quote": "A story needing more than 8 criteria is two stories, so split it rather than overflow.",
       "class": "useful",
-      "outcome": "Every story has at least three and no more than eight acceptance conditions. A capability that would need more conditions is broken into separate stories.",
-      "why": "Stories with long condition lists are usually too big for one sprint, and stories with one or two conditions are under-specified for testing.",
-      "scenario_hint": "Complex feature such as checkout or onboarding where one story would naturally accumulate many conditions."
+      "outcome": "Every story has between three and eight acceptance criteria. A story that would need more is split into separate stories rather than given a long list.",
+      "why": "Stories with long criteria lists are too big to estimate or finish in one iteration and hide several capabilities.",
+      "scenario_hint": "Feature with many conditions, such as a checkout flow with payment, address validation, discounts and confirmation."
     },
     {
       "id": "user-story-writing-r04",
-      "source_quote": "Separate filtering, sorting, and display criteria into distinct stories.",
+      "source_quote": "An epic needing more than 5 is two epics.",
       "class": "useful",
-      "outcome": "Each story covers a single capability. Related abilities such as filtering a list, sorting it and changing how it is displayed are written as separate stories.",
-      "why": "Bundled capabilities produce stories that cannot be estimated, delivered or accepted independently.",
-      "scenario_hint": "Request for stories for a searchable, sortable list or dashboard view."
+      "outcome": "Each epic lists between three and five distinct business objectives. Thinner epics are merged or widened, and broader ones are divided into two epics.",
+      "why": "Epics that are too thin or too broad make planning and prioritisation across the backlog unreliable.",
+      "scenario_hint": "Large product idea that needs several epics, such as a full customer support portal."
     },
     {
       "id": "user-story-writing-r05",
-      "source_quote": "don't invent limits, expiry periods or business rules it never states",
+      "source_quote": "Separate filtering, sorting, and display criteria into distinct stories.",
       "class": "useful",
-      "outcome": "Numbers, timings and triggers given in the source are kept exactly. Any limit, expiry period or business rule the source does not give is either left out or clearly marked as an assumption, so it is not presented as a stated requirement.",
-      "why": "Invented thresholds pass silently into the build as if stakeholders had decided them.",
-      "scenario_hint": "Requirements text mentioning password reset links or session timeouts without stating durations or limits."
+      "outcome": "Each story covers a single capability. For example, filtering, ordering and presenting a list are written as separate stories, not bundled into one.",
+      "why": "Bundled capabilities cannot be delivered, tested or deprioritised independently.",
+      "scenario_hint": "Request for stories about a searchable product listing page where users can filter, sort and view results."
     },
     {
       "id": "user-story-writing-r06",
       "source_quote": "Missing error conditions and edge cases in acceptance criteria",
       "class": "useful",
-      "outcome": "The acceptance conditions of each story include failure and edge-case behaviour as well as the success path, for example load or save failures, empty results, duplicates, or references to data that no longer exists.",
-      "why": "Stories that only describe success paths leave error handling undefined, so the error handling is built inconsistently or not at all.",
-      "scenario_hint": "Feature involving saving, loading or sharing user data where failures are plausible."
+      "outcome": "Acceptance criteria cover failure paths and boundary situations, such as invalid input, empty results, timeouts or permission denials, not only the happy path.",
+      "why": "Happy-path-only criteria let defects in error handling pass acceptance unnoticed.",
+      "scenario_hint": "Stories for a file upload feature where size limits, wrong formats and network failures are possible."
     },
     {
       "id": "user-story-writing-r07",
-      "source_quote": "Valuable (clear value to a specific user)",
-      "class": "useful",
-      "outcome": "Stories name concrete personas with a role or context, such as a content reviewer or a site reliability engineer at a large company, rather than a bare 'user' or 'admin', and each story states the benefit to that person.",
-      "why": "Generic personas hide whose problem is being solved and weaken prioritisation and design decisions.",
-      "scenario_hint": "Feature idea for an internal tool used by several different roles."
+      "source_quote": "Acceptance criteria describe implementation details instead of observable behavior",
+      "class": "generic",
+      "outcome": "Acceptance criteria describe what a user or tester can see happen, not how it is built, such as tables, frameworks or code structure.",
+      "why": "Implementation-focused criteria constrain the team needlessly and cannot be verified by acceptance testing.",
+      "scenario_hint": "Any request to write user stories with acceptance criteria."
     },
     {
       "id": "user-story-writing-r08",
-      "source_quote": "If the user says not to ask, don't; list your assumptions instead.",
+      "source_quote": "Personas are generic",
       "class": "useful",
-      "outcome": "When the requester forbids clarifying questions, the answer contains none. It delivers the stories and lists the assumptions it made to fill gaps, in a single place rather than repeated on every story.",
-      "why": "Asking anyway ignores the requester's instruction, and assumptions that are never stated leave reviewers unable to tell what was guessed.",
-      "scenario_hint": "Vague one-line feature idea with the instruction 'don't ask me anything, just write the stories'."
+      "outcome": "Stories name a specific user role with a context, such as a warehouse shift supervisor, instead of a bare generic user or admin.",
+      "why": "Generic roles hide whose need is served and make value and priority impossible to judge.",
+      "scenario_hint": "Feature idea for an internal tool used by several different staff roles."
     },
     {
       "id": "user-story-writing-r09",
-      "source_quote": "Keep traceability to the source section of each requirement",
-      "class": "useful",
-      "outcome": "When the input is a requirements document, each story or epic refers back to the section or item of the document it comes from. The answer also flags ambiguities, missing information and conflicting requirements it found in the document.",
-      "why": "Without links back to the source, reviewers cannot check coverage or resolve disputes about intent.",
-      "scenario_hint": "User pastes a multi-section requirements document and asks for the backlog."
+      "source_quote": "Put assumptions and dependencies in one Assumptions section, not on every story",
+      "class": "style",
+      "outcome": "Presumptions and dependencies are collected in a single separate part of the answer instead of being repeated under each story.",
+      "why": "",
+      "scenario_hint": "Any request to convert a product concept into backlog items."
     },
     {
       "id": "user-story-writing-r10",
-      "source_quote": "Write acceptance criteria as observable behavior and outcomes, not implementation details.",
-      "class": "generic",
-      "outcome": "Acceptance conditions describe what a user or tester can observe the system doing. They do not prescribe databases, frameworks, endpoints or code structure.",
-      "why": "Conditions written as implementation choices cannot be verified by testers and constrain the team unnecessarily.",
-      "scenario_hint": "Any request to write user stories with acceptance criteria."
+      "source_quote": "MVP produces 10-15 stories for fastest path to value.",
+      "class": "useful",
+      "outcome": "When a minimum viable product is requested, the answer delivers roughly ten to fifteen stories focused on the quickest route to value, not a sprawling full feature set.",
+      "why": "An oversized minimum version delays the first release and dilutes focus on core value.",
+      "scenario_hint": "Request for an MVP backlog for a new mobile booking app."
     },
     {
       "id": "user-story-writing-r11",
-      "source_quote": "Acceptance criteria use vague terms",
-      "class": "generic",
-      "outcome": "Acceptance conditions are measurable and verifiable. Words like 'fast', 'easy' or 'intuitive' are replaced by concrete, checkable outcomes.",
-      "why": "Vague conditions cannot be tested, so the team and the stakeholders disagree about when a story is done.",
-      "scenario_hint": "Any request to write user stories with acceptance criteria."
+      "source_quote": "If the user says not to ask, don't; list your assumptions instead.",
+      "class": "useful",
+      "outcome": "When told to skip clarifying questions, the answer poses none. It delivers the stories and states the presumptions it made to fill the gaps.",
+      "why": "Asking anyway ignores the instruction and stalls delivery, while silent guessing hides risk.",
+      "scenario_hint": "Vague one-line feature idea with the instruction to just write the stories without asking questions."
     },
     {
       "id": "user-story-writing-r12",
       "source_quote": "As a <specific persona>, I want <action> so that <benefit>.",
       "class": "style",
-      "outcome": "Stories are grouped under titled epics. Each epic has a short description, a bulleted list of objectives and a list of its stories. Each story has a short title, a one-sentence statement naming the role, the desired action and the benefit, and a bulleted list of acceptance conditions.",
+      "outcome": "Each story is phrased as one sentence naming who wants it, what they want to do, and the benefit they get.",
       "why": "",
-      "scenario_hint": "Any request to turn a feature into epics and user stories."
+      "scenario_hint": "Any request to write user stories for a feature."
     }
   ]
 }

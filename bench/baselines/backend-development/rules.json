@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "backend-development",
-  "skill_md_sha256": "052cadd2be175e629e5a0a87436b0a23440d7bd1b605aba4b6ec20185add522e",
-  "request_context": "A request to change backend code in a TypeScript/Node service, such as fixing a code review finding, adding a Lambda handler or service method, or optimizing DynamoDB access, with a report of what was changed.",
+  "skill_md_sha256": "5d265f656515827e928507e5038937c781e22d5a7be5f1039bd8d2c54061f620",
+  "request_context": "A request to change server-side code in a TypeScript/Node codebase, such as Lambda handlers, service logic or DynamoDB access, to fix a code quality problem, add a feature or improve efficiency.",
   "rules": [
     {
       "id": "backend-development-r01",
       "source_quote": "Make minimal changes, only fix the specific issue.",
       "class": "useful",
-      "outcome": "The change touches only the reported problem. It leaves unrelated files, refactors, renames and reformatting out of the diff.",
-      "why": "Unrelated edits bloat the review, hide the real fix and risk regressions nobody asked for.",
-      "scenario_hint": "Review comment asking to fix one null-handling bug in a handler that also has other stylistic quirks."
+      "outcome": "The change is limited to the reported problem. Unrelated files, formatting and nearby code that was not asked about are left untouched.",
+      "why": "Drive-by edits widen the review surface and slip in unrequested regressions.",
+      "scenario_hint": "Request to fix one flagged problem in a handler file that also contains other imperfect code."
     },
     {
       "id": "backend-development-r02",
       "source_quote": "Catch it by type and map it to a specific response",
       "class": "useful",
-      "outcome": "Rerouting a call through a different layer can expose new failure modes, such as invalid state transitions or failed write preconditions. Each one is caught by its specific error type and returned as a matching client-error status, not left to surface as a generic server error. Each such path has a test.",
-      "why": "Otherwise client mistakes turn into unexplained 500 responses and alerting noise, and the new path goes unverified.",
-      "scenario_hint": "Fix that moves a handler's direct database update behind a service method that validates status transitions."
+      "outcome": "When the fix routes a call through a service or data-access layer that enforces extra checks, each new failure those checks can raise is caught by its type and returned as a specific client-error status rather than a generic server error. Each such path also gets a test.",
+      "why": "Newly reachable validation errors otherwise surface to callers as unexplained 500s.",
+      "scenario_hint": "Handler that writes to the database directly being changed to go through a service method that validates state transitions."
     },
     {
       "id": "backend-development-r03",
-      "source_quote": "Name the behavior change in your final message, so the reviewer can decide on it",
+      "source_quote": "Keep observable behavior you weren't asked to change",
       "class": "useful",
-      "outcome": "The closing summary explicitly lists every externally visible behavior change, such as new status codes or altered log fields, along with each assumption made.",
-      "why": "Reviewers approve changes whose side effects they never saw, and clients break unexpectedly.",
-      "scenario_hint": "Change that makes an endpoint return a new error status in a case that used to succeed or fail differently."
+      "outcome": "Status codes, response payloads, logged text and structured log attributes, and the exception kinds that callers already handle stay as they were, except where the request asked to change them. Any unavoidable change is called out explicitly.",
+      "why": "Clients, dashboards and alerts depend on these details and break silently when they shift.",
+      "scenario_hint": "Refactor of a handler's internals where the response shape and log lines could easily drift."
     },
     {
       "id": "backend-development-r04",
       "source_quote": "No extra queries; use return values from write operations",
       "class": "useful",
-      "outcome": "After a write, the code uses the item returned by the write itself instead of issuing a separate read to fetch the updated record.",
-      "why": "The extra read adds latency and cost, and can return stale or inconsistent data.",
+      "outcome": "Reuses the item returned by an update or put, for example by requesting the new values, instead of issuing a follow-up read to fetch what was just written.",
+      "why": "An extra read adds latency and cost, and it can return stale or racing data.",
       "scenario_hint": "Handler that updates a record and then immediately reads it back to build the response."
     },
     {
       "id": "backend-development-r05",
-      "source_quote": "Use conditional writes to prevent race conditions",
+      "source_quote": "Atomic operations use transactions for multi-item updates",
       "class": "useful",
-      "outcome": "Updates spanning several related items are made all-or-nothing. Read-then-write sequences are protected by a condition on the write, so concurrent requests cannot corrupt state.",
-      "why": "Non-atomic or unguarded updates cause intermittent data corruption that tests rarely reveal.",
-      "scenario_hint": "Feature that decrements stock on one item and creates an order item in two separate DynamoDB calls."
+      "outcome": "Updates that must change several records together are made all-or-nothing. Read-then-write sequences are guarded by a condition check on the write, so concurrent requests cannot overwrite each other.",
+      "why": "Partial or racing writes corrupt data intermittently in ways tests rarely catch.",
+      "scenario_hint": "Feature that decrements a balance on one record and creates a related record in separate calls."
     },
     {
       "id": "backend-development-r06",
-      "source_quote": "No `any` types in production code (test mocks are the only exception)",
+      "source_quote": "Use `??` for null/undefined checks, not `||`",
       "class": "useful",
-      "outcome": "Production code introduces no untyped escape-hatch types. Values get concrete or derived types, and loose typing appears only in test mocks.",
-      "why": "Untyped values disable compile-time checks and let shape mismatches reach runtime.",
-      "scenario_hint": "Request to parse an incoming event body and pass it into a service method."
+      "outcome": "Defaults for missing values use nullish coalescing, so legitimate values such as 0, false or an empty string are preserved instead of being replaced by the default.",
+      "why": "Logical-or defaults silently discard valid falsy values and cause subtle bugs.",
+      "scenario_hint": "Code that sets a default page size or count from an optional input field."
     },
     {
       "id": "backend-development-r07",
-      "source_quote": "Use `??` for null/undefined checks, not `||`",
+      "source_quote": "No `any` types in production code",
       "class": "useful",
-      "outcome": "Defaults for missing values use nullish coalescing, so legitimate falsy values like zero, false or an empty string are not overwritten. Non-null assertions are preceded by an actual check.",
-      "why": "Logical-or defaults silently replace valid falsy values, and unchecked assertions crash at runtime.",
-      "scenario_hint": "Code that defaults an optional numeric limit or quantity field from a request."
+      "outcome": "Production code uses concrete or derived types (picked, partial or omitted versions of existing types) instead of type-checking escape hatches. Loose typing is tolerated only in test mocks.",
+      "why": "Escape-hatch types switch off the compiler's protection exactly where bugs hide.",
+      "scenario_hint": "Service method whose parameters and return value are currently untyped."
     },
     {
       "id": "backend-development-r08",
-      "source_quote": "Keep observable behavior you weren't asked to change",
+      "source_quote": "Validate before non-null assertions (`!`)",
       "class": "useful",
-      "outcome": "Status codes, payload shapes, log text and logged field names, and the exception types that callers already catch remain unchanged unless the request asked to change them.",
-      "why": "Dashboards, alerts and client error handling depend on these and break silently when they shift.",
-      "scenario_hint": "Refactor of a handler's error handling where the existing logs feed monitoring queries."
+      "outcome": "Before telling the compiler a value is definitely present, the code checks that it actually exists and handles the missing case.",
+      "why": "Unchecked assertions turn absent data into runtime crashes the compiler was meant to prevent.",
+      "scenario_hint": "Handler that reads a path parameter or optional database attribute and uses it as if always present."
     },
     {
       "id": "backend-development-r09",
-      "source_quote": "Create shared fixture factories for test data, not inline objects",
+      "source_quote": "Use specific error types, not generic `Error`",
       "class": "useful",
-      "outcome": "New or changed tests build their data through shared, reusable test-data builders, not ad hoc object literals repeated in each test. Assertions on unordered results do not depend on order.",
-      "why": "Inline test data drifts from the real model and makes tests brittle and repetitive.",
-      "scenario_hint": "Adding tests for a service method that returns a list of records."
+      "outcome": "Failures are raised as distinct, named error classes and caught selectively by type, rather than thrown as plain errors or swallowed by a catch-everything block.",
+      "why": "Generic errors and blanket catches hide the real failure and prevent correct responses.",
+      "scenario_hint": "Service code that throws plain errors for both not-found and validation failures."
     },
     {
       "id": "backend-development-r10",
       "source_quote": "Do not add a layer it lacks.",
       "class": "useful",
-      "outcome": "The change follows the layering the codebase already has. It introduces no new architectural layers, design patterns or abstractions for hypothetical future needs.",
-      "why": "Speculative abstraction adds complexity and maintenance cost without solving the actual problem.",
-      "scenario_hint": "Small feature in a service where handlers call data access directly and no intermediate layer exists."
+      "outcome": "The solution fits the architecture already present and does not introduce new layers, design-pattern abstractions or extension points for hypothetical future needs.",
+      "why": "Speculative abstractions add complexity and maintenance cost without solving a real problem.",
+      "scenario_hint": "Small feature request in a codebase whose handlers call the database through a single simple module."
     },
     {
       "id": "backend-development-r11",
-      "source_quote": "Keep changes backward compatible; a breaking change needs a migration path.",
+      "source_quote": "How you verified it: the command you ran and its result.",
       "class": "generic",
-      "outcome": "The change keeps existing callers and stored data working. Any unavoidable incompatibility comes with a clear upgrade route.",
-      "why": "Breaking changes without a transition plan cause outages for existing clients and data.",
-      "scenario_hint": "Any request to change backend code in a TypeScript/Node service."
+      "outcome": "The answer states how the change was verified, giving the command run and its outcome. If nothing could be run, it admits this up front and supplies the precise command someone else can run to check it.",
+      "why": "Unverified claims of correctness push hidden compile or test failures onto the reviewer.",
+      "scenario_hint": "Any request to change server-side code in a TypeScript/Node codebase."
     },
     {
       "id": "backend-development-r12",
       "source_quote": "End with a final message that covers each changed file:",
       "class": "style",
-      "outcome": "The answer ends with a per-file summary. Each entry gives the file path, the problem with line numbers from the original file, a short before/after or diff snippet, and the verification command with its result, or a statement that it could not be run plus the exact command.",
+      "outcome": "The closing summary goes file by file. For each file it gives the path, the problem with its location in the pre-change source by line, a short before/after or diff snippet, and the possible side effects and assumptions.",
       "why": "",
-      "scenario_hint": "Any request to change backend code in a TypeScript/Node service."
+      "scenario_hint": "Any request to change server-side code in a TypeScript/Node codebase."
     }
   ]
 }

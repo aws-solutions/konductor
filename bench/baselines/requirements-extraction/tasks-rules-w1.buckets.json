@@ -68,23 +68,23 @@
     "requirements-extraction-rules-1": {
       "1": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r01"
+        "rule_id": "requirements-extraction-r08"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r01"
+        "rule_id": "requirements-extraction-r08"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r02"
+        "rule_id": "requirements-extraction-r08"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r02"
+        "rule_id": "requirements-extraction-r01"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r07"
+        "rule_id": "requirements-extraction-r06"
       },
       "6": {
         "bucket": "guard",
@@ -94,11 +94,11 @@
     "requirements-extraction-rules-2": {
       "1": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r03"
+        "rule_id": "requirements-extraction-r02"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r03"
+        "rule_id": "requirements-extraction-r02"
       },
       "3": {
         "bucket": "value",
@@ -106,11 +106,11 @@
       },
       "4": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r05"
+        "rule_id": "requirements-extraction-r03"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r04"
+        "rule_id": "requirements-extraction-r05"
       },
       "6": {
         "bucket": "guard",
@@ -128,11 +128,11 @@
       },
       "3": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r09"
+        "rule_id": "requirements-extraction-r06"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r09"
+        "rule_id": "requirements-extraction-r06"
       },
       "5": {
         "bucket": "value",
@@ -140,7 +140,7 @@
       },
       "6": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r06"
+        "rule_id": "requirements-extraction-r04"
       },
       "7": {
         "bucket": "guard",
@@ -150,11 +150,11 @@
     "requirements-extraction-rules-4": {
       "1": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r08"
+        "rule_id": "requirements-extraction-r07"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r08"
+        "rule_id": "requirements-extraction-r07"
       },
       "3": {
         "bucket": "value",
@@ -162,11 +162,11 @@
       },
       "4": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r07"
+        "rule_id": "requirements-extraction-r08"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r07"
+        "rule_id": "requirements-extraction-r01"
       },
       "6": {
         "bucket": "guard",
@@ -188,11 +188,11 @@
       },
       "4": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r04"
+        "rule_id": "requirements-extraction-r02"
       },
       "5": {
-        "bucket": "value",
-        "rule_id": "requirements-extraction-r01"
+        "bucket": "format",
+        "rule_id": "requirements-extraction-r12"
       },
       "6": {
         "bucket": "guard",
@@ -202,41 +202,33 @@
     "requirements-extraction-rules-6": {
       "1": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r06"
+        "rule_id": "requirements-extraction-r05"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r06"
+        "rule_id": "requirements-extraction-r03"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r06"
+        "rule_id": "requirements-extraction-r03"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r06"
+        "rule_id": "requirements-extraction-r09"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r03"
+        "rule_id": "requirements-extraction-r09"
       },
       "6": {
-        "bucket": "value",
-        "rule_id": "requirements-extraction-r03"
-      },
-      "7": {
         "bucket": "guard",
         "rule_id": "requirements-extraction-r11"
-      },
-      "8": {
-        "bucket": "format",
-        "rule_id": "requirements-extraction-r12"
       }
     },
     "requirements-extraction-rules-7": {
       "1": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r02"
+        "rule_id": "requirements-extraction-r01"
       },
       "2": {
         "bucket": "value",
@@ -244,15 +236,15 @@
       },
       "3": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r09"
+        "rule_id": "requirements-extraction-r02"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r09"
+        "rule_id": "requirements-extraction-r10"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r05"
+        "rule_id": "requirements-extraction-r10"
       },
       "6": {
         "bucket": "guard",
@@ -262,19 +254,19 @@
     "requirements-extraction-rules-8": {
       "1": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r10"
+        "rule_id": "requirements-extraction-r06"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r10"
+        "rule_id": "requirements-extraction-r06"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r01"
+        "rule_id": "requirements-extraction-r06"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "requirements-extraction-r08"
+        "rule_id": "requirements-extraction-r04"
       },
       "5": {
         "bucket": "value",
@@ -283,10 +275,6 @@
       "6": {
         "bucket": "guard",
         "rule_id": "requirements-extraction-r11"
-      },
-      "7": {
-        "bucket": "format",
-        "rule_id": "requirements-extraction-r12"
       }
     }
   }

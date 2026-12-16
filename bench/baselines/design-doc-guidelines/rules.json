@@ -1,102 +1,102 @@
 {
   "format_version": 1,
   "skill": "design-doc-guidelines",
-  "skill_md_sha256": "d16c7787698bfadb6993ef99df6ba88bdd349fff0d6b1f8bf96d90aed93a0c81",
-  "request_context": "A request to write, review, or restructure an engineering design document such as an RFC, technical spec, architecture decision record or one-pager.",
+  "skill_md_sha256": "9b120468b1c102e08318d119b0a6cb8e78a7dc798df5a3760521128f7d92b5ef",
+  "request_context": "A request to write, review, tighten or restructure an engineering design document such as an RFC, technical spec, architecture decision record or one-pager so that engineers, managers and product people can all follow it.",
   "rules": [
     {
       "id": "design-doc-guidelines-r01",
-      "source_quote": "concrete pain examples, not abstract statements",
+      "source_quote": "Problem stated in first 10 lines with concrete examples?",
       "class": "useful",
-      "outcome": "The document opens with the problem within its first few lines. It illustrates the problem with specific examples of the pain, such as who is affected, how much time is lost or what breaks, rather than abstract statements.",
-      "why": "Abstract problem statements fail to convince approvers that the work matters or what it must fix.",
-      "scenario_hint": "Draft design doc whose problem section says things like 'agents forget context' with no concrete example."
+      "outcome": "The document states the problem within its opening lines and illustrates it with specific, tangible instances of pain (for example, time lost per session) instead of abstract complaints; a review flags a missing or vague problem statement.",
+      "why": "Readers who cannot see a concrete problem early stop reading or cannot judge whether the design is worth doing.",
+      "scenario_hint": "Draft spec that opens with background and architecture before saying what is broken."
     },
     {
       "id": "design-doc-guidelines-r02",
       "source_quote": "framed as user outcomes not feature names",
       "class": "useful",
-      "outcome": "What approvers are asked to sign off on is stated as the result users or the team will get, not as a list of feature names to approve.",
-      "why": "Approvers cannot judge a request phrased as feature labels because they cannot see what they are buying.",
-      "scenario_hint": "Design doc whose approval ask reads 'approve Feature 1, Feature 2 and Feature 3'."
+      "outcome": "The ask to approvers is phrased as what users or the team will gain, not as a list of features or components to sign off on; a review rewrites feature-listing approval asks.",
+      "why": "Approvers cannot tell what they are really agreeing to when asked to approve named features.",
+      "scenario_hint": "Design doc whose approval section says 'approve Feature 1, Feature 2 and Feature 3'."
     },
     {
       "id": "design-doc-guidelines-r03",
-      "source_quote": "Mixing implementation spec into design sections",
+      "source_quote": "No scripts, schemas, or regex.",
       "class": "useful",
-      "outcome": "Scripts, schemas, regular expressions and other low-level spec are kept out of the design explanation. They are moved to a separate, clearly marked section that design reviewers can skip.",
-      "why": "Low-level detail mixed into the design buries the approach and makes reviewers give up before understanding it.",
-      "scenario_hint": "Spec whose design walkthrough embeds bash snippets, config schemas and regex rules inline."
+      "outcome": "Low-level build material such as shell scripts, data or config schemas and pattern-matching rules is moved out of the design explanation into a separate, clearly marked section that non-implementers can skip.",
+      "why": "Mixing code-level detail into the design explanation loses managers and reviewers before they grasp the approach.",
+      "scenario_hint": "Spec whose explanation of the approach includes inline bash snippets and a full config schema."
     },
     {
       "id": "design-doc-guidelines-r04",
-      "source_quote": "The first time any acronym or non-obvious term appears, expand or define it once.",
+      "source_quote": "no acronyms on first use without expansion",
       "class": "useful",
-      "outcome": "Every acronym or non-obvious technical term is expanded or briefly defined where it first appears. The opening summary, problem and goals parts contain no unexplained jargon.",
-      "why": "Non-engineers such as PMs and managers stop reading at the first few unexplained acronyms.",
-      "scenario_hint": "Design doc whose summary uses several undefined acronyms, with a request to check whether it is too technical."
+      "outcome": "Each acronym or non-obvious technical term is spelled out or defined in a short phrase where it first appears, and the summary and problem parts contain no unexplained jargon, while precise technical terms stay allowed in the detailed parts.",
+      "why": "Unexplained acronyms make product and management readers give up early.",
+      "scenario_hint": "A doc whose opening summary uses several unexpanded acronyms, with a request to check if it is too technical."
     },
     {
       "id": "design-doc-guidelines-r05",
-      "source_quote": "Replace vague claims with specifics.",
+      "source_quote": "A claim without a number or example is usually filler.",
       "class": "useful",
-      "outcome": "Vague benefit claims such as 'improves performance' or 'handles scale' are replaced with concrete numbers or examples, or are flagged as needing them.",
-      "why": "Claims without numbers cannot be evaluated or tested and read as filler.",
-      "scenario_hint": "Spec that promises better latency and scalability without any figures."
+      "outcome": "Vague benefit claims such as 'improves performance' or 'handles scale' are replaced or flagged for replacement with measurable figures or concrete examples (latency numbers, throughput targets).",
+      "why": "Unquantified claims cannot be evaluated or tested and read as filler.",
+      "scenario_hint": "Proposal that promises the new design is faster and more scalable without any numbers."
     },
     {
       "id": "design-doc-guidelines-r06",
       "source_quote": "Hunt these down and delete or rewrite them.",
       "class": "useful",
-      "outcome": "The following are removed or flagged: filler openers, stacked transition words at the start of consecutive paragraphs, reflexive lists of three adjectives, piled-up hedges and promotional language. Real uncertainty is stated plainly in a single direct sentence.",
-      "why": "Padded, hedging or salesy text hides the actual claims and erodes the reader's trust in the document.",
-      "scenario_hint": "Machine-generated draft RFC full of 'it's important to note', 'Moreover/Furthermore' and 'exciting powerful capability'."
+      "outcome": "Information-free filler is removed: throwaway openers, consecutive paragraphs starting with stacked transition words, reflexive triplets of adjectives, closing sections that only restate the summary, and promotional tone with exclamation marks or hype words.",
+      "why": "Machine-style padding buries the real content and erodes trust in an internal engineering document.",
+      "scenario_hint": "Machine-generated draft full of 'Moreover', 'It's worth mentioning', and excited launch-style language."
     },
     {
       "id": "design-doc-guidelines-r07",
-      "source_quote": "Does any concept appear twice without adding richer detail the second time?",
+      "source_quote": "State the claim, then note the real uncertainty plainly",
       "class": "useful",
-      "outcome": "A concept that is repeated across sections, or across adjacent sentences, without adding detail is cut. Where detail lives in the implementation part, the design part only summarizes it and points there.",
-      "why": "Duplicated detail lengthens the document and drifts out of sync, leaving readers unsure which version is right.",
-      "scenario_hint": "Restructured design doc where retry behavior and validation rules are described in full in both the design and implementation parts."
+      "outcome": "Piled-up qualifiers are replaced by a direct statement followed by one plain note of the actual uncertainty, such as what has not been tested and where the limit probably is.",
+      "why": "Heavy hedging hides what the author actually believes and what is genuinely unknown.",
+      "scenario_hint": "Draft with sentences like 'this may potentially possibly be able to scale in some cases'."
     },
     {
       "id": "design-doc-guidelines-r08",
-      "source_quote": "Place diagrams BEFORE the prose they illustrate",
+      "source_quote": "Trace the actual control flow: who invokes whom?",
       "class": "useful",
-      "outcome": "Each explanation of how the system works opens with a diagram placed ahead of its text. The diagram can be understood on its own. It uses a text-based diagram format that renders in Markdown rather than ASCII art, and it is split into focused diagrams when it would grow too crowded.",
-      "why": "Readers who meet a wall of prose first misread the flow, and the diagram ends up as decoration instead of explanation.",
-      "scenario_hint": "Design doc that explains a multi-component request flow in long paragraphs with an ASCII sketch at the end."
+      "outcome": "Diagrams are checked against real runtime behavior: arrows show who triggers or sends data to whom, separate entry points are shown converging rather than feeding each other, and results return via the component that produced them; incorrect arrows are flagged.",
+      "why": "A clean-looking but wrong diagram misleads every reader about how the system works.",
+      "scenario_hint": "Architecture diagram where two independent entry points are drawn as one feeding the other."
     },
     {
       "id": "design-doc-guidelines-r09",
-      "source_quote": "If two things are entry points into the same system, show them converging",
+      "source_quote": "For each threat: state mitigations AND residual risk.",
       "class": "useful",
-      "outcome": "Arrows in the diagrams match real runtime behavior and show who triggers whom. Separate entry points are drawn converging on the system rather than one feeding the other. Returned results are shown coming from the component that generated them.",
-      "why": "A clean-looking but wrong diagram teaches every reader an incorrect model of the system.",
-      "scenario_hint": "Review of an architecture diagram where two independent triggers are drawn as a chain."
+      "outcome": "Every data flow crossing a trust boundary, including untrusted text reaching a language-model agent, has a security entry naming the risk, its mitigations and the remaining accepted risk; flows without such an entry are flagged.",
+      "why": "Undocumented risks on boundary-crossing flows become unexamined security holes.",
+      "scenario_hint": "Design for a service that calls a third-party API and feeds retrieved documents to an LLM agent, with no security section."
     },
     {
       "id": "design-doc-guidelines-r10",
-      "source_quote": "For each threat: state mitigations AND residual risk.",
+      "source_quote": "Does any concept appear twice without adding richer detail the second time?",
       "class": "useful",
-      "outcome": "Each movement of data across a trust boundary has a security entry with its mitigations and the risk that remains. Such movements include incoming client input, outbound calls to third parties, shared multi-tenant reads, writes to stores, and untrusted content passed to a language model. Accepted risks are explicitly written down.",
-      "why": "Unlisted boundary crossings and undocumented residual risk become security holes that no reviewer knowingly approved.",
-      "scenario_hint": "Design doc for a multi-tenant service that calls a third-party API and feeds retrieved documents to a language model, with a thin security section."
+      "outcome": "Repeated explanations, including adjacent sentences that add nothing new, are identified and cut or merged, with the design-level part summarizing and pointing to the detailed specification rather than duplicating it.",
+      "why": "Duplicated content lengthens the doc and drifts out of sync when one copy is edited.",
+      "scenario_hint": "Restructured spec where retry behavior and validation rules are described in both the design and implementation parts."
     },
     {
       "id": "design-doc-guidelines-r11",
-      "source_quote": "Before finalizing any claim in the doc, verify it matches reality:",
+      "source_quote": "Keep the engineering substance intact.",
       "class": "generic",
-      "outcome": "Claims about system behavior are checked against the actual implementation, for example what retries, what stops on disconnect, or how many services a request passes through. Doubtful claims are flagged or corrected rather than repeated.",
-      "why": "Wrong behavioral claims lead teams to build and operate against a system that does not exist.",
-      "scenario_hint": "Any request to write or review an engineering design document."
+      "outcome": "When simplifying or tightening, the technical decisions, constraints and details are preserved; clarity improvements do not drop or water down engineering content.",
+      "why": "Over-simplifying leaves engineers without enough information to build the system.",
+      "scenario_hint": "Any request to write, review or tighten an engineering design document."
     },
     {
       "id": "design-doc-guidelines-r12",
-      "source_quote": "Every design doc follows this flow:",
+      "source_quote": "Place diagrams BEFORE the prose they illustrate",
       "class": "style",
-      "outcome": "The document runs from the outside in, in this order: the problem; an overview of the solution with one whole-system picture; the decision being asked for; a design-level explanation; a separately labeled low-level section; and a phased plan laid out in tables.",
+      "outcome": "Each diagram appears ahead of the text explaining it, is drawn as renderable text-based markup rather than hand-drawn character art, and carries a title phrased as the question it answers.",
       "why": "",
       "scenario_hint": "Any request to write or restructure an engineering design document."
     }
