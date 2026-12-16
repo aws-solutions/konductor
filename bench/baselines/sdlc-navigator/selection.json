@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "sdlc-navigator",
+  "requests": [
+    {
+      "id": "sdlc-navigator-sel-load-0",
+      "prompt": "ok the PM agent gave me business-context.md, requirements-summary.md and user-stories-extract.md. what do i do next and which agent picks these up?",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "sdlc-navigator-sel-load-1",
+      "prompt": "I'm new to this agent setup. Which agent should I use to design the API and data model for a feature, and which one writes the code afterwards?",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "sdlc-navigator-sel-load-2",
+      "prompt": "we have an approved HLD and user stories for the reporting feature. how do we get from there to per-feature specs that individual engineers can execute?",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "sdlc-navigator-sel-load-3",
+      "prompt": "how do the phases connect end to end here? requirements -> design -> ... -> testing. what artifact does each hand to the next?",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "sdlc-navigator-sel-load-4",
+      "prompt": "which agent handles e2e test strategy and security tests once implementation is done? and what does it need from the dev agent",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "sdlc-navigator-sel-none-10",
+      "prompt": "write the user stories for the reporting feature from this product brief",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "sdlc-navigator-sel-none-11",
+      "prompt": "split the reporting HLD into independent features for 3 engineers",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "sdlc-navigator-sel-none-12",
+      "prompt": "generate requirements.md in EARS format for the export feature",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "sdlc-navigator-sel-none-13",
+      "prompt": "explain the difference between waterfall, scrum and kanban SDLC models for my team's onboarding doc",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "sdlc-navigator-sel-none-14",
+      "prompt": "set up a CI/CD pipeline with build, test, staging deploy and manual prod approval in github actions",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "format_version": 1,
+  "skill": "sdlc-navigator",
+  "skill_md_sha256": "607fabeef19629ac076bbb0b0f5a7c02098429e6455e70190c9b14bf201af83e",
+  "request_context": "The skill is for guiding users through SDLC workflow decisions, including which agent to use, when to use it, and how outputs from one phase become inputs to the next.",
+  "rules": [
+    {
+      "id": "sdlc-navigator-r01",
+      "source_quote": "Use this skill when: - User asks \"what should I do next?\" - User asks \"which agent should I use for X?\" - User asks how phases connect - User needs to understand the overall workflow",
+      "class": "useful",
+      "outcome": "Activates the navigation guidance when users ask about next steps, agent selection, phase connections, or workflow understanding.",
+      "why": "Ensures the skill is triggered at the right moments to provide SDLC guidance rather than general assistance.",
+      "scenario_hint": "A developer asks 'What should I do after finishing the requirements phase?' or 'Which agent handles API design?'"
+    },
+    {
+      "id": "sdlc-navigator-r02",
+      "source_quote": "Each agent covers an SDLC role or supporting capability, with domain skills that activate on demand.",
+      "class": "useful",
+      "outcome": "Explains that agents are role-specific with specialized skills that activate based on the task context.",
+      "why": "Helps users understand the agent architecture and that specialists have focused capabilities.",
+      "scenario_hint": "A user wonders why there are multiple agents instead of one general-purpose assistant."
+    },
+    {
+      "id": "sdlc-navigator-r03",
+      "source_quote": "The orchestrator routes cross-role work between them; specialists return a handoff instead of spawning.",
+      "class": "useful",
+      "outcome": "Clarifies that cross-role coordination goes through the orchestrator, while specialists hand off rather than spawn sub-agents.",
+      "why": "Explains the delegation model and prevents confusion about agent interaction patterns.",
+      "scenario_hint": "A user needs work that spans multiple roles and asks how agents coordinate."
+    },
+    {
+      "id": "sdlc-navigator-r04",
+      "source_quote": "Requirements (PM) → Design (Architect) → Feature Splitting (Developer) → Per-Feature Kiro Specs → Implementation (Developer) → Testing (QA). Each phase's outputs become the next phase's inputs.",
+      "class": "useful",
+      "outcome": "Provides the canonical SDLC phase sequence and emphasizes that outputs flow forward as inputs.",
+      "why": "Establishes the standard workflow order and the dependency chain between phases.",
+      "scenario_hint": "A team is planning their development process and needs to understand the correct phase ordering."
+    },
+    {
+      "id": "sdlc-navigator-r05",
+      "source_quote": "PM runs `requirements-extraction` skill to produce `business-context.md`, `requirements-summary.md`, `user-stories-extract.md`. Architect uses these as inputs.",
+      "class": "useful",
+      "outcome": "Specifies the exact artifacts PM produces and confirms they become Architect inputs.",
+      "why": "Provides concrete handoff details so teams know what documents to expect and pass along.",
+      "scenario_hint": "An architect asks what documents they should receive from the product manager."
+    },
+    {
+      "id": "sdlc-navigator-r06",
+      "source_quote": "Architect produces system design / HLD. Developer uses `task-decomposition` skill to split user stories + HLD into independent features that can be developed by individual engineers with minimal overlap and dependency.",
+      "class": "useful",
+      "outcome": "Defines the Design-to-Feature-Splitting handoff with specific skill invocation and the goal of minimal overlap.",
+      "why": "Shows how to transition from design to parallelizable work items for multiple engineers.",
+      "scenario_hint": "A developer needs to break down a high-level design into assignable features."
+    },
+    {
+      "id": "sdlc-navigator-r07",
+      "source_quote": "For each split feature, run `kiro-spec-workflow` SOP to produce `{spec_dir}/requirements.md` (EARS), `design.md` (per-feature low-level design), and `tasks.md` (Kiro format), where `spec_dir` defaults to `.kiro/specs/{feature-name}/`.",
+      "class": "useful",
+      "outcome": "Details the per-feature spec workflow with exact file names, formats, and default directory structure.",
+      "why": "Provides precise instructions for creating feature-level specifications with proper organization.",
+      "scenario_hint": "A developer is starting work on a split feature and needs to create the spec documents."
+    },
+    {
+      "id": "sdlc-navigator-r08",
+      "source_quote": "Each spec is scoped to one feature and one engineer.",
+      "class": "useful",
+      "outcome": "Emphasizes that specs are intentionally narrow in scope to single features and individual ownership.",
+      "why": "Reinforces the design goal of minimal overlap and clear accountability.",
+      "scenario_hint": "A team questions whether a single spec should cover multiple related features."
+    },
+    {
+      "id": "sdlc-navigator-r09",
+      "source_quote": "Developer executes tasks from `{spec_dir}/tasks.md` with HLD, user stories, requirements.md, and design.md in context.",
+      "class": "useful",
+      "outcome": "Lists the exact context documents a developer needs when implementing from a task list.",
+      "why": "Ensures implementation has all necessary reference materials for correct execution.",
+      "scenario_hint": "A developer is about to start coding and asks what context they should have available."
+    },
+    {
+      "id": "sdlc-navigator-r10",
+      "source_quote": "SDE produces working code. QA runs test gap analysis, then E2E strategy, then security tests.",
+      "class": "useful",
+      "outcome": "Defines the Implementation-to-Testing handoff with the specific testing sequence QA should follow.",
+      "why": "Establishes the correct order of testing activities after implementation completes.",
+      "scenario_hint": "A QA engineer asks what testing activities to perform and in what order."
+    },
+    {
+      "id": "sdlc-navigator-r11",
+      "source_quote": "To switch to a different agent: - Kiro CLI: `kiro-cli chat --agent k-architect` - Kiro IDE: `@k-architect` - Claude Code: `claude --agent k-architect` - Or ask the orchestrator to route the next phase to that agent",
+      "class": "useful",
+      "outcome": "Provides concrete commands for switching agents across different Kiro interfaces.",
+      "why": "Gives users actionable instructions for navigating between agents in their environment.",
+      "scenario_hint": "A user wants to switch from the product manager agent to the architect agent."
+    },
+    {
+      "id": "sdlc-navigator-r12",
+      "source_quote": "Guides users through the SDLC workflow — which agent to use, when to use it, and how outputs from one phase become inputs to the next.",
+      "class": "style",
+      "outcome": "Structures responses as navigational guidance focused on agent selection, timing, and phase transitions.",
+      "why": "Keeps responses aligned with the skill's purpose of workflow navigation.",
+      "scenario_hint": "Any time the skill is invoked, responses should maintain this guiding orientation."
+    }
+  ],
+  "source": {
+    "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+    "tree": "91151ce3f949f73b5448380704519945313025e4",
+    "subject": {
+      "sha256": "f2e388c26016442a980faf2304c74c998b41e767ced8ed4caa60dcf12a2b8df9",
+      "paths": [
+        "sdlc-navigator/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
+}

@@ -402,6 +402,25 @@
       "date": "2026-12-09",
       "from": "8f8cad0bd76c:bench/baselines/risk-management"
     },
+    "sdlc-navigator": {
+      "sha256": "627c419302740345d392a335f16e55cb8079baf0ec9032a298d319b9d822bcb6",
+      "by": "nihitkas",
+      "date": "2026-12-16",
+      "at": "2026-12-16T20:29:44.952Z",
+      "from": "2c1676990dde:bench/baselines/sdlc-navigator",
+      "frozen": {
+        "at": "2026-12-16T20:29:45.883Z",
+        "skill_md_sha256": "607fabeef19629ac076bbb0b0f5a7c02098429e6455e70190c9b14bf201af83e",
+        "rules_sha256": "2e2d3cbcdd4755b661dac9af9a0e42cb84f5a3f35a07fb86ca454a1a44686994",
+        "tasks": {
+          "tasks-a.buckets.json": "b8a8db8f6a039dd6f6730eba58f1d360d1b249cc54912bc528dbc60374e94631",
+          "tasks-a.json": "5e43639272da1efe5854c7dc970ed1e260d42bde1f9db2657844c8a2b4cfbe6b",
+          "tasks-b.buckets.json": "2c0eaee4f7238fe55b565ec3cc411f9bb08ff1e91488d4da2d0da1f21054bb0b",
+          "tasks-b.json": "266ae7b4e6e840d719b1cc8c2a4f1864ed2aea0bf09148a8d9fad1d267128e02"
+        },
+        "vote_sha256": null
+      }
+    },
     "security-test-generation": {
       "sha256": "e5fd5acd8279c2ab41daeb6403170777f8c2148ead27b897d78e555d7e28046e",
       "by": "nihitkas",

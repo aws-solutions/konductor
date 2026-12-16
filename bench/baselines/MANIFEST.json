@@ -351,6 +351,12 @@
     "risk-management/tasks-rules-b4.json": "9c08f019bee70dafb5badbf87e3e7a6e130331ea4c63814f02ba1d7403d3f568",
     "risk-management/tasks-rules-c3.buckets.json": "d417a1791263b850c3e0c3490fda4681124ccd72af70102579b5b170e327b531",
     "risk-management/tasks-rules-c3.json": "8920f8726ffa4aa05139697e101aeb616b401aa61c83f7ba389906be59f66ab0",
+    "sdlc-navigator/rules.json": "2e2d3cbcdd4755b661dac9af9a0e42cb84f5a3f35a07fb86ca454a1a44686994",
+    "sdlc-navigator/selection.json": "75e326f2cd61415479422a5d1961e270d19c02fa2cd69b9fb6ee33755fa55ea6",
+    "sdlc-navigator/tasks-a.buckets.json": "b8a8db8f6a039dd6f6730eba58f1d360d1b249cc54912bc528dbc60374e94631",
+    "sdlc-navigator/tasks-a.json": "5e43639272da1efe5854c7dc970ed1e260d42bde1f9db2657844c8a2b4cfbe6b",
+    "sdlc-navigator/tasks-b.buckets.json": "2c0eaee4f7238fe55b565ec3cc411f9bb08ff1e91488d4da2d0da1f21054bb0b",
+    "sdlc-navigator/tasks-b.json": "266ae7b4e6e840d719b1cc8c2a4f1864ed2aea0bf09148a8d9fad1d267128e02",
     "security-remediation/kept-rules-c1.json": "5104fb20485117efb72c7a08237c44ca6e9d660f80ada56015936d2f212f27ed",
     "security-remediation/rules.json": "2544cf8b2e4e32039d96d7d00d41ac871c874d4057b5be1e7c12d109ac1c5141",
     "security-remediation/tasks-rules-c1.buckets.json": "a5be18b2d2404d8ae84c6fb8610f02e09ebeee412f0402a7134dadd2e1b39db8",
@@ -574,6 +580,11 @@
       "commit": "56d24291c3fbfdc9d6d9984aa47363d62c5fb972",
       "tree": "51371419b46d990fad5a26bcd435d4bb7f007259",
       "subject_sha256": "4c5ed131ae1c0b497b1c27bd152aab9d7680294afb0725d509e788fc763f4863"
+    },
+    "sdlc-navigator": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "91151ce3f949f73b5448380704519945313025e4",
+      "subject_sha256": "f2e388c26016442a980faf2304c74c998b41e767ced8ed4caa60dcf12a2b8df9"
     },
     "security-test-generation": {
       "commit": "1c7e0d1f5d60350a19b49625bdb8b4b93414fb96",

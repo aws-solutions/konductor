@@ -1,0 +1,124 @@
+{
+  "format_version": 1,
+  "skill": "sdlc-navigator",
+  "batch": "b",
+  "generated_at": "2026-12-16T20:19:10.059Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "2e2d3cbcdd4755b661dac9af9a0e42cb84f5a3f35a07fb86ca454a1a44686994",
+  "scenarios": [
+    {
+      "id": "sdlc-navigator-b-1",
+      "title": "Clarifying Role-Specific Agent Capabilities",
+      "target_section": "Available Agents",
+      "prompt": "I'm trying to understand what each person on our software team is responsible for. We have a product manager, an architect, developers, QA engineers, and someone who does research. Can you explain what each of these roles typically handles in terms of deliverables and skills? I'm especially confused about whether research is a standalone role or something everyone does, and what the difference is between what a product manager does versus a technical program manager.",
+      "rubric": [
+        "The response explains that each agent covers an SDLC role or supporting capability with domain skills that activate on demand.",
+        "The response clarifies that the orchestrator routes cross-role work between agents.",
+        "The response notes that specialists return a handoff instead of spawning sub-agents.",
+        "The response provides concrete commands for switching agents across different interfaces.",
+        "The response outlines the SDLC phase sequence showing how outputs flow forward as inputs."
+      ],
+      "why_skill_matters": "This tests whether the skill helps users understand the role-based agent architecture and how specialists differ from generalists, which is foundational to navigating the SDLC workflow."
+    },
+    {
+      "id": "sdlc-navigator-b-2",
+      "title": "Handoff from Design to Feature Decomposition",
+      "target_section": "Phase Handoffs",
+      "prompt": "Our architect just finished the high-level design document for our new payment processing system. The document covers the system architecture, API specifications, data models, and a threat model. Now I need to figure out what to do with this. We have about 15 user stories from the product team. How should we proceed from here? What's the next step and who should handle it? Do we just start implementing or is there something in between?",
+      "rubric": [
+        "The response identifies Feature Splitting as the next phase after Design.",
+        "The response explains that the Developer uses task-decomposition skill to split user stories and HLD into independent features.",
+        "The response emphasizes that feature splitting aims for minimal overlap and dependency between engineers.",
+        "The response notes that the Architect produces system design/HLD as the handoff artifact.",
+        "The response indicates that after feature splitting, each feature goes through a spec workflow to produce requirements.md, design.md, and tasks.md."
+      ],
+      "why_skill_matters": "This tests whether the skill correctly identifies the Design-to-Feature-Splitting transition and explains the task-decomposition skill invocation."
+    },
+    {
+      "id": "sdlc-navigator-b-3",
+      "title": "Understanding Per-Feature Spec Scope and Structure",
+      "target_section": "Phase Handoffs",
+      "prompt": "I'm a developer who just received my feature assignment from the feature splitting phase. I've been told I need to create a spec for my feature before implementing. What files do I need to create and where should they go? How detailed should these specs be? I've heard something about EARS format and Kiro format but I'm not sure what those mean or how they apply to my work. Also, am I supposed to create specs for the whole project or just my feature?",
+      "rubric": [
+        "The response specifies running kiro-spec-workflow SOP to produce requirements.md (EARS), design.md, and tasks.md (Kiro format).",
+        "The response identifies the default spec_dir as .kiro/specs/{feature-name}/.",
+        "The response emphasizes that each spec is scoped to one feature and one engineer.",
+        "The response lists the context documents needed during implementation including HLD, user stories, requirements.md, and design.md.",
+        "The response notes that feature splitting produces independent features with minimal overlap for individual engineers."
+      ],
+      "why_skill_matters": "This tests whether the skill provides accurate guidance on per-feature spec creation with correct file names, formats, directory structure, and scope boundaries."
+    },
+    {
+      "id": "sdlc-navigator-b-4",
+      "title": "QA Testing Sequence After Implementation",
+      "target_section": "Phase Handoffs",
+      "prompt": "Our development team just finished implementing a new user authentication feature. The code has been merged and deployed to our staging environment. As the QA lead, I need to plan our testing activities. What's the right sequence of testing activities I should follow? Should I start with end-to-end tests, security tests, or something else? I want to make sure we're following the standard workflow and not missing any steps.",
+      "rubric": [
+        "The response identifies Testing as the phase after Implementation.",
+        "The response specifies that QA runs test gap analysis first.",
+        "The response indicates E2E strategy follows test gap analysis.",
+        "The response indicates security tests follow E2E strategy.",
+        "The response notes that implementation produces working code as the handoff to QA."
+      ],
+      "why_skill_matters": "This tests whether the skill correctly specifies the testing sequence QA should follow after receiving implementation artifacts."
+    },
+    {
+      "id": "sdlc-navigator-b-5",
+      "title": "Choosing Between Product Manager and Technical Program Manager",
+      "target_section": "Available Agents",
+      "prompt": "I'm working on a large enterprise software project and I'm confused about who should handle certain responsibilities. We need someone to create user stories, do decision research, and handle sprint planning in Asana. But we also need someone to handle program planning, status reporting, and risk management. Are these the same role or different roles? Which agent should I use for each set of responsibilities? I want to make sure I'm routing requests to the right person.",
+      "rubric": [
+        "The response explains that each agent covers an SDLC role with domain skills that activate on demand.",
+        "The response clarifies that the orchestrator routes cross-role work between agents.",
+        "The response provides concrete commands for switching to specific agents.",
+        "The response activates when the user asks which agent to use for specific tasks.",
+        "The response shows how these roles fit into the SDLC phase sequence with outputs flowing as inputs."
+      ],
+      "why_skill_matters": "This tests whether the skill helps users distinguish between similar-seeming roles and select the appropriate agent for specific responsibilities."
+    },
+    {
+      "id": "sdlc-navigator-b-6",
+      "title": "Context Documents Needed for Implementation",
+      "target_section": "Phase Handoffs",
+      "prompt": "I'm a developer starting implementation on a feature. I have my tasks.md file with the list of tasks to complete. But I'm wondering what other documents I should have open or referenced while I'm implementing. I remember seeing some documents from earlier phases but I'm not sure which ones are relevant to me now. Should I be looking at the high-level design? The user stories? Something else? What context do I need to have available?",
+      "rubric": [
+        "The response specifies that the developer needs HLD (high-level design) in context.",
+        "The response specifies that the developer needs user stories in context.",
+        "The response specifies that the developer needs requirements.md in context.",
+        "The response specifies that the developer needs design.md in context.",
+        "The response identifies this as the Implementation phase following Kiro Specs."
+      ],
+      "why_skill_matters": "This tests whether the skill correctly enumerates all the context documents a developer needs when implementing from a task list."
+    },
+    {
+      "id": "sdlc-navigator-b-7",
+      "title": "Requirements Extraction Artifacts and Their Consumers",
+      "target_section": "Phase Handoffs",
+      "prompt": "I'm a product manager who just completed the requirements extraction process for a new feature. I've produced several documents: a business-context.md file that captures the business background, a requirements-summary.md that lists all the requirements, and a user-stories-extract.md with the extracted user stories. Now I need to understand what happens next. Who uses these documents? What's the next phase and who should I hand these off to? I want to make sure I'm following the correct workflow.",
+      "rubric": [
+        "The response confirms that PM runs requirements-extraction skill to produce the three named artifacts.",
+        "The response specifies business-context.md as one of the PM's output artifacts.",
+        "The response specifies requirements-summary.md as one of the PM's output artifacts.",
+        "The response specifies user-stories-extract.md as one of the PM's output artifacts.",
+        "The response indicates the Architect uses these artifacts as inputs.",
+        "The response identifies Design as the next phase after Requirements."
+      ],
+      "why_skill_matters": "This tests whether the skill correctly identifies PM's requirements extraction outputs and confirms they become Architect inputs in the next phase."
+    },
+    {
+      "id": "sdlc-navigator-b-8",
+      "title": "Supporting Capabilities and When to Use Them",
+      "target_section": "Available Agents",
+      "prompt": "We're in the middle of our SDLC process and I've encountered some situations I'm not sure how to handle. First, I have a PDF specification document from a vendor that I need to interpret and extract requirements from. Second, I need to scrape some data from a competitor's website for market research. Third, I need to look up some AWS documentation to understand a service we're considering. These don't seem like standard PM, Architect, or Developer tasks. How should I handle these?",
+      "rubric": [
+        "The response explains that agents include supporting capabilities with domain skills that activate on demand.",
+        "The response provides guidance on using browser automation agent for web scraping.",
+        "The response provides guidance on using media analyzer for PDF interpretation.",
+        "The response provides guidance on using researcher for AWS documentation lookup.",
+        "The response clarifies that specialists return a handoff instead of spawning."
+      ],
+      "why_skill_matters": "This tests whether the skill helps users identify and access supporting capabilities (media analyzer, browser, researcher) that supplement the core SDLC roles."
+    }
+  ]
+}

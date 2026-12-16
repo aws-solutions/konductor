@@ -1,0 +1,257 @@
+{
+  "format_version": 1,
+  "skill": "sdlc-navigator",
+  "batch": "a",
+  "rules": {
+    "sdlc-navigator-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sdlc-navigator-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sdlc-navigator-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sdlc-navigator-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sdlc-navigator-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sdlc-navigator-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sdlc-navigator-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sdlc-navigator-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sdlc-navigator-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sdlc-navigator-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sdlc-navigator-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sdlc-navigator-r12": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "sdlc-navigator-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r11"
+      }
+    },
+    "sdlc-navigator-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r11"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r05"
+      }
+    },
+    "sdlc-navigator-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r03"
+      }
+    },
+    "sdlc-navigator-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r08"
+      }
+    },
+    "sdlc-navigator-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r09"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r04"
+      }
+    },
+    "sdlc-navigator-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r10"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r11"
+      }
+    },
+    "sdlc-navigator-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r04"
+      }
+    },
+    "sdlc-navigator-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r07"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r09"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "sdlc-navigator-r10"
+      }
+    }
+  }
+}

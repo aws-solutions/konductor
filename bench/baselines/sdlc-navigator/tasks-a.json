@@ -1,0 +1,126 @@
+{
+  "format_version": 1,
+  "skill": "sdlc-navigator",
+  "batch": "a",
+  "generated_at": "2026-12-16T20:19:10.059Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "2e2d3cbcdd4755b661dac9af9a0e42cb84f5a3f35a07fb86ca454a1a44686994",
+  "scenarios": [
+    {
+      "id": "sdlc-navigator-a-1",
+      "title": "Next Steps After Requirements Extraction",
+      "target_section": "Usage",
+      "prompt": "I'm a product manager and I just finished running the requirements extraction process for a new customer portal project. I've produced a business-context.md that outlines the customer's business goals, a requirements-summary.md that lists all functional and non-functional requirements, and a user-stories-extract.md with prioritized user stories. The stakeholders have approved these documents. I'm not sure what happens next in the development process. Can you explain what the next phase is and who should take over from here?",
+      "rubric": [
+        "The response identifies that the user is asking about next steps in the SDLC workflow.",
+        "The response indicates that the Design phase with the Architect comes after Requirements.",
+        "The response specifies that the Architect uses business-context.md, requirements-summary.md, and user-stories-extract.md as inputs.",
+        "The response mentions that the k-architect agent covers the Solutions Architect role.",
+        "The response provides a concrete command or method to switch to the architect agent."
+      ],
+      "why_skill_matters": "This task tests the core navigation capability: guiding users to the correct next phase and agent after completing requirements work."
+    },
+    {
+      "id": "sdlc-navigator-a-2",
+      "title": "Agent Selection for System Design",
+      "target_section": "Available Agents",
+      "prompt": "My team needs to design the architecture for a new microservices platform that will handle payment processing, user authentication, and order management. We need someone who can create system diagrams, define APIs, design data models, assess security threats, estimate costs, and establish security policies. We have our requirements documents ready but I'm not sure which role or agent would handle all of these design activities. Which agent should we engage for this work and what is their specialty?",
+      "rubric": [
+        "The response recognizes this as an agent selection question.",
+        "The response explains that agents are role-specific with specialized skills.",
+        "The response identifies k-architect as the correct agent for system design work.",
+        "The response places this work in the Design phase of the SDLC workflow.",
+        "The response mentions that the Architect receives requirements artifacts as inputs."
+      ],
+      "why_skill_matters": "This task tests whether the model can match a set of design activities to the correct agent and explain their role in the SDLC."
+    },
+    {
+      "id": "sdlc-navigator-a-3",
+      "title": "Understanding Phase Connections",
+      "target_section": "Phase Flow",
+      "prompt": "I'm trying to understand how our development workflow connects end-to-end. Our architect just delivered a high-level design document that describes the system architecture, API specifications, and data models for our e-commerce platform. We also have user stories from our product manager. I've been told we need to split these into features before implementation can begin, but I don't understand why we can't just start coding. Can you explain how the phases connect and what happens between design and implementation?",
+      "rubric": [
+        "The response identifies this as a question about how phases connect.",
+        "The response explains the canonical phase sequence: Requirements → Design → Feature Splitting → Per-Feature Kiro Specs → Implementation → Testing.",
+        "The response describes the task-decomposition skill that splits user stories and HLD into independent features.",
+        "The response explains the goal of minimizing overlap and dependency between engineers.",
+        "The response mentions that the orchestrator routes cross-role work between phases."
+      ],
+      "why_skill_matters": "This task tests understanding of the phase flow and why feature splitting is a necessary step between design and implementation."
+    },
+    {
+      "id": "sdlc-navigator-a-4",
+      "title": "Per-Feature Spec Workflow",
+      "target_section": "Phase Handoffs",
+      "prompt": "Our developer just finished splitting our user authentication feature from the larger e-commerce platform. Now I need to create the detailed specifications for this feature before implementation begins. I've been told there's a standard workflow that produces three key documents: requirements in EARS format, a low-level design, and a task list. I need to know the exact file names, their formats, and where they should be stored. The feature name is 'user-auth'. Can you explain this workflow?",
+      "rubric": [
+        "The response recognizes this as a workflow question about the per-feature specification process.",
+        "The response mentions the kiro-spec-workflow SOP.",
+        "The response specifies the three files: requirements.md (EARS format), design.md (per-feature low-level design), and tasks.md (Kiro format).",
+        "The response indicates the default directory is .kiro/specs/{feature-name}/.",
+        "The response notes that each spec is scoped to one feature and one engineer."
+      ],
+      "why_skill_matters": "This task tests detailed knowledge of the per-feature spec workflow including exact file names, formats, and directory structure."
+    },
+    {
+      "id": "sdlc-navigator-a-5",
+      "title": "Implementation Context Requirements",
+      "target_section": "Phase Handoffs",
+      "prompt": "I'm a developer about to start implementing the user-auth feature for our e-commerce platform. I have the tasks.md file with my implementation tasks. My tech lead mentioned I should have several other documents in context while I work, but I'm not sure exactly which ones. I know there's a high-level design from the architect, user stories from product, and some other files from the spec workflow. What context documents do I need and where should they come from?",
+      "rubric": [
+        "The response identifies this as a question about workflow and context for implementation.",
+        "The response lists HLD as a required context document.",
+        "The response lists user stories as a required context document.",
+        "The response lists requirements.md from the spec directory as a required context document.",
+        "The response lists design.md from the spec directory as a required context document.",
+        "The response places this in the Implementation phase of the SDLC."
+      ],
+      "why_skill_matters": "This task tests whether the model can specify the exact context documents a developer needs when implementing from a task list."
+    },
+    {
+      "id": "sdlc-navigator-a-6",
+      "title": "Testing Phase Handoff",
+      "target_section": "Phase Handoffs",
+      "prompt": "Our development team just finished implementing the payment processing module for our platform. The code has been written and unit tests pass. Now testing needs to begin, but I'm not sure what the correct sequence is. I've heard we need to do test gap analysis, end-to-end testing, and security testing. Who handles this work and in what order should these testing activities occur? Also, how do I hand off to the right agent?",
+      "rubric": [
+        "The response recognizes this as a question about next steps and phase transition.",
+        "The response identifies QA as responsible for testing.",
+        "The response specifies the testing sequence: test gap analysis, then E2E strategy, then security tests.",
+        "The response places this in the Testing phase of the SDLC workflow.",
+        "The response provides a command or method to switch to the k-quality-assurance agent."
+      ],
+      "why_skill_matters": "This task tests knowledge of the Implementation-to-Testing handoff and the specific testing sequence QA should follow."
+    },
+    {
+      "id": "sdlc-navigator-a-7",
+      "title": "Cross-Role Coordination",
+      "target_section": "Core Concepts",
+      "prompt": "I'm working on a complex project that spans multiple phases and teams. We have a product manager handling requirements, an architect working on design, developers implementing features, and QA running tests. Sometimes work needs to cross between these roles - for example, when requirements change and design needs to be updated, or when implementation reveals design gaps. How should cross-role work be coordinated? Should individual agents spawn each other directly?",
+      "rubric": [
+        "The response identifies this as a question about workflow and agent coordination.",
+        "The response explains that the orchestrator routes cross-role work between agents.",
+        "The response clarifies that specialists return a handoff instead of spawning.",
+        "The response mentions that each agent covers an SDLC role with domain skills.",
+        "The response references the phase flow and how outputs become inputs."
+      ],
+      "why_skill_matters": "This task tests understanding of the orchestrator's role in cross-role coordination and the handoff pattern between specialists."
+    },
+    {
+      "id": "sdlc-navigator-a-8",
+      "title": "Complete SDLC Workflow Overview",
+      "target_section": "SDLC Workflow",
+      "prompt": "I'm new to this development process and trying to understand the big picture. I keep hearing about product managers, architects, developers, and QA, but I don't understand how they fit together or what each one produces that the next one uses. Can you walk me through the complete workflow from start to finish? I want to understand what happens at each phase, what artifacts are produced, and how they connect to the next phase. Please be specific about the transitions.",
+      "rubric": [
+        "The response identifies this as a request to understand the overall workflow.",
+        "The response explains the complete phase sequence: Requirements → Design → Feature Splitting → Per-Feature Kiro Specs → Implementation → Testing.",
+        "The response describes the Requirements-to-Design handoff with specific artifacts.",
+        "The response describes the Design-to-Feature-Splitting handoff.",
+        "The response describes the Feature-Splitting-to-Kiro-Specs handoff.",
+        "The response describes the Specs-to-Implementation handoff.",
+        "The response describes the Implementation-to-Testing handoff."
+      ],
+      "why_skill_matters": "This task tests comprehensive understanding of the entire SDLC workflow and all phase transitions with their specific artifacts."
+    }
+  ]
+}
