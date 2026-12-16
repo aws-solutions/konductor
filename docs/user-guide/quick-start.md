@@ -29,6 +29,12 @@ make link
 `make link` symlinks the binary into `~/.local/bin`. If that is not on your `PATH`, add it —
 or pick any directory that already is. No administrator privileges are needed.
 
+A clone build has no workflow canvas page inside, so `konductor flow view` exits `74`. The install script,
+`scripts/konductor-install.sh`, gives a build with the page inside. To use a clone build, run
+`npm run build` in `workflow-canvas/` (it needs Node) and set `KONDUCTOR_CANVAS_DIR` to the full path of
+its `dist/`, or set `KONDUCTOR_CANVAS_DIST` to that path when you run `make build`. See
+[Troubleshooting](troubleshooting.md#10-konductor-flow-exits-64-74-75-or-77).
+
 **Checkpoint:**
 
 ```bash

@@ -242,10 +242,11 @@ SUGGESTION**, followed by: `Fix these issues? [y/n]`.
 
 The **Konductor CLI** is a separate command-line program named `konductor`. It handles setup, content
 build, lifecycle, and diagnostics for a Konductor-managed repository: `install`, `update`,
-`uninstall`, `doctor`, `init`, `synth`, `verify-run`, and `metrics`.
+`uninstall`, `doctor`, `init`, `synth`, `flow`, `verify-run`, and `metrics`.
 
-It does **not** run SDLC workflows. Running a workflow means talking to an agent, not typing a
-`konductor` subcommand.
+It does not run SOPs. Running an SOP means talking to an agent, not typing a `konductor`
+subcommand. It does run recipes (Preview): `konductor flow run` runs a YAML file of stages, one
+fresh agent session per stage. See [Workflows](workflows/README.md).
 
 Full detail in the [CLI reference](reference.md).
 

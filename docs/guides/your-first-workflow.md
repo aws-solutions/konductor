@@ -12,9 +12,9 @@ changes when you run it for real.
 
 **Prerequisites:**
 
-- The `konductor` CLI, from [Quick Start](../user-guide/quick-start.md). The `flow` commands are listed under Unreleased in
-  the [changelog](../../CHANGELOG.md). If `konductor flow --help` fails on your build, build the CLI from this
-  checkout as described in [Contributing and customizing](../user-guide/appendix/contributing.md).
+- The `konductor` CLI, from [Quick Start](../user-guide/quick-start.md). Workflows are a Preview. If
+  `konductor flow --help` fails, your build is older than workflows. Install konductor with
+  `scripts/konductor-install.sh`, or run `konductor update --cli`.
 - A checkout of this repository. The example files live in it. Below, `<konductor-checkout>` stands for its path.
 - `git`.
 
@@ -532,6 +532,8 @@ These are there, and this guide does not walk through them:
 
 ## Where to read more
 
+- [Workflows](../user-guide/workflows/README.md) in the user guide covers trust, stop, verify, exit codes and the
+  canvas.
 - [Workflows: design](../design/workflows.md) explains why workflows exist and the decisions behind them. It
   describes more than this build runs.
 - [Workflows: specification](../design/workflows-spec.md) has the exact rules for the file, the stage prompt, the
