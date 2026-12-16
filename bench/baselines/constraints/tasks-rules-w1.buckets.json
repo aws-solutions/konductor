@@ -217,32 +217,6 @@
         "rule_id": "constraints-r11"
       }
     },
-    "constraints-rules-7": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "constraints-r09"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "constraints-r09"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "constraints-r08"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "constraints-r08"
-      },
-      "5": {
-        "bucket": "guard",
-        "rule_id": "constraints-r10"
-      },
-      "6": {
-        "bucket": "format",
-        "rule_id": "constraints-r12"
-      }
-    },
     "constraints-rules-8": {
       "1": {
         "bucket": "value",

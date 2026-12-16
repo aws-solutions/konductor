@@ -8,21 +8,6 @@
   "rules_sha256": "75af9bc29f93b236489f4081a97dc000b3749e9bf6a199469a959a2d390c80d4",
   "scenarios": [
     {
-      "id": "argumentation-reference-rules-1",
-      "title": "Unpacking a Slack case for moving CI off Jenkins",
-      "target_section": "Toulmin Model",
-      "prompt": "Our staff engineer posted this in #build-infra as the case for moving off Jenkins. Before I give it a thumbs up, I want to understand what the argument actually rests on and what it skips. Can you take it apart for me?\n\n> Over the last month I timed our main pipeline on both systems. Jenkins: median 14m 20s, p95 31m. GitHub Actions (same repo, same test suite, hosted 4-core runners): median 9m 05s, p95 12m 40s. Queue wait on Jenkins averaged 6 minutes during business hours; on Actions it was under 30 seconds. Therefore we should move all 140 repos to GitHub Actions. This will completely eliminate our build bottleneck and developers will never wait on CI again. Also, since Actions is billed per minute, our CI costs will go down, though we'll need to buy larger runners for the Android and ML repos because the hosted ones time out on those.\n\nI don't have strong feelings either way. I just don't want to approve something because the numbers look nice.",
-      "rubric": [
-        "Notes that the message never explains why timings from the one main pipeline justify moving all 140 repos, given that the Android and ML repos are already known to behave differently.",
-        "Points out that nothing supports the assumption that the 6-minute queue wait is caused by Jenkins itself rather than by, for example, too few Jenkins agents, so the step from these numbers to \"switch platforms\" is unsupported.",
-        "Separates the post into the proposed action (migrate all 140 repos), the supporting timing and queue figures, and the unstated reasoning that would have to connect them, and says that this connecting reasoning is missing.",
-        "Observes that the post gives no situations in which the migration would not pay off, apart from the brief admission about the Android and ML runners.",
-        "Flags \"completely eliminate our build bottleneck\" and \"never wait on CI again\" as overconfident for one month of measurements on one pipeline, and suggests a hedged version.",
-        "Points out the tension between the promise that CI costs will go down and the admission that larger runners must be bought for the Android and ML repos, with no cost figures given for either."
-      ],
-      "why_skill_matters": "The post gives concrete timing data and then jumps to a 140-repo migration without explaining the connection. It uses absolute language (\"completely\", \"never\") and contains its own cost contradiction. This tests whether the answer breaks the argument into its parts, finds the missing inferential link, catches the overconfidence, and notices the inconsistency."
-    },
-    {
       "id": "argumentation-reference-rules-2",
       "title": "Moderator reply to a heated monorepo RFC thread",
       "target_section": "Relevance Fallacies",
@@ -38,21 +23,6 @@
         "The drafted reply asks at least one named participant (for example Lars, Mei or Priya) a direct question that requests the missing evidence, such as how often version-skew bugs actually occur."
       ],
       "why_skill_matters": "The thread packs several distinct reasoning failures into short comments. One comment leans on big-company usage, one targets the author's tenure, one rebuts a deploy model the RFC doesn't contain, and one raises an irrelevant past failure. There is also a two-option framing and a cascade-to-disaster prediction. The user asks for a moderator reply, so the answer has to sort these out on its own and invite the missing evidence."
-    },
-    {
-      "id": "argumentation-reference-rules-3",
-      "title": "Fitness app roadmap justification from product",
-      "target_section": "Presumption Fallacies",
-      "prompt": "Product sent this justification for the Q3 roadmap change on our fitness tracking app. I'm the Android lead and something about it feels off, but I can't articulate it. What's wrong with it, if anything?\n\n---\nWe need to redesign onboarding. Three users posted on Twitter last week that the signup flow was confusing, and one of them has 40k followers. That tells us our onboarding is broadly failing users. The new flow is the better choice because it's the improved experience our designers built.\n\nOn Android: either we drop support for Android 9 and below, or the new camera-based body scan feature will never ship. Android 9 users are only 6% of our base, so dropping them is basically free. Day-7 retention will definitely jump once we do both.\n\nNote: our day-7 retention is 41%, up from 38% last quarter, and onboarding completion is 88%.\n---\n\nI need to reply to the PM by end of day, so I'd like something I can actually point at.",
-      "rubric": [
-        "Calls out the jump from three tweets to \"onboarding is broadly failing users\" as a sweeping conclusion drawn from a tiny number of cases.",
-        "Rates the tweets as weak support, noting that a follower count says nothing about how representative the complaint is, and that no usability tests, funnel breakdowns or support-ticket counts are offered.",
-        "Points out that \"better because it's the improved experience\" assumes the very thing it is supposed to show.",
-        "Notes that \"drop Android 9 or the body scan never ships\" ignores options such as gating the scan feature by OS version or device capability while keeping the rest of the app on Android 9.",
-        "Flags \"definitely jump\" as overconfident, since no projection, experiment or data about the retention effect is given.",
-        "Notes that the document's own figures (88% onboarding completion, retention up from 38% to 41%) sit awkwardly against the statement that onboarding is broadly failing."
-      ],
-      "why_skill_matters": "The PM's note contains a generalization from three tweets, a circular justification of the new flow, a forced choice about Android 9, and a \"definitely\" outcome claim. Its own appended metrics also undercut its premise. The user only says it \"feels off\", so the answer must name each problem itself and judge the strength of the evidence."
     },
     {
       "id": "argumentation-reference-rules-4",
@@ -101,21 +71,6 @@
       "why_skill_matters": "This proposal is already strong, with a precise scope, primary data, explicit reasoning and answered risks. Good advice therefore has to move past basics and question what supports the central inferential step. The request asks both \"how strong\" and \"what next\", which tests whether the score matches a strong document, whether first-hand evidence is credited, and whether the advice fits the proposal's level."
     },
     {
-      "id": "argumentation-reference-rules-7",
-      "title": "A/B test write-up pushing a ranking model to 100%",
-      "target_section": "Fallacy Taxonomy",
-      "prompt": "quick one. data science wrote this up and leadership wants to roll the new ranking model to 100% tomorrow. does the logic hold?\n\n\"If the new ranking model (v7) improves relevance, we'd see conversion rise in the treatment group. Over the 3-day test (Fri–Sun), treatment conversion was 4.9% vs control 4.6%. So v7 improves relevance. Amazon and Spotify both use this two-tower architecture, which further confirms it's the right call. Some on the search team raised concerns about the test, but they built v6 so of course they'd say that. Also: if v7 had broken the query parser, we'd see a spike in zero-result searches. v7 doesn't touch the query parser, so there's no risk of a zero-result spike. Recommend 100% rollout.\"\n\nfwiw the test ran over Black Friday weekend, and treatment also got the new thumbnail images that design shipped Thursday.",
-      "rubric": [
-        "Explains that rising conversion is what improved relevance would produce, but seeing it doesn't establish v7 as the reason, because other factors also raise conversion.",
-        "Explains that v7 not touching the query parser doesn't rule out a zero-result spike, since a spike can come from other causes (for example, ranking or filtering changes in v7 itself), so the \"no risk\" conclusion does not follow.",
-        "Notes that Amazon and Spotify using a two-tower architecture says nothing about whether v7 works on this product.",
-        "Points out that dismissing the search team because they built v6 targets their motives, while their actual concerns about the test are never stated or answered.",
-        "Calls the test data thin: three days, a 0.3-point difference, and no sample size, confidence interval or significance result.",
-        "Raises the Black Friday timing and the thumbnail change applied only to treatment as confounds that the write-up never mentions, even though both undercut attributing the lift to v7."
-      ],
-      "why_skill_matters": "A short, casual request hides two invalid conditional inferences: one reasons from an observed effect to its assumed cause, and one from an absent cause to an absent effect. It also leans on big-company usage, dismisses critics by motive, rests on a tiny weekend test, and leaves out confounds mentioned in the user's own note. The answer must spot the mixed problems without being told what kinds to look for."
-    },
-    {
       "id": "argumentation-reference-rules-8",
       "title": "Breaking down a co-maintainer's case for dropping Python 3.8",
       "target_section": "Toulmin Model",
@@ -129,6 +84,19 @@
         "Catches that `match` statements require Python 3.10, so dropping only 3.8 does not deliver one of the benefits the comment lists."
       ],
       "why_skill_matters": "A short issue comment makes a confident case with real facts but never states why those facts justify breaking a measurable share of users. It names no exceptions, uses absolute language, and claims a benefit (`match`) that dropping 3.8 alone doesn't unlock. The maintainer asks for a piece-by-piece breakdown and a grade, which tests whether the answer splits the argument into its parts, scores it by aspect, and catches the overconfidence and the internal gap."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "argumentation-reference-rules-1",
+        "argumentation-reference-rules-3",
+        "argumentation-reference-rules-7"
+      ]
     }
   ]
 }

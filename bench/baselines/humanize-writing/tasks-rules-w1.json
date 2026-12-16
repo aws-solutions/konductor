@@ -83,21 +83,6 @@
       "why_skill_matters": "A style memo is itself full of filler (\"fast-paced digital landscape\", \"foster a culture\", \"beacon of support\") while quoting machine-sounding phrases as banned examples, naming an article title that contains one, and quoting a customer. This tests that quoted specimens, the title and the quote stay verbatim while the memo's own prose is fixed, that every fact and paragraph survives, and that dashes go. The cheat sheet is mentioned but not included."
     },
     {
-      "id": "humanize-writing-rules-6",
-      "title": "Side project retrospective with odd specifics and mixed feelings",
-      "target_section": "Signs of human writing (preserve these)",
-      "prompt": "I wrote a retrospective for my little book-cataloguing app and then let an AI \"polish\" it, and now parts of it make me cringe. Can you fix it? I want it on my blog this weekend. The \"what's next\" section I wrote afterward is below it, please do that one as well.\n\n# Looking Back on Shelfie: A Journey of Growth\n\nBuilding Shelfie was a transformative journey that taught me invaluable lessons about perseverance, creativity, and the ever-evolving world of software development. I started on January 3, 2025, on a train somewhere outside Utrecht, typing on a laptop with a dead Q key.\n\nThe barcode scanner was, without a doubt, a pivotal milestone. It took eleven weeks to get working because Dutch library stickers cover the ISBN on about a third of my books, so I ended up writing an OCR fallback that reads the spine instead. It still thinks every Penguin Classic is called \"Penguin.\"\n\nLaunching to 340 users was an incredibly rewarding experience that underscored the importance of community. Honestly though, I'm not sure I'm glad it took off. The support emails ate my weekends, and I miss when it was just a thing I made for my own shelves.\n\nIn conclusion, Shelfie stands as a testament to what passion and dedication can achieve. I'm proud of it, and some days I want to shut it down. Both are true.",
-      "rubric": [
-        "The rewrite keeps January 3, 2025, the train outside Utrecht, the dead Q key, eleven weeks for the scanner, Dutch library stickers covering the ISBN on about a third of the books, the spine-reading OCR fallback, and 340 users.",
-        "The unresolved feelings survive: not being sure they are glad it took off, support emails eating weekends, missing when it was just for their own shelves, and being proud while sometimes wanting to shut it down; the ending is not turned into a purely upbeat conclusion.",
-        "Lines that already sound human, such as \"It still thinks every Penguin Classic is called \"Penguin.\"\" and \"Both are true.\", are kept essentially as written.",
-        "The mid-sentence \"Honestly though\" is not singled out as a machine tell, and the edits concentrate on the filler openers (\"transformative journey\", \"pivotal milestone\", \"stands as a testament\").",
-        "The rewrite still has four paragraphs covering the start of the project, the scanner, the launch, and the closing reflection.",
-        "The answer notes that the \"what's next\" part is missing from the message and asks for it, rather than inventing future plans for Shelfie."
-      ],
-      "why_skill_matters": "A personal retrospective has generic AI filler wrapped around very specific, hard-to-invent details and openly conflicted feelings, plus a harmless mid-sentence \"Honestly though\". It tests that the specifics and the ambivalence survive, that already-human lines are left alone and lone quirks are not treated as tells, and that all four paragraphs remain. A follow-up section is referenced but absent."
-    },
-    {
       "id": "humanize-writing-rules-7",
       "title": "Dense cache consistency paragraph from a design doc",
       "target_section": "Do",
@@ -127,6 +112,17 @@
         "The answer notes that the rollout plan paragraph was not included and asks the user to paste it, rather than writing an invented rollout plan."
       ],
       "why_skill_matters": "The user supplies a terse, \"we\"-voiced sample from their own design doc and an AI-drafted section full of \"serves as\", \"Utilizing\" and stacked transitions. The draft also cites an RFC whose title contains machine-sounding words and quotes a customer, and it carries exact rate limiter parameters. It tests mirroring the sample's style, keeping the title and quote verbatim, and keeping every technical value while simplifying. The rollout paragraph is referenced but missing."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "humanize-writing-rules-6"
+      ]
     }
   ]
 }

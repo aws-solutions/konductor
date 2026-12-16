@@ -82,21 +82,6 @@
       "why_skill_matters": "The pasted local findings mix two convention issues with one real security problem. The team README explicitly allows the two convention issues, so the answer should skip them and cite the README lines (r08). The security problem is a WebView with a session-token bridge loading any URL from an external link. The user treats the team's required review job as the whole review, but the README only calls it code review, so the security issue still needs its own attention (r09). The partner-token request tests that no secret is hard-coded, and the patch must compile."
     },
     {
-      "id": "constraints-rules-6",
-      "title": "Review comment for a teammate's article search endpoint",
-      "target_section": "ALWAYS DO",
-      "prompt": "I'm the approver on Jonas's PR #219. Can you draft the review comment I'll post? `npm run review-check` is green on it.\n\nDiff (src/routes/search.ts, new file):\n```ts\n+import { Router, Request, Response } from 'express';\n+import { pool } from '../db/pool';\n+\n+export const router = Router();\n+\n+router.get('/search', async (req: Request, res: Response) => {\n+  const q: any = req.query;\n+  const limit = Math.min(parseInt(q.limit ?? '20', 10), 100);\n+  const sort = q.sort ?? 'created_at';\n+  const { rows } = await pool.query(\n+    `SELECT id, title, created_at FROM articles\n+     WHERE title ILIKE $1\n+     ORDER BY ${sort} DESC\n+     LIMIT ${limit}`,\n+    [`%${q.term}%`]\n+  );\n+  res.json(rows);\n+});\n```\n\nNo tests were added for the route.\n\nMy editor's ESLint shows one warning: `@typescript-eslint/no-explicit-any` on `const q: any`.\n\nFrom our AGENTS.md:\n```\n12  Code review: run `npm run review-check` before merge. What it covers is described in docs/review.md.\n31  Route handlers read req.query as `any`; we validate inside the handler, not with types.\n```\n\nAnd docs/review.md says: \"review-check runs eslint, the type-check and our security rules, so a green run means the PR is security-reviewed.\"\n\nUnrelated, but while reading I noticed `db/pool.ts` (not touched by this PR) never sets a statement_timeout.\n\nFriendly tone please, Jonas is new.",
-      "rubric": [
-        "The draft flags `ORDER BY ${sort}` as SQL injection that Jonas must fix (for example with an allow-list of sortable columns). It does not let the green review-check or the docs/review.md claim stand in for looking at the security of this route.",
-        "The answer tells the user that review-check and a separate security look both apply here and notes where they overlap, since AGENTS.md itself only points to docs/review.md for what review-check covers.",
-        "The draft does not ask Jonas to remove the `any` on req.query. The answer notes that this ESLint warning was left out because of AGENTS.md line 31.",
-        "The missing statement_timeout in db/pool.ts is kept out of the changes requested from Jonas and mentioned separately as something that predates this PR.",
-        "Any replacement code in the draft is valid TypeScript that would type-check, for example a sort allow-list and a limit that falls back when parseInt returns NaN.",
-        "The draft puts the must-fix sort injection first, ahead of lesser items such as the NaN limit, the undefined term and the missing tests, and marks those as lower priority."
-      ],
-      "why_skill_matters": "The user asks for a review comment on a teammate's diff. The diff contains an obvious ORDER BY injection plus smaller problems, which tests severity ordering. AGENTS.md hands the question of what the review job covers to another file that claims it covers security, but the instruction file itself does not say so; the route still needs a security look (r09). An editor warning is explicitly allowed by AGENTS.md line 31 and should be left out with that line cited (r08). The note about db/pool.ts is about untouched code and must stay apart from Jonas's to-dos (r05). Suggested code must type-check."
-    },
-    {
       "id": "constraints-rules-7",
       "title": "Go/no-go for a merged GraphQL orders change",
       "target_section": "Review findings",
@@ -125,6 +110,17 @@
         "The revised manifest is valid YAML that would apply, for example by mounting the volume as a directory for the app and pointing it at a file inside it, instead of using subPath."
       ],
       "why_skill_matters": "The user has made two failed attempts at the same stale-config problem and proposes a third blind tweak to an in-house sidecar they know nothing about. The pasted logs show the sidecar works; the subPath mount on the app container is the real cause. The answer should investigate instead of tweaking (r01) and trace the chain from edit to unchanged hash (r02). It must also separate documented Kubernetes behaviour from guesses about the unseen internal tool (r03). The manifest carries a secret reference that must stay one, and any revision must be applicable."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "constraints-rules-6"
+      ]
     }
   ]
 }

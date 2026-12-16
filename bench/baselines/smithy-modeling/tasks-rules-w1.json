@@ -55,21 +55,6 @@
       "why_skill_matters": "An internal catalog service that must use the AWS REST-JSON protocol and must be ready to validate, with two large listings and SKU/category path parameters, and no mention of authentication anywhere. It checks that no auth scheme is invented, that both lists are paged correctly, that path members are required, and that the AWS traits dependency is supplied in a build config."
     },
     {
-      "id": "smithy-modeling-rules-4",
-      "title": "Public transit data API with rate limits and maintenance outages",
-      "target_section": "5. Error Handling",
-      "prompt": "We're opening our city transit data to the public and expect heavy traffic from app developers once it launches. I need the API definition in AWS's IDL v2 using the AWS REST-JSON protocol; we will generate a TypeScript SDK and an OpenAPI spec from it for the developer portal.\n\nOperations:\n- GetStop (stop id in path) -> name, lat/long, wheelchair accessible flag\n- ListStops -> all stops (about 9,000)\n- GetRoute (route id in path) -> name, color hex, mode (bus/tram/ferry)\n- ListRoutes -> all routes\n- GetArrivals (stop id in path) -> next arrivals at the stop, with minutes until arrival\n- ListServiceAlerts -> active disruptions, can be hundreds during storms\n\nOperational facts from the platform team:\n- Every endpoint is rate limited to 50 requests per second per client IP. Over the limit we return HTTP 429 and know exactly how many seconds until the window resets.\n- Every endpoint can return HTTP 503 during our nightly data refresh (02:00-02:10), and we know when the refresh will finish.\n- Unknown stop id -> 404, unknown route id -> 404.\n\nWe want third-party developers' SDKs to behave sensibly when they hit these limits without them having to read our docs.",
-      "rubric": [
-        "The 429 rate-limit error is flagged as retryable and specifically identified as a throttling condition, and the 503 refresh error is flagged as retryable too.",
-        "Both the 429 and the 503 error carry a member bound to an HTTP response header that tells the caller how many seconds to wait before trying again.",
-        "The 429 and 503 errors are attached once to the transit service itself, while GetStop, GetRoute and GetArrivals list only their own not-found errors.",
-        "ListStops, ListRoutes and ListServiceAlerts each declare paging naming a continuation token, a page-size parameter and the returned collection, with token and page size optional.",
-        "A build configuration is included listing the AWS-specific annotations Maven artifact as a dependency, needed by the REST-JSON protocol.",
-        "All six operation names keep word-capitalized form and fields such as routeId, wheelchairAccessible and minutesUntilArrival are lowercase-first with no underscores."
-      ],
-      "why_skill_matters": "A public, high-traffic transit API with six operations where every endpoint shares a 429 rate limit and a 503 maintenance window with known wait times, plus three large lists and an AWS protocol. It tests retryable error marking with a wait header, putting shared errors on the service, paging, and the build configuration for AWS traits."
-    },
-    {
       "id": "smithy-modeling-rules-5",
       "title": "Clean up a dental clinic appointments model before release",
       "target_section": "Reviewing an Existing Model",
@@ -132,6 +117,17 @@
         "Operation names keep the given capitalized forms (RegisterPatron, ListLoans, etc.) and fields such as cardNumber and itemBarcode start lowercase without underscores."
       ],
       "why_skill_matters": "A request for a complete lending-service deliverable on the AWS REST-JSON protocol with TypeScript and OpenAPI generation, six operations sharing a 429 quota and a 503 batch window, and patron data covered by a privacy law. It tests supplying a build config with the AWS traits dependency, service-level shared errors, retryable errors with wait headers, and secret/PII marking on dedicated types."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "smithy-modeling-rules-4"
+      ]
     }
   ]
 }

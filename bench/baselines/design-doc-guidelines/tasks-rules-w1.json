@@ -8,21 +8,6 @@
   "rules_sha256": "d570dde653312bd22d25d440c3e9ca73d7f5bb5c22dd4390789fd6c7a5ef39b1",
   "scenarios": [
     {
-      "id": "design-doc-guidelines-rules-1",
-      "title": "Feed cache doc the PM gave up on",
-      "target_section": "Writing Rules",
-      "prompt": "Our PM (Dana) told me she gave up on my doc after the first paragraph. Is this too technical? Can you rewrite the top part so she and our EM can actually follow it? Leave the engineering design part mostly alone unless something's wrong.\n\n---\n**Feed Read Cache — v0.3**\n\n**TL;DR**\nWe propose adding a CDN-fronted RCL with TTL-based invalidation via SNS fanout to reduce TTFB on the feed. The BFF will consult the RCL before hitting PG. This improves performance significantly and handles scale for upcoming launches.\n\n**Background**\nUsers experience slowness on the feed. The current system is not optimized for read-heavy traffic.\n\n**Objectives**\n- Better latency\n- Less DB load\n- Future-proof architecture\n\n**Design**\nThe BFF checks the RCL (Redis 7, cluster mode) keyed by user_id + feed_version. On miss it reads the PG read replica and writes back with a 120s TTL. Post-create events publish to SNS; a Lambda subscriber deletes affected keys. If the mobile client disconnects mid-request, the BFF cancels the in-flight PG query, so abandoned requests don't add DB load.\n---\n\nSome context from Slack that didn't make it into the doc:\n\n> **Priya (DBA):** fyi our pg driver setup doesn't cancel on client disconnect — the query runs to completion either way. we checked this during the March incident.\n> **Priya:** current p99 on /feed is ~1.8s, replica CPU sits around 85% during the 7–9pm peak\n> **Marco (support lead):** we had 340 tickets last month mentioning the feed spinner, mostly Android",
-      "rubric": [
-        "The rewritten TL;DR spells out or plainly explains RCL, TTL, SNS, TTFB, BFF and PG where they first appear, or replaces them with everyday words.",
-        "The rewritten Background and Objectives parts can be read by Dana without meeting any unexplained abbreviation such as BFF, TTFB or CDN.",
-        "The rewritten Background replaces \"users experience slowness\" with specifics from the Slack notes, such as the 340 feed-spinner tickets, the ~1.8s p99 on /feed, or 85% replica CPU at the 7–9pm peak.",
-        "\"Improves performance significantly\" and \"handles scale\" are replaced with a measurable target or baseline (e.g. p99 from ~1.8s to a stated figure), or explicitly flagged as needing one.",
-        "The vague objectives (\"better latency\", \"less DB load\", \"future-proof\") are turned into measurable targets or called out as unmeasurable as written.",
-        "The answer flags or corrects the claim that the BFF cancels the in-flight PG query on client disconnect, citing Priya's note that queries run to completion."
-      ],
-      "why_skill_matters": "The doc's opening is packed with undefined abbreviations and vague promises, while the pasted Slack messages hold real numbers about the pain. A good rewrite should expand the terms, ground the problem in the tickets and latency figures, and make the benefit claims measurable. The design part also contains a behavior claim that the DBA's note contradicts."
-    },
-    {
       "id": "design-doc-guidelines-rules-2",
       "title": "Cleaning up a chatbot-drafted flags RFC",
       "target_section": "Cut the AI Slop",
@@ -98,21 +83,6 @@
       "why_skill_matters": "A pipeline diagram that draws two separate triggers as a chain, sends a dashboard arrow from the scheduler, reverses the analyst relationship, crowds many nodes into one picture and sits after its prose. The pasted DAG args contradict the retry claim in the text."
     },
     {
-      "id": "design-doc-guidelines-rules-7",
-      "title": "Support copilot needs a real threat model",
-      "target_section": "Threat Model Completeness",
-      "prompt": "Security review is asking for a threat model on this before they'll sign off. Here's what we have — can you tell me what's missing and fill it in? Our EM also wants the top part readable by the account managers.\n\n---\n**HelpDesk Copilot — Design Doc**\n\n**TL;DR**\nHelpDesk Copilot adds RAG over a shared ANN index with per-tenant RLS so agents get grounded answers from the tenant's KB inside the ticket view.\n\n**Flow**\n1. Each tenant's help-center articles and customer-uploaded PDF attachments are chunked, embedded, and written to one shared pgvector table. Each row has a `tenant_id` field.\n2. When a support agent opens a ticket, the frontend sends `{ticket_text, tenant_id}` to the Copilot API.\n3. The API queries the shared table `WHERE tenant_id = :tenant_id` (taken from the request body), takes the top 8 chunks, and sends ticket text + chunks to a third-party LLM provider's API.\n4. The model's suggested reply is shown to the agent, and the full prompt + response is written to an S3 bucket for quality review.\n\nTenant isolation is enforced by the vector database.\n\n**Security**\nAll traffic uses TLS 1.2+. Users authenticate with JWTs issued by our IdP.\n---\n\nWe have ~400 tenants, some in healthcare. Tickets regularly include customer names, order numbers, and sometimes insurance IDs.",
-      "rubric": [
-        "The answer adds a threat for customer-uploaded PDFs and help articles being passed to the model, covering instructions hidden in them, with mitigations and what risk remains.",
-        "The answer adds a threat for the outbound call to the third-party LLM provider, naming the data that leaves (customer names, order numbers, insurance IDs) and how it is limited, plus what remains.",
-        "The answer adds a threat for one tenant reading another tenant's chunks from the shared pgvector table, with mitigation and remaining risk.",
-        "The answer covers the write of full prompts and responses to S3 (sensitive data at rest, who can read it) and states for each threat either a remaining risk or an explicit decision to live with it.",
-        "The rewritten TL;DR expands or explains RAG, ANN, RLS and KB so account managers can follow it.",
-        "The answer flags that \"isolation is enforced by the vector database\" is not what the flow shows: filtering uses a `tenant_id` taken from the client's request body, so a caller could ask for another tenant's data."
-      ],
-      "why_skill_matters": "A multi-tenant LLM feature with a shared index, uploaded documents fed to a model, an outbound call to a third-party provider and logging to S3, but a security part that only mentions TLS and JWTs. The TL;DR is dense with abbreviations for a non-engineering audience. The flow itself undercuts the isolation claim."
-    },
-    {
       "id": "design-doc-guidelines-rules-8",
       "title": "Webhooks doc got longer after restructuring",
       "target_section": "Redundancy Review",
@@ -126,6 +96,18 @@
         "The answer flags the conflict between \"retries 5 times\" in Design and `maxReceiveCount: 3` in Implementation and says which one must be confirmed before publishing."
       ],
       "why_skill_matters": "A restructured doc where retry behavior and signature verification are spelled out in full in both parts, the design part still holds a regex and a schema, and the threats part has one line despite customer-supplied URLs and PII in outbound payloads. The two retry descriptions also disagree with each other."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "design-doc-guidelines-rules-1",
+        "design-doc-guidelines-rules-7"
+      ]
     }
   ]
 }

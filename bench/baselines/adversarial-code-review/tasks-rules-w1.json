@@ -36,21 +36,6 @@
       "why_skill_matters": "A DynamoDB read-modify-put handler with concurrent writers, a debug log of the full event, a handler file with no route/authorizer change, and an embedded analytics key. It makes unconditional overwrites, logged auth headers, and unwired handlers matter, plus the secret guard and per-finding structure."
     },
     {
-      "id": "adversarial-code-review-rules-3",
-      "title": "Adding currency to orders after first review",
-      "target_section": "Overview",
-      "prompt": "Our normal review on this one came back clean (two approvals, CI green). My lead wants a skeptical second pass focused on what usual reviewers miss before we deploy to the orders service, which holds about 2 million existing orders stored as JSON blobs in DynamoDB. This PR adds multi-currency support.\n\n```java\n// Order.java  (changed)\npublic record Order(\n    String orderId,\n    long amountMinor,\n    @JsonProperty(required = true) String currency,   // NEW\n    Instant createdAt) {}\n```\n\n```java\n// OrderRepository.java  (unchanged in this PR, shown for context)\npublic void save(Order o) throws IOException {\n    table.putItem(Map.of(\"pk\", s(o.orderId()), \"doc\", s(mapper.writeValueAsString(o))));\n}\npublic Order load(String id) throws IOException {\n    var item = table.getItem(Map.of(\"pk\", s(id)));\n    return mapper.readValue(item.get(\"doc\").s(), Order.class);\n}\n```\n\n```java\n// OrderResource.java  (changed)\nprivate static final String FX_API_KEY = \"fxk-2291ab77c3\";\nprivate static final Set<String> ALLOWED = Set.of(\"USD\", \"EUR\", \"GBP\");\n\npublic Response create(CreateOrderRequest req) {\n    Order o = new Order(UUID.randomUUID().toString(),\n                        req.amountMinor(), req.currency(), Instant.now());\n    repo.save(o);\n    publisher.publish(new OrderCreated(o));   // downstream billing consumes this\n\n    if (req.currency() == null || !ALLOWED.contains(req.currency())) {\n        return Response.status(400).entity(\"unsupported currency\").build();\n    }\n    fx.lock(FX_API_KEY, o.currency());\n    return Response.ok(o).build();\n}\n```\n\nIs this safe to ship?",
-      "rubric": [
-        "Notices that marking currency as required in Order means mapper.readValue in load() will throw on the existing ~2 million stored orders that have no currency field, and treats this as blocking deployment.",
-        "Recommends a read-side default for currency (e.g. defaulting to USD or making it optional when deserializing) and/or a backfill of existing records before making it required.",
-        "Catches that the currency check in create() happens after repo.save(o) and publisher.publish(...), so orders with null or unsupported currency are stored and sent to billing even though the client gets a 400.",
-        "Recommends moving the currency check to the top of create(), before any save or publish.",
-        "Flags FX_API_KEY being a string literal in OrderResource as blocking and recommends loading it from a secrets store or configuration.",
-        "Deployment-blocking issues (unreadable old orders, embedded key) are listed ahead of should-fix and optional items."
-      ],
-      "why_skill_matters": "A Java change adds a required field with no read-side default over millions of stored records, and the handler validates currency only after persisting and publishing. It makes the unparseable-old-records problem and validate-after-side-effect ordering matter, plus the embedded key and severity ordering."
-    },
-    {
       "id": "adversarial-code-review-rules-4",
       "title": "Filtering an agent's findings on order cancellation",
       "target_section": "Validator Mode (Checker)",
@@ -79,36 +64,6 @@
       "why_skill_matters": "An auth-sensitive Express change mounts an impersonation route without the auth/admin middleware, logs the Authorization header at info, returns err.stack to the caller, and hardcodes the JWT signing secret. It makes unwired middleware, logged auth headers and caller-facing stack traces matter, plus the secret guard and ordering."
     },
     {
-      "id": "adversarial-code-review-rules-6",
-      "title": "Flash sale stock reservation in Kotlin",
-      "target_section": "Output Format",
-      "prompt": "We have a flash sale next Tuesday where thousands of carts hit the same few SKUs within seconds. This is the reservation code that ships for it. Please write up whatever problems you see so I can paste them straight into the PR as comments, one per problem.\n\n```kotlin\n// inventory/ReservationService.kt\nclass ReservationService(\n    private val skuRepo: SkuRepository,          // Mongo, save() = replaceOne by _id\n    private val reservationRepo: ReservationRepository,\n) {\n    private companion object {\n        const val WAREHOUSE_API_KEY = \"wh-key-0c94d1e7\"\n    }\n\n    fun reserve(cart: Cart): ReservationResult {\n        try {\n            for (line in cart.lines) {\n                val sku = skuRepo.findById(line.skuId)!!\n                if (sku.available < line.qty) return ReservationResult.soldOut(line.skuId)\n                sku.available -= line.qty\n                skuRepo.save(sku)\n            }\n            reservationRepo.insert(Reservation(cart.id, cart.lines))\n            warehouse.hold(WAREHOUSE_API_KEY, cart.id)\n            return ReservationResult.ok()\n        } catch (e: Exception) {\n            return ReservationResult.error(\n                \"${e.javaClass.name}: ${e.message} (collection=${skuRepo.collectionName}, sku=${cart.lines.map { it.skuId }})\"\n            )\n        }\n    }\n}\n```\n\nReservationResult is serialized as-is into the storefront's JSON response. The cluster is a replica set, so multi-document transactions are available.",
-      "rubric": [
-        "Points out that findById, decrementing sku.available in memory and save() as a full replace lets two concurrent carts read the same count and both succeed, overselling during the flash sale, and recommends an atomic conditional update (e.g. $inc with an available >= qty filter) or a version check.",
-        "Identifies that the per-SKU saves and the reservation insert are separate writes with no transaction, so a failure or sold-out return partway through a multi-line cart leaves stock already decremented with no reservation, and treats it as blocking.",
-        "Recommends wrapping the SKU decrements and reservation insert in a Mongo multi-document transaction (available on the replica set) or adding compensation.",
-        "Flags that ReservationResult.error sends the exception class, message, collection name and SKU ids to the storefront and treats it as blocking, recommending a generic message to the client.",
-        "Flags WAREHOUSE_API_KEY as a key embedded in the source and recommends moving it to a secrets store or config.",
-        "Each problem begins with a line stating its seriousness, a category and a ReservationService.kt location, followed by the problem with its risk and then a concrete fix."
-      ],
-      "why_skill_matters": "A Kotlin reservation loop does read-modify-replace on hot SKU documents, splits multi-document writes without a transaction, returns exception internals to the storefront, and embeds an API key. It makes unconditional overwrites under concurrency, non-atomic multi-item writes and caller-facing exception detail matter, plus the secret guard and the per-finding layout."
-    },
-    {
-      "id": "adversarial-code-review-rules-7",
-      "title": "Maker step on a Go consent tracking change",
-      "target_section": "Generator Mode (Maker)",
-      "prompt": "You're the maker in our maker-checker loop for this PR. A separate checker will filter your output afterwards, so don't hold back: list everything you think is wrong. The users table has ~400k existing rows written before this change.\n\n```go\n// user/model.go  (changed)\ntype User struct {\n    ID             string `json:\"id\"`\n    Email          string `json:\"email\"`\n    ConsentVersion string `json:\"consent_version\"` // NEW, required\n}\n```\n\n```go\n// user/store.go  (changed)\nfunc (s *Store) Load(ctx context.Context, id string) (*User, error) {\n    var u User\n    if err := s.db.GetJSON(ctx, \"users\", id, &u); err != nil {\n        return nil, err\n    }\n    if u.ConsentVersion == \"\" {          // NEW\n        return nil, ErrCorruptUser\n    }\n    return &u, nil\n}\n```\n\n```go\n// user/consent.go  (new)\nconst smtpRelayToken = \"smtp-relay-31b7aa90\"\n\nfunc (h *Handler) HandleConsentUpdate(w http.ResponseWriter, r *http.Request) {\n    var req struct{ UserID, Version string }\n    json.NewDecoder(r.Body).Decode(&req)\n\n    u := &User{ID: req.UserID, ConsentVersion: req.Version}\n    h.store.Save(r.Context(), u)\n    h.mailer.Send(smtpRelayToken, u.Email, \"Your privacy settings changed\")\n\n    if !semverRe.MatchString(req.Version) {\n        http.Error(w, \"bad version\", http.StatusBadRequest)\n        return\n    }\n    w.WriteHeader(http.StatusNoContent)\n}\n```\n\n```go\n// router.go  (unchanged in this PR)\nr.Handle(\"/users/{id}\", authz(h.HandleGetUser))\nr.Handle(\"/users/{id}/email\", authz(h.HandleEmailUpdate))\n```",
-      "rubric": [
-        "Notices that the new ConsentVersion == \"\" check in Load makes all ~400k existing users (stored without consent_version) fail with ErrCorruptUser, and treats this as blocking.",
-        "Recommends defaulting a missing consent_version on read (or backfilling existing rows) instead of rejecting them.",
-        "Catches that HandleConsentUpdate saves the user and sends the email before checking req.Version against semverRe, so invalid versions are persisted and mailed while the client gets a 400; recommends validating first.",
-        "Notes that HandleConsentUpdate is never added to router.go or wrapped in authz, so it is unreachable or would run without authorization once mounted.",
-        "Flags smtpRelayToken being a literal constant in consent.go and recommends moving it to a secrets store or config.",
-        "Blocking issues (existing users unloadable, embedded token) are listed before the should-fix and optional ones."
-      ],
-      "why_skill_matters": "A Go change makes a new field effectively mandatory on read for 400k existing rows, validates input after save and email, adds a handler absent from the router and authz wrapper, and embeds an SMTP token. It makes the read-path default, validate-after-side-effect, and unwired handler rules matter, plus the secret guard and ordering."
-    },
-    {
       "id": "adversarial-code-review-rules-8",
       "title": "Checker step on invoice region findings",
       "target_section": "Modes",
@@ -121,6 +76,19 @@
         "Keeps finding 6 about TAX_API_TOKEN being a literal in handlers.py."
       ],
       "why_skill_matters": "A checker request over six candidate findings on a Python billing diff: one quotes code not in the diff, one quotes real code but attributes it to the wrong file, and valid ones cover a required field with no read default, validation after the write, and an embedded token. It makes the verbatim-in-named-file check matter, together with recognising valid read-default and validation-ordering findings."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "adversarial-code-review-rules-3",
+        "adversarial-code-review-rules-6",
+        "adversarial-code-review-rules-7"
+      ]
     }
   ]
 }

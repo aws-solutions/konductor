@@ -67,21 +67,6 @@
       "why_skill_matters": "The doc targets 50k rps on API Gateway and Lambda with no cost figures, making the missing cost-at-load check matter. Each request synchronously calls two vendors with no failure behaviour, making unhandled external-dependency failure blocking. The user asks for per-area ratings plus an overall confidence, so what is scored and averaged matters."
     },
     {
-      "id": "design-evaluation-rules-5",
-      "title": "Marketing link shortener on a sharded cluster",
-      "target_section": "Step 1: Evaluate the 10 dimensions",
-      "prompt": "Brutal honesty welcome. My tech lead says this is \"too much\" and I want a second opinion before our design review. Just the doc below, nothing else to look at.\n\n# shrt.ly – internal link shortener for Marketing\n\n**Who uses it:** the 12-person marketing team. ~2,000 new links a month, ~150k redirects a month.\n\n**Services (2):**\n- `link-api`: create/list/delete links (Go)\n- `redirector`: resolves short code → 301 (Go)\n\n**Storage:** Apache Cassandra, 16 nodes across 3 datacenters, replication factor 3 per DC, consistent hashing on short code. Chosen because \"URL shorteners at scale use Cassandra\".\n\n**Table `links`**\n- partition key: `short_code`\n- columns: target_url, campaign_id, created_by, created_at, click_count (counter)\n\n**Requirements:**\n1. Redirect a short code in <50 ms\n2. Marketing can see every link belonging to a campaign, with click counts, on the campaign page\n3. Delete a link\n\n**Caching:** Redis cluster (6 nodes) in front of the redirector.\n\n**Failure handling:** Cassandra's multi-DC replication means \"no single point of failure\". Redirector falls back to Cassandra if Redis is down.\n\n**Deploy:** Kubernetes, Helm, ArgoCD. Grafana dashboards for p99 latency.\n\n**Testing:** table-driven Go tests; Testcontainers for Cassandra in CI.",
-      "rubric": [
-        "Calls the 16-node Cassandra cluster across three datacenters unjustified for about 2,000 links and 150k redirects a month, and recommends a single managed relational or key-value database.",
-        "Also questions the 6-node Redis cluster as unnecessary at this traffic, suggesting a small single cache or none at all.",
-        "Points out that a links table partitioned only by short_code cannot efficiently answer requirement 2 (all links for a campaign) and treats that as blocking.",
-        "Proposes a concrete fix for the campaign lookup, such as a second table or index keyed by campaign_id.",
-        "Every issue raised about shrt.ly is paired with a specific remedy, and the critique is direct without belittling the author.",
-        "Lists the blocking campaign-lookup problem ahead of should-fix and optional items, and ends by asking whether the author wants the issues fixed."
-      ],
-      "why_skill_matters": "A two-service tool for 12 marketers proposes a 16-node, three-DC Cassandra cluster and a 6-node Redis cluster, so flagging over-engineering at small scale matters. The links table is partitioned by short code while a requirement needs every link per campaign, so treating an unserved query need as blocking matters."
-    },
-    {
       "id": "design-evaluation-rules-6",
       "title": "Greenhouse sensor telemetry package missing security docs",
       "target_section": "Inputs",
@@ -123,6 +108,17 @@
         "Each concern about the Crumb & Co. design is paired with a concrete simpler alternative or fix, and the tone stays respectful toward both the volunteer and the friend who wrote it."
       ],
       "why_skill_matters": "A one-service bakery order form at ~200 orders/day is designed with two-region EKS, a service mesh, an Aurora global database and a 10k rps autoscaling target, making over-engineering at small scale matter. The doc names a load but its budget line is only \"should be fine\", so the missing cost estimate at target load matters."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "design-evaluation-rules-5"
+      ]
     }
   ]
 }

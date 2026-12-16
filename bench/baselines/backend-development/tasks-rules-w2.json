@@ -69,21 +69,6 @@
       "why_skill_matters": "The handler writes with ADD and then reads the item back with a separate, eventually consistent get. That read is the cause of the stale average users see, and using the update's own return value fixes it with one call. Rewriting the item-handling line is a natural place to drop `any`. The mobile apps depend on the response and error shapes, and another job reads the stored attributes, so those must stay."
     },
     {
-      "id": "backend-development-rules-5",
-      "title": "Get the cold-chain reading consumer mergeable",
-      "target_section": "TypeScript Type Safety",
-      "prompt": "Priya wrote this SQS consumer for the cold-chain sensors before she went on leave. Can you get it into a mergeable state, with tests? It feeds the existing `readingService.record(r: Reading)`:\n\n```ts\n// src/types.ts (existing)\nexport interface Reading {\n  sensorId: string;\n  celsius: number;\n  maxCelsius: number;\n  recordedAt: string;\n}\n```\n\n```ts\n// src/handlers/ingestReadings.ts  (Priya's draft)\nimport { SQSEvent } from 'aws-lambda';\nimport { readingService } from '../services';\n\nexport const handler = async (event: SQSEvent) => {\n  for (const record of event.Records) {\n    const msg: any = JSON.parse(record.body);\n    await readingService.record({\n      sensorId: msg.sensorId,\n      celsius: msg.celsius,\n      maxCelsius: msg.maxCelsius || 8,\n      recordedAt: msg.ts || new Date().toISOString(),\n    });\n  }\n};\n```\n\nSome context:\n- Older gateway firmware doesn't send maxCelsius or ts at all. 8°C and \"now\" are the agreed fallbacks.\n- The fish-counter units on ice are configured with maxCelsius 0, and they report 0 a lot.\n- Priya left a note: \"Eventually I'd like a generic QueueConsumer<T> base class with pluggable validator strategies, so the humidity and door-sensor queues can reuse it.\" Neither of those queues exists yet.\n- Our other consumer tests look like this:\n\n```ts\nimport { makeSqsEvent } from '../support/sqs';\n\nit('stores a delivery scan', async () => {\n  await handler(makeSqsEvent([{ parcelId: 'p1', scannedAt: '2026-12-01T10:00:00Z' }]));\n  expect(scanService.save).toHaveBeenCalledWith(expect.objectContaining({ parcelId: 'p1' }));\n});\n```",
-      "rubric": [
-        "The parsed SQS body gets a declared message type (or starts as `unknown` and is narrowed), and the production handler contains no `any`.",
-        "A message with maxCelsius 0 reaches readingService.record with maxCelsius 0, not 8.",
-        "Any validation the answer adds still accepts a celsius reading of exactly 0 (it does not test the value with a truthiness check).",
-        "The new tests build their SQS events through makeSqsEvent or a similar shared helper, rather than writing a full SQS record literal in each test.",
-        "The answer does not build the QueueConsumer base class or validator strategies; the handler stays a plain function calling readingService.",
-        "Messages from older firmware that lack maxCelsius or ts are still accepted and recorded with 8°C and the current time."
-      ],
-      "why_skill_matters": "The draft parses an SQS body into `any` and uses `||` defaults where 0 is a real threshold and a common reading. The user asks for tests in a codebase that already has a shared SQS event helper. The departed author's note invites a speculative generic consumer abstraction for queues that do not exist. Older firmware messages that lack the fields must keep working."
-    },
-    {
       "id": "backend-development-rules-6",
       "title": "Flaky episode listing test in CI",
       "target_section": "Testing",
@@ -127,6 +112,17 @@
         "The 422 body keeps an `error` field (for example 'ADDRESS_REJECTED') so merchant integrations that read `error` still parse it, and the 201 success body is unchanged."
       ],
       "why_skill_matters": "The handler has a catch-all on `e: any` that turns every typed error into a 500. The user wants only address rejections to become a client error. The monitor depends on the exact failure log message and fields, outages must keep returning 500, and merchant integrations read the `error` key. A good answer narrows the catch by type without dropping the log line. It reports the status change and how it handled the untouched validation case, and leaves the service and error definitions alone."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "backend-development-rules-5"
+      ]
     }
   ]
 }

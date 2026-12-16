@@ -24,21 +24,6 @@
       "why_skill_matters": "The request pastes a four-service hospital portal package that has a design doc and a text diagram but no threat model, API spec, IAM policies or formal data model. The login section is detailed, which tempts a high security score that the missing threat model should hold back. Leadership wants one overall number, which tests whether the average covers only the scored areas. The Quantra and SendGrid calls have no failure behaviour at all."
     },
     {
-      "id": "design-evaluation-rules-2",
-      "title": "Middle-school library sign-out on a sharded two-region cluster",
-      "target_section": "Scope-Tailored Feedback",
-      "prompt": "Quick sanity check please. I'm the only developer at Linden Park Middle School, and I wrote up a design to replace our paper library sign-out sheet. We have about 600 students, 1 librarian, and maybe 150 checkouts a day. Please score it and tell me how confident you are overall that it's ready to build.\n\n# ShelfTrack design\n\n- One service: a Python FastAPI app.\n- Database: Apache Cassandra, a 6-node cluster sharded by student_id with replication factor 3, spread across two regions (us-west-2 and eu-west-1) in active-active mode so the library stays up if a region fails.\n- Istio service mesh with mTLS between the app and a separate \"barcode-lookup\" sidecar.\n- Kafka topic \"checkout-events\" for every checkout and return, consumed by the same app to update the loans table.\n- Table `loans`: partition key student_id, clustering key book_barcode. Columns: title, checkout_date, due_date, returned (bool).\n- Requirements:\n  1. A student can see their own loans.\n  2. Every Friday the librarian prints a list of all overdue books across the whole school, sorted by due date.\n  3. The librarian can look up who has a given book by its barcode.\n- Login: Google Workspace SSO with school accounts.\n- Deployment: Helm charts and ArgoCD.\n\nI'm pretty proud of the HA setup honestly.",
-      "rubric": [
-        "Says the two-region active-active Cassandra cluster, the Istio mesh and Kafka are far beyond what 150 checkouts a day at one school need, and proposes something much simpler, such as a single Postgres or SQLite database behind the FastAPI app.",
-        "Points out the operating burden these components put on a single developer, and weighs ease of upkeep above the claimed availability benefit.",
-        "Identifies that a loans table partitioned by student_id cannot serve the Friday school-wide overdue list sorted by due date, or the lookup by barcode, without scanning everything, and treats this as a blocker before building.",
-        "The overall confidence figure is based only on the eight scored quality areas, and the summary and recommendations parts carry no score.",
-        "Pushes back on the HA setup the author is proud of while staying respectful, and each problem comes with a concrete replacement.",
-        "Presents blocking problems first, then should-fix ones, then nice-to-haves, and finishes by asking whether the author wants the issues fixed."
-      ],
-      "why_skill_matters": "A one-service school library app is proposed on multi-region Cassandra, Istio and Kafka, with an author who is proud of it. That makes the case for simplicity matter. Its partition key cannot serve two of the three listed requirements, and the user asks for an overall confidence number."
-    },
-    {
       "id": "design-evaluation-rules-3",
       "title": "Ride-hailing driver location pipeline with partial package",
       "target_section": "Quality Gate",
@@ -113,21 +98,18 @@
         "Orders findings from blocking through should-fix to optional, and closes by asking whether the author wants them fixed."
       ],
       "why_skill_matters": "An IoT firmware package includes a design doc, a data model and an API spec, but no threat model, IAM policies or diagrams. It has strong signing controls that tempt a high security score, and it gives no cost figures for large-scale delivery to 2.1M devices. This tests listing exactly the missing pieces, capping security, and raising the absent cost estimate at the right level."
-    },
+    }
+  ],
+  "trims": [
     {
-      "id": "design-evaluation-rules-8",
-      "title": "Museum audio guide on three-region Kubernetes with live translation",
-      "target_section": "Step 1: Evaluate the 10 dimensions",
-      "prompt": "Honest scoring please: 1 to 5 per area and an overall average I can show the museum board. The design doc is below.\n\nHollis Maritime Museum audio guide backend\n\nVisitors scan a QR code at each of 80 exhibits, and their phone browser plays the narration. We get about 900 visitors a day, with at most ~120 using it at once on summer Saturdays.\n\nService: one, guide-api (Kotlin, Spring Boot).\n\nInfrastructure: GKE clusters in 3 regions behind multi-cluster ingress, Anthos Service Mesh, Cloud Spanner as the database, Pub/Sub for \"exhibit-viewed\" events, and Bigtable for visit analytics.\n\nContent: curators write narration in English. When a visitor picks one of the 12 languages offered, guide-api calls DeepL to translate the text on the fly, then calls Google Cloud Text-to-Speech to generate audio, then streams it to the phone. Nothing is cached, so curators' edits show up instantly.\n\nMonitoring: Cloud Logging.\n\nTeam: one contractor with a maintenance budget of 10 hours a month.\n\nThe board liked that it's \"enterprise grade\". Is it ready to build?",
-      "rubric": [
-        "Says three-region GKE, Anthos Service Mesh, Spanner, Pub/Sub and Bigtable are oversized for ~120 concurrent visitors and a 10-hour monthly upkeep budget, and proposes a much leaner setup such as one Cloud Run service with audio files in Cloud Storage.",
-        "Recommends generating the translated text and audio once, when curators publish, rather than on every visit, as a simpler and cheaper approach.",
-        "Treats the live DeepL and Text-to-Speech calls, with no timeout, retry or fallback (such as pre-rendered audio or falling back to English), as a blocker before building.",
-        "Scores eight areas from 1 to 5 and bases the board's overall average only on those eight, while the overall summary and the recommendations carry no score.",
-        "Disagrees with the \"enterprise grade\" framing tactfully and gives a concrete alternative for each problem it raises.",
-        "Presents blockers first, then should-fix items, then optional ideas, and ends by asking whether the author wants them fixed."
-      ],
-      "why_skill_matters": "A single-service museum backend for 120 concurrent users runs on three-region Kubernetes, a mesh, Spanner and Bigtable, and its board is proud of that. Every visit depends on live calls to DeepL and Text-to-Speech with no failure behaviour, and the user wants an overall average for the board. This tests pushing back on over-building, treating missing dependency failure handling as blocking, and averaging over the eight scored areas only."
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "design-evaluation-rules-2",
+        "design-evaluation-rules-8"
+      ]
     }
   ]
 }

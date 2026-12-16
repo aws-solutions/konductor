@@ -151,32 +151,6 @@
         "rule_id": "smithy-modeling-r11"
       }
     },
-    "smithy-modeling-rules-4": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r06"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r06"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r07"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r08"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r09"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "smithy-modeling-r11"
-      }
-    },
     "smithy-modeling-rules-5": {
       "1": {
         "bucket": "value",

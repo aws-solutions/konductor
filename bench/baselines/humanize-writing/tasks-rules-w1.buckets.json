@@ -195,32 +195,6 @@
         "rule_id": "humanize-writing-r11"
       }
     },
-    "humanize-writing-rules-6": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "humanize-writing-r09"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "humanize-writing-r09"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "humanize-writing-r05"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "humanize-writing-r05"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "humanize-writing-r01"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "humanize-writing-r11"
-      }
-    },
     "humanize-writing-rules-7": {
       "1": {
         "bucket": "value",

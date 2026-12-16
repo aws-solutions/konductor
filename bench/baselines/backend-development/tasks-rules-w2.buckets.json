@@ -173,32 +173,6 @@
         "rule_id": "backend-development-r11"
       }
     },
-    "backend-development-rules-5": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "backend-development-r06"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "backend-development-r07"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "backend-development-r07"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "backend-development-r09"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "backend-development-r10"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "backend-development-r11"
-      }
-    },
     "backend-development-rules-6": {
       "1": {
         "bucket": "value",

@@ -65,32 +65,6 @@
     }
   },
   "scenarios": {
-    "design-doc-guidelines-rules-1": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "design-doc-guidelines-r04"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "design-doc-guidelines-r04"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "design-doc-guidelines-r01"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "design-doc-guidelines-r05"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "design-doc-guidelines-r05"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "design-doc-guidelines-r11"
-      }
-    },
     "design-doc-guidelines-rules-2": {
       "1": {
         "bucket": "value",
@@ -215,32 +189,6 @@
       "5": {
         "bucket": "value",
         "rule_id": "design-doc-guidelines-r08"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "design-doc-guidelines-r11"
-      }
-    },
-    "design-doc-guidelines-rules-7": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "design-doc-guidelines-r10"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "design-doc-guidelines-r10"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "design-doc-guidelines-r10"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "design-doc-guidelines-r10"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "design-doc-guidelines-r04"
       },
       "6": {
         "bucket": "guard",

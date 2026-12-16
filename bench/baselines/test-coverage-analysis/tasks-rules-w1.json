@@ -53,36 +53,6 @@
       "why_skill_matters": "The ticket lists six requirements and the pasted pytest run shows one failing and one skipped test mapped to them, two requirements with no tests, and a large block of unrelated utility tests. This tests partial-coverage accounting, ranking the untested security-sensitive behaviour as must-fix, and counting test cases from runner output instead of files."
     },
     {
-      "id": "test-coverage-analysis-rules-4",
-      "title": "Can the ledger API ship Thursday with failing tests",
-      "target_section": "Stage 9: Readiness Assessment (Readiness Mode Only)",
-      "prompt": "We're supposed to cut the ledger-api release Thursday. Go service, handles balances and transfers for our B2B wallet product. Can we ship?\n\nLatest `go test ./... ` run:\n\n```\nok   github.com/acme/ledger-api/internal/accounts   0.41s\n--- FAIL: TestTransfer_Idempotency (0.02s)\n    transfer_test.go:88: expected 1 ledger entry, got 2\n--- FAIL: TestTransfer_InsufficientFunds (0.01s)\n    transfer_test.go:121: expected ErrInsufficientFunds, got nil\nFAIL github.com/acme/ledger-api/internal/transfer   0.12s\n--- FAIL: TestStatementTotals_Rounding (0.00s)\n    statement_test.go:45: expected 10.01, got 10.00\nFAIL github.com/acme/ledger-api/internal/statement   0.05s\nok   github.com/acme/ledger-api/internal/kyc        0.09s\nok   github.com/acme/ledger-api/internal/api        0.33s\n```\n\nContext:\n- We have end-to-end tests (in `e2e/`) for account creation and balance lookup. There is no end-to-end test for the transfer flow (debit A, credit B, emit webhook). The team says the unit tests in internal/transfer cover it.\n- KYC onboarding calls a vendor (VeriCheck). The `internal/kyc` tests use a fake client; the vendor sandbox is too flaky to run in CI, so nothing automated hits the real sandbox.\n- The idempotency failure started after Monday's refactor of the retry middleware. Dev lead thinks it's \"probably a test bug\".\n- Product really wants Thursday because a customer demo is Friday.\n\nI need an answer I can take to the release meeting tomorrow, plus what we'd do about the issues.",
-      "rubric": [
-        "Gives an unambiguous verdict that ledger-api should not ship Thursday in its current state, citing the three failing tests, rather than an approval with caveats.",
-        "Cites the absence of an end-to-end test for the debit/credit/webhook transfer flow as a reason for the verdict, and does not accept \"unit tests cover it\" while those transfer unit tests fail.",
-        "Rates the risks (for example double ledger entries from TestTransfer_Idempotency, overdrafts from TestTransfer_InsufficientFunds, statement rounding) by both likelihood and impact and ranks them.",
-        "For the idempotency/double-entry risk, gives a step to take before the release meeting, a containment step for the next few weeks, and a lasting fix.",
-        "Gives a step-by-step manual procedure for testing KYC onboarding against the VeriCheck sandbox, stating what to verify at each step (for example approved, rejected and timeout responses).",
-        "Refers to the failing tests by name and location, such as TestTransfer_Idempotency in transfer_test.go:88 or the internal/statement package."
-      ],
-      "why_skill_matters": "A pre-release check for a money-moving service with three failing tests, a missing end-to-end test on the core transfer flow, and a vendor integration that cannot be automated in CI, under schedule pressure. This makes a firm ship verdict, scored risks with tiered mitigations, and a manual test procedure for the vendor flow all matter."
-    },
-    {
-      "id": "test-coverage-analysis-rules-5",
-      "title": "Release board writeup for a clinic booking service with known gaps",
-      "target_section": "Stage 10: Risk Evaluation (Readiness Mode Only)",
-      "prompt": "I need to write up for Wednesday's release board whether release 4.2 of our clinic appointment service is good to go. Spring Boot, Java 21. All tests are green as of this morning (612 tests, 0 failures per the Gradle run). JaCoCo: overall line coverage 71%, service layer 64%.\n\nWhat changed in 4.2:\n- New `AppointmentSearchController` with free-text search across clinicians and slots.\n- Receptionists now get a patient overview screen (`PatientOverviewService`).\n\nKnown issues the team listed:\n1. Requirement from the compliance lead: receptionists must never see clinical notes. `PatientOverviewService` filters notes by role. There's no test for that filter; it was checked manually once by the developer.\n2. Our SLA says search p99 < 800 ms at peak (~150 concurrent users). The last Gatling run was 3 months ago, before `AppointmentSearchController` existed.\n3. SMS reminders go through Twilio. `ReminderSenderTest` mocks the Twilio client; nobody has checked what happens when Twilio rate-limits us.\n4. `CalendarSyncTest` fails roughly 1 in 10 runs on CI; it was retried until green this morning.\n5. Audit log entries for record views are written asynchronously; there's a unit test for the writer but nothing verifying an entry appears when a receptionist opens a patient.\n\nThe board likes a clear yes/no and wants to see that we've thought about what could go wrong and what we'd do. Can you draft that?",
-      "rubric": [
-        "Does not call 4.2 fully ready; gives a clear verdict of either not ready or ready only with named risks, primarily because the receptionist clinical-notes filter has no test.",
-        "Identifies the rule that receptionists never see clinical notes as an untested security requirement and recommends an automated authorization test against PatientOverviewService for the receptionist role.",
-        "Notes that the p99 under 800 ms target has not been verified for the new AppointmentSearchController because the last Gatling run predates it, and calls for a fresh load test at about 150 concurrent users.",
-        "Scores each listed risk (notes exposure, search latency, Twilio rate limiting, flaky CalendarSyncTest, missing audit entries) on both likelihood and impact and ranks them.",
-        "For the clinical-notes exposure risk, gives an action before Wednesday, a containment measure for the coming weeks, and a permanent fix.",
-        "Each risk or gap names the class or test it concerns, such as PatientOverviewService, AppointmentSearchController, ReminderSenderTest or CalendarSyncTest."
-      ],
-      "why_skill_matters": "All tests pass, yet the team lists an untested data-access rule, a latency SLA not re-verified after a new endpoint, a mocked SMS provider, a flaky test and an unverified audit trail. The board wants a yes/no and a view of what could go wrong, so a defensible verdict, checks of the quality targets, and scored risks with tiered actions all matter."
-    },
-    {
       "id": "test-coverage-analysis-rules-6",
       "title": "Kanban board drag-and-drop and calendar sync before Friday",
       "target_section": "Stage 7: Gap Identification",
@@ -126,6 +96,18 @@
         "Findings name the concrete services and tests involved, such as orders-svc, PricingClientTest, CircuitBreakerConfigTest or TestReserveStock_SameRequestId."
       ],
       "why_skill_matters": "The request pastes a three-service design with five quality targets (throughput, idempotency, encryption, circuit breaking, mTLS) and a test inventory that is unit-level and mock-heavy, with no contract, cross-service or load tests. This makes judging the mix for a microservice architecture, checking each quality target for a suitable test, and reviewing each inter-service connection all matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "test-coverage-analysis-rules-4",
+        "test-coverage-analysis-rules-5"
+      ]
     }
   ]
 }

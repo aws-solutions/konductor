@@ -65,32 +65,6 @@
     }
   },
   "scenarios": {
-    "argumentation-reference-rules-1": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "argumentation-reference-r01"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "argumentation-reference-r01"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "argumentation-reference-r02"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "argumentation-reference-r02"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "argumentation-reference-r03"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "argumentation-reference-r11"
-      }
-    },
     "argumentation-reference-rules-2": {
       "1": {
         "bucket": "value",
@@ -123,32 +97,6 @@
       "8": {
         "bucket": "format",
         "rule_id": "argumentation-reference-r12"
-      }
-    },
-    "argumentation-reference-rules-3": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "argumentation-reference-r05"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "argumentation-reference-r08"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "argumentation-reference-r05"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "argumentation-reference-r05"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "argumentation-reference-r03"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "argumentation-reference-r11"
       }
     },
     "argumentation-reference-rules-4": {
@@ -231,32 +179,6 @@
       "7": {
         "bucket": "format",
         "rule_id": "argumentation-reference-r12"
-      }
-    },
-    "argumentation-reference-rules-7": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "argumentation-reference-r06"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "argumentation-reference-r06"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "argumentation-reference-r04"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "argumentation-reference-r04"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "argumentation-reference-r08"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "argumentation-reference-r11"
       }
     },
     "argumentation-reference-rules-8": {

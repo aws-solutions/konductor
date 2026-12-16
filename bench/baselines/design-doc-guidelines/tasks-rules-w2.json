@@ -69,21 +69,6 @@
       "why_skill_matters": "The section explains a multi-component flow in paragraphs and tacks an ASCII sketch on the end. The sketch chains the nightly cron after the Upload API although they are separate triggers, and draws the creator notification flowing from the storage bucket. The retry behavior is described twice with no new detail. The user reports that reviewers misread the cron part."
     },
     {
-      "id": "design-doc-guidelines-rules-5",
-      "title": "Thermostat update diagram headed for a slide",
-      "target_section": "Diagram Accuracy",
-      "prompt": "quick one. this diagram is going on a slide for the hardware all-hands friday. does it look right? fix it if not\n\nCaption: \"Update flow — dramatically reduces failed updates and scales to millions of devices.\"\n\n```\n [Mobile app 'Check now'] ---> [Nightly scheduler] ---> [Update service] ---> [CDN]\n                                                              |\n                                                              v\n                                                        [Thermostat]\n                                                              |\n                                                              v\n                                                     [Nightly scheduler] --(status)--> [Mobile app]\n```\n\nhow it actually works per my notes:\n- the app's \"Check now\" button calls the update service directly\n- separately, the nightly scheduler calls the update service at 2am local time for each device\n- update service tells the thermostat a new version exists\n- thermostat downloads the image from the CDN itself, installs, reboots\n- thermostat reports success/failure to the update service, which pushes the status to the app\n\nfleet is ~220k devices today. last quarter 3.1% of updates failed. goal for next quarter is under 1%.\n\nmy teammate added a footnote: \"if a download fails, the CDN retries it.\" not sure about that one.",
-      "rubric": [
-        "The \"Check now\" button and the nightly scheduler are drawn as two separate triggers that each call the update service, removing the app-to-scheduler arrow.",
-        "The download is drawn as the thermostat fetching the image from the CDN, not the update service pushing to the CDN as the next step in a chain.",
-        "The status path goes from the thermostat to the update service and then to the app; the nightly scheduler is removed from the return path.",
-        "The redrawn diagram is written in a text-based diagram language that renders, instead of ASCII art.",
-        "The caption's \"dramatically reduces failed updates\" and \"scales to millions\" are replaced with the real figures (3.1% failure today, under 1% target, about 220k devices) or flagged as unsupported.",
-        "The answer questions the footnote that the CDN retries failed downloads, pointing out that the thermostat would be the one retrying, and does not keep it as stated."
-      ],
-      "why_skill_matters": "The user pastes an ASCII diagram that chains two independent triggers, draws the download as a push, and routes the device status back through the scheduler, alongside notes describing the real runtime behavior. The caption makes vague scale and reliability claims while the user has concrete numbers. A teammate's footnote attributes retries to the wrong component."
-    },
-    {
       "id": "design-doc-guidelines-rules-6",
       "title": "Contract clause extractor security part for general counsel",
       "target_section": "Threat Model Completeness",
@@ -127,6 +112,17 @@
         "The doc treats Leon's and Priya's disagreement about who retries failed webhooks as an open question to confirm, and does not present either view as fact."
       ],
       "why_skill_matters": "The user asks for a full doc from raw notes for a mixed audience that includes a non-technical approver. The notes hold concrete pain, a list of components that could easily become the approval ask, unexplained acronyms, sensitive student data leaving for a third party, and a public endpoint. They also record an unresolved disagreement about retry behavior."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "design-doc-guidelines-rules-5"
+      ]
     }
   ]
 }

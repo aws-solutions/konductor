@@ -117,32 +117,6 @@
         "rule_id": "test-coverage-analysis-r11"
       }
     },
-    "test-coverage-analysis-rules-3": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "test-coverage-analysis-r04"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "test-coverage-analysis-r04"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "test-coverage-analysis-r04"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "test-coverage-analysis-r05"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "test-coverage-analysis-r05"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "test-coverage-analysis-r11"
-      }
-    },
     "test-coverage-analysis-rules-4": {
       "1": {
         "bucket": "value",

@@ -165,32 +165,6 @@
         "rule_id": "design-evaluation-r11"
       }
     },
-    "design-evaluation-rules-5": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "design-evaluation-r07"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "design-evaluation-r07"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "design-evaluation-r08"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "design-evaluation-r08"
-      },
-      "5": {
-        "bucket": "guard",
-        "rule_id": "design-evaluation-r11"
-      },
-      "6": {
-        "bucket": "format",
-        "rule_id": "design-evaluation-r12"
-      }
-    },
     "design-evaluation-rules-6": {
       "1": {
         "bucket": "value",

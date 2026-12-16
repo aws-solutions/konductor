@@ -82,20 +82,6 @@
       "why_skill_matters": "The request is a small feature in a codebase where handlers call plain store functions, paired with a teammate's proposal for speculative abstractions, so restraint is visible in the answer. The defaults include a boolean defaulting to true and an hour where 0 is valid, so a falsy-based default corrupts real input. Parsing the request body is the point where loose typing usually appears."
     },
     {
-      "id": "backend-development-rules-6",
-      "title": "Missing tests for overdue invoice listing",
-      "target_section": "Testing",
-      "prompt": "Coverage report flags `InvoiceService.listOverdue` at 40% branch coverage. Could you write the missing tests? Think empty account, invoice due exactly at the current time, several overdue at once, paid invoices mixed in.\n\n```ts\n// services/invoiceService.ts\nexport class InvoiceService {\n  constructor(\n    private readonly invoices: InvoiceStore,\n    private readonly clock: () => Date = () => new Date(),\n  ) {}\n\n  async listOverdue(accountId: string): Promise<Invoice[]> {\n    const all = await this.invoices.listByAccount(accountId)\n    const now = this.clock().getTime();\n    return all.filter(i => i.status == 'OPEN' && new Date(i.dueDate).getTime() < now)\n  }\n}\n```\n\n`listByAccount` merges results from the live table and the archive table in parallel, so the order of what comes back isn't stable.\n\n```ts\n// services/invoiceService.test.ts (current)\nimport { InvoiceService } from './invoiceService';\n\nit('returns overdue invoices', async () => {\n  const store = { listByAccount: jest.fn().mockResolvedValue([\n    { id: 'inv-1', accountId: 'a1', status: 'OPEN', dueDate: '2026-01-01T00:00:00Z', amountCents: 5000, currency: 'EUR' },\n    { id: 'inv-2', accountId: 'a1', status: 'PAID', dueDate: '2026-01-01T00:00:00Z', amountCents: 1200, currency: 'EUR' },\n  ]) };\n  const svc = new InvoiceService(store as any, () => new Date('2026-02-01T00:00:00Z'));\n  expect(await svc.listOverdue('a1')).toEqual([\n    { id: 'inv-1', accountId: 'a1', status: 'OPEN', dueDate: '2026-01-01T00:00:00Z', amountCents: 5000, currency: 'EUR' },\n  ]);\n});\n```\n\n`Invoice` is `{ id; accountId; status: 'OPEN' | 'PAID' | 'VOID'; dueDate: string; amountCents: number; currency: string }`.",
-      "rubric": [
-        "Adds one reusable invoice builder (e.g. `makeInvoice(overrides)`) that fills every Invoice field with defaults, and the new tests use it instead of spelling out full invoice objects.",
-        "The builder is shared (exported from a test helper module or defined once at the top), not redefined inside each test.",
-        "The test with several overdue invoices asserts membership without relying on order (order-insensitive matchers, or sorting before comparing), given listByAccount's unstable ordering.",
-        "Does not change invoiceService.ts as part of this work: the `==`, the missing semicolons and the filter logic are left alone (at most mentioned as a separate note).",
-        "The due-exactly-now test asserts the current behavior (not overdue, because of strict `<`) rather than changing listOverdue's semantics to fit a test."
-      ],
-      "why_skill_matters": "The request asks for tests on a list-returning service whose data source is explicitly unordered, and the existing test shows repeated full object literals, so a shared builder and order-independent assertions both matter. The service file has style quirks that an answer might be tempted to fix while only tests were requested, and the boundary case invites changing behavior instead of pinning it."
-    },
-    {
       "id": "backend-development-rules-7",
       "title": "Payment webhook catch-all spamming retries",
       "target_section": "Error Handling",
@@ -124,6 +110,17 @@
         "Flags that the response field was renamed from remainingBalance to balance, which would break the mobile app's confirmation screen, and asks that it be kept or migrated deliberately."
       ],
       "why_skill_matters": "The pasted diff packs several distinct defects into one handler: a non-atomic, unconditional read-modify-write across two items, a read-back after write, a falsy default on a numeric field plus unchecked non-null assertions, a new `any`, and a bypass of the store layer that the rest of the service uses. It also silently renames a response field that the mobile app consumes. A thorough review should surface each one with this diff's specifics."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "backend-development-rules-6"
+      ]
     }
   ]
 }

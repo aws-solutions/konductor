@@ -8,21 +8,6 @@
   "rules_sha256": "75af9bc29f93b236489f4081a97dc000b3749e9bf6a199469a959a2d390c80d4",
   "scenarios": [
     {
-      "id": "argumentation-reference-rules-1",
-      "title": "Breaking down a teammate's database migration paragraph",
-      "target_section": "Toulmin Model",
-      "prompt": "My teammate wrote the paragraph below as the core justification for a migration we're debating at next week's architecture review. Before I respond, I want to understand what's actually holding this argument up and what isn't there at all. Can you take it apart for me?\n\n---\n\"We should migrate the order service from MySQL 5.7 to PostgreSQL 15 this quarter. Over the last 30 days, p95 query time on the orders table was 410 ms, and we got three replication-lag alerts on the read replica. Postgres is simply the right database for a service like ours. The migration will definitely be done in six weeks with zero downtime, and once it's done these performance issues are behind us. To be fair, the current database is basically fine for our read load today, so the real win here is future-proofing the order service for the next few years.\"\n---\n\nFor context, the order service handles about 1,200 writes/sec at peak and maybe 5x that in reads. We have two backend engineers who know the order schema well. Nobody on the team has run Postgres in production here before.",
-      "rubric": [
-        "Separates the paragraph's conclusion (move the order service from MySQL 5.7 to PostgreSQL 15 this quarter) from the evidence it offers (the 410 ms p95 and the three replication-lag alerts).",
-        "Notes that the paragraph never describes any situation in which the migration would be the wrong call or would fail to help, for example if the slow queries stem from schema or indexing rather than the engine.",
-        "Points out that the paragraph never explains why switching to Postgres would bring down the 410 ms p95 or stop the replication-lag alerts; the jump from the numbers to the database choice is unexplained.",
-        "Observes that \"Postgres is simply the right database for a service like ours\" is asserted with nothing behind it, such as load-test results, documentation, or prior experience with this workload.",
-        "Flags \"definitely done in six weeks with zero downtime\" and \"these performance issues are behind us\" as stated far more confidently than anything in the paragraph supports, especially with no team member having run Postgres in production.",
-        "Points out the tension between presenting the 410 ms p95 and replication lag as problems and then saying the current database is basically fine for the read load, with the real win being future-proofing."
-      ],
-      "why_skill_matters": "The request pastes one persuasive migration paragraph and asks for it to be taken apart. It contains a clear conclusion and some numbers but no explanation of why Postgres fixes those numbers, no support for that step, an absolute timeline and outcome promise, no conditions under which the plan fails, and a self-undermining sentence at the end. This makes the structural breakdown (r02), the missing reasoning link (r01), overconfidence (r03), and internal inconsistency (r11) matter."
-    },
-    {
       "id": "argumentation-reference-rules-2",
       "title": "Neutral summary of an event-sourcing debate thread",
       "target_section": "Relevance Fallacies",
@@ -52,20 +37,6 @@
         "Includes at least one question put directly to the author, for example asking what evidence shows the retry loop cannot be fixed in place."
       ],
       "why_skill_matters": "The proposal rests on a forced two-way choice, a cascading chain of consequences, a broad conclusion from two outages with one root cause, and a circular justification, while contradicting itself about the old service's health. The tech lead wants both a diagnosis and advice for the author, so prioritized coaching (r10) and a probing question (r12) matter alongside the presumption problems (r05) and inconsistency (r11)."
-    },
-    {
-      "id": "argumentation-reference-rules-4",
-      "title": "Root-cause logic in a memory-spike postmortem draft",
-      "target_section": "Formal Fallacies",
-      "prompt": "On-call drafted this postmortem for last night's incident on our photo-sharing app. It goes out to the wider org tomorrow. Can you sanity-check the root-cause reasoning before it does?\n\n---\n**Incident: image-worker memory exhaustion, Dec 14**\n\n**Timeline**\n- 14:02 First memory alert on image-worker-1 (RSS crossed 3.5 GB)\n- 14:20 Release 8.14 deployed (adds new image-resize library, behind feature flag `resize_v2`)\n- 14:35 image-worker-1 and image-worker-2 OOM-killed\n- 14:41 image-worker-3 memory alert fires\n- 15:10 Rolled back 8.14; memory still elevated until ~16:00\n\n**Root cause**\nA memory leak in release 8.14 would cause worker memory to climb steadily. Worker memory climbed steadily. Therefore release 8.14 introduced a memory leak. This is 100% the root cause.\n\n**worker-3 alert**\nThe new resize library is what leaks memory, and `resize_v2` was turned off on worker-3. So worker-3 can't have had a real memory spike; that alert was a monitoring glitch and we've silenced it.\n\n**Action items**\n- Keep 8.14 rolled back. Rolling back will certainly prevent recurrence.\n- Ticket the resize library team.\n---",
-      "rubric": [
-        "Explains that steadily climbing memory is what a leak in 8.14 would produce but does not prove 8.14 caused it, since other causes (traffic, caching, GC behaviour, another change) would produce the same climb.",
-        "Identifies the worker-3 reasoning as invalid: the resize flag being off on worker-3 only removes one possible cause, so it does not show worker-3's memory could not have spiked, and calling the alert a glitch does not follow.",
-        "Flags \"100% the root cause\" and \"rolling back will certainly prevent recurrence\" as far more certain than the evidence supports.",
-        "Suggests the root cause be stated as suspected or likely until confirmed, for example by heap profiles or comparison against workers without the release.",
-        "Points out that the first memory alert at 14:02 came before the 14:20 deploy, and memory stayed elevated after the 15:10 rollback, both of which cut against the stated root cause."
-      ],
-      "why_skill_matters": "The postmortem contains a textbook inference from an observed effect back to a presumed cause, plus an inference from one cause being absent to the effect being absent, used to silence a real alert. It also states its conclusions with total certainty, and its own timeline contradicts the root cause. This makes invalid conditional reasoning (r06), overconfidence (r03), and inconsistency (r11) matter."
     },
     {
       "id": "argumentation-reference-rules-5",
@@ -126,6 +97,18 @@
         "Points out that \"writes are rare\" conflicts with roughly 3,000 score updates per second at peak, each invalidating the top-100 key, which would undercut the cache's hit rate."
       ],
       "why_skill_matters": "The design note gives real measurements and a decision but never connects them, promises the fix will always work, lists no failure conditions, and contradicts its own write-rate assumption in the implementation notes, while its open questions focus on operational detail. This makes the missing reasoning link (r01), structural breakdown (r02), overconfidence (r03), prioritized advice (r10), and inconsistency (r11) matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "argumentation-reference-rules-1",
+        "argumentation-reference-rules-4"
+      ]
     }
   ]
 }

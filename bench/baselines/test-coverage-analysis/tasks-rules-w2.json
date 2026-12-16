@@ -38,21 +38,6 @@
       "why_skill_matters": "The ticket lists six requirements and the run shows one failing test, one skipped test and an email test that only checks formatting, so the honest percentage needs partial credit rather than the user's 5/6. The route shows an ownership check and a fines refusal with no tests at all, which are security and error-path gaps that should lead the findings."
     },
     {
-      "id": "test-coverage-analysis-rules-3",
-      "title": "Document conversion API quality targets vs tests",
-      "target_section": "Stage 5: Non-Functional Test Coverage Analysis",
-      "prompt": "Our security and SRE reviewers signed off on the design for DocShift (a FastAPI service that converts uploaded docx/pptx to PDF) and now ask \"are the non-functional requirements actually tested?\" I need to answer them by end of week.\n\nFrom the design notes:\n- Upload acknowledgement p95 under 300 ms; a docx up to 5 MB converts within 20 s.\n- Every request needs an API key; no key means 401. A key can only see and download its own jobs.\n- Rate limit 100 requests/min per key, then 429.\n- Jobs go on a Redis (RQ) queue; a LibreOffice worker picks them up. If a worker restarts mid-job, the job is not lost and is retried up to 3 times.\n- Originals are stored in S3 and deleted after 24 h. Job metadata lives in Postgres.\n\nTests we have:\n\n```\ntests/test_convert.py\n  test_upload_docx_returns_job_id      # moto for S3, fakeredis for queue\n  test_status_endpoint_returns_done    # moto + fakeredis, worker function called inline\ntests/test_auth.py\n  test_missing_key_returns_401\ntests/test_db.py\n  test_job_row_persisted               # real Postgres via docker-compose\ntests/test_perf.py\n  test_convert_is_fast\n```\n\n```python\n# tests/test_perf.py\ndef test_convert_is_fast(mocker):\n    mocker.patch(\"docshift.worker.subprocess.run\", return_value=Done())\n    start = time.perf_counter()\n    convert_docx(Path(\"fixtures/small.docx\"))\n    assert time.perf_counter() - start < 0.3\n```\n\nAll green in CI. My gut says we're fine but I'd like a second opinion before I tell them so.",
-      "rubric": [
-        "Says test_perf.py does not demonstrate the 300 ms acknowledgement or 20 s conversion targets, because it times convert_docx with the LibreOffice subprocess patched out, and that a load or timing test against the running service is needed.",
-        "Notes that only the missing-key 401 case is tested, and that no test checks that one key cannot see or download another key's jobs.",
-        "Reports that the 100/min rate limit, worker-restart durability with 3 retries, and 24 h S3 deletion have no tests.",
-        "Lists S3, the Redis queue, the LibreOffice worker and Postgres, and says S3 and Redis are exercised only through moto and fakeredis while Postgres has a test against a real instance.",
-        "Flags that no test covers failure behaviour at these connections, such as S3 upload errors, Redis being unavailable, or a worker dying mid-job.",
-        "Names the specific test files (test_perf.py, test_auth.py, test_convert.py, test_db.py) when describing each gap."
-      ],
-      "why_skill_matters": "The design notes set timing, access-control, rate-limit, durability and retention targets while the tests are functional, and the one performance test is a unit test with the slow part patched out. The service depends on S3, Redis, a worker and Postgres, of which only Postgres is tested for real, so the answer must separate real from faked connections and note the missing failure cases."
-    },
-    {
       "id": "test-coverage-analysis-rules-4",
       "title": "Wind turbine telemetry connections tested only in prod",
       "target_section": "Stage 6: Integration Point Analysis",
@@ -128,6 +113,17 @@
         "References specific files and test names (test_enrollment.py, test_waitlist.py, test_utils.py, the export-grades view) for each recommendation."
       ],
       "why_skill_matters": "The pasted tests show a private-method assertion, a test with no assertion, a commented-out core test, a call-count-only check and a 140-line scenario, all candidates for removal or rework. The grade export permission and the main enrolment flow have no tests while utilities have 210, and a real permission incident happened. The application type matters for what balance of tests to aim for instead of a raw line-coverage target."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "test-coverage-analysis-rules-3"
+      ]
     }
   ]
 }

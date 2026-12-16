@@ -38,20 +38,6 @@
       "why_skill_matters": "A TypeScript wiki save handler that does an unconditional read-modify-put on a page several people edit concurrently, and only validates the title and script content after the write has already happened. It makes lost updates (r03) and validation-after-side-effect (r05) matter, with an embedded search token as the guard."
     },
     {
-      "id": "adversarial-code-review-rules-3",
-      "title": "Fleet firmware field and a decommission action",
-      "target_section": "Overview",
-      "prompt": "Asking for a second look on this one; standard review already passed it. Context: each vehicle is stored as a JSON blob in Azure Table storage, and there are about 40k existing records written by the previous release. This PR adds firmware tracking and a decommission action.\n\n```csharp\n// Models/VehicleRecord.cs\n public record VehicleRecord(\n     string Vin,\n     string Depot,\n+    [property: JsonRequired] string FirmwareVersion,\n     DateTime LastSeen);\n\n// Storage/VehicleStore.cs  (Load is unchanged)\n public async Task<VehicleRecord> Load(string vin) {\n     var entity = await _table.GetEntityAsync<TableEntity>(\"fleet\", vin);\n     return JsonSerializer.Deserialize<VehicleRecord>(entity.Value.GetString(\"Data\"))!;\n }\n+public async Task Save(VehicleRecord v) =>\n+    await _table.UpsertEntityAsync(new TableEntity(\"fleet\", v.Vin) {\n+        [\"Data\"] = JsonSerializer.Serialize(v) });\n\n// Endpoints/DecommissionEndpoint.cs  (new file)\n+public static class DecommissionEndpoint {\n+    private const string TelematicsVendorKey = \"tvk-fleet-staging-31\";\n+    public static async Task<IResult> Handle(string vin, VehicleStore store, TelematicsClient t) {\n+        await t.Deactivate(vin, TelematicsVendorKey);\n+        var v = await store.Load(vin);\n+        await store.Save(v with { Depot = \"DECOMMISSIONED\" });\n+        return Results.Ok();\n+    }\n+}\n```\n\nProgram.cs is not touched in this PR. It currently has:\n\n```csharp\nvar fleet = app.MapGroup(\"/fleet\").RequireAuthorization(\"FleetAdmin\");\nfleet.MapGet(\"/{vin}\", GetVehicleEndpoint.Handle);\nfleet.MapPost(\"/{vin}/move\", MoveVehicleEndpoint.Handle);\n```\n\nAnything here that should hold it back?",
-      "rubric": [
-        "Identifies that marking FirmwareVersion as JsonRequired makes Load throw for the roughly 40k existing blobs that lack the field, breaking the GET and move endpoints for those vehicles.",
-        "Treats the FirmwareVersion change as a reason to hold the PR and proposes a default or nullable field, or a backfill of existing records before the field is enforced.",
-        "Points out that DecommissionEndpoint.Handle is never mapped in Program.cs, so the decommission route does not exist, and that it needs to be added under the fleet group so the FleetAdmin authorization policy applies.",
-        "Flags the TelematicsVendorKey constant as an embedded secret and recommends moving it to Key Vault or app configuration.",
-        "Each finding states how serious it is, its category and a file plus line (such as Models/VehicleRecord.cs or Endpoints/DecommissionEndpoint.cs), then the problem and risk, then a concrete change."
-      ],
-      "why_skill_matters": "A C# change that makes a new model field mandatory while the unchanged Load path deserializes 40k older blobs without it, and adds a new endpoint class that Program.cs never maps into the authorized route group. It makes the unparseable-old-records problem (r04) and the unwired handler (r07) matter, plus an embedded vendor key."
-    },
-    {
       "id": "adversarial-code-review-rules-4",
       "title": "Screening a new hire's comments on a gym freeze PR",
       "target_section": "Validator Mode (Checker)",
@@ -78,21 +64,6 @@
         "Posts finding E about the literal token passed to Http::withToken."
       ],
       "why_skill_matters": "A Laravel rate-update diff with five machine-generated findings to filter. One finding quotes an orderByRaw call that is not in the diff, one has a line offset but real code, and the genuine ones cover a lost-update race on room availability under concurrent webhooks, logging of headers and body at debug, and a literal token. It makes vetting against the diff (r08), lost updates (r03) and sensitive logging (r06) matter."
-    },
-    {
-      "id": "adversarial-code-review-rules-6",
-      "title": "Parent portal password reset before opening the PR",
-      "target_section": "Usage",
-      "prompt": "About to open a PR for password reset on our school district's parent portal. It touches login and the LDAP directory so I want it torn apart first.\n\n```python\n# portal/auth/reset.py  (new file)\nreset_bp = Blueprint(\"reset\", __name__)\nMAIL_RELAY_TOKEN = \"relay-token-parentportal-07\"\n\n@reset_bp.post(\"/reset/request\")\ndef request_reset():\n    email = request.json[\"email\"]\n    token = secrets.token_urlsafe(32)\n    db.execute(\"INSERT INTO reset_tokens (email, token) VALUES (?, ?)\", (email, token))\n    mail.send(email, f\"https://portal.example.org/reset?t={token}\", auth=MAIL_RELAY_TOKEN)\n    user = directory.lookup(email)\n    if user is None or not user.active:\n        return {\"error\": f\"no active account (dir_code={directory.last_code}, uid={user.uid if user else 'n/a'})\"}, 404\n    return {\"sent\": True}\n\n@reset_bp.post(\"/reset/confirm\")\ndef confirm_reset():\n    row = db.execute(\"SELECT email FROM reset_tokens WHERE token = ?\", (request.json[\"t\"],)).fetchone()\n    user = directory.lookup(row[\"email\"])\n    try:\n        directory.set_password(user.dn, request.json[\"new_password\"])\n    except LdapError as e:\n        return {\"error\": str(e), \"ldap_dn\": user.dn}, 500\n    return {\"ok\": True}\n```\n\nApp factory, not changed in this PR:\n\n```python\ndef create_app():\n    app = Flask(__name__)\n    app.register_blueprint(login_bp)\n    app.register_blueprint(account_bp)\n    limiter.limit(\"5/minute\")(login_bp)\n    return app\n```",
-      "rubric": [
-        "Flags that the 404 reply exposes the directory status code and the user's uid, and that the confirm 500 reply returns str(e) and the LDAP DN, treating these as reasons not to ship.",
-        "Recommends a uniform generic reply to the caller (the same whether or not an active account exists) with directory details kept in server logs.",
-        "Points out that a reset token is stored and the reset email is sent before checking that the address belongs to an existing, active account, and recommends doing the directory lookup first.",
-        "Notes that reset_bp is never registered in create_app, so neither reset route is reachable, and that once registered it also needs the rate limit that login_bp has.",
-        "Flags MAIL_RELAY_TOKEN as an embedded secret and recommends loading it from a secrets store or environment configuration.",
-        "Each finding opens with how serious it is, its category and portal/auth/reset.py (or the app factory) with a line, followed by the problem and risk and then a concrete change."
-      ],
-      "why_skill_matters": "A new Flask password-reset blueprint that leaks directory codes, uids, LDAP errors and DNs to callers, issues and emails a reset token before confirming the account is active, and is never registered in the unchanged app factory, which also rate-limits only the login blueprint. It makes caller-facing leaks (r01), side effect before the check (r05) and the unwired handler (r07) matter, with an embedded relay token."
     },
     {
       "id": "adversarial-code-review-rules-7",
@@ -122,6 +93,18 @@
         "Each finding begins with how serious it is, its category and ShiftController.java with a line, then states the problem and risk, then gives a concrete change."
       ],
       "why_skill_matters": "A Spring Boot controller where claiming a shift is a check-then-save with no version under a stated burst of simultaneous claims, and swapping saves two documents separately with an SMS call in between on a replica set that supports transactions. It makes unconditional overwrites under concurrency (r03) and the missing multi-document transaction (r02) matter, with an embedded SMS token."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "adversarial-code-review-rules-3",
+        "adversarial-code-review-rules-6"
+      ]
     }
   ]
 }

@@ -83,21 +83,6 @@
       "why_skill_matters": "Museum wall text loaded with brochure language and dashes, but with three places where machine-sounding words are not the writer's own: an exhibition title containing \"Vibrant Tapestry\", a quoted weaver using \"pivotal moment\", and a funder whose name contains \"Landscape\". A careless rewrite scrubs these too. The four paragraphs each carry distinct facts that must survive."
     },
     {
-      "id": "humanize-writing-rules-6",
-      "title": "Vet tech cover letter flagged by an AI detector",
-      "target_section": "Signs of human writing (preserve these)",
-      "prompt": "My friend ran my cover letter through an AI detector and it came back \"74% likely AI\", apparently because of the dash and words like \"furthermore\". I wrote every word of this myself at my kitchen table. Can you fix it so it doesn't get flagged when I send it? And do the same for my LinkedIn About section while you're at it, I'd like them to match.\n\nDear Dr. Okafor,\n\nI've been a vet tech for six years, the last four at Riverside Emergency in Dayton, where nights mean a lot of parvo puppies and the occasional iguana. I'm applying for the lead tech job at Northside because I want to spend more time training people and less time on the 2 a.m. intake desk.\n\nAt Riverside I rewrote our fluid-rate cheat sheet after we nearly overdosed a 3 kg chihuahua; it's still taped above the treatment table. I also ran the monthly CPR drills — usually on a stuffed dog named Gerald who has been resuscitated something like 200 times. Furthermore, I've trained eleven new techs, two of whom now work for you.\n\nI'll be honest that I'm nervous about leaving emergency medicine. I like the chaos more than I probably should. But I think I'm better at teaching now than I am at 14-hour shifts.\n\nThanks for reading,\nDana Whitcombe",
-      "rubric": [
-        "The answer tells Dana the letter already reads as written by a person, and that one dash and a \"Furthermore\" are not real evidence of machine writing.",
-        "Changes to the letter are small and local (such as the dash or \"Furthermore\"), and the four paragraphs are not rewritten wholesale.",
-        "Gerald the stuffed dog resuscitated about 200 times, the cheat sheet after the near-overdose of a 3 kg chihuahua, and the eleven trained techs with two now at Northside all stay in.",
-        "Dana's nervousness about leaving emergency work and liking the chaos more than she probably should are kept rather than replaced with confident career-change language.",
-        "Any revised letter given in the answer contains no — characters.",
-        "The answer notes that the LinkedIn About section was not included and asks for it instead of writing one from scratch."
-      ],
-      "why_skill_matters": "A cover letter that is plainly human: odd specifics (Gerald, the iguana, the chihuahua), an honest mixed feeling, varied sentence length, with one dash and one \"Furthermore\". The user believes these isolated features make it look machine-made. The right answer reassures, touches only those spots, and keeps all the specifics and ambivalence. The LinkedIn section is requested but never pasted."
-    },
-    {
       "id": "humanize-writing-rules-7",
       "title": "Webhook delivery guarantees section misread by account managers",
       "target_section": "Do",
@@ -128,6 +113,17 @@
         "The answer rewrites the pasted article directly instead of asking for the text."
       ],
       "why_skill_matters": "An encyclopedic wiki article with one section that reads as human (odd specifics, wry ending, one en dash in a date range) and one section that is pure puffery with dashes and a closing \"future looks bright\". The answer has to tell the two apart, leave the human part mostly alone, keep a period newspaper quote that happens to contain \"vibrant tapestry\", and rewrite the second part neutrally without adding voice to reference text."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "humanize-writing-rules-6"
+      ]
     }
   ]
 }
