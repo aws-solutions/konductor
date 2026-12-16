@@ -56,7 +56,8 @@ function commandHelp(cmd) {
 // Flags that may be given more than once; a repeated one becomes an array.
 const REPEATABLE_FLAGS = new Set(['root', 'cell', 'ref', 'call', 'release']);
 // Comma-list flags of cap variant: a repeated one keeps every value, comma-joined, as the parser reads one list (D-294).
-const LIST_FLAGS = new Set(['drop', 'replace', 'add', 'overlay', 'to-agent']);
+// cap skill-author's --redo-batch too: one per batch of a skill (12-16: row 46b redoes mux-dispatch a and b).
+const LIST_FLAGS = new Set(['drop', 'replace', 'add', 'overlay', 'to-agent', 'redo-batch']);
 
 function parseArgs(argv) {
   const opts = { _: [] };

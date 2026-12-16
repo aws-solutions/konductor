@@ -697,8 +697,9 @@ test('every real job.js row with a checklists or judge stage names the AWS profi
 
 test('row 46b writes the 23 group-e baselines against today\'s main 715c8f2d8 (12-14), its approval unchanged', () => {
   const r = loadRows(REAL_ROWS).find((x) => x.id === '46b');
-  // 12-15: the two batches the second run left under 5 tasks are written again; a passed batch is never redone.
-  const redo = ['--redo-batch', 'progress-tracking:b', '--redo-batch', 'sdlc-navigator:a'];
+  // 12-16: the last pass writes again only the 4 batches the freeze check still refuses (home-folder paths in cmux-dispatch b
+  // and mux-dispatch a and b; sdlc-navigator b-4 repeats a-5); the 12-15 redos (progress-tracking:b, sdlc-navigator:a) are done.
+  const redo = ['cmux-dispatch:b', 'mux-dispatch:a', 'mux-dispatch:b', 'sdlc-navigator:b'].flatMap((x) => ['--redo-batch', x]);
   assert.deepEqual(r.args, ['--set', 'group-e', '--against', '715c8f2d8', ...redo, '{caps}']);
   assert.deepEqual(r.planArgs, ['--set', 'group-e', '--against', '715c8f2d8', ...redo, '--dry-run']);
   assert.equal(r.approved, 'owner 12-08 release freeze');

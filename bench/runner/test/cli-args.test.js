@@ -260,5 +260,7 @@ test('a repeated cap variant list flag keeps every value, comma-joined (DEBT D-2
   assert.equal(o.replace, 'context:a=/f1,agent:b=/f2,context:c=/f3');
   assert.equal(o.add, 'context:d=/f4');
   assert.equal(o['to-agent'], 'x,y');
+  // 12-16: run-skill-review.sh passes one --redo-batch per batch of a skill (row 46b redoes mux-dispatch a and b).
+  assert.equal(parseArgs(['cap', 'skill-author', '--redo-batch', 'a', '--redo-batch', 'b'])['redo-batch'], 'a,b');
   assert.equal(parseArgs(['--seed', '1', '--seed', '2']).seed, '2', 'other flags are unchanged');
 });

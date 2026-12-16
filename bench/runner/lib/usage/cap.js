@@ -104,7 +104,8 @@ module.exports = `  node bench/runner/bench.js cap list [--base REF] [--cap ID,I
        9 calls, spend-checked, resumable from --work. --review-only: deepseek-3.2, or --reviewer (a calibrated family that wrote none of the source),
        checks each batch of a source once and drops what fails, one call a batch; --redo BATCH sets that batch's saved reply aside
        (steps/superseded) and reviews it again, for a source fixed after the review. --redo-batch, author path only: writes a batch again that a
-       finished run left under 5 tasks, its write, review, fix and recheck replies set aside; a passed batch is never redone.
+       finished run left under 5 tasks or the freeze check refuses (a home path, a batch b repeat), its replies set aside; a clean
+       passed batch is never redone; repeat it (or a,b) for both batches.
        --vote (or KP_RULE_VOTE=1): 3 calibrated seats of other families than the writer vote on each rule after the rules step,
        blind, kept on 2 of 3 (cap/rulevote.js, from konductor #674); vote.json and rule-list.md; it approves nothing)
   node bench/runner/bench.js cap unit-author --kind agent|sop|context --unit NAME --rewrite FILE --from BASELINE --out FILE --work DIR --ledger FILE --cap N [--kiro-bin PATH] [--auth-db PATH] [--repo-root DIR] [--dry-run]

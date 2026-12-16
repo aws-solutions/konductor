@@ -249,21 +249,24 @@ const callerOf = (paid, skill) => (step, model, prompt, parse) => paidJson({ ...
 function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false, redo = null, vote = false }) {
   const skillMd = fs.readFileSync(path.join(repo, 'skills', skill, 'SKILL.md'), 'utf8');
   const steps = path.join(paid.workDir, 'steps');
-  const refusal = redo ? redoRefusal(paid.workDir, redo) : null;
-  const redoing = Boolean(redo) && !refusal;
-  const isRedone = (step) => redoing && step.startsWith(`${redo}.`);
+  // `redo` names one batch or several, comma-separated (the parser joins a repeated --redo-batch).
+  const redos = redo ? String(redo).split(',').map((b) => b.trim()).filter(Boolean) : [];
+  const refusals = new Map(redos.map((b) => [b, redoRefusal(paid.workDir, b)]));
+  const redone = redos.filter((b) => !refusals.get(b));
+  const isRedone = (step) => redone.some((b) => step.startsWith(`${b}.`));
   const seats = vote ? (paid.voteSeats ?? voteSeats()) : [];
   const saved = (step) => fs.existsSync(path.join(steps, `${step}.json`));
   // A repair try is needed only while no rules reply was read: it is done once any reply of the rules step is saved.
   const repairs = rulesSteps().slice(1).map((step) => ({ step, model: WRITER, done: rulesSteps().some(saved) }));
   const plan = [...planOf(), ...votePlan(steps, skillMd, seats)].map((p) => ({ ...p, done: !isRedone(p.step) && saved(p.step) }));
   plan.splice(1, 0, ...repairs);
-  const redoNote = redo ? { redo: refusal ?? 'redone' } : {};
+  const noteOf = (b) => refusals.get(b) ?? 'redone';
+  const redoNote = redos.length ? { redo: redos.length === 1 ? noteOf(redos[0]) : redos.map((b) => `${b}: ${noteOf(b)}`).join('; ') } : {};
   if (dryRun) return { status: 'planned', plan, worst: plan.filter((p) => !p.done).length * WORST_PER_CALL, spent: fs.existsSync(paid.ledger) ? ledgerSpent(paid.ledger) : 0, ...redoNote };
   if (vote && !fs.existsSync(path.join(paid.workDir, 'vote.json')) && BATCHES.some((b) => fs.existsSync(path.join(steps, `${b}.write.json`)))) {
     throw new Error(`${skill}: its tasks were written without a vote; a vote now would change the rules under them. Use a fresh --work folder`);
   }
-  if (redoing) moveAside(steps, fs.readdirSync(steps).filter((f) => isRedone(f)));
+  if (redone.length) moveAside(steps, fs.readdirSync(steps).filter((f) => isRedone(f)));
   const call = callerOf(paid, skill);
   let ruleSet = rulesWithRepair(call, steps, skillMd);
   if (vote) {
@@ -361,14 +364,21 @@ function moveAside(steps, names) {
 
 /**
  * Whether the author path may write `batch` of a skill again: only after a finished run (source.json in the work dir)
- * left it with fewer tasks than a batch needs. Returns null when it may, else why not; a passed batch is never redone.
+ * left it with fewer tasks than a batch needs, or with a task the freeze check refuses: text the frozen verifier scans
+ * for (a home-directory path, 12-16: row 46b's cmux-dispatch and mux-dispatch, written before D-458), or a repeat of a
+ * task of an earlier batch (the second-batch check; row 46b's sdlc-navigator b-4 after its batch a was redone).
+ * Returns null when it may, else why not; a passed batch with none of these is never redone.
  */
 function redoRefusal(workDir, batch) {
   if (!BATCHES.includes(batch)) throw new Error(`--redo-batch ${batch}: the batches are ${BATCHES.join(', ')}`);
   const file = path.join(workDir, 'source.json');
   if (!fs.existsSync(file)) return `not redone: batch ${batch} has no finished run (a plain rerun resumes it)`;
-  const kept = (JSON.parse(fs.readFileSync(file, 'utf8')).batches[batch] ?? []).length;
-  return kept >= MIN_BATCH_TASKS ? `not redone: batch ${batch} passed with ${kept} tasks` : null;
+  const { batches } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const withIds = (b) => (batches[b] ?? []).map((t) => ({ ...t, id: `${b}-${t.n}` }));
+  const tasks = withIds(batch);
+  const prior = BATCHES.slice(0, BATCHES.indexOf(batch)).flatMap(withIds);
+  const refused = tasks.some((t) => scanText('task', JSON.stringify(t)).length) || avoidProblems(tasks, prior).length > 0;
+  return tasks.length >= MIN_BATCH_TASKS && !refused ? `not redone: batch ${batch} passed with ${tasks.length} tasks` : null;
 }
 
 /** The calls a review-only run would make: the batches with no saved reply, plus `redo`. Free; touches nothing. */

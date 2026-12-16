@@ -26,7 +26,7 @@
 #   bash bench/ops/workspace/run-skill-review.sh [--set S] --cap-credits N    # PAID: the cap is a required number
 #   ... --skill NAME [--redo BATCH]   one skill; --redo sets that batch's review reply aside (steps/superseded) and reviews it
 #       again after its tasks were fixed in the source: 1 call, own ledger ledger-redo-NAME-BATCH.jsonl. --redo-batch SKILL:a|b
-#       (author sets, repeatable): write a batch again that a finished run left under 5 tasks; a passed batch is never redone
+#       (author sets, repeatable): write a batch again that a finished run left under 5 tasks or the freeze check refuses
 #   ... --against REF                 read the skill text from REF (a tag, branch or sha) instead of this checkout: the launcher
 #                                     makes a detached worktree at REF under $TMPDIR, the review reads SKILL.md there, the
 #                                     drafts record REF's commit as their source, and the worktree is removed on exit.

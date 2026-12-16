@@ -185,6 +185,32 @@ test('redo of a failed batch sets its saved replies aside and asks them fresh; a
   assert.deepEqual(verifyBaselines({ dir: r.out, skillsDir: path.join(r.repo, 'skills') }).problems, []);
 });
 
+test('redo of a passed batch the freeze check refuses (a home-directory path, a batch b repeat), and of two batches at once (12-16: row 46b)', (t) => {
+  const r = rig(t);
+  assert.equal(withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid })).status, 'written');
+  const sourceFile = path.join(r.paid.workDir, 'source.json');
+  const clean = fs.readFileSync(sourceFile, 'utf8');
+  const todo = (res, b) => res.plan.filter((p) => p.step === `${b}.write` || p.step === `${b}.review`).every((p) => !p.done);
+  const dry = (redo) => withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid, redo, dryRun: true }));
+
+  assert.equal(dry('b').redo, 'not redone: batch b passed with 8 tasks', 'a clean passed batch is still never redone');
+  const src = JSON.parse(clean);
+  src.batches.a[2].prompt += ' The repo is at /home/dev/app.';
+  src.batches.b[0].prompt = src.batches.a[0].prompt;
+  fs.writeFileSync(sourceFile, JSON.stringify(src));
+  const home = dry('a');
+  assert.equal(home.redo, 'redone');
+  assert.ok(todo(home, 'a'), 'a batch with a home-directory path is written again');
+  const both = dry('a,b');
+  assert.equal(both.redo, 'a: redone; b: redone');
+  assert.ok(todo(both, 'a') && todo(both, 'b'), 'both batches are written again');
+
+  src.batches.a[2].prompt = JSON.parse(clean).batches.a[2].prompt;
+  fs.writeFileSync(sourceFile, JSON.stringify(src));
+  assert.equal(dry('a').redo, 'not redone: batch a passed with 8 tasks');
+  assert.ok(todo(dry('b'), 'b'), 'a batch b task that repeats batch a is written again');
+});
+
 // The second-batch check (cap/taskavoid.js), ported from konductor #675 by michaelin-96 (rules-tasks.js avoidProblems).
 test('second-batch check: a reworded copy of a batch a task is refused, a different situation passes', () => {
   const { avoidProblems } = require('../../cap/taskavoid.js');
