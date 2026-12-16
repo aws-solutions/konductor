@@ -172,4 +172,4 @@ function voteRules({ skill, skillMd, ruleSet, call, seats = voteSeats(), writer 
   };
 }
 
-module.exports = { SEATS, KEPT_RULE, OUTAGE_EXIT, SeatOutage, clock, voteSeats, assertSeats, votePrompt, readVote, dropReason, voteRules };
+module.exports = { SEATS, KEPT_RULE, OUTAGE_EXIT, SeatOutage, clock, voteSeats, assertSeats, gateProblems, votePrompt, readVote, dropReason, voteRules };

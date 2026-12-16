@@ -17,7 +17,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { textFlag: val, repoRootOf } = require('../runner/lib/flag-values.js');
 const { WORST_PER_CALL, ledgerSpent, paidJson, jsonOf, ReplyUnreadable } = require('./paidcall.js');
-const { voteRules, voteSeats, SeatOutage } = require('./rulevote.js');
+const { voteRules, voteSeats, gateProblems, SeatOutage } = require('./rulevote.js');
 const { avoidProblems } = require('./taskavoid.js');
 // The most rules the rules prompt asks for ("8 to 16 rules"): a plan counts this many votes before the rules exist.
 const RULES_MAX = 16;
@@ -258,7 +258,7 @@ function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false, redo
   const saved = (step) => fs.existsSync(path.join(steps, `${step}.json`));
   // A repair try is needed only while no rules reply was read: it is done once any reply of the rules step is saved.
   const repairs = rulesSteps().slice(1).map((step) => ({ step, model: WRITER, done: rulesSteps().some(saved) }));
-  const plan = [...planOf(), ...votePlan(steps, skillMd, seats)].map((p) => ({ ...p, done: !isRedone(p.step) && saved(p.step) }));
+  const plan = [...planOf(), ...votePlan(steps, skillMd, seats, skill)].map((p) => ({ ...p, done: !isRedone(p.step) && saved(p.step) }));
   plan.splice(1, 0, ...repairs);
   const noteOf = (b) => refusals.get(b) ?? 'redone';
   const redoNote = redos.length ? { redo: redos.length === 1 ? noteOf(redos[0]) : redos.map((b) => `${b}: ${noteOf(b)}`).join('; ') } : {};
@@ -326,14 +326,19 @@ const repairPrompt = (skillMd, reason, text) => [
  * The vote calls of a skill for a plan: one per rule and seat. The rule count is the saved rules reply's when there is
  * one, else the most the rules prompt asks for (RULES_MAX), so a plan never counts low. No seats, no calls.
  */
-function votePlan(steps, skillMd, seats) {
+function votePlan(steps, skillMd, seats, skill) {
   if (!seats.length) return [];
   const saved = rulesSteps().map((s) => path.join(steps, `${s}.json`)).filter((f) => fs.existsSync(f)).pop();
-  let n = RULES_MAX;
+  let numbers = Array.from({ length: RULES_MAX }, (_, i) => i + 1);
   if (saved) {
-    try { n = readRules(jsonOf(JSON.parse(fs.readFileSync(saved, 'utf8')).text), skillMd).rules.length; } catch { /* an unreadable reply is asked again, so the most is planned */ }
+    try {
+      const ruleSet = readRules(jsonOf(JSON.parse(fs.readFileSync(saved, 'utf8')).text), skillMd);
+      // A rule the leak gate drops is never shown to a seat (rulevote.js voteRules), so it plans no call (12-16: row 46c).
+      const leaking = gateProblems(skill, skillMd, ruleSet).byRule;
+      numbers = ruleSet.rules.map((_, i) => i + 1).filter((n) => !leaking.has(n - 1));
+    } catch { /* an unreadable reply is asked again, so the most is planned */ }
   }
-  return Array.from({ length: n }, (_, i) => seats.map((seat) => ({ step: `vote.r${String(i + 1).padStart(2, '0')}.${seat}`, model: seat }))).flat();
+  return numbers.map((n) => seats.map((seat) => ({ step: `vote.r${String(n).padStart(2, '0')}.${seat}`, model: seat }))).flat();
 }
 
 /** Throws unless `batch` is a batch of the source. */
@@ -505,4 +510,4 @@ function authorWith(opts, { skill, repo }) {
   if (r.status === 'dropped' || r.problems.length) process.exitCode = 2;
 }
 
-module.exports = { BATCHES, REVIEW_FAMILIES, callerOf, reviewerFor, planOf, readRules, readTasks, formatNotes, authorSkill, reviewDraft, reviewPlan, cmdSkillAuthor, rulesPrompt, writePrompt, reviewPrompt, fixPrompt };
+module.exports = { BATCHES, REVIEW_FAMILIES, callerOf, reviewerFor, planOf, votePlan, readRules, readTasks, formatNotes, authorSkill, reviewDraft, reviewPlan, cmdSkillAuthor, rulesPrompt, writePrompt, reviewPrompt, fixPrompt };

@@ -12,7 +12,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 const { writeDraft, defaultSelection } = require('../../cap/skillsource.js');
-const { authorSkill, reviewDraft, reviewPlan, planOf, readRules } = require('../../cap/skillauthor.js');
+const { authorSkill, reviewDraft, reviewPlan, planOf, readRules, votePlan } = require('../../cap/skillauthor.js');
 const { normalizeForMatch } = require('../../cap/baselineformats.js');
 const { verifyBaselines } = require('../../cap/baselineverify.js');
 
@@ -329,6 +329,17 @@ test('rule vote: a seat sees only the request context, the hint and the outcome;
   const { call: c2, seen: s2 } = stubVote();
   assert.throws(() => rv.voteRules({ skill: SKILL, skillMd: SKILL_MD, ruleSet: { ...ruleSet(FIVE), request_context: 'Run demo-check on this plan.' }, call: c2, seats: SEATS3, workDir: r.paid.workDir }), /request_context/);
   assert.equal(s2.length, 0, 'a leaking request context refuses the skill before any call');
+});
+
+test('vote plan: a rule the leak gate drops is never asked, so it plans no vote calls (12-16: row 46c listed 6 phantom calls)', (t) => {
+  const r = rig(t);
+  const steps = path.join(r.paid.workDir, 'steps');
+  fs.mkdirSync(steps, { recursive: true });
+  const rules = [...FIVE.slice(0, 4), rr('Keep each finding tied to the plan section it came from.', 'Points each finding to its section.', 'A run of demo-check on a plan.')];
+  fs.writeFileSync(path.join(steps, 'rules.json'), JSON.stringify({ model: 'glm-5', text: JSON.stringify(ruleSet(rules)) }));
+  const planned = votePlan(steps, SKILL_MD, SEATS3, SKILL);
+  assert.equal(planned.length, 12, 'four voted rules, three seats each');
+  assert.ok(!planned.some((p) => p.step.startsWith('vote.r05.')), 'the leaking rule 5 plans no call');
 });
 
 test('paid author with the vote: the draft keeps only the voted rules, the votes are spend-checked calls, and it never approves', (t) => {
