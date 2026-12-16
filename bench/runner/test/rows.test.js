@@ -97,9 +97,9 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
     // (56a, 56-b1) runs on today's main, pinned by its sha; 56-b2 (frontend-development) and 56-b3 (sprint-planning,
     // task-decomposition) keep waiting for the merges and the clause. 12-14 evening: #644-#646 merged, so 56-b2 and 56-b3
     // are pinned to that main (067bddbae) by its sha and still wait for the clause; 56-b4 still follows origin/main.
-    const clause = [{ file: 'context/k-core-rules.md', text: 'A loaded skill gives method and checks, not the deliverable.' }];
-    const waits = { checkout: 'r56-skills', ref: 'origin/main', prs: [644, 645, 646], contains: clause };
-    const merged = { ...waits, ref: '067bddbae66e3f8b810813eb737d4cd9dd85d1fb' };
+    // 12-16: the clause merged as #688 (477fa68cf), so 56-b2 and 56-b3 are pinned to that main and the clause is a merged PR.
+    const waits = { checkout: 'r56-skills', ref: 'origin/main', prs: [644, 645, 646, 688] };
+    const merged = { ...waits, ref: '477fa68cf3186160c5142a46c1f8c69bfa77a4f5' };
     const today = { checkout: 'r56-skills', ref: '715c8f2d820585523534d5839d36cd46e3194183', prs: [] };
     const pins = { '56a': today, '56-b1': today, '56-b2': merged, '56-b3': merged, '56-b4': waits };
     assert.deepEqual(x.pinSkills, pins[id], `${id}: with-skill text from main`);
