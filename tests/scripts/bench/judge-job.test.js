@@ -3587,6 +3587,79 @@ test('launcher: a judge job of each scale has its own log and pid file, so one n
     assert.equal(launchLib.fileJobName(request('outcome')), 'judge-outcome');
   }));
 
+// ---- --redo-cached: judgments a seat made from a provider prompt cache (D-466) -------------------------------------
+
+/** Appends a judge settle for `label` in run `runId` that read `cacheRead` cache tokens, as the paid path books it. */
+const settleLine = (runId, label, cacheRead) =>
+  `${JSON.stringify({ ts: '2026-11-10T12:30:00.000Z', run: runId, type: 'settle', id: `fx-${label}-${cacheRead}`, label, usd: 0.03, status: 'ok', kind: 'judge', model: 'us.xai.grok-fixture', tokens: { input_tokens: 10, output_tokens: 10, cache_read_tokens: cacheRead, cache_write_tokens: 0 } })}\n`;
+
+test('cachedJudgments: only the seat and scale asked, in this run and these skills, whose last settle read a cache', () =>
+  withRepo(async ({ layout }) => {
+    const { cachedJudgments } = require('../../../scripts/bench/lib/cached-redo');
+    const id = layout.runId;
+    fs.mkdirSync(path.dirname(layout.ledgerFile), { recursive: true });
+    fs.writeFileSync(layout.ledgerFile, [
+      settleLine(id, labelOf(TASKS[0], 'xai'), 100),
+      settleLine(id, labelOf(TASKS[1], 'xai'), 100),
+      settleLine(id, labelOf(TASKS[1], 'xai'), 0), // asked again since: its last settle read none
+      settleLine(id, labelOf(TASKS[2], 'openai'), 100), // another seat
+      settleLine(id, labelOf(TASKS[3], 'xai', 'outcome'), 100), // another scale
+      settleLine('other-run', labelOf(TASKS[4], 'xai'), 100), // another run
+      settleLine(id, `other-skill/b1/x-1:items:xai:with`, 100), // a skill not asked
+    ].join(''));
+    const found = cachedJudgments({ ledgerFile: layout.ledgerFile, runId: id, seat: 'xai', scale: 'items', skills: [SKILL] });
+    assert.deepEqual(found.map((x) => x.label), [labelOf(TASKS[0], 'xai')]);
+    assert.deepEqual(cachedJudgments({ ledgerFile: path.join(layout.root, 'none.jsonl'), runId: id, seat: 'xai', scale: 'items', skills: [SKILL] }), []);
+  }));
+
+test('--redo-cached xai: a dry run moves nothing and projects the cached ones; the run asks only those again and keeps the old files aside; a rerun asks none', () =>
+  withRepo(async ({ layout, config, run }) => {
+    const first = await run(stubJudge());
+    assert.equal(first.status, 'done', JSON.stringify(first));
+    const cached = [labelOf(TASKS[0], 'xai'), labelOf(TASKS[3], 'xai', 'items', 'without')];
+    fs.appendFileSync(layout.ledgerFile, cached.map((label) => settleLine(layout.runId, label, 1745)).join(''));
+    const before = judgmentFiles(layout, 'items');
+
+    const lines = [];
+    const dry = await run(stubJudge(), { dryRun: true, redoCached: 'xai', log: (line) => lines.push(line) });
+    assert.equal(dry.status, 'dry-run');
+    assert.deepEqual(dry.redo_cached, { seat: 'xai', found: 2, moved: 0, labels: [...cached].sort() });
+    assert.deepEqual(judgmentFiles(layout, 'items'), before, 'a dry run moves nothing');
+    assert.equal(dry.projected_usd, roundUsd(2 * SEAT_PRICES.xai.p90));
+    assert.ok(lines.some((l) => /redo-cached: seat xai: 2 judgment\(s\) read a provider prompt cache; would set them aside and ask them again/.test(l)), lines.join('\n'));
+
+    // Like the real call, the stub books each call in the ledger it is given, here with no cache read.
+    const stub = stubJudge(async (args) => {
+      const reservation = await args.ledger.reserve(config.estimate_usd_per_call.judge, args.label);
+      reservation.settle({ model: args.modelId, usage: { input_tokens: 1000, output_tokens: 100 }, ok: true });
+      return okResult(labelsReply(args.prompt));
+    });
+    const redo = await run(stub, { redoCached: 'xai' });
+    assert.equal(redo.status, 'done', JSON.stringify(redo));
+    assert.deepEqual(stub.calls.map((c) => c.label).sort(), [...cached].sort(), 'only the cached judgments are asked');
+    assert.equal(redo.redo_cached.moved, 2);
+    assert.deepEqual(judgmentFiles(layout, 'items'), before, 'each is stored again in its place');
+    const aside = path.join(layout.runDir, 'judgments-cached-aside', 'judgments', 'items', SKILL, 'b1');
+    assert.deepEqual(fs.readdirSync(aside).sort(), [`${TASKS[0]}.xai.with.json`, `${TASKS[3]}.xai.without.json`]);
+
+    // The replacements settled with no cache read, so a rerun has nothing to redo.
+    const again = stubJudge();
+    const rerun = await run(again, { redoCached: 'xai' });
+    assert.equal(again.calls.length, 0);
+    assert.equal(rerun.redo_cached.found, 0);
+  }));
+
+test('job main judge --redo-cached: refused on a seat the panel does not have and on a job that is not judge', () =>
+  withRepo(async ({ layout, tmpRoot }) => {
+    const err = [];
+    const code = await job.main(['judge', '--scale', 'items', '--skills', SKILL, '--root', layout.root, '--redo-cached', 'nobody'], { out: () => {}, err: (text) => err.push(text) }, { judgeOptions: jobOptions(tmpRoot, stubJudge().judgeCall) });
+    assert.equal(code, 64);
+    assert.match(err.join(''), /--redo-cached must name a judge seat of the panel \(anthropic, openai, xai\), got "nobody"/);
+    assert.throws(() => launchLib.resolveJobRequest('pairs', { skills: SKILL, root: layout.root, redoCached: 'xai' }), /--redo-cached is an option of the judge job only/);
+    const ok = await runJobMain(['judge', '--scale', 'items', '--skills', SKILL, '--root', layout.root, '--redo-cached', 'xai', '--dry-run'], jobOptions(tmpRoot, stubJudge().judgeCall));
+    assert.equal(ok.code, 0, ok.out + ok.err);
+  }));
+
 test('the judge job runs the statuses the pairs job runs: one shared set', () => {
   assert.equal(judgeJob.RUNNABLE_STATUSES, RUNNABLE_STATUSES);
   assert.deepEqual([...judgeJob.RUNNABLE_STATUSES].sort(), [

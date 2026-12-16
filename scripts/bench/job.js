@@ -97,6 +97,7 @@ Options
   --root <dir>       Repository root to read (default: this checkout).
   --ladder <file>    checklists and judge: a dose ladder whose items --skills may also name.
   --scale <scale>    judge only, required: items (reading B) or outcome (reading A).
+  --redo-cached <seat>  judge only: set aside the seat's judgments that read a provider prompt cache, ask them again.
   --provider <name>  live (default) or stub (no model call). A run id stub or stub-<name> takes only stub, and stub only there.
   --dry-run          List the work and stop: nothing is spent or written.
 
@@ -266,6 +267,7 @@ async function judgeJob(request, { dryRun, print, judgeOptions }) {
     skills: request.skills,
     scale: request.scale,
     ladder: request.ladder,
+    redoCached: request.redoCached,
     dryRun,
     log: print,
     ...judgeOptions,

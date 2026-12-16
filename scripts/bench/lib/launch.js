@@ -86,7 +86,7 @@ class LaunchRefusedError extends Error {
 
 /**
  * Checks the options of a job command and returns the request:
- *   { job, skills, layout, config, maxUsdText, configFile, ladder, ladderFile, scale, provider }
+ *   { job, skills, layout, config, maxUsdText, configFile, ladder, ladderFile, scale, redoCached, provider }
  * `options` holds the text of the flags: skills, run, maxUsd, config, root, ladder, scale, provider. `ladder` (a job
  * whose JOBS row has `ladder` set) is a dose ladder file that passes its audit; it comes back parsed as `ladder`, with
  * its absolute path as `ladderFile`, both null without the flag. `skills` comes back sorted and without repeats.
@@ -136,6 +136,7 @@ function resolveJobRequest(job, options = {}) {
     throw new UsageError('--skills is required: name the skills to run');
   const { ladder, ladderFile } = readLadderOption(job, options.ladder);
   const scale = readScaleOption(job, options.scale);
+  const redoCached = readRedoCachedOption(job, options.redoCached, config);
   const provider = readProviderOption(options.provider, layout.runId);
   const names = parseSkillSelection(options.skills);
   const knownSkills = [
@@ -166,8 +167,23 @@ function resolveJobRequest(job, options = {}) {
     ladder,
     ladderFile,
     scale,
+    redoCached,
     provider,
   };
+}
+
+/**
+ * The --redo-cached option of the judge job: a seat of the panel whose judgments made from a provider prompt cache are
+ * set aside and asked again (cached-redo.js); null without it. Refused on every other job and for a seat not in
+ * config.models.judges.
+ */
+function readRedoCachedOption(job, value, config) {
+  if (value === undefined) return null;
+  if (job !== 'judge') throw new UsageError('--redo-cached is an option of the judge job only');
+  const seats = Object.keys(config.models.judges);
+  if (!seats.includes(value))
+    throw new UsageError(`--redo-cached must name a judge seat of the panel (${seats.join(', ')}), got ${JSON.stringify(value)}`);
+  return value;
 }
 
 /** The flags of a job command, as parseFlags reads them. The launcher and the job take the same flags. */
@@ -180,6 +196,7 @@ const VALUE_FLAGS = Object.freeze({
   '--ladder': 'ladder',
   '--scale': 'scale',
   '--provider': 'provider',
+  '--redo-cached': 'redoCached',
 });
 const BOOL_FLAGS = Object.freeze({
   '--dry-run': 'dryRun',
@@ -298,6 +315,7 @@ function jobArguments(request, { dryRun }) {
     ...(request.configFile ? ['--config', request.configFile] : []),
     ...(request.ladderFile ? ['--ladder', request.ladderFile] : []),
     ...(request.scale ? ['--scale', request.scale] : []),
+    ...(request.redoCached ? ['--redo-cached', request.redoCached] : []),
     ...(request.provider === 'stub' ? ['--provider', 'stub'] : []),
     ...(dryRun ? ['--dry-run'] : []),
   ];

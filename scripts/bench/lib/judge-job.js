@@ -134,6 +134,7 @@ const {
   createBreaker,
   withRetry,
 } = require('./retry');
+const { ASIDE_DIR, setAsideCached } = require('./cached-redo');
 const { viewOutcomeTask } = require('./scale-view');
 const { fileTime, supersede } = require('./supersede');
 const { judgeRequest, loadTaskSet } = require('./tasks');
@@ -1537,6 +1538,8 @@ async function openJudgingRun(ctx, { layout, config, getCredentials, readVersion
  *   armsTmpRoot      where the arms are built for their manifests (tests)
  *   ladder           the dose ladder (an object or a file path) whose items `skills` may also name, or null. The
  *                    items are not given to `plan`; the ladder must pass its audit instead (dose-ladder.js).
+ *   redoCached       a seat, or null: its judgments whose last settle read a provider prompt cache are set aside first
+ *                    and asked again (cached-redo.js); `redo_cached` in the summary says how many.
  *
  * Returns { status, refused, stop, skipped, scale, excluded, jobs, done, pending, waiting, not_loaded, ineligible,
  * other_arm_unusable, projected_usd, results, blocked, remaining, tasks, cut_off, warnings, usd, estimated } where
@@ -1569,6 +1572,7 @@ async function runJudging({
   retry = {},
   armsTmpRoot,
   ladder = null,
+  redoCached = null,
 }) {
   if (!SCALES.includes(scale))
     throw new TypeError(
@@ -1578,6 +1582,9 @@ async function runJudging({
   const selected = selectJudged({ layout, config, skills, ladder, summary });
   if (!selected) return summary;
   const { judged, ladderSelected } = selected;
+  // --redo-cached SEAT: the seat's judgments that read a provider prompt cache are set aside before the plan, so the
+  // plan sees them missing and asks only those (cached-redo.js). A dry run only counts them.
+  if (redoCached) summary.redo_cached = setAsideCached({ layout, seat: redoCached, scale, skills, dryRun });
 
   // The subject runner stores an answer as it is. A text that holds one of the run's credential values stops that run
   // (claude-run.js, sweepTrace), so no stored answer holds one and the judge job, which has none of those values, needs
@@ -1606,7 +1613,11 @@ async function runJudging({
       .filter((job) => job.state === 'pending' && judgeBackend(config, job.seat) !== 'kiro')
       .reduce((total, job) => total + judgeCallP90(config, job.model), 0),
   );
+  if (summary.redo_cached && dryRun && judgeBackend(config, redoCached) !== 'kiro')
+    summary.projected_usd = roundUsd(summary.projected_usd + summary.redo_cached.labels.length * judgeCallP90(config, config.models.judges[redoCached]));
   logJudgingPlan({ log, summary, prompt: judgeFor(scale), scale, judged });
+  if (summary.redo_cached)
+    log(`judge: redo-cached: seat ${redoCached}: ${summary.redo_cached.labels.length} judgment(s) read a provider prompt cache; ${dryRun ? 'would set them aside and ask them again' : `${summary.redo_cached.moved} set aside in ${ASIDE_DIR}/, asked again now`}`);
 
   if (dryRun) {
     logDryRun({ log, jobs, config });

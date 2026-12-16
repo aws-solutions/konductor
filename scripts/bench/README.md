@@ -823,6 +823,8 @@ node scripts/bench/launch.js judge --scale items --skills brew-log --run r1 [--l
 
 `--ladder <file>` lets `--skills` also name the items of a dose ladder (see Controls). The items are not given to `plan`; the ladder must pass its audit. An item has no `items` judgment, and on `outcome` each of its two answers is the ladder's authored one, judged on its own, so it never waits for the pairs job.
 
+`--redo-cached <seat>` asks again the judgments of that seat whose last settle in the ledger read a provider prompt cache (every judge call must be a fresh session, D-466). Before planning, `lib/cached-redo.js` moves those files to `<run>/judgments-cached-aside/` (kept, never deleted), so the job sees them missing and asks only those; `--dry-run` only counts them and adds them to the projection. A replacement settles with no cache read, so a rerun has nothing more to redo. Name a control's skills too (a control reads NOT RUN while any seat's judgment is missing).
+
 A judgment file, `judgments/<scale>/<skill>/<batch>/<task>.<seat>.<with|without>.json`, holds only a finished result:
 
 | Status       | What it holds                                                                                                                       |

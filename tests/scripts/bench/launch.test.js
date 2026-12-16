@@ -950,6 +950,7 @@ test('launch.js and job.js take the one table of flags that lib/launch.js keeps'
     'ladder',
     'maxUsd',
     'provider',
+    'redoCached',
     'root',
     'run',
     'scale',
