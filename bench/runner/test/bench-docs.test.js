@@ -135,7 +135,8 @@ test('every bench.js command in the README and guide pages uses a known command 
   const pages = ['README.md', 'docs/agents.md', 'docs/skills.md', 'docs/physical-ai.md', 'docs/konductor-bench.md', 'docs/repeat-it-yourself.md',
     'docs/how-to/benchmark-an-agent.md', 'docs/how-to/generate-scenarios.md', 'docs/how-to/strands-agent.md', 'docs/how-to/agentcore-agent.md', 'docs/how-to/physical-ai-agent.md',
     'docs/how-to/ab-test-a-change.md', 'docs/how-to/plant-agent-types.md', 'docs/how-to/judge-panel.md', 'docs/safety-and-caps.md',
-    'docs/how-to/bring-your-own-tasks.md', 'docs/method.md'];
+    'docs/how-to/bring-your-own-tasks.md', 'docs/method.md', 'docs/cap-playbook.md', 'docs/keep-prune-stages.md', 'docs/troubleshooting.md',
+    'docs/paid-steps.md', 'docs/quickstart.md'];
   let seen = 0;
   for (const page of pages) {
     const blocks = [];
