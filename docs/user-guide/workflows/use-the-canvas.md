@@ -120,18 +120,19 @@ A run uses the saved file. Save your edits first.
 Some recipes run only after you approve them. A recipe in your project is one of them. See
 [Trust](README.md#trust) for the full list.
 
-When you press Run on such a recipe, the terminal that runs `flow view` shows the recipe text and asks
-you to answer `y` or `n`. You have about 12 seconds. Your approval covers the recipe text only. The goal and
-params of each run are not covered. Read them under 'Filled in for each Run' before you answer.
+When you press Run on such a recipe, the page opens **Trust this recipe to run it**. The terminal that
+runs `flow view` shows the recipe text and asks you to answer `y` or `n`. You have about 12 seconds.
+Your approval covers the recipe text only. The goal and params of each run are not covered. Read them
+under 'Filled in for each Run' before you answer.
 
 - Answer `y`, and the run starts.
-- Answer `n`, and the page says the recipe was not trusted.
-- If nobody answers, or the question cannot be asked, the page shows this dialog:
+- Answer `n`, and the dialog says the recipe was not trusted.
+- If nobody answers, or `flow view` cannot ask, the dialog gives a command instead:
 
 ![The trust dialog](../../../workflow-canvas/e2e/screenshots/next-run-trust-required.png)
 
-It gives a `konductor flow trust <name>` command with a **Copy** button. Run that command in a
-terminal, answer its question, and press **Run again**. The page itself cannot trust a recipe.
+Run the `konductor flow trust <name>` command in a terminal, answer its question, and press
+**Run again**. **Copy** copies the command. The page itself cannot trust a recipe.
 If you close the dialog, **Trust this recipe** on the page opens it again.
 
 If you save a change, you are asked again.

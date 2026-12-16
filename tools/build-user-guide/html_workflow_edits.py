@@ -19,7 +19,7 @@ import json
 # a main commit once the canvas reaches main.
 _SHOTS = (
     "https://raw.githubusercontent.com/aws-solutions/konductor/"
-    "f992ab1cf15ffc957a9e2fd0fb08f47c6c9dc3a1/workflow-canvas/e2e/screenshots/"
+    "d9ec96fa8386228da3d1f50b843d56149d920d18/workflow-canvas/e2e/screenshots/"
 )
 
 
@@ -155,11 +155,11 @@ _CANVAS = _page(
              note="A run uses the saved file. Save your edits first."),
         _sec("cv-trust", "Trust, when you press Run", "Trust, when you press Run",
              paras=["Some recipes run only after you approve them. A recipe in your project is one of them. See Trust on the Workflows page for the full list.",
-                    "When you press Run on such a recipe, the terminal that runs flow view shows the recipe text and asks you to answer y or n. You have about 12 seconds. Your approval covers the recipe text only. The goal and params of each run are not covered. Read them under 'Filled in for each Run' before you answer."],
-             bullets=["Answer y, and the run starts.", "Answer n, and the page says the recipe was not trusted.",
-                      "If nobody answers, or the question cannot be asked, the page shows this dialog:"],
+                    "When you press Run on such a recipe, the page opens Trust this recipe to run it. The terminal that runs flow view shows the recipe text and asks you to answer y or n. You have about 12 seconds. Your approval covers the recipe text only. The goal and params of each run are not covered. Read them under 'Filled in for each Run' before you answer."],
+             bullets=["Answer y, and the run starts.", "Answer n, and the dialog says the recipe was not trusted.",
+                      "If nobody answers, or flow view cannot ask, the dialog gives a command instead:"],
              imgs=[_img("next-run-trust-required.png", "The trust dialog")],
-             note="It gives a konductor flow trust <name> command with a Copy button. Run that command in a terminal, answer its question, and press Run again. The page itself cannot trust a recipe. If you close the dialog, Trust this recipe on the page opens it again. If you save a change, you are asked again."),
+             note="Run the konductor flow trust <name> command in a terminal, answer its question, and press Run again. Copy copies the command. The page itself cannot trust a recipe. If you close the dialog, Trust this recipe on the page opens it again. If you save a change, you are asked again."),
         _sec("cv-watch", "Watch a run", "Watch a run",
              paras=["Each stage card shows its state and its latest lines. Pick a card to see that stage in the Agent view on the side: what it is doing now, how long it has taken, and what its agent prints.",
                     "When a stage has passed or is blocked, Kept output shows what its session gave back."],
