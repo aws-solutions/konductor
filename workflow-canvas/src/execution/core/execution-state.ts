@@ -8,8 +8,29 @@
  * start drops it with the rest of the error.
  */
 export interface TrustRefusal {
+  /** The sentence of the server: why nothing was asked, or what came of the question. */
+  message: string;
   fix: string;
   goal: string;
+  refusal: number;
+  closed?: true;
+  /** Set when a waiting dialog was shown for the start that was refused. */
+  afterQuestion?: true;
+  /** Set when the person said no in the terminal; no question comes again. */
+  declined?: true;
+  /**
+   * The `reason` of the server's refusal, as it sent it. The dialog reads it
+   * with `trustReasonOf`; none, from an older server, is an unknown reason.
+   */
+  reason?: string;
+}
+
+/**
+ * The terminal question a start is expected to wait on, as the state holds
+ * it. `refusal` is the number the refusal that may follow will have, and
+ * `closed` is set when the person closed the dialog meanwhile.
+ */
+export interface TerminalQuestion {
   refusal: number;
   closed?: true;
 }
@@ -24,6 +45,8 @@ export type ExecutionState =
       phase: 'starting';
       /** The trust refusals in a row before this start, when there were any. */
       trustRefusals?: number;
+      /** Set when the page expects the terminal of `flow view` to ask. */
+      asking?: TerminalQuestion;
     }
   | {
       phase: 'error';
@@ -33,6 +56,6 @@ export type ExecutionState =
       maybeStarted?: true;
       /** The run that was being followed, when the failure came after it began. */
       runId?: string;
-      /** Set when the start was refused because the workflow is not trusted. */
+      /** Set when the start was refused because the recipe is not trusted. */
       trust?: TrustRefusal;
     };

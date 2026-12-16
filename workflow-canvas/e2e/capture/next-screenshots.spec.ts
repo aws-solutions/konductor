@@ -937,9 +937,10 @@ test('capture the Stages tab of a run', async ({ canvas }) => {
 // capture is of the pattern alone.
 async function waitingForTrust(canvas: WorkflowCanvasPage): Promise<void> {
   await refuseRunsWith(canvas.page, 409, {
-    error: 'The workflow is not trusted yet.',
+    error:
+      'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
     code: 'trust_required',
-    fix: 'Run `konductor flow trust hello` in a terminal, then try again.',
+    fix: 'Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.',
   });
   await canvas.selectTab('Run');
   await canvas.startRun();
@@ -1061,9 +1062,10 @@ test('capture a run it did not start, timed from its events, in the dark mode', 
 // Screenshots in the README).
 test('capture the Run view when a run needs trust', async ({ canvas }) => {
   await refuseRunsWith(canvas.page, 409, {
-    error: 'The workflow is not trusted yet.',
+    error:
+      'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
     code: 'trust_required',
-    fix: 'Run `konductor flow trust hello` in a terminal, then try again.',
+    fix: 'Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.',
   });
   await canvas.selectTab('Run');
   await expect(canvas.runOpener).toBeVisible();

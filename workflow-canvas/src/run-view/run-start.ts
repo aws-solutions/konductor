@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { TerminalQuestion } from '../execution/core/execution-state';
 import type { RunSummaryRow } from '../execution/core/run-history';
 import type { StageDeclared } from '../execution/core/stage-detail';
 import type { RunParams } from './run-params';
@@ -9,11 +10,13 @@ import type { RunParams } from './run-params';
  * text in the Goal box. `unsure` is a start whose outcome the server did not
  * report: a run may be going, so the view offers a reload instead of a
  * second start. `trust` is a start the server refused because the workflow
- * is not trusted yet.
+ * is not trusted yet. A start that is `starting` with `asking` is one the
+ * page expects the terminal of `flow view` to ask about: the dialog is open
+ * while the call is held, and it is told apart from a refusal.
  */
 export type RunStart =
   | { readonly kind: 'idle' }
-  | { readonly kind: 'starting' }
+  | { readonly kind: 'starting'; readonly asking?: TerminalAsk }
   | {
       readonly kind: 'going';
       readonly runId: string;
@@ -34,9 +37,35 @@ export type RunStart =
       readonly refusal: number;
       /** Set once the dialog of this refusal has been closed. */
       readonly closed?: true;
+      /**
+       * Set when the page showed the waiting dialog for this start, so a
+       * question may have been put in the terminal and gone unanswered.
+       */
+      readonly afterQuestion?: true;
+      /**
+       * Set when the person said no in the terminal of `flow view`, which asks
+       * no more for these bytes until it restarts: only the command can trust
+       * them now.
+       */
+      readonly declined?: true;
+      /** The `reason` of the server's refusal; none from an older server. */
+      readonly reason?: string;
     };
 
-/** A start the server refused because the workflow is not trusted. */
+/**
+ * The dialog of a start that waits for the person to answer in the terminal.
+ * `refusal` is the number the refusal that may follow will have, so closing
+ * this dialog and the refusal that comes after it are told apart by the
+ * state, and the refusal opens the dialog again.
+ */
+export type TerminalAsk = TerminalQuestion;
+
+/** The terminal question a start is waiting on, or `undefined` when none. */
+export function terminalAskOf(start: RunStart): TerminalAsk | undefined {
+  return start.kind === 'starting' ? start.asking : undefined;
+}
+
+/** A start the server refused because the recipe is not trusted. */
 export type TrustRefused = Extract<RunStart, { kind: 'trust' }>;
 
 /** The trust refusal to show, or `undefined` when there is none. */

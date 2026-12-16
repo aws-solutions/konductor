@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { RunAlreadyActive, RunStartUnsure } from '../execution/core';
+import type { TrustHint } from '../api/types';
+import {
+  RunAlreadyActive,
+  RunNeedsTrust,
+  RunStartUnsure,
+} from '../execution/core';
 import {
   EventWaits,
   HeldEvents,
@@ -868,5 +873,221 @@ describe('useRunController on a server with no event stream', () => {
 
     expect(result.current.follow.status.kind).toBe('failed');
     expect(result.current.canFollowAgain).toBe(true);
+  });
+});
+
+describe('useRunController, the trust hint of the saved file', () => {
+  const HINT: TrustHint = {
+    trusted: false,
+    canAsk: true,
+    hash: 'a'.repeat(64),
+  };
+  const FIX = 'Run `konductor flow trust hello` in a terminal, then try again.';
+
+  function withHint(
+    trust: TrustHint | undefined,
+    start: RunViewPorts['start'],
+  ) {
+    const ports: RunViewPorts = {
+      start,
+      readEvents: new HeldEvents().readEvents,
+      listRuns: vi.fn(() => Promise.resolve([])),
+      readChecks: vi.fn(() => Promise.resolve({})),
+      scheduler: new EventWaits(),
+      now: () => NOW,
+    };
+    return renderHook(() =>
+      useRunController({
+        saved: savedSourceOf(STAGES),
+        params: { kind: 'ready', declared: [] },
+        ports,
+        trust,
+      }),
+    );
+  }
+
+  it('opens the question at once for a recipe that is not trusted and can be asked about', async () => {
+    const start = vi.fn(() => new Promise<string>(() => undefined));
+    const { result } = withHint(HINT, start);
+
+    await act(async () => result.current.startRun());
+
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(result.current.terminalAsk).toEqual({ refusal: 1 });
+    expect(result.current.canStart).toBe(false);
+    expect(result.current.disabledReason).toBe('The run is starting.');
+  });
+
+  it.each([
+    ['trusted', { ...HINT, trusted: true }],
+    ['not able to ask', { ...HINT, canAsk: false }],
+    ['not known', undefined],
+  ])('opens no question for a recipe that is %s', async (_, trust) => {
+    const start = vi.fn(() => new Promise<string>(() => undefined));
+    const { result } = withHint(trust, start);
+
+    await act(async () => result.current.startRun());
+
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(result.current.terminalAsk).toBeUndefined();
+  });
+
+  it('ends the question with the refusal, which keeps the dialog on show', async () => {
+    const start = vi.fn(() =>
+      Promise.reject(
+        new RunNeedsTrust(
+          'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
+          FIX,
+        ),
+      ),
+    );
+    const { result } = withHint(HINT, start);
+
+    await act(async () => result.current.startRun());
+
+    expect(result.current.terminalAsk).toBeUndefined();
+    expect(result.current.trust).toMatchObject({ fix: FIX, refusal: 1 });
+  });
+
+  it('ends the question with the run when the start answers', async () => {
+    const { result } = withHint(
+      HINT,
+      vi.fn(() => Promise.resolve(RUN_ID)),
+    );
+
+    await act(async () => result.current.startRun());
+
+    expect(result.current.terminalAsk).toBeUndefined();
+    expect(result.current.runId).toBe(RUN_ID);
+  });
+
+  it('sends Run again without a question, as the refusal already said what to do', async () => {
+    const start = vi
+      .fn<RunViewPorts['start']>()
+      .mockRejectedValueOnce(new RunNeedsTrust('Not trusted.', FIX))
+      .mockReturnValueOnce(new Promise<string>(() => undefined));
+    const { result } = withHint(HINT, start);
+    await act(async () => result.current.startRun());
+
+    await act(async () => result.current.runAgain('Add a greeting'));
+
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(result.current.terminalAsk).toBeUndefined();
+  });
+
+  describe('Run again after a refusal', () => {
+    const refusedThenHeld = () =>
+      vi
+        .fn<RunViewPorts['start']>()
+        .mockRejectedValueOnce(new RunNeedsTrust('Not trusted.', FIX))
+        .mockReturnValueOnce(new Promise<string>(() => undefined));
+
+    function withRead(
+      start: RunViewPorts['start'],
+      readTrust: RunViewPorts['readTrust'],
+    ) {
+      const ports: RunViewPorts = {
+        start,
+        readTrust,
+        readEvents: new HeldEvents().readEvents,
+        listRuns: vi.fn(() => Promise.resolve([])),
+        readChecks: vi.fn(() => Promise.resolve({})),
+        scheduler: new EventWaits(),
+        now: () => NOW,
+      };
+      return renderHook(() =>
+        useRunController({
+          saved: savedSourceOf(STAGES),
+          params: { kind: 'ready', declared: [] },
+          ports,
+          trust: HINT,
+        }),
+      );
+    }
+
+    it('reads the trust again and asks for the question when it can be asked', async () => {
+      const start = refusedThenHeld();
+      const read = vi.fn(() => Promise.resolve({ ...HINT }));
+      const { result } = withRead(start, read);
+      await act(async () => result.current.startRun());
+
+      await act(async () => result.current.runAgain('Add a greeting'));
+
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(start).toHaveBeenCalledTimes(2);
+      expect(result.current.terminalAsk).toEqual({ refusal: 2 });
+    });
+
+    it('opens no question when the fresh hint says none can be asked', async () => {
+      const start = refusedThenHeld();
+      const read = vi.fn(() => Promise.resolve({ ...HINT, canAsk: false }));
+      const { result } = withRead(start, read);
+      await act(async () => result.current.startRun());
+
+      await act(async () => result.current.runAgain('Add a greeting'));
+
+      expect(start).toHaveBeenCalledTimes(2);
+      expect(result.current.terminalAsk).toBeUndefined();
+    });
+
+    // The same bytes are asked about again at once after a timeout, which the
+    // hint held since the document was read cannot say, so Run reads it again.
+    it('reads the trust again when Run itself is pressed after a question was put', async () => {
+      const start = refusedThenHeld();
+      const read = vi.fn(() => Promise.resolve({ ...HINT }));
+      const { result } = withRead(start, read);
+      await act(async () => result.current.startRun());
+      expect(read).not.toHaveBeenCalled();
+      expect(result.current.trust).toMatchObject({ afterQuestion: true });
+
+      await act(async () => result.current.startRun());
+
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(start).toHaveBeenCalledTimes(2);
+      expect(result.current.terminalAsk).toEqual({ refusal: 2 });
+    });
+
+    it('does not read the trust for a first Run, which uses the hint of the document', async () => {
+      const read = vi.fn(() => Promise.resolve({ ...HINT }));
+      const { result } = withRead(
+        vi.fn(() => new Promise<string>(() => undefined)),
+        read,
+      );
+
+      await act(async () => result.current.startRun());
+
+      expect(read).not.toHaveBeenCalled();
+      expect(result.current.terminalAsk).toEqual({ refusal: 1 });
+    });
+
+    it('holds the start while the read is held, and sends it once for two presses', async () => {
+      const start = refusedThenHeld();
+      const read = vi.fn(
+        () => new Promise<TrustHint | undefined>(() => undefined),
+      );
+      const { result } = withRead(start, read);
+      await act(async () => result.current.startRun());
+
+      act(() => result.current.runAgain('Add a greeting'));
+      act(() => result.current.runAgain('Add a greeting'));
+
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(start).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // A resume goes through the server's own path, which may ask, but the page
+  // follows the run it made: it has no start of its own to show a question for.
+  it('opens no question for a run that a resume started', async () => {
+    const start = vi.fn(() => new Promise<string>(() => undefined));
+    const { result } = withHint(HINT, start);
+
+    act(() => {
+      result.current.followRun(RUN_ID);
+    });
+
+    expect(start).not.toHaveBeenCalled();
+    expect(result.current.terminalAsk).toBeUndefined();
+    expect(result.current.runId).toBe(RUN_ID);
   });
 });

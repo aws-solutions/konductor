@@ -2,9 +2,11 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/api';
+import type { TrustHint } from '../api/types';
 import {
   RunAlreadyActive,
   RunNeedsTrust,
+  RunStartUnsure,
   type RunMemory,
 } from '../execution/core/ports';
 import type { RunParams } from './run-params';
@@ -312,12 +314,17 @@ describe('useRunStart', () => {
     });
   });
 
-  describe('a start refused because the workflow is not trusted', () => {
+  describe('a start refused because the recipe is not trusted', () => {
     const FIX =
       'Run `konductor flow trust hello` in a terminal, then try again.';
     const refuse = () =>
       vi.fn(() =>
-        Promise.reject(new RunNeedsTrust('The workflow is not trusted.', FIX)),
+        Promise.reject(
+          new RunNeedsTrust(
+            'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
+            FIX,
+          ),
+        ),
       );
 
     it('keeps the fix and the goal that was sent, as the first refusal', async () => {
@@ -328,12 +335,35 @@ describe('useRunStart', () => {
 
       expect(result.current.start).toEqual({
         kind: 'trust',
-        message: 'The workflow is not trusted.',
+        message:
+          'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
         fix: FIX,
         goal: 'Add a greeting',
         params: GOAL_ONLY,
         refusal: 1,
       });
+    });
+
+    it('keeps the reason of the server, and none from a server that sends none', async () => {
+      // Each call builds its own rejection, so none waits unhandled.
+      const answers = [
+        () => new RunNeedsTrust('Paused.', FIX, false, 'cooldown'),
+        () => new RunNeedsTrust('Not trusted.', FIX),
+      ];
+      const start = vi.fn(() => {
+        const answer = answers.shift();
+        return Promise.reject(answer ? answer() : new Error('no answer'));
+      });
+      const { result } = renderHook(() => useRunStart({ port: { start } }));
+
+      await act(async () => result.current.begin(GOAL_ONLY));
+      expect(result.current.start).toMatchObject({
+        kind: 'trust',
+        reason: 'cooldown',
+      });
+
+      await act(async () => result.current.begin(GOAL_ONLY));
+      expect(result.current.start).not.toHaveProperty('reason');
     });
 
     it('gives the next refusal its own number, so its dialog opens afresh', async () => {
@@ -383,6 +413,452 @@ describe('useRunStart', () => {
       await act(async () => result.current.closeTrust(7));
 
       expect(result.current.start).not.toMatchObject({ closed: true });
+    });
+  });
+
+  // The hint says the recipe is not trusted and `flow view` can ask: the call
+  // is held while it asks, and the state says so from the first moment.
+  describe('a start the terminal is expected to ask about', () => {
+    const HASH = 'a'.repeat(64);
+    const ASKS: TrustHint = { trusted: false, canAsk: true, hash: HASH };
+    const FIX =
+      'Run `konductor flow trust hello` in a terminal, then try again.';
+    const deferred = () => {
+      let fail: (error: unknown) => void = () => undefined;
+      let settle: (runId: string) => void = () => undefined;
+      const promise = new Promise<string>((resolve, reject) => {
+        settle = resolve;
+        fail = reject;
+      });
+      return { promise, settle, fail };
+    };
+
+    it('shows the question at once and still sends the start', async () => {
+      const call = deferred();
+      const start = vi.fn(() => call.promise);
+      const { result } = renderHook(() => useRunStart({ port: { start } }));
+
+      await act(async () => result.current.begin(GOAL_ONLY, ASKS));
+
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(result.current.start).toEqual({
+        kind: 'starting',
+        asking: { refusal: 1 },
+      });
+    });
+
+    it('ends with the run when the start answers 202', async () => {
+      const call = deferred();
+      const start = vi.fn(() => call.promise);
+      const { result } = renderHook(() => useRunStart({ port: { start } }));
+      await act(async () => result.current.begin(GOAL_ONLY, ASKS));
+
+      await act(async () => call.settle(RUN_ID));
+
+      expect(result.current.start).toEqual({
+        kind: 'going',
+        runId: RUN_ID,
+        joined: false,
+      });
+    });
+
+    it.each([
+      ['a trusted recipe', { ...ASKS, trusted: true }],
+      ['a recipe that cannot be asked about', { ...ASKS, canAsk: false }],
+      ['no hint', undefined],
+    ])('shows no question for %s', async (_, hint) => {
+      const call = deferred();
+      const start = vi.fn(() => call.promise);
+      const { result } = renderHook(() => useRunStart({ port: { start } }));
+
+      await act(async () => result.current.begin(GOAL_ONLY, hint));
+
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(result.current.start).toEqual({ kind: 'starting' });
+    });
+
+    it('turns into the refusal, with its own text, when the terminal question ended unanswered', async () => {
+      const call = deferred();
+      const start = vi.fn(() => call.promise);
+      const { result } = renderHook(() => useRunStart({ port: { start } }));
+      await act(async () => result.current.begin(GOAL_ONLY, ASKS));
+
+      await act(async () => call.fail(new RunNeedsTrust('Not trusted.', FIX)));
+
+      expect(result.current.start).toEqual({
+        kind: 'trust',
+        message: 'Not trusted.',
+        fix: FIX,
+        goal: 'Add a greeting',
+        params: GOAL_ONLY,
+        refusal: 1,
+        afterQuestion: true,
+      });
+    });
+
+    it('turns a no into the refusal, marked declined, with the command of the server', async () => {
+      const call = deferred();
+      const start = vi.fn(() => call.promise);
+      const { result } = renderHook(() => useRunStart({ port: { start } }));
+      await act(async () => result.current.begin(GOAL_ONLY, ASKS));
+
+      await act(async () =>
+        call.fail(new RunNeedsTrust('You did not answer yes.', FIX, true)),
+      );
+
+      expect(result.current.start).toEqual({
+        kind: 'trust',
+        message: 'You did not answer yes.',
+        fix: FIX,
+        goal: 'Add a greeting',
+        params: GOAL_ONLY,
+        refusal: 1,
+        afterQuestion: true,
+        declined: true,
+      });
+    });
+
+    it('opens the refusal afresh when the person closed the question meanwhile', async () => {
+      const call = deferred();
+      const start = vi.fn(() => call.promise);
+      const { result } = renderHook(() => useRunStart({ port: { start } }));
+      await act(async () => result.current.begin(GOAL_ONLY, ASKS));
+
+      await act(async () => result.current.closeTrust(1));
+      expect(result.current.start).toEqual({
+        kind: 'starting',
+        asking: { refusal: 1, closed: true },
+      });
+      await act(async () => call.fail(new RunNeedsTrust('Not trusted.', FIX)));
+
+      expect(result.current.start).toMatchObject({
+        kind: 'trust',
+        refusal: 1,
+      });
+      expect(result.current.start).not.toHaveProperty('closed');
+    });
+
+    it('ignores a close that names another number', async () => {
+      const call = deferred();
+      const start = vi.fn(() => call.promise);
+      const { result } = renderHook(() => useRunStart({ port: { start } }));
+      await act(async () => result.current.begin(GOAL_ONLY, ASKS));
+
+      await act(async () => result.current.closeTrust(5));
+
+      expect(result.current.start).toEqual({
+        kind: 'starting',
+        asking: { refusal: 1 },
+      });
+    });
+
+    it('counts on from a refusal that is on show', async () => {
+      const refused = vi.fn(() =>
+        Promise.reject(new RunNeedsTrust('Not trusted.', FIX)),
+      );
+      const { result } = renderHook(() =>
+        useRunStart({ port: { start: refused } }),
+      );
+      await act(async () => result.current.begin(GOAL_ONLY));
+      expect(result.current.start).toMatchObject({ refusal: 1 });
+
+      // A hint that has not been spent, as a document read again carries.
+      await act(async () => result.current.begin(GOAL_ONLY, { ...ASKS }));
+
+      expect(result.current.start).toMatchObject({ kind: 'trust', refusal: 2 });
+    });
+
+    it.each([
+      [
+        'an invalid workflow',
+        new ApiError('Invalid.', 422, 'invalid_workflow'),
+      ],
+      [
+        'a harness that is missing',
+        new ApiError('No.', 503, 'harness_unavailable'),
+      ],
+      ['bad params', new ApiError('Bad.', 422, 'bad_params')],
+      ['a stale root', new ApiError('Stale.', 409, 'stale_root')],
+      ['no answer at all', new ApiError('Silent.', 0)],
+    ])('closes the question and shows the answer for %s', async (_, error) => {
+      const call = deferred();
+      const start = vi.fn(() => call.promise);
+      const { result } = renderHook(() => useRunStart({ port: { start } }));
+      await act(async () => result.current.begin(GOAL_ONLY, ASKS));
+
+      await act(async () => call.fail(error));
+
+      expect(result.current.start).not.toHaveProperty('asking');
+      expect(result.current.start).toMatchObject({
+        kind: 'failed',
+        message: expect.stringContaining(error.message) as string,
+      });
+    });
+
+    it('follows the run the server already had, with no question left', async () => {
+      const call = deferred();
+      const start = vi.fn(() => call.promise);
+      const { result } = renderHook(() => useRunStart({ port: { start } }));
+      await act(async () => result.current.begin(GOAL_ONLY, ASKS));
+
+      await act(async () =>
+        call.fail(new RunAlreadyActive('A run is going.', RUN_ID)),
+      );
+
+      expect(result.current.start).toEqual({
+        kind: 'going',
+        runId: RUN_ID,
+        joined: true,
+      });
+    });
+
+    it('says the outcome is not known when no answer came', async () => {
+      const call = deferred();
+      const start = vi.fn(() => call.promise);
+      const { result } = renderHook(() => useRunStart({ port: { start } }));
+      await act(async () => result.current.begin(GOAL_ONLY, ASKS));
+
+      await act(async () =>
+        call.fail(new RunStartUnsure('The answer could not be read.')),
+      );
+
+      expect(result.current.start).toEqual({
+        kind: 'unsure',
+        message: 'The answer could not be read.',
+      });
+    });
+
+    describe('after the server answered a start with the hint', () => {
+      it.each([
+        ['trust_required', new RunNeedsTrust('Not trusted.', FIX)],
+        [
+          'trust_declined',
+          new ApiError('Not trusted in the terminal.', 409, 'trust_declined'),
+        ],
+        [
+          'trust_pending',
+          new ApiError('A question is open.', 409, 'trust_pending'),
+        ],
+      ])(
+        'expects no question again for the same file after %s',
+        async (_, error) => {
+          const second = deferred();
+          const start = vi
+            .fn<() => Promise<string>>()
+            .mockImplementationOnce(() => Promise.reject(error))
+            .mockReturnValueOnce(second.promise);
+          const { result } = renderHook(() => useRunStart({ port: { start } }));
+          await act(async () => result.current.begin(GOAL_ONLY, ASKS));
+
+          // The second start is held, so this is the state it shows meanwhile.
+          await act(async () => result.current.begin(GOAL_ONLY, ASKS));
+
+          expect(result.current.start).toEqual({ kind: 'starting' });
+          expect(start).toHaveBeenCalledTimes(2);
+          await act(async () => second.settle(RUN_ID));
+        },
+      );
+
+      it("shows today's sentence for trust_declined, with no dialog", async () => {
+        const start = vi.fn(() =>
+          Promise.reject(
+            new ApiError('Not trusted in the terminal.', 409, 'trust_declined'),
+          ),
+        );
+        const { result } = renderHook(() => useRunStart({ port: { start } }));
+
+        await act(async () => result.current.begin(GOAL_ONLY, ASKS));
+
+        expect(result.current.start).toEqual({
+          kind: 'failed',
+          message: 'Not trusted in the terminal.',
+        });
+      });
+
+      it('expects no question again once a run started for it', async () => {
+        const second = deferred();
+        const start = vi
+          .fn<() => Promise<string>>()
+          .mockResolvedValueOnce(RUN_ID)
+          .mockReturnValueOnce(second.promise);
+        const { result } = renderHook(() => useRunStart({ port: { start } }));
+        await act(async () => result.current.begin(GOAL_ONLY, ASKS));
+
+        await act(async () => result.current.begin(GOAL_ONLY, ASKS));
+
+        expect(result.current.start).toEqual({ kind: 'starting' });
+        await act(async () => second.settle(RUN_ID));
+        expect(result.current.start).toEqual({
+          kind: 'going',
+          runId: RUN_ID,
+          joined: false,
+        });
+      });
+
+      it('expects a question again for a document that was read again', async () => {
+        const call = deferred();
+        const start = vi
+          .fn<() => Promise<string>>()
+          .mockRejectedValueOnce(new RunNeedsTrust('Not trusted.', FIX))
+          .mockReturnValueOnce(call.promise);
+        const { result } = renderHook(() => useRunStart({ port: { start } }));
+        await act(async () => result.current.begin(GOAL_ONLY, ASKS));
+
+        await act(async () =>
+          result.current.begin(GOAL_ONLY, { ...ASKS, hash: 'c'.repeat(64) }),
+        );
+
+        expect(result.current.start).toMatchObject({
+          kind: 'starting',
+          asking: { refusal: 2 },
+        });
+      });
+
+      it('expects no question for a hint that an older press spent, after a fresh one went by', async () => {
+        const refused = () => Promise.reject(new RunNeedsTrust('No.', FIX));
+        const call = deferred();
+        const start = vi
+          .fn<() => Promise<string>>()
+          .mockImplementationOnce(refused)
+          .mockImplementationOnce(refused)
+          .mockReturnValueOnce(call.promise);
+        const { result } = renderHook(() => useRunStart({ port: { start } }));
+        const h0 = ASKS;
+        const f1 = { ...ASKS };
+        await act(async () => result.current.begin(GOAL_ONLY, h0));
+        await act(async () =>
+          result.current.rerun(GOAL_ONLY, () => Promise.resolve(f1)),
+        );
+        expect(result.current.start).toMatchObject({ kind: 'trust' });
+
+        // The first hint was spent by the first press. The fresh one in
+        // between must not make it look new.
+        await act(async () => result.current.begin(GOAL_ONLY, h0));
+
+        expect(result.current.start).toEqual({ kind: 'starting' });
+        await act(async () => call.settle(RUN_ID));
+      });
+    });
+
+    describe('a run again that reads the trust of the recipe afresh', () => {
+      const refused = () => Promise.reject(new RunNeedsTrust('No.', FIX));
+
+      it('asks about the question when the fresh hint says it can be asked', async () => {
+        const call = deferred();
+        const start = vi
+          .fn<() => Promise<string>>()
+          .mockImplementationOnce(refused)
+          .mockReturnValueOnce(call.promise);
+        const { result } = renderHook(() => useRunStart({ port: { start } }));
+        await act(async () => result.current.begin(GOAL_ONLY));
+
+        await act(async () =>
+          result.current.rerun(GOAL_ONLY, () => Promise.resolve({ ...ASKS })),
+        );
+
+        expect(start).toHaveBeenCalledTimes(2);
+        expect(result.current.start).toEqual({
+          kind: 'starting',
+          asking: { refusal: 2 },
+        });
+        await act(async () => call.settle(RUN_ID));
+      });
+
+      it('shows no question when the fresh hint says none can be asked', async () => {
+        const call = deferred();
+        const start = vi
+          .fn<() => Promise<string>>()
+          .mockImplementationOnce(refused)
+          .mockReturnValueOnce(call.promise);
+        const { result } = renderHook(() => useRunStart({ port: { start } }));
+        await act(async () => result.current.begin(GOAL_ONLY));
+
+        await act(async () =>
+          result.current.rerun(GOAL_ONLY, () =>
+            Promise.resolve({ ...ASKS, canAsk: false }),
+          ),
+        );
+
+        expect(start).toHaveBeenCalledTimes(2);
+        expect(result.current.start).toEqual({ kind: 'starting' });
+        await act(async () => call.settle(RUN_ID));
+      });
+
+      it('shows no question and still sends the start when the read fails', async () => {
+        const call = deferred();
+        const start = vi
+          .fn<() => Promise<string>>()
+          .mockImplementationOnce(refused)
+          .mockReturnValueOnce(call.promise);
+        const { result } = renderHook(() => useRunStart({ port: { start } }));
+        await act(async () => result.current.begin(GOAL_ONLY));
+
+        await act(async () =>
+          result.current.rerun(GOAL_ONLY, () => Promise.reject(new Error('x'))),
+        );
+
+        expect(start).toHaveBeenCalledTimes(2);
+        expect(result.current.start).toEqual({ kind: 'starting' });
+        await act(async () => call.settle(RUN_ID));
+      });
+
+      it('sends the start at once when there is nothing to read', async () => {
+        const call = deferred();
+        const start = vi
+          .fn<() => Promise<string>>()
+          .mockImplementationOnce(refused)
+          .mockReturnValueOnce(call.promise);
+        const { result } = renderHook(() => useRunStart({ port: { start } }));
+        await act(async () => result.current.begin(GOAL_ONLY));
+
+        act(() => result.current.rerun(GOAL_ONLY, undefined));
+
+        expect(start).toHaveBeenCalledTimes(2);
+        await act(async () => call.settle(RUN_ID));
+      });
+
+      it('sends one start for two presses while the read is held', async () => {
+        const read = vi.fn(
+          () => new Promise<TrustHint | undefined>(() => undefined),
+        );
+        const start = vi
+          .fn<() => Promise<string>>()
+          .mockImplementationOnce(refused);
+        const { result } = renderHook(() => useRunStart({ port: { start } }));
+        await act(async () => result.current.begin(GOAL_ONLY));
+
+        act(() => result.current.rerun(GOAL_ONLY, read));
+        act(() => result.current.rerun(GOAL_ONLY, read));
+
+        expect(read).toHaveBeenCalledTimes(1);
+        expect(start).toHaveBeenCalledTimes(1);
+        expect(result.current.start).toEqual({ kind: 'starting' });
+      });
+
+      it('sends nothing when the source changed during the read', async () => {
+        let answer: (hint: TrustHint) => void = () => undefined;
+        const read = () =>
+          new Promise<TrustHint | undefined>((resolve) => {
+            answer = resolve;
+          });
+        const first = vi
+          .fn<() => Promise<string>>()
+          .mockImplementationOnce(refused);
+        const second = vi.fn<() => Promise<string>>();
+        const { result, rerender } = renderHook(
+          ({ start }) => useRunStart({ port: { start } }),
+          { initialProps: { start: first as () => Promise<string> } },
+        );
+        await act(async () => result.current.begin(GOAL_ONLY));
+        act(() => result.current.rerun(GOAL_ONLY, read));
+
+        rerender({ start: second });
+        await act(async () => answer({ ...ASKS }));
+
+        expect(first).toHaveBeenCalledTimes(1);
+        expect(second).not.toHaveBeenCalled();
+        expect(result.current.start).toEqual({ kind: 'idle' });
+      });
     });
   });
 });

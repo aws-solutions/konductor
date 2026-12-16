@@ -29,18 +29,25 @@ export class RunStartUnsure extends Error {
 }
 
 /**
- * The workflow is not trusted, so the run did not start; `startRun` of
+ * The recipe is not trusted, so the run did not start; `startRun` of
  * `createNextPorts` rejects with it. `fix` is the sentence that names the
  * command that trusts it, which the person runs in a terminal: the page never
- * grants trust.
+ * grants trust. `declined` is set when the person said no in the terminal of
+ * `flow view`, which then asks no more until it restarts, so only the command
+ * can trust it. `reason` is the `reason` of the error body, when the server
+ * sent one: why it refused, which the dialog reads instead of the sentence.
  */
 export class RunNeedsTrust extends Error {
   readonly fix: string;
+  readonly declined: boolean;
+  readonly reason: string | undefined;
 
-  constructor(message: string, fix: string) {
+  constructor(message: string, fix: string, declined = false, reason?: string) {
     super(message);
     this.name = 'RunNeedsTrust';
     this.fix = fix;
+    this.declined = declined;
+    this.reason = reason;
   }
 }
 

@@ -811,6 +811,18 @@ describe('the New recipe wizard on its own', () => {
     expect(
       within(only()).getByText('konductor flow trust my-workflow'),
     ).toBeTruthy();
+    // Both ways to trust it, in the same words as the trust dialog uses.
+    expect(
+      within(only()).getByText(
+        (_, element) =>
+          element?.tagName === 'SPAN' &&
+          element.textContent ===
+            'A new recipe starts untrusted. To run it, press Run and answer y in the flow view terminal, or run konductor flow trust my-workflow in a terminal in the project folder.',
+      ),
+    ).toBeTruthy();
+    expect(
+      within(only()).getByRole('button', { name: 'Copy command' }),
+    ).toBeTruthy();
     // The command says "flow" and the step says "recipe", so the step is
     // where the two words are joined up.
     expect(

@@ -6,7 +6,67 @@ import {
   parseSession,
   parseStageOutput,
   parseView,
+  parseWorkflowDocument,
 } from './parse';
+
+describe('parseWorkflowDocument, the trust fields (contract 1.39.0)', () => {
+  const HASH = 'a'.repeat(64);
+  const document = (over: Record<string, unknown> = {}) => ({
+    name: 'hello',
+    text: 'format: konductor/1\n',
+    hash: HASH,
+    read_only: false,
+    view: null,
+    diagnostics: [],
+    stage_fields: { agent: [] },
+    ...over,
+  });
+
+  it.each([
+    [true, true],
+    [true, false],
+    [false, true],
+    [false, false],
+  ])(
+    'reads trusted %s and can_ask_trust %s, with the hash they were read for',
+    (trusted, canAsk) => {
+      expect(
+        parseWorkflowDocument(document({ trusted, can_ask_trust: canAsk }))
+          .trust,
+      ).toEqual({ trusted, canAsk, hash: HASH });
+    },
+  );
+
+  it('keeps no hash for a document with no file, so no hint can match it', () => {
+    const parsed = parseWorkflowDocument(
+      document({
+        text: null,
+        hash: null,
+        trusted: false,
+        can_ask_trust: false,
+      }),
+    );
+
+    expect(parsed.trust).toEqual({ trusted: false, canAsk: false, hash: null });
+  });
+
+  // A server before 1.39.0 leaves both out: that is unknown, never trusted.
+  it('leaves the hint out when the server sent neither field', () => {
+    expect(parseWorkflowDocument(document())).not.toHaveProperty('trust');
+  });
+
+  it.each([
+    ['only trusted', { trusted: true }],
+    ['only can_ask_trust', { can_ask_trust: true }],
+    [
+      'a trusted that is not a boolean',
+      { trusted: 'yes', can_ask_trust: true },
+    ],
+    ['a can_ask_trust that is null', { trusted: true, can_ask_trust: null }],
+  ])('leaves the hint out for %s', (_, fields) => {
+    expect(parseWorkflowDocument(document(fields))).not.toHaveProperty('trust');
+  });
+});
 
 describe('parseSession', () => {
   const SESSION = { token: 't', harness: 'fake', api_version: 1 };

@@ -21,8 +21,9 @@ last console lines of each stage on its card, and the **Agent view** of one
 stage down the side. The floor bar above the drawing reads the file, counts the
 stages that passed and opens the declared checks. Nothing in that drawing or
 panel can be edited. A blocked
-stage shows its reason, and a Run of a workflow that is not trusted opens a
-dialog with the command that trusts it. The Library view lists shipped
+stage shows its reason, and a Run of a recipe that is not trusted opens a
+dialog that says both ways to trust it: answer `y` in the flow view terminal, or
+run the command in a terminal in the project folder. The Library view lists shipped
 workflows, opens ready entries read-only and copies one into the workflow
 folder. The Runs place lists the past runs of the open workflow and draws the
 floor of the one that is opened. The contract, the stub that serves it and the tests around both are in
@@ -249,8 +250,9 @@ recipe it showed. The screen offers four ways to start:
   yet**, and the outcome field shows the line as a placeholder.
 - **Copy from Library** opens the Library. The copy made there opens in Design.
 - **Start from Library** opens the Library too, but the copy opens in Run, with
-  a note giving the `konductor flow trust` command for it. The note can be
-  closed. A run can only use the recipe the session is on, so a Library recipe
+  a note that says to press Run and answer `y` in the flow view terminal, or to
+  run the `konductor flow trust` command for it in a terminal in the project
+  folder, with **Copy** for the command. The note can be closed. A run can only use the recipe the session is on, so a Library recipe
   runs through a copy. **New recipe** in the Library still opens in Design.
 - **Open yours** keeps the recipe the page was opened on, and lists the other
   recipes of `<project>/.konductor/workflows/` ("this project") and
@@ -282,9 +284,10 @@ says once that a recipe is a workflow file.
 **New recipe**, in the Library view's header, opens a wizard of two steps.
 Step 1 takes the recipe name, the outcome of the run, and a starter recipe.
 Step 2 shows the file it will create, the recipe it will write as read-only
-text, and a note that a new recipe starts untrusted with the
-`konductor flow trust` command for it and the sentence that explains the
-command's word; **Cancel**, **Previous** and
+text, and a note that a new recipe starts untrusted, with both ways to trust it
+(press Run and answer `y` in the flow view terminal, or run the
+`konductor flow trust` command for it in a terminal in the project folder, with
+**Copy**) and the sentence that explains the command's word; **Cancel**, **Previous** and
 **Create** are its controls. Create opens the new recipe in Design, ready to
 edit, save and run.
 
@@ -633,8 +636,8 @@ WC_API_TARGET=http://127.0.0.1:<port> npm run dev
 
 On a remote host, give `flow view` a port with `--port <n>` and tunnel it: see "On a remote host" in `cli/README.md`.
 Open `http://127.0.0.1:5173/#<code>` with the code that `flow view` printed. The code works once, for 60 seconds. A
-workflow that you save with changes needs `konductor flow trust <name>` again before a run, and the canvas shows the
-command. For tests, `--harness fake` with `KONDUCTOR_FAKE_SCRIPT` replays scripted replies, and then
+workflow that you save with changes is not trusted again, so a run needs either a `y` in the `flow view` terminal when
+Run asks or `konductor flow trust <name>` before it, and the canvas names both ways. For tests, `--harness fake` with `KONDUCTOR_FAKE_SCRIPT` replays scripted replies, and then
 `KONDUCTOR_LAUNCH_CODE` sets the launch code, as `STUB_LAUNCH_CODE` does for the stub. The e2e tests need the code
 `e2e-launch-code-0123456789` and a trusted workflow, so run `konductor flow trust <name> --yes` first.
 
@@ -1579,22 +1582,61 @@ refuses leaves it on show.
   carries is what the elapsed time of the run is counted from; the read
   happens again once the run has ended, and a warning says so when it fails
   while the rest of the view goes on working.
-- A Run that the server answers with 409 `trust_required` opens a dialog. It
-  shows the `fix` of the answer and its command, such as
-  `konductor flow trust hello`, with **Copy**, which copies the command, and
-  **Run again**, which asks for the same run with the goal and other inputs of
-  the refused start. The command and **Copy** show only when the command is
-  `konductor flow trust` and the name of the recipe on the page, since the
-  text comes from the server and is meant for a terminal; for any other `fix`
-  the dialog shows the sentence alone, as plain text. With a command to hand
-  over it also says that a recipe is a workflow file, so the command's own word
-  is explained where the two meet. The page never grants
+- A Run that the server answers with 409 `trust_required`, or with
+  `trust_declined` and its `fix`, opens a dialog titled "Trust this recipe to
+  run it". It shows the reason the server gives, one line that names the ways to
+  go on, and the command of the `fix`, such as `konductor flow trust hello`,
+  once, with **Copy**, which copies the command, and **Run again**, which asks
+  for the same run with the goal and other inputs of the refused start. The two
+  ways to trust are named the same in every state, in this order: answer `y` in
+  the flow view terminal, or run the command in a terminal in the project folder
+  (the path the header shows). The line comes from the `reason` of the error
+  body (`timed_out`, `cooldown`, `capped`, `declined`, `ended`, `stopping`,
+  `cannot_ask` or `locked`), never from the server's sentence. After a question
+  that ran out of time (`timed_out`) the line says that Run again asks again, or
+  to run the command; after a pause (`cooldown`) or while a run is using the
+  project (`locked`) it says to press Run again or run the command; after a no,
+  the cap, a question that ended or no question at all (`declined`, `capped`,
+  `ended`, `cannot_ask`) it says to run the command and press Run again,
+  because `flow view` asks no more for those bytes until it restarts; while
+  `flow view` is stopping (`stopping`) it says to start it again and shows no
+  command. A body with no `reason` (an older server) or one this page does not
+  know gets the command-only line. The
+  quiet line "This page cannot trust a recipe." comes once, last. The command and
+  **Copy** show only when the command is `konductor flow trust` and the name of
+  the recipe on the page, since the text comes from the server and is meant for
+  a terminal; for any other `fix` the dialog shows it as plain text. A
+  `trust_declined` from an older server has no `fix`, so it stays a failed notice
+  under the Run button. After a question was put, Run reads the trust of the
+  recipe afresh, as Run again does. The page never grants
   trust: the person runs the command in a terminal, or answers the question
   that `konductor flow view` asks there when a Run needs it. A save that changes the
   file ends its trust, so the next Run asks again. **Close** leaves the
   waiting-for-you pattern on the page and the rest of the view as it was; the
   notice opens the dialog again. A Run again that meets another
   error shows it as any error is shown.
+- The dialog can open before any answer. A workflow document carries `trusted`
+  and `can_ask_trust` (contract 1.39.0), which the page keeps with the `hash`
+  they were read for. When Run is pressed and the saved file's document says
+  `trusted: false` and `can_ask_trust: true`, the dialog opens at once and the
+  start is sent all the same, because `startRun` is held while `flow view` asks
+  in its terminal (up to about 12 seconds, `TRUST_ASK_LIMIT`). It says to answer
+  `y` in the flow view terminal (it waits about 12 seconds), or, once that
+  question ends, to run the command in the project folder and press Run again,
+  and it has no **Run again** while the question is open, since a second
+  start is refused then. When the start answers 202 the dialog closes and the
+  run is shown; `trust_required` and `trust_declined` turn it into the dialog
+  above, and a screen reader hears that change from the page's one alert region
+  (the waiting-for-you sentence), since the dialog has no live region of its
+  own; any other answer, `trust_pending` included, closes it and shows that
+  answer's message under the Run button. After a trust answer or a run,
+  the page expects no question for that read of the document, so a second Run
+  opens nothing early. A trusted recipe, one the terminal cannot ask about, a
+  file saved since the document was read (its `hash` differs), and a server
+  that sends neither field (absent means unknown) all open nothing before the
+  answer. A resume has no such dialog. The hint only decides whether to show
+  the dialog early; the server decides again on every start, and the page
+  cannot grant trust.
 - An error from the API, whether the run does not start or the reads fail,
   shows in one alert at the top of the Run view, with the sentence the server gave
   and each name in backticks shown as code. A screen reader hears the same

@@ -294,6 +294,47 @@ describe('createNextPorts, the library', () => {
     await expect(ports.listLibrary()).rejects.toThrow(ApiError);
   });
 
+  it('keeps the trust hint of an entry and of a copy, each with the hash it was read for', async () => {
+    const name = 'library/k-adversarial-pull-request-review';
+    const entry = serverOf({
+      body: { ...detailDocument, trusted: true, can_ask_trust: false },
+    });
+    const copy = serverOf({
+      body: {
+        ...copyDocument('review-copy'),
+        trusted: false,
+        can_ask_trust: true,
+      },
+    });
+
+    const opened = await createNextPorts(TOKEN, {
+      fetchFn: entry.fetchFn,
+    }).getLibrary(name);
+    const copied = await createNextPorts(TOKEN, {
+      fetchFn: copy.fetchFn,
+    }).copyLibrary(name, 'review-copy');
+
+    expect(opened.trust).toEqual({
+      trusted: true,
+      canAsk: false,
+      hash: detailDocument.hash,
+    });
+    expect(copied.trust).toEqual({
+      trusted: false,
+      canAsk: true,
+      hash: copyDocument('review-copy').hash,
+    });
+  });
+
+  it('knows nothing of trust for a server that leaves the fields out', async () => {
+    const name = 'library/k-adversarial-pull-request-review';
+    const { fetchFn } = serverOf({ body: detailDocument });
+
+    const opened = await createNextPorts(TOKEN, { fetchFn }).getLibrary(name);
+
+    expect(opened).not.toHaveProperty('trust');
+  });
+
   it('opens a ready entry read-only', async () => {
     const name = 'library/k-adversarial-pull-request-review';
     const { calls, fetchFn } = serverOf({ body: detailDocument });
@@ -855,8 +896,10 @@ describe('createNextPorts, the start of a run', () => {
     const { fetchFn } = serverOf({
       status: 409,
       body: {
-        error: 'The workflow is not trusted yet.',
+        error:
+          'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
         code: 'trust_required',
+        reason: 'timed_out',
         fix,
       },
     });
@@ -868,6 +911,70 @@ describe('createNextPorts, the start of a run', () => {
 
     expect(failed).toBeInstanceOf(RunNeedsTrust);
     expect((failed as RunNeedsTrust).fix).toBe(fix);
+    expect((failed as RunNeedsTrust).declined).toBe(false);
+    expect((failed as RunNeedsTrust).reason).toBe('timed_out');
+  });
+
+  it('asks for trust with no reason from a server that sends none', async () => {
+    const fix =
+      'Run `konductor flow trust hello` in a terminal, then try again.';
+    const { fetchFn } = serverOf({
+      status: 409,
+      body: { error: 'Not trusted.', code: 'trust_required', fix },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const failed = await ports
+      .startRun('hello', { goal: 'Add a greeting' }, signal())
+      .catch((error: unknown) => error);
+
+    expect(failed).toBeInstanceOf(RunNeedsTrust);
+    expect((failed as RunNeedsTrust).reason).toBeUndefined();
+  });
+
+  it('asks for trust, marked as declined, when the person said no and the server gives the fix', async () => {
+    const fix =
+      'Run `konductor flow trust hello` in a terminal, then try again.';
+    const { fetchFn } = serverOf({
+      status: 409,
+      body: {
+        error:
+          'You did not answer yes in the flow view terminal, so it will not ask again until flow view restarts.',
+        code: 'trust_declined',
+        reason: 'declined',
+        fix,
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const failed = await ports
+      .startRun('hello', { goal: 'Add a greeting' }, signal())
+      .catch((error: unknown) => error);
+
+    expect(failed).toBeInstanceOf(RunNeedsTrust);
+    expect((failed as RunNeedsTrust).fix).toBe(fix);
+    expect((failed as RunNeedsTrust).declined).toBe(true);
+    expect((failed as RunNeedsTrust).reason).toBe('declined');
+  });
+
+  it('leaves a trust_declined with no fix, from an older server, a plain failure', async () => {
+    const { fetchFn } = serverOf({
+      status: 409,
+      body: {
+        error:
+          'You did not answer yes to this workflow in the terminal of flow view.',
+        code: 'trust_declined',
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const failed = await ports
+      .startRun('hello', { goal: 'Add a greeting' }, signal())
+      .catch((error: unknown) => error);
+
+    expect(failed).toBeInstanceOf(ApiError);
+    expect(failed).not.toBeInstanceOf(RunNeedsTrust);
+    expect((failed as ApiError).code).toBe('trust_declined');
   });
 
   it('says what the server said about params it refused', async () => {
@@ -1942,7 +2049,8 @@ describe('createNextPorts, when a call cannot be made', () => {
     const { fetchFn } = serverOf({
       status: 409,
       body: {
-        error: 'The workflow is not trusted.',
+        error:
+          'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
         fix: 'Run flow trust and open the address again.',
         code: 'trust_required',
       },
@@ -1953,7 +2061,7 @@ describe('createNextPorts, when a call cannot be made', () => {
 
     expect(failed).toBeInstanceOf(ApiError);
     expect((failed as ApiError).message).toBe(
-      'The workflow is not trusted. Run flow trust and open the address again.',
+      'This recipe is not trusted yet, and flow view cannot ask in its terminal. Run flow trust and open the address again.',
     );
     expect((failed as ApiError).code).toBe('trust_required');
   });
@@ -2085,5 +2193,89 @@ describe('createNextPorts, your recipes', () => {
       .openWorkflow('mine')
       .catch((error: unknown) => error);
     expect((failure as ApiError).code).toBe(ROOT_UNCERTAIN_CODE);
+  });
+});
+
+describe('createNextPorts, the trust of a recipe read again for Run again', () => {
+  const ROOT = {
+    ...DOCUMENT,
+    trusted: false,
+    can_ask_trust: true,
+  };
+
+  it('reads the root for a name that is not in the Library', async () => {
+    const { calls, fetchFn } = serverOf({ body: ROOT });
+
+    const trust = await createNextPorts(TOKEN, { fetchFn }).readTrust(
+      'hello',
+      new AbortController().signal,
+    );
+
+    expect(calls.map((call) => call.path)).toEqual(['/api/workflow']);
+    expect(trust).toEqual({
+      trusted: false,
+      canAsk: true,
+      hash: DOCUMENT.hash,
+    });
+  });
+
+  it('reads the entry for a Library name', async () => {
+    const name = 'library/hello';
+    const { calls, fetchFn } = serverOf({ body: { ...ROOT, name } });
+
+    const trust = await createNextPorts(TOKEN, { fetchFn }).readTrust(
+      name,
+      new AbortController().signal,
+    );
+
+    expect(calls.map((call) => call.path)).toEqual([
+      `/api/library/${encodeURIComponent(name)}`,
+    ]);
+    expect(trust).toEqual({
+      trusted: false,
+      canAsk: true,
+      hash: DOCUMENT.hash,
+    });
+  });
+
+  it('knows nothing when the document is another recipe than the run is bound to', async () => {
+    const { fetchFn } = serverOf({ body: { ...ROOT, name: 'other' } });
+
+    const trust = await createNextPorts(TOKEN, { fetchFn }).readTrust(
+      'hello',
+      new AbortController().signal,
+    );
+
+    expect(trust).toBeUndefined();
+  });
+
+  it('knows nothing when the read fails', async () => {
+    const { fetchFn } = serverOf({ status: 500, body: { error: 'Broken.' } });
+
+    const trust = await createNextPorts(TOKEN, { fetchFn }).readTrust(
+      'hello',
+      new AbortController().signal,
+    );
+
+    expect(trust).toBeUndefined();
+  });
+
+  it('gives up on a read that is held, at the time the page gives a call', async () => {
+    const fetchFn = vi.fn(
+      (_path: unknown, init: unknown) =>
+        new Promise<Response>((_, reject) => {
+          (init as RequestInit).signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          );
+        }),
+    ) as unknown as typeof fetch;
+
+    const trust = await createNextPorts(TOKEN, {
+      fetchFn,
+      timeoutMs: 20,
+    }).readTrust('hello', new AbortController().signal);
+
+    expect(trust).toBeUndefined();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 });

@@ -609,14 +609,15 @@ test('types a prompt into the keys of a stage', async ({ canvas }) => {
 });
 
 const TRUST_FIX =
-  'Run `konductor flow trust hello` in a terminal, then try again.';
+  'Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.';
 const TRUST_COMMAND = 'konductor flow trust hello';
 
 // Refuses the start with `trust_required` and its fix, as the server does for
 // a workflow nobody has trusted yet, and opens the dialog from the Run view.
 async function refuseForTrust(canvas: WorkflowCanvasPage): Promise<void> {
   await refuseRunsWith(canvas.page, 409, {
-    error: 'The workflow is not trusted yet.',
+    error:
+      'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
     code: 'trust_required',
     fix: TRUST_FIX,
   });
@@ -629,7 +630,7 @@ test('opens the trust dialog when the run needs trust', async ({ canvas }) => {
   await refuseForTrust(canvas);
   const dialog = canvas.page.getByTestId('trust-dialog');
 
-  await expect(dialog).toContainText('Trust the recipe to run it');
+  await expect(dialog).toContainText('Trust this recipe to run it');
   await expect(canvas.page.getByTestId('trust-command')).toHaveText(
     TRUST_COMMAND,
   );

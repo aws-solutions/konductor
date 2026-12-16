@@ -129,7 +129,8 @@ test('the goal panel has no axe violations with a goal that cannot be run', asyn
 // Opens the trust dialog: the Run is refused with `trust_required`.
 async function openTrustDialog(canvas: WorkflowCanvasPage) {
   await refuseRunsWith(canvas.page, 409, {
-    error: 'The workflow is not trusted yet.',
+    error:
+      'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
     code: 'trust_required',
     fix: 'Run `konductor flow trust hello` in a terminal, then try again.',
   });

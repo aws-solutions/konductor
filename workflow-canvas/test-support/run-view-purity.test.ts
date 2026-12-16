@@ -13,6 +13,7 @@ const DIR = new URL('../src/run-view/', import.meta.url);
 const RULES: PurityRules = {
   dir: fileURLToPath(DIR),
   allowedPackages: new Set([
+    '../execution/core/execution-state',
     '../execution/core/run-history',
     '../execution/core/run-progress',
     '../execution/core/stage-detail',

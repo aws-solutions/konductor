@@ -16,7 +16,12 @@ import {
   parseStageOutput,
   parseWorkflowDocument,
 } from '../api/parse';
-import type { LibraryEntry, LocalRecipe, WorkflowDocument } from '../api/types';
+import type {
+  LibraryEntry,
+  LocalRecipe,
+  TrustHint,
+  WorkflowDocument,
+} from '../api/types';
 import {
   parseWorkflowExtras,
   type WorkflowExtras,
@@ -101,11 +106,18 @@ function activeRunOf(error: unknown): RunAlreadyActive | undefined {
     : undefined;
 }
 
+// A refusal for trust that names the command: `trust_required`, and
+// `trust_declined` from a server that sends its `fix`. An older server's
+// `trust_declined` has no `fix`, so it stays a plain failure of the start.
 function trustNeededOf(error: unknown): RunNeedsTrust | undefined {
-  return error instanceof ApiError &&
-    error.code === 'trust_required' &&
-    error.fix !== undefined
-    ? new RunNeedsTrust(error.message, error.fix)
+  if (!(error instanceof ApiError) || error.fix === undefined) {
+    return undefined;
+  }
+  if (error.code === 'trust_required') {
+    return new RunNeedsTrust(error.message, error.fix, false, error.reason);
+  }
+  return error.code === 'trust_declined'
+    ? new RunNeedsTrust(error.message, error.fix, true, error.reason)
     : undefined;
 }
 
@@ -184,6 +196,18 @@ export interface NextPorts {
     params: RunParams,
     signal: AbortSignal,
   ) => Promise<string>;
+  /**
+   * Reads what the server says of trust for the document `startRun` runs
+   * under this name: the root as `GET /api/workflow` gives it, or a
+   * `library/` entry as `GET /api/library/{name}` gives it. It resolves to
+   * `undefined` for a server that leaves the trust fields out, a document
+   * under another name, and any read that fails or does not answer within
+   * the page's request timeout, so a caller that waits on it is never held.
+   */
+  readonly readTrust: (
+    name: string,
+    signal: AbortSignal,
+  ) => Promise<TrustHint | undefined>;
   /**
    * The state of each check of a run, by check id, as
    * `GET /api/runs/{id}` reports it. Only the checks are read from there:
@@ -901,6 +925,20 @@ export function createNextPorts(
           startUnsureOf(error) ??
           error
         );
+      }
+    },
+    readTrust: async (name, signal) => {
+      // The same document the start is bound to: a Library name reads its
+      // entry, any other name is the root. `send` gives up at the request
+      // timeout, which ends in the same `undefined` as any failed read.
+      const path = name.startsWith('library/')
+        ? `/api/library/${encodeURIComponent(name)}`
+        : '/api/workflow';
+      try {
+        const document = parseWorkflowDocument(await send(path, {}, signal));
+        return document.name === name ? document.trust : undefined;
+      } catch {
+        return undefined;
       }
     },
     // The long poll holds the call open, so the follower's own limit times it
