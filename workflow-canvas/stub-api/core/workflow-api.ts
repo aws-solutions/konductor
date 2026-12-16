@@ -8,6 +8,7 @@ import {
   RUN_ID_PATTERN,
 } from './contract.ts';
 import { AGENTS, type Agent } from './agents.ts';
+import type { Clock } from './clock.ts';
 import { ApiError, badName } from './errors.ts';
 import { STAGE_FIELDS } from './fields.ts';
 import { sha256Hex } from './hash.ts';
@@ -60,6 +61,11 @@ export interface WorkflowApiOptions {
   /** The project folder as the session shows it. */
   projectRoot?: string;
   runs: RunSimulator;
+  /**
+   * The time the pause after an unanswered trust question is counted in. Left
+   * out, time never passes, which only a test of that pause would notice.
+   */
+  clock?: Clock;
   /** How a run of the root is answered. The default is a run that passes. */
   behavior?: Behavior;
   library?: readonly ShippedWorkflow[];
@@ -87,6 +93,16 @@ export class WorkflowApi {
    * a terminal trust.
    */
   private readonly trusted = new Map<string, string>();
+  private readonly clock: Clock;
+  /**
+   * What the terminal of `flow view` remembers of the questions it put, as
+   * `trust_ask.rs` does: the refusals and unanswered questions together, no
+   * question about other bytes before `quietUntil`, and the bytes of the
+   * latest question that timed out, which are asked again at once.
+   */
+  private refusals = 0;
+  private quietUntil: number | undefined;
+  private unanswered: { reference: string; hash: string } | undefined;
   private otherRunStarted = false;
   private otherRunId: string | undefined;
   /** The param values each run started with, by run id, as the real server keeps them apart from the run state. */
@@ -99,6 +115,7 @@ export class WorkflowApi {
     this.userStore = options.userStore ?? new WorkflowStore();
     this.rootStore = this.store;
     this.runs = options.runs;
+    this.clock = options.clock ?? { now: () => 0 };
     this.behavior = options.behavior ?? {};
     this.library = options.library ?? SHIPPED_LIBRARY;
     this.agents = options.agents ?? AGENTS;
@@ -125,6 +142,9 @@ export class WorkflowApi {
       text: file.text,
       hash: file.hash,
       read_only: false,
+      // As a start decides it: a file is trusted only for the bytes it had when it was trusted.
+      trusted: this.trusted.get(target) === file.hash,
+      can_ask_trust: this.canAsk(target, file.hash),
       view: check.view,
       diagnostics: check.diagnostics,
       stage_fields: STAGE_FIELDS,
@@ -179,7 +199,7 @@ export class WorkflowApi {
     const values = resolveParams(params, view);
     const stageNames = view.stages.map((stage) => stage.name);
     if (this.trusted.get(target) !== file.hash) {
-      throw trustRefusal(target, this.behavior.trustQuestion);
+      throw this.trustRefusal(target, file.hash);
     }
     this.refuseBusyOrNoHarness();
     const runId = this.runs.start(
@@ -218,7 +238,7 @@ export class WorkflowApi {
     }
     const values = resolveParams(params, view);
     if ((view.intent.accept ?? []).some((check) => check.run !== undefined)) {
-      throw trustRefusal(name, this.behavior.trustQuestion);
+      throw this.trustRefusal(name, sha256Hex(text));
     }
     this.refuseBusyOrNoHarness();
     const runId = this.runs.start(
@@ -231,6 +251,78 @@ export class WorkflowApi {
     );
     this.runParams.set(runId, values);
     return { run_id: runId };
+  }
+
+  /**
+   * Whether `flow view` could ask a person about these bytes now. A question
+   * that is open, or a no that was given, means it cannot. With a person who
+   * never answers, it follows the same rules as a start does, so the hint and
+   * the start agree.
+   */
+  private canAsk(reference: string, hash: string): boolean {
+    const question = this.behavior.trustQuestion;
+    if (question === undefined) return true;
+    if (question === 'pending' || question === 'declined') return false;
+    return this.terminalVerdict(reference, hash) === 'asked';
+  }
+
+  /**
+   * What the terminal does with a question about these bytes, in the order of
+   * `ask` in `trust_ask.rs`: the cap of refusals, then the pause after an
+   * unanswered question, which the bytes that timed out are exempt from.
+   */
+  private terminalVerdict(
+    reference: string,
+    hash: string,
+  ): 'asked' | 'capped' | 'cooldown' {
+    if (this.refusals >= TRUST_MAX_REFUSALS) return 'capped';
+    const quiet =
+      this.quietUntil !== undefined && this.clock.now() < this.quietUntil;
+    const timedOut =
+      this.unanswered?.reference === reference && this.unanswered.hash === hash;
+    return quiet && !timedOut ? 'cooldown' : 'asked';
+  }
+
+  /**
+   * The refusal for a start whose bytes are not trusted, as the terminal of
+   * `flow view` shapes it. A person who never answers (`unanswered`) lets the
+   * question time out, and its bytes are asked again at once. One whose
+   * question ended with Ctrl+C, a stop or the end of input (`cancelled`) is
+   * counted and paused the same way, with no bytes exempt. A question that is
+   * open has no `fix`: the person has the answer in front of them. A no has
+   * one, as every other refusal that names a command does.
+   */
+  private trustRefusal(reference: string, hash: string): ApiError {
+    const question = this.behavior.trustQuestion;
+    if (question === 'pending') {
+      return new ApiError(
+        'trust_pending',
+        'A trust question is already open in the terminal of flow view.',
+      );
+    }
+    if (question === 'declined') {
+      return new ApiError('trust_declined', DECLINED_MESSAGE, {
+        fix: trustFix(reference),
+        reason: 'declined' satisfies TrustReason,
+      });
+    }
+    if (question === 'unanswered' || question === 'cancelled') {
+      const verdict = this.terminalVerdict(reference, hash);
+      if (verdict === 'capped') {
+        return untrusted(reference, 'capped', CAPPED_MESSAGE);
+      }
+      if (verdict === 'cooldown') {
+        return untrusted(reference, 'cooldown', COOLDOWN_MESSAGE);
+      }
+      this.refusals += 1;
+      this.quietUntil = this.clock.now() + TRUST_COOLDOWN_MS;
+      this.unanswered =
+        question === 'unanswered' ? { reference, hash } : undefined;
+      return question === 'unanswered'
+        ? untrusted(reference, 'timed_out', UNANSWERED_MESSAGE)
+        : untrusted(reference, 'ended', ENDED_MESSAGE);
+    }
+    return untrusted(reference);
   }
 
   // The last refusals of a start, in the contract's order: a run that is active, then the harness.
@@ -305,11 +397,19 @@ export class WorkflowApi {
         'The server could not read or write its files.',
       );
     }
+    // A Library entry needs trust for a `run` check, as a start of it decides. The server also asks for repo tool
+    // configuration files, which the stub has none of.
+    const needsTrust = (check.view.intent.accept ?? []).some(
+      (accepted) => accepted.run !== undefined,
+    );
     return {
       name,
       text,
       hash: sha256Hex(text),
       read_only: true,
+      trusted: !needsTrust,
+      // As the server answers: bytes that need no confirmation are never asked about.
+      can_ask_trust: needsTrust && this.canAsk(name, sha256Hex(text)),
       view: check.view,
       diagnostics: check.diagnostics,
       stage_fields: STAGE_FIELDS,
@@ -626,9 +726,9 @@ export class WorkflowApi {
       ? (view.intent.accept ?? []).some((check) => check.run !== undefined)
       : this.trusted.get(old.workflow) !== sha256Hex(text);
     if (needsTrust) {
-      throw trustRefusal(
+      throw this.trustRefusal(
         shipped ? `library/${old.workflow}` : old.workflow,
-        this.behavior.trustQuestion,
+        sha256Hex(text),
       );
     }
     if (this.behavior.harnessUnavailable) {
@@ -867,6 +967,8 @@ function emptyDocument(name: string): WorkflowDocument {
     text: null,
     hash: null,
     read_only: false,
+    trusted: false,
+    can_ask_trust: false,
     view: null,
     diagnostics: [],
     stage_fields: STAGE_FIELDS,
@@ -881,37 +983,51 @@ function checkText(text: string, name: string): CheckResult {
   return checkWorkflowText(text, name);
 }
 
+// How long the terminal of `flow view` waits before it asks about other bytes,
+// and how many refusals and unanswered questions it puts up with: the
+// `COOLDOWN` and `MAX_REFUSALS` of `trust_ask.rs`.
+const TRUST_COOLDOWN_MS = 10_000;
+const TRUST_MAX_REFUSALS = 3;
+
+// The texts of a refusal that the terminal shapes, as the server words them.
+const UNANSWERED_MESSAGE = 'The question in the flow view terminal timed out.';
+const ENDED_MESSAGE =
+  'The question in the flow view terminal ended before an answer, so nothing was trusted.';
+const COOLDOWN_MESSAGE =
+  'A trust question ended moments ago, so flow view waits 10 seconds before it asks again.';
+const CAPPED_MESSAGE =
+  'flow view stopped asking after three questions went unanswered or were refused. It asks again after it restarts.';
+const DECLINED_MESSAGE =
+  'You answered no in the flow view terminal, so it will not ask about this version of the recipe again until flow view restarts.';
+const CANNOT_ASK_MESSAGE =
+  'This recipe is not trusted yet, and flow view cannot ask in its terminal.';
+
 // The fix names the exact command, and it is the only text in backticks.
-function untrusted(name: string): ApiError {
-  return new ApiError('trust_required', 'The workflow is not trusted yet.', {
-    fix: `Run \`konductor flow trust ${name}\` in a terminal, then try again.`,
+function trustFix(name: string): string {
+  return `Run \`konductor flow trust ${name}\` in a terminal in the project folder, then press Run again.`;
+}
+
+/**
+ * Why a start was refused for trust, as the `reason` of the error body. The
+ * stub has no run that holds the project, so it never gives `locked`, and no
+ * server that stops, so it never gives `stopping`.
+ */
+type TrustReason =
+  'timed_out' | 'cooldown' | 'capped' | 'declined' | 'ended' | 'cannot_ask';
+
+function untrusted(
+  name: string,
+  reason: TrustReason = 'cannot_ask',
+  message = CANNOT_ASK_MESSAGE,
+): ApiError {
+  return new ApiError('trust_required', message, {
+    fix: trustFix(name),
+    reason,
   });
 }
 
 function cannotResume(reason: string, message: string): ApiError {
   return new ApiError('cannot_resume', message, { reason });
-}
-
-// A person at the terminal of `flow view` can have a question open about the
-// workflow, or have answered no. Neither has a `fix`: the person has the
-// answer in front of them.
-function trustRefusal(
-  name: string,
-  question: 'pending' | 'declined' | undefined,
-): ApiError {
-  if (question === 'pending') {
-    return new ApiError(
-      'trust_pending',
-      'A trust question is already open in the terminal of flow view.',
-    );
-  }
-  if (question === 'declined') {
-    return new ApiError(
-      'trust_declined',
-      'The workflow was not trusted in the terminal of flow view.',
-    );
-  }
-  return untrusted(name);
 }
 
 function invalidWorkflow(check: CheckResult): ApiError {

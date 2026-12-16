@@ -8,9 +8,10 @@ use workflow_core::json::Json;
 use workflow_core::rules::is_name;
 
 use crate::file_source::FileSource;
+use crate::lookup::{Found, Scope};
 use crate::shipped::{Entry, Status};
 
-use super::api::{document_with, invalid, only_fields, text_of, ApiError, Reply};
+use super::api::{document_with, invalid, only_fields, text_of, trust_of, ApiError, Reply};
 use super::{new_file, Shared};
 
 const PREFIX: &str = "library/";
@@ -116,6 +117,13 @@ pub fn get_library_workflow(shared: &Shared, segment: &str) -> Result<Reply, Api
     if !checked.is_valid() {
         return Err(ApiError::new("io_error"));
     }
+    // The entry as `startRun` runs it: the text it ships with, under the stem, with no folder to read prompt files from.
+    let found = Found {
+        scope: Scope::Shipped,
+        text: text.to_string(),
+        source: FileSource::empty(),
+    };
+    let trust = trust_of(shared, &stem, &checked, &found);
     Ok(Reply {
         status: 200,
         body: document_with(
@@ -124,6 +132,7 @@ pub fn get_library_workflow(shared: &Shared, segment: &str) -> Result<Reply, Api
             text,
             &checked,
             true,
+            trust,
         ),
     })
 }

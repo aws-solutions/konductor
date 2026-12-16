@@ -4,8 +4,8 @@
 
 The Konductor CLI is the command-line utility for setting up, building, and maintaining
 a Konductor-managed repository. It handles installation, configuration, and diagnostics
-for the agent, skill and SOP content that Konductor manages — it does not itself run
-SDLC workflows (that's the Konductor Kiro agent's job).
+for the agent, skill and SOP content that Konductor manages. It also runs workflow files
+with [`flow`](#flow). It does not run SOPs: the Konductor agents do that.
 
 > **Status:** all commands perform real work (see [Current state](#current-state)).
 
@@ -1470,12 +1470,14 @@ directory or anything bigger is treated as not there, and a link is never follow
   `konductor` program. A `dist/` next to the program is refused with exit `74` when it, or any file or folder in it, can
   be written by every user (the world-writable bit; a group-writable folder is fine), since whoever changes the page
   controls what the browser runs with your token. It is refused too when a file or folder in it cannot be read, or when
-  it has more than 10,000 entries, because then it cannot be shown safe. Build the page with `npm run build` in
-  `workflow-canvas/`, which makes `dist/`. When neither folder holds an `index.html`, `flow view` exits `74` and names
-  the variable and the build command. The page is not inside the program, and how it is shipped with the installer is
-  not decided yet. `flow view` looks for the workflow as `flow run` does: in `.konductor/workflows/` of the project
-  root, found as `flow run` finds it, and then in `~/.konductor/workflows/`, so a project file shadows a home file of
-  the same name, from a subfolder too. Where no project root can be found it looks in the current directory, as `flow
+  it has more than 10,000 entries, because then it cannot be shown safe. When the variable is not set and no `dist/`
+  next to the program holds an `index.html`, a release build serves the page packed into it, unpacked once into
+  `~/.konductor/canvas/`. A build from a checkout has
+  no packed page unless `KONDUCTOR_CANVAS_DIST` names a built page when it is compiled. Build the page with
+  `npm run build` in `workflow-canvas/`, which makes `dist/`. With no page at all, `flow view` exits `74` and names the
+  variable and the build command. `flow view` looks for the workflow as `flow run` does: in `.konductor/workflows/` of
+  the project root, found as `flow run` finds it, and then in `~/.konductor/workflows/`, so a project file shadows a
+  home file of the same name, from a subfolder too. Where no project root can be found it looks in the current directory, as `flow
   check` and `flow show` do, and needs no `HOME`. `library/<name>`, and a bare name that only the program has, exit
   `64` and start no server, because a built-in workflow cannot be the root of a session. The Library page lists the
   built-in workflows, opens one read only and copies it into the project once this build can read every key of it. A
@@ -1502,7 +1504,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   Nothing is asked if the question would take more than 200 rows plus the closing three lines, or 16 KiB (a line
   counts as the rows it wraps to at the width of the terminal, 80 if unknown, and three or more blank lines, or
   identical ones, show as one marker; the page then gets `trust_required`). No question is asked while a run or a verify holds the lock, for 10 seconds
-  after a question that nobody answered, or after three declines, unanswered questions and questions too long to show
+  after a question that nobody answered (a question about the same bytes is asked again at once; the pause holds back other bytes), or after three declines, unanswered questions and questions too long to show
   in one `flow view`. Any other start during a question gets `trust_pending` and starts nothing, and a `n` gives
   `trust_declined`, which the same file keeps until it changes. A
   save that changes the bytes of the workflow, even a comment, leaves the record as it is, so the file no longer matches

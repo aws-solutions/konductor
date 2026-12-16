@@ -10,11 +10,11 @@ use workflow_core::json::Json;
 use workflow_core::{check_text, Checked};
 
 use crate::file_source::{FileSource, Skip, WriteError};
-use crate::lookup::Scope;
+use crate::lookup::{Found, Scope};
 use crate::run_lock::{FileRunLock, Peek};
 
 use super::api::{
-    document, invalid, io_error, only_fields, text_of, too_large_text, ApiError, Reply,
+    document, invalid, io_error, only_fields, text_of, too_large_text, trust_of, ApiError, Reply,
     VERIFYING_MESSAGE,
 };
 use super::{OpenRoot, Root, Shared};
@@ -113,9 +113,20 @@ pub(super) fn adopt_with(
             generation: root.generation + 1,
         };
     }
+    // The file as a Run of the new root reads it.
+    let found = Found {
+        scope: Scope::Project,
+        text: text.to_string(),
+        source: new_files.clone(),
+    };
+    // The root has moved, so a start and a save no longer have to wait: the trust assessment reads prompt and agent
+    // files and needs only `found`, which no other request changes.
+    drop(_no_save);
+    drop(_no_start);
+    let trust = trust_of(shared, name, checked, &found);
     Ok(Reply {
         status: 200,
-        body: document(name, text.as_bytes(), text, checked),
+        body: document(name, text.as_bytes(), text, checked, trust),
     })
 }
 

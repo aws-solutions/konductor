@@ -17,9 +17,9 @@ use crate::run_helpers::*;
 // ---------------------------------------------------------------------------------------------------------------
 // The project root, listWorkflows and openWorkflow
 
-const OPEN: &str = "/api/workflow/open";
+pub(crate) const OPEN: &str = "/api/workflow/open";
 
-fn open_body(name: &str) -> String {
+pub(crate) fn open_body(name: &str) -> String {
     let mut body = Json::object();
     body.insert("name", Json::str(name));
     body.compact()

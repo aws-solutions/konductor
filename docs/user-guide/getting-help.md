@@ -123,6 +123,8 @@ More in [Contributing and customizing](appendix/contributing.md).
 | [docs/guides/slack-integration.md](../guides/slack-integration.md) | Optional Slack MCP setup for `k-researcher` |
 | [docs/guides/asana-integration.md](../guides/asana-integration.md) | Optional Asana MCP setup for `k-product-manager` |
 | [docs/guides/your-first-workflow.md](../guides/your-first-workflow.md) | Check and run a workflow file with `konductor flow`, with no AI |
+| [workflow-canvas/README.md](../../workflow-canvas/README.md) | The canvas page in depth: every view, its API, and how to build and test it |
+| [workflow-engine/README.md](../../workflow-engine/README.md) | The engine that runs recipes, and the Library recipes |
 
 ---
 

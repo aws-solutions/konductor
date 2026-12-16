@@ -79,7 +79,7 @@ describe('POST /api/run of a Library entry', () => {
     });
     expectError(refused, 409, 'trust_required');
     expect(refused.body).toMatchObject({
-      fix: 'Run `konductor flow trust library/k-plan` in a terminal, then try again.',
+      fix: 'Run `konductor flow trust library/k-plan` in a terminal in the project folder, then press Run again.',
     });
   });
 

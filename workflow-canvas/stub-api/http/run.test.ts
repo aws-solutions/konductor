@@ -3,7 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_PARAM_CHARS } from '../core/contract.ts';
 import { STAGE_REASONS } from '../core/model.ts';
+import { sha256Hex } from '../core/hash.ts';
 import { DEFAULT_STAGE_MS } from '../core/runs.ts';
+import { SAMPLE_FILES } from '../core/sample.ts';
 import {
   expectContract,
   expectError,
@@ -324,7 +326,7 @@ describe('POST /api/run for a workflow that is not trusted', () => {
     expect(reply.status).toBe(409);
     expect(reply.body).toEqual({
       ...(responseExample('POST', RUN, 409, 'untrusted') as object),
-      fix: 'Run `konductor flow trust untrusted` in a terminal, then try again.',
+      fix: 'Run `konductor flow trust untrusted` in a terminal in the project folder, then press Run again.',
     });
   });
 
@@ -348,9 +350,100 @@ describe('POST /api/run for a workflow that is not trusted', () => {
 
 describe('POST /api/run while a person answers in the terminal of flow view', () => {
   const pending = useStub({ root: 'pending' });
-  const declined = useStub({ root: 'declined' });
+  // The root is `hello`, so the command in the text is the one of the contract's example.
+  const declined = useStub({
+    root: 'hello',
+    behavior: { untrusted: true, trustQuestion: 'declined' },
+  });
+  const unanswered = useStub({
+    root: 'hello',
+    behavior: { untrusted: true, trustQuestion: 'unanswered' },
+  });
+  const cancelled = useStub({
+    root: 'hello',
+    behavior: { untrusted: true, trustQuestion: 'cancelled' },
+  });
 
-  it('answers trust_pending and trust_declined, with no fix, as the contract shows them', async () => {
+  const canAskOf = async (stub: TestStub): Promise<unknown> => {
+    const reply = await stub.client.get('/api/workflow');
+    expect(reply.status).toBe(200);
+    return (reply.body as { can_ask_trust: unknown }).can_ask_trust;
+  };
+
+  const refusal = async (stub: TestStub, example: string): Promise<void> => {
+    const reply = await stub.client.post(RUN, GOAL);
+    expectContract(reply, 'POST', RUN);
+    expect(reply.status).toBe(409);
+    expect(reply.body).toEqual(responseExample('POST', RUN, 409, example));
+  };
+
+  const HELLO = SAMPLE_FILES.hello ?? '';
+  const OTHER = HELLO.replace('Add a greeting', 'Add a salutation');
+
+  // Saves `to` over `from`, which the root holds now.
+  const save = async (
+    stub: TestStub,
+    from: string,
+    to: string,
+  ): Promise<void> => {
+    const saved = await stub.client.put('/api/workflow', {
+      text: to,
+      base_hash: sha256Hex(from),
+    });
+    expect(saved.status).toBe(200);
+  };
+
+  it('asks the same bytes again at once after a timeout and holds other bytes back for the pause', async () => {
+    const { clock } = unanswered();
+    expect(await canAskOf(unanswered())).toBe(true);
+    await refusal(unanswered(), 'unanswered');
+    // The same bytes: the terminal asks at once, and the hint says so.
+    expect(await canAskOf(unanswered())).toBe(true);
+    await refusal(unanswered(), 'unanswered');
+    // Other bytes wait for the pause, which is counted from the latest timeout.
+    await save(unanswered(), HELLO, OTHER);
+    expect(await canAskOf(unanswered())).toBe(false);
+    await refusal(unanswered(), 'cooldown');
+    clock.advance(9_999);
+    expect(await canAskOf(unanswered())).toBe(false);
+    clock.advance(1);
+    expect(await canAskOf(unanswered())).toBe(true);
+    await refusal(unanswered(), 'unanswered');
+    // The third refusal is the last: nothing more is asked in the session.
+    expect(await canAskOf(unanswered())).toBe(false);
+    await refusal(unanswered(), 'capped');
+  });
+
+  it('gives Ctrl+C, a stop and the end of input no same-bytes exemption, and counts them', async () => {
+    const { clock } = cancelled();
+    expect(await canAskOf(cancelled())).toBe(true);
+    await refusal(cancelled(), 'ended');
+    expect(await canAskOf(cancelled())).toBe(false);
+    await refusal(cancelled(), 'cooldown');
+    clock.advance(10_000);
+    await refusal(cancelled(), 'ended');
+    clock.advance(10_000);
+    await refusal(cancelled(), 'ended');
+    expect(await canAskOf(cancelled())).toBe(false);
+    await refusal(cancelled(), 'capped');
+  });
+
+  it('keeps the bytes that timed out as the latest pair only', async () => {
+    const { clock } = unanswered();
+    await refusal(unanswered(), 'unanswered');
+    await save(unanswered(), HELLO, OTHER);
+    clock.advance(10_000);
+    await refusal(unanswered(), 'unanswered');
+    // Back to the first bytes: they are other bytes again, because the pair is the latest only.
+    await save(unanswered(), OTHER, HELLO);
+    expect(await canAskOf(unanswered())).toBe(false);
+    await refusal(unanswered(), 'cooldown');
+    clock.advance(10_000);
+    expect(await canAskOf(unanswered())).toBe(true);
+    await refusal(unanswered(), 'unanswered');
+  });
+
+  it('answers trust_pending with no fix and trust_declined with one, as the contract shows them', async () => {
     const open = await pending().client.post(RUN, GOAL);
     expectContract(open, 'POST', RUN);
     expect(open.status).toBe(409);
@@ -360,7 +453,10 @@ describe('POST /api/run while a person answers in the terminal of flow view', ()
     expect(no.status).toBe(409);
     expect(no.body).toEqual(responseExample('POST', RUN, 409, 'declined'));
     expect(open.body).not.toHaveProperty('fix');
-    expect(no.body).not.toHaveProperty('fix');
+    expect(no.body).toHaveProperty(
+      'fix',
+      'Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.',
+    );
   });
 });
 
