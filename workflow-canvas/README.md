@@ -444,6 +444,9 @@ Only one run is active per workspace, whichever process started it.
 `POST /api/run` answers `trust_required` for a workflow that is not trusted,
 with the command that the user runs in a terminal. The contract has no call
 that grants trust, and a save that changes the workflow's bytes ends its trust.
+Every workflow document carries the read-only booleans `trusted` and
+`can_ask_trust` (contract 1.39.0): hints for whether a Run needs a trust
+question and whether `flow view` can ask it now.
 `konductor flow view` can ask a person at its terminal when a Run needs trust, so
 `POST /api/run` can take up to 12 seconds to answer, and `trust_pending` and
 `trust_declined` are the codes for a question that is open and one that was
@@ -579,11 +582,15 @@ The page then opens on its start screen, which has no recipe to keep editing and
 Library choices wait for a recipe, because the Library opens beside one.
 
 `STUB_WORKFLOW` picks the workflow of the session, to show the other answers of
-`POST /api/run`. `untrusted` refuses a run with `trust_required`. `blocked`
+`POST /api/run`. `untrusted` refuses a run with `trust_required`. `pending`
+has a trust question open in the terminal, so a run answers `trust_pending`.
+`declined` had its question answered no, so a run answers `trust_declined`.
+`blocked`
 ends a run with a blocked stage and its `reason`, and the stage after it stays
 `pending`. `busy` has a run that another program started, so a run answers
 `already_running` with its id. `hello`, the default, passes. The stub has no
-real trust record: `untrusted` stays untrusted, because the canvas cannot grant
+real trust record: `untrusted`, `pending` and `declined` stay untrusted,
+because the canvas cannot grant
 trust. The other workflows begin trusted, and a save that changes a workflow's
 bytes makes the next run answer `trust_required`, until a save puts the bytes
 back. A name that is not one of these stops the command with a one-line
