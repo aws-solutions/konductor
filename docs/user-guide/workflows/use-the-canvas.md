@@ -131,8 +131,7 @@ under 'Filled in for each Run' before you answer.
 
 ![The trust dialog](../../../workflow-canvas/e2e/screenshots/next-run-trust-required.png)
 
-Run the `konductor flow trust <name>` command in a terminal, answer its question, and press
-**Run again**. **Copy** copies the command. The page itself cannot trust a recipe.
+After a timeout, press **Run again** to be asked again. Or run the `konductor flow trust <name>` command in a terminal, answer its question, and press **Run again**. **Copy** copies the command. The page itself cannot trust a recipe.
 If you close the dialog, **Trust this recipe** on the page opens it again.
 
 If you save a change, you are asked again.
@@ -141,7 +140,7 @@ If you save a change, you are asked again.
 
 ## Watch a run
 
-![A run going on](../../../workflow-canvas/e2e/screenshots/next-run-running.png)
+![An active run](../../../workflow-canvas/e2e/screenshots/next-run-running.png)
 
 Each stage card shows its state and its latest lines. Pick a card to see that stage in the
 **Agent view** on the side: what it is doing now, how long it has taken, and what its agent prints.
