@@ -7,11 +7,13 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use workflow_adapters::canvas::TrustAnswer;
-use workflow_adapters::FileTrustStore;
+use workflow_adapters::{FileSource, FileTrustStore};
 use workflow_core::json::Json;
+use workflow_core::ports::TrustStore;
 use workflow_core::trust::sha256_hex;
 
 use crate::helpers::*;
+use crate::open::{open_body, OPEN};
 use crate::run_helpers::*;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -77,17 +79,69 @@ fn hello_path(f: &Fixture) -> PathBuf {
 #[test]
 fn each_answer_of_the_terminal_maps_to_its_code() {
     let _serial = one_at_a_time();
+    const UNTRUSTED: &str =
+        "This recipe is not trusted yet, and flow view cannot ask in its terminal.";
     let table = [
-        (TrustAnswer::No, "trust_declined", false),
-        (TrustAnswer::Busy, "trust_pending", false),
-        (TrustAnswer::TimedOut, "trust_required", true),
-        (TrustAnswer::Cancelled, "trust_required", true),
-        (TrustAnswer::TooLong, "trust_required", true),
-        (TrustAnswer::Cooldown, "trust_required", true),
-        (TrustAnswer::Locked, "trust_required", true),
-        (TrustAnswer::Unavailable, "trust_required", true),
+        (
+            TrustAnswer::No,
+            "trust_declined",
+            Some("declined"),
+            "You answered no in the flow view terminal, so it will not ask about this version of the recipe again until \
+             flow view restarts.",
+        ),
+        (
+            TrustAnswer::Busy,
+            "trust_pending",
+            None,
+            "A trust question is already open in the terminal of flow view.",
+        ),
+        (
+            TrustAnswer::TimedOut,
+            "trust_required",
+            Some("timed_out"),
+            "The question in the flow view terminal timed out.",
+        ),
+        (
+            TrustAnswer::Cancelled,
+            "trust_required",
+            Some("ended"),
+            "The question in the flow view terminal ended before an answer, so nothing was trusted.",
+        ),
+        (
+            TrustAnswer::TooLong,
+            "trust_required",
+            Some("cannot_ask"),
+            UNTRUSTED,
+        ),
+        (
+            TrustAnswer::Cooldown,
+            "trust_required",
+            Some("cooldown"),
+            "A trust question ended moments ago, so flow view waits 10 seconds before it asks again.",
+        ),
+        (
+            TrustAnswer::Capped,
+            "trust_required",
+            Some("capped"),
+            "flow view stopped asking after three questions went unanswered or were refused. It asks again after it \
+             restarts.",
+        ),
+        (
+            TrustAnswer::Locked,
+            "trust_required",
+            Some("locked"),
+            "A run is using this project right now, so flow view cannot ask. Wait for it to end, then press Run again.",
+        ),
+        (
+            TrustAnswer::Unavailable,
+            "trust_required",
+            Some("cannot_ask"),
+            UNTRUSTED,
+        ),
     ];
-    for (answer, code, has_fix) in table {
+    for (answer, code, reason, text) in table {
+        // Every refusal for trust has a `fix` and a `reason`; the other answers have neither.
+        let has_fix = reason.is_some();
         let f = signed_in();
         play(&f, Arc::new(move |_| answer));
         let reply = call(&f, "POST", "/api/run", Some(run_body()));
@@ -97,18 +151,28 @@ fn each_answer_of_the_terminal_maps_to_its_code() {
             "{answer:?}"
         );
         assert_eq!(reply.json().get("fix").is_some(), has_fix, "{answer:?}");
+        assert_eq!(
+            reply.json().get("reason").and_then(Json::as_str),
+            reason,
+            "{answer:?}"
+        );
+        // The command that trusts the workflow is the `fix`, never part of the sentence.
+        if has_fix {
+            assert_eq!(
+                reply.json().get("fix").and_then(Json::as_str),
+                Some(
+                    "Run `konductor flow trust hello` in a terminal in the project folder, then press Run again."
+                ),
+                "{answer:?}"
+            );
+        }
         let said = reply
             .json()
             .get("error")
             .and_then(Json::as_str)
             .unwrap_or("")
             .to_string();
-        let unanswered = said == "The trust question was not answered in time.";
-        assert_eq!(
-            unanswered,
-            matches!(answer, TrustAnswer::TimedOut | TrustAnswer::Cancelled),
-            "{answer:?}: {said}"
-        );
+        assert_eq!(said, text, "{answer:?}");
         // The question is asked once and the start is not tried again, and nothing began.
         assert_eq!(f.entry.entered.load(Ordering::SeqCst), 1, "{answer:?}");
         assert!(!f.project.path().join(".konductor/runs").exists());
@@ -243,6 +307,14 @@ fn stop_during_the_question_answers_trust_required_and_starts_nothing() {
         (409, "trust_required"),
         "{}",
         reply.body
+    );
+    assert_eq!(
+        reply.json().get("error").and_then(Json::as_str),
+        Some("flow view is stopping, so nothing was trusted.")
+    );
+    assert_eq!(
+        reply.json().get("reason").and_then(Json::as_str),
+        Some("stopping")
     );
     assert!(f.entry.seen.lock().unwrap().is_empty());
 }
@@ -604,4 +676,196 @@ fn a_run_body_is_checked_before_anything_about_the_run() {
         call(&f, "POST", "/api/run", Some(&exact)).code(),
         "trust_required"
     );
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// What a workflow document says about trust
+
+fn bool_of(doc: &Json, key: &str) -> bool {
+    match doc.get(key) {
+        Some(Json::Bool(value)) => *value,
+        other => panic!("{key} must be a boolean, got {other:?}"),
+    }
+}
+
+fn trust_of_workflow(f: &Fixture) -> (bool, bool) {
+    let doc = call(f, "GET", "/api/workflow", None).json();
+    (bool_of(&doc, "trusted"), bool_of(&doc, "can_ask_trust"))
+}
+
+#[test]
+fn getworkflow_says_trusted_exactly_when_a_run_of_the_same_bytes_needs_no_question() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    // Not trusted: the document and the run agree.
+    assert_eq!(trust_of_workflow(&f), (false, true));
+    assert_eq!(
+        call(&f, "POST", "/api/run", Some(run_body())).code(),
+        "trust_required"
+    );
+    // Trusted: both the document and the run say so.
+    trust(&f);
+    assert_eq!(trust_of_workflow(&f), (true, true));
+    assert_eq!(call(&f, "POST", "/api/run", Some(run_body())).status, 202);
+}
+
+#[test]
+fn bytes_that_changed_on_disk_are_not_trusted_even_though_the_record_is_kept() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    trust(&f);
+    assert!(trust_of_workflow(&f).0);
+    // An editor or git changes one byte after the record was made.
+    fs::write(hello_path(&f), HELLO.replace("Say hello", "Say hellp")).unwrap();
+    assert!(!trust_of_workflow(&f).0);
+    // The bytes the record describes are trusted again.
+    fs::write(hello_path(&f), HELLO).unwrap();
+    assert!(trust_of_workflow(&f).0);
+}
+
+#[test]
+fn a_save_that_changes_the_bytes_ends_trust_with_a_new_hash_and_the_save_answer_carries_no_trust() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    trust(&f);
+    let before = call(&f, "GET", "/api/workflow", None).json();
+    assert!(bool_of(&before, "trusted"));
+    let changed = HELLO.replace("Say hello", "Say goodbye");
+    let saved = call(
+        &f,
+        "PUT",
+        "/api/workflow",
+        Some(&save_body(&changed, Some(&hash_of(&f)))),
+    );
+    assert_eq!(saved.status, 200, "{}", saved.body);
+    let saved = saved.json();
+    assert!(saved.get("trusted").is_none());
+    assert!(saved.get("can_ask_trust").is_none());
+    let after = call(&f, "GET", "/api/workflow", None).json();
+    assert!(!bool_of(&after, "trusted"));
+    assert_ne!(after.get("hash"), before.get("hash"));
+}
+
+#[test]
+fn unsaved_text_is_never_described_as_trusted() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    trust(&f);
+    let body = format!(
+        "{{\"text\":{}}}",
+        Json::str(&HELLO.replace("Say hello", "Say goodbye")).compact()
+    );
+    let reply = call(&f, "POST", "/api/validate", Some(&body));
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let answer = reply.json();
+    assert!(answer.get("trusted").is_none());
+    assert!(answer.get("can_ask_trust").is_none());
+}
+
+#[test]
+fn can_ask_trust_follows_the_entry_and_does_not_change_trusted() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    // No terminal, a cooldown or the cap of refusals all read as an entry that cannot ask now.
+    f.entry.can_ask.store(false, Ordering::SeqCst);
+    assert_eq!(trust_of_workflow(&f), (false, false));
+    trust(&f);
+    assert_eq!(trust_of_workflow(&f), (true, false));
+    f.entry.can_ask.store(true, Ordering::SeqCst);
+    assert_eq!(trust_of_workflow(&f), (true, true));
+}
+
+#[test]
+fn an_entry_without_a_trust_state_never_says_trusted() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    trust(&f);
+    f.entry.knows_trust.store(false, Ordering::SeqCst);
+    assert_eq!(trust_of_workflow(&f), (false, false));
+    let created = create(&f, "fresh", &text_named("fresh"));
+    assert_eq!(created.status, 200, "{}", created.body);
+    let created = created.json();
+    assert_eq!(
+        (
+            bool_of(&created, "trusted"),
+            bool_of(&created, "can_ask_trust")
+        ),
+        (false, false)
+    );
+}
+
+#[test]
+fn a_workflow_file_that_does_not_exist_yet_has_both_false() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    trust(&f);
+    fs::remove_file(hello_path(&f)).unwrap();
+    let doc = call(&f, "GET", "/api/workflow", None).json();
+    assert_eq!(doc.get("text"), Some(&Json::Null));
+    assert_eq!(
+        (bool_of(&doc, "trusted"), bool_of(&doc, "can_ask_trust")),
+        (false, false)
+    );
+}
+
+#[test]
+fn a_document_that_does_not_check_is_not_trusted() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    trust(&f);
+    fs::write(hello_path(&f), "format: konductor/1\nname: hello\n").unwrap();
+    let doc = call(&f, "GET", "/api/workflow", None).json();
+    assert_eq!(doc.get("view"), Some(&Json::Null));
+    assert!(!bool_of(&doc, "trusted"));
+}
+
+#[test]
+fn created_opened_and_copied_documents_say_whether_they_are_trusted() {
+    let _serial = one_at_a_time();
+    let f = signed_in_library(Placement::Project, small_library());
+    // A new file has no record.
+    let created = create(&f, "fresh", &text_named("fresh"));
+    assert_eq!(created.status, 200, "{}", created.body);
+    let created = created.json();
+    assert_eq!(
+        (
+            bool_of(&created, "trusted"),
+            bool_of(&created, "can_ask_trust")
+        ),
+        (false, true)
+    );
+    // A copy of a Library entry is a project file, so it has no record either.
+    let copied = call(
+        &f,
+        "POST",
+        &format!("{}/copy", entry_path("ready")),
+        Some(&copy_body("mine")),
+    );
+    assert_eq!(copied.status, 200, "{}", copied.body);
+    let copied = copied.json();
+    assert_eq!(
+        (
+            bool_of(&copied, "trusted"),
+            bool_of(&copied, "can_ask_trust")
+        ),
+        (false, true)
+    );
+    // Opening a project file says what its record says.
+    let other = text_named("other");
+    fs::write(project_workflows(&f).join("other.yml"), &other).unwrap();
+    let opened = call(&f, "POST", OPEN, Some(&open_body("other"))).json();
+    assert!(!bool_of(&opened, "trusted"));
+    let source = FileSource::under(f.project.path());
+    let hash = workflow_core::check_text("other", &other, &source)
+        .trust_inputs
+        .hash(&[]);
+    FileTrustStore::new(Some(f.home.path()))
+        .record(&f.entry.repo_key(), "other", &hash)
+        .unwrap();
+    let opened = call(&f, "POST", OPEN, Some(&open_body("other"))).json();
+    assert!(bool_of(&opened, "trusted"));
+    // A Library entry is read-only and answers like the other documents.
+    let library = call(&f, "GET", &entry_path("ready"), None).json();
+    assert!(matches!(library.get("trusted"), Some(Json::Bool(_))));
+    assert!(matches!(library.get("can_ask_trust"), Some(Json::Bool(_))));
 }

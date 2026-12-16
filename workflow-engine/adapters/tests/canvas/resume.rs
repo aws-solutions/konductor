@@ -591,7 +591,7 @@ fn resumerun_of_a_library_run_with_a_run_check_asks_trust_under_its_library_name
     );
     assert_eq!(
         refused.json().get("fix").and_then(Json::as_str),
-        Some("Run `konductor flow trust library/checked` in a terminal, then try again.")
+        Some("Run `konductor flow trust library/checked` in a terminal in the project folder, then press Run again.")
     );
     let asked = Arc::new(Mutex::new(Vec::new()));
     let seen = asked.clone();

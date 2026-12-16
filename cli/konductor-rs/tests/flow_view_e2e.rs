@@ -2878,7 +2878,7 @@ fn a_library_run_with_a_run_check_needs_trust_under_its_library_name() {
     );
     assert_eq!(
         json["fix"],
-        "Run `konductor flow trust library/k-plan` in a terminal, then try again."
+        "Run `konductor flow trust library/k-plan` in a terminal in the project folder, then press Run again."
     );
 }
 
@@ -2899,7 +2899,9 @@ fn a_library_run_in_a_repo_with_tool_configuration_reads_the_library_trust_recor
     );
     assert_eq!(
         json["fix"],
-        format!("Run `konductor flow trust {name}` in a terminal, then try again.")
+        format!(
+            "Run `konductor flow trust {name}` in a terminal in the project folder, then press Run again."
+        )
     );
     let trusted = project.run(&["flow", "trust", name, "--yes"]);
     assert_eq!(

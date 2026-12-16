@@ -1502,7 +1502,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   Nothing is asked if the question would take more than 200 rows plus the closing three lines, or 16 KiB (a line
   counts as the rows it wraps to at the width of the terminal, 80 if unknown, and three or more blank lines, or
   identical ones, show as one marker; the page then gets `trust_required`). No question is asked while a run or a verify holds the lock, for 10 seconds
-  after a question that nobody answered, or after three declines, unanswered questions and questions too long to show
+  after a question that nobody answered (a question about the same bytes is asked again at once; the pause holds back other bytes), or after three declines, unanswered questions and questions too long to show
   in one `flow view`. Any other start during a question gets `trust_pending` and starts nothing, and a `n` gives
   `trust_declined`, which the same file keeps until it changes. A
   save that changes the bytes of the workflow, even a comment, leaves the record as it is, so the file no longer matches

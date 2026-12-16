@@ -11,9 +11,12 @@ import {
   responseExample,
 } from '../test-support/contract.ts';
 import { useStub } from '../test-support/harness.ts';
+import { SERVER_BIN } from '../test-support/real-server.ts';
 import type { Reply } from '../test-support/stub-client.ts';
 
 const PATH = '/api/workflow';
+// The real server asks at its own terminal, and under this suite it has none.
+const CAN_ASK = !SERVER_BIN;
 const HELLO = SAMPLE_FILES.hello ?? '';
 const HELLO_HASH = sha256Hex(HELLO);
 const ONE_STAGE =
@@ -56,6 +59,8 @@ describe('GET /api/workflow', () => {
       text: HELLO,
       hash: HELLO_HASH,
       read_only: false,
+      trusted: true,
+      can_ask_trust: CAN_ASK,
       view: {
         format: 'konductor/1',
         version: '0.1.0',
@@ -118,6 +123,85 @@ describe('GET /api/workflow', () => {
   );
 });
 
+interface TrustFields {
+  trusted?: unknown;
+  can_ask_trust?: unknown;
+}
+
+const TRUST_OF = async (reply: Promise<Reply>): Promise<TrustFields> => {
+  const answer = await reply;
+  expect(answer.status).toBe(200);
+  const { trusted, can_ask_trust } = answer.body as TrustFields;
+  return { trusted, can_ask_trust };
+};
+
+describe('GET /api/workflow says whether the root is trusted', () => {
+  describe.each([
+    ['hello', { trusted: true, can_ask_trust: CAN_ASK }],
+    ['untrusted', { trusted: false, can_ask_trust: CAN_ASK }],
+    // A question that is open, or a no that was given, cannot be asked again.
+    ['pending', { trusted: false, can_ask_trust: false }],
+    ['declined', { trusted: false, can_ask_trust: false }],
+  ])('the %s root', (root, expected) => {
+    const stub = useStub({ root });
+
+    it('carries both fields, which the contract requires', async () => {
+      const reply = await stub().client.get(PATH);
+      expectContract(reply, 'GET', PATH);
+      expect(await TRUST_OF(Promise.resolve(reply))).toEqual(expected);
+    });
+  });
+
+  describe('after a save', () => {
+    const stub = useStub();
+
+    it('is not trusted for the new bytes, and the save answer says nothing of trust', async () => {
+      const saved = await stub().client.put(PATH, {
+        text: HELLO.replace('Add a greeting', 'Add a salutation'),
+        base_hash: HELLO_HASH,
+      });
+      expect(saved.status).toBe(200);
+      expect(saved.body).not.toHaveProperty('trusted');
+      expect(saved.body).not.toHaveProperty('can_ask_trust');
+      expect((await TRUST_OF(stub().client.get(PATH))).trusted).toBe(false);
+    });
+  });
+
+  describe('on the other documents', () => {
+    const stub = useStub();
+
+    it('gives a created, a copied, a library and a missing-file document both fields', async () => {
+      const created = await stub().client.post('/api/workflows', {
+        name: 'fresh',
+        text: ONE_STAGE.replace('name: hello', 'name: fresh'),
+      });
+      expectContract(created, 'POST', '/api/workflows');
+      expect(await TRUST_OF(Promise.resolve(created))).toEqual({
+        trusted: false,
+        can_ask_trust: CAN_ASK,
+      });
+      const entry = encodeURIComponent(
+        'library/k-adversarial-pull-request-review',
+      );
+      const library = await stub().client.get(`/api/library/${entry}`);
+      expectContract(library, 'GET', '/api/library/{name}');
+      // This entry has no `run` check, so it needs no confirmation: trusted, and nothing to ask about.
+      expect(await TRUST_OF(Promise.resolve(library))).toEqual({
+        trusted: true,
+        can_ask_trust: false,
+      });
+      const copied = await stub().client.post(`/api/library/${entry}/copy`, {
+        as: 'mine',
+      });
+      expectContract(copied, 'POST', '/api/library/{name}/copy');
+      expect(await TRUST_OF(Promise.resolve(copied))).toEqual({
+        trusted: false,
+        can_ask_trust: CAN_ASK,
+      });
+    });
+  });
+});
+
 describe('GET /api/workflow when the root has no file', () => {
   const stub = useStub({ files: {} });
 
@@ -167,7 +251,7 @@ describe('GET /api/workflow with the file of the contract example', () => {
 
   it('returns exactly what the example shows', async () => {
     const reply = await stub().client.get(PATH);
-    expect(reply.body).toEqual(example);
+    expect(reply.body).toEqual({ ...example, can_ask_trust: CAN_ASK });
   });
 });
 

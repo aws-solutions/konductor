@@ -133,6 +133,10 @@ export interface WorkflowDocument {
   text: string | null;
   hash: string | null;
   read_only: boolean;
+  /** The stored bytes would start with no trust question. A hint, never a promise. */
+  trusted: boolean;
+  /** `flow view` could ask a person about the stored bytes in its terminal now. */
+  can_ask_trust: boolean;
   view: WorkflowView | null;
   diagnostics: Diagnostic[];
   stage_fields: StageFields;
