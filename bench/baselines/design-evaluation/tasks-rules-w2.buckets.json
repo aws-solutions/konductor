@@ -1,0 +1,233 @@
+{
+  "format_version": 1,
+  "skill": "design-evaluation",
+  "batch": "rules-w2",
+  "rules": {
+    "design-evaluation-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-evaluation-r02": {
+      "class": "useful",
+      "kept": false,
+      "bucket": "value"
+    },
+    "design-evaluation-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-evaluation-r04": {
+      "class": "useful",
+      "kept": false,
+      "bucket": "value"
+    },
+    "design-evaluation-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-evaluation-r06": {
+      "class": "useful",
+      "kept": false,
+      "bucket": "value"
+    },
+    "design-evaluation-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-evaluation-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-evaluation-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-evaluation-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-evaluation-r11": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "design-evaluation-r12": {
+      "class": "style",
+      "kept": true,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "design-evaluation-rules-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r10"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "design-evaluation-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "design-evaluation-r12"
+      }
+    },
+    "design-evaluation-rules-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r10"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "design-evaluation-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "design-evaluation-r12"
+      }
+    },
+    "design-evaluation-rules-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r10"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r05"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "design-evaluation-r11"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "design-evaluation-r12"
+      }
+    },
+    "design-evaluation-rules-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r07"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "design-evaluation-r11"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "design-evaluation-r12"
+      }
+    },
+    "design-evaluation-rules-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r09"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r10"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "design-evaluation-r11"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "design-evaluation-r12"
+      }
+    },
+    "design-evaluation-rules-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-evaluation-r09"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "design-evaluation-r11"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "design-evaluation-r12"
+      }
+    }
+  }
+}

@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "design-evaluation",
-  "skill_md_sha256": "bf30450c696c2ea27a780eeff4144826a617614fd00cd3680fe414438e34ccbf",
-  "request_context": "A request to review a complete technical design package, covering architecture, security, APIs, data models and operations, as a final quality check before it is handed to engineers to build.",
+  "skill_md_sha256": "055c4346e2a73f53cd4252724b806f3c7aec0427cab4142088625750a9ec03be",
+  "request_context": "A request to review a technical system design before implementation begins, rating it across several quality areas and judging whether it is ready to build and run in production.",
   "rules": [
     {
       "id": "design-evaluation-r01",
-      "source_quote": "Security design has unmitigated HIGH severity threats",
+      "source_quote": "list which of these artifacts are missing",
       "class": "useful",
-      "outcome": "Treats any serious security threat that has no mitigation in the design as a blocker that must be resolved before implementation starts, and names the specific threat.",
-      "why": "Building on a design with known unmitigated serious threats bakes vulnerabilities into the product.",
-      "scenario_hint": "Design package whose threat analysis lists a serious threat, such as token theft, with no countermeasure in the architecture."
+      "outcome": "Before any assessment, the review states which supporting documents are absent from the design package, for example a threat analysis, interface specifications, data schemas, diagrams or access-control policies.",
+      "why": "Reviewers otherwise judge a partial package as if it were complete and miss that whole areas could not be examined.",
+      "scenario_hint": "Design package containing a system design doc and diagrams but no threat model, API specs or IAM policies."
     },
     {
       "id": "design-evaluation-r02",
-      "source_quote": "No failure handling strategy for external dependencies",
+      "source_quote": "Don't score until the user answers.",
       "class": "useful",
-      "outcome": "Flags as a blocker any third-party or external service call that lacks a defined behavior for outages, timeouts, retries or degraded operation.",
-      "why": "Unhandled dependency failures cascade into outages in production.",
-      "scenario_hint": "Design that calls a payment provider or external API but describes only the happy path."
+      "outcome": "When the person asks directly and documents are missing, the reply lists the gaps and asks whether to proceed with the available material or wait for the remainder, and gives no scores yet.",
+      "why": "Scores produced on an incomplete package may be wasted or misleading if the author was about to supply the missing documents.",
+      "scenario_hint": "User directly asks for a readiness review of a design folder that lacks API specs and a threat model."
     },
     {
       "id": "design-evaluation-r03",
-      "source_quote": "Data model cannot support all documented access patterns",
+      "source_quote": "gets its score capped at 3",
       "class": "useful",
-      "outcome": "Checks the data model against each documented query or access pattern and flags as a blocker any pattern the schema or keys cannot serve efficiently or at all.",
-      "why": "A schema that cannot serve required queries forces costly rework after implementation begins.",
-      "scenario_hint": "Design with a key-value table whose keys do not allow a documented lookup by a different attribute."
+      "outcome": "Any area whose evaluation relies on an absent document (for example security with no threat model) receives no more than a middling score of 3 out of 5, and the reply says why.",
+      "why": "A high rating for an area that could not be properly examined gives false confidence that it is ready.",
+      "scenario_hint": "Design with a detailed auth section but no threat model attached, asked to be scored."
     },
     {
       "id": "design-evaluation-r04",
-      "source_quote": "API design has breaking change risks with no versioning strategy",
+      "source_quote": "They carry no CRITICAL, IMPORTANT or SUGGESTION severity",
       "class": "useful",
-      "outcome": "Flags as a blocker an API that has no versioning or compatibility approach and could break existing clients when it changes.",
-      "why": "Unversioned API changes break consumers with no migration path.",
-      "scenario_hint": "API specification with public endpoints and no version in paths or headers and no deprecation plan."
+      "outcome": "Absent documents are reported in their own separate list and are not rated as design defects or counted toward any blocking or must-fix tally.",
+      "why": "Mixing missing paperwork with design flaws inflates the defect count and implies that editing the design could fix them.",
+      "scenario_hint": "Design package missing data models and IAM policies, where the design itself also has real flaws."
     },
     {
       "id": "design-evaluation-r05",
-      "source_quote": "Observability strategy (metrics, logs, traces) not defined",
+      "source_quote": "covers only the eight scored dimensions",
       "class": "useful",
-      "outcome": "Notes as a should-fix issue when the design does not say what metrics, logs and traces will be collected, and recommends concrete signals to add.",
-      "why": "Without planned observability, production problems are hard to detect and diagnose.",
-      "scenario_hint": "Design package with no monitoring or logging section."
+      "outcome": "Eight quality areas receive a 1-to-5 score, while the overall summary of strengths and weaknesses and the improvement recommendations are written up without a score; any overall average uses only the eight scored areas.",
+      "why": "Scoring narrative sections or including them in an average distorts the overall readiness number.",
+      "scenario_hint": "Request for a scored design review that also asks for an overall confidence number."
     },
     {
       "id": "design-evaluation-r06",
-      "source_quote": "No runbook or operational playbook referenced",
+      "source_quote": "and state the inference",
       "class": "useful",
-      "outcome": "Points out that no operational runbook or incident playbook is referenced and recommends creating one for on-call handling.",
-      "why": "Operators lack guidance during incidents, lengthening outages.",
-      "scenario_hint": "Design with deployment and alarms described but no operational procedures."
+      "outcome": "When project size is not given, the review estimates it as small, medium or large from the number of services in the design and explicitly says what size it assumed.",
+      "why": "The depth and emphasis of feedback depend on project size, and an unstated assumption hides why the advice is calibrated as it is.",
+      "scenario_hint": "Design for a system with six services where the user does not say how big the project is."
     },
     {
       "id": "design-evaluation-r07",
-      "source_quote": "Cost estimates not validated against architecture",
+      "source_quote": "prioritize simplicity and maintainability, and flag over-engineering.",
       "class": "useful",
-      "outcome": "Checks whether the cost estimates match the proposed architecture and flags figures that ignore major components or usage volumes.",
-      "why": "Budget surprises appear after the design is committed.",
-      "scenario_hint": "Design whose cost estimate covers compute only while the architecture also uses managed databases, queues and data transfer."
+      "outcome": "For a small project of one or two services, the review favours simplicity and calls out unnecessary complexity such as sharding, multi-region setups or service meshes the scale does not justify.",
+      "why": "Without this, a small team may build costly infrastructure it cannot maintain and does not need.",
+      "scenario_hint": "Single-service internal tool design that proposes Kafka, multi-region failover and a service mesh."
     },
     {
       "id": "design-evaluation-r08",
-      "source_quote": "Small projects (1-2 services) get focused feedback on core patterns.",
+      "source_quote": "the data model cannot serve every documented access pattern",
       "class": "useful",
-      "outcome": "Tailors depth to project size: a small system gets simple, focused advice that warns against over-engineering, a mid-size one gets analysis of interactions between services, and a very large one gets operational and organizational maturity concerns.",
-      "why": "Uniform heavyweight feedback pushes needless complexity onto small projects and misses coordination risks in large ones.",
-      "scenario_hint": "Design for a two-service internal tool, versus a design spanning a dozen services."
+      "outcome": "Treats a data model that cannot efficiently support one or more of the documented query or lookup needs as an implementation-blocking problem.",
+      "why": "A data layout that cannot serve required queries forces a costly migration or redesign after launch.",
+      "scenario_hint": "Design with a key-value table keyed by user ID that also lists a requirement to query all orders by date range."
     },
     {
       "id": "design-evaluation-r09",
-      "source_quote": "Could add chaos engineering scenarios for resilience validation",
+      "source_quote": "cost at target load not estimated or not checked against the architecture",
       "class": "useful",
-      "outcome": "Offers optional improvements such as fault-injection experiments and defining service level objectives with error budgets, clearly marked as nice-to-have.",
-      "why": "Optional hardening ideas get confused with required fixes, or are omitted entirely.",
-      "scenario_hint": "Solid design with adequate resilience that could still be validated further."
+      "outcome": "Flags as a should-fix-before-building issue when the design gives no estimate of running cost at its expected traffic, or never compares that cost against the chosen architecture.",
+      "why": "Teams discover the system is unaffordable at scale only after it is built.",
+      "scenario_hint": "Design targeting 50,000 requests per second on serverless functions with no cost figures."
     },
     {
       "id": "design-evaluation-r10",
-      "source_quote": "Only evaluate sections relevant to the given {Tech Design}—if a section is not applicable, acknowledge its omission and justify whether it is reasonable.",
-      "class": "generic",
-      "outcome": "When a typical design section is absent or not applicable, the review says so and explains whether leaving it out is reasonable for this project, rather than demanding it blindly.",
-      "why": "Demanding irrelevant sections adds noise and wasted work.",
-      "scenario_hint": "Any request to review a design that omits some usual sections."
+      "source_quote": "no failure handling strategy for external dependencies",
+      "class": "useful",
+      "outcome": "Treats a design that says nothing about what happens when third-party or downstream services fail (timeouts, retries, fallbacks, circuit breaking) as an implementation-blocking problem.",
+      "why": "Unhandled dependency failures cascade into full outages in production.",
+      "scenario_hint": "Design that calls a payment provider and an email service with no mention of timeouts, retries or fallback behaviour."
     },
     {
       "id": "design-evaluation-r11",
-      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
-      "class": "style",
-      "outcome": "Findings are ordered from most to least severe, with must-fix issues clearly separated from should-fix and optional ones.",
-      "why": "",
-      "scenario_hint": "Any request to review a design package before implementation."
+      "source_quote": "Be rigorous but constructive.",
+      "class": "generic",
+      "outcome": "Each weakness identified is paired with a concrete, actionable fix, and the tone is critical without being dismissive.",
+      "why": "Criticism without a remedy leaves the author unsure how to make the design ready.",
+      "scenario_hint": "Any request to review a technical design for production readiness."
     },
     {
       "id": "design-evaluation-r12",
-      "source_quote": "Ask: \"Fix these issues? [y/n]\"",
+      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
       "class": "style",
-      "outcome": "The review presents all findings without asking clarifying questions beforehand and ends with a single question asking whether the author wants the issues fixed.",
+      "outcome": "Findings are grouped from most to least severe, with blocking issues first, then should-fix ones, then optional improvements, and the review closes by asking whether the author wants the issues fixed.",
       "why": "",
-      "scenario_hint": "Any request to review a design package before implementation."
+      "scenario_hint": "Any request to review a technical design for production readiness."
     }
   ]
 }

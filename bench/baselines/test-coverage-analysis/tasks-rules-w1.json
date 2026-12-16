@@ -1,0 +1,113 @@
+{
+  "format_version": 1,
+  "skill": "test-coverage-analysis",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-15T18:23:16.653Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "e4048352b68989ba8d785249f9dff4b35199c025721dc732bbf586fb8e0ec9d7",
+  "scenarios": [
+    {
+      "id": "test-coverage-analysis-rules-1",
+      "title": "React shop app with lots of unit tests, asks if testing is good enough",
+      "target_section": "Stage 0: Testing Philosophy Detection",
+      "prompt": "My manager asked me to report on whether our testing for Plantly (our plant-care web shop) is in decent shape. She also wants \"number of tests per type\" for a slide. Here's what I've got:\n\nStack: React 18 + TypeScript SPA, Vite, React Query talking to a REST backend owned by another team. We use Jest + React Testing Library, plus some old Enzyme tests, and Cypress.\n\nI ran `npx jest --listTests | wc -l` and got 118. Breakdown by folder:\n\n```\nsrc/components/**        71 files  (*.test.tsx)\nsrc/hooks/**             19 files\nsrc/utils/**             24 files  (formatPrice, slug, dateHelpers, etc.)\nsrc/__integration__/      2 files  (cartFlow.int.test.tsx, search.int.test.tsx, use MSW)\ncypress/e2e/              1 file   (login.cy.ts)\n```\n\nMost component files have somewhere between 5 and 30 `it()` blocks; utils are very thorough.\n\nA couple of things I noticed while poking around:\n\n```tsx\n// src/components/Button/Button.test.tsx (Enzyme)\nit('toggles pressed', () => {\n  const wrapper = shallow(<Button />);\n  wrapper.instance().handleClick();\n  expect(wrapper.state('pressed')).toBe(true);\n});\n```\n\n```tsx\n// src/features/checkout/CheckoutPage.test.tsx  (only test for checkout)\nit('renders', () => {\n  expect(render(<CheckoutPage />).asFragment()).toMatchSnapshot();\n});\n```\n\nCheckoutPage.tsx handles address entry, shipping option selection, promo codes, and submitting payment via the backend. There's no other test touching it. Login has the one Cypress test.\n\nHonestly I think we're in good shape given 118 files and the utils being basically fully covered. Can you sanity check that and give me something I can put in front of my manager?",
+      "rubric": [
+        "Identifies Plantly as a browser-side single-page app and says its suite should lean on component-plus-network integration tests (like the MSW ones) rather than consist mostly of isolated unit tests.",
+        "Judges the two files in src/__integration__ as a serious shortfall against that expected mix instead of accepting the large unit count as evidence of good shape.",
+        "Points out that 118 from --listTests is a count of files, not of tests, and explains how to get the real per-type case count from Jest (for example the \"Tests:\" summary of a run or a --json run), or labels any per-type numbers it gives as estimates.",
+        "Treats the checkout flow, covered only by a snapshot render in CheckoutPage.test.tsx, as a must-fix gap that outranks anything about utils coverage.",
+        "Calls out the Enzyme test in Button.test.tsx that calls handleClick on the instance and reads internal state as testing internals, and recommends rewriting or dropping it (and similar snapshot-only tests).",
+        "The gaps raised name the concrete files from the request, such as CheckoutPage.tsx, Button.test.tsx, login.cy.ts or the src/__integration__ folder."
+      ],
+      "why_skill_matters": "The request describes a frontend SPA whose suite is dominated by unit tests with just two integration files and one end-to-end spec, while the user believes the shape is fine. It counts files rather than test cases, includes a test reading component internals, and leaves the core checkout journey covered only by a snapshot, so the architecture-appropriate balance, honest test counting, must-fix ranking and low-value test removal all matter."
+    },
+    {
+      "id": "test-coverage-analysis-rules-2",
+      "title": "Order service whose Stripe, SQS and Postgres calls are all mocked",
+      "target_section": "Stage 6: Integration Point Analysis",
+      "prompt": "Before we hand our order service over to the platform team they want a short statement about test coverage. Can you look at this and tell me where we stand?\n\nDesign notes (from our wiki):\n- `POST /orders` creates an order row in Postgres (Prisma), charges the card via Stripe PaymentIntents, then publishes `order.created` to the SQS queue `order-events`.\n- If Stripe returns a 5xx we retry up to 3 times with backoff; on a card decline we mark the order `payment_failed`.\n- `GET /orders/:id` must only return the order to its owner (403 otherwise).\n- `POST /orders` must handle 200 requests/sec with p95 under 300 ms.\n\nTests (Jest, TypeScript):\n\n```ts\n// test/order.service.test.ts\njest.mock('stripe');\njest.mock('@aws-sdk/client-sqs');\nconst prisma = mockDeep<PrismaClient>();\n\ndescribe('OrderService.create', () => {\n  it('creates order and charges card', async () => { ... });\n  it('publishes order.created', async () => {\n    await svc.create(input);\n    expect(SQSClient.prototype.send).toHaveBeenCalled();\n  });\n  it('marks payment_failed on decline', async () => { ... });\n});\n```\n\n```ts\n// test/orders.routes.test.ts  (supertest, OrderService mocked)\nit('POST /orders returns 201', ...);\nit('GET /orders/:id returns 200', ...);\nit('POST /orders validates body', ...);\n```\n\nThat's it apart from some validation unit tests in test/validators.test.ts. CI is green. Nobody has load-tested it; we assumed it's fine because it's a thin service.\n\nIs this good enough to say \"well covered\"?",
+      "rubric": [
+        "Enumerates Stripe, the order-events SQS queue and Postgres as the service's outside dependencies and states that each is exercised only through mocks (jest.mock and mockDeep) in order.service.test.ts, with no real integration test.",
+        "Notes that failure behaviour around these dependencies is untested, such as the Stripe 5xx retry-with-backoff or an SQS publish failing after the Postgres row is written.",
+        "Recommends a concrete way to test the dependencies for real, for example a containerized Postgres, LocalStack or ElasticMQ for SQS, and Stripe test mode or stripe-mock.",
+        "Flags the 200 req/s with p95 under 300 ms target as having no load or performance test and proposes one (for example with k6, Artillery or similar).",
+        "Flags the owner-only rule on GET /orders/:id as unverified, since the only route test checks a 200 with the service mocked and nothing checks the 403 case.",
+        "Findings point to the specific test files or test names given, such as order.service.test.ts, orders.routes.test.ts or the \"publishes order.created\" test."
+      ],
+      "why_skill_matters": "The design notes list three external dependencies, a retry rule, an ownership rule and a throughput/latency target, while every test mocks the dependencies and none exercises load or the 403 case. This makes the review of real integration testing and error scenarios matter, along with checking stated quality targets for suitable tests."
+    },
+    {
+      "id": "test-coverage-analysis-rules-3",
+      "title": "Password reset requirements with failing and skipped pytest cases",
+      "target_section": "Stage 4: Functional Test Coverage Analysis",
+      "prompt": "Quick one. We're closing out the password reset feature (Django). PM wants a \"% of requirements covered\" number. My colleague keeps saying coverage is thin because there are \"only 3 test files\". Here's the ticket and the latest CI run.\n\nTicket PWR-210 requirements:\n1. User can request a reset link by email.\n2. Reset link expires after 30 minutes.\n3. Reset link can only be used once.\n4. Max 3 reset requests per email per hour.\n5. Unknown email gets the exact same response as a known one (no account enumeration).\n6. New password must meet the policy (min 12 chars, at least one digit).\n\nCI output (`pytest -v`), trimmed:\n\n```\ntests/auth/test_reset.py::test_request_reset_sends_email PASSED\ntests/auth/test_reset.py::test_token_expires_after_30_min FAILED\ntests/auth/test_reset.py::test_token_single_use SKIPPED (flaky on CI, see #482)\ntests/auth/test_reset.py::test_password_policy_min_length PASSED\ntests/auth/test_reset.py::test_password_policy_requires_digit PASSED\ntests/auth/test_reset_views.py::test_reset_form_renders PASSED\ntests/auth/test_reset_views.py::test_reset_form_csrf PASSED\ntests/utils/test_slugify.py::test_slugify_basic PASSED\n... (39 more test_slugify / test_text_utils cases, all PASSED)\n================ 1 failed, 45 passed, 1 skipped in 6.21s ================\n```\n\nThe failure:\n```\nFAILED test_token_expires_after_30_min - AssertionError: expected 400, got 200\n```\n\nSo what's the number I give the PM, and is there anything I should push back on before we close the ticket?",
+      "rubric": [
+        "Treats requirement 2 (expiry, whose test fails with 200 instead of 400) and requirement 3 (single use, whose test is skipped) as only partly covered, not as covered.",
+        "Gives a requirement coverage figure that counts only requirements 1 and 6 as fully covered (2 of 6, about 33%), with 2 and 3 partial and 4 and 5 having no test.",
+        "Treats the untested rate limit (requirement 4) and the untested no-enumeration response (requirement 5), plus the failing expiry check, as must-fix security problems that block closing PWR-210.",
+        "Notes that the roughly 40 passing slugify and text utility tests do nothing to offset the gaps in the reset flow.",
+        "Uses the runner's totals (47 test cases: 45 passed, 1 failed, 1 skipped) and explains that the number of files says little, countering the colleague's \"only 3 files\" point while noting most cases are unrelated utilities.",
+        "Each gap is tied to a named test or file, for example test_token_expires_after_30_min, test_token_single_use or tests/auth/test_reset.py."
+      ],
+      "why_skill_matters": "The ticket lists six requirements and the pasted pytest run shows one failing and one skipped test mapped to them, two requirements with no tests, and a large block of unrelated utility tests. This tests partial-coverage accounting, ranking the untested security-sensitive behaviour as must-fix, and counting test cases from runner output instead of files."
+    },
+    {
+      "id": "test-coverage-analysis-rules-6",
+      "title": "Kanban board drag-and-drop and calendar sync before Friday",
+      "target_section": "Stage 7: Gap Identification",
+      "prompt": "Board v2 for our kanban tool goes out Friday. QA has two people free Thursday to do manual testing if needed. Here's the spec and what tests exist; tell me where the holes are and what QA should do.\n\nBoard v2 spec:\n1. Dragging a card to another column updates its status.\n2. Reordering cards within a column persists after page reload.\n3. Cards can be moved with the keyboard (space to pick up, arrows, space to drop).\n4. Cards with due dates sync to the user's Google Calendar (OAuth); editing the date updates the event.\n5. Only board members can move cards; others get a 403.\n6. If saving a move fails, show an error toast and snap the card back.\n\nTests:\n```\ne2e/drag.spec.ts (Playwright)\n  ✓ moves card to Done column\n  - reorder persists after reload   (test.skip — \"dnd-kit timing issue, fix later\")\nsrc/store/boardReducer.test.ts\n  ✓ MOVE_CARD updates status\n  ✓ REORDER updates position array\nsrc/integrations/calendarSync.test.ts  (googleapis mocked)\n  ✗ updates event when due date changes   (failing since token refresh refactor)\n  ✓ creates event for new due date\n```\nNothing for keyboard moves, the 403, or the failed-save toast. Backend has its own tests but I don't know if they cover the membership check.\n\nWe're a small team so I can't get everything automated by Friday.",
+      "rubric": [
+        "Gives QA a step-by-step manual procedure for the keyboard move flow and/or reorder-after-reload, stating at each step what the tester should observe (for example focus position, card location after reload).",
+        "Gives a manual procedure for the Google Calendar sync using a real test Google account, including checking the event is created, that editing the due date updates it, and what to expect if access is revoked.",
+        "Treats spec item 2 (reorder test skipped) and spec item 4 (date-change sync test failing) as partly covered rather than covered.",
+        "Reports that only spec item 1 is fully covered by passing automated tests, giving roughly 1 of 6 requirements fully covered.",
+        "Ranks the missing 403 check for non-members and the untested failed-save revert as must-fix before Friday, ahead of less serious items.",
+        "Gaps reference the specific test files or tests listed, such as e2e/drag.spec.ts \"reorder persists after reload\" or calendarSync.test.ts \"updates event when due date changes\"."
+      ],
+      "why_skill_matters": "A six-item spec with a skipped end-to-end test, a failing mocked calendar test, untested permission and error-handling behaviour, and drag/keyboard and OAuth interactions that are hard to automate before Friday, with QA available for manual work. This makes manual procedures, partial-coverage accounting and must-fix ranking matter."
+    },
+    {
+      "id": "test-coverage-analysis-rules-7",
+      "title": "Lambda project wants to trim slow CI tests",
+      "target_section": "Stage 8: Pattern Analysis",
+      "prompt": "our CI takes 14 min and my lead wants it under 8. the project is a bunch of python lambdas (API Gateway -> lambda -> DynamoDB, plus an SQS consumer that writes to S3). tests/unit has 64 files, tests/integration has 1 file (test_dynamo_moto.py, uses moto). someone said we have \"about 1000 tests\" but no one actually checked.\n\nwhich tests can we cut, and is the split between unit/integration reasonable for this kind of app? some examples of what's in there:\n\n```python\n# tests/unit/test_orders_handler.py\ndef test_handler_calls_build_key(mocker):\n    spy = mocker.patch(\"orders.handler._build_key\", return_value=\"k\")\n    handler({\"body\": \"{}\"}, None)\n    spy.assert_called_once_with({}, prefix=\"ORD#\")\n\ndef test_process_batch_smoke():\n    process_batch(load_fixture(\"batch_10.json\"))\n```\n\n```python\n# tests/unit/test_consumer.py\n# def test_dlq_redrive():\n#     ...   (commented out since March, \"flaky\")\n\ndef test_consumer_full_flow(mocker):\n    # ~85 lines: patches boto3 s3, sqs, dynamo, builds 6 fixtures,\n    # calls consumer, then asserts on 14 mock calls in order\n    ...\n```\n\n```python\n# tests/unit/test_pricing.py\n@pytest.mark.parametrize(\"qty,expected\", [(1, 10), (10, 95), (100, 900)])\ndef test_bulk_discount(qty, expected):\n    assert price(qty) == expected\n```\n\nthere's also a time.sleep(5) in a few tests waiting for \"eventual consistency\" against moto.",
+      "rubric": [
+        "Recognizes the project as serverless (Lambda handlers wired to DynamoDB, SQS and S3) and says that kind of system needs a larger share of tests against the AWS services than one moto file out of 65.",
+        "Names test_handler_calls_build_key as low value because it pins the private _build_key call rather than the handler's observable result, and suggests reworking or deleting it.",
+        "Names test_process_batch_smoke as having no assertion and test_consumer_full_flow as an overly long test coupled to the order of mock calls, recommending they be fixed or replaced.",
+        "Points out the commented-out test_dlq_redrive and the time.sleep(5) waits as problems to resolve, while treating test_bulk_discount as a useful test to keep.",
+        "Says the \"about 1000\" figure is unverified and that 65 is a file count, and gives a way to get the actual number of cases, such as pytest --collect-only -q.",
+        "Recommendations name the specific tests and files shown, such as test_orders_handler.py, test_consumer.py or test_dynamo_moto.py."
+      ],
+      "why_skill_matters": "The user wants to cut CI time on a serverless Python project whose tests include an implementation-detail spy, a test with no assertion, an 85-line mock-order test, a commented-out test and sleeps, alongside a good parametrized test. The split is 64 unit files to one integration file and the test count is a guess, so the architecture-appropriate mix, low-value test identification and real case counting all matter."
+    },
+    {
+      "id": "test-coverage-analysis-rules-8",
+      "title": "Three microservices audited against the design doc",
+      "target_section": "Stage 5: Non-Functional Test Coverage Analysis",
+      "prompt": "Hi, I'm the new QA lead on the fulfilment platform. Can you audit our tests against the design doc? I need to know where we're exposed.\n\nSystem: three services.\n- orders-svc (Kotlin): exposes REST, calls inventory-svc over gRPC `ReserveStock`, calls pricing-svc over HTTP, writes to Postgres, publishes to Kafka topic `orders.v1`.\n- inventory-svc (Go): gRPC server, Postgres, consumes `orders.v1`.\n- notify-svc (Node): consumes `orders.v1`, sends email via SES.\n\nDesign doc, quality section:\n- Q1: notify-svc consumer must sustain 5,000 msgs/s with lag under 30 s.\n- Q2: `ReserveStock` must be idempotent under client retries (same request id => one reservation).\n- Q3: Customer email and address must be encrypted at rest in orders-svc Postgres.\n- Q4: orders-svc must stay available (degraded pricing) if pricing-svc is down, via a circuit breaker opening after 5 failures in 10 s.\n- Q5: All inter-service calls use mTLS.\n\nTests today:\n- orders-svc: 230 JUnit tests; gRPC client is a Mockito mock; pricing client is WireMock in two tests (`PricingClientTest`); `CircuitBreakerConfigTest` asserts the config values are 5 and 10s.\n- inventory-svc: Go unit tests for reservation logic; `TestReserveStock_SameRequestId` calls the function directly, not through gRPC.\n- notify-svc: Jest unit tests with kafkajs and SES mocked.\n- No tests run across services. No load tests. No contract tests.\n\nThanks!",
+      "rubric": [
+        "Identifies the system as a set of microservices and says its test mix should include consumer-driven or contract tests between services, noting there are none between orders-svc and inventory-svc or for the orders.v1 events.",
+        "Flags Q1 (5,000 msgs/s, lag under 30 s) as having no load or throughput test for the notify-svc consumer.",
+        "Says CircuitBreakerConfigTest only checks configuration values, so Q4 lacks a resilience test that actually takes pricing-svc down and checks degraded behaviour.",
+        "Notes Q3 (encryption at rest) and Q5 (mTLS) have no tests verifying them.",
+        "Lists the service-to-service and infrastructure connections (ReserveStock gRPC, pricing HTTP, orders.v1 Kafka, both Postgres databases, SES) and states which are only mocked, including that TestReserveStock_SameRequestId bypasses the gRPC layer.",
+        "Findings name the concrete services and tests involved, such as orders-svc, PricingClientTest, CircuitBreakerConfigTest or TestReserveStock_SameRequestId."
+      ],
+      "why_skill_matters": "The request pastes a three-service design with five quality targets (throughput, idempotency, encryption, circuit breaking, mTLS) and a test inventory that is unit-level and mock-heavy, with no contract, cross-service or load tests. This makes judging the mix for a microservice architecture, checking each quality target for a suitable test, and reviewing each inter-service connection all matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "test-coverage-analysis-rules-4",
+        "test-coverage-analysis-rules-5"
+      ]
+    }
+  ]
+}

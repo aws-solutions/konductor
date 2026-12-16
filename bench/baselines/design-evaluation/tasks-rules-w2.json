@@ -1,0 +1,115 @@
+{
+  "format_version": 1,
+  "skill": "design-evaluation",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-15T17:56:29.230Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "b371f33d98403b55b31dc48eafd51aec1e2ff0cdbdd8cf4479d6db7e6a2c897c",
+  "scenarios": [
+    {
+      "id": "design-evaluation-rules-1",
+      "title": "Hospital lab-results portal handoff with strong login design",
+      "target_section": "Step 0: Check the package",
+      "prompt": "Our team is about to start building ResultLink, the patient lab-results portal for Northfield Regional. Below is everything in the handoff folder: the design doc and the architecture diagram (written out as text because I can't paste the image). Leadership wants a score per area and one overall confidence number they can put on a slide. We need it today, so work with what's here.\n\n--- ResultLink Design v0.9 ---\nServices (4): web-frontend (React SPA), portal-api (Node/Express on ECS), results-sync worker, notifier.\n\nFlow: The lab information system is run by our vendor Quantra. results-sync polls the Quantra REST endpoint every 2 minutes, writes new results to Postgres, and notifier emails the patient through SendGrid when a result posts.\n\nAuthentication: Patients log in through Cognito with mandatory TOTP MFA. Sessions use 15-minute JWTs, and refresh tokens are rotated on every use and kept in httpOnly, SameSite=strict cookies. Clinicians sign in with SAML SSO through the hospital's Okta. Role claims (patient, clinician, admin) are checked in portal-api middleware on every route. Passwords never touch our services.\n\nData: Postgres on RDS, encrypted at rest with KMS. The results table is \"patient id, test code, value, timestamp\".\n\nExpected load: about 40k patients, with peaks of 300 logins/min after morning blood draws.\n\nDeployment: single region, us-east-1, two AZs.\n\n--- Architecture diagram (text) ---\nBrowser -> CloudFront -> ALB -> portal-api -> RDS\nresults-sync -> Quantra API\nresults-sync -> RDS\nnotifier -> SendGrid",
+      "rubric": [
+        "Before giving any scores, names the documents that are absent from the ResultLink handoff, including at least a threat model, API specs for portal-api, and IAM policies.",
+        "Gives security a score of 3 or lower even though the Cognito MFA and Okta SAML setup is solid, and explains that the cap comes from having no threat model to check against.",
+        "Assigns 1-to-5 scores to eight areas only, while the strengths/weaknesses summary and the list of recommendations appear without any score.",
+        "The single confidence number offered for leadership's slide is derived from those eight scored areas alone.",
+        "Treats the lack of any plan for Quantra polling failures or SendGrid outages (no timeout, retry, backoff or fallback described) as something that must be fixed before building starts.",
+        "Every weakness raised comes with a specific remedy, such as retry with backoff and a dead-letter queue for failed Quantra pulls, and the tone stays constructive rather than dismissive.",
+        "Findings run from blocking issues to should-fix issues to optional improvements, and the reply ends by asking whether the author wants them fixed."
+      ],
+      "why_skill_matters": "The request pastes a four-service hospital portal package that has a design doc and a text diagram but no threat model, API spec, IAM policies or formal data model. The login section is detailed, which tempts a high security score that the missing threat model should hold back. Leadership wants one overall number, which tests whether the average covers only the scored areas. The Quantra and SendGrid calls have no failure behaviour at all."
+    },
+    {
+      "id": "design-evaluation-rules-3",
+      "title": "Ride-hailing driver location pipeline with partial package",
+      "target_section": "Quality Gate",
+      "prompt": "Platform review time. Ridely is breaking up the monolith, and this is the driver-location pipeline. Pasted below: the design doc, the data model and the diagram notes. The security and API folks haven't sent their pieces, and I'm not waiting on them, so score what's here.\n\nDESIGN\n- The platform has 14 services overall. This pipeline touches 5: ingest, location-store, matching, eta, surge.\n- Target: 120,000 location pings/sec at evening peak (~400k active drivers, one ping every 3s).\n- Ingest: API Gateway (REST) -> Lambda (Node 20, 512MB, one invocation per ping) -> Kinesis on-demand -> Lambda consumer -> DynamoDB on-demand.\n- Matching reads each driver's latest position through a geohash GSI.\n- ETA calls the Mapbox Directions API for every candidate driver: about 6 calls per ride request, with ~2,000 ride requests/sec at peak.\n- Surge calls the Tomorrow.io weather API before every price quote.\n- Budget: \"to be determined after launch.\"\n- Monitoring: CloudWatch dashboards per service, with a runbook link per service.\n\nDATA MODEL\ndriver_positions: PK driver_id, SK ts, attributes lat, lng, geohash, status; TTL 24h.\nGSI1: geohash (PK), ts (SK).\n\nDIAGRAM NOTES\nDriver app -> API GW -> ingest Lambda -> Kinesis -> consumer Lambda -> DynamoDB\nmatching -> DynamoDB GSI1\neta -> Mapbox\nsurge -> Tomorrow.io",
+      "rubric": [
+        "Opens by stating which supporting documents are missing for the Ridely pipeline, naming at least the threat model, the API specs and the IAM policies.",
+        "Holds security at 3 or below and explains that it cannot be judged fully without the missing threat model from the security team.",
+        "Flags \"to be determined after launch\" for cost at 120,000 pings/sec as a problem to fix before building, ranked below the blocking issues rather than as a mere nice-to-have.",
+        "Tests the architecture against that load in money terms, for example per-request API Gateway and Lambda charges for roughly 300 billion pings a month, and names cheaper options such as batching pings or container-based ingest.",
+        "Treats the absence of timeouts, retries, caching or fallback for the ~12,000 Mapbox calls/sec and the Tomorrow.io dependency as blocking implementation.",
+        "Each issue raised for the pipeline is paired with a specific fix, such as a circuit breaker with cached or straight-line ETAs, or a default surge multiplier when weather data is unavailable.",
+        "Orders the issues from blocking to should-fix to optional, then closes by asking whether the author wants them fixed."
+      ],
+      "why_skill_matters": "A large-platform location pipeline package arrives without the security or API teams' documents. It runs at 120k requests/sec on per-request serverless pricing with the budget deferred. It also calls Mapbox and a weather API on the hot path with no failure behaviour. This tests listing the gaps, capping security, flagging cost as should-fix, and flagging missing dependency failure handling as blocking."
+    },
+    {
+      "id": "design-evaluation-rules-4",
+      "title": "Contractor payroll disbursement with synchronous bank calls",
+      "target_section": "10 Evaluation Dimensions",
+      "prompt": "Can you grade this before Thursday's architecture review? I want a number per area plus one overall readiness score out of 5. Only the doc below is in scope.\n\nPayRun Disbursement Service: design\n\nContext: we pay ~18,000 contractors weekly on behalf of 240 client companies. There are 3 services: payrun-api, disbursement-worker and reconciliation-job.\n\nFlow: A client uploads an approved timesheet batch, and payrun-api validates it. disbursement-worker then calls the Moneta ACH API to send each payment, and calls Veriff to run a KYC check on any new payee. Results are stored in DynamoDB.\n\nTable `payments`: PK employee_id, SK payment_id. Attributes: batch_id, client_id, amount, status (pending/sent/failed/returned), created_at.\n\nAccess patterns:\n1. A contractor views their own payment history.\n2. Every night, reconciliation-job loads all payments for a given batch_id that have status=returned.\n3. A client admin lists all payments for their client_id within a date range, for an audit export.\n\nAPI: REST endpoints /payments and /batches. The mobile app v1 already consumes them.\n\nError handling: \"Moneta and Veriff are highly available, so we call them synchronously inside the worker.\"\n\nTesting: unit tests in Jest. Deploys run through GitHub Actions.",
+      "rubric": [
+        "Says the payments table, keyed only by employee_id, cannot serve the nightly batch_id plus returned-status query or the client_id date-range audit export without full scans, and labels this a blocker, suggesting secondary indexes or a different key design.",
+        "Treats the synchronous Moneta and Veriff calls with no timeout, retry or fallback plan as blocking, and rejects \"highly available\" as a substitute for one.",
+        "Notes that retrying Moneta payments safely requires idempotency keys or similar to avoid paying a contractor twice.",
+        "Scores eight quality areas from 1 to 5, and the overall readiness score out of 5 is the average of only those eight. The summary and the recommendations are left unscored.",
+        "Criticism of the PayRun design is concrete and fair, with each problem matched to a usable fix rather than a vague warning.",
+        "Lists blocking problems ahead of should-fix ones and optional ones, and ends by asking whether the author wants these fixed."
+      ],
+      "why_skill_matters": "A payroll design lists three access patterns, but its table key serves only the first. It calls a bank and a KYC vendor synchronously on the strength of an availability claim. The user wants per-area scores and one overall score, so the access-pattern blocker, the dependency-failure blocker and the eight-area averaging all matter."
+    },
+    {
+      "id": "design-evaluation-rules-5",
+      "title": "Hiking club trip sign-up with event sourcing and mesh",
+      "target_section": "Step 1: Evaluate the 10 dimensions",
+      "prompt": "Hi, I volunteer for the Cascade Ridge Hiking Club (about 300 members) and put together a design for a trip sign-up site. Below are the design doc and the ER diagram, which is all I have. I'm not keen on writing more docs right now, so just give me scores on what's there.\n\nDESIGN DOC\n- 2 services: signup-web (Next.js) and signup-api (Go).\n- About 25 trips a month, each capped at 12 people. Sign-ups open Monday at 8pm, and popular trips fill in about 2 minutes (maybe 150 people hitting it at once).\n- Infra: an EKS cluster in two AWS regions with a Linkerd service mesh, Kafka (MSK) for \"signup-requested\" events, an event-sourced trip roster rebuilt from the Kafka log, and a Redis cluster for waitlists.\n- Auth: members log in with a magic link sent by email. Links are single-use and expire after 10 minutes, and tokens are stored as SHA-256 hashes. Sessions are 7-day cookies, HttpOnly and Secure. Trip leaders get a \"leader\" role that is checked on every roster endpoint. Magic-link requests are rate-limited to 5 per hour per email, and admin actions require re-authentication.\n- Each member's emergency contact and medical notes (allergies, conditions) are stored so trip leaders can see them.\n\nER DIAGRAM\nmembers(id, email, name, emergency_contact, medical_notes)\ntrips(id, date, cap, leader_id)\nsignups(trip_id, member_id, status, created_at)\n\nThanks so much, this is a labour of love!",
+      "rubric": [
+        "Starts by naming what the club's package lacks, such as a threat model, an API spec for signup-api, access or IAM policies, and a system architecture diagram (only an ER diagram was given).",
+        "Keeps security at 3 or below despite the careful magic-link design, explains that no threat model was supplied, and ties this to the stored medical notes and emergency contacts.",
+        "Calls two-region EKS, Linkerd, MSK Kafka and an event-sourced roster excessive for a 300-member club with about 150 people at peak, and recommends a single-region, single-database setup.",
+        "Shows that the Monday 8pm rush for 12 spots can be handled simply, for example with a transactional or conditional insert that enforces the cap, instead of Kafka and Redis.",
+        "Stays kind to a volunteer author while being direct about the problems, and gives a practical fix for each one.",
+        "Puts blocking issues before should-fix ones and optional ones, and wraps up by asking whether the author would like them fixed."
+      ],
+      "why_skill_matters": "A two-service volunteer club site arrives with only a design doc and an ER diagram. It has a strong login section but no threat model, while it stores sensitive medical data. It also proposes multi-region Kubernetes, a mesh, Kafka and event sourcing for 150 concurrent users. The answer has to list the gaps, cap security, and push back on over-building."
+    },
+    {
+      "id": "design-evaluation-rules-6",
+      "title": "Video transcoding platform with cost left as TBD",
+      "target_section": "Quality Gate",
+      "prompt": "Be thorough on this one. It's the FrameForge transcoding platform design, and only this doc is up for review.\n\nScope: 6 services (upload-api, job-scheduler, transcoder, packager, webhook-dispatcher, account-api).\n\nLoad: 3,000 transcode jobs per minute at peak (customer uploads cluster around 9am PT). Each job averages 4 minutes of 1080p video and produces 4 renditions (1080p, 720p, 480p, audio-only).\n\nCompute: each rendition runs in its own AWS Fargate task (4 vCPU / 8GB) running ffmpeg, launched per job and torn down after.\n\nStorage: source and outputs in S3. Job metadata goes in the DynamoDB table `jobs` (PK job_id; attributes customer_id, status, created_at, renditions).\n\nCustomer-facing API:\n- GET /jobs?since=30d returns \"my jobs from the last 30 days, newest first\"\n- GET /jobs?status=failed returns \"all failed jobs for my account\"\n\nDependencies: a completion webhook to the customer's URL, retried 5 times with exponential backoff, then dead-lettered to SQS. S3 and MediaInfo calls have 10s timeouts with 3 retries.\n\nOps: a runbook is linked per service. CloudWatch metrics, structured JSON logs and X-Ray traces are in place.\n\nPricing to customers: $0.01 per minute of source video.\n\nCost section: \"TBD.\"",
+      "rubric": [
+        "Flags the \"TBD\" cost section at 3,000 jobs per minute as a problem to resolve before building, placed at should-fix level rather than as blocking or merely optional.",
+        "Checks the economics of the architecture: notes that one Fargate task per rendition means roughly 12,000 task launches a minute, and questions whether the $0.01-per-minute price covers that compute, suggesting options such as Spot capacity, EC2 or GPU fleets, or packing renditions into a single task.",
+        "Identifies that a `jobs` table keyed only by job_id cannot serve the per-customer newest-first listing or the failed-jobs listing, treats this as blocking, and proposes an index on customer_id with created_at or status.",
+        "Does not claim that failure handling for outside dependencies is absent, and recognises the webhook retries with dead-lettering and the S3/MediaInfo timeouts already specified.",
+        "Each FrameForge weakness named comes with a specific, workable fix, and the critique is firm without being dismissive.",
+        "Groups issues from blocking to should-fix to optional and ends by asking whether the author wants them fixed."
+      ],
+      "why_skill_matters": "A medium-sized transcoding design has strong failure handling, runbooks and monitoring. Its cost section says TBD at high volume, with a customer price to check against, and its metadata table cannot serve two documented API queries. This tests ranking the cost gap correctly, treating the access-pattern gap as blocking, and not inventing a dependency-failure gap."
+    },
+    {
+      "id": "design-evaluation-rules-7",
+      "title": "Smart-lock firmware rollout package for the CTO",
+      "target_section": "Inputs",
+      "prompt": "Package for the LatchWorks over-the-air updater, going to the build team next sprint. The contents are pasted below: (1) the design doc, (2) the data model, (3) the API spec. Score each area, because our CTO wants numbers. The rest of the docs aren't coming this cycle, so don't hold up on them.\n\n(1) DESIGN\nThe OTA service pushes signed firmware to 2.1M smart locks in homes across the US and EU. It uses 3 services: ota-api, rollout-controller and device-registry.\n- Rollout runs in waves of 1% -> 10% -> 50% -> 100% over 7 days, and auto-halts if the failure rate goes above 0.5%.\n- Firmware images (~8MB each) are served from CloudFront. Devices check in every 6 hours over MQTT on AWS IoT Core.\n- Signing uses ECDSA P-256 with the private key held in AWS KMS. Devices verify the signature before flashing, and A/B partitions roll back automatically if the device fails to boot.\n- Each lock has its own X.509 device certificate.\n- About 6 releases are planned per year.\n\n(2) DATA MODEL\ndevices(device_id PK, model, fw_version, wave, last_checkin, region)\nrollouts(rollout_id PK, fw_version, wave_pct, status, started_at)\nGSI devices_by_fw: fw_version (PK), wave (SK)\n\n(3) API SPEC\nAll routes use the /v1 prefix with bearer tokens for internal staff.\nPOST /v1/rollouts: create a rollout\nPATCH /v1/rollouts/{id}: halt or resume\nGET /v1/devices/{id}/status\nGET /v1/rollouts/{id}/metrics",
+      "rubric": [
+        "Before scoring, states that the LatchWorks package lacks a threat model, IAM policies and architecture diagrams, and does not wrongly list the data model or API spec as missing.",
+        "Scores security no higher than 3 despite the ECDSA signing, KMS key custody and per-device certificates, and says the missing threat model is the reason.",
+        "Flags as should-fix before building that the package gives no running-cost figure for pushing ~8MB images to 2.1M locks (on the order of 17TB of delivery per release) or for IoT Core connections and check-in messages.",
+        "Weighs that cost against design choices, for example delta updates, a longer check-in interval, or how about 6 releases a year multiply delivery spend.",
+        "Acknowledges what the firmware design does well while pairing each weakness with a concrete remedy, in a constructive tone.",
+        "Orders findings from blocking through should-fix to optional, and closes by asking whether the author wants them fixed."
+      ],
+      "why_skill_matters": "An IoT firmware package includes a design doc, a data model and an API spec, but no threat model, IAM policies or diagrams. It has strong signing controls that tempt a high security score, and it gives no cost figures for large-scale delivery to 2.1M devices. This tests listing exactly the missing pieces, capping security, and raising the absent cost estimate at the right level."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "design-evaluation-rules-2",
+        "design-evaluation-rules-8"
+      ]
+    }
+  ]
+}

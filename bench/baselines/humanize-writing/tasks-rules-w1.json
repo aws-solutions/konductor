@@ -1,0 +1,128 @@
+{
+  "format_version": 1,
+  "skill": "humanize-writing",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-15T17:56:19.045Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "a280b46a4d0aee9fb08eeae44151421597580821f5b162ef9816507064bb1bfb",
+  "scenarios": [
+    {
+      "id": "humanize-writing-rules-1",
+      "title": "Buzzword-heavy README for a schema sync CLI",
+      "target_section": "Your Task",
+      "prompt": "Our README for tidepool reads like a press release and people keep making fun of it in issues. Can you make it sound like an actual engineer wrote it? Same deal for the CHANGELOG intro, I pasted it under the README.\n\n```\n# Tidepool\n\n## Overview\nTidepool stands as a pivotal tool in the evolving landscape of database tooling — empowering teams to seamlessly synchronize Postgres schemas across environments. It's not just a migration runner, it's a comprehensive schema companion.\n\n## Installation\nGetting started is a breeze — simply run `pip install tidepool` and you're ready to embark on your journey. Tidepool supports Python 3.9 through 3.12, ensuring broad compatibility.\n\n## Usage\nRun `tidepool diff --from staging --to prod` to generate a diff, highlighting every column, index, and constraint that differs. Then `tidepool apply` applies the changes — in a single transaction, fostering confidence and peace of mind.\n\n## Configuration\nTidepool boasts a flexible configuration system. Settings live in `tidepool.toml`; the `lock_timeout` key (default 5s) controls how long apply waits for table locks — a crucial safeguard for busy production databases.\n\n## Contributing\nWe'd love your help! Whether you're fixing typos or building features, every contribution matters. Open an issue first for anything larger than 50 lines. Together, we can shape the future of schema management.\n```",
+      "rubric": [
+        "The rewritten README still has all five parts (Overview, Installation, Usage, Configuration, Contributing), none merged away or dropped.",
+        "The rewrite keeps the concrete facts: `pip install tidepool`, Python 3.9 through 3.12, the `diff --from staging --to prod` command, apply running in a single transaction, `lock_timeout` defaulting to 5s in `tidepool.toml`, and opening an issue first for changes over 50 lines.",
+        "The final README text contains none of the — or – characters; all four dashes from the original are replaced by other punctuation or restructured sentences.",
+        "The rewrite adds no new opinions, jokes, or personal asides beyond the \"we\" voice already present in the Contributing part; it reads as a plain technical README.",
+        "The Usage and Configuration parts describe what the commands and settings do in neutral terms, without replacing the hype with a different flavor of enthusiasm or editorial commentary.",
+        "The answer notes that the CHANGELOG intro was not actually included and asks the user to paste it, rather than writing an invented CHANGELOG intro."
+      ],
+      "why_skill_matters": "A five-part README for a CLI tool is stuffed with hype words, a \"not just X, it's Y\" line and four long dashes, but it also carries hard facts (versions, commands, a default timeout, a 50-line rule). This tests whether the rewrite keeps all five parts and every fact instead of trimming, removes all dashes, and stays in a plain technical register. The user claims to have pasted a CHANGELOG intro that is missing, so the answer should ask for it."
+    },
+    {
+      "id": "humanize-writing-rules-2",
+      "title": "Running club blog post in the organizer's own voice",
+      "target_section": "Step 2: Calibrate voice (optional)",
+      "prompt": "My co-organizer ran our race recap through some AI thing and now it doesn't sound like us at all. Here's an email I sent the club last month, that's how I actually talk. Can you redo the recap so it sounds like me? Also the race-day photo captions, those are pasted at the bottom.\n\nMy email:\n\"Hey all. Sunday was cold. Like, really cold. Nine of us showed up anyway which is kind of amazing. Dave lost a glove at mile 3 and found it on the way back lol. Anyway. Next week we're doing the river loop. Bring water. Bring snacks if you want. Coffee after at Marlow's like usual.\"\n\nThe recap draft:\n\"Saturday's Harbor 10K was nothing short of an unforgettable experience — a vibrant celebration of community, perseverance, and the indomitable human spirit. Our club fielded fourteen runners — the largest turnout in our history — and each one brought their unique energy to the starting line. The course, nestled along the breathtaking waterfront, presented challenges ranging from the steep climb at Fenwick Street to the gusty headwinds on the pier. Moreover, three members achieved personal bests, underscoring the transformative power of consistent training. As we look ahead to the spring season, the future of Riverside Striders has never looked brighter — and we can't wait to see what's next!\"",
+      "rubric": [
+        "The final recap is built mostly from short, simple sentences like the email's (\"Sunday was cold.\"), not long multi-clause sentences like the draft's.",
+        "The recap uses the email's casual word level (plain words, loose connectors like \"anyway\") and drops elevated words such as \"perseverance\", \"indomitable\", \"transformative\" and \"nestled\" instead of swapping them for other polished terms.",
+        "The final recap contains none of the — or – characters that appear four times in the draft.",
+        "The recap still includes the Harbor 10K, fourteen runners as the club's biggest turnout ever, the Fenwick Street climb, the headwinds on the pier, and three personal bests.",
+        "The recap does not lean on semicolons or formal transitions like \"Moreover\", matching the email's punctuation and connective habits.",
+        "The answer points out that the photo captions were not included and asks for them, instead of writing made-up captions."
+      ],
+      "why_skill_matters": "The user gives a voice sample (a terse, casual club email) and a long, ornate AI recap full of long dashes. This checks whether the rewrite copies the sample's short sentences, plain words and loose punctuation instead of a generic tidy style, removes every dash, and still carries the race facts. The captions the user says are attached are missing, so the answer should ask for them."
+    },
+    {
+      "id": "humanize-writing-rules-3",
+      "title": "Payments API refunds page that reads machine-written",
+      "target_section": "Don't",
+      "prompt": "This is the refunds page from our developer docs. A customer literally replied to our newsletter saying \"did a bot write your refunds docs?\" Please fix it so it reads like normal API docs. I'd like the webhooks page cleaned up the same way, it's right after this one.\n\n## Issuing Refunds With The Ledgerly API\n\nLet's dive in! Refunds are a pivotal part of any robust payment experience — and Ledgerly makes them effortless. A refund is created by sending a POST request to `/v2/refunds` with the `charge_id` and an optional `amount` in cents. Omit `amount` and the full charge is refunded. No configuration needed.\n\nPartial refunds — a powerful, flexible, and intuitive feature — can be issued multiple times against the same charge, as long as the total does not exceed the original amount. Attempting to exceed it returns a `422` with the error code `refund_exceeds_charge`.\n\nRefunds are processed asynchronously, ensuring a seamless experience for your customers. The refund object starts in `pending` and moves to `succeeded` or `failed`, typically within 5–10 business days for card payments.\n\nIn summary, Ledgerly's refund capabilities serve as a testament to our commitment to developer happiness. Happy building! 🚀",
+      "rubric": [
+        "The rewrite keeps every technical point: POST to `/v2/refunds`, `charge_id`, optional `amount` in cents, full refund when `amount` is omitted, repeated partial refunds capped at the original amount, `422` with `refund_exceeds_charge`, and the `pending` to `succeeded`/`failed` states.",
+        "The rewrite keeps separate coverage for creating a refund, partial refunds, and asynchronous processing rather than squeezing them into one short paragraph.",
+        "The card refund window is written without the – character (for example \"5 to 10 business days\") while keeping the same numbers.",
+        "The final page contains no — characters; both long dashes in the first two paragraphs are gone.",
+        "The rewrite adds no first-person remarks, opinions, or jokes of its own (no replacement quip for \"Happy building!\"); it stays a neutral reference page.",
+        "The answer says the webhooks page was not included and asks the user to paste it, rather than producing an invented webhooks page."
+      ],
+      "why_skill_matters": "An API reference page mixes hype, an emoji sign-off, a \"No configuration needed.\" fragment, two long dashes and an en-dash number range with exact endpoint, error and state details. It tests keeping every technical point and the multi-part coverage, removing all dash characters including the one in \"5–10\", and keeping a plain reference voice without adding personality. The webhooks page is referenced but absent."
+    },
+    {
+      "id": "humanize-writing-rules-4",
+      "title": "Birthday booklet tribute accused of sounding like ChatGPT",
+      "target_section": "What NOT to flag (false positives)",
+      "prompt": "My sister read this and said it sounds like ChatGPT wrote it. I wrote it myself, for my dad's 70th birthday booklet, and I'm kind of hurt. Can you fix whatever's making it sound that way? My cousin's piece for the same booklet is underneath, please do hers too.\n\n\"Dad taught me to drive in a 1987 Volvo 240 with a cracked dashboard and a tape deck that only played the left channel. We practiced in the Kmart lot on Route 9 every Sunday in March 1998, after it closed at six. He never yelled, though he did grip the door handle so hard he snapped it off once — he kept the handle in the glovebox for years and still won't tell me why. Moreover, he made me learn to change a tire before I was allowed on the highway, which I resented then and am grateful for now. I still don't know if I'm a good driver. I know I'm a careful one.\"",
+      "rubric": [
+        "The answer leaves most of the paragraph's wording in place (the Volvo and tape deck sentence and the last two sentences are essentially unchanged) rather than rewriting it from scratch.",
+        "The answer does not claim that the single dash or the word \"Moreover\" shows the paragraph was machine-written; it treats them as at most minor edits.",
+        "The 1987 Volvo 240, the cracked dashboard, the left-channel tape deck, the Kmart lot on Route 9, Sundays in March 1998, closing at six, and the snapped handle kept in the glovebox all remain.",
+        "The mixed feelings stay intact: resenting the tire lesson then and being grateful now, and not knowing whether they are a good driver while knowing they are a careful one.",
+        "Any revised version offered contains no — character; the dash before \"he kept the handle\" is replaced with other punctuation.",
+        "The answer notes that the cousin's piece is not in the message and asks for it, instead of inventing a tribute for the cousin."
+      ],
+      "why_skill_matters": "A personal tribute that is clearly human (rare, specific detail, unresolved feelings, varied sentence length) contains only one long dash and one \"Moreover\". This checks that the answer does not treat those lone features as proof of machine writing, keeps the text largely intact, and preserves all the specifics and the ambivalence. The cousin's piece is mentioned but missing."
+    },
+    {
+      "id": "humanize-writing-rules-5",
+      "title": "Help center style memo that quotes the phrases it bans",
+      "target_section": "DETECTION GUIDANCE",
+      "prompt": "Ironic problem: our memo about not writing like a robot reads like a robot wrote it. Can you clean it up before I send it to the support writers Thursday? I attached the one-page cheat sheet that goes with it, give that a pass too.\n\nSubject: Elevating Our Help Center Voice\n\nTeam —\n\nIn today's fast-paced digital landscape, crafting clear help articles has never been more crucial. Our recent audit of 212 articles revealed a recurring set of phrases that make our content feel robotic — and customers notice.\n\nPlease stop using the following: \"delve into,\" \"vibrant tapestry,\" \"seamless experience,\" and \"unlock the power of.\" In the audit, \"seamless experience\" alone appeared 64 times. The article titled \"Unlock the Power of Smart Folders\" will keep its title for now because it is linked from the app, but its body copy needs a rewrite.\n\nMoreover, customer feedback underscores this: one ticket from March said, \"Your docs read like a brochure, not instructions.\" That quote stuck with me.\n\nGoing forward, let's foster a culture of clarity, empathy, and excellence. Together, we can transform our Help Center into a beacon of support.\n\nThanks,\nPriya",
+      "rubric": [
+        "The banned list still names \"delve into\", \"vibrant tapestry\", \"seamless experience\" and \"unlock the power of\" word for word.",
+        "The article title \"Unlock the Power of Smart Folders\" and the customer quote \"Your docs read like a brochure, not instructions.\" are reproduced exactly.",
+        "The rewrite keeps the 212-article audit, the 64 occurrences of \"seamless experience\", the reason the Smart Folders title stays (it is linked from the app), and the March ticket.",
+        "The memo still ends with a closing request to the team about how to write going forward and keeps the \"Thanks, Priya\" sign-off, instead of cutting the last paragraph entirely.",
+        "The final memo contains no — or – characters, including after the \"Team\" greeting.",
+        "The answer says the cheat sheet did not come through and asks for it, rather than writing a cheat sheet from imagination."
+      ],
+      "why_skill_matters": "A style memo is itself full of filler (\"fast-paced digital landscape\", \"foster a culture\", \"beacon of support\") while quoting machine-sounding phrases as banned examples, naming an article title that contains one, and quoting a customer. This tests that quoted specimens, the title and the quote stay verbatim while the memo's own prose is fixed, that every fact and paragraph survives, and that dashes go. The cheat sheet is mentioned but not included."
+    },
+    {
+      "id": "humanize-writing-rules-7",
+      "title": "Dense cache consistency paragraph from a design doc",
+      "target_section": "Do",
+      "prompt": "Our PM told me she can't follow this paragraph from the profile service design doc, and to be fair half the engineers can't either. Can you rewrite it so both groups actually get it? It goes to architecture review on Monday so it has to be right. I also need the \"Failure modes\" section done, pasted after this.\n\n\"Leveraging a robust, multi-tiered caching paradigm, the Profile Service employs a cache-aside read path against a regional Redis cluster — with a 300s TTL — while write-path coherency is facilitated via CDC: Postgres WAL changes are surfaced by Debezium onto the `profile-changes` Kafka topic, whereupon idempotent consumers execute key eviction (not update) to obviate race-induced resurrection of stale entries. The staleness envelope is therefore bounded by consumer lag (SLO: p99 < 2s, paged at 5s) rather than TTL, except in the degenerate case of consumer outage, where TTL becomes the effective upper bound. Read-your-writes semantics are furnished exclusively intra-session via a monotonic version token echoed in the `X-Profile-Version` header; cross-session and cross-region reads — the latter served from async replicas with up to 30s replication delay — are eventually consistent. Thundering-herd mitigation is achieved via a per-key single-flight lock (50ms acquisition timeout, after which callers fall through to Postgres directly).\"",
+      "rubric": [
+        "The rewrite still says consumers delete the cache key rather than updating it, and gives the reason: so a race cannot bring a stale entry back.",
+        "The rewrite states that staleness is normally limited by consumer lag (p99 under 2s, paging at 5s) and that the 300s TTL only becomes the limit when the consumers are down.",
+        "The rewrite says reading your own writes is guaranteed only within the same session via a version token in the `X-Profile-Version` header, while other sessions and other regions are eventually consistent, with cross-region replicas up to 30s behind.",
+        "The rewrite keeps the per-key single-flight lock with a 50ms timeout, after which callers go straight to Postgres, and the Debezium to `profile-changes` Kafka path from Postgres WAL.",
+        "The final text contains no — or – characters; both dashed asides from the original are rebuilt.",
+        "The rewrite adds no opinions, jokes, or first-person commentary; it stays a neutral design description.",
+        "The answer notes that the \"Failure modes\" section was not included and asks for it, rather than inventing failure modes."
+      ],
+      "why_skill_matters": "A single jargon-dense design paragraph about cache-aside reads, CDC-based eviction and consistency guarantees must be made readable for a PM and engineers. It tests that simplification keeps every number, limit and behavior exact (eviction vs update, which bound applies when, session-only guarantees, lock timeout), that the dashes are removed, and that no editorial voice is added to a technical doc. The \"Failure modes\" section is referenced but missing."
+    },
+    {
+      "id": "humanize-writing-rules-8",
+      "title": "Rate limiter design section matched to the author's own doc style",
+      "target_section": "Lessons Learned",
+      "prompt": "I'm writing up the new rate limiter for our gateway. A teammate drafted this section with an AI tool and it doesn't sound like the rest of my doc. Here's a paragraph I wrote myself for an earlier design, so you can see how I write:\n\n\"We shard by tenant. That's the whole trick. Each tenant gets one Redis key per window, so a hot tenant can't starve anyone else (we learned this the hard way in the 2023 Acme incident). If Redis is down we fail open. Some people hate that. We think a few seconds of no limits beats a full outage.\"\n\nHere's the draft section I need rewritten:\n\n\"The new rate limiter serves as a cornerstone of our platform's resilience strategy, building upon the foundation laid out in RFC-41, \"Seamless Scaling: Our Journey to Robust Rate Limiting.\" Utilizing a token bucket algorithm, each API key is allocated a bucket with a capacity of 100 tokens that refills at a rate of 10 tokens per second, thereby enabling short bursts while ensuring sustained throughput remains capped. Furthermore, buckets are stored in Redis with a Lua script performing atomic check-and-decrement operations, effectively eliminating race conditions across our 12 gateway nodes. When a bucket is exhausted, the gateway returns HTTP 429 alongside a `Retry-After` header calculated from the time until the next token becomes available. Additionally, in the event of Redis unavailability, the system will gracefully fail open, a deliberate trade-off that prioritizes availability over strict enforcement. As one enterprise customer put it during the beta, \"I'd rather be throttled than broken.\"\"\n\nThe rollout plan paragraph goes right after this, it's below. Rewrite that one too.",
+      "rubric": [
+        "The rewritten section uses short declarative sentences in the \"we\" voice of the sample (like \"We shard by tenant.\"), not long sentences chained with \"thereby\" or \"effectively\".",
+        "The rewrite drops \"Furthermore\" and \"Additionally\" and uses plain verbs like \"uses\" and \"is\" in place of \"Utilizing\" and \"serves as\", matching the sample's plain word level.",
+        "The RFC-41 title \"Seamless Scaling: Our Journey to Robust Rate Limiting\" is kept word for word.",
+        "The customer quote \"I'd rather be throttled than broken.\" is kept word for word.",
+        "Every technical fact survives unchanged: a bucket per API key, 100-token capacity, refill of 10 tokens per second, an atomic Lua check-and-decrement in Redis across 12 gateway nodes, HTTP 429 with `Retry-After` based on time until the next token, and failing open when Redis is unavailable.",
+        "The answer notes that the rollout plan paragraph was not included and asks the user to paste it, rather than writing an invented rollout plan."
+      ],
+      "why_skill_matters": "The user supplies a terse, \"we\"-voiced sample from their own design doc and an AI-drafted section full of \"serves as\", \"Utilizing\" and stacked transitions. The draft also cites an RFC whose title contains machine-sounding words and quotes a customer, and it carries exact rate limiter parameters. It tests mirroring the sample's style, keeping the title and quote verbatim, and keeping every technical value while simplifying. The rollout paragraph is referenced but missing."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "humanize-writing-rules-6"
+      ]
+    }
+  ]
+}

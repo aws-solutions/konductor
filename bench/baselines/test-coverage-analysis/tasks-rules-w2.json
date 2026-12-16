@@ -1,0 +1,129 @@
+{
+  "format_version": 1,
+  "skill": "test-coverage-analysis",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-15T18:28:00.218Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "e4048352b68989ba8d785249f9dff4b35199c025721dc732bbf586fb8e0ec9d7",
+  "scenarios": [
+    {
+      "id": "test-coverage-analysis-rules-1",
+      "title": "Go fleet-tracking API: test counts and mix",
+      "target_section": "Stage 3: Test Distribution Analysis",
+      "prompt": "Our CTO wants numbers for the quarterly eng review on fleetd, our Go API that tracks delivery vans (routes, geofencing, billing for fleet customers). Two things: how many tests do we actually have of each kind, and is the mix sensible or are we doing it wrong?\n\nWhat I have:\n\n```\n$ find . -name '*_test.go' | wc -l\n41\n\ninternal/routing/   6 files   (plain unit tests)\ninternal/billing/   3 files   (plain unit tests)\ninternal/geo/       4 files   (plain unit tests)\napi/handlers/       8 files   (httptest + real Postgres from docker-compose)\ne2e/               20 files   (//go:build e2e, needs STAGING_URL)\n\n$ go test -list '.*' ./internal/... | grep -c '^Test'\n40\n$ go test -list '.*' ./api/... | grep -c '^Test'\n24\n```\n\nI can't run the e2e package from my laptop, it needs staging creds. I skimmed the files and each one has roughly 10 to 25 t.Run cases. Most of internal/ is table-driven too, so the 40 is top-level funcs only.\n\nTwo tests I stumbled on that made me wonder:\n\n```go\n// internal/routing/optimizer_test.go\nfunc TestRouteOptimizer_internalCache(t *testing.T) {\n    o := NewOptimizer()\n    o.Plan(sampleStops)\n    if len(o.cache) != 3 {\n        t.Fatalf(\"expected 3 cache entries, got %d\", len(o.cache))\n    }\n}\n\n// e2e/vans_test.go\nfunc TestE2E_CreateVan(t *testing.T) {\n    resp, err := client.Post(stagingURL+\"/vans\", \"application/json\", vanBody)\n    if err != nil {\n        t.Fatal(err)\n    }\n    _ = resp\n}\n```\n\nThe e2e suite takes 35 minutes in CI and fails about once a week for reasons nobody investigates. Give me something I can put on a slide.",
+      "rubric": [
+        "Identifies fleetd as a backend API service and says its tests should be weighted toward unit tests with a smaller layer of end-to-end tests, then judges the e2e-heavy fleetd suite as out of line with that.",
+        "Reports the 40 internal and 24 api/handlers top-level tests from the go test -list output as test counts, kept separate from the 41 test files, and notes that table-driven subtests make the true case count higher.",
+        "States that the e2e count (roughly 200 to 500 cases from 20 files) is an estimate from reading the source, because that package was not run against staging.",
+        "Calls out TestRouteOptimizer_internalCache as checking the optimizer's private cache rather than its route output, and recommends rewriting or removing it.",
+        "Flags TestE2E_CreateVan as weak because it discards the response and checks nothing beyond the request not erroring.",
+        "Ties findings to the named directories or files from the request, such as internal/routing/optimizer_test.go, e2e/vans_test.go or api/handlers."
+      ],
+      "why_skill_matters": "The request gives file counts next to go test -list counts for two packages and an e2e package that could not be run, so counts must be split between runner figures and estimates. The suite is heavily weighted to slow end-to-end tests in a backend service, so the mix should be judged against what a backend needs. Two pasted tests are low value (private cache assertion, no real assertion) and should be named for rework."
+    },
+    {
+      "id": "test-coverage-analysis-rules-2",
+      "title": "Library loan renewal feature coverage percentage",
+      "target_section": "Stage 4: Functional Test Coverage Analysis",
+      "prompt": "hey, sprint review tomorrow and the PO wants \"a percentage\" for how much of the loan renewal feature is covered by tests. city library system, node/express + jest. Here's the ticket and the last test run.\n\nTicket LIB-318 Loan renewal:\n- R1 A borrower can renew a loan up to 2 times.\n- R2 Renewal is refused if another patron has a hold on the item.\n- R3 Renewal is refused if the borrower owes more than $10 in fines.\n- R4 Only the borrower or library staff can renew a loan; anyone else gets 403.\n- R5 New due date = current due date + 21 days, pushed to the next open day if the branch is closed.\n- R6 Borrower receives an email confirming the new due date.\n\n```\nPASS  src/loans/__tests__/renew.service.test.ts\n  ✓ renews a loan and increments renewalCount\n  ✓ rejects a third renewal\nPASS  src/loans/__tests__/dueDate.test.ts\n  ✓ adds 21 days to due date\n  ○ skipped pushes to next open day when branch closed  (calendar fixture broken)\nFAIL  src/loans/__tests__/holds.test.ts\n  ✕ refuses renewal when hold exists (expected 409, received 200)\nPASS  src/notify/__tests__/email.test.ts\n  ✓ formats renewal email template\n\nTests: 1 failed, 1 skipped, 4 passed, 6 total\n```\n\nAnd the route, in case it helps:\n\n```js\n// src/loans/routes.js\nrouter.post('/loans/:id/renew', auth, async (req, res) => {\n  const loan = await Loans.find(req.params.id);\n  if (loan.patronId !== req.user.id && !req.user.isStaff) {\n    return res.status(403).json({ error: 'not your loan' });\n  }\n  const fines = await Fines.balance(loan.patronId);\n  if (fines > 10) return res.status(402).json({ error: 'fines owed' });\n  const result = await renewService.renew(loan);\n  await notify.renewalEmail(loan.patronId, result.dueDate);\n  res.json(result);\n});\n```\n\nI was going to say 5/6 since basically everything has a test file. that ok?",
+      "rubric": [
+        "Treats R2 (hold blocks renewal) as only partly covered because its single test is currently failing with 200 instead of 409, rather than counting it as covered.",
+        "Treats R5 as partly covered because the closed-branch test is skipped and only the plus-21-days case passes.",
+        "Pushes back on the 5/6 figure and gives a percentage in which only R1 counts as fully covered, with R2, R5 and R6 partial and R3 and R4 without tests.",
+        "Ranks the untested ownership check in the renew route (R4, other patrons get 403) as a top-priority must-fix because it guards access to another patron's loan.",
+        "Ranks the untested fines-over-$10 refusal (R3, the 402 branch) and the failing hold refusal among the must-fix error-path gaps, above lesser items such as the email template.",
+        "Points gaps to the named test files (holds.test.ts, dueDate.test.ts, email.test.ts) or to the route in src/loans/routes.js."
+      ],
+      "why_skill_matters": "The ticket lists six requirements and the run shows one failing test, one skipped test and an email test that only checks formatting, so the honest percentage needs partial credit rather than the user's 5/6. The route shows an ownership check and a fines refusal with no tests at all, which are security and error-path gaps that should lead the findings."
+    },
+    {
+      "id": "test-coverage-analysis-rules-4",
+      "title": "Wind turbine telemetry connections tested only in prod",
+      "target_section": "Stage 6: Integration Point Analysis",
+      "prompt": "Ops lead asked me a pointed question after last month's outage: \"which of the things our ingest service talks to would we only find out are broken in production?\" Help me answer honestly.\n\nService: turbine-ingest (Python). Flow:\n1. Subscribes to Mosquitto MQTT topic `farm/+/telemetry` (about 2,000 turbines).\n2. Deduplicates readings with a Redis key per (turbine, timestamp).\n3. Writes readings to TimescaleDB.\n4. On overspeed/vibration thresholds, publishes an alert to Kafka topic `alerts`.\n5. Every 10 min fetches a wind forecast from an external weather HTTP API to adjust thresholds.\n\nTargets from the design: sustain 8,000 msgs/sec; alert on Kafka within 5 s of the reading.\n\nTests:\n\n```\ntests/integration/test_timescale_writer.py   # testcontainers TimescaleDB\ntests/unit/test_alert_publisher.py\ntests/unit/test_weather_client.py\ntests/unit/test_mqtt_handler.py              # calls on_message() with dict payloads\n```\n\n```python\n# tests/unit/test_alert_publisher.py\ndef test_publish_alert(mocker):\n    prod = mocker.patch(\"ingest.alerts.KafkaProducer\")\n    publish_alert(Alert(turbine=\"T-17\", kind=\"overspeed\"))\n    prod.return_value.send.assert_called_once_with(\"alerts\", key=b\"T-17\", value=ANY)\n    assert ingest.alerts._buffer == []\n\n# tests/unit/test_weather_client.py\ndef test_fetch_forecast(mocker):\n    mocker.patch(\"ingest.weather.requests.get\", return_value=FakeResp(200, SAMPLE))\n    fetch_forecast(55.1, 8.2)\n```\n\nThe outage, for context: the weather API started timing out and the ingest loop stalled for 40 minutes. Nothing in CI caught it.",
+      "rubric": [
+        "Identifies the TimescaleDB writer as the only connection exercised against a real instance, via testcontainers.",
+        "Says Kafka alert publishing and the weather API are tested only with patched clients, and that the MQTT subscription and Redis dedupe have no test against a real broker or cache.",
+        "Calls for failure-case tests at these connections, such as weather API timeouts (the outage cause), Kafka unavailable, or MQTT disconnect and reconnect.",
+        "Says the 8,000 msgs/sec throughput and 5 s alert latency targets have no load or timing test.",
+        "Points out that test_fetch_forecast asserts nothing and that test_publish_alert checks the private _buffer and the exact send call, and recommends reworking them.",
+        "Names the specific test files or modules (test_alert_publisher.py, test_weather_client.py, test_mqtt_handler.py, ingest.alerts) for each finding."
+      ],
+      "why_skill_matters": "The service talks to five external components but only TimescaleDB is tested for real; Kafka and the weather API are patched, and MQTT and Redis have nothing real. The outage came from a missing timeout case. The design states throughput and latency targets with no load test, and the pasted tests show a no-assertion test and one asserting on a private buffer."
+    },
+    {
+      "id": "test-coverage-analysis-rules-5",
+      "title": "Coffee chain POS rollout: what staff should check",
+      "target_section": "Stage 7: Gap Identification",
+      "prompt": "We roll release 5.3 of our iPad point-of-sale app to 40 coffee shops on Monday. The district manager wants two things from me: what the pilot store staff should check on the real hardware this weekend, and what could bite us after rollout and what we'd do about it.\n\nWhat's in 5.3:\n1. Tap-to-pay through the Bluetooth card reader (Stripe Terminal M2)\n2. Offline mode: sales queue up when wifi drops and sync on reconnect\n3. Split bills\n4. Refund to the original card\n5. Receipts printed on the Star TSP143 printer\n\nLatest XCTest run on CI:\n\n```\nSplitBillTests          12 passed\nOfflineQueueTests        7 passed, 2 failed\n   ✕ testSyncAfterReconnectPreservesOrder\n   ✕ testDuplicateSaleNotPostedTwice\nRefundServiceTests       4 passed   (MockTerminal)\nReceiptFormatterTests    6 passed\n```\n\nNothing touches the actual M2 reader or the printer; we don't have them in CI. The offline failures started two days ago after a sync refactor and the dev says \"it's probably the test, not the code\". Stores do about 300 transactions a day each and wifi in a few of them is notoriously bad.\n\nWrite it so a non-engineer can follow it.",
+      "rubric": [
+        "Gives a step-by-step hand procedure for tap-to-pay on the real M2 reader that says what staff should see at each step (for example the charge appearing, behaviour after the reader sleeps or disconnects).",
+        "Gives a hand procedure for offline mode: turn off wifi, ring up several sales, reconnect, then confirm each sale posted exactly once and in order.",
+        "Includes hand checks for printing on the Star printer and for a refund to the original card on real hardware, with what to confirm.",
+        "Treats offline sync as only partly covered because testSyncAfterReconnectPreservesOrder and testDuplicateSaleNotPostedTwice are failing, rather than counting it as tested.",
+        "Rates the main rollout risks by how likely and how damaging they are, with duplicate or out-of-order offline sales near the top given bad store wifi and 300 sales a day.",
+        "For the top risks, gives an action before Monday, a containment step over the following weeks (such as staged rollout or reconciling duplicates daily), and a lasting fix.",
+        "Ties each risk or check to the named test classes (OfflineQueueTests, RefundServiceTests) or to the numbered 5.3 features."
+      ],
+      "why_skill_matters": "The release depends on card-reader and printer hardware that CI never touches, so hand procedures with checks are needed. Offline sync has two failing tests the dev dismisses, which makes it partly covered at best. The user asks what could bite them and what to do, which calls for scored risks with immediate, short-term and long-term actions."
+    },
+    {
+      "id": "test-coverage-analysis-rules-6",
+      "title": "Invoicing web app deploy tonight with red Playwright specs",
+      "target_section": "Stage 9: Readiness Assessment (Readiness Mode Only)",
+      "prompt": "Can I merge 3.0 to main and deploy tonight? Honestly I just want someone to say yes so I can go home.\n\nApp: Billbird, a Next.js invoicing app for freelancers. Main flows: create invoice, send invoice by email, download invoice PDF, upgrade plan (Starter → Pro via Stripe Checkout, which sometimes triggers a 3-D Secure challenge).\n\nCI for the release branch:\n\n```\nUnit (vitest)                        412 passed\nComponent (Testing Library)           38 passed\n   settings/*.test.tsx                31\n   invoices/InvoiceTable.test.tsx      4\n   auth/LoginForm.test.tsx             3\nE2E (Playwright)                       4 passed, 2 failed\n   ✕ plan-upgrade.spec.ts › upgrade from Starter to Pro\n   ✕ invoice-pdf.spec.ts › downloads PDF with line items\nLine coverage: 81%\n```\n\nThose two Playwright specs are flaky, they've failed on and off for a couple of weeks, a rerun usually fixes it. Also in plan-upgrade.spec.ts we stub the 3-D Secure step because Playwright can't click through the bank iframe reliably, so that part has never been tested by anything.\n\nThe 412 unit tests are mostly formatters, currency helpers and the zod schemas. 81% is above our 78% target so I think we're good?",
+      "rubric": [
+        "Gives a clear verdict that 3.0 should not go out tonight as is (not ready, or at most ready only once named conditions are met), not a plain yes.",
+        "Does not accept \"flaky, a rerun fixes it\" or the 81% line coverage as grounds to ship while plan-upgrade.spec.ts and invoice-pdf.spec.ts are failing on core flows.",
+        "Identifies Billbird as a frontend app whose user flows are best covered by component or integration tests, and judges 38 component tests (31 of them on settings) as thin next to 412 unit tests of helpers.",
+        "Notes that create invoice, send invoice and plan upgrade have little or no component-level coverage, so the high unit count does not show the flows work.",
+        "Gives a step-by-step hand check for the plan upgrade with a real 3-D Secure challenge in Stripe test mode, stating what to confirm, including the plan change and the outcome when the challenge is failed or abandoned.",
+        "Refers to the specific failing specs plan-upgrade.spec.ts and invoice-pdf.spec.ts and the component test files by name."
+      ],
+      "why_skill_matters": "The user wants a yes despite two failing end-to-end specs on core flows that they dismiss as flaky and a line-coverage figure that hides the gap. As a frontend, Billbird's flows need component-level tests, but almost all of them cover settings. The 3-D Secure step has never been tested by anything and cannot easily be automated, so a hand procedure is needed."
+    },
+    {
+      "id": "test-coverage-analysis-rules-7",
+      "title": "Driver payouts go/no-go memo with broken CI",
+      "target_section": "Stage 10: Risk Evaluation (Readiness Mode Only)",
+      "prompt": "I owe our VP a go/no-go memo for the driver payouts release on the 18th. She wants the risks laid out properly, not just \"some tests are missing\".\n\nSystem: serverless on AWS. Step Functions workflow runs weekly:\n- `calculate-weekly-payout` Lambda: sums trips, tips, bonuses per driver\n- `apply-tax-threshold` Lambda: flags drivers over the 1099 threshold\n- `submit-transfer` Lambda: sends money via our bank partner's API (ClearPay); Step Functions retries 3 times on failure\n- DynamoDB conditional write on payoutId is supposed to stop a driver being paid twice\nNew this release: `instant-cashout` Lambda, drivers can cash out any time for a $0.85 fee.\n\nTest situation, as best I can tell. CI has been broken all week (runner image issue) so I couldn't run anything.\n\n```\n$ ls tests/**/*.test.ts | wc -l\n37\n\nLast green-ish run, Nov 30:\nTests: 3 failed, 291 passed, 294 total\n  ✕ payout-rounding.test.ts › rounds half-cents up  (x2)\n  ✕ tax-threshold.test.ts › flags driver at exactly $600\n```\n\nSince then instant-cashout was added with one new file, instant-cashout.test.ts, which has 2 tests (fee is $0.85; balance goes down). Nobody has written a test for the duplicate-payout guard or for what happens when ClearPay times out after accepting the transfer. We pay about 18,000 drivers a week.",
+      "rubric": [
+        "Gives a clear go/no-go verdict of not ready, or ready only with named conditions, citing the three Nov 30 failures and the untested duplicate-payout guard.",
+        "Uses 294 test cases from the Nov 30 run as the test count, kept distinct from the 37 test files.",
+        "States that the current count and pass state are unverified because CI could not run this week, and that the instant-cashout tests added since are counted from the source.",
+        "Scores risks such as double payouts, a ClearPay timeout after acceptance, wrong rounding, wrong tax flags and wrong cashout fees by likelihood and impact, with 18,000 drivers a week factored into impact.",
+        "For the double-payout or ClearPay timeout risk, gives an action before the 18th, a containment step for the following weeks (such as reconciliation, a payout cap or a flag on instant cashout), and a permanent fix.",
+        "Names the specific Lambdas or test files (submit-transfer, instant-cashout.test.ts, payout-rounding.test.ts, tax-threshold.test.ts) for each risk."
+      ],
+      "why_skill_matters": "The user has only a file count and a two-week-old run, so counts must come from the old runner output and be labelled as unverified. The VP wants risks laid out properly, which calls for likelihood and impact scoring and staged actions for serious risks such as double payouts. Failing tests and an untested money-safety guard mean the verdict cannot be a plain go."
+    },
+    {
+      "id": "test-coverage-analysis-rules-8",
+      "title": "University registration suite: where to spend two weeks",
+      "target_section": "Stage 8: Pattern Analysis",
+      "prompt": "We have two weeks set aside for \"test debt\" on Enroll, our university course registration system (Django monolith, server-rendered templates plus a few JSON endpoints, Postgres). The suite has about 900 tests and bugs still slip through every term. My lead's plan is to push line coverage from 74% to 92%. I'm not convinced. Where would you actually spend the two weeks?\n\nRough picture of the suite:\n- tests/test_utils.py: ~210 tests for slugify_course_code, term date helpers, GPA formatting\n- tests/test_waitlist.py, tests/test_enrollment.py, tests/test_grades.py: the rest\n\nSome things I found:\n\n```python\n# tests/test_waitlist.py\ndef test_waitlist_rank_internal(self):\n    svc = WaitlistService()\n    self.assertEqual(svc._compute_rank_key(student, section), (2, 17, 'b'))\n\n# tests/test_enrollment.py\n# def test_student_enrolls_in_open_section(self):\n#     ...  (commented out since the 2023 prereq rewrite)\n\ndef test_drop_course(self):\n    self.client.post(f\"/sections/{self.section.id}/drop/\")\n\ndef test_enroll_notifies(self):\n    with mock.patch(\"enroll.services.notify\") as n:\n        enroll(self.student, self.section)\n        self.assertEqual(n.call_count, 1)\n```\n\nThere's also test_full_registration_scenario in test_grades.py, about 140 lines, that sets up a term, 30 students and 4 sections and asserts at the very end only.\n\nWhat has no tests at all as far as I can tell: the registrar grade export view at /registrar/export-grades/, which should only be available to registrar staff, and the prerequisite check that blocks enrolment when a student hasn't passed the prereq.\n\nLast term's worst bug: a TA downloaded the full grade export for every course.",
+      "rubric": [
+        "Names specific tests to remove or rewrite, including test_waitlist_rank_internal (checks a private method's key) and test_drop_course (has no assertion).",
+        "Points out the commented-out test_student_enrolls_in_open_section, the call_count-only assertion in test_enroll_notifies, and the 140-line test_full_registration_scenario as weak, with a concrete fix for each.",
+        "Ranks tests for the access restriction on /registrar/export-grades/ as the top must-fix, ahead of raising line coverage or adding utility tests, citing the TA incident.",
+        "Ranks a working test for a student successfully enrolling in an open section, and for the prerequisite refusal, among the must-fix items.",
+        "Identifies Enroll as a server-side Django application and recommends a balance of unit tests of registration logic plus integration tests of views and the database, judging the 210 utility tests as effort spent in the wrong place.",
+        "Argues that pushing line coverage to 92% is the wrong target for this kind of application compared with covering its core flows and permission checks.",
+        "References specific files and test names (test_enrollment.py, test_waitlist.py, test_utils.py, the export-grades view) for each recommendation."
+      ],
+      "why_skill_matters": "The pasted tests show a private-method assertion, a test with no assertion, a commented-out core test, a call-count-only check and a 140-line scenario, all candidates for removal or rework. The grade export permission and the main enrolment flow have no tests while utilities have 210, and a real permission incident happened. The application type matters for what balance of tests to aim for instead of a raw line-coverage target."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "test-coverage-analysis-rules-3"
+      ]
+    }
+  ]
+}

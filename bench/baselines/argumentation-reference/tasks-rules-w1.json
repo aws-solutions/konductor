@@ -1,0 +1,114 @@
+{
+  "format_version": 1,
+  "skill": "argumentation-reference",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-15T17:38:27.372Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "75af9bc29f93b236489f4081a97dc000b3749e9bf6a199469a959a2d390c80d4",
+  "scenarios": [
+    {
+      "id": "argumentation-reference-rules-2",
+      "title": "Neutral summary of an event-sourcing debate thread",
+      "target_section": "Relevance Fallacies",
+      "prompt": "Our eng manager asked me to summarize, as neutrally as I can, which side of this billing design debate has the stronger case. I'm too close to it. Here's the thread, lightly trimmed:\n\n**Sam (backend, joined ~8 months ago):**\nI propose we add an append-only audit table for invoices, populated through change-data-capture from the existing Postgres tables. I measured this on staging last week: CDC added about 2 ms to p99 write latency (numbers and scripts are in ticket BILL-212). This gives finance the audit trail they've asked for without changing how the billing code writes data.\n\n**Priya (staff engineer):**\nI'd push back. We should move billing to full event sourcing. Netflix and Uber both use event sourcing, so it's clearly a proven pattern. Honestly, Sam has been here eight months and hasn't been through a quarter-end close yet, so he doesn't know how billing really breaks. What he's proposing is basically that we keep writing straight to tables forever and never have a proper audit trail. At my last company, event sourcing fixed all of our reconciliation bugs. Also, let's be honest, our CI pipeline takes 40 minutes, which shows how much of a mess the current setup is. Event sourcing is simple to roll out incrementally. Realistically it'll need a dedicated team for about a year, but that's fine.\n\n**Sam:**\nTo be clear, the audit table *is* an audit trail. Happy to discuss event sourcing separately.\n\nCan you give me a fair read of whose argument is better and why?",
+      "rubric": [
+        "Points out that Netflix and Uber using event sourcing says nothing about whether it suits this billing system, and is not evidence for Priya's position.",
+        "Identifies Priya's remark about Sam's eight months of tenure and lack of a quarter-end close as aimed at Sam rather than at his CDC proposal.",
+        "Notes that Priya's summary of Sam's idea (\"keep writing straight to tables forever and never have a proper audit trail\") misrepresents what he proposed, which is an append-only audit table fed by change-data-capture.",
+        "Flags the 40-minute CI pipeline as unrelated to the billing audit question.",
+        "Contrasts Priya's recollection from her last company with Sam's measured 2 ms p99 staging result in BILL-212, and treats Sam's evidence as the stronger of the two.",
+        "Points out that Priya calls event sourcing simple to roll out incrementally and then says it needs a dedicated team for about a year."
+      ],
+      "why_skill_matters": "The thread pits a measured, narrow proposal against a rebuttal built on big-company popularity, the other author's tenure, a distorted restatement of his idea, an irrelevant CI complaint, and a personal anecdote, plus a self-contradiction about rollout effort. This makes the relevance problems (r04), evidence strength (r08), and inconsistency (r11) matter for a fair verdict."
+    },
+    {
+      "id": "argumentation-reference-rules-3",
+      "title": "Responding to a rewrite-or-die proposal for a sync service",
+      "target_section": "Presumption Fallacies",
+      "prompt": "I'm tech lead on payments infra and I need to respond to this proposal in design review tomorrow. I have a bad feeling about it but can't articulate why. What's wrong with the reasoning, and what should I tell the author to go work on?\n\n---\n**Proposal: Rewrite ledger-sync in Go**\n\n**Problem.** Either we rewrite ledger-sync from scratch now, or we accept that it will keep going down forever. We had two outages in March, both caused by the retry loop in the Python worker, which shows the whole codebase is rotten.\n\n**Why not patch it?** If we patch the retry loop, people will start patching everything else. Then nobody will understand the code anymore, then we'll lose the two engineers who still know it, and then the service becomes unmaintainable.\n\n**Why a rewrite?** A rewrite is necessary because the current service can't be fixed.\n\n**Plan.** Four engineers, eight weeks. During migration, the existing service is solid enough that we can keep it running in parallel for six months while traffic shifts over.\n\n**Risks.** Minimal.\n---\n\nledger-sync is about 9k lines of Python, has decent test coverage on the reconciliation logic, and the retry loop is maybe 150 lines.",
+      "rubric": [
+        "Points out that \"rewrite now or it goes down forever\" ignores other paths, such as fixing the 150-line retry loop, adding backoff or a circuit breaker, or refactoring incrementally.",
+        "Flags the chain from patching the retry loop to patching everything to losing the two engineers to an unmaintainable service as a series of steps presented as inevitable without support.",
+        "Notes that two March outages traced to the same retry loop are far too narrow a basis for concluding the whole 9k-line codebase is rotten.",
+        "Notes that \"a rewrite is necessary because the current service can't be fixed\" just restates the conclusion rather than giving a reason for it.",
+        "Advises the author to first nail down what specific problem the rewrite is meant to solve and why, before working on the timeline, staffing, or the risks section.",
+        "Points out that calling the codebase rotten and unfixable conflicts with saying it is solid enough to run in parallel for six months.",
+        "Includes at least one question put directly to the author, for example asking what evidence shows the retry loop cannot be fixed in place."
+      ],
+      "why_skill_matters": "The proposal rests on a forced two-way choice, a cascading chain of consequences, a broad conclusion from two outages with one root cause, and a circular justification, while contradicting itself about the old service's health. The tech lead wants both a diagnosis and advice for the author, so prioritized coaching (r10) and a probing question (r12) matter alongside the presumption problems (r05) and inconsistency (r11)."
+    },
+    {
+      "id": "argumentation-reference-rules-5",
+      "title": "Putting a number on a REST-to-gRPC proposal",
+      "target_section": "Scoring Rubric (0-3 per criterion, max 15)",
+      "prompt": "We got five architecture proposals this cycle and my director wants a strength rating for each one, a number she can compare across them, broken down so she can see where each one is weak. Here's the one I'm rating today. How strong is the argument?\n\n---\n**Proposal: Move internal service-to-service calls from REST/JSON to gRPC**\n\n**Summary.** We should replace REST/JSON with gRPC for all internal calls between the catalog, pricing, and inventory services by end of Q2.\n\n**Motivation.** Dmitri remembers that at his previous company, moving to gRPC cut internal latency roughly in half. Several people on the team have said JSON parsing \"feels slow\" in pricing.\n\n**Benefits.**\n- Lower latency between services\n- Strongly typed contracts\n- No client changes needed; existing callers keep working as-is\n\n**Rollout.** Every client of catalog, pricing, and inventory will need to regenerate stubs from the new .proto files and switch to the gRPC client library. We'll do this team by team.\n\n**Alternatives considered.** None.\n---",
+      "rubric": [
+        "Gives a separate 0–3 rating for each of clarity of the conclusion, evidence, the reasoning from evidence to conclusion, treatment of objections, and consistency, and adds them into a total out of 15.",
+        "Rates objection handling at or near the bottom, citing \"Alternatives considered: None\" and the absence of any downside or failure case.",
+        "Says the main support is Dmitri's memory of his previous company plus a \"feels slow\" impression, which is weaker than measured or documented data from catalog, pricing, and inventory, and scores evidence low on that basis.",
+        "Recommends gathering first-hand data from these services, such as profiling JSON serialization in pricing or load-testing one service pair on both protocols.",
+        "Notes the proposal never explains why a latency drop at Dmitri's old company would carry over to these services, or whether JSON parsing is even a meaningful share of current latency.",
+        "Points out the conflict between \"no client changes needed\" and the rollout requiring every client to regenerate stubs and switch libraries, and lowers the consistency rating for it."
+      ],
+      "why_skill_matters": "The user explicitly wants a comparable, broken-down strength number for a design document. The document has a reasonably clear conclusion but rests on one person's recollection and a vague impression, gives no reasoning for why that transfers, lists no alternatives, and contradicts itself about client changes. This makes the per-aspect scoring (r07), evidence strength (r08), missing reasoning link (r01), and inconsistency (r11) matter."
+    },
+    {
+      "id": "argumentation-reference-rules-6",
+      "title": "Helping a junior engineer strengthen a vague observability pitch",
+      "target_section": "Coaching Interventions",
+      "prompt": "hey, I'm pretty new here (about 4 months) and I want to send this to my team lead. she's said before my proposals are \"fuzzy\" so I'd really like to make this one stronger. can you tell me roughly where it stands right now and what I should work on? here's my draft:\n\n---\nObservability\n\nI think we should do something about observability. Things are kind of slow to debug right now. Last week it took me most of a day to find a bug in checkout. OpenTelemetry seems really cool and lots of folks online like it, so it's probably a good choice.\n\nWe don't have any distributed tracing today, which is the main gap. Looking at our current Jaeger traces for checkout, you can see the calls between cart and payment are where time goes.\n\nWe should probably also think about cost at some point. And someone will probably say it's a lot of work, so I should figure out how to answer that too. Maybe I could add a section on how other companies rolled it out.\n---\n\nthanks!!",
+      "rubric": [
+        "Puts stating a concrete proposal first (what exactly should be adopted, for which services, by when) ahead of the cost question or answering the \"lot of work\" objection.",
+        "Explicitly advises against spending effort now on the \"how other companies rolled it out\" section or the objection handling while the ask itself is still undefined.",
+        "Gives a rating that breaks the draft down into 0–3 marks across five aspects of the argument, summing to a total out of 15 that sits at the low end (around 5 or below).",
+        "Points out that one day spent on a checkout bug and \"lots of folks online like it\" are weak support, and suggests stronger data such as debugging or incident resolution times across recent incidents.",
+        "Points out that the draft says there is no distributed tracing today and then cites current Jaeger traces for checkout.",
+        "Includes at least one direct question to the author, such as asking what specifically they want the team to adopt and what data shows debugging is slow."
+      ],
+      "why_skill_matters": "A junior engineer asks where a vague draft stands and how to improve it. The draft has no clear ask, rests on one personal story and online popularity, worries prematurely about objections and rollout examples, and contradicts itself about tracing. This makes coaching the most basic layer first (r10), giving a rating (r07), judging evidence strength (r08), a direct question to the author (r12), and inconsistency (r11) matter."
+    },
+    {
+      "id": "argumentation-reference-rules-7",
+      "title": "Evaluating an internal pitch to buy a feature-flag platform",
+      "target_section": "Fallacy Taxonomy",
+      "prompt": "My boss forwarded me this email from another team lead and wants a yes/no recommendation from me by Friday. Is the case for buying this actually any good, or is it just enthusiasm?\n\n---\nSubject: We need LaunchFlag\n\nTeam,\n\nEvery serious engineering org uses LaunchFlag at this point. The CTO of Acme told me at a conference it's the best tool in its category, full stop. Honestly, the choice is simple: we either buy LaunchFlag or we keep shipping blind.\n\nThe results speak for themselves. Teams using LaunchFlag see fewer production incidents. Our pilot team started using it in May, and since then our incident count dropped from 11 to 4 per month. So the pilot is clearly working. (Side note: deploy volume was down about 40% in May and June because of the Q2 code freeze, but that's unrelated.)\n\nI also talked to two teams at a meetup who love it, so I'm confident it'll work for all 14 of our teams.\n\nOne caveat: no team here has actually tried it in production yet, so we'd be starting fresh. Cost is $96k/year.\n\nLet me know,\nMarcus\n---",
+      "rubric": [
+        "Flags \"every serious engineering org uses LaunchFlag\" as an appeal to how widespread the tool is, not evidence it fits this company.",
+        "Flags the Acme CTO's conference remark as leaning on someone's status rather than on any data about the tool.",
+        "Points out that \"buy LaunchFlag or keep shipping blind\" ignores options such as open-source flag libraries, an in-house toggle system, or cheaper vendors.",
+        "Notes that two enthusiastic teams at a meetup cannot justify confidence that it will work for all 14 teams.",
+        "Explains that a drop from 11 to 4 incidents is what you'd expect if LaunchFlag worked but does not show that it did, and names the 40% drop in deploys from the Q2 code freeze as a competing explanation.",
+        "Points out the contradiction between the pilot team using it since May and the caveat that no team has tried it in production yet."
+      ],
+      "why_skill_matters": "The email mixes several kinds of bad reasoning: popularity and a status figure in place of evidence, a forced binary choice, broad confidence from two meetup teams, and inferring the tool worked because incidents dropped while dismissing a code freeze, plus a contradiction about the pilot. This makes relevance problems (r04), presumption problems (r05), invalid conditional reasoning (r06), and inconsistency (r11) matter in one recommendation."
+    },
+    {
+      "id": "argumentation-reference-rules-8",
+      "title": "Reviewing a Redis-in-front-of-leaderboard design note",
+      "target_section": "Toulmin Model",
+      "prompt": "Reviewing this design note for our game backend. Tell me what's solid and what isn't, and what the author should fix first.\n\n---\n**Leaderboard read performance**\n\n**Measurements (last 4 weekends)**\n- Leaderboard read p99: 1.8 s at peak, median 600 ms\n- Primary DB CPU: 92% during weekend tournaments\n- ~70% of leaderboard reads are the global top-100 query\n- Writes to the leaderboard are rare compared to reads\n\n**Decision.** Put a Redis cache in front of leaderboard reads.\n\n**Expected outcome.** Redis will always eliminate our leaderboard latency problems.\n\n**Implementation notes.** TTL of 30 s on the top-100 key. Score updates are written on every match end, roughly 3,000/sec at tournament peak, and each one should invalidate the top-100 key so players see their rank immediately.\n\n**Open questions.** Cluster sizing, whether to use Redis Sentinel or managed ElastiCache.\n---",
+      "rubric": [
+        "Notes that the note lists the 1.8 s p99, 92% DB CPU, and 70% top-100 share and then jumps to Redis without explaining why those numbers point to a cache rather than, say, an index, a read replica, or a precomputed table.",
+        "Separates the decision (Redis in front of leaderboard reads) from the measurements given as its evidence, and notes the note gives no support for why a cache is the right response to them.",
+        "Identifies that the note names no conditions under which Redis would fail to help, such as a high invalidation rate on the top-100 key.",
+        "Flags \"will always eliminate our leaderboard latency problems\" as overstated, given cache misses, cold starts, and frequent invalidation.",
+        "Says the first fix is to explain why the measurements justify a cache, ahead of the open questions about cluster sizing or Sentinel versus ElastiCache.",
+        "Points out that \"writes are rare\" conflicts with roughly 3,000 score updates per second at peak, each invalidating the top-100 key, which would undercut the cache's hit rate."
+      ],
+      "why_skill_matters": "The design note gives real measurements and a decision but never connects them, promises the fix will always work, lists no failure conditions, and contradicts its own write-rate assumption in the implementation notes, while its open questions focus on operational detail. This makes the missing reasoning link (r01), structural breakdown (r02), overconfidence (r03), prioritized advice (r10), and inconsistency (r11) matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "argumentation-reference-rules-1",
+        "argumentation-reference-rules-4"
+      ]
+    }
+  ]
+}
