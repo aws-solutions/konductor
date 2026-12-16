@@ -214,6 +214,32 @@ test('lockdown: a call with a model names that model as the small model, so no t
   assert.ok(!('small_model' in oc.judgeConfig({ region: 'us-west-2' })));
 });
 
+test('prompt cache: a call with a nonce replaces the build agent system prompt with a short one that opens with the nonce (12-16)', () => {
+  const nonce = 'a'.repeat(32);
+  const config = oc.judgeConfig({ modelId: TERRA, region: 'us-west-2', maxOutputTokens: LIMIT, nonce });
+  const prompt = config.agent.build.prompt;
+  assert.ok(prompt.startsWith(`Judge call ${nonce}.`), prompt);
+  assert.ok(prompt.split(/\s+/).length < 60, 'a short prompt');
+  assert.deepEqual(Object.keys(config.agent), ['build']);
+  assert.ok(!('agent' in oc.judgeConfig({ modelId: TERRA, region: 'us-west-2', maxOutputTokens: LIMIT })), 'no nonce, no agent entry');
+  assert.throws(() => oc.judgeConfig({ modelId: TERRA, region: 'us-west-2', maxOutputTokens: LIMIT, nonce: 'short' }), /nonce/);
+});
+
+test('prompt cache: every sandbox gets its own random nonce, so no two calls share a system prompt start (12-16)', () => {
+  helpers.withTmp((dir) => {
+    const starts = new Set();
+    for (const modelId of [OPUS, TERRA, OPUS]) {
+      const sandbox = oc.makeSandbox({ modelId, region: 'us-west-2', maxOutputTokens: LIMIT, tmpRoot: dir });
+      const config = JSON.parse(fs.readFileSync(path.join(sandbox.project, 'opencode.json'), 'utf8'));
+      const prompt = config.agent.build.prompt;
+      assert.match(prompt, /^Judge call [0-9a-f]{32}\./);
+      starts.add(prompt.slice(0, 43));
+      oc.removeSandbox(sandbox.root);
+    }
+    assert.equal(starts.size, 3);
+  });
+});
+
 test('lockdown: the region comes from the settings and no AWS profile is ever set', () => {
   const config = oc.judgeConfig({
     modelId: TERRA,
@@ -328,12 +354,14 @@ test('sandbox: a private 0700 dir, a 0600 config only in the project dir, empty 
     }
     const configFile = path.join(sandbox.project, 'opencode.json');
     assert.equal(mode(configFile), 0o600);
+    const written = JSON.parse(fs.readFileSync(configFile, 'utf8'));
     assert.deepEqual(
-      JSON.parse(fs.readFileSync(configFile, 'utf8')),
+      written,
       oc.judgeConfig({
         modelId: TERRA,
         region: 'us-west-2',
         maxOutputTokens: LIMIT,
+        nonce: written.agent.build.prompt.split(' ')[2].replace('.', ''),
       }),
     );
     for (const sub of [sandbox.xdgConfig, sandbox.xdgData, sandbox.xdgState])
@@ -766,6 +794,7 @@ test('judgeCall: the command line is opencode run --standalone --format json --t
         modelId: OPUS,
         region: CONFIG.aws_region,
         maxOutputTokens: LIMIT,
+        nonce: config.agent.build.prompt.split(' ')[2].replace('.', ''),
       }),
     );
     assert.equal(

@@ -33,6 +33,7 @@ const {
 } = require('./labels');
 const { ARMS } = require('./layout');
 const { panelLines } = require('./judge-panel');
+const { cacheLines } = require('./prompt-cache');
 const { redact } = require('./redact');
 const {
   CONTROLS_LINE,
@@ -464,6 +465,8 @@ function headLines(report) {
     '',
     // The judges of this reading and their calibration (judge-panel.js), set by run-report.js.
     ...(report.panel ? panelLines(report.panel) : []),
+    // Whether a judge seat read a provider prompt cache (prompt-cache.js), set by run-report.js from the ledger.
+    ...(report.prompt_cache ? cacheLines(report.prompt_cache) : []),
   ];
   if (report.provider === 'stub')
     lines.push(
@@ -722,5 +725,6 @@ module.exports = {
   trimHistory,
   spendOf,
   buildReport,
+  headLines,
   renderReportMarkdown,
 };

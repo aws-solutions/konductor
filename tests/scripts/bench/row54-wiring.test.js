@@ -172,6 +172,10 @@ test('the plan prints the rerun block: skill text, pilot tasks, each seat with i
     assert.match(text, /judge seat xai: us\.xai\.grok-4\.7 on kiro-cli \(pinned, credits\)/);
     assert.match(text, /judge seat openai: us\.openai\.gpt-6\.1-terra on opencode \(Bedrock, USD\)/);
     assert.match(text, /^fresh session per judge call: yes/m);
+    // 12-16: every opencode seat's call opens its system prompt with its own nonce (opencode.js judgeConfig).
+    assert.match(text, /judge seat openai: [^\n]+\n {4}judge prompt cache: per-call start/);
+    assert.match(text, /judge seat xai: [^\n]+\n {4}judge prompt cache: kiro-cli session, start not set by the bench/);
+    assert.deepEqual(plan.rerun.seats.map((s) => s.prompt_cache), plan.rerun.seats.map((s) => (s.backend === 'kiro' ? 'kiro-cli session, start not set by the bench' : 'per-call start')));
     assert.match(text, /credit fit \(reserve and settle\): spent 0 \+ expected [\d.]+ \+ \d+ reserves? of 15 = [\d.]+ <= cap 1350: fits/);
     assert.equal(plan.rerun.kiro.cap_credits, 1350);
   }));

@@ -45,6 +45,7 @@ const { createJudgeInput } = require('./judge-input');
 const { RUNNABLE_STATUSES, planJudging } = require('./judge-job');
 const { labelSkill } = require('./labels');
 const { readLedger } = require('./ledger');
+const { cacheReadsBySeat } = require('./prompt-cache');
 const { buildPlan } = require('./plan');
 const { panelOf } = require('./judge-panel');
 const { JsonFileError } = require('./read-file');
@@ -436,6 +437,8 @@ function collectReport({
   });
   // Which judges read this run and whether each passed calibration (judge-panel.js); report.md names them at the top.
   report.panel = panelOf(config);
+  // Per seat, the calls of this run that read a provider prompt cache (prompt-cache.js); report.md names a seat that did.
+  report.prompt_cache = cacheReadsBySeat({ ledgerFile, runId: layout.runId, config });
   return {
     report,
     markdown: renderReportMarkdown(report),

@@ -1139,8 +1139,17 @@ function recordValidJudgment(ctx, job, outcome, state, refusals) {
   });
   const setAside = storing(() => writeJudgment(job, record, now));
   ctx.summary.results.judged.push(job.label);
+  // Every call must be a cold start (12-16): the tokens a provider prompt cache served are logged per call and summed
+  // per seat, so a cache read shows at once and in the job's last lines.
+  const cacheRead = Number(record.usage?.cache_read_tokens) || 0;
+  const tally = (ctx.summary.prompt_cache[job.seat] ??= { calls: 0, read_calls: 0, read_tokens: 0 });
+  tally.calls += 1;
+  if (cacheRead > 0) {
+    tally.read_calls += 1;
+    tally.read_tokens += cacheRead;
+  }
   log(
-    `  ${job.label}: score ${record.score.toFixed(2)}${state.attempts > 1 ? ` after ${state.attempts} tries` : ''}${setAside ? ` (stale judgment kept as ${path.basename(setAside)})` : ''}`,
+    `  ${job.label}: score ${record.score.toFixed(2)}, prompt cache read ${cacheRead} tokens${state.attempts > 1 ? ` after ${state.attempts} tries` : ''}${setAside ? ` (stale judgment kept as ${path.basename(setAside)})` : ''}`,
   );
 }
 
@@ -1285,6 +1294,8 @@ function newJudgingSummary(scale) {
     warnings: [],
     usd: 0,
     estimated: null,
+    // Per seat, the calls of this job and those a provider prompt cache served: { calls, read_calls, read_tokens }.
+    prompt_cache: {},
   };
 }
 
@@ -1399,6 +1410,8 @@ function finishJudging({ summary, jobs, estimated, log }) {
   describeJobs(summary, jobs);
   summary.estimated = estimated;
   if (summary.estimated) log(`judge: ${estimatedCallsLine(summary.estimated)}`);
+  for (const [seat, t] of Object.entries(summary.prompt_cache))
+    if (t.read_calls) log(`judge: PROMPT CACHE: seat ${seat} read a provider prompt cache on ${t.read_calls} of ${t.calls} calls (${t.read_tokens} tokens)`);
   if (summary.cut_off)
     log(
       `judge: ${summary.cut_off} reply(ies) cut off at the output limit and not used; raise judge_max_output_tokens, or the seat's entry in judge_max_output_tokens_by_seat, if this keeps happening`,

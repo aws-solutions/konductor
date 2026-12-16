@@ -45,6 +45,9 @@ const path = require('path');
 const { seatsOf, rubricWriterModel, judgeBackend, judgeConcurrency } = require('./config');
 const kiroJudge = require('./kiro-judge');
 const hostMemory = require('./host-memory');
+// What an opencode seat's prompt cache is (opencode.js judgeConfig gives each call its own nonce first). Kept here
+// because plan may not load opencode.js, which spawns processes.
+const PROMPT_CACHE = 'per-call start';
 const { MIN_PANEL_FAMILIES, judgeSeats, panelRefusal } = require('../../../bench/judge/family');
 const { WORST_PER_CALL } = require('../../../bench/cap/creditledger');
 const { KIRO_LEDGER_FILE, MEASURED_SUBJECT_CREDITS } = kiroJudge;
@@ -725,7 +728,12 @@ function rerunPlan(context, rows) {
     subject_bin: config.subject_bin,
     subject_bin_sha256: config.subject_bin_sha256,
     rubric_writer: rubricWriterModel(config),
-    seats: seatsOf(config).map((seat) => ({ seat, model: config.models.judges[seat], backend: judgeBackend(config, seat) })),
+    // An opencode call opens its system prompt with its own nonce (opencode.js judgeConfig), so no provider prefix cache
+    // can serve it; a kiro-cli seat's start is kiro-cli's own (12-16: grok's Bedrock prefix cache in rows 54, 56a, 56-b1).
+    seats: seatsOf(config).map((seat) => {
+      const backend = judgeBackend(config, seat);
+      return { seat, model: config.models.judges[seat], backend, prompt_cache: backend === 'kiro' ? 'kiro-cli session, start not set by the bench' : PROMPT_CACHE };
+    }),
     fresh_session: kiroJudge.FRESH_SESSION,
     kiro: kiroModels.size || kiroSubject
       ? { calls: kiroCalls, subject_calls: subjectCalls, cap_credits: cap, spent_credits: spent, expected_credits: expected, p90_credits: p90, worst_credits: worst, reserves, need_credits: need, fits: cap !== null && need <= cap }
@@ -759,8 +767,10 @@ function renderRerun(rerun) {
       ? `  Claude Code: ${rerun.subject_bin} (sha256 ${rerun.subject_bin_sha256.slice(0, 12)}, checked before the pairs job)`
       : '  Claude Code: claude on PATH (no pin set)');
   lines.push(`  checklist writer: ${rerun.rubric_writer}`);
-  for (const s of rerun.seats)
+  for (const s of rerun.seats) {
     lines.push(`  judge seat ${s.seat}: ${s.model} on ${s.backend === 'kiro' ? 'kiro-cli (pinned, credits)' : 'opencode (Bedrock, USD)'}`);
+    lines.push(`    judge prompt cache: ${s.prompt_cache}`);
+  }
   const f = rerun.families;
   lines.push(`  judge families: ${f.seats.map((s) => `${s.seat} ${s.family ?? 'unknown'}`).join(', ')} (${f.seated} of ${MIN_PANEL_FAMILIES} seated, none the agent's ${f.subject ?? 'unknown'}): ${f.refusal ? `REFUSED: ${f.refusal}` : 'ok (SR-24)'}`);
   lines.push(`fresh session per judge call: ${rerun.fresh_session ? 'yes' : 'NO'} (opencode: a private sandbox per call; kiro-cli: own scratch HOME, new conversation, no resume flag, no stored reply read back)`);

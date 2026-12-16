@@ -1694,6 +1694,26 @@ test('the summary counts the judge calls charged at the estimate, per model, and
     );
   }));
 
+test('each judged call logs the prompt cache tokens it read, and the end of the job names a seat that read a cache (12-16)', () =>
+  withRepo(async ({ config, run }) => {
+    const grokModel = Object.values(config.models.judges)[0];
+    const stub = stubJudge(async (args) => {
+      const result = okResult(labelsReply(args.prompt));
+      return args.modelId === grokModel ? { ...result, usage: { ...result.usage, cache_read_tokens: 1745 } } : result;
+    });
+    const logs = [];
+    const summary = await run(stub, { log: (line) => logs.push(line) });
+    assert.equal(summary.status, 'done');
+    const judged = logs.filter((line) => /: score \d\.\d\d/.test(line));
+    assert.ok(judged.length > 0 && judged.every((line) => /, prompt cache read \d+ tokens/.test(line)), judged.join('\n'));
+    assert.ok(judged.some((line) => line.includes('prompt cache read 1745 tokens')));
+    assert.ok(judged.some((line) => line.includes('prompt cache read 0 tokens')));
+    const seat = Object.keys(config.models.judges)[0];
+    const hits = stub.calls.filter((call) => call.modelId === grokModel).length;
+    assert.ok(logs.some((line) => line === `judge: PROMPT CACHE: seat ${seat} read a provider prompt cache on ${hits} of ${hits} calls (${hits * 1745} tokens)`), logs.join('\n'));
+    assert.deepEqual(summary.prompt_cache[seat], { calls: hits, read_calls: hits, read_tokens: hits * 1745 });
+  }));
+
 test('a projection equal to max_usd runs; a hundredth of a cent above it refuses', () =>
   withRepo(async ({ layout, run }) => {
     // With every judgment stale, `plan` (which counts a file as done) passes and the job's own projection decides.

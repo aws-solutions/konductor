@@ -29,6 +29,7 @@
  */
 'use strict';
 
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -44,6 +45,8 @@ const MODEL_ID = /^[A-Za-z0-9._:/-]{3,120}$/;
 // does not have ("Variant unavailable for ..."), before any model call.
 const REASONING_EFFORT = /^[a-z]{3,10}$/;
 const SESSION_ID = /"sessionID":"(ses_[A-Za-z0-9_]{1,100})"/;
+// A call's random start of its system prompt (judgeConfig): 16 random bytes in hex, no key material.
+const NONCE = /^[0-9a-f]{32}$/;
 const PROVIDER = 'amazon-bedrock';
 // A fixed session title. Without --title, OpenCode starts the session with a default title and then makes a second
 // model call to write a real one, and that call sends the first user message (the whole judge prompt, answer included)
@@ -121,9 +124,11 @@ const isOutputLimit = (value) =>
  * `modelId` the config holds that model's entry, with `maxOutputTokens` as its output limit; a config for no model
  * (the version probe) has none.
  */
-function judgeConfig({ modelId = null, region, maxOutputTokens }) {
+function judgeConfig({ modelId = null, region, maxOutputTokens, nonce = null }) {
   if (typeof region !== 'string' || !region)
     throw new TypeError('judgeConfig: region is required (config.aws_region)');
+  if (nonce !== null && !NONCE.test(nonce))
+    throw new TypeError('judgeConfig: nonce must be 32 lowercase hex characters (makeSandbox makes one per call)');
   const bedrock = { settings: { region } };
   if (modelId !== null) {
     if (!isOutputLimit(maxOutputTokens))
@@ -160,8 +165,20 @@ function judgeConfig({ modelId = null, region, maxOutputTokens }) {
     providers: { [PROVIDER]: bedrock },
     permission,
     tools: { execute: false },
+    // The default (`build`) agent's system prompt, replaced by a short one that opens with the call's own nonce, so
+    // no two calls share a prompt start a provider could cache (12-16: grok read a Bedrock prefix cache on 515 of
+    // 1,148 row 56-b1 calls, from OpenCode's fixed default system prompt). The judge prompt (the user message) is
+    // unchanged.
+    ...(nonce === null ? {} : { agent: { build: { prompt: judgeSystemPrompt(nonce) } } }),
   };
 }
+
+/**
+ * The system prompt of a call (a judgment or a checklist): the nonce first, then only what holds for both kinds; the
+ * task itself is all in the user message.
+ */
+const judgeSystemPrompt = (nonce) =>
+  `Judge call ${nonce}. Do exactly what the user message asks, in the format it asks for. You have no tools; reply in plain text only.`;
 
 /** The model name OpenCode is given: the name of the model's entry in the call's config. */
 const opencodeModelId = (modelId) => configIdFor(modelId);
@@ -304,7 +321,9 @@ function makeSandbox({
   maxOutputTokens,
   tmpRoot = os.tmpdir(),
 }) {
-  const config = judgeConfig({ modelId, region, maxOutputTokens });
+  // A model call gets its own nonce; the version probe (no model) needs none.
+  const nonce = modelId === null ? null : crypto.randomBytes(16).toString('hex');
+  const config = judgeConfig({ modelId, region, maxOutputTokens, nonce });
   if (!sandboxHookInstalled) {
     sandboxHookInstalled = true;
     process.on('exit', () => {
@@ -915,6 +934,7 @@ module.exports = {
   judgeEnv,
   exportedSecrets,
   makeSandbox,
+  removeSandbox,
   estimateUsage,
   judgeCall,
   judgeCallError,

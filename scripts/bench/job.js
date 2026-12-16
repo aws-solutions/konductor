@@ -305,6 +305,8 @@ async function judgeJob(request, { dryRun, print, judgeOptions }) {
       },
       usd: summary.usd,
       skipped: summary.skipped,
+      // Per seat { calls, read_calls, read_tokens }: the prompt cache reads of this job's calls (12-16).
+      prompt_cache: summary.prompt_cache,
     },
   };
 }
