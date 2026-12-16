@@ -98,6 +98,9 @@ Options
   --ladder <file>    checklists and judge: a dose ladder whose items --skills may also name.
   --scale <scale>    judge only, required: items (reading B) or outcome (reading A).
   --redo-cached <seat>  judge only: set aside the seat's judgments that read a provider prompt cache, ask them again.
+  --row-cap <usd> --row-ledger <file> --call-worst <usd>
+                     judge only, together: one USD stop for a row across its stages' ledgers; a call reserves
+                     1.5 x the measured worst call in the row ledger first.
   --provider <name>  live (default) or stub (no model call). A run id stub or stub-<name> takes only stub, and stub only there.
   --dry-run          List the work and stop: nothing is spent or written.
 
@@ -268,6 +271,7 @@ async function judgeJob(request, { dryRun, print, judgeOptions }) {
     scale: request.scale,
     ladder: request.ladder,
     redoCached: request.redoCached,
+    rowCap: request.rowCap,
     dryRun,
     log: print,
     ...judgeOptions,

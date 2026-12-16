@@ -3672,6 +3672,68 @@ test('--redo-cached xai: a dry run moves nothing and projects the cached ones; t
     assert.deepEqual([rerun.redo_cached.found, rerun.redo_cached.labels], [1, []], 'only the unplanned one is still listed');
   }, THREE_FAMILIES));
 
+// ---- --row-cap: one USD stop for a row across the ledgers of its stages (row 66) -----------------------------------
+
+test('guardLedger: each call reserves max(its reserve, 1.5 x the measured worst) in the row ledger too, settles there to its real cost, and is refused before the cap', async () =>
+  helpers.withTmpAsync(async (dir) => {
+    const { guardLedger, rowCapState } = require('../../../scripts/bench/lib/row-cap');
+    const { createLedger } = require('../../../scripts/bench/lib/ledger');
+    const main = createLedger({ file: path.join(dir, 'main.jsonl'), limits: { max_usd: 100, total_cap_usd: 100 }, runId: 'r1', now: () => NOW_MS });
+    const rowFile = path.join(dir, 'row.jsonl');
+    const guarded = guardLedger(main, { file: rowFile, capUsd: 0.5, callWorstUsd: 0.1, now: () => NOW_MS });
+    const a = await guarded.reserve(0.02, 'x:outcome:grok:with');
+    assert.equal(rowCapState({ file: rowFile, capUsd: 0.5, callWorstUsd: 0.1, now: () => NOW_MS }).reserved, 0.15, 'the row reserves the 1.5 x worst floor');
+    a.settle({ reportedUsd: 0.04, usage: { input_tokens: 1, output_tokens: 1 } });
+    const after = rowCapState({ file: rowFile, capUsd: 0.5, callWorstUsd: 0.1, now: () => NOW_MS });
+    assert.deepEqual([after.spent, after.reserved, Number(after.left.toFixed(4)), after.callReserve, after.fits], [0.04, 0, 0.46, 0.15, true]);
+    assert.equal(readLedger(path.join(dir, 'main.jsonl')).total, 0.04, 'the stage ledger books the same real cost');
+    // Three calls in flight hold 0.45 of the 0.46 left: a fourth reserve is refused and books nothing in either ledger.
+    const held = [await guarded.reserve(0.02, 'b'), await guarded.reserve(0.02, 'c'), await guarded.reserve(0.02, 'd')];
+    await assert.rejects(guarded.reserve(0.02, 'e'), SpendStopError);
+    const at = { now: () => NOW_MS };
+    assert.equal(Number(readLedger(path.join(dir, 'main.jsonl'), at).reserved.toFixed(4)), 0.06, 'the refused call reserved nothing in the stage ledger');
+    for (const h of held) h.cancel();
+    assert.equal(readLedger(rowFile, at).reserved, 0);
+  }));
+
+test('--row-cap: the plan prints the row stop and refuses when one call\'s reserve is above what is left; the run stops at the cap', () =>
+  withRepo(async ({ dir, layout, config, run }) => {
+    const rowFile = path.join(dir, 'row.jsonl');
+    const lines = [];
+    const dry = await run(stubJudge(), { dryRun: true, rowCap: { capUsd: 41, file: rowFile, callWorstUsd: 0.1105 }, log: (l) => lines.push(l) });
+    assert.equal(dry.status, 'dry-run');
+    assert.ok(lines.some((l) => /^judge: row cap: USD 41\.00 across the row's ledgers, kept in .*row\.jsonl: 0\.00 spent, 0\.00 reserved, 41\.00 left; a call reserves USD 0\.1658 \(1\.5 x the measured worst call 0\.1105\) and settles to its real cost$/.test(l)), lines.join('\n'));
+    const tight = await run(stubJudge(), { dryRun: true, rowCap: { capUsd: 0.1, file: rowFile, callWorstUsd: 0.1105 } });
+    assert.equal(tight.status, 'refused');
+    assert.match(tight.refused.join('\n'), /row cap: one call reserves USD 0\.1658, above the USD 0\.1000 left of the row's USD 0\.10 cap/);
+    // A real run: each call books 0.05 in the ledger it is given; the row cap of 0.5 holds 0.5 / 0.15 calls in flight
+    // at a time and stops the job before its spend can pass 0.5.
+    const stub = stubJudge(async (args) => {
+      const reservation = await args.ledger.reserve(config.estimate_usd_per_call.judge, args.label);
+      reservation.settle({ model: args.modelId, reportedUsd: 0.05, usage: { input_tokens: 10, output_tokens: 10 }, ok: true });
+      return okResult(labelsReply(args.prompt));
+    });
+    const real = await run(stub, { rowCap: { capUsd: 0.5, file: rowFile, callWorstUsd: 0.1 } });
+    assert.equal(real.status, 'stopped', JSON.stringify(real.stop));
+    assert.equal(real.stop.kind, 'spend');
+    const rowTotal = readLedger(rowFile).total;
+    assert.ok(rowTotal <= 0.5 + 1e-9, `row spend ${rowTotal}`);
+    assert.ok(stub.calls.length < 30, `stopped early: ${stub.calls.length} calls`);
+  }));
+
+test('job main judge --row-cap: needs --row-ledger and --call-worst with it, and is the judge job\'s only', () =>
+  withRepo(async ({ layout, tmpRoot }) => {
+    const base = ['judge', '--scale', 'items', '--skills', SKILL, '--root', layout.root, '--dry-run'];
+    const err = [];
+    const code = await job.main([...base, '--row-cap', '41'], { out: () => {}, err: (t) => err.push(t) }, { judgeOptions: jobOptions(tmpRoot, stubJudge().judgeCall) });
+    assert.equal(code, 64);
+    assert.match(err.join(''), /--row-cap, --row-ledger and --call-worst go together/);
+    assert.throws(() => launchLib.resolveJobRequest('pairs', { skills: SKILL, root: layout.root, rowCap: '41', rowLedger: 'x', callWorst: '0.1' }), /--row-cap is an option of the judge job only/);
+    const ok = await runJobMain([...base, '--row-cap', '41', '--row-ledger', path.join(layout.root, 'row.jsonl'), '--call-worst', '0.1105'], jobOptions(tmpRoot, stubJudge().judgeCall));
+    assert.equal(ok.code, 0, ok.out + ok.err);
+    assert.match(ok.out, /row cap: USD 41\.00/);
+  }));
+
 test('job main judge --redo-cached: refused on a seat the panel does not have and on a job that is not judge', () =>
   withRepo(async ({ layout, tmpRoot }) => {
     const err = [];

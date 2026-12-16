@@ -134,8 +134,8 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
     if (id === '56-b4') assert.equal(r[id].approved, null, '56-b4 waits for its baselines and the owner');
     else assert.match(r[id].approved, /^owner 12-14 about 15:00 UTC: 'approved and lets start each one'/, `${id}: approved by the owner`);
     credits += r[id].caps[0].value;
-    // Row 66 (12-16) books its 56 stages, USD 31.1 of its 41, into this ledger between 56-b2 and 56-b3.
-    dollars = Math.round((dollars + r[id].caps[1].value + (id === '56-b3' ? 31.1 : 0)) * 10) / 10;
+    // Row 66 (12-16) may book up to its whole USD 41 into this ledger between 56-b2 and 56-b3.
+    dollars += r[id].caps[1].value + (id === '56-b3' ? 41 : 0);
     const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'row56', `config-${id}.json`), 'utf8'));
     assert.deepEqual([cfg.kiro_cap_credits, cfg.total_cap_usd], [credits, dollars], `${id}: the config caps are the row caps added up to this row`);
     assert.deepEqual([cfg.subject_backend, cfg.models.subject, cfg.skills_root], ['kiro', 'claude-sonnet-5.5', '../r56-skills']);
@@ -729,9 +729,13 @@ test('row 66 asks again only grok\'s cached judgments of rows 54, 56a and 56-b1,
   assert.equal(r.approved, "owner 12-16 21:15 UTC: 'Approve row 66 at a $41 cap'");
   assert.equal(r.env.AWS_PROFILE, 'default');
   assert.equal(r.pinSkills.ref, '715c8f2d820585523534d5839d36cd46e3194183', 'the skills tree 56a and 56-b1 ran on');
-  // Its 56 stages book into the ledger 56-b2 and 56-b3 share: the 56-b3 and 56-b4 configs carry its 31.1 on top.
+  // The owner's $41 is the row's own stop across both ledgers: every stage reserves 1.5 x the measured worst grok call
+  // (0.1105, 56a) in one row ledger capped at 41 before each call.
+  for (const e of r.each)
+    assert.deepEqual(e.slice(-8), ['--row-cap', '41', '--row-ledger', 'worktrees/r66-bench/bench/out/row66-ledger.jsonl', '--call-worst', '0.1105', '--redo-cached', 'grok'], JSON.stringify(e));
+  // Its 56 stages book into the ledger 56-b2 and 56-b3 share: the 56 configs after it carry its whole 41 on top.
   const cap = (name) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../ops/row56', name), 'utf8')).total_cap_usd;
-  assert.deepEqual(['config-56-b2.json', 'config-66a.json', 'config-56-b3.json', 'config-56-b4.json'].map(cap), [157, 188.1, 258.1, 333.1]);
+  assert.deepEqual(['config-56-b2.json', 'config-66a.json', 'config-56-b3.json', 'config-56-b4.json'].map(cap), [157, 198, 268, 343]);
   assert.deepEqual(r.caps, [{ via: 'fixed', value: 41, unit: 'USD' }]);
   assert.equal(r.checkout, 'r66-bench');
   assert.deepEqual(r.needs, ['56-b2']);

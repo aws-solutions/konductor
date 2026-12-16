@@ -946,12 +946,15 @@ test('launch.js and job.js take the one table of flags that lib/launch.js keeps'
   assert.equal(jobCli.BOOL_FLAGS, launchLib.BOOL_FLAGS);
   // A flag the options of resolveJobRequest read has an entry, so a request option cannot be unreachable.
   assert.deepEqual(Object.values(launchLib.VALUE_FLAGS).sort(), [
+    'callWorst',
     'config',
     'ladder',
     'maxUsd',
     'provider',
     'redoCached',
     'root',
+    'rowCap',
+    'rowLedger',
     'run',
     'scale',
     'skills',

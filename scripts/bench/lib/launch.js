@@ -137,6 +137,7 @@ function resolveJobRequest(job, options = {}) {
   const { ladder, ladderFile } = readLadderOption(job, options.ladder);
   const scale = readScaleOption(job, options.scale);
   const redoCached = readRedoCachedOption(job, options.redoCached, config);
+  const rowCap = readRowCapOption(job, options);
   const provider = readProviderOption(options.provider, layout.runId);
   const names = parseSkillSelection(options.skills);
   const knownSkills = [
@@ -168,8 +169,22 @@ function resolveJobRequest(job, options = {}) {
     ladderFile,
     scale,
     redoCached,
+    rowCap,
     provider,
   };
+}
+
+/**
+ * The --row-cap USD, --row-ledger FILE and --call-worst USD options of the judge job, given together: one USD stop for
+ * a row across its stages' ledgers (row-cap.js), as { capUsd, file, callWorstUsd } with an absolute file; null
+ * without them. Refused on every other job, one without the others, or an amount that is not a plain decimal above 0.
+ */
+function readRowCapOption(job, options) {
+  const given = [options.rowCap, options.rowLedger, options.callWorst].filter((v) => v !== undefined).length;
+  if (!given) return null;
+  if (job !== 'judge') throw new UsageError('--row-cap is an option of the judge job only');
+  if (given !== 3) throw new UsageError('--row-cap, --row-ledger and --call-worst go together: the row\'s USD cap, its ledger file and the measured worst call in USD');
+  return { capUsd: parseMaxUsd(options.rowCap), file: path.resolve(options.rowLedger), callWorstUsd: parseMaxUsd(options.callWorst) };
 }
 
 /**
@@ -197,6 +212,9 @@ const VALUE_FLAGS = Object.freeze({
   '--scale': 'scale',
   '--provider': 'provider',
   '--redo-cached': 'redoCached',
+  '--row-cap': 'rowCap',
+  '--row-ledger': 'rowLedger',
+  '--call-worst': 'callWorst',
 });
 const BOOL_FLAGS = Object.freeze({
   '--dry-run': 'dryRun',
@@ -316,6 +334,7 @@ function jobArguments(request, { dryRun }) {
     ...(request.ladderFile ? ['--ladder', request.ladderFile] : []),
     ...(request.scale ? ['--scale', request.scale] : []),
     ...(request.redoCached ? ['--redo-cached', request.redoCached] : []),
+    ...(request.rowCap ? ['--row-cap', String(request.rowCap.capUsd), '--row-ledger', request.rowCap.file, '--call-worst', String(request.rowCap.callWorstUsd)] : []),
     ...(request.provider === 'stub' ? ['--provider', 'stub'] : []),
     ...(dryRun ? ['--dry-run'] : []),
   ];

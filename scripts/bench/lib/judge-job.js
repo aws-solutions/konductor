@@ -135,6 +135,7 @@ const {
   withRetry,
 } = require('./retry');
 const { ASIDE_DIR, setAsideCached } = require('./cached-redo');
+const { guardLedger, rowCapLine, rowCapRefusal, rowCapState } = require('./row-cap');
 const { MIN_PANEL_FAMILIES, checkJudgeModel, checkPanel, families: panelFamilies } = require('../../../bench/judge/config');
 const { familyOf } = require('../../../bench/judge/family');
 const { viewOutcomeTask } = require('./scale-view');
@@ -1478,7 +1479,7 @@ async function renewCredentials(ctx) {
  * @param {object} args { layout, config, getCredentials, readVersion }.
  * @returns {Promise<object>} the estimated-calls reader of the ledger tracker.
  */
-async function openJudgingRun(ctx, { layout, config, getCredentials, readVersion }) {
+async function openJudgingRun(ctx, { layout, config, getCredentials, readVersion, rowCap = null }) {
   const { now, summary } = ctx;
   // Fresh credentials once for the job, then the expiry check before every call: no call starts within 3 minutes
   // of expiry. Every judge process gets these keys, so a call works without AWS_PROFILE in the shell.
@@ -1508,19 +1509,35 @@ async function openJudgingRun(ctx, { layout, config, getCredentials, readVersion
       `the OpenCode version could not be read, so the judgments record none: ${redact(String(error && error.message), { maxChars: STOP_MESSAGE_CHARS })}`,
     );
   }
-  const tracker = trackEstimatedCalls(
-    createLedger({
-      file: layout.ledgerFile,
-      limits: { max_usd: config.max_usd, total_cap_usd: config.total_cap_usd },
-      runId: layout.runId,
-      redact: ctx.runRedactor,
-    }),
-  );
+  const stageLedger = createLedger({
+    file: layout.ledgerFile,
+    limits: { max_usd: config.max_usd, total_cap_usd: config.total_cap_usd },
+    runId: layout.runId,
+    redact: ctx.runRedactor,
+  });
+  // --row-cap: every call also reserves in the row's own ledger first (row-cap.js), so the row stops at its cap.
+  const tracker = trackEstimatedCalls(rowCap ? guardLedger(stageLedger, { ...rowCap, now }) : stageLedger);
   ctx.ledger = tracker.ledger;
   // Shared by every seat: 4 judgments in a row that fail every try stop the job, whichever seats they are on.
   // One breaker per seat (breakerFor), so a failing seat stops alone and the others finish.
   ctx.breakers = new Map();
   return tracker.estimated;
+}
+
+/**
+ * Logs the row cap (row-cap.js) and whether one more call's reserve fits what is left of it; when it does not, fills
+ * `summary` as refused and returns false. Checked on a dry run too, before anything is spent.
+ * @param {object} rowCap { capUsd, file, callWorstUsd }.
+ * @param {object} env { summary, log, now }.
+ */
+function rowCapFits(rowCap, { summary, log, now }) {
+  const state = rowCapState({ ...rowCap, now });
+  log(`judge: ${rowCapLine(state)}`);
+  const refusal = rowCapRefusal(state);
+  if (!refusal) return true;
+  summary.refused.push(refusal);
+  summary.status = 'refused';
+  return false;
 }
 
 /**
@@ -1566,6 +1583,8 @@ function redoCachedPlan({ config, layout, scale, skills, seat, dryRun, summary, 
  *                    items are not given to `plan`; the ladder must pass its audit instead (dose-ladder.js).
  *   redoCached       a seat, or null: its judgments whose last settle read a provider prompt cache are set aside first
  *                    and asked again (cached-redo.js); `redo_cached` in the summary says how many.
+ *   rowCap           { capUsd, file, callWorstUsd }, or null: one USD stop for a row across its stages' ledgers
+ *                    (row-cap.js); the job is refused when one call's reserve does not fit what is left of it.
  *
  * Returns { status, refused, stop, skipped, scale, excluded, jobs, done, pending, waiting, not_loaded, ineligible,
  * other_arm_unusable, projected_usd, results, blocked, remaining, tasks, cut_off, warnings, usd, estimated } where
@@ -1599,6 +1618,7 @@ async function runJudging({
   armsTmpRoot,
   ladder = null,
   redoCached = null,
+  rowCap = null,
 }) {
   if (!SCALES.includes(scale))
     throw new TypeError(
@@ -1640,6 +1660,7 @@ async function runJudging({
   if (summary.redo_cached && dryRun && judgeBackend(config, redoCached) !== 'kiro')
     summary.projected_usd = roundUsd(summary.projected_usd + summary.redo_cached.labels.length * judgeCallP90(config, config.models.judges[redoCached]));
   logJudgingPlan({ log, summary, prompt: judgeFor(scale), scale, judged });
+  if (rowCap && !rowCapFits(rowCap, { summary, log, now })) return summary;
   if (summary.redo_cached)
     log(`judge: redo-cached: seat ${redoCached}: ${summary.redo_cached.labels.length} judgment(s) read a provider prompt cache; ${dryRun ? 'would set them aside and ask them again' : `${summary.redo_cached.moved} set aside in ${ASIDE_DIR}/, asked again now`}`);
 
@@ -1674,7 +1695,7 @@ async function runJudging({
       summary.status = 'refused';
       return summary;
     }
-    estimatedCalls = await openJudgingRun(ctx, { layout, config, getCredentials, readVersion });
+    estimatedCalls = await openJudgingRun(ctx, { layout, config, getCredentials, readVersion, rowCap });
     // A kiro seat whose last calls all failed unavailable lately is asked once before its pool (judgeOne), so a
     // seat that is still down burns one reserve, not one per judgment.
     for (const seat of new Set(pending.map((job) => job.seat)))
