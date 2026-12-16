@@ -15,9 +15,10 @@
 #                              checkout <workspace>/worktrees/DIR (lib.sh own_pin) and its --go needs --cap
 #
 # Spend: every call counts as max(15, its real credits) against the job's cap in jobs.txt. A call starts only when
-# the ledger leaves room for its worst case (spent + worst <= cap); its counted figure is written after it. The worst
-# case of a call is the largest of --call-worst (default 15), the highest real cost the ledger holds for the same
-# model, and the measured worst case of its model, kind and bundle size (measured.txt); it is written to the ledger
+# the ledger leaves room for its worst case (spent + worst <= cap); its counted figure is written after it. The worst case
+# is the larger of --call-worst (default 15, a floor) and (a settle job) WORST_MARGIN 1.5 x the higher of the ledger's highest real cost for
+# the model and the measured worst of its model, kind and bundle size (measured.txt), rounded up (row 64, 12-16: 10.747 over a
+# fixed 7); --plan stops a job whose cap is below one call's worst case, with the figure it needs. It is written to the ledger
 # line as worst=N, and --plan prints each call's worst case and their sum against the cap. No
 # retry: a call that leaves no result is counted and stops the job. --go refuses to start, and stops before a call,
 # while another paid call runs (PAID_PAT, default lib.sh's PAID_CALL_PAT: a bench run, a kiro-cli call, the Claude Code kit or
@@ -74,17 +75,16 @@ spent() { touch "$LEDGER"; awk '{ s += $3 } END { printf "%g", s + 0 }' "$LEDGER
 # A job uses measured.txt only when its jobs file has a "measured JOB" line (the P3 and P5 jobs); others keep the 15 floor.
 if awk -v j="$JOB" '$1 == "measured" && $2 == j { f = 1 } END { exit !f }' "$JOBS"; then MEASURED=${MEASURED:-$HERE/measured.txt}; else MEASURED=${MEASURED:-/dev/null}; fi
 LARGE_KB=${LARGE_KB:-500}
-# measured_of FILE MODEL KIND SIZE comes from ../../lib.sh.
-# size_of DIR: small or large by the bundle's size; a missing dir (a recheck whose writer has not run) is large.
+# size_of DIR: small or large by the bundle's size; a missing dir (a recheck whose writer has not run) is large. measured_of is ../../lib.sh's.
 size_of() { [ -d "$1" ] && [ "$(du -sk "$1" | cut -f1)" -lt "$LARGE_KB" ] && echo small || echo large; }
-# worst_of MODEL KIND DIR: the call's worst case: the largest of --call-worst, the ledger's highest real cost for MODEL and
-# the measured worst case of MODEL, KIND and DIR's size.
+# worst_of MODEL KIND DIR: the call's worst case (header: Spend), from the ledger's costs for MODEL and measured.txt for KIND and DIR's size.
 worst_of() {
   touch "$LEDGER"
-  awk -v m="$1" -v w="$CALL_WORST" -v x="$(measured_of "$MEASURED" "$1" "$2" "$(size_of "$3")")" \
-    '$2 == m { r = substr($4, 6) + 0; if (r > w) w = r } END { if (x > w) w = x; printf "%g", w }' "$LEDGER"
+  awk -v m="$1" -v w="$CALL_WORST" -v k="$([ "$SETTLE" = 1 ] && echo "${WORST_MARGIN:-1.5}" || echo 1)" -v x="$(measured_of "$MEASURED" "$1" "$2" "$(size_of "$3")")" \
+    '$2 == m { r = substr($4, 6) + 0; if (r > x) x = r } END { x *= k; if (x > int(x)) x = int(x) + 1; if (x > w) w = x; printf "%g", w }' "$LEDGER"
 }
 calls_of() { awk -v j="$JOB" '$1 == j' "$JOBS"; }
+cap_holds() { awk -v w="$2" -v c="$CAP" 'BEGIN { exit !(w > c) }' && stop "the $CAP cap is below one call's worst case ($1, $2): it needs at least $2"; return 0; }
 # done_calls and left_calls: the names of the calls with and without a result, one a line / joined by ", ".
 has_result() { [ -e "$STATE/results/$1" ] || [ -e "$STATE/results/$1.json" ]; }
 done_calls() { calls_of | while read -r _j c _r; do has_result "$c" && echo "$c"; done; }
@@ -207,7 +207,7 @@ EOF
     mkdir -p "$WORK/plan"
     while read -r _j name kind model from ids; do
       if [ "$kind" = recheck ] && [ "$from" != - ]; then
-        cw=$(worst_of "$model" recheck "$WORK/plan/no-bundle-yet"); wsum=$(awk -v a="$wsum" -v b="$cw" 'BEGIN { printf "%g", a + b }')
+        cw=$(worst_of "$model" recheck "$WORK/plan/no-bundle-yet"); wsum=$(awk -v a="$wsum" -v b="$cw" 'BEGIN { printf "%g", a + b }'); cap_holds "$name recheck $model" "$cw"
         reserves="${reserves:+$reserves
 }$name $cw"
         say "would call $name recheck on $model ($(prep family "$model")): $ids, reading $from's files; $counts, $([ "$SETTLE" = 1 ] && echo reserve || echo worst) $cw (its bundle counts as large)"
@@ -216,9 +216,9 @@ EOF
       # A write that starts from an earlier writer's result (a fix attempt) needs that result now.
       if [ "$kind" = write ] && [ "$from" != - ]; then [ -d "$(from_dir "$from")" ] || stop "$name: no writer result $from ($(from_dir "$from"))"; fi
       # shellcheck disable=SC2086
-      FROM=$(from_dir "$from") prep prompt "$kind" "$JOB" "$name" "$WORK/plan/$name" $ids > "$WORK/plan/$name.prompt" 2> "$WORK/plan/$name.err" \
+      rm -rf -- "${WORK:?}/plan/$name"; FROM=$(from_dir "$from") prep prompt "$kind" "$JOB" "$name" "$WORK/plan/$name" $ids > "$WORK/plan/$name.prompt" 2> "$WORK/plan/$name.err" \
         || stop "the prompt or bundle of $name does not build (see $WORK/plan/$name.err)"
-      cw=$(worst_of "$model" "$kind" "$WORK/plan/$name"); wsum=$(awk -v a="$wsum" -v b="$cw" 'BEGIN { printf "%g", a + b }')
+      cw=$(worst_of "$model" "$kind" "$WORK/plan/$name"); wsum=$(awk -v a="$wsum" -v b="$cw" 'BEGIN { printf "%g", a + b }'); cap_holds "$name $kind $model" "$cw"
       reserves="${reserves:+$reserves
 }$name $cw"
       say "would call $name $kind on $model ($(prep family "$model")): $ids; prompt $(wc -c < "$WORK/plan/$name.prompt") bytes, bundle $(size_of "$WORK/plan/$name"); $counts, $([ "$SETTLE" = 1 ] && echo reserve || echo worst) $cw"

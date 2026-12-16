@@ -224,10 +224,12 @@ A call killed mid-flight keeps its reservation but loses its reply, so the rerun
 twice. A resume after a kill therefore needs the cap raised by 15 per killed call, with approval. A reply that is not
 the JSON asked for is moved aside as `<out>.bad-N.json`; a rerun asks again and counts again.
 
-The maintainers' `bench/ops/workspace/debt-paid/run.sh` counts a call's worst case as the largest of `--call-worst`
-(default 15), the highest real cost its ledger holds for that model, and the measured worst case in
-`bench/ops/workspace/debt-paid/measured.txt` (by model, call kind and bundle size). It needs `KONDUCTOR_WS`, the
-maintainers' workspace.
+The maintainers' `bench/ops/workspace/debt-paid/run.sh` counts a call's worst case from the highest real cost its ledger
+holds for that model and the measured worst case in `bench/ops/workspace/debt-paid/measured.txt` (by model, call kind
+and bundle size), whichever is higher. A reserve-and-settle job (a `settle` line) reserves 1.5 times that, rounded up,
+because its cap holds real credits with no 15 floor. `--call-worst` (default 15) is only a floor under that figure:
+row 64 (12-16) set it to 7 as the whole worst case and one Ergo call settled at 10.747. `--plan` stops a job whose cap is
+below one call's worst case and prints the cap it needs. It needs `KONDUCTOR_WS`, the maintainers' workspace.
 
 ### The ledger
 

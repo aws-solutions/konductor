@@ -671,7 +671,9 @@ test('row 58 is one blind Ergo doc call on the 12-12 packet v2, reserved at the 
   assert.deepEqual(jobs, ['cap R58 7', 'measured R58', 'settle R58', 'docout R58 E1 reports/skill-fix-review-ergo-2026-12-12.md',
     'R58 E1 doc amazon-ergo - reports/skill-fix-review-packet-2026-12-12.md']);
   const measured = fs.readFileSync(path.join(dir, 'measured.txt'), 'utf8');
-  assert.match(measured, /^amazon-ergo doc small 7 /m, 'the reserve (7) is the measured worst and fits the cap');
+  // 12-16 (D-467): row 64's Ergo doc call settled at 10.747 over the 7 all three rows used, so the measured worst is 11 and a
+  // settle job reserves 1.5 x that, 17: a rerun of rows 58, 60 or 64 at cap 7 is refused at --plan with the 17 it needs.
+  assert.match(measured, /^amazon-ergo doc small 11 /m);
 });
 
 test('a job.js row whose stages call Bedrock (checklists, judge) refuses, in --plan too, until it names an AWS profile (12-15: 56-b1 stopped at its checklists)', () => {

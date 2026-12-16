@@ -275,8 +275,8 @@ ROOT="$T/q" PIN_REPO="$PIN" PIN_CLEAN=0 KIRO=kiro-cli HEAVY_LOCK="$T/heavy.lock"
 # case 15
 printf 'cap Z 100\nmeasured Z\nZ C1 recheck glm-5 - cx-carddemo-port\nZ C2 recheck deepseek-3.2 - t9-browser-tab-regression\n' > "$T/jobs-m.txt"
 : > "$T/calls"; JOBS="$T/jobs-m.txt" run mz Z --plan; rc=$?
-[ "$rc" = 0 ] && grep -q 'C1 recheck on glm-5.*bundle large; counted 15 or more, worst 111' "$T/log" && grep -q 'C2 recheck on deepseek-3.2.*bundle small; counted 15 or more, worst 16' "$T/log" \
-  && grep -q 'worst case: 127 counted, over the 100 cap' "$T/log" && ok "plan: worst 111 for a large glm-5 recheck, 16 for a small deepseek one, sum 127" || { bad "measured plan: rc $rc"; tail -4 "$T/log"; }
+[ "$rc" != 0 ] && grep -q 'STOP: the 100 cap is below one call.s worst case (C1 recheck glm-5, 111): it needs at least 111' "$T/log" && [ "$(calls)" = 0 ] \
+  && ok "plan: a cap below one call's worst (111 for a large glm-5 recheck) is refused with the 111 it needs (12-16, row 64)" || { bad "measured plan: rc $rc"; tail -4 "$T/log"; }
 : > "$T/calls"; JOBS="$T/jobs-m.txt" run mg Z --go; rc=$?
 [ "$rc" = 4 ] && [ "$(calls)" = 0 ] && grep -q 'REFUSED C1: spent 0 of the 100 cap leaves no room for its worst case 111' "$T/log" && [ ! -s "$T/mg/ledger" ] \
   && ok "cap 100 refuses the glm-5 recheck (worst 111) before it starts" || { bad "measured refuse: rc $rc, calls $(calls)"; tail -3 "$T/log"; }
@@ -318,22 +318,22 @@ rm -rf "$T/rc"; : > "$T/calls"; STUB_RC=124 STUB_CREDITS=22 run rc D-123 --go; r
 # how many calls fit, and no plan line speaks of a 15 floor; --go refuses a call only when settled spend plus its reserve could pass the cap.
 printf 'cap S 40\nmeasured S\nsettle S\nS C1 recheck deepseek-3.2 - t9-browser-tab-regression\nS C2 recheck deepseek-3.2 - t9-bug-tabs-focus\nS C3 recheck glm-5 - cx-carddemo-port\n' > "$T/jobs-s.txt"
 : > "$T/calls"; JOBS="$T/jobs-s.txt" run sp S --plan; rc=$?
-[ "$rc" = 0 ] && grep -q 'sum of the reserves: 143; this job settles to real credits, so that figure is not its spend' "$T/log" && grep -q 'reserve and settle: 2 of 3 calls fit the 40 cap at their reserves (16, 16), C3 reserves 111' "$T/log" \
-  && grep -q 'C1 recheck on deepseek-3.2.*settles to its real credits, reserve 16' "$T/log" && ! grep -qE 'at least|15 or more|15 a call' "$T/log" \
-  && [ "$(calls)" = 0 ] && ok "settle plan: reserves sum 143 and the reserve walk, 2 of 3 fit, no 15-floor wording" || { bad "settle plan: rc $rc"; tail -5 "$T/log"; }
+[ "$rc" != 0 ] && grep -q 'C1 recheck on deepseek-3.2.*settles to its real credits, reserve 24' "$T/log" && grep -q 'STOP: the 40 cap is below one call.s worst case (C3 recheck glm-5, 167): it needs at least 167' "$T/log" \
+  && ! grep -qE 'at least [0-9]+ counted|15 or more|15 a call' "$T/log" \
+  && [ "$(calls)" = 0 ] && ok "settle plan: a reserve is 1.5 x the measured worst (16 -> 24, 111 -> 167), and the 167 call stops the plan with what it needs" || { bad "settle plan: rc $rc"; tail -5 "$T/log"; }
 : > "$T/calls"; STUB_CREDITS=3 JOBS="$T/jobs-s.txt" run sg S --go; rc=$?
-[ "$rc" = 4 ] && [ "$(calls)" = 2 ] && [ "$(counted "$T/sg/ledger")" = 6 ] && grep -q 'REFUSED C3: spent 6 of the 40 cap leaves no room for its worst case 111' "$T/log" \
-  && ok "settle go: two calls settle at 3 each (no 15 floor), the 111 reserve is refused" || { bad "settle go: rc $rc, calls $(calls), ledger $(cat "$T/sg/ledger" 2>/dev/null)"; tail -4 "$T/log"; }
+[ "$rc" = 4 ] && [ "$(calls)" = 2 ] && [ "$(counted "$T/sg/ledger")" = 6 ] && grep -q 'REFUSED C3: spent 6 of the 40 cap leaves no room for its worst case 167' "$T/log" \
+  && ok "settle go: two calls settle at 3 each (no 15 floor), the 167 reserve is refused" || { bad "settle go: rc $rc, calls $(calls), ledger $(cat "$T/sg/ledger" 2>/dev/null)"; tail -4 "$T/log"; }
 : > "$T/calls"; STUB_CREDITS=NaN JOBS="$T/jobs-s.txt" run sn S --go; rc=$?
-grep -q '^C1 .* counted=16 settle ' "$T/sn/ledger" && [ "$(counted "$T/sn/ledger")" = 32 ] && ok "settle go: a call with no cost reading settles at its reserve" || { bad "settle unknown: $(cat "$T/sn/ledger" 2>/dev/null)"; }
+grep -q '^C1 .* counted=24 settle ' "$T/sn/ledger" && [ "$(counted "$T/sn/ledger")" = 24 ] && ok "settle go: a call with no cost reading settles at its reserve" || { bad "settle unknown: $(cat "$T/sn/ledger" 2>/dev/null)"; }
 
 # case 23: a doc review (run-sheet row 52, owner 12-09): one call whose prompt is a file of the workspace reports/ folder, sent as
 # it is; the reply is kept with the file's sha256. A file outside reports/ is refused at --plan, before any call.
 mkdir -p "$T/ws/reports"; printf '# packet\n\nAnswer per skill.\nverdict: KEEP | CHANGE | DROP\n' > "$T/ws/reports/p.md"
 printf 'cap D 30\nmeasured D\nsettle D\ndocout D E1 reports/out.md\nD E1 doc amazon-ergo - reports/p.md\n' > "$T/jobs-d.txt"
 : > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d.txt" run dp D --plan; rc=$?
-[ "$rc" = 0 ] && [ "$(calls)" = 0 ] && grep -q 'would call E1 doc on amazon-ergo (ergo): reports/p.md' "$T/log" && grep -q 'reserve and settle: 1 of 1 calls fit the 30 cap at their reserves (15)' "$T/log" \
-  && ok "doc plan: one Ergo call, reserved at the 15 floor (above its measured 7), no call made" || { bad "doc plan: rc $rc"; tail -4 "$T/log"; }
+[ "$rc" = 0 ] && [ "$(calls)" = 0 ] && grep -q 'would call E1 doc on amazon-ergo (ergo): reports/p.md' "$T/log" && grep -q 'reserve and settle: 1 of 1 calls fit the 30 cap at their reserves (17)' "$T/log" \
+  && ok "doc plan: one Ergo call, reserved at 1.5 x its measured 11 (17, above the 15 floor), no call made" || { bad "doc plan: rc $rc"; tail -4 "$T/log"; }
 : > "$T/calls"; STUB_CREDITS=1.3 KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d.txt" run dg D --go; rc=$?
 [ "$rc" = 0 ] && [ "$(calls)" = 1 ] && grep -q ' amazon-ergo doc$' "$T/calls" && [ "$(counted "$T/dg/ledger")" = 1.3 ] \
   && node -e 'const r=require(process.argv[1]);const h=require("crypto").createHash("sha256").update(require("fs").readFileSync(process.argv[2])).digest("hex");if(r.packetSha256!==h||!/verdict: KEEP/.test(r.reply))process.exit(1)' "$T/dg/results/E1.json" "$T/ws/reports/p.md" \
@@ -345,16 +345,16 @@ printf 'cap D 30\nmeasured D\nsettle D\nD E1 doc amazon-ergo - ../outside.md\n' 
 : > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d2.txt" run 'do' D --plan; rc=$?
 [ "$rc" != 0 ] && [ "$(calls)" = 0 ] && grep -q 'STOP: the prompt or bundle of E1 does not build' "$T/log" && grep -q 'a doc review reads a file under the workspace reports/ folder' "$T/do/plan/E1.err" \
   && ok "doc plan: a file outside reports/ is refused, no call" || { bad "doc outside: rc $rc"; tail -3 "$T/log"; }
-# case 24 (row 58, 12-13): a settle job counts real credits, not the 15 floor, so its --cap need only hold one call's reserve
-# (--call-worst). --cap 7 with --call-worst 7 plans; --cap 6 is refused (exit 64); a job with no settle line keeps the 15 floor.
-printf 'cap D 7\nmeasured D\nsettle D\nD E1 doc amazon-ergo - reports/p.md\n' > "$T/jobs-d3.txt"
-: > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d3.txt" run d3 D --plan --call-worst 7 --cap 7; rc=$?
-[ "$rc" = 0 ] && [ "$(calls)" = 0 ] && grep -q 'reserve and settle: 1 of 1 calls fit the 7 cap at their reserves (7)' "$T/log" \
-  && grep -q 'cap 7 counted (each call settles to its real credits, no 15 floor)' "$T/log" && grep -q 'plan: 1 calls, each settled to its real credits, reserved within the 7 cap' "$T/log" \
+# case 24 (rows 58, 64): a settle job counts real credits (no 15 floor), but a call reserves 1.5 x the highest measured cost of its model
+# and kind (Ergo doc 11 since R64 settled 10.747 over its 7) = 17, above --call-worst 7; --cap 17 plans, row 64's --cap 7 is refused at --plan.
+printf 'cap D 30\nmeasured D\nsettle D\nD E1 doc amazon-ergo - reports/p.md\n' > "$T/jobs-d3.txt"
+: > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d3.txt" run d3 D --plan --call-worst 7 --cap 17; rc=$?
+[ "$rc" = 0 ] && [ "$(calls)" = 0 ] && grep -q 'reserve and settle: 1 of 1 calls fit the 17 cap at their reserves (17)' "$T/log" \
+  && grep -q 'cap 17 counted (each call settles to its real credits, no 15 floor)' "$T/log" && grep -q 'plan: 1 calls, each settled to its real credits, reserved within the 17 cap' "$T/log" \
   && ! grep -qE 'at least|15 or more|15 a call' "$T/log" \
-  && ok "settle plan: --cap 7 holds one call reserved at --call-worst 7, and the plan text names no 15 floor" || { bad "settle cap 7: rc $rc"; tail -6 "$T/log"; }
-: > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d3.txt" run d4 D --plan --call-worst 7 --cap 6; rc=$?
-[ "$rc" = 64 ] && grep -q -- '--cap 6 leaves no room for one 7-credit call' "$T/log" && ok "settle plan: --cap 6 is below the 7 reserve, exit 64" || { bad "settle cap 6: rc $rc"; tail -3 "$T/log"; }
+  && ok "settle plan: --cap 17 holds one Ergo doc call reserved at 1.5 x its measured 11, and names no 15 floor" || { bad "settle cap 17: rc $rc"; tail -6 "$T/log"; }
+: > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d3.txt" run d4 D --plan --call-worst 7 --cap 7; rc=$?
+[ "$rc" != 0 ] && [ "$(calls)" = 0 ] && grep -q 'STOP: the 7 cap is below one call.s worst case (E1 doc amazon-ergo, 17): it needs at least 17' "$T/log" && ok "settle plan: row 64's --cap 7 is refused with the 17 it needs" || { bad "settle cap 7: rc $rc"; tail -3 "$T/log"; }
 printf 'cap D 7\nD E1 doc amazon-ergo - reports/p.md\n' > "$T/jobs-d4.txt"
 : > "$T/calls"; KONDUCTOR_WS="$T/ws" JOBS="$T/jobs-d4.txt" run d5 D --plan --call-worst 7 --cap 7; rc=$?
 [ "$rc" = 64 ] && grep -q -- '--cap 7 leaves no room for one 15-credit call' "$T/log" && ok "floor plan: a job with no settle line keeps the 15 floor" || { bad "floor cap 7: rc $rc"; tail -3 "$T/log"; }
