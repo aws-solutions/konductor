@@ -1355,6 +1355,10 @@ describe('App, the start screen of a freshly opened page', () => {
     expect(runTab.getAttribute('aria-selected')).toBe('true');
     expect(screen.getByText('Trust it before the first run')).toBeTruthy();
     expect(screen.getByText('konductor flow trust review-copy')).toBeTruthy();
+    expect(
+      screen.getByText(/press Run and answer y in the flow view terminal/),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy command' })).toBeTruthy();
   });
 
   it('closes the trust note when it is dismissed', async () => {

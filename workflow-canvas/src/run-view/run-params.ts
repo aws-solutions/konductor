@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { TrustHint } from '../api/types';
 import type { ParamDeclaration } from '../api/workflow-extras';
 
 /**
@@ -71,6 +72,14 @@ export type StartRun = (
   params: RunParams,
   signal: AbortSignal,
 ) => Promise<string>;
+
+/**
+ * Reads what the server says of trust for the file a start runs, as it is
+ * now. Run again calls it, so its start carries a hint that was read for the
+ * bytes the server will see. It resolves to `undefined` when the answer
+ * cannot be had in time or has no trust fields, and it does not reject.
+ */
+export type ReadTrust = (signal: AbortSignal) => Promise<TrustHint | undefined>;
 
 /** One param box of the Run view. */
 export interface ParamBox {

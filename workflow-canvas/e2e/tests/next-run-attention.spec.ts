@@ -13,7 +13,8 @@ const FIRST = 'draft';
 /** Asks for a run that the server refuses because the recipe is not trusted. */
 async function refusedForTrust(canvas: WorkflowCanvasPage): Promise<void> {
   await refuseRunsWith(canvas.page, 409, {
-    error: 'The workflow is not trusted yet.',
+    error:
+      'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
     code: 'trust_required',
     fix: FIX,
   });

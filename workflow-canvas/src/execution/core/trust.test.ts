@@ -1,6 +1,56 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { trustCommandOf } from './trust';
+import { trustCommandFor, trustCommandOf, trustReasonOf } from './trust';
+
+describe('trustReasonOf', () => {
+  it.each([
+    'timed_out',
+    'cooldown',
+    'capped',
+    'declined',
+    'ended',
+    'stopping',
+    'cannot_ask',
+    'locked',
+  ])('knows %s', (reason) => {
+    expect(trustReasonOf(reason)).toBe(reason);
+  });
+
+  it.each([
+    ['none, from an older server', undefined],
+    ['an empty string', ''],
+    ['a value of a later server', 'something_new'],
+    ['a reason of cannot_resume', 'outputs_changed'],
+    ['a name every object has', 'constructor'],
+    ['a different case', 'Timed_Out'],
+  ])('reads %s as unknown', (_, reason) => {
+    expect(trustReasonOf(reason)).toBe('unknown');
+  });
+});
+
+describe('trustCommandFor', () => {
+  it.each([
+    ['hello', 'konductor flow trust hello'],
+    [
+      'library/k-adversarial-pull-request-review',
+      'konductor flow trust library/k-adversarial-pull-request-review',
+    ],
+  ])('names the command for %s', (name, command) => {
+    expect(trustCommandFor(name)).toBe(command);
+  });
+
+  it.each([
+    ['no name', undefined],
+    ['an empty name', ''],
+    ['a semicolon', 'hello; id'],
+    ['a command substitution', '$(id)'],
+    ['a newline', 'hello\nid'],
+    ['a space', 'hello plan'],
+    ['upper case', 'Hello'],
+  ])('names no command for %s', (_, name) => {
+    expect(trustCommandFor(name)).toBeUndefined();
+  });
+});
 
 const fixWith = (command: string) =>
   `Run \`${command}\` in a terminal, then try again.`;

@@ -1,18 +1,44 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError } from '../api/api';
 import { messageOf } from '../api/message-of';
+import type { TrustHint } from '../api/types';
 import {
   RunAlreadyActive,
   RunNeedsTrust,
   RunStartUnsure,
   type RunMemory,
 } from '../execution/core';
-import type { RunParams, StartRun } from './run-params';
+import type { ReadTrust, RunParams, StartRun } from './run-params';
 import type { RunStart } from './run-start';
+import { expectsTerminalQuestion } from './trust-hint';
 
 const START_FAILED = 'The run did not start.';
 
 const IDLE: RunStart = { kind: 'idle' };
+
+// The codes of an answer about trust. `trust_required` reaches the hook as
+// `RunNeedsTrust`, and so does `trust_declined` when the server names the
+// command; `trust_pending`, and a `trust_declined` of an older server with no
+// command, reach it as the plain error of the call.
+const TRUST_CODES: ReadonlySet<string> = new Set([
+  'trust_required',
+  'trust_declined',
+  'trust_pending',
+]);
+
+function isTrustAnswer(error: unknown): boolean {
+  return (
+    error instanceof RunNeedsTrust ||
+    (error instanceof ApiError && TRUST_CODES.has(error.code ?? ''))
+  );
+}
+
+// The number the next refusal for trust has: the refusals in a row count up,
+// and any other state starts again.
+function nextRefusal(before: RunStart | undefined): number {
+  return (before?.kind === 'trust' ? before.refusal : 0) + 1;
+}
 
 // What the person reads for a start that failed: the sentence of the error,
 // with the next step for a server that may have stopped.
@@ -25,11 +51,14 @@ function startMessageOf(error: unknown): string {
 // The server already had a run, so the view follows that one; its goal is
 // not the text of the box. A refusal for trust carries the `fix` and the
 // goal that was sent, so the same run can be asked for again, and counts the
-// refusals in a row so a second one opens the dialog afresh.
+// refusals in a row so a second one opens the dialog afresh. `asked` is set
+// when the page showed the waiting dialog, so the refusal that follows knows
+// a question was put and may not have been answered.
 function stateOf(
   error: unknown,
   params: RunParams,
   before: RunStart | undefined,
+  asked: boolean,
 ): RunStart {
   if (error instanceof RunAlreadyActive) {
     return { kind: 'going', runId: error.runId, joined: true };
@@ -44,7 +73,10 @@ function stateOf(
       fix: error.fix,
       goal: params.goal ?? '',
       params,
-      refusal: (before?.kind === 'trust' ? before.refusal : 0) + 1,
+      refusal: nextRefusal(before),
+      ...(asked ? { afterQuestion: true as const } : {}),
+      ...(error.declined ? { declined: true as const } : {}),
+      ...(error.reason !== undefined ? { reason: error.reason } : {}),
     };
   }
   return { kind: 'failed', message: startMessageOf(error) };
@@ -84,9 +116,22 @@ export interface RunStartControls {
   readonly start: RunStart;
   /**
    * Starts a run with the params, the goal among them; does nothing while
-   * another start is in flight.
+   * another start is in flight. With the `trust` hint of the saved file, a
+   * start that the hint says the terminal will ask about shows its dialog at
+   * once, and the call is sent all the same: the server decides, and the
+   * dialog goes with its answer. The hint is used once for a file: after
+   * the server answered a start with it, a trust answer or a run, the page
+   * no longer expects a question for that file until it is read again.
    */
-  begin(params: RunParams): void;
+  begin(params: RunParams, trust?: TrustHint): void;
+  /**
+   * Starts the same run again after a trust refusal, with a hint read now
+   * through `read`: the bytes may have changed, and the terminal may or may
+   * not be able to ask about them. While it reads, the start counts as in
+   * flight, so a second press does nothing. A read that fails or finds no
+   * hint starts with none. A change of source during the read starts nothing.
+   */
+  rerun(params: RunParams, read: ReadTrust | undefined): void;
   /**
    * Follows a run the server started for another call, as a resume does, and
    * keeps it for a reload. It does nothing while a start is in flight, and
@@ -149,6 +194,11 @@ export function useRunStart({
   const latest = useRef(source);
   const applied = useRef(source);
   const shown = useRef<RunStart>(IDLE);
+  // The hints a start was answered with. A hint is one object per read of a
+  // document, so a document read again carries a new one and is expected to
+  // ask again. A set, not the last one: a Run again that reads a fresh hint
+  // must not make an older one that was spent look new.
+  const spent = useRef(new WeakSet<TrustHint>());
 
   useEffect(() => {
     latest.current = { start: port.start, memory };
@@ -170,33 +220,88 @@ export function useRunStart({
 
   useEffect(() => () => inFlight.current?.abort(), []);
 
-  const begin = useCallback((params: RunParams) => {
-    if (inFlight.current) return;
-    const controller = new AbortController();
-    inFlight.current = controller;
-    const now = latest.current;
-    const set = (start: RunStart) => setStarted({ source: now, start });
-    // Read before the state is replaced, so a refusal knows whether the one
-    // before it was a refusal too.
-    const before = shown.current;
-    set({ kind: 'starting' });
-    void now
-      .start(params, controller.signal)
-      .then((runId) => {
-        if (controller.signal.aborted) return;
-        now.memory?.remember(runId);
-        set({ kind: 'going', runId, joined: false });
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        const state = stateOf(error, params, before);
-        if (state.kind === 'going') now.memory?.remember(state.runId);
-        set(state);
-      })
-      .finally(() => {
-        if (inFlight.current === controller) inFlight.current = undefined;
-      });
-  }, []);
+  // Sends the start, with the slot of `controller` already taken. `before` is
+  // the state that was shown when the person pressed, read before it is
+  // replaced, so a refusal knows whether the one before it was a refusal too.
+  const send = useCallback(
+    (
+      controller: AbortController,
+      now: StartSource,
+      before: RunStart,
+      params: RunParams,
+      trust: TrustHint | undefined,
+    ) => {
+      const set = (start: RunStart) => setStarted({ source: now, start });
+      // The hint that was read for this file is spent once the server has
+      // answered with it, so a second start never promises a question the
+      // server may no longer ask (a no it was given, a cooldown, a cap).
+      const asks =
+        expectsTerminalQuestion(trust) &&
+        !(trust !== undefined && spent.current.has(trust));
+      const spend = () => {
+        if (trust !== undefined) spent.current.add(trust);
+      };
+      set(
+        asks
+          ? { kind: 'starting', asking: { refusal: nextRefusal(before) } }
+          : { kind: 'starting' },
+      );
+      void now
+        .start(params, controller.signal)
+        .then((runId) => {
+          if (controller.signal.aborted) return;
+          spend();
+          now.memory?.remember(runId);
+          set({ kind: 'going', runId, joined: false });
+        })
+        .catch((error: unknown) => {
+          if (controller.signal.aborted) return;
+          if (isTrustAnswer(error)) spend();
+          const state = stateOf(error, params, before, asks);
+          if (state.kind === 'going') now.memory?.remember(state.runId);
+          set(state);
+        })
+        .finally(() => {
+          if (inFlight.current === controller) inFlight.current = undefined;
+        });
+    },
+    [],
+  );
+
+  const begin = useCallback(
+    (params: RunParams, trust?: TrustHint) => {
+      if (inFlight.current) return;
+      const controller = new AbortController();
+      inFlight.current = controller;
+      send(controller, latest.current, shown.current, params, trust);
+    },
+    [send],
+  );
+
+  const rerun = useCallback(
+    (params: RunParams, read: ReadTrust | undefined) => {
+      if (inFlight.current) return;
+      const controller = new AbortController();
+      inFlight.current = controller;
+      const now = latest.current;
+      const before = shown.current;
+      if (read === undefined) {
+        send(controller, now, before, params, undefined);
+        return;
+      }
+      // The slot is held while the read goes on, so a second press does
+      // nothing and a change of source aborts it. A read that fails is a page
+      // that does not know, which starts with no hint.
+      setStarted({ source: now, start: { kind: 'starting' } });
+      void read(controller.signal)
+        .catch(() => undefined)
+        .then((trust) => {
+          if (controller.signal.aborted) return;
+          send(controller, now, before, params, trust);
+        });
+    },
+    [send],
+  );
 
   const adopt = useCallback((runId: string) => {
     if (inFlight.current) return false;
@@ -212,6 +317,12 @@ export function useRunStart({
     setStarted((current) => {
       if (!current) return current;
       const { start } = current;
+      if (start.kind === 'starting' && start.asking?.refusal === refusal) {
+        return {
+          source: current.source,
+          start: { ...start, asking: { ...start.asking, closed: true } },
+        };
+      }
       if (start.kind !== 'trust' || start.refusal !== refusal) return current;
       return { source: current.source, start: { ...start, closed: true } };
     });
@@ -236,5 +347,5 @@ export function useRunStart({
   const start = held ?? kept;
   // What the view shows now, for the next refusal to count from.
   shown.current = start;
-  return { start, begin, adopt, forget, closeTrust, openTrust };
+  return { start, begin, rerun, adopt, forget, closeTrust, openTrust };
 }

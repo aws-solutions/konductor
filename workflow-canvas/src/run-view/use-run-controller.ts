@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { useEffect, useMemo, useState } from 'react';
-import type { WorkflowChecks } from '../api/types';
+import type { TrustHint, WorkflowChecks } from '../api/types';
 import type { ValidatePort } from '../designer-view/yaml-draft';
 import { shownOutcome } from '../designer/core/outcome-text';
 import { goalProblem } from '../execution/core/goal';
@@ -41,6 +41,7 @@ import {
   type ParamBox,
   type ParamsState,
   type ParamTexts,
+  type ReadTrust,
   type StartRun,
 } from './run-params';
 import {
@@ -52,11 +53,13 @@ import {
   startDisabledReason,
   runWasJoined,
   startNotice,
+  terminalAskOf,
   trustRefusalOf,
   type GoalSource,
   type RunLifecycle,
   type RunStart,
   type StartNotice,
+  type TerminalAsk,
   type TrustRefused,
 } from './run-start';
 import {
@@ -84,6 +87,11 @@ import { useRunStop } from './use-run-stop';
 export interface RunViewPorts {
   /** Starts a run with its params, as `POST /api/run` does. */
   readonly start: StartRun;
+  /**
+   * Reads what the server says of trust for the file `start` runs, which Run
+   * again does before it starts. Left out, Run again starts with no hint.
+   */
+  readonly readTrust?: ReadTrust | undefined;
   /**
    * Reads the events of a run; `undefined` without a session, and for a
    * server that does not serve the event stream.
@@ -224,8 +232,13 @@ export interface RunController {
    * and says whether it did: not while a start of the page's own is in flight.
    */
   followRun(runId: string): boolean;
-  /** The last start refused because the workflow is not trusted. */
+  /** The last start refused because the recipe is not trusted. */
   readonly trust: TrustRefused | undefined;
+  /**
+   * The terminal question the start in flight is expected to wait on, when the
+   * page opened its dialog at once. It ends with the answer of the start.
+   */
+  readonly terminalAsk: TerminalAsk | undefined;
   /**
    * What the run is waiting for the person to do, when it is waiting. This
    * release has one such moment: a start the server refused because the
@@ -312,7 +325,14 @@ export function useRunController({
   declaredChecks,
   ports,
   runMemory,
+  trust,
 }: {
+  /**
+   * What the server said of trust for the file as it is saved now, while that
+   * still describes it (`currentTrustHint`). Without it the page does not know
+   * and a Run opens no dialog before the server answers.
+   */
+  readonly trust?: TrustHint | undefined;
   /**
    * The workflow file as it is saved now. A copy of it is kept the moment
    * this page asks for a run, and that copy is what the run is followed
@@ -393,6 +413,7 @@ export function useRunController({
   const {
     start: started,
     begin,
+    rerun,
     adopt,
     forget,
     closeTrust,
@@ -612,12 +633,25 @@ export function useRunController({
         ...held,
         params: withParam(held.params, name, text),
       })),
-    startRun: () => begin(runParams(goal, params)),
+    startRun: () => {
+      const wanted = runParams(goal, params);
+      // After a question that was put in the terminal, the same bytes may be
+      // asked about again at once, which the hint held since the document was
+      // read cannot say. Run reads it afresh, as Run again does.
+      if (trustRefusalOf(started)?.afterQuestion === true && ports.readTrust) {
+        rerun(wanted, ports.readTrust);
+        return;
+      }
+      begin(wanted, trust);
+    },
     followRun: adopt,
     trust: trustRefusalOf(started),
+    terminalAsk: terminalAskOf(started),
     runAgain: () => {
       const refused = trustRefusalOf(started);
-      if (refused) begin(refused.params);
+      // The terminal may or may not be able to ask now, so the hint is read
+      // again for the bytes the server will see, and the old one is not used.
+      if (refused) rerun(refused.params, ports.readTrust);
     },
     closeTrust,
     attention,

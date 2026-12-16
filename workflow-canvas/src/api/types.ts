@@ -173,6 +173,21 @@ export interface LibraryEntry {
   waits?: string;
 }
 
+/**
+ * What a document says of trust for its stored bytes, as the server read it
+ * when it answered (contract 1.39.0). It is a hint for the page's own
+ * explanation and never a promise: `POST /api/run` decides again. `hash` is
+ * the `hash` of the document it was read with, so a hint held with a document
+ * whose hash has since changed can be told from one that still describes it.
+ */
+export interface TrustHint {
+  /** The stored bytes would start with no trust question. */
+  readonly trusted: boolean;
+  /** `flow view` could ask a person about them in its terminal now. */
+  readonly canAsk: boolean;
+  readonly hash: string | null;
+}
+
 /** What `GET /api/workflow` returns. */
 export interface WorkflowDocument {
   name: string;
@@ -180,6 +195,11 @@ export interface WorkflowDocument {
   text: string | null;
   /** The hash to send back as `base_hash`; `null` when there is no file. */
   hash: string | null;
+  /**
+   * Absent when the server leaves `trusted` or `can_ask_trust` out, as one
+   * before contract 1.39.0 does. Absent means unknown, never trusted.
+   */
+  trust?: TrustHint;
   /** True when the file cannot be saved. */
   readOnly: boolean;
   /** `null` when there is no text or the text has errors. */

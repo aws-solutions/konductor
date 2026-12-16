@@ -161,7 +161,10 @@ describe('App, a Library recipe run as it ships', () => {
     const next = libraryPorts({
       startRun: vi.fn(() =>
         Promise.reject(
-          new RunNeedsTrust('The workflow is not trusted yet.', fix),
+          new RunNeedsTrust(
+            'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
+            fix,
+          ),
         ),
       ),
     });
