@@ -14,6 +14,23 @@ reference.
 
 ### Added
 
+- The workflow canvas API tells the page whether the open recipe is trusted before Run is pressed. A workflow document
+  (`getWorkflow`, `openWorkflow`, `createWorkflow`, `copyLibraryWorkflow` and `getLibraryWorkflow`) gains the read-only
+  booleans `trusted` and `can_ask_trust`. `trusted` is true when the stored bytes would start with no trust question,
+  read from the same assessment, hash and record that `POST /api/run` uses. `can_ask_trust` is true when `flow view` can
+  ask a person in its terminal now. They are hints, and `startRun` decides again. No call grants trust, nothing new is
+  written and there is no new route (contract version 1.39.0).
+- After a trust question in the `flow view` terminal times out, Run again asks about the same bytes at once. The
+  10 second pause now applies only to a question about other bytes, and Ctrl+C or a closed terminal still pause every
+  question. The pause, the cap of three and a decline each give their own `trust_required` or `trust_declined` text.
+  The cap and a decline last until `flow view` restarts, not until the page is reloaded, and the texts say so. Each text
+  gives only the reason, and the `fix` of every trust refusal names the command to run in a terminal in the project
+  folder, then press Run again. A decline carries that `fix` too, and holds for the bytes that were refused, so a changed
+  file is asked about again. A question that ends with Ctrl+C or the end of the terminal's input no longer says "The
+  server is stopping."; it says the question ended before an answer and that nothing was trusted, and a stop of the
+  server while a question is open says that `flow view` is stopping. The terminal says the same in its own words: after
+  a yes "The run starts on the page.", after a timeout that Run asks again, after a no that `flow view` does not ask
+  again until it restarts, and once, when the third refusal reaches the cap, that no more questions come.
 - The user guide has a Workflows (Preview) chapter: run a recipe from the terminal, and use the canvas.
 - Release builds carry the canvas page, so an installed `konductor flow view` opens it.
 - `konductor flow view <name> --port <n>` listens on port `n` of `127.0.0.1` instead of a port the system picks, for use
@@ -287,6 +304,9 @@ reference.
 
 ### Fixed
 
+- A typed message the agent does not read within 2 seconds is reported as not sent, not as sent.
+- Sending a typed message no longer waits behind a run start or stop, or a turn still being written.
+- The `resumeRun` contract says a Library run can be resumed under `library/<name>` trust (contract version 1.38.1).
 - A secret-looking value next to a control character is now hidden on the canvas Console too; the hiding is best effort and can miss a short or dotted secret.
 - A `claude` tool call line hides the value after a key name such as `password` or `token`, a URL's password and query values, and `-u user:password` or `mysql -p` passwords, best effort.
 

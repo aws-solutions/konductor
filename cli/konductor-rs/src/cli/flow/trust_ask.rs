@@ -8,9 +8,11 @@
 // full, with its `{run.<param>}` references unfilled, the params with their defaults and the outcome of each stage. A
 // yes trusts that text, as `flow trust` does. The goal and the params of a Run are filled in later, are listed apart
 // and are not covered by the answer. The question has a time limit that is shorter than the one the page waits for, one
-// question is open at a time and no other run starts meanwhile, and a question that nobody answers or that a person
-// refuses is not asked again at once. What is shown and what is recorded come from the one read of the workflow file
-// that the server made, so a save while the person reads changes nothing about the run.
+// question is open at a time and no other run starts meanwhile. A question that a person refuses is not asked again for
+// the same bytes. One that nobody answered in time is asked again at once for the same bytes, and for other bytes only
+// after a pause. Ctrl+C and the end of input get the pause for every question, and the refusals are capped. What is
+// shown and what is recorded come from the one read of the workflow file that the server made, so a save while the
+// person reads changes nothing about the run.
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -40,8 +42,9 @@ const DRAINS: Duration = Duration::from_secs(1);
 // The build stops on a limit that, with both drains, leaves the page no whole second for the rest of the start.
 const _: () = assert!(TRUST_ASK_LIMIT.as_secs() + DRAINS.as_secs() < PAGE_START_TIMEOUT.as_secs());
 
-/// After a question that nobody answered, no question is asked for this long. Without it a script could let a question
-/// expire and open another for other bytes, and a `y` that was meant for the first would confirm the second.
+/// After a question that nobody answered, no question about other bytes is asked for this long. Without it a script
+/// could let a question expire and open another for other bytes, and a `y` that was meant for the first would confirm
+/// the second. A question about the same bytes has no such risk and is asked at once, after a timeout.
 const COOLDOWN: Duration = Duration::from_secs(10);
 
 /// The declines and the unanswered questions of one session that are put up with. After that nothing is asked.
@@ -70,6 +73,25 @@ const CANCELLED_BY_PERSON: &str = "Question cancelled with Ctrl+C. Nothing was t
 const CANCELLED_BY_STOP: &str =
     "The server stopped while the question was open. Nothing was trusted.";
 
+/// The bytes a question is about: the reference the page runs and the hash of the trust inputs (the workflow text,
+/// its prompt files and its agent files), never the hash of the document text alone. Two questions about the same pair
+/// show the same bytes. The repository key is left out on purpose: it is fixed for a `ViewEntry`, so it cannot differ
+/// inside one session's memory.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct BytesId {
+    pub reference: String,
+    pub trust_hash: String,
+}
+
+impl BytesId {
+    pub(super) fn new(reference: &str, trust_hash: &str) -> BytesId {
+        BytesId {
+            reference: reference.to_string(),
+            trust_hash: trust_hash.to_string(),
+        }
+    }
+}
+
 /// What the person is asked about.
 pub(super) struct TrustOffer {
     pub name: String,
@@ -79,6 +101,13 @@ pub(super) struct TrustOffer {
     pub hash: String,
     /// What is shown above the question, or `None` when it is longer than a terminal question may be.
     pub shown: Option<String>,
+}
+
+impl TrustOffer {
+    /// The bytes this question is about.
+    pub(super) fn bytes(&self) -> BytesId {
+        BytesId::new(&self.name, &self.hash)
+    }
 }
 
 /// The person at the terminal, as the server sees them.
@@ -96,6 +125,15 @@ pub(super) trait TrustAsker: Send + Sync {
     /// is let go when the value is dropped. The default has no place to take.
     fn begin(&self) -> Option<QuestionSlot> {
         Some(Box::new(()))
+    }
+
+    /// Whether `ask` would put a question about these bytes to a person now: nobody is asked about it already, there is
+    /// a terminal, a yes can be kept, the person did not refuse these bytes, the refusals are under the cap, and the
+    /// pause after an unanswered question about other bytes is over. Reads state only: it asks nothing and records
+    /// nothing. The default asks no one.
+    fn can_ask(&self, bytes: &BytesId) -> bool {
+        let _ = bytes;
+        false
     }
 }
 
@@ -278,12 +316,22 @@ struct Seat {
 /// What the session remembers about the questions it asked.
 #[derive(Default)]
 struct Memory {
-    /// The workflows (name and hash) that the person refused.
-    declined: BTreeSet<(String, String)>,
+    /// The bytes that the person refused.
+    declined: BTreeSet<BytesId>,
     /// The declines and the unanswered questions, together.
     refusals: usize,
-    /// No question is asked before this moment.
+    /// No question about other bytes is asked before this moment.
     quiet_until: Option<Instant>,
+    /// The bytes of the latest question that timed out. They are asked again at once, because the person had the time to
+    /// read them. A question that Ctrl+C, a stop or the end of input ended leaves this empty, so every next question
+    /// waits for `quiet_until`. Written in the same call as `quiet_until`.
+    unanswered: Option<BytesId>,
+}
+
+/// Whether the pause after an unanswered question holds a question about `bytes` back: it is not over, and the
+/// question is not about the bytes that timed out. `ask` and `can_ask` both read this, so they agree.
+fn in_cooldown(memory: &Memory, bytes: &BytesId, now: Instant) -> bool {
+    memory.quiet_until.is_some_and(|until| now < until) && memory.unanswered.as_ref() != Some(bytes)
 }
 
 /// Asks at the terminal of the process. The question is the one open seat, taken with `try_lock`, so a second start
@@ -363,6 +411,27 @@ impl TrustAsker for TerminalAsker {
         Some(Box::new(OpenSlot(Arc::clone(&self.open))))
     }
 
+    /// A probe that meets a held seat answers false, which only means a missed early dialog. It never waits.
+    fn can_ask(&self, bytes: &BytesId) -> bool {
+        // A seat that is busy or poisoned has a question open or cannot be used, so nobody can be asked.
+        if self.is_open() {
+            return false;
+        }
+        let Ok(seat) = self.seat.try_lock() else {
+            return false;
+        };
+        if !seat.terminal.is_available() || seat.store.can_record().is_err() {
+            return false;
+        }
+        let now = (self.now)();
+        self.remembered(|memory| {
+            !memory.declined.contains(bytes)
+                && memory.refusals < self.max_refusals
+                && !in_cooldown(memory, bytes, now)
+        })
+        .unwrap_or(false)
+    }
+
     fn ask(&self, offer: &TrustOffer) -> TrustAnswer {
         // The place is held by the slot of `begin`. Where `begin` found no terminal it held none, and a terminal that
         // turns up since is not asked: the question would show while `is_open` is false, and a start would not be
@@ -378,15 +447,13 @@ impl TrustAsker for TerminalAsker {
             Err(TryLockError::Poisoned(_)) => return TrustAnswer::Unavailable,
         };
         let now = (self.now)();
+        let bytes = offer.bytes();
         let refused_before = self.remembered(|memory| {
-            if memory
-                .declined
-                .contains(&(offer.name.clone(), offer.hash.clone()))
-            {
+            if memory.declined.contains(&bytes) {
                 Some(TrustAnswer::No)
             } else if memory.refusals >= self.max_refusals {
-                Some(TrustAnswer::Unavailable)
-            } else if memory.quiet_until.is_some_and(|until| now < until) {
+                Some(TrustAnswer::Capped)
+            } else if in_cooldown(memory, &bytes, now) {
                 Some(TrustAnswer::Cooldown)
             } else {
                 None
@@ -417,6 +484,7 @@ impl TrustAsker for TerminalAsker {
             terminal.say(&format!(
                 "Too long to show here. Run konductor flow trust {name}."
             ));
+            self.say_if_capped(terminal.as_mut(), &name);
             return TrustAnswer::TooLong;
         };
         let (shown, question) = trust_question(&offer.name, block, &offer.hash, " and run it");
@@ -428,35 +496,35 @@ impl TrustAsker for TerminalAsker {
                     terminal.say(&format!("The trust record was not kept: {}", error.0));
                     return TrustAnswer::Unavailable;
                 }
-                terminal.say(&format!(
-                    "Trusted '{name}'. The page shows whether the run started."
-                ));
+                terminal.say(&format!("Trusted '{name}'. The run starts on the page."));
                 TrustAnswer::Yes
             }
             Reply::Line(_) | Reply::TooLong => {
                 self.remembered(|memory| {
-                    memory
-                        .declined
-                        .insert((offer.name.clone(), offer.hash.clone()));
+                    memory.declined.insert(bytes);
                     memory.refusals += 1;
                 });
                 if too_long {
                     terminal.say("That answer is too long. Nothing was trusted.");
                 } else {
-                    terminal.say(&format!("Not trusted: '{name}'."));
+                    terminal.say(&format!(
+                        "Not trusted: '{name}'. flow view will not ask about it again until it restarts. To trust it later, run konductor flow trust {name} in this folder."
+                    ));
                 }
+                self.say_if_capped(terminal.as_mut(), &name);
                 TrustAnswer::No
             }
             Reply::TimedOut => {
-                self.unanswered(terminal.as_mut());
+                self.unanswered(terminal.as_mut(), Some(bytes));
                 terminal.say(&format!(
-                    "No answer in {} seconds. Nothing was trusted.",
+                    "No answer in {} seconds. Nothing was trusted. Press Run again on the page to be asked again.",
                     self.limit.as_secs()
                 ));
+                self.say_if_capped(terminal.as_mut(), &name);
                 TrustAnswer::TimedOut
             }
             Reply::Cancelled => {
-                self.unanswered(terminal.as_mut());
+                self.unanswered(terminal.as_mut(), None);
                 terminal.say(if self.ctrl_c.load(Ordering::SeqCst) {
                     CANCELLED_BY_PERSON
                 } else {
@@ -465,7 +533,7 @@ impl TrustAsker for TerminalAsker {
                 TrustAnswer::Cancelled
             }
             Reply::End => {
-                self.unanswered(terminal.as_mut());
+                self.unanswered(terminal.as_mut(), None);
                 terminal.say("Stopped before an answer. Nothing was trusted.");
                 TrustAnswer::Cancelled
             }
@@ -474,16 +542,29 @@ impl TrustAsker for TerminalAsker {
 }
 
 impl TerminalAsker {
+    /// Once, when the refusal that was just counted is the one that reaches the cap: later Runs are refused without a
+    /// word in this terminal, so this is where the person learns why no question comes any more.
+    fn say_if_capped(&self, terminal: &mut dyn Terminal, name: &str) {
+        let reached = self.remembered(|memory| memory.refusals == self.max_refusals);
+        if reached == Some(true) {
+            terminal.say(&format!(
+                "No more trust questions until flow view restarts. Run konductor flow trust {name} in this folder to trust it."
+            ));
+        }
+    }
+
     /// After a question that nobody answered: what was typed since is thrown away, because it was meant for a question
     /// that is over, and the next questions wait. The wait is counted from the end of the drain, so it is the whole
-    /// cooldown whatever the drain took.
-    fn unanswered(&self, terminal: &mut dyn Terminal) {
+    /// cooldown whatever the drain took. `timed_out` holds the bytes of a question that ran out of time, which may be
+    /// asked again at once; a question that was cancelled or met the end of input passes `None`, and nothing is exempt.
+    fn unanswered(&self, terminal: &mut dyn Terminal, timed_out: Option<BytesId>) {
         terminal.discard_pending_input();
         let now = (self.now)();
         let cooldown = self.cooldown;
         self.remembered(|memory| {
             memory.refusals += 1;
             memory.quiet_until = Some(now + cooldown);
+            memory.unanswered = timed_out;
         });
     }
 }
@@ -731,7 +812,7 @@ mod tests {
         );
         assert!(bench
             .calls()
-            .contains(&"say Trusted 'plan'. The page shows whether the run started.".to_string()));
+            .contains(&"say Trusted 'plan'. The run starts on the page.".to_string()));
     }
 
     #[test]
@@ -771,10 +852,36 @@ mod tests {
             [
                 "read",
                 "discard",
-                "say No answer in 12 seconds. Nothing was trusted."
+                "say No answer in 12 seconds. Nothing was trusted. Press Run again on the page to be asked again."
             ]
         );
         assert!(bench.kept.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_no_says_it_is_not_asked_again_and_the_third_refusal_says_why_no_more_come() {
+        let bench = Bench::new(vec![line("n"), line("n"), line("n")]);
+        let says = |bench: &Bench| -> Vec<String> {
+            bench
+                .calls()
+                .into_iter()
+                .filter(|call| call.starts_with("say "))
+                .collect()
+        };
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::No);
+        assert_eq!(
+            says(&bench),
+            ["say Not trusted: 'plan'. flow view will not ask about it again until it restarts. To trust it later, run konductor flow trust plan in this folder."]
+        );
+        assert_eq!(bench.ask(&offer_of("plan", OTHER_HASH)), TrustAnswer::No);
+        assert_eq!(says(&bench).len(), 2, "no cap line before the cap");
+        assert_eq!(bench.ask(&offer_of("plan", "cc")), TrustAnswer::No);
+        let said = says(&bench);
+        assert_eq!(said.len(), 4);
+        assert_eq!(
+            said[3],
+            "say No more trust questions until flow view restarts. Run konductor flow trust plan in this folder to trust it."
+        );
     }
 
     #[test]
@@ -851,10 +958,7 @@ mod tests {
         }
         let before = bench.calls().len();
         bench.advance(Duration::from_secs(11));
-        assert_eq!(
-            bench.ask(&offer_of("plan", hashes[3])),
-            TrustAnswer::Unavailable
-        );
+        assert_eq!(bench.ask(&offer_of("plan", hashes[3])), TrustAnswer::Capped);
         assert_eq!(bench.calls().len(), before, "nothing is asked over the cap");
     }
 
@@ -883,8 +987,260 @@ mod tests {
             assert_eq!(bench.ask(&offer_of("plan", hash)), TrustAnswer::No);
         }
         let before = bench.calls().len();
-        assert_eq!(bench.ask(&offer_of("plan", "dd")), TrustAnswer::Unavailable);
+        assert_eq!(bench.ask(&offer_of("plan", "dd")), TrustAnswer::Capped);
         assert_eq!(bench.calls().len(), before);
+    }
+
+    fn id(name: &str, hash: &str) -> BytesId {
+        BytesId::new(name, hash)
+    }
+
+    #[test]
+    fn can_ask_is_true_with_a_terminal_a_record_and_a_quiet_session_and_asks_nothing() {
+        let bench = Bench::new(vec![line("y")]);
+        assert!(bench.asker.can_ask(&id("plan", HASH)));
+        assert!(bench.calls().is_empty(), "the terminal was not touched");
+        assert!(bench.kept.lock().unwrap().is_empty());
+        assert_eq!(bench.replies.lock().unwrap().len(), 1, "no reply was read");
+    }
+
+    #[test]
+    fn can_ask_is_false_with_no_terminal_or_no_way_to_keep_a_yes() {
+        assert!(!Bench::with(vec![], false, true, false, None)
+            .asker
+            .can_ask(&id("plan", HASH)));
+        assert!(!Bench::with(vec![], true, false, false, None)
+            .asker
+            .can_ask(&id("plan", HASH)));
+    }
+
+    #[test]
+    fn can_ask_is_false_during_the_cooldown_and_true_after_it() {
+        let bench = Bench::new(vec![Reply::TimedOut]);
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::TimedOut);
+        bench.advance(Duration::from_secs(9));
+        assert!(!bench.asker.can_ask(&id("plan", OTHER_HASH)));
+        bench.advance(Duration::from_secs(2));
+        assert!(bench.asker.can_ask(&id("plan", OTHER_HASH)));
+    }
+
+    #[test]
+    fn can_ask_is_false_for_a_declined_hash_and_over_the_cap() {
+        let bench = Bench::new(vec![line("n"), line("n"), line("n")]);
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::No);
+        assert!(!bench.asker.can_ask(&id("plan", HASH)), "refused bytes");
+        assert!(bench.asker.can_ask(&id("plan", OTHER_HASH)), "other bytes");
+        assert!(bench.asker.can_ask(&id("other", HASH)), "another name");
+        assert_eq!(bench.ask(&offer_of("plan", OTHER_HASH)), TrustAnswer::No);
+        assert_eq!(bench.ask(&offer_of("plan", "cc")), TrustAnswer::No);
+        assert!(
+            !bench.asker.can_ask(&id("plan", "dd")),
+            "over the cap of three"
+        );
+    }
+
+    #[test]
+    fn can_ask_is_false_while_a_question_is_open() {
+        let (answer, waiting) = mpsc::channel();
+        let bench = Arc::new(Bench::with(vec![], true, true, false, Some(waiting)));
+        let first = Arc::clone(&bench);
+        let open = std::thread::spawn(move || first.ask(&offer_of("plan", HASH)));
+        let until = Instant::now() + Duration::from_secs(10);
+        while !bench.calls().contains(&"read".to_string()) {
+            assert!(Instant::now() < until, "the question never opened");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(!bench.asker.can_ask(&id("plan", OTHER_HASH)));
+        answer.send(line("n")).unwrap();
+        assert_eq!(open.join().unwrap(), TrustAnswer::No);
+    }
+
+    /// What `ask` does and `can_ask` said just before it: the two have to agree.
+    fn asked_with_probe(bench: &Bench, name: &str, hash: &str) -> (bool, TrustAnswer) {
+        let can = bench.asker.can_ask(&id(name, hash));
+        let answer = bench.ask(&offer_of(name, hash));
+        let would_ask = !matches!(
+            answer,
+            TrustAnswer::Cooldown
+                | TrustAnswer::Capped
+                | TrustAnswer::No
+                | TrustAnswer::Unavailable
+        );
+        assert_eq!(can, would_ask, "{name} {hash}: {answer:?}");
+        (can, answer)
+    }
+
+    #[test]
+    fn the_same_bytes_are_asked_again_at_once_after_a_timeout() {
+        let bench = Bench::new(vec![Reply::TimedOut, line("y")]);
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::TimedOut);
+        let before = bench.calls().len();
+        assert!(
+            bench.asker.can_ask(&id("plan", HASH)),
+            "the same bytes can be asked at once"
+        );
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::Yes);
+        // The second question shows, drops what was typed before, then reads: a `y` typed in between is gone.
+        let second = &bench.calls()[before..];
+        assert!(second[0].starts_with("show "), "{second:?}");
+        assert_eq!(second[1..3], ["discard", "read"], "{second:?}");
+        let kept = bench.kept.lock().unwrap();
+        assert_eq!(
+            kept.get(&("/repo".to_string(), "plan".to_string()))
+                .map(String::as_str),
+            Some(HASH)
+        );
+    }
+
+    #[test]
+    fn other_bytes_wait_for_the_pause_whether_the_hash_or_the_name_differs() {
+        let bench = Bench::new(vec![Reply::TimedOut, line("y")]);
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::TimedOut);
+        let before = bench.calls().len();
+        bench.advance(Duration::from_secs(9));
+        for (name, hash) in [("plan", OTHER_HASH), ("other", HASH)] {
+            assert_eq!(
+                bench.ask(&offer_of(name, hash)),
+                TrustAnswer::Cooldown,
+                "{name} {hash}"
+            );
+            assert!(!bench.asker.can_ask(&id(name, hash)), "{name} {hash}");
+        }
+        assert_eq!(bench.calls().len(), before, "the terminal was not touched");
+        bench.advance(Duration::from_secs(2));
+        assert!(bench.asker.can_ask(&id("plan", OTHER_HASH)));
+        assert_eq!(bench.ask(&offer_of("plan", OTHER_HASH)), TrustAnswer::Yes);
+    }
+
+    #[test]
+    fn the_pause_is_counted_from_the_latest_timeout_and_names_the_latest_bytes() {
+        let bench = Bench::new(vec![Reply::TimedOut, Reply::TimedOut]);
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::TimedOut);
+        bench.advance(Duration::from_secs(11));
+        assert_eq!(
+            bench.ask(&offer_of("plan", OTHER_HASH)),
+            TrustAnswer::TimedOut
+        );
+        // The first bytes are other bytes again.
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::Cooldown);
+        assert!(!bench.asker.can_ask(&id("plan", HASH)));
+        assert!(bench.asker.can_ask(&id("plan", OTHER_HASH)));
+    }
+
+    #[test]
+    fn a_decline_of_the_same_bytes_does_not_end_the_pause_for_other_bytes() {
+        let bench = Bench::new(vec![Reply::TimedOut, line("n")]);
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::TimedOut);
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::No);
+        assert_eq!(
+            bench.ask(&offer_of("plan", OTHER_HASH)),
+            TrustAnswer::Cooldown
+        );
+        assert!(!bench.asker.can_ask(&id("plan", HASH)), "declined bytes");
+    }
+
+    #[test]
+    fn three_timeouts_for_the_same_bytes_in_a_row_stop_the_questions() {
+        let bench = Bench::new(vec![Reply::TimedOut, Reply::TimedOut, Reply::TimedOut]);
+        for _ in 0..3 {
+            assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::TimedOut);
+        }
+        let before = bench.calls().len();
+        assert!(!bench.asker.can_ask(&id("plan", HASH)));
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::Capped);
+        assert_eq!(bench.calls().len(), before, "nothing is printed");
+    }
+
+    #[test]
+    fn ctrl_c_gets_no_same_bytes_exemption_and_still_counts() {
+        let bench = Bench::new(vec![line("y")]);
+        bench.ctrl_c.store(true, Ordering::SeqCst);
+        bench.stop.store(true, Ordering::SeqCst);
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::Cancelled);
+        bench.stop.store(false, Ordering::SeqCst);
+        let before = bench.calls().len();
+        assert!(!bench.asker.can_ask(&id("plan", HASH)));
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::Cooldown);
+        assert_eq!(bench.calls().len(), before, "the terminal was not touched");
+        assert_eq!(bench.asker.memory.lock().unwrap().refusals, 1);
+        bench.advance(Duration::from_secs(11));
+        assert!(bench.asker.can_ask(&id("plan", HASH)));
+    }
+
+    #[test]
+    fn the_end_of_input_gets_no_same_bytes_exemption_and_still_counts() {
+        // No reply is queued, so the fake answers with the end of input.
+        let bench = Bench::new(vec![]);
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::Cancelled);
+        let before = bench.calls().len();
+        assert!(!bench.asker.can_ask(&id("plan", HASH)));
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::Cooldown);
+        assert_eq!(bench.calls().len(), before, "the terminal was not touched");
+        assert_eq!(bench.asker.memory.lock().unwrap().refusals, 1);
+    }
+
+    #[test]
+    fn a_cancelled_question_after_a_timeout_takes_the_exemption_away() {
+        let bench = Bench::new(vec![Reply::TimedOut, Reply::End]);
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::TimedOut);
+        assert!(bench.asker.can_ask(&id("plan", HASH)));
+        assert_eq!(bench.ask(&offer_of("plan", HASH)), TrustAnswer::Cancelled);
+        assert!(!bench.asker.can_ask(&id("plan", HASH)));
+    }
+
+    #[test]
+    fn can_ask_and_ask_agree_over_the_states_of_a_session() {
+        let bench = Bench::new(vec![Reply::TimedOut, Reply::TimedOut, line("n")]);
+        // Fresh: asked, and it times out.
+        assert_eq!(
+            asked_with_probe(&bench, "plan", HASH),
+            (true, TrustAnswer::TimedOut)
+        );
+        // Other bytes during the pause.
+        assert_eq!(
+            asked_with_probe(&bench, "plan", OTHER_HASH),
+            (false, TrustAnswer::Cooldown)
+        );
+        // The same bytes at once.
+        assert_eq!(
+            asked_with_probe(&bench, "plan", HASH),
+            (true, TrustAnswer::TimedOut)
+        );
+        // Other bytes after the pause are asked, and the person says no: the third refusal. (An `n` is an answer
+        // of a person, so this one is not read as a refusal without a question.)
+        bench.advance(Duration::from_secs(11));
+        assert!(bench.asker.can_ask(&id("plan", OTHER_HASH)));
+        assert_eq!(bench.ask(&offer_of("plan", OTHER_HASH)), TrustAnswer::No);
+        // Declined bytes, then anything over the cap.
+        assert_eq!(
+            asked_with_probe(&bench, "plan", OTHER_HASH),
+            (false, TrustAnswer::No)
+        );
+        assert_eq!(
+            asked_with_probe(&bench, "plan", HASH),
+            (false, TrustAnswer::Capped)
+        );
+    }
+
+    #[test]
+    fn the_cooldown_is_the_ten_seconds_that_the_page_is_told_to_wait() {
+        // The 409 text of `POST /api/run` for a start in the pause says "Wait 10 seconds", in the adapters crate.
+        assert_eq!(COOLDOWN, Duration::from_secs(10));
+    }
+
+    #[test]
+    fn the_cap_is_the_count_that_the_page_is_told() {
+        // The 409 text of `POST /api/run` for a start after the cap says how many questions went unanswered or were
+        // refused, in words, in the adapters crate. The count is `MAX_REFUSALS`, so the words must follow it.
+        let words = ["zero", "one", "two", "three", "four", "five"];
+        let word = words
+            .get(MAX_REFUSALS)
+            .expect("a word for the cap: add it to the list in this test");
+        assert!(
+            workflow_adapters::canvas::CAPPED_MESSAGE.contains(&format!("after {word} questions")),
+            "{}",
+            workflow_adapters::canvas::CAPPED_MESSAGE
+        );
     }
 
     #[test]
@@ -978,7 +1334,7 @@ mod tests {
             assert_eq!(bench.ask(&offer), TrustAnswer::TooLong);
         }
         let before = bench.calls().len();
-        assert_eq!(bench.ask(&offer), TrustAnswer::Unavailable);
+        assert_eq!(bench.ask(&offer), TrustAnswer::Capped);
         assert_eq!(bench.calls().len(), before, "nothing more is printed");
     }
 

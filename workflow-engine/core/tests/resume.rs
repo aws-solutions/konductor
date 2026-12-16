@@ -405,6 +405,27 @@ fn an_output_of_a_carried_stage_that_changed_or_went_away_refuses_the_resume() {
     assert!(world.plan(&old, Some("draft")).is_ok());
 }
 
+/// A plan hashes a carried output only up to the per-file cap, so a file over it reads as changed even when its bytes
+/// match the kept hash.
+#[test]
+fn a_carried_output_over_the_hash_cap_refuses_the_resume_and_one_at_the_cap_does_not() {
+    use workflow_core::limits::OUTPUT_HASH_FILE_BYTES;
+    let mut world = World::new();
+    let mut old = world.halted_at_review();
+    for (size, ok) in [
+        (OUTPUT_HASH_FILE_BYTES, true),
+        (OUTPUT_HASH_FILE_BYTES + 1, false),
+    ] {
+        let text = "a".repeat(size as usize);
+        world.files.write("DRAFT.md", &text);
+        old.output_hashes.insert(
+            "draft".to_string(),
+            BTreeMap::from([("DRAFT.md".to_string(), sha256_hex(text.as_bytes()))]),
+        );
+        assert_eq!(world.plan(&old, None).is_ok(), ok, "{size} bytes");
+    }
+}
+
 #[test]
 fn a_carried_stage_with_no_kept_hash_refuses_the_resume() {
     let mut world = World::new();

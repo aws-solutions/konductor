@@ -85,6 +85,7 @@ export async function startStub(
     behavior:
       options.behavior ??
       (root === undefined ? undefined : FIXTURES[root]?.behavior),
+    clock,
     library: options.library,
     agents: options.agents,
     store: new WorkflowStore(options.files ?? SAMPLE_FILES),

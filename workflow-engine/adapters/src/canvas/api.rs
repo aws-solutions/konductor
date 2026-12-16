@@ -38,7 +38,7 @@ use crate::run_lock::FileRunLock;
 use crate::run_store::{FileRunStore, RUNS_DIR};
 use crate::stop::{holder, StopMarker, STOP_FILE};
 
-use super::{Active, OpenRoot, Root, Shared, StartRefusal, StartRequest, TrustAnswer};
+use super::{Active, OpenRoot, Root, Shared, StartRefusal, StartRequest, TrustAnswer, TrustState};
 
 /// A refusal, with the status and fields that go with its code.
 #[derive(Debug)]
@@ -87,15 +87,12 @@ impl ApiError {
             ),
             "no_workflow_open" => (409, "No workflow is open. Open or create one first."),
             "harness_unavailable" => (409, "The harness is not available."),
-            "trust_required" => (409, "The workflow is not trusted yet."),
+            "trust_required" => (409, CANNOT_ASK_MESSAGE),
             "trust_pending" => (
                 409,
                 "A trust question is already open in the terminal of flow view.",
             ),
-            "trust_declined" => (
-                409,
-                "The workflow was not trusted in the terminal of flow view.",
-            ),
+            "trust_declined" => (409, DECLINED_MESSAGE),
             "no_project" => (
                 409,
                 "This session has no project folder to write in. Start `flow view` in a project, a folder that has a \
@@ -238,8 +235,25 @@ fn check(root: &OpenRoot, name: &str, text: &str) -> Checked {
 
 /// The editable document of a workflow file: what `getWorkflow` answers for the root, and what a create answers for
 /// the file it wrote.
-pub(super) fn document(name: &str, bytes: &[u8], text: &str, checked: &Checked) -> Json {
-    document_with(name, bytes, text, checked, false)
+pub(super) fn document(
+    name: &str,
+    bytes: &[u8],
+    text: &str,
+    checked: &Checked,
+    trust: TrustState,
+) -> Json {
+    document_with(name, bytes, text, checked, false, trust)
+}
+
+/// What the entry says about trust for `found`, a workflow as `startRun` would run it under `name`. The check is the one
+/// `startRun` makes of the same text, so the bytes, the hash and the record key agree.
+pub(super) fn trust_of(
+    shared: &Shared,
+    name: &str,
+    checked: &Checked,
+    found: &Found,
+) -> TrustState {
+    shared.config.entry.trust_state(name, checked, found)
 }
 
 /// [`document`] for a file that may be read only, such as a library entry.
@@ -249,10 +263,13 @@ pub(super) fn document_with(
     text: &str,
     checked: &Checked,
     read_only: bool,
+    trust: TrustState,
 ) -> Json {
     let mut doc = Json::object();
     doc.insert("name", Json::str(name));
     doc.insert("read_only", Json::Bool(read_only));
+    doc.insert("trusted", Json::Bool(trust.trusted));
+    doc.insert("can_ask_trust", Json::Bool(trust.can_ask));
     // The same for every text, so a client has it when `view` is null too.
     doc.insert("stage_fields", stage_fields());
     doc.insert("hash", Json::str(&sha256_hex(bytes)));
@@ -279,6 +296,9 @@ pub fn get_workflow(shared: &Shared, names: &[String]) -> Result<Reply, ApiError
             let mut doc = Json::object();
             doc.insert("name", Json::str(&target));
             doc.insert("read_only", Json::Bool(false));
+            // No file, so nothing that a Run could start.
+            doc.insert("trusted", Json::Bool(false));
+            doc.insert("can_ask_trust", Json::Bool(false));
             doc.insert("stage_fields", stage_fields());
             doc.insert("text", Json::Null);
             doc.insert("hash", Json::Null);
@@ -288,7 +308,14 @@ pub fn get_workflow(shared: &Shared, names: &[String]) -> Result<Reply, ApiError
         }
         RootFile::There { bytes, text } => {
             let checked = check(root, &target, &text);
-            ok(document(&target, &bytes, &text, &checked))
+            // The file as `startRun` reads it: the same text, folder and scope, so the same hash.
+            let found = Found {
+                scope: root.scope,
+                text,
+                source: root.source.clone(),
+            };
+            let trust = trust_of(shared, &target, &checked, &found);
+            ok(document(&target, &bytes, &found.text, &checked, trust))
         }
     }
 }
@@ -449,16 +476,81 @@ fn read_params(body: &Json) -> Result<(String, BTreeMap<String, String>), ApiErr
 }
 
 /// What a trust question that nobody answered says.
-const UNANSWERED_MESSAGE: &str = "The trust question was not answered in time.";
+const UNANSWERED_MESSAGE: &str = "The question in the flow view terminal timed out.";
 
-/// `trust_required` with the command that fixes it.
-fn trust_required(root: &str) -> ApiError {
-    ApiError::new("trust_required").with(
-        "fix",
-        Json::Str(format!(
-            "Run `konductor flow trust {root}` in a terminal, then try again."
-        )),
-    )
+/// What a start says when a question ended with Ctrl+C or the end of the terminal's input. The two are one answer, so
+/// the text claims neither. A stop of the server has its own text, `STOPPING_MESSAGE`.
+const ENDED_MESSAGE: &str =
+    "The question in the flow view terminal ended before an answer, so nothing was trusted.";
+
+/// What a start says when the server is stopping and a question was open: nothing was trusted.
+const STOPPING_MESSAGE: &str = "flow view is stopping, so nothing was trusted.";
+
+/// What a start says when no question is asked because one ended a moment ago, unanswered or by Ctrl+C. The 10 seconds
+/// are the cooldown of `flow view`, which this crate cannot see; a test of `flow view` keeps the two equal.
+const COOLDOWN_MESSAGE: &str =
+    "A trust question ended moments ago, so flow view waits 10 seconds before it asks again.";
+
+/// What a start says when `flow view` has had its fill of refusals and unanswered questions. The asker lives as long as
+/// the server does, so a reload of the page does not bring the questions back. The word "three" is the cap of `flow
+/// view`, which this crate cannot see; a test of `flow view` ties it to that cap.
+pub const CAPPED_MESSAGE: &str = "flow view stopped asking after three questions went unanswered or were refused. It asks again after it restarts.";
+
+/// What a start says when the person did not answer yes to these bytes. An empty answer is the default of the question,
+/// which is no, and an answer that is too long is a decline too. A changed file is another question, so the text says
+/// "this version". The command that trusts them is the `fix` of the answer.
+const DECLINED_MESSAGE: &str = "You answered no in the flow view terminal, so it will not ask about this version of the recipe again until flow view restarts.";
+
+/// What a start says when no question can be asked: there is no terminal for it, or the file is too long to show.
+const CANNOT_ASK_MESSAGE: &str =
+    "This recipe is not trusted yet, and flow view cannot ask in its terminal.";
+
+/// What a start says when a run or a verify holds the workspace lock, so no question is asked. Waiting for it to end
+/// is a way out that `CANNOT_ASK_MESSAGE` does not offer.
+const LOCKED_MESSAGE: &str = "A run is using this project right now, so flow view cannot ask. Wait for it to end, then press Run again.";
+
+/// The `fix` of a refusal for trust: the command that trusts `reference`, to run in a terminal in the project folder
+/// (the trust record is keyed by the git root above the folder, else the folder itself).
+fn trust_fix(reference: &str) -> Json {
+    Json::Str(format!(
+        "Run `konductor flow trust {reference}` in a terminal in the project folder, then press Run again."
+    ))
+}
+
+/// Why a start was refused for trust, as the `reason` of the error body. A client that finds no `reason` (a server
+/// from before the field) treats the reason as unknown. The names are the ones of the contract.
+#[derive(Debug, Clone, Copy)]
+enum TrustReason {
+    TimedOut,
+    Cooldown,
+    Capped,
+    Declined,
+    Ended,
+    Stopping,
+    CannotAsk,
+    Locked,
+}
+
+impl TrustReason {
+    fn name(self) -> &'static str {
+        match self {
+            TrustReason::TimedOut => "timed_out",
+            TrustReason::Cooldown => "cooldown",
+            TrustReason::Capped => "capped",
+            TrustReason::Declined => "declined",
+            TrustReason::Ended => "ended",
+            TrustReason::Stopping => "stopping",
+            TrustReason::CannotAsk => "cannot_ask",
+            TrustReason::Locked => "locked",
+        }
+    }
+}
+
+/// `trust_required` with the command that fixes it and the reason it was refused.
+fn trust_required(root: &str, reason: TrustReason) -> ApiError {
+    ApiError::new("trust_required")
+        .with("fix", trust_fix(root))
+        .with("reason", Json::str(reason.name()))
 }
 
 /// What `startRun` runs, and the name it runs under. A `library/<name>` is a ready Library entry, run from the text it
@@ -566,52 +658,75 @@ fn launch(
     // A refusal for trust is put to the person at the terminal once, with no lock held, and the start is then tried
     // again with the same request, so the bytes that were shown are the bytes that run.
     let mut asked = false;
-    let (_one_start, started) = loop {
-        // One start at a time, so that two calls cannot both pass the check of the lock before either holds it.
-        let one_start = shared
-            .starts
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        recheck()?;
-        // A server that is stopping starts nothing: its run would outlive the shutdown. `stop` takes the same lock
-        // before it looks for a live run, so a start either finishes before that or is refused here.
-        if shared.stopping.load(std::sync::atomic::Ordering::SeqCst) {
-            // A stop that came during a question leaves it unanswered: the page gets the answer of a question that
-            // nobody answered.
-            return Err(if asked {
-                trust_required(&reference)
-            } else {
-                io_error("a run was refused because the server is stopping")
-            });
-        }
-        match shared.config.entry.start(request) {
-            Err(StartRefusal::TrustRequired) if !asked => {
-                // The place for the question is taken while `starts` is still held, so a start that comes after this
-                // one sees a question pending, also while the checks before the question run. The place is let go
-                // (the drop of `slot`) on every way out, before the start is tried again.
-                let slot = shared.config.entry.begin_question();
-                drop(one_start);
-                asked = true;
-                let Some(slot) = slot else {
-                    return Err(ApiError::new("trust_pending"));
-                };
-                let answer = shared.config.entry.ask_to_trust(request);
-                drop(slot);
-                match answer {
-                    TrustAnswer::Yes => {}
-                    TrustAnswer::No => return Err(ApiError::new("trust_declined")),
-                    TrustAnswer::Busy => return Err(ApiError::new("trust_pending")),
-                    TrustAnswer::TimedOut | TrustAnswer::Cancelled => {
-                        return Err(
-                            trust_required(&reference).message(UNANSWERED_MESSAGE.to_string())
-                        )
-                    }
-                    _ => return Err(trust_required(&reference)),
-                }
+    let (_one_start, started) =
+        loop {
+            // One start at a time, so that two calls cannot both pass the check of the lock before either holds it.
+            let one_start = shared
+                .starts
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            recheck()?;
+            // A server that is stopping starts nothing: its run would outlive the shutdown. `stop` takes the same lock
+            // before it looks for a live run, so a start either finishes before that or is refused here.
+            if shared.stopping.load(std::sync::atomic::Ordering::SeqCst) {
+                // A stop that came during a question leaves it unanswered: the page gets the answer of a question that
+                // nobody answered.
+                return Err(if asked {
+                    trust_required(&reference, TrustReason::Stopping).message(STOPPING_MESSAGE)
+                } else {
+                    io_error("a run was refused because the server is stopping")
+                });
             }
-            result => break (one_start, result),
-        }
-    };
+            match shared.config.entry.start(request) {
+                Err(StartRefusal::TrustRequired) if !asked => {
+                    // The place for the question is taken while `starts` is still held, so a start that comes after this
+                    // one sees a question pending, also while the checks before the question run. The place is let go
+                    // (the drop of `slot`) on every way out, before the start is tried again.
+                    let slot = shared.config.entry.begin_question();
+                    drop(one_start);
+                    asked = true;
+                    let Some(slot) = slot else {
+                        return Err(ApiError::new("trust_pending"));
+                    };
+                    let answer = shared.config.entry.ask_to_trust(request);
+                    drop(slot);
+                    match answer {
+                        TrustAnswer::Yes => {}
+                        TrustAnswer::No => {
+                            return Err(ApiError::new("trust_declined")
+                                .with("fix", trust_fix(&reference))
+                                .with("reason", Json::str(TrustReason::Declined.name())))
+                        }
+                        TrustAnswer::Busy => return Err(ApiError::new("trust_pending")),
+                        TrustAnswer::TimedOut => {
+                            return Err(trust_required(&reference, TrustReason::TimedOut)
+                                .message(UNANSWERED_MESSAGE))
+                        }
+                        TrustAnswer::Cancelled => {
+                            return Err(trust_required(&reference, TrustReason::Ended)
+                                .message(ENDED_MESSAGE))
+                        }
+                        TrustAnswer::Cooldown => {
+                            return Err(trust_required(&reference, TrustReason::Cooldown)
+                                .message(COOLDOWN_MESSAGE))
+                        }
+                        TrustAnswer::Capped => {
+                            return Err(trust_required(&reference, TrustReason::Capped)
+                                .message(CAPPED_MESSAGE))
+                        }
+                        TrustAnswer::Locked => {
+                            return Err(trust_required(&reference, TrustReason::Locked)
+                                .message(LOCKED_MESSAGE))
+                        }
+                        // No terminal, no way to record the answer, or a question too long to show: flow view cannot ask.
+                        TrustAnswer::TooLong | TrustAnswer::Unavailable => {
+                            return Err(trust_required(&reference, TrustReason::CannotAsk))
+                        }
+                    }
+                }
+                result => break (one_start, result),
+            }
+        };
     match started {
         Ok(started) => {
             let run_id = started.run_id.clone();
@@ -624,10 +739,10 @@ fn launch(
             });
             Ok(run_id)
         }
-        Err(StartRefusal::TrustImpossible(fix)) => {
-            Err(ApiError::new("trust_required").with("fix", Json::Str(fix)))
-        }
-        Err(StartRefusal::TrustRequired) => Err(trust_required(&reference)),
+        Err(StartRefusal::TrustImpossible(fix)) => Err(ApiError::new("trust_required")
+            .with("fix", Json::Str(fix))
+            .with("reason", Json::str(TrustReason::CannotAsk.name()))),
+        Err(StartRefusal::TrustRequired) => Err(trust_required(&reference, TrustReason::CannotAsk)),
         Err(StartRefusal::TrustPending) => Err(ApiError::new("trust_pending")),
         Err(StartRefusal::Verifying) => {
             Err(ApiError::new("already_running").message(VERIFYING_MESSAGE.to_string()))
@@ -857,8 +972,8 @@ pub fn get_run(shared: &Shared, run_id: &str) -> Result<Reply, ApiError> {
         .map_err(io_error)?
         .ok_or_else(missing)?;
     let run = settled(shared, &mut store, run)?.ok_or_else(missing)?;
-    let inputs = started_here(shared, &run.run_id).then_some(&shared.inputs);
-    let mut answer = run_json(&store, &run, inputs);
+    let inputs = shared.inputs.for_run(&run.run_id);
+    let mut answer = run_json(&store, &run, Some(&inputs));
     if let Some(params) = kept_params(&store, run_id) {
         answer.insert("params", params);
     }
@@ -1172,14 +1287,14 @@ pub fn send_stage_input(
     send_stage_input_with(shared, run_id, stage, body, &|| {})
 }
 
-/// [`send_stage_input`], with `before_lock` called just before it takes the start lock, so a test can change the run
-/// while the send waits for it.
+/// [`send_stage_input`], with `before_send` called after the run was read as running and before the message is handed
+/// to the stage, so a test can change the run in between.
 pub(super) fn send_stage_input_with(
     shared: &Shared,
     run_id: &str,
     stage: &str,
     body: &Json,
-    before_lock: &dyn Fn(),
+    before_send: &dyn Fn(),
 ) -> Result<Reply, ApiError> {
     only_fields(body, &["text"])?;
     let Some(text) = text_of(body, "text")? else {
@@ -1215,29 +1330,24 @@ pub(super) fn send_stage_input_with(
     if run.status != RunStatus::Running {
         return Err(not_running());
     }
-    // A start holds this lock while it makes a run active and opens its first stage, so the run checked here is the
-    // one whose stage the message reaches.
-    before_lock();
-    let _one_start = shared
-        .starts
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if !started_here(shared, run_id) {
-        // A run that ended here, and a new one started, between the read above and this lock is not running.
-        let running = read_run(&store, run_id)
-            .map_err(io_error)?
-            .is_some_and(|run| run.status == RunStatus::Running);
-        return Err(if running {
-            ApiError::new("not_this_server")
-        } else {
-            not_running()
-        });
-    }
-    match shared.inputs.send(stage, &text) {
+    before_send();
+    // The handle reaches only a stage this server opened for this run, so the send needs no start lock: a run that
+    // ended, and a new one started, since the read above is refused here.
+    match shared.inputs.for_run(run_id).send(stage, &text) {
         Ok(queued) => {
             let mut body = Json::object();
             body.insert("queued", Json::number(queued));
             Ok(Reply { status: 202, body })
+        }
+        Err(InputRefusal::NotRunning) if !started_here(shared, run_id) => {
+            let running = read_run(&store, run_id)
+                .map_err(io_error)?
+                .is_some_and(|run| run.status == RunStatus::Running);
+            Err(if running {
+                ApiError::new("not_this_server")
+            } else {
+                not_running()
+            })
         }
         Err(InputRefusal::NotRunning) => Err(not_running()),
         Err(refusal) => Err(ApiError::new(refusal.code())),
@@ -1376,9 +1486,9 @@ pub fn list_runs(shared: &Shared, limits: &[String]) -> Result<Reply, ApiError> 
 }
 
 fn wrap(shared: &Shared, store: &FileRunStore, run: &Run) -> Json {
-    let inputs = started_here(shared, &run.run_id).then_some(&shared.inputs);
+    let inputs = shared.inputs.for_run(&run.run_id);
     let mut body = Json::object();
-    body.insert("run", run_json(store, run, inputs));
+    body.insert("run", run_json(store, run, Some(&inputs)));
     body
 }
 
