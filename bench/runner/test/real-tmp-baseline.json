@@ -1,0 +1,21 @@
+{
+  "_comment": "Per test file, the lines that name a real /var/tmp/konductor-* path (real-tmp-lint.test.js, DEBT D-468, 2026-12-16). Each counted line replaces the real path with the test's own temp dir or checks a script's default; none runs against it. The counts may only drop: lower a file's count in the commit that removes a line.",
+  "files": {
+    "bench/ops/workspace/test-run-rerun-v5.sh": 3,
+    "bench/ops/workspace/test-run-study-t.sh": 1,
+    "bench/ops/workspace/test-run-v4-followups.sh": 1,
+    "bench/runner/test/cap-paid.test.js": 1,
+    "bench/runner/test/debt-batch-scripts.test.js": 3,
+    "bench/runner/test/e2e-suite.test.js": 1,
+    "bench/runner/test/orch-metrics.test.js": 1,
+    "bench/runner/test/pack-rejudge-script.test.js": 2,
+    "bench/runner/test/prompt-fix-ctx-s1-s25.test.js": 1,
+    "bench/runner/test/prompt-fix-ctxtest.test.js": 1,
+    "bench/runner/test/prompt-fix-pr-tests.test.js": 13,
+    "bench/runner/test/prompt-fix-s46.test.js": 2,
+    "bench/runner/test/prompt-fix-skill-routing-replay.test.js": 1,
+    "bench/runner/test/references-read-split-suite.test.js": 1,
+    "bench/runner/test/references-tail-suite.test.js": 1,
+    "bench/runner/test/rows.test.js": 3
+  }
+}

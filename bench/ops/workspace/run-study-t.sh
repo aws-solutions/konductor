@@ -261,7 +261,7 @@ plan() {
   why=$(runner_why); if [ -z "$why" ]; then echo "check: runner fixes D-314 and D-315, clean checkout, --no-telemetry: ok"; else echo "check: $why (a paid start would stop)"; fi
   why=$(base_why); if [ -z "$why" ]; then echo "check: frozen v5q arm, hash of study R's manifest, tree intact: ok"; else echo "check: $why (a paid start would stop)"; fi
   if [ -s "$RT/arms.json" ]; then why=$(node "$HS" check-arms "$RT") && echo "check: T's arm trees under $RT (study R's trees without its edits): ok" || echo "check: $why"; else echo "check: T's arms not built yet ($RT/arms.json; --prepare-only or the first paid start builds them, free)"; fi
-  if [ -e "$OWN_LOCK" ] && ! (exec 8> "$OWN_LOCK" && flock -n 8); then echo "check: $OWN_LOCK: HELD by another prompt-fix step (a start waits for the queue first)"; else echo "check: $OWN_LOCK: free"; fi
+  if held_lock "$OWN_LOCK"; then echo "check: $OWN_LOCK: HELD by another prompt-fix step (a start waits for the queue first)"; else echo "check: $OWN_LOCK: free"; fi
   [ "$HOST_CHECK" = 0 ] && return 0
   if "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
 }

@@ -225,7 +225,7 @@ plan() {
   why=$(base_why); if [ -z "$why" ]; then echo "check: frozen v5q arm, approved hash, tree intact: ok"; else echo "check: $why (a paid start would stop)"; fi
   why=$(commits_why); if [ -z "$why" ]; then echo "check: konductor commits in R: ok"; else echo "check: $why"; fi
   if [ -s "$RR/arms.json" ]; then why=$(node "$H" check-arms "$RR") && echo "check: arm trees under $RR: ok" || echo "check: $why"; else echo "check: arms not built yet (the prepare step or the first paid start builds them)"; fi
-  if [ -e "$OWN_LOCK" ] && ! (exec 8> "$OWN_LOCK" && flock -n 8); then echo "check: $OWN_LOCK: HELD by another prompt-fix step (a start waits for the queue first)"; else echo "check: $OWN_LOCK: free"; fi
+  if held_lock "$OWN_LOCK"; then echo "check: $OWN_LOCK: HELD by another prompt-fix step (a start waits for the queue first)"; else echo "check: $OWN_LOCK: free"; fi
   [ "$HOST_CHECK" = 0 ] && return 0
   if "$KBIN" whoami > /dev/null 2>&1; then echo "check: kiro-cli login: ok"; else echo "check: kiro-cli login: NO (run '$KBIN login')"; fi
 }
