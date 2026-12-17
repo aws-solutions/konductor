@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """konductor's review exemption counts the whole request, every final reply after a file change carries one exact
-gate line, and the Self-Check runs before the first write, before the final reply and every 5 messages."""
+gate line, and the Self-Check runs before the first write, before the final reply and every 5 messages. Each
+Self-Check and routing line that loads a skill names one skill, in konductor and in both orchestrators."""
 
 import json
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 CARVE_OUT = "auth, secrets, data or infrastructure"
@@ -75,12 +78,29 @@ def test_the_self_check_runs_at_the_three_moments():
 
 def test_the_self_check_and_routing_lines_hold_the_code_skills_to_done():
     prompt = _prompt()
+    # One self-check line per skill, so each skill can be loaded, tested or removed on its own (as #689).
     assert (
-        "spawn the reviewer now.\n- Before a final reply that follows a file change: did I load `verification`, "
-        "and `code-review` for code? If not, load them now and apply them before the reply.\n"
+        "spawn the reviewer now.\n"
+        "- Before a final reply that follows a file change: did I load `verification`? If not, load it now and "
+        "apply it before the reply.\n"
+        "- Before a final reply that follows a file change: did I load `code-review` for code? If not, load it now "
+        "and apply it before the reply.\n"
     ) in prompt
+    assert not [l for l in prompt.splitlines() if "`verification`" in l and "`code-review`" in l]
     assert (
         "Load `delegation-protocol` before your first spawn.\n"
         "Load `verification` before your first code write and keep to it until you report done."
     ) in prompt
     assert "and `verification` before reporting done" not in prompt
+
+
+@pytest.mark.parametrize("agent", ["konductor-mux-orchestrator", "konductor-cmux-orchestrator"])
+def test_the_orchestrator_routing_line_loads_one_skill_per_sentence(agent):
+    spec = json.loads((ROOT / "agents" / f"{agent}.agent-spec.json").read_text(encoding="utf-8"))
+    prompt = spec["config"]["systemPrompt"]
+    assert (
+        "See the delegation-protocol skill for the full agent registry. "
+        "Load `delegation-protocol` before your first spawn.\n"
+        "Load `verification` before reporting done.\n"
+    ) in prompt
+    assert not [l for l in prompt.splitlines() if "`delegation-protocol`" in l and "`verification`" in l]
