@@ -2648,12 +2648,18 @@ mod ask_tests {
             let odd = bench
                 .top
                 .join(std::ffi::OsStr::from_bytes(b"odd-\xff-repo"));
-            std::fs::create_dir_all(odd.join(".git")).unwrap();
-            std::fs::create_dir_all(odd.join(".konductor/workflows")).unwrap();
-            std::fs::write(odd.join(".konductor/workflows/x.yml"), X).unwrap();
-            let mut entry = bench.entry(Ok(odd.clone()), TrustAnswer::Yes);
-            entry.cwd = odd;
-            assert_eq!(bench.ask(&entry), TrustAnswer::Unavailable);
+            // Some file systems refuse such a name with EILSEQ (84 on Linux, 92 on macOS APFS).
+            match std::fs::create_dir_all(odd.join(".git")) {
+                Err(e) if matches!(e.raw_os_error(), Some(84 | 92)) => {}
+                made => {
+                    made.unwrap();
+                    std::fs::create_dir_all(odd.join(".konductor/workflows")).unwrap();
+                    std::fs::write(odd.join(".konductor/workflows/x.yml"), X).unwrap();
+                    let mut entry = bench.entry(Ok(odd.clone()), TrustAnswer::Yes);
+                    entry.cwd = odd;
+                    assert_eq!(bench.ask(&entry), TrustAnswer::Unavailable);
+                }
+            }
         }
         assert!(bench.heard.offers.lock().unwrap().is_empty());
     }
