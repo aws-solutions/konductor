@@ -55,6 +55,7 @@ reference.
 - `sprint-planning` writes tracker-ready items with acceptance criteria, and a risk line for risky changes.
 - A loaded skill works inside the deliverable and numbers the user names, not its own template.
 - `k-architect` and `k-product-manager` run `doc-accuracy-analyzer` and `decision-research` as separate checker steps.
+- `konductor`'s Self-Check and the mux and cmux orchestrators' Routing line load each skill in its own step.
 
 ## [2.1.0] - 2026-12-07
 
