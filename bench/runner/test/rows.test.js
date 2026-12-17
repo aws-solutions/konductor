@@ -748,6 +748,21 @@ test('row 66 asks again only grok\'s cached judgments of rows 54, 56a and 56-b1,
   }
 });
 
+test('row 67 tests the design-quality-check fix against the current text and no skill, not approved, 120 credits + $14, every judge stage under the row cap (12-17)', () => {
+  const r = loadRows(REAL_ROWS).find((x) => x.id === '67');
+  assert.equal(r.approved, null);
+  assert.deepEqual(r.caps, [{ via: 'fixed', value: 120, unit: 'credits' }, { via: 'fixed', value: 14, unit: 'USD' }]);
+  assert.deepEqual(r.pinSkills.prs, [697]);
+  assert.equal(r.each.length, 18);
+  const judges = r.each.filter((e) => e[0] === 'judge');
+  assert.equal(judges.length, 8);
+  for (const e of judges) assert.equal(e[e.indexOf('--row-cap') + 1], '14', JSON.stringify(e));
+  const cfg = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../ops/row67', `config-67-${n}.json`), 'utf8'));
+  assert.deepEqual(['main', 'fix-r1', 'fix-r2'].map((n) => [cfg(n).skills_root, cfg(n).shared_control_run, cfg(n).kiro_cap_credits]),
+    [['../r67-skills-main', null, 120], ['../r67-skills-fix', 'k67-main-r1', 120], ['../r67-skills-fix', 'k67-main-r2', 120]]);
+  assert.deepEqual(Object.keys(cfg('main').models.judges).sort(), ['deepseek', 'grok', 'luna']);
+});
+
 test('row 63 is a new clean run as row 9 on today\'s konductor main, judged as row 48 by luna, Ergo and grok, in its own study folder, approved by the owner 12-14', () => {
   const rows = loadRows(REAL_ROWS);
   const [r48, r] = ['48', '63'].map((id) => rows.find((x) => x.id === id));
