@@ -1,7 +1,7 @@
 ---
 name: "sop-k-plan"
 description: "Work breakdown with success criteria, dependencies, owners and estimates. Use for multi-step work before implementation, or when scope is unclear."
-arguments: [objective, scope, constraints]
+arguments: [objective, scope, constraints, output_file]
 ---
 
 <agent-sop name="k-plan"><content>
@@ -18,6 +18,7 @@ This SOP creates detailed work breakdowns with success criteria, task dependenci
 - **objective** (required): The goal or feature to plan
 - **scope** (optional): Boundaries of the work (e.g., specific directories, services, or components)
 - **constraints** (optional): Known constraints such as deadlines, technology restrictions, or team availability
+- **output_file** (optional, default: `work-plan.md`): File to write the Step 6 execution plan to
 
 **Constraints for parameter acquisition:**
 

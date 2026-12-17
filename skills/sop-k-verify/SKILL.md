@@ -1,7 +1,7 @@
 ---
 name: "sop-k-verify"
 description: "This SOP runs comprehensive verification to ensure task completion with collected evidence. Use it after completing implementation, before declaring any task done, when the user requests verification, or after bug fixes to confirm resolution."
-arguments: [source_dir, success_criteria, build_system]
+arguments: [source_dir, success_criteria, build_system, output_file]
 ---
 
 <agent-sop name="k-verify"><content>
@@ -16,9 +16,10 @@ This SOP runs comprehensive verification to ensure task completion with collecte
 
 ## Parameters
 
-- **source_dir** (required): Path to the source directory to verify
+- **source_dir** (optional, default: current directory): Path to the source directory to verify
 - **success_criteria** (optional): Specific criteria to verify against (from the plan SOP)
 - **build_system** (optional, default: auto-detect): Build system to use — `npm`, `cargo`, `go`, `python`, `gradle`, `maven`
+- **output_file** (optional, default: `verification-evidence.md`): File to write the Step 7 evidence report to
 
 **Constraints for parameter acquisition:**
 

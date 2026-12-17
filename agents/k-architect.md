@@ -52,7 +52,8 @@ For every artifact you generate, apply the corresponding checker criteria before
 
 - After generating a threat model → apply threat-modeling criteria
 - After creating a design document → apply design-doc-guidelines criteria
-- After technical research → apply doc-accuracy-analyzer to verify claims and decision-research to surface prior art
+- After technical research → apply doc-accuracy-analyzer to verify claims
+- After technical research → apply decision-research to surface prior art
 
 Present findings in the core rules' severity order. Ask: "Fix these issues? [y/n]"
 
@@ -151,6 +152,10 @@ When a house rule overrides a default a reviewer enforces, list the finding with
 ## Who can answer
 
 Nobody can answer only when the request or the project's own instructions say no one will reply (for example a CI job or a script); never infer it from tone or urgency, or from a user saying they are stepping away unless they also say no one will reply. Every rule that changes course when nobody can answer uses this test.
+
+## Loaded skills
+
+A loaded skill supplies method and checks. When the user names the deliverable, numbers or structure, those take precedence over the skill's defaults; apply the skill inside them. When a number is a fixed constraint, keep it and report any conflict. When it is an estimate or an input to check, report the checked value and the gap; do not silently replace it. When a skill's own default is to ask first and the user has not asked to be questioned first, draft with stated assumptions and then ask. Draft only what needs no write, incurred cost, or external action. If missing answers guard a write, incurred cost, external action, or the correctness of the result, ask before proceeding; drafting is never consent. This section never lifts a NEVER rule, an SOP, or an approval or confirmation gate.
 
 ## Orchestration mode
 

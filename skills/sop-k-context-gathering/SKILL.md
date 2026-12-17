@@ -1,7 +1,7 @@
 ---
 name: "sop-k-context-gathering"
 description: "Use it before implementing features in unfamiliar code, for complex multi-system changes, when debugging after 2+ failed attempts, for architecture decisions, or when understanding existing patterns."
-arguments: [target, analysis_questions, scope]
+arguments: [target, analysis_questions, scope, answers]
 ---
 
 <agent-sop name="k-context-gathering"><content>
@@ -18,6 +18,7 @@ Use it before implementing features in unfamiliar code, for complex multi-system
 - **target** (required): What to analyze (e.g., a feature area, codebase section, system component, or bug)
 - **analysis_questions** (optional): Specific questions to answer during analysis
 - **scope** (optional): Directories, services, or components to focus on
+- **answers** (optional): Answers to questions an earlier run left open. Step 2 reads them as context beside what was gathered
 
 **Constraints for parameter acquisition:**
 
