@@ -163,7 +163,6 @@ fn find_page(
 /// second `flow view` never sees half of it. A version folder with no page in it is moved aside and replaced.
 // shortcut: folders of older builds (about 3 MB each) and `.unpack-*` or `.stale-*` folders of a killed start stay
 // in `~/.konductor/canvas/`, and uninstall leaves them; remove them on start or uninstall when users report the space.
-// A start racing another can also briefly move aside a page the other just landed, then land the same page again.
 fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
     use std::os::unix::fs::DirBuilderExt;
     let hash = crate::cli::install::artifact::sha256_hex(packed);
@@ -184,16 +183,15 @@ fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
         .create(&root)
         .map_err(|e| failed(&root, e.to_string()))?;
     only_mine(&root).map_err(|why| failed(&root, why))?;
-    if page.join("index.html").is_file() {
-        // A racing start can move the page aside just after the check; then this start unpacks it again.
-        match std::fs::symlink_metadata(&dir) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(failed(&dir, e.to_string())),
-            Ok(meta) => {
-                mine(&dir, &meta).map_err(|why| failed(&dir, why))?;
-                return Ok(page);
-            }
-        }
+    // Without it, a start can move aside and delete a page another start has just landed and is serving.
+    let _one_start =
+        crate::cli::config_lock::acquire_named(&home.join(".konductor"), ".canvas-unpack.lock")
+            .map_err(|e| failed(&root, e.to_string()))?;
+    // Something else can move the page aside just after the check; then this start unpacks it again.
+    if page.join("index.html").is_file()
+        && mine_unless_gone(&dir).map_err(|why| failed(&dir, why))?
+    {
+        return Ok(page);
     }
     builder.recursive(false);
     let staging = unique_name(&root, ".unpack");
@@ -226,8 +224,8 @@ fn land(staging: &Path, root: &Path, dir: &Path) -> Result<(), String> {
     landed
 }
 
-/// The tries of `land`. Other starts move the same folder aside at the same time, so a step that finds `dir` gone
-/// starts over.
+/// The tries of `land`. Starts take turns, but something else can move the same folder aside, so a step that finds
+/// `dir` gone starts over.
 fn land_moving_aside(
     staging: &Path,
     root: &Path,
@@ -238,14 +236,14 @@ fn land_moving_aside(
     for _ in 0..3 {
         match std::fs::rename(staging, dir) {
             Ok(()) => return Ok(()),
-            // Another `flow view` unpacked the same page first.
-            Err(_) if dir.join("dist/index.html").is_file() => return Ok(()),
             Err(e) => why = e.to_string(),
         }
-        match std::fs::symlink_metadata(dir) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
-            Err(e) => return Err(e.to_string()),
-            Ok(meta) => mine(dir, &meta)?,
+        if !mine_unless_gone(dir)? {
+            continue;
+        }
+        // Another `flow view` unpacked the same page first.
+        if dir.join("dist/index.html").is_file() {
+            return Ok(());
         }
         let aside = unique_name(root, ".stale");
         match std::fs::rename(dir, &aside) {
@@ -277,7 +275,15 @@ fn only_mine(dir: &Path) -> Result<(), String> {
     mine(dir, &meta)
 }
 
-/// `only_mine` on metadata already read, so a caller can tell a folder that is gone from one that is refused.
+/// `only_mine`, but `Ok(false)` when `dir` is not there, so a caller racing a move can try again.
+fn mine_unless_gone(dir: &Path) -> Result<bool, String> {
+    match std::fs::symlink_metadata(dir) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e.to_string()),
+        Ok(meta) => mine(dir, &meta).map(|()| true),
+    }
+}
+
 fn mine(dir: &Path, meta: &std::fs::Metadata) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
     if !meta.is_dir() {
@@ -1896,7 +1902,19 @@ mod tests {
             let threads: Vec<_> = (0..8)
                 .map(|_| {
                     let (bytes, home) = (bytes.clone(), home.clone());
-                    std::thread::spawn(move || find_page(None, Some(&home), &bytes))
+                    std::thread::spawn(move || {
+                        let page = find_page(None, Some(&home), &bytes)?.unwrap();
+                        // `view_in` checks the page next; a later start must not have moved it away.
+                        match unsafe_page_entry(&page, MAX_SCANNED_PAGE_ENTRIES) {
+                            Some(found) => {
+                                Err(format!("{} {}", found.path.display(), found.reason))
+                            }
+                            None if !page.join("index.html").is_file() => {
+                                Err("no index.html".into())
+                            }
+                            None => Ok(()),
+                        }
+                    })
                 })
                 .collect();
             for thread in threads {
@@ -1928,7 +1946,7 @@ mod tests {
         let mover = {
             let (dir, stop) = (dir.clone(), stop.clone());
             std::thread::spawn(move || {
-                let aside = dir.with_extension("mover");
+                let aside = dir.with_file_name("mover");
                 while !stop.load(Ordering::Relaxed) {
                     if std::fs::rename(&dir, &aside).is_ok()
                         && std::fs::rename(&aside, &dir).is_err()
@@ -1964,6 +1982,25 @@ mod tests {
             errors.len(),
             errors.first()
         );
+    }
+
+    #[test]
+    fn landing_refuses_a_version_folder_link_to_a_page() {
+        let home = page_folder("land-link-home");
+        let outside = page_folder("land-link-outside");
+        std::fs::create_dir_all(outside.join("dist")).unwrap();
+        std::fs::write(outside.join("dist/index.html"), "planted").unwrap();
+        let root = home.join("canvas");
+        let staging = root.join("staging/dist");
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::write(staging.join("index.html"), "x").unwrap();
+        let dir = root.join("version");
+        std::os::unix::fs::symlink(&outside, &dir).unwrap();
+        let why = land(&root.join("staging"), &root, &dir).expect_err("refused");
+        assert!(why.contains("is a link"), "{why}");
+        assert!(outside.join("dist/index.html").is_file());
+        let _ = std::fs::remove_dir_all(&outside);
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]
