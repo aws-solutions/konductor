@@ -12,9 +12,13 @@ export type WebServer = Extract<
 /** A real server must be started with this launch code. */
 export const STUB_LAUNCH_CODE = 'e2e-launch-code-0123456789';
 
+// Playwright stops the preview with SIGKILL, so it never removes its Vite lock
+// file. In a container with no init the killed process stays a zombie that
+// Vite counts as alive, and the next run refuses to start. --strictPort still
+// fails a real clash on the port.
 const appServer = (port: number): WebServer => ({
   name: 'app',
-  command: `npm run build && npx vite preview --host ${LOOPBACK} --port ${port} --strictPort`,
+  command: `npm run build && npx vite preview --host ${LOOPBACK} --port ${port} --strictPort --bypass-lock`,
   url: originOf(port),
   reuseExistingServer: false,
   timeout: 120_000,
