@@ -163,7 +163,6 @@ fn find_page(
 /// second `flow view` never sees half of it. A version folder with no page in it is moved aside and replaced.
 // shortcut: folders of older builds (about 3 MB each) and `.unpack-*` or `.stale-*` folders of a killed start stay
 // in `~/.konductor/canvas/`, and uninstall leaves them; remove them on start or uninstall when users report the space.
-// A start racing another can also briefly move aside a page the other just landed, then land the same page again.
 fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
     use std::os::unix::fs::DirBuilderExt;
     let hash = crate::cli::install::artifact::sha256_hex(packed);
@@ -184,8 +183,29 @@ fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
         .create(&root)
         .map_err(|e| failed(&root, e.to_string()))?;
     only_mine(&root).map_err(|why| failed(&root, why))?;
-    if page.join("index.html").is_file() {
-        only_mine(&dir).map_err(|why| failed(&dir, why))?;
+    // A version folder moved aside between the two checks counts as no page, so this start unpacks it again.
+    let ready = || -> Result<bool, String> {
+        Ok(page.join("index.html").is_file()
+            && mine_unless_gone(&dir).map_err(|why| failed(&dir, why))?)
+    };
+    // No start moves aside a folder that holds a page, so one found here is served without the lock.
+    if ready()? {
+        return Ok(page);
+    }
+    // Without it, a start can move aside and delete a page another start has just landed and is serving.
+    let konductor = home.join(".konductor");
+    let _one_start = crate::cli::config_lock::acquire_named(&konductor, ".canvas-unpack.lock")
+        .map_err(|e| match e {
+            crate::cli::config_lock::ConfigLockError::Contended { .. } => format!(
+                "Another `flow view` was still unpacking the canvas page to {} after {} s. Run `flow view` again.",
+                dir.display(),
+                crate::cli::config_lock::LOCK_WAIT.as_secs()
+            ),
+            crate::cli::config_lock::ConfigLockError::Unavailable { path, source } => {
+                failed(&path, format!("could not open {}: {source}", path.display()))
+            }
+        })?;
+    if ready()? {
         return Ok(page);
     }
     builder.recursive(false);
@@ -219,29 +239,26 @@ fn land(staging: &Path, root: &Path, dir: &Path) -> Result<(), String> {
     landed
 }
 
-/// The tries of `land`. Other starts move the same folder aside at the same time, so a step that finds `dir` gone
-/// starts over.
+/// The tries of `land`. Starts take turns, but something else can move the same folder aside, so a step that finds
+/// `dir` gone starts over.
 fn land_moving_aside(
     staging: &Path,
     root: &Path,
     dir: &Path,
     moved: &mut Vec<PathBuf>,
 ) -> Result<(), String> {
-    let gone =
-        || std::fs::symlink_metadata(dir).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
     let mut why = String::new();
     for _ in 0..3 {
         match std::fs::rename(staging, dir) {
             Ok(()) => return Ok(()),
-            // Another `flow view` unpacked the same page first.
-            Err(_) if dir.join("dist/index.html").is_file() => return Ok(()),
             Err(e) => why = e.to_string(),
         }
-        if let Err(refused) = only_mine(dir) {
-            if gone() {
-                continue;
-            }
-            return Err(refused);
+        if !mine_unless_gone(dir)? {
+            continue;
+        }
+        // Another `flow view` unpacked the same page first.
+        if dir.join("dist/index.html").is_file() {
+            return Ok(());
         }
         let aside = unique_name(root, ".stale");
         match std::fs::rename(dir, &aside) {
@@ -269,8 +286,21 @@ fn unique_name(root: &Path, prefix: &str) -> PathBuf {
 /// Refuses a link, or a folder that other users can open. An open folder is not closed and then used, since a page
 /// put in it while it was open would still be served.
 fn only_mine(dir: &Path) -> Result<(), String> {
-    use std::os::unix::fs::PermissionsExt;
     let meta = std::fs::symlink_metadata(dir).map_err(|e| e.to_string())?;
+    mine(dir, &meta)
+}
+
+/// `only_mine`, but `Ok(false)` when `dir` is not there, so a caller racing a move can try again.
+fn mine_unless_gone(dir: &Path) -> Result<bool, String> {
+    match std::fs::symlink_metadata(dir) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e.to_string()),
+        Ok(meta) => mine(dir, &meta).map(|()| true),
+    }
+}
+
+fn mine(dir: &Path, meta: &std::fs::Metadata) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
     if !meta.is_dir() {
         return Err(format!("{} is a link or not a folder", dir.display()));
     }
@@ -1887,7 +1917,19 @@ mod tests {
             let threads: Vec<_> = (0..8)
                 .map(|_| {
                     let (bytes, home) = (bytes.clone(), home.clone());
-                    std::thread::spawn(move || find_page(None, Some(&home), &bytes))
+                    std::thread::spawn(move || {
+                        let page = find_page(None, Some(&home), &bytes)?.unwrap();
+                        // `view_in` checks the page next; a later start must not have moved it away.
+                        match unsafe_page_entry(&page, MAX_SCANNED_PAGE_ENTRIES) {
+                            Some(found) => {
+                                Err(format!("{} {}", found.path.display(), found.reason))
+                            }
+                            None if !page.join("index.html").is_file() => {
+                                Err("no index.html".into())
+                            }
+                            None => Ok(()),
+                        }
+                    })
                 })
                 .collect();
             for thread in threads {
@@ -1905,6 +1947,135 @@ mod tests {
             errors.len(),
             errors.first()
         );
+    }
+
+    #[test]
+    fn starts_get_the_page_while_another_start_keeps_moving_it_aside() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let source = page_folder("mover-src");
+        let bytes = std::sync::Arc::new(packed(&source));
+        let home = std::sync::Arc::new(page_folder("mover-home"));
+        find_page(None, Some(&home), &bytes).unwrap();
+        let dir = version_folder(&home, &bytes);
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let mover = {
+            let (dir, stop) = (dir.clone(), stop.clone());
+            std::thread::spawn(move || {
+                let aside = dir.with_file_name("mover");
+                while !stop.load(Ordering::Relaxed) {
+                    if std::fs::rename(&dir, &aside).is_ok()
+                        && std::fs::rename(&aside, &dir).is_err()
+                    {
+                        let _ = std::fs::remove_dir_all(&aside);
+                    }
+                }
+            })
+        };
+        let starts: Vec<_> = (0..4)
+            .map(|_| {
+                let (bytes, home) = (bytes.clone(), home.clone());
+                std::thread::spawn(move || {
+                    // A mover that never stops can use up the tries under load; only a lost folder is this race.
+                    (0..300)
+                        .filter_map(|_| find_page(None, Some(&home), &bytes).err())
+                        .filter(|why| why.contains("No such file or directory"))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        let errors: Vec<_> = starts
+            .into_iter()
+            .flat_map(|start| start.join().unwrap())
+            .collect();
+        stop.store(true, Ordering::Relaxed);
+        mover.join().unwrap();
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&*home);
+        assert!(
+            errors.is_empty(),
+            "{} errors, first: {:?}",
+            errors.len(),
+            errors.first()
+        );
+    }
+
+    #[test]
+    fn landing_refuses_a_version_folder_link_to_a_page() {
+        let home = page_folder("land-link-home");
+        let outside = page_folder("land-link-outside");
+        std::fs::create_dir_all(outside.join("dist")).unwrap();
+        std::fs::write(outside.join("dist/index.html"), "planted").unwrap();
+        let root = home.join("canvas");
+        let staging = root.join("staging/dist");
+        std::fs::create_dir_all(&staging).unwrap();
+        std::fs::write(staging.join("index.html"), "x").unwrap();
+        let dir = root.join("version");
+        std::os::unix::fs::symlink(&outside, &dir).unwrap();
+        let why = land(&root.join("staging"), &root, &dir).expect_err("refused");
+        assert!(why.contains("is a link"), "{why}");
+        assert!(outside.join("dist/index.html").is_file());
+        let _ = std::fs::remove_dir_all(&outside);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_page_that_is_there_is_served_while_another_start_holds_the_unpack_lock() {
+        let source = page_folder("held-src");
+        let bytes = packed(&source);
+        let home = page_folder("held-home");
+        let page = find_page(None, Some(&home), &bytes).unwrap();
+        let konductor = home.join(".konductor");
+        let _held =
+            crate::cli::config_lock::acquire_named(&konductor, ".canvas-unpack.lock").unwrap();
+        // A lock file this start cannot open, such as one left by a run as another user.
+        set_mode(&konductor.join(".canvas-unpack.lock"), 0o444);
+        let started = std::time::Instant::now();
+        assert_eq!(find_page(None, Some(&home), &bytes).unwrap(), page);
+        assert!(started.elapsed() < std::time::Duration::from_secs(1));
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_start_that_cannot_open_the_unpack_lock_names_the_lock_file() {
+        let source = page_folder("no-lock-src");
+        let bytes = packed(&source);
+        let home = page_folder("no-lock-home");
+        version_folder(&home, &bytes);
+        let lock = home.join(".konductor/.canvas-unpack.lock");
+        std::fs::write(&lock, "").unwrap();
+        set_mode(&lock, 0o444);
+        // Root opens it anyway, so there is nothing to check.
+        if std::fs::OpenOptions::new().write(true).open(&lock).is_ok() {
+            return;
+        }
+        let why = find_page(None, Some(&home), &bytes).expect_err("refused");
+        assert!(
+            why.contains(&format!("Remove {} and run", lock.display())),
+            "{why}"
+        );
+        assert!(!why.contains("config lock"), "{why}");
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_start_that_waits_out_the_unpack_lock_says_another_start_has_it() {
+        let source = page_folder("wait-src");
+        let bytes = packed(&source);
+        let home = page_folder("wait-home");
+        version_folder(&home, &bytes);
+        let _held =
+            crate::cli::config_lock::acquire_named(&home.join(".konductor"), ".canvas-unpack.lock")
+                .unwrap();
+        let why = find_page(None, Some(&home), &bytes).expect_err("timed out");
+        assert!(
+            why.starts_with("Another `flow view` was still unpacking"),
+            "{why}"
+        );
+        assert!(!why.contains("Remove "), "{why}");
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]

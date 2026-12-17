@@ -12,6 +12,10 @@ reference.
 
 ## [Unreleased]
 
+### Fixed
+
+- Two `flow view` starts at once no longer fail when the page folder has no page in it.
+
 ## [2.2.0] - 2026-12-17
 
 ### Upgrade notes
