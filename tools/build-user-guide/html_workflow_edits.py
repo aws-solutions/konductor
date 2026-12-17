@@ -19,7 +19,7 @@ import json
 # a main commit once the canvas reaches main.
 _SHOTS = (
     "https://raw.githubusercontent.com/aws-solutions/konductor/"
-    "d9ec96fa8386228da3d1f50b843d56149d920d18/workflow-canvas/e2e/screenshots/"
+    "8c167d8c430dec8a1506bae8c36c4f275bca32f8/workflow-canvas/e2e/screenshots/"
 )
 
 

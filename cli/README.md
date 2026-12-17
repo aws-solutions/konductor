@@ -1345,7 +1345,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   harnesses. When the adapter wrote more than 4 KiB, the note says that only the end is shown. `flow view` does not accept the ACP harness names. For example:
 
   ```bash
-  konductor flow run hello-plan --harness kiro-cli-acp --goal "Create a file named hello.txt that contains hello."
+  konductor flow run hello-plan --harness kiro-cli-acp --goal "Plan rate limiting for the API"
   # stage plan: passed
   # stage implement: passed
   # run 20261118-2223-nmwo1: passed

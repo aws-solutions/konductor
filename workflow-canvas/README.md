@@ -77,7 +77,7 @@ The top bar has three places:
 
 **Design** draws the workflow and lets you change it.
 
-![The Design view: the intent card, two stage cards and the YAML pane](e2e/screenshots/next-design.png)
+![The Design view: the intent card, three stage cards and the YAML pane](e2e/screenshots/next-design.png)
 
 - The intent comes first, then each stage in list order.
 - A stage card shows its name, agent and harness, and its outcome or the first
@@ -2138,7 +2138,9 @@ after that dialog is closed (`next-run-waiting.png`, and
 (`next-runs-list.png`) and with a past run opened on its floor
 (`next-runs-opened.png`, and `next-runs-opened-dark.png` in the dark theme).
 Pull request descriptions embed these files,
-so regenerate and commit them when the UI changes.
+so regenerate and commit them when the UI changes. The captures that the user
+guide shows draw a `rate-limit` recipe from `e2e/support/docs-recipe.ts`
+instead of the stub's `hello`, so the guide shows real work.
 
 The New recipe wizard is saved on its details step
 (`next-new-workflow-details.png`) and on its review step

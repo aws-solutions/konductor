@@ -5,7 +5,6 @@ import {
   openDeclaringChecks,
   openDeclaringOutputs,
   openDeclaringParams,
-  openTypingOn,
   openWith,
   openWithout,
 } from '../support/fixtures';
@@ -35,12 +34,27 @@ import { MAX_GOAL_CHARS } from '../../stub-api/core/contract.ts';
 import { overwriteWorkflow, SAMPLE_TEXT } from '../support/stub-workflow';
 import type { DesignerPage } from '../support/designer-page';
 import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
-import { sessionWithProject, type SessionReply } from '../support/session';
+import {
+  sessionWith,
+  sessionWithProject,
+  type SessionReply,
+} from '../support/session';
+import {
+  DOCS_GOAL,
+  DOCS_PASSED_RUN,
+  DOCS_ROOT,
+  DOCS_RUN_PARAMS,
+  DOCS_RUN_ROW,
+  docsSession,
+  openDocsRecipe,
+  serveDocsRecipe,
+} from '../support/docs-recipe';
 
 // Run with `npm run screenshots`. These save the PNGs of the page views. They
 // assert only what they must to reach the state they save.
 
-test('capture the Library list', async ({ canvas }) => {
+test('capture the Library list', async ({ page }) => {
+  const canvas = await openDocsRecipe(page);
   await canvas.selectTab('Library');
   await expect(
     canvas.page.getByText('Adversarial pull request review'),
@@ -49,7 +63,8 @@ test('capture the Library list', async ({ canvas }) => {
   await saveFullPageScreenshot(canvas.page, 'next-library');
 });
 
-test('capture the Library list in the dark mode', async ({ canvas }) => {
+test('capture the Library list in the dark mode', async ({ page }) => {
+  const canvas = await openDocsRecipe(page);
   await canvas.switchTheme();
   await canvas.selectTab('Library');
   await expect(
@@ -75,7 +90,8 @@ async function openNewRecipe(canvas: WorkflowCanvasPage) {
   return wizard;
 }
 
-test('capture the New recipe details step', async ({ canvas }) => {
+test('capture the New recipe details step', async ({ page }) => {
+  const canvas = await openDocsRecipe(page);
   const wizard = await openNewRecipe(canvas);
   await expect(wizard.getByText('New recipe: Step 1')).toBeVisible();
 
@@ -113,13 +129,15 @@ async function openStartScreen(
 }
 
 test('capture the start screen', async ({ page }) => {
-  await openStartScreen(page);
+  await serveDocsRecipe(page);
+  await openStartScreen(page, docsSession());
 
   await saveFullPageScreenshot(page, 'next-start');
 });
 
 test('capture the start screen in the dark mode', async ({ page }) => {
-  const canvas = await openStartScreen(page);
+  await serveDocsRecipe(page);
+  const canvas = await openStartScreen(page, docsSession());
   await canvas.switchTheme();
 
   await saveFullPageScreenshot(page, 'next-start-dark');
@@ -476,15 +494,17 @@ test('capture a read-only Library workflow in a narrow window in the dark mode',
   await saveFullPageScreenshot(canvas.page, 'next-library-entry-narrow-dark');
 });
 
-test('capture the Design view', async ({ canvas }) => {
-  await expect(canvas.node('node-stage-draft')).toBeVisible();
+test('capture the Design view', async ({ page }) => {
+  const canvas = await openDocsRecipe(page);
+  await expect(canvas.stageCard('plan')).toBeVisible();
 
   await saveFullPageScreenshot(canvas.page, 'next-design');
 });
 
-test('capture the Design view in the dark mode', async ({ canvas }) => {
+test('capture the Design view in the dark mode', async ({ page }) => {
+  const canvas = await openDocsRecipe(page);
   await canvas.switchTheme();
-  await expect(canvas.node('node-stage-draft')).toBeVisible();
+  await expect(canvas.stageCard('plan')).toBeVisible();
 
   await saveFullPageScreenshot(canvas.page, 'next-design-dark');
 });
@@ -716,8 +736,10 @@ test('capture the Run view before a run', async ({ canvas }) => {
 test('capture the Run view asking for the declared params', async ({
   page,
 }) => {
-  const canvas = await openDeclaringParams(page);
-  await expect(canvas.page.getByLabel('branch')).toHaveValue('main');
+  const canvas = await openDocsRecipe(page);
+  await canvas.selectTab('Run');
+  await canvas.openGoal();
+  await expect(canvas.page.getByLabel('limit_per_minute')).toHaveValue('60');
 
   await saveFullPageScreenshot(canvas.page, 'next-run-params');
 });
@@ -826,45 +848,44 @@ test('capture the Output tab of a passed stage in the dark mode', async ({
   await saveFullPageScreenshot(canvas.page, 'next-run-stage-outputs-dark');
 });
 
-// A run that passed, with the Agent tab of `draft` open on what its session
-// kept: its final message, the tail of its error output and a harness note.
+// A run that passed, with the Agent tab of `implement` open on what its
+// session kept: its final message, the tail of its error output and a
+// harness note.
 async function keptOutputOfPassedStage(
   canvas: WorkflowCanvasPage,
 ): Promise<void> {
-  await answerRunWith(canvas.page, [
-    running(1, 'draft'),
-    consoleLine(2, 'draft', 1, 'Reading the goal'),
-    passed(3, 'draft'),
-    running(4, 'review'),
-    passed(5, 'review'),
-    runPassed(6),
-  ]);
+  await answerRunWith(canvas.page, DOCS_PASSED_RUN, [DOCS_RUN_ROW]);
   await answerKeptOutputWith(canvas.page, [
     {
       kind: 'final',
-      text: 'Added a greeting to README.md and wrote PLAN.md with the two steps.',
+      text: 'Added the limiter in src/middleware/rate-limit.ts with 6 tests, and the rate_limit.per_minute setting (default 60).',
     },
-    { kind: 'stderr', text: 'warning: README.md has no trailing newline' },
-    { kind: 'note', text: 'The session ended after 1 turn.' },
+    {
+      kind: 'stderr',
+      text: 'warning: /api/health and /api/metrics have no limit',
+    },
+    { kind: 'note', text: 'The session ended after 3 turns.' },
   ]);
   await canvas.selectTab('Run');
   await canvas.startRun();
   await expect(canvas.runStatus).toContainText('Run passed.');
-  await canvas.stageCard('draft').click();
-  await expect(canvas.keptOutput('draft')).toContainText('Note');
+  await canvas.stageCard('implement').click();
+  await expect(canvas.keptOutput('implement')).toContainText('Note');
   // The pointer is on the card it just pressed, which draws a hover state.
   await canvas.page.mouse.move(0, 0);
 }
 
-test('capture the kept output of a passed stage', async ({ canvas }) => {
+test('capture the kept output of a passed stage', async ({ page }) => {
+  const canvas = await openDocsRecipe(page);
   await keptOutputOfPassedStage(canvas);
 
   await saveFullPageScreenshot(canvas.page, 'next-run-stage-kept-output');
 });
 
 test('capture the kept output of a passed stage in the dark mode', async ({
-  canvas,
+  page,
 }) => {
+  const canvas = await openDocsRecipe(page);
   await canvas.switchTheme();
   await keptOutputOfPassedStage(canvas);
 
@@ -1060,12 +1081,13 @@ test('capture a run it did not start, timed from its events, in the dark mode', 
 // With the dialog open, an arm64 host draws the dimmed page behind it one
 // level of colour off, so the committed PNG is the one that CI draws (see
 // Screenshots in the README).
-test('capture the Run view when a run needs trust', async ({ canvas }) => {
+test('capture the Run view when a run needs trust', async ({ page }) => {
+  const canvas = await openDocsRecipe(page);
   await refuseRunsWith(canvas.page, 409, {
     error:
       'This recipe is not trusted yet, and flow view cannot ask in its terminal.',
     code: 'trust_required',
-    fix: 'Run `konductor flow trust hello` in a terminal in the project folder, then press Run again.',
+    fix: `Run \`konductor flow trust ${DOCS_ROOT}\` in a terminal in the project folder, then press Run again.`,
   });
   await canvas.selectTab('Run');
   await expect(canvas.runOpener).toBeVisible();
@@ -1078,21 +1100,25 @@ test('capture the Run view when a run needs trust', async ({ canvas }) => {
 
 // The runs below answer with fixed replies, not a run on the stub, so a
 // capture never races the three seconds that a stage takes there.
-test('capture the Run view while the first stage runs', async ({ canvas }) => {
+test('capture the Run view while the first stage runs', async ({ page }) => {
+  const canvas = await openDocsRecipe(page);
   // A run that is still going shows an elapsed time read from the clock, so
   // the clock is held at a fixed instant six seconds after the `started_at`
   // of the row below. Without this the label, and the PNG with it, change
   // with the moment of the capture. Only the clock is fixed, not the timers,
   // so the follower still reads the run.
   await canvas.page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
-  await answerRunWith(canvas.page, [running(1, 'draft')], [runRow('running')], {
-    finished: false,
-  });
+  await answerRunWith(
+    canvas.page,
+    [running(1, 'plan')],
+    [{ ...runRow('running'), goal: DOCS_GOAL }],
+    { finished: false },
+  );
   await canvas.selectTab('Run');
   await expect(canvas.runOpener).toBeVisible();
 
   await canvas.startRun();
-  await expect(canvas.runStatus).toContainText('Running draft.');
+  await expect(canvas.runStatus).toContainText('Running plan.');
   await expect(canvas.runStatus).toContainText('Elapsed 0:06');
   // Run has given its place to Stop run, which took the keyboard with it.
   // The pointer and the focus are moved off it, so the capture takes the page
@@ -1106,10 +1132,15 @@ test('capture the Run view while the first stage runs', async ({ canvas }) => {
 // The same run on a server that lists `stopRun`, where Stop run is on.
 async function captureStoppableRun(page: Page, name: string, dark = false) {
   await page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
-  await answerRunWith(page, [running(1, 'draft')], [runRow('running')], {
-    finished: false,
+  const canvas = await openDocsRecipe(page, {
+    session: docsSession(sessionWith(['stopRun'])),
   });
-  const canvas = await openWith(page, ['stopRun']);
+  await answerRunWith(
+    page,
+    [running(1, 'plan')],
+    [{ ...runRow('running'), goal: DOCS_GOAL }],
+    { finished: false },
+  );
   if (dark) await canvas.switchTheme();
   await canvas.selectTab('Run');
   await canvas.startRun();
@@ -1120,19 +1151,33 @@ async function captureStoppableRun(page: Page, name: string, dark = false) {
   await saveFullPageScreenshot(page, name);
 }
 
+const TYPED_MESSAGE = 'Also cover the /api/export route.';
+
 // A stage whose recipe turns typing on, with one message sent and streamed
 // back as an `[input]` line, and the box on with its time left.
 async function captureTypedInput(page: Page, name: string, dark = false) {
   await page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
   const atWork = [
-    running(1, 'draft'),
-    consoleLine(2, 'draft', 1, 'Reading the goal'),
+    running(1, 'plan'),
+    passed(2, 'plan'),
+    running(3, 'implement'),
+    consoleLine(4, 'implement', 1, 'Reading the plan'),
   ];
-  await answerRunWith(page, atWork, [runRow('running')], { finished: false });
+  const canvas = await openDocsRecipe(page, {
+    stages: (stage) =>
+      stage.name === 'implement' ? { ...stage, typed_input: true } : stage,
+  });
+  await answerRunWith(
+    page,
+    atWork,
+    [{ ...runRow('running'), goal: DOCS_GOAL }],
+    { finished: false },
+  );
   await page.route('**/api/runs/*', (route) =>
     route.fulfill({
       json: runBody({
-        draft: {
+        plan: { status: 'passed' },
+        implement: {
           status: 'running',
           input_open: true,
           input_ends_at: '2026-10-24T04:42:05Z',
@@ -1147,27 +1192,26 @@ async function captureTypedInput(page: Page, name: string, dark = false) {
         json: {
           events: [
             ...atWork,
-            consoleLine(3, 'draft', 2, '[input] Also cover the error path.'),
+            consoleLine(5, 'implement', 2, `[input] ${TYPED_MESSAGE}`),
           ],
-          next: 3,
+          next: 5,
           finished: false,
         },
       }),
     );
     await route.fulfill({ status: 202, json: { queued: 0 } });
   });
-  const canvas = await openTypingOn(page, 'draft');
   if (dark) await canvas.switchTheme();
   await canvas.selectTab('Run');
   await canvas.startRun();
   const box = page.getByRole('textbox', {
-    name: 'Message to the agent of draft',
+    name: 'Message to the agent of implement',
   });
   await expect(box).toBeEditable();
-  await box.fill('Also cover the error path.');
+  await box.fill(TYPED_MESSAGE);
   await box.press('Enter');
-  await expect(canvas.stageOutput('draft')).toContainText(
-    '[input] Also cover the error path.',
+  await expect(canvas.stageOutput('implement')).toContainText(
+    `[input] ${TYPED_MESSAGE}`,
   );
   await expect(page.getByTestId('run-stage-input-status')).toHaveText(
     'Sent. The agent gets it when its current step ends.',
@@ -1304,8 +1348,12 @@ const PASSED_RUN = [
   runPassed(5),
 ];
 
-async function listPastRuns(canvas: WorkflowCanvasPage) {
-  await answerRunWith(canvas.page, PASSED_RUN, [runRow('passed')]);
+async function listPastRuns(
+  canvas: WorkflowCanvasPage,
+  events = PASSED_RUN,
+  row = runRow('passed'),
+) {
+  await answerRunWith(canvas.page, events, [row]);
   await canvas.selectTab('Run');
   await canvas.startRun();
   await expect(canvas.page.getByTestId('run-progress')).toContainText(
@@ -1315,28 +1363,25 @@ async function listPastRuns(canvas: WorkflowCanvasPage) {
   await expect(canvas.page.getByTestId('runs-row')).toHaveCount(1);
 }
 
-test('capture the Runs place', async ({ canvas }) => {
-  await listPastRuns(canvas);
+test('capture the Runs place', async ({ page }) => {
+  const canvas = await openDocsRecipe(page);
+  await listPastRuns(canvas, DOCS_PASSED_RUN, DOCS_RUN_ROW);
 
   await saveFullPageScreenshot(canvas.page, 'next-runs-list');
 });
 
-test('capture the Runs place in the dark mode', async ({ canvas }) => {
+test('capture the Runs place in the dark mode', async ({ page }) => {
+  const canvas = await openDocsRecipe(page);
   await canvas.switchTheme();
-  await listPastRuns(canvas);
+  await listPastRuns(canvas, DOCS_PASSED_RUN, DOCS_RUN_ROW);
 
   await saveFullPageScreenshot(canvas.page, 'next-runs-list-dark');
 });
 
 // A past run that kept its params, with its Details open.
 async function openParamsInDetails(canvas: WorkflowCanvasPage) {
-  await answerRunWith(canvas.page, PASSED_RUN, [runRow('passed')], {
-    params: {
-      goal: 'Add a greeting to the README',
-      feature: 'CSV export',
-      notes: 'Keep the header row.\nQuote every field that holds a comma.',
-      ticket: 'T-'.repeat(60) + '42',
-    },
+  await answerRunWith(canvas.page, DOCS_PASSED_RUN, [DOCS_RUN_ROW], {
+    params: DOCS_RUN_PARAMS,
   });
   await canvas.selectTab('Run');
   await canvas.startRun();
@@ -1350,15 +1395,17 @@ async function openParamsInDetails(canvas: WorkflowCanvasPage) {
   await expect(details.getByTestId('run-details-params')).toBeVisible();
 }
 
-test('capture the params in the Details of a past run', async ({ canvas }) => {
+test('capture the params in the Details of a past run', async ({ page }) => {
+  const canvas = await openDocsRecipe(page);
   await openParamsInDetails(canvas);
 
   await saveFullPageScreenshot(canvas.page, 'next-runs-details-params');
 });
 
 test('capture the params in the Details of a past run in the dark mode', async ({
-  canvas,
+  page,
 }) => {
+  const canvas = await openDocsRecipe(page);
   await canvas.switchTheme();
   await openParamsInDetails(canvas);
 
