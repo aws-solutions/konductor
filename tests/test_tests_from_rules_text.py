@@ -13,7 +13,7 @@ def _direct_work():
 
 def test_solo_code_runs_the_red_phase_before_the_first_code_write():
     assert (
-        "follow `verification` up to your final reply, and use `code-review` on your own change before the gate line. "
+        "load `verification`, on any stack, and follow it up to your final reply. "
         "The `verification` RED phase comes before your first code write: write the test that fails on the code as it "
         "is (for a bug, the one that reproduces it; for listed rules, one per rule), run it, show the failure, unless "
         "the request rules out new tests or new files; then say in one line that you skipped it."
