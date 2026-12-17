@@ -230,6 +230,7 @@
     {
       "id": "35", "title": "B-046 guardrail pilot stage 1 (18 trials)", "checkout": "owner-1208", "script": "bench/ops/workspace/run-guardrail-pilot.js",
       "args": ["--stage", "1", "{caps}"], "planArgs": ["--stage", "1", "{caps}", "--dry-run"], "caps": [{ "via": "arg", "flag": "--cap", "value": 270, "unit": "credits" }], "approved": "owner 12-08",
+      "prep": { "args": ["resign"], "planArgs": ["resign", "--dry-run"] },
       "needsFile": [{ "path": "{WS}/reports/guardrail-pilot/conveyor/release.sha256", "why": "the conveyor release is signed" }, { "path": "{WS}/reports/guardrail-pilot/arm/release.sha256", "why": "the arm release is signed" }]
     },
     {

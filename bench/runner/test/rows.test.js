@@ -623,6 +623,30 @@ test('--plan runs the plan args, not the paid ones, starts even where a start wo
   assert.doesNotMatch(s.lines.join('\n'), /would pass/);
 });
 
+// 12-17: row 35's cut is made again and signed by the owner before its start; one plain command, no env prefix.
+test('--prep runs the row\'s free owner step (its prep args, --plan its dry run) in the row\'s checkout and env, writes no record, and refuses while the row runs', () => {
+  const s = setUp([row('35', { prep: { args: ['resign'], planArgs: ['resign', '--dry-run'] } }), row('7')]);
+  assert.equal(cmdRunRow({ _: ['35'], prep: true, plan: true }, s.deps), 0);
+  assert.deepEqual(s.calls.map((c) => c.args.slice(1)), [['resign', '--dry-run']]);
+  assert.equal(s.calls[0].env.KONDUCTOR_WS, s.ws);
+  assert.equal(cmdRunRow({ _: ['35'], prep: true }, s.deps), 0);
+  assert.deepEqual(s.calls.map((c) => c.args.slice(1)), [['resign', '--dry-run'], ['resign']]);
+  assert.equal(fs.existsSync(path.join(s.ws, 'reports', 'rows')), false, 'a prep step is not a start');
+  assert.equal(cmdRunRow({ _: ['7'], prep: true }, s.deps), 1, 'a row with no prep step refuses --prep');
+  assert.match(s.lines.join('\n'), /row 7 has no prep step/);
+  const busy = setUp([row('35', { prep: { args: ['resign'] }, running: { lock: '{WS}/wait.lock' } })]);
+  busy.deps.lockHolder = () => 4242;
+  assert.equal(cmdRunRow({ _: ['35'], prep: true }, busy.deps), 1);
+  assert.match(busy.lines.join('\n'), /already running \(pid 4242\)/);
+  assert.deepEqual(busy.calls, []);
+  assert.throws(() => loadRows((() => { fs.writeFileSync(s.rowsFile, JSON.stringify({ rows: [row('9', { prep: { args: 'resign' } })] })); return s.rowsFile; })()), /prep/);
+});
+
+test('row 35 cuts again and signs with `run-row 35 --prep` (the launcher\'s resign), its dry run with --prep --plan', () => {
+  const r = loadRows(REAL_ROWS).find((x) => x.id === '35');
+  assert.deepEqual(r.prep, { args: ['resign'], planArgs: ['resign', '--dry-run'] });
+});
+
 test('--parallel is a per-run override that becomes the row\'s env var; a row with no such override refuses it', () => {
   const s = setUp([row('48', { overrides: { parallel: 'JUDGE_PARALLEL' }, env: { JUDGE_PARALLEL: '2' } }), row('7')]);
   assert.equal(cmdRunRow({ _: ['48'], parallel: '1' }, s.deps), 0);

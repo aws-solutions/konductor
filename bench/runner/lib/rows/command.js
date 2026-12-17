@@ -35,10 +35,12 @@ function rowEnv(row, ws, overrides) {
  * The invocations of a row, in order: one, or one per `each` entry. plan picks planArgs (the free check) over args.
  * overrides: {flag: value}, each flag named in the row's `overrides` table (a whole number, given to the script as that env var).
  */
-function buildCommands(row, { ws, plan, overrides }) {
+function buildCommands(row, { ws, plan, prep, overrides }) {
   const script = path.join(checkoutDir(row, ws), row.script);
   const cmd = script.endsWith('.js') ? process.execPath : 'bash';
   const env = rowEnv(row, ws, overrides);
+  // A prep step (row field prep) runs once, not per `each` entry.
+  if (prep) return [{ cmd, args: [script, ...expandArgs((plan ? row.prep.planArgs : row.prep.args) || [], row, ws, [])], env }];
   const tokens = (plan ? row.planArgs : row.args) || [];
   return (row.each || [[]]).map((each) => ({ cmd, args: [script, ...expandArgs(tokens, row, ws, each)], env }));
 }

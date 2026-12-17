@@ -138,6 +138,20 @@ function cmdRows(opts, deps = {}) {
 }
 
 /** `bench run-row ID`: the plan check (--plan) or the start; returns the exit code (the script's, or 1 on a refusal). */
+/**
+ * `run-row <id> --prep [--plan]`: the row's free owner step (row field prep), or its dry run, in the row's checkout and env.
+ * Not a start: no record, no approval gate; it refuses only while the row itself runs, since the step may move what it reads.
+ */
+function runPrep(row, c, opts, deps, refuse) {
+  if (!row.prep) return refuse([`row ${row.id} has no prep step`]);
+  if (opts.plan && !row.prep.planArgs) return refuse([`row ${row.id}'s prep step has no dry run`]);
+  const st = c.states.get(row.id);
+  if (st.state === 'running') return refuse([`row ${row.id} is already running (pid ${st.pid})`]);
+  const exit = runAll(buildCommands(row, { ws: c.ws, plan: Boolean(opts.plan), prep: true }), c.ws, deps);
+  deps.out(`row ${row.id}: prep step${opts.plan ? ' dry run' : ''} ${exit ? `exited ${exit}` : 'done'}`);
+  return exit;
+}
+
 function cmdRunRow(opts, deps = {}) {
   const out = deps.out || console.log;
   const err = deps.err || console.error;
@@ -151,6 +165,7 @@ function cmdRunRow(opts, deps = {}) {
       c = context({ ...deps, out }, opts);
     }
     if (opts.parallel !== undefined && !(row.overrides || {}).parallel) return refuse([`row ${row.id} has no --parallel override`]);
+    if (opts.prep) return runPrep(row, c, opts, { ...deps, out }, refuse);
     const cmds = row.blocked || !row.script ? [] : buildCommands(row, { ws: c.ws, plan: Boolean(opts.plan), overrides: opts.parallel === undefined ? {} : { parallel: opts.parallel } });
     const why = refusals(row, c, opts);
     if ((row.eachOff || []).length) out(`row ${row.id}: ${row.eachOff.length} each entries parked (eachOff), not run; move them back to each to run them`);

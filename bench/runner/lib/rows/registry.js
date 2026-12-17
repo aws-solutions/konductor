@@ -5,7 +5,8 @@
 // its checkout, script, fixed env, caps and the owner's approval, what must finish first, and how to tell it is running or done.
 //
 // Row fields: id, title, paid (default true), checkout (folder under <workspace>/worktrees), script (path in that checkout),
-// args and planArgs ({caps} and {each} are replaced), continueOnExit (exit codes of an `each` entry that do not stop the row), env ({WS} and {CO} are replaced), caps [{via: arg|env|fixed, flag|name,
+// args and planArgs ({caps} and {each} are replaced), prep {args, planArgs} (a free owner step before a start, such as cutting
+// and signing a release again; `run-row <id> --prep`, its dry run with --plan), continueOnExit (exit codes of an `each` entry that do not stop the row), env ({WS} and {CO} are replaced), caps [{via: arg|env|fixed, flag|name,
 // value, unit}], approved (who approved the caps; null refuses a start), needs [row ids], needsFile [{path, why, contains?, after?}] (contains: text the file must hold; after: a row id whose run record must have ended before the file was last written), blocked
 // (a reason that refuses a start), superseded (the row that replaced it; shown, never started), a row with no script is shown
 // only (its state still comes from `done`), done {file, contains?} (evidence that the row ran: the file exists and holds the word),
@@ -45,6 +46,9 @@ function checkRow(r, ids) {
   const go = r.continueOnExit;
   if (go !== undefined && (!Array.isArray(go) || !go.every((c) => Number.isInteger(c) && c > 0 && c < 256)))
     throw new Error(`row ${r.id}: continueOnExit must be a list of exit codes 1 to 255`);
+  const strs = (a) => Array.isArray(a) && a.every((t) => typeof t === 'string');
+  if (r.prep !== undefined && !(strs(r.prep.args) && (r.prep.planArgs === undefined || strs(r.prep.planArgs))))
+    throw new Error(`row ${r.id}: prep must be {args: [strings], planArgs: [strings]} (planArgs optional)`);
 }
 
 /**
