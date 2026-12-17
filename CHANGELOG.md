@@ -28,7 +28,7 @@ reference.
   Setup commands help a first run: `doctor.js` checks the host and settings, `upgrade-config.js` adds the
   settings an older file lacks, and `approve.js` is the owner's check of the rules writer for many skills.
   `plan` prices the dose ladder and adds both controls to a selection that names a skill (`--no-controls`,
-  or `NO_CONTROLS=1` for `run-loop.sh`, leaves them out). The default `max_usd` is 50. The `vote` job
+  or `NO_CONTROLS=1` for `run-loop.sh`, leaves them out). The default `max_usd` is 50, and `judge_concurrency` is 8. The `vote` job
   refuses a skill that already has an `approval.json`.
 
 ## [2.1.0] - 2026-12-07

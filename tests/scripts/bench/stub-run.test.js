@@ -31,7 +31,11 @@ const RUN = 'stub-e2e';
  * run (SUBJECT_COST_USD), well above its upper estimate (p90) of about 0.12 USD. With max_usd 4.8 the plan (4.79 USD
  * upper estimate) passes and the ledger refuses the sixth subject run.
  */
-const SETTINGS = helpers.settingsWith({ subject_concurrency: 1 });
+// The widths are pinned so the order of calls, and with it the recorded steps, does not follow the example's defaults.
+const SETTINGS = helpers.settingsWith({
+  subject_concurrency: 1,
+  judge_concurrency: 3,
+});
 
 const capture = () => {
   const io = { text: '', errors: '' };
