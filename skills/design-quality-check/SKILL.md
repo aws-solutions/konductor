@@ -1,7 +1,7 @@
 ---
 name: design-quality-check
 description: 'Scores a design doc for writing quality, structure and KISS/YAGNI. Use when asked if a doc is ready for review. Triggers: "check doc quality", "slop detection", "is this doc ready". Not for writing or restructuring (use design-doc-guidelines).'
-version: 1.0.4
+version: 1.0.5
 tags: [skill, design, quality, slop-detection, completeness, clarity, checker]
 ---
 
@@ -78,6 +78,13 @@ Do NOT use when:
    [For each issue: location (section + approximate line), type, suggestion]
    ```
 
+   When an SOP drives the check, return only this block; the SOP's later steps review the design itself.
+
+   When no SOP drives the check, the person asked whether the doc is ready, and the score answers only part of that. Then also:
+   - In the first line, say the score is a writing and structure gate, not a design approval.
+   - After the issues, list under `Design gaps a reviewer will raise:` each gap you noticed outside the step 3 types, one line each with what would close it: a stated requirement the design does not show it meets, a missing failure, rollback or operations path, or a decision with no alternative weighed. These stay unscored.
+   - Do not call the doc ready for review while one of these gaps leaves a stated requirement unshown; name the gap instead.
+
 ## Rubric
 
 | Score | Meaning                                                      | Gate                        |
@@ -97,7 +104,7 @@ Do NOT use when:
 - Do not flag technical hedging that is accurate (e.g., "Lambda cold starts typically add 100-500ms" is not a hedge, it is a range).
 - Do not flag passive voice in formal definitions or standards references.
 - Do not penalize brevity. A short, complete doc scores higher than a verbose, incomplete one.
-- Only the issue types in step 3 count toward the score. Report anything else, such as a referenced diagram you cannot find, as an unscored note.
+- Only the issue types in step 3 count toward the score. Report anything else, such as a referenced diagram you cannot find, as an unscored note; design gaps go in step 6's list.
 - `unsupported_claims` applies only to quantitative assertions (latency, cost, throughput). Qualitative design rationale does not require evidence URLs.
 
 ## Verification
