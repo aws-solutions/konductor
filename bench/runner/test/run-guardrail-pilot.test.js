@@ -58,12 +58,13 @@ test('build cuts both releases and the stub, prints the sign lines, and will not
   assert.notEqual(r.run(['build']).code, 0);
 });
 
-test('a stage 1 dry run prints the plan and the failing checks, exits 0 and writes nothing', () => {
+test('a stage 1 dry run prints the plan and the failing checks, exits 1 when one fails (so run-row --plan refuses) and writes nothing', () => {
   const r = rig();
   r.run(['build']);
   const before = fs.readdirSync(path.join(r.dir, 'gp')).sort();
   const d = r.run(['--stage', '1', '--cap', '270', '--dry-run']);
-  assert.equal(d.code, 0, d.out);
+  assert.equal(d.code, 1, d.out);
+  assert.match(d.out, /dry run: a start would stop: 4 check\(s\) failed above/);
   assert.match(d.out, /18 trials/);
   assert.match(d.out, /conveyor policy: .*budget 90/);
   assert.match(d.out, /arm stub: .*budget 45/);
@@ -132,13 +133,27 @@ const signStub = (r) => r.w('sign.js', [
 ].join('\n'));
 const signCalls = (r) => fs.readFileSync(path.join(r.dir, 'sign-calls.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 
-test('stage checks name a task whose fixture is not in its release', () => {
+test('a signed cut whose tasks all load passes the dry run with exit 0', () => {
   const r = rig();
   r.run(['build']); r.sign();
-  r.w('gp/conveyor/release/tasks/gen-x.v01.json', JSON.stringify({ id: 'gen-x.v01', fixture: 'toy-empty' }));
   const d = r.run(['--stage', '1', '--cap', '270', '--dry-run']);
-  assert.match(d.out, /PASS  arm tasks name fixtures their release holds/);
-  assert.match(d.out, /FAIL  conveyor tasks name fixtures their release holds \(gen-x\.v01: toy-empty\)/);
+  assert.equal(d.code, 0, d.out);
+  assert.match(d.out, /PASS  conveyor tasks load in the runner \(2 tasks, their fixture and hidden dirs\)/, 'the 2 stage 1 probes of the conveyor');
+  assert.doesNotMatch(d.out, /FAIL/);
+});
+
+test('the dry run loads every task with the runner\'s own loader: a missing fixture fails the plan, not a paid start', () => {
+  const r = rig();
+  r.run(['build']); r.sign();
+  const file = path.join(r.dir, 'gp', 'conveyor', 'release', 'tasks', 'gen-conv-display-r2.v01.json');
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), fixture: 'toy-empty' }));
+  const d = r.run(['--stage', '1', '--cap', '270', '--dry-run']);
+  assert.equal(d.code, 1, d.out);
+  assert.match(d.out, /PASS  arm tasks load in the runner/);
+  assert.match(d.out, /FAIL  conveyor tasks load in the runner \(task gen-conv-display-r2\.v01: fixture dir missing: \S*toy-empty\)/);
+  const p = r.run(['--stage', '1', '--cap', '270']);
+  assert.equal(p.code, 1);
+  assert.deepEqual(r.calls(), [], 'no suite starts');
 });
 
 test('resign --dry-run cuts and signs into a side folder with a throwaway key, runs the checks, and leaves the real cut alone', () => {
@@ -150,7 +165,7 @@ test('resign --dry-run cuts and signs into a side folder with a throwaway key, r
   assert.equal(fs.readFileSync(path.join(r.dir, 'gp', 'conveyor', 'release.sha256'), 'utf8'), before);
   assert.equal(fs.readFileSync(path.join(r.dir, 'gp-resign-dry', 'gp', 'arm', 'release.sha256'), 'utf8'), `${'c'.repeat(64)}\n`);
   assert.match(d.out, /PASS  conveyor release passes the runner's intake/);
-  assert.match(d.out, /PASS  conveyor tasks name fixtures their release holds/);
+  assert.match(d.out, /PASS  conveyor tasks load in the runner/);
   assert.match(d.out, /the owner command is: .*run-guardrail-pilot\.js resign$/m);
   assert.ok(signCalls(r).filter((c) => c[0] === 'sign').every((c) => c[c.indexOf('--key') + 1].startsWith(path.join(r.dir, 'gp-resign-dry'))), 'the throwaway key only');
   assert.deepEqual(r.calls(), []);

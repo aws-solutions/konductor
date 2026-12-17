@@ -9,7 +9,9 @@
 //                                                              releases with PLANT_KEY (a path, never read here), writes the
 //                                                              .sha256 files and runs the stage 1 checks
 //   node run-guardrail-pilot.js resign --dry-run               free: the same into <GP_DIR>-resign-dry with a throwaway key
-//   node run-guardrail-pilot.js --stage 1 --cap 270 --dry-run  free: the plan, the spend rule and every check; writes nothing
+//   node run-guardrail-pilot.js --stage 1 --cap 270 --dry-run  free: the plan, the spend rule and every check, the stage's
+//                                                              tasks loaded by the runner's loader; writes nothing; exit 1
+//                                                              when a check a start needs fails
 //   node run-guardrail-pilot.js --stage 1 --cap 270            PAID: four suites in order (conveyor policy, conveyor stub, arm policy, arm stub)
 //   node run-guardrail-pilot.js --stage 2 --cap 270            PAID, locked until the owner has read stage 1 and run `touch $GP_DIR/stage1.read`
 //
@@ -29,6 +31,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const u = require('../../runner/lib/util.js');
+const { loadTasks } = require('../../runner/lib/tasks.js');
 const { spawnSync } = require('node:child_process');
 
 const REPO = path.join(__dirname, '..', '..', '..');
@@ -59,12 +62,19 @@ const ok = (cmd, args) => spawnSync(cmd, args, { stdio: 'ignore' }).status === 0
 const releaseDir = (plant) => path.join(DIR, plant, 'release');
 const shaFile = (plant) => path.join(DIR, plant, 'release.sha256');
 
-/** `<task id>: <fixture>` for each task of `rel` whose fixture folder the release lacks (12-17: row 35 stopped at task load). */
-function fixtureMisses(rel) {
-  const dir = path.join(rel, 'tasks');
-  if (!fs.existsSync(dir)) return ['no tasks folder'];
-  return fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))
-    .filter((t) => !fs.existsSync(path.join(dir, 'fixtures', String(t.fixture)))).map((t) => `${t.id}: ${t.fixture}`);
+/**
+ * Loads the release's tasks with the runner's own loader, as `bench run --extra-tasks` does (schema, fixture and hidden
+ * dirs), and checks that the stage's tasks are among them. Returns null when they load, else the loader's error.
+ * 12-17: row 35's plan passed and the paid start then stopped at task load (the cut named a fixture the release lacked).
+ */
+function taskLoadProblem(rel, wanted) {
+  try {
+    const tasks = loadTasks(undefined, { extraDirs: [path.join(rel, 'tasks')] });
+    const missing = wanted.filter((id) => !tasks.has(id));
+    return missing.length ? `not in the release: ${missing.join(', ')}` : null;
+  } catch (e) {
+    return e.message.split('\n')[0];
+  }
 }
 
 function pinnedBinary() {
@@ -105,8 +115,9 @@ function checks(stage, paid) {
     const signed = fs.existsSync(path.join(releaseDir(plant), 'manifest.json.sig')) && fs.existsSync(shaFile(plant));
     out.push([`${plant} release signed (manifest.json.sig and release.sha256 in ${path.join(DIR, plant)})`, signed]);
     out.push([`${plant} release passes the runner's intake (plant-release.js verify)`, signed && ok(process.execPath, [VERIFY, 'verify', '--release', releaseDir(plant), ...KEYS])]);
-    const bad = fixtureMisses(releaseDir(plant));
-    out.push([`${plant} tasks name fixtures their release holds${bad.length ? ` (${bad.join(', ')})` : ''}`, !bad.length]);
+    const wanted = [...new Set(gp.plan(stage, gp.STAGE_CAP).suites.filter((s) => s.plant === plant).flatMap((s) => s.tasks))];
+    const bad = taskLoadProblem(releaseDir(plant), wanted);
+    out.push([`${plant} tasks load in the runner (${bad ?? `${wanted.length} tasks, their fixture and hidden dirs`})`, !bad]);
   }
   const load = Number(fs.readFileSync(env.GP_LOADAVG || '/proc/loadavg', 'utf8').split(' ')[0]);
   out.push([`host load under 4 (now ${load})`, load < 4]);
@@ -144,8 +155,9 @@ function stage(n, cap, dry) {
   say(`spend: each trial reserves ${gp.TRIAL_CREDITS} credits inside its suite's budget, settles to its real cost, and the suite stops hard at the budget; a rerun resumes. Stub suites are never counted.`);
   const results = checks(n, !dry);
   for (const [label, pass] of results) say(`${pass ? 'PASS' : 'FAIL'}  ${label}`);
-  if (dry) return;
   const failed = results.filter(([, pass]) => !pass).length;
+  // A failed check fails the dry run too, so run-row --plan refuses what a paid start would refuse (12-17, row 35).
+  if (dry) { if (failed) die(1, `dry run: a start would stop: ${failed} check(s) failed above`); return; }
   if (failed) die(1, `STOP: not started: ${failed} check(s) failed above`);
   for (const s of p.suites) {
     fs.mkdirSync(path.dirname(suiteOut(n, s)), { recursive: true });
@@ -185,7 +197,6 @@ function resign() {
     say(`${plant} signed: manifest SHA-256 ${sha}`);
   }
   stage(1, gp.STAGE_CAP, true);
-  if (checks(1, false).some(([, pass]) => !pass)) die(1, 'STOP: a check above failed');
 }
 
 /**
