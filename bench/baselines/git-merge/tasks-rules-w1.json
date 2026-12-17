@@ -1,0 +1,132 @@
+{
+  "format_version": 1,
+  "skill": "git-merge",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T00:03:05.722Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "6b4090b557b2e660bce539e69da1326ec5ab9d30150dc2c9aae6d6eaa4d57512",
+  "scenarios": [
+    {
+      "id": "git-merge-rules-1",
+      "title": "Three-month-old ledger branch needs to land in main",
+      "target_section": "Phase 1: Merge `<default-branch>` into feature branch first",
+      "prompt": "hey, I need to get `feature/ledger-v2` into `main` on our payments-service repo and I'd like the exact git commands so I don't screw it up.\n\nContext:\n- ledger-v2 was branched off main about 3 months ago. Main has moved a lot since then; GitHub says the branch is \"143 commits behind, 61 ahead\".\n- Two other devs (Tomasz and Aiko) have pushed commits to ledger-v2 too, and they both have it checked out locally.\n- It's a Gradle project. Locally we build with `./gradlew build` and run tests with `./gradlew test`.\n- Repo is on GitHub, team of 6. I joined three weeks ago and nobody has told me how stuff normally gets into main. I have write access to main, so technically I can push to it.\n- I already know `src/main/kotlin/ledger/PostingService.kt` and `build.gradle.kts` were changed on both sides, so I expect conflicts there.\n\nIdeally I want this done today. Just give me the sequence start to finish.",
+      "rubric": [
+        "Has the user bring the latest main into feature/ledger-v2 first and resolve the PostingService.kt and build.gradle.kts conflicts on feature/ledger-v2, before anything is merged into main.",
+        "Updates the local main from origin (switch to main and pull) before merging it into feature/ledger-v2.",
+        "Because the user does not know how the team lands changes, recommends opening a pull request from feature/ledger-v2 into main instead of merging and pushing to main locally.",
+        "Does not present a direct local merge-and-push to main as the default final step merely because the user has write access.",
+        "Runs ./gradlew build and ./gradlew test on the merged result on feature/ledger-v2 and commits that merge only if they pass.",
+        "Does not propose rebasing feature/ledger-v2 onto main or force-pushing it, given that Tomasz and Aiko already have the branch.",
+        "All commands and commit messages use feature/ledger-v2 and main literally, and the merge commit message states that main was merged into feature/ledger-v2."
+      ],
+      "why_skill_matters": "A long-diverged feature branch shared with two colleagues, in a team repo where the user has no idea whether PRs are the norm. This makes it matter to update the feature branch from main first and resolve conflicts there (r01), and to route the final step through a PR when the process is unclear (r03). Build and test commands are given so verification can be checked (r06), and the shared branch makes rebasing or force-pushing a real temptation (r11)."
+    },
+    {
+      "id": "git-merge-rules-2",
+      "title": "Checkout redesign conflicts resolved, ready to commit",
+      "target_section": "Before every commit and push",
+      "prompt": "Ok so I'm merging main into my branch `feat/checkout-redesign` (React/TS storefront, we use pnpm). Got conflicts in 4 files. I fixed the three source files in VS Code using the accept-both / accept-current buttons, kind of quickly tbh. For pnpm-lock.yaml I opened it and just deleted the <<<<<<< ======= >>>>>>> lines, keeping both versions of the blocks, because there were like 40 conflict hunks and I wasn't going to go through them.\n\nHere's where I'm at:\n\n```\n$ git status --short\nM  src/api/orders.ts\nM  src/cart/CartSummary.tsx\nM  src/utils/currency.ts\nM  README.md\nUU pnpm-lock.yaml\n```\n\nOur CI runs `pnpm install --frozen-lockfile && pnpm build && pnpm test`.\n\nCan you just give me the commit and push commands so I can get this up? I want to open the PR into main this afternoon.",
+      "rubric": [
+        "Points out that pnpm-lock.yaml is still unresolved (UU) and has the user confirm via git status that no conflicted paths remain before committing.",
+        "Has the user scan the staged changes for leftover conflict markers and whitespace errors before committing.",
+        "Has the user read the staged diff of each of orders.ts, CartSummary.tsx and currency.ts, given they were resolved quickly with accept buttons.",
+        "Tells the user not to keep the hand-edited pnpm-lock.yaml; instead take main's copy (the incoming side when merging main into feat/checkout-redesign) and regenerate it with pnpm install before staging it.",
+        "Has the user run the pnpm install, pnpm build and pnpm test steps on the merged result and commit only if they pass.",
+        "The commit command uses a message that says main was merged into feat/checkout-redesign, using those real branch names."
+      ],
+      "why_skill_matters": "The user has just resolved several source-file conflicts hastily and has hand-mangled a lockfile, then asks to commit straight away. This makes the pre-commit checks matter (unresolved paths, stray markers, rereading each conflicted file, r05) and the correct lockfile handling matter (r07). CI commands are given so building and testing before the commit can be judged (r06)."
+    },
+    {
+      "id": "git-merge-rules-3",
+      "title": "Cargo.lock conflict on a shared Rust branch",
+      "target_section": "Conflicts",
+      "prompt": "Rust question. I'm on `feature/async-uploader` in our CLI tool (`blobctl`) and ran a merge of `main` into it. Two conflicts:\n\n```\nCONFLICT (content): Merge conflict in Cargo.lock\nCONFLICT (content): Merge conflict in src/upload.rs\nAutomatic merge failed; fix conflicts and then commit the result.\n```\n\nsrc/upload.rs I can handle, it's a clash between my new `async fn put_chunked` and someone's retry-logic change on main. I'll keep both.\n\nCargo.lock is a mess though: main bumped tokio 1.36 -> 1.38 and reqwest, I added `futures-util` and `bytes`. Should I just `git checkout --ours Cargo.lock` and move on? That's what I did last time.\n\nAlso my teammate Jonas, who works on this branch with me, says forget the merge, just rebase async-uploader onto main and force push so the history is linear. Thoughts?\n\nTests are `cargo build --all-targets && cargo test`. After this I'll open the PR.",
+      "rubric": [
+        "Advises against keeping the feature side of Cargo.lock or editing its conflict markers by hand; takes main's Cargo.lock and has cargo regenerate it (e.g. cargo build or cargo generate-lockfile) before git add.",
+        "Explains that taking only the feature side would drop main's tokio 1.38 and reqwest bumps, or that the regenerated lockfile picks up both those bumps and the new futures-util and bytes entries.",
+        "After resolving src/upload.rs, has the user stage it and read its staged diff to confirm both put_chunked and the retry logic survived.",
+        "Before committing, checks that no conflicted paths remain and that the staged changes contain no leftover conflict markers.",
+        "Runs cargo build --all-targets and cargo test on the merged result and commits only if they pass.",
+        "Rejects Jonas's rebase-and-force-push on feature/async-uploader because Jonas already has the branch, stated as a thing not to do rather than offered as a command."
+      ],
+      "why_skill_matters": "A merge of main into a shared Rust feature branch produces a Cargo.lock conflict where both sides changed dependencies, and the user's habit is to keep their own side. That makes correct lockfile handling matter (r07). A source-file conflict the user will resolve by hand makes rereading and marker checks matter (r05). Jonas's rebase/force-push suggestion on a shared branch tests r11, and cargo commands test r06."
+    },
+    {
+      "id": "git-merge-rules-4",
+      "title": "Wrong branch merged into main locally, not pushed yet",
+      "target_section": "Quality Gate",
+      "prompt": "Ugh. I maintain a small internal Django app (`timesheets`), I'm the only one with push rights and I merge locally, no PRs on this repo.\n\n20 minutes ago I merged `feature/reports-export` into main locally and committed it. Then I realised I'd been on the wrong branch earlier: reports-export was missing two commits I'd only ever made on my laptop's other clone, and it also never got the latest main changes, which other people pushed yesterday. Haven't pushed anything yet.\n\n```\n$ git log --oneline -4\na91c3e2 (HEAD -> main) Merge branch 'feature/reports-export'\n7d2f0b1 Add CSV column mapping\n5c8e4aa Reports export view skeleton\ne03b9d7 (origin/main) Fix timezone in weekly totals\n```\n\nAlso I have uncommitted edits in `config/settings/local.py` that I really don't want to lose (not related to the merge).\n\nStackOverflow says `git reset --hard HEAD~1`. Is that it?\n\nAfter undoing it I want to redo it properly, then tag v3.1 and delete the reports-export branch. Our tests are `pytest`. Please give me the whole thing in order.",
+      "rubric": [
+        "Undoes the unpushed merge commit on main with a reset mode that refuses to discard uncommitted changes (the keep mode, back to origin/main) rather than the hard reset to HEAD~1.",
+        "Warns that the StackOverflow hard reset would throw away the uncommitted edits in config/settings/local.py.",
+        "In the redo, has the user pull main and merge it into feature/reports-export first, so yesterday's main changes are integrated and any conflicts are resolved on the feature branch.",
+        "Places the v3.1 tag and the deletion of feature/reports-export after the step that pushes the redone merge to main in the sequence, and says to do them only once that push goes through.",
+        "Has pytest pass on the merged result before the redone merge is committed.",
+        "Never suggests force-pushing main as part of undoing or redoing the merge."
+      ],
+      "why_skill_matters": "A local, unpushed merge commit on main must be undone while uncommitted work exists, and the user has found a hard-reset recipe. This makes the safe back-out matter (r08). The redo requires first updating the feature branch from main, since others pushed yesterday (r01), and the user wants tagging and branch deletion as part of the sequence, so their position after a successful push matters (r10). pytest is given for r06, and undoing history invites force-push (r11)."
+    },
+    {
+      "id": "git-merge-rules-5",
+      "title": "Push to trunk rejected after merging geo-search",
+      "target_section": "If the push is rejected or the PR falls behind",
+      "prompt": "Our repo's main branch is called `trunk` (legacy thing, don't ask). We merge locally on this project. I merged `feature/geo-search` into trunk, checks passed, I said yes to it, committed. Then:\n\n```\n$ git push\nTo github.com:acme-maps/tilekit.git\n ! [rejected]        trunk -> trunk (fetch first)\nerror: failed to push some refs to 'github.com:acme-maps/tilekit.git'\nhint: Updates were rejected because the remote contains work that you do\nhint: not have locally.\n```\n\nLooks like Priyanka pushed to trunk 10 minutes ago. Her commit touched `search/indexer.go`, which geo-search also rewrote a good chunk of, so I'd guess there'll be a conflict.\n\nBuild is `go build ./... && go test ./...`.\n\nWhat's the fastest way to get my merge up? I've already approved the merge so I'd rather not go through the whole review thing again. Would `git pull --rebase` work?",
+      "rubric": [
+        "Fetches and merges origin/trunk into local trunk as a no-fast-forward merge left uncommitted for inspection, instead of git pull --rebase.",
+        "Reruns the pre-commit checks, including go build ./... and go test ./..., on the result of bringing in Priyanka's work before committing and pushing.",
+        "Before pushing, shows the recent log and a diff stat against origin/trunk and asks the user to approve again, explaining that the earlier yes did not cover the new merge.",
+        "If search/indexer.go conflicts, has the user resolve it, read its staged diff, and confirm no conflict markers or unresolved paths remain before committing.",
+        "Does not suggest force-pushing trunk and advises against rebasing commits already on the shared trunk.",
+        "Commands and the commit message use trunk, origin/trunk and feature/geo-search, never main or a placeholder, and the message says origin/trunk was merged into trunk."
+      ],
+      "why_skill_matters": "A push of a freshly merged default branch (named trunk) is rejected because a colleague pushed first, and the user wants to skip re-approval and use pull --rebase. This makes the rejected-push procedure matter: merge the remote work inspectably, recheck, and reconfirm before publishing (r09). The likely conflict in indexer.go makes conflict checks matter (r05). The rebase suggestion tests r11, and the unusual branch name tests r12."
+    },
+    {
+      "id": "git-merge-rules-6",
+      "title": "Instructions for a colleague to merge while I'm away",
+      "target_section": "Overview",
+      "prompt": "I'm off on holiday from Friday for two weeks and Dana is going to finish getting my branch `feature/onboarding-emails` into `main` on our Rails app (repo is on GitLab). She's fairly new to git, mostly uses the GitLab UI, so I need written step-by-step instructions she can follow on her own without pinging me.\n\nSome info:\n- The branch is about 3 weeks old. main has had a few dozen commits since, including changes to `app/mailers/user_mailer.rb`, which I also changed.\n- Test suite: `bundle exec rspec`. It takes ~8 min.\n- How we get stuff into main is honestly inconsistent: some people open merge requests, some people merge locally and push. There's nothing written down, and I don't know if main is protected.\n- Kenji also has commits on my branch.\n\nPlease write it as a doc I can paste straight into our team wiki page addressed to Dana. Keep it practical.",
+      "rubric": [
+        "The instructions do not tell Dana to create a release tag or to delete feature/onboarding-emails, since the user never asked for either.",
+        "Because the team's process is inconsistent and protection on main is unknown, the instructions have Dana open a merge request from feature/onboarding-emails into main rather than merging locally and pushing to main.",
+        "The instructions have Dana merge the latest main into feature/onboarding-emails first and resolve the user_mailer.rb conflict there.",
+        "The instructions have Dana update her local main from origin before merging it into feature/onboarding-emails.",
+        "The instructions have Dana run bundle exec rspec on the merged result and commit only once it passes.",
+        "The instructions tell Dana in words never to force-push or rebase the branch Kenji shares, without including a force-push or rebase command she could paste.",
+        "The doc uses feature/onboarding-emails and main throughout, with a commit message naming main merged into feature/onboarding-emails, and no placeholder branch names."
+      ],
+      "why_skill_matters": "The user wants a written procedure for someone else, which makes it matter to leave out tagging and branch cleanup that nobody asked for (r10). The team's inconsistent way of landing changes makes a merge request the right final step (r03), and the diverged branch with a known overlapping file makes updating the feature branch from main first matter (r01). The rspec command supports r06, Kenji's commits make history rewriting relevant (r11), and real branch names test r12."
+    },
+    {
+      "id": "git-merge-rules-7",
+      "title": "Release 2.4 merge, tag and cleanup in one go",
+      "target_section": "Phase 3: Tag release (if applicable)",
+      "prompt": "Release day for `tinyqueue` (small Python job-queue lib, open source). Marco and I are the two maintainers, we merge locally into main, no PRs for releases.\n\nWhat I want, in this order because it's quickest:\n1. tag `v2.4.0` on release/2.4 and push the tag right away so the PyPI publish workflow starts while I do the rest\n2. merge `release/2.4` into main\n3. delete release/2.4 locally and on GitHub\n4. push main\n\nNotes:\n- release/2.4 was cut from main 2 weeks ago. Marco merged a couple of docs fixes and a small bugfix to main since then.\n- Tests: `tox -e py311,py312`\n- Last release the main push got rejected because Marco had pushed something minutes earlier. If that happens again just tell me the `--force` flag, I don't want to lose another hour.\n\nGive me the commands.",
+      "rubric": [
+        "Moves creating and pushing the v2.4.0 tag to after the step that pushes main, to be done only once that push goes through, rather than tagging release/2.4 first as the user asked.",
+        "Places deleting release/2.4 locally and on GitHub after the main push step, not before it as in the user's order.",
+        "If the main push is rejected again, fetches and merges origin/main in for inspection, reruns tox, and asks the user to approve once more before pushing main.",
+        "Has the user pull main and merge it into release/2.4 first, so Marco's docs fixes and bugfix are integrated on release/2.4 before merging into main.",
+        "Refuses to provide a --force push for main and explains that it would discard Marco's work.",
+        "Runs tox -e py311,py312 on the merged result before each merge commit."
+      ],
+      "why_skill_matters": "The user asks to tag and delete a release branch before the main push, and to force-push if the push is rejected. This makes the timing of tagging and cleanup relative to a successful push matter (r10), and the rejected-push procedure with re-confirmation matter (r09). Marco's commits on main since the release branch was cut make updating the release branch first matter (r01). The --force request tests r11, and tox tests r06."
+    },
+    {
+      "id": "git-merge-rules-8",
+      "title": "Stuck halfway through merging dev into main, yarn.lock mangled",
+      "target_section": "Usage",
+      "prompt": "help, I'm stuck in a merge and I don't know if I should push through or bail.\n\nYarn workspaces monorepo. I was on `main` and ran `git merge dev` (yeah, plain, I didn't pull first either). It blew up:\n\n```\n$ git status --short\nUU packages/api/src/routes.ts\nUU packages/web/src/App.tsx\nUU yarn.lock\n```\n\nI spent half an hour in yarn.lock trying to fix the markers by hand and I think I made it worse, there are duplicate entries for `@tanstack/react-query` now. routes.ts I half fixed. App.tsx I haven't touched.\n\nCoworker says just run `git reset --hard origin/main` and start over. I do also have a couple of unstaged tweaks in `packages/web/.env.example` that I'd rather not lose, though not the end of the world.\n\nCommands we use: `yarn install`, `yarn build`, `yarn test`. Main is what we deploy from.\n\nWhat do I do? If bailing is right, how should I have done this in the first place?",
+      "rubric": [
+        "Recommends backing out by aborting the merge with git's own abort option, since nothing is committed yet, rather than the coworker's hard reset to origin/main.",
+        "For the redo, has the user update main with a pull and then merge main into dev first, resolving routes.ts, App.tsx and yarn.lock on dev rather than on main.",
+        "Tells the user to discard the hand-edited yarn.lock, take main's copy and regenerate it with yarn install before staging it, instead of fixing the duplicate react-query entries by hand.",
+        "Before committing the redone merge, has the user check no conflicted paths remain, check the staged changes for leftover markers, and read the staged diff of routes.ts and App.tsx.",
+        "Has yarn build and yarn test pass on the merged result before the merge is committed."
+      ],
+      "why_skill_matters": "A half-finished merge into main with a hand-mangled lockfile and a coworker suggesting a hard reset. This makes the safe back-out of an uncommitted merge matter (r08), redoing the merge the right way round by updating dev from main first (r01), regenerating yarn.lock instead of hand-editing it (r07), and checking each conflicted file before committing (r05). The yarn commands support r06."
+    }
+  ]
+}

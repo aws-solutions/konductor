@@ -1,0 +1,285 @@
+{
+  "format_version": 1,
+  "skill": "program-decision-docs",
+  "batch": "rules-w1",
+  "rules": {
+    "program-decision-docs-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-decision-docs-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-decision-docs-r03": {
+      "class": "useful",
+      "kept": false,
+      "bucket": "value"
+    },
+    "program-decision-docs-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-decision-docs-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-decision-docs-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-decision-docs-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-decision-docs-r08": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "program-decision-docs-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-decision-docs-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-decision-docs-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-decision-docs-r12": {
+      "class": "style",
+      "kept": true,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "program-decision-docs-rules-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r11"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "program-decision-docs-r08"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "program-decision-docs-r12"
+      }
+    },
+    "program-decision-docs-rules-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r06"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r07"
+      },
+      "7": {
+        "bucket": "guard",
+        "rule_id": "program-decision-docs-r08"
+      }
+    },
+    "program-decision-docs-rules-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r04"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "program-decision-docs-r08"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "program-decision-docs-r12"
+      }
+    },
+    "program-decision-docs-rules-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r02"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "program-decision-docs-r08"
+      }
+    },
+    "program-decision-docs-rules-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r07"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "program-decision-docs-r08"
+      }
+    },
+    "program-decision-docs-rules-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r11"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "program-decision-docs-r08"
+      }
+    },
+    "program-decision-docs-rules-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r09"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r01"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "program-decision-docs-r08"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "program-decision-docs-r12"
+      }
+    },
+    "program-decision-docs-rules-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r11"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "program-decision-docs-r09"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "program-decision-docs-r08"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "program-decision-docs-r12"
+      }
+    }
+  }
+}

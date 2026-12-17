@@ -1,0 +1,136 @@
+{
+  "format_version": 1,
+  "skill": "decision-writing",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-16T23:42:11.640Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "dc08f68c54537383c0c0cea7ee4c3236ee2d55ff43a803e3af236b31feeb17be",
+  "scenarios": [
+    {
+      "id": "decision-writing-rules-1",
+      "title": "Retiring self-hosted RabbitMQ for the notification fan-out",
+      "target_section": "Alternatives Section",
+      "prompt": "Can you turn my notes into an ADR for the platform guild page? We signed this off in Tuesday's infra meeting.\n\nNotes (raw, sorry):\n\n- notification-svc fans out email/push/SMS events. Today it runs on a 3-node RabbitMQ cluster we host ourselves on EC2 (m5.large x3).\n- Peak is around 2,800 msgs/s during the 9am digest burst, average ~400/s.\n- Team is 4 people. Rabbit paged us 11 times last quarter. Two of those were real outages caused by disk alarms blocking publishers (41 min and 37 min, both in Q2).\n- Options we talked through:\n  1. Stay on RabbitMQ but move to bigger disks plus quorum queues. Everyone already knows it, and the topic exchange routing is really nice for per-channel fan-out. But we'd still own patching, disk sizing and the pager.\n  2. Amazon MSK (Kafka). Ben pushed hard for this: replay of the last 7 days would be great for re-sending failed digests, and partition ordering per user is nice. Sizing came out to 3 x kafka.m5.large brokers, roughly $1,100/month before storage, plus someone has to learn partition/consumer-group tuning. None of us has run Kafka in prod.\n  3. Amazon SQS + SNS. Roughly $180/month at current volume by our estimate. No brokers to run. We lose exchange-style routing so we'd need an SNS topic with filter policies per channel. No replay; we'd lean on DLQs and redrive.\n- We went with SNS+SQS.\n- Need to retire the Rabbit nodes by end of February when the reserved instances expire.",
+      "rubric": [
+        "The record indicates the SNS/SQS decision is agreed and in effect, consistent with the Tuesday infra meeting sign-off.",
+        "The record has one direct sentence with \"we\" as the actor saying the notification service will use SNS with SQS for its fan-out.",
+        "The MSK/Kafka option is credited with its real advantages from the notes, such as 7-day replay for re-sending failed digests or per-user partition ordering.",
+        "Staying on RabbitMQ is credited with genuine merits such as the team's existing familiarity and topic-exchange routing, rather than being dismissed.",
+        "The reason MSK was turned down cites a concrete factor from the notes: the ~$1,100/month broker cost versus ~$180/month, or nobody on the 4-person team having run Kafka in production.",
+        "The reason RabbitMQ was turned down cites the operational burden with figures: 11 pages last quarter and/or the two disk-alarm outages of 41 and 37 minutes.",
+        "The effects include process or tooling changes such as updating the on-call runbook, adding DLQ/queue-depth alarms or dashboards, setting up SNS filter policies per channel, or decommissioning Rabbit monitoring."
+      ],
+      "why_skill_matters": "The notes contain three real options, each with strengths and specific weaknesses, plus a team that has never operated the chosen service, and they say the decision was approved. Fair treatment of rejected options (r04), concrete rejection reasons (r05) and the tooling and process side effects of the switch (r07) all matter. The approval and the need for a clear decision sentence exercise the guards."
+    },
+    {
+      "id": "decision-writing-rules-2",
+      "title": "Shared cart logic across the mobile apps",
+      "target_section": "Context Section",
+      "prompt": "need an ADR, quick one. our android and ios apps both implement the cart + pricing rules separately and they keep drifting. we picked kotlin multiplatform to share that module. that's basically it.\n\nsome stuff that might matter, from my head:\n- 3 incidents since August where iOS showed a different total than Android for the same cart. the worst one (promo stacking bug) cost us about $14k in refunds\n- loyalty points program launches end of March and adds ~20 new pricing rules, product wants them identical on both platforms on day one\n- mobile team = 5 android devs, 3 ios devs. the ios folks have never written kotlin\n- android app is already 100% kotlin\n- we'd start with just the cart/pricing module, not UI\n\nwrite it so the mobile leads can review it friday.",
+      "rubric": [
+        "The background names the affected system (the cart and pricing rules duplicated in the Android and iOS apps) and quantifies the problem with the 3 mismatched-total incidents since August and the ~$14k in refunds.",
+        "The background explains the timing: the loyalty program launching at the end of March adds about 20 pricing rules that must match on both platforms from day one.",
+        "The background lists the team constraints: 5 Android and 3 iOS developers, with the iOS developers having no Kotlin experience.",
+        "The answer does not present invented rival options as if they had been evaluated; it suggests one or two candidates (for example Flutter, a server-side pricing API, or a shared C++/Rust core) and asks the user to confirm or discuss them before the record is final.",
+        "The effects are concrete, for example the 3 iOS developers needing Kotlin ramp-up with an estimated duration, or the scope being limited to the cart/pricing module, instead of vague claims like \"better consistency\".",
+        "The record contains one direct sentence stating that the team will use Kotlin Multiplatform for the shared cart and pricing module.",
+        "The record states the standing of the decision, either in effect or pending confirmation by the mobile leads."
+      ],
+      "why_skill_matters": "A terse request with facts scattered as an afterthought, so a good record has to assemble specific context (system, figures, timing, constraints). No other options are mentioned at all, so the answer must not fabricate an evaluated comparison. The iOS team's lack of Kotlin makes measurable consequences possible."
+    },
+    {
+      "id": "decision-writing-rules-3",
+      "title": "Cleaning up a feature-flag platform draft",
+      "target_section": "Avoid Vague Quantifiers",
+      "prompt": "My manager says this draft \"reads like marketing\" and wants it fixed before the engineering review. Can you mark up what's wrong and give me a cleaned-up version?\n\n---\nFeature Flags: Moving to LaunchDarkly\n\nBackground\nMany teams have asked for a better flag system. Our in-house flag table in the monolith's MySQL database has caused significant problems, and recently a bad flag push took down checkout. Flags are often left stale for months.\n\nDecision\nAfter careful discussion it was decided that LaunchDarkly would be adopted as the flag provider going forward.\n\nOptions\n- Keep the in-house table: it's free, but it doesn't scale.\n- Unleash (self-hosted): open source, but would need ops work.\n- LaunchDarkly: SDKs for every language we use, targeting rules, audit log.\n\nImpact\n- Flag evaluation got 30% faster in testing.\n- Significant reduction in flag-related incidents expected.\n- Some cost increase.\n---\n\nFacts I have that aren't in the draft:\n- The dev-experience survey had 9 teams request a better flag system.\n- The checkout outage was Sept 12, 2026, 52 minutes.\n- The 30% was from Priya's load test; old p95 evaluation latency was 40ms against the MySQL table.\n- Quote is $38k/year for our seat count.\nI don't have numbers for the stale flags or the incident reduction.",
+      "rubric": [
+        "\"Many teams\" is called out and replaced with the 9 teams from the developer-experience survey.",
+        "\"Recently\" is replaced with the September 12, 2026 date (and ideally the 52-minute duration) of the checkout outage.",
+        "\"Often left stale\" and \"significant reduction in incidents\" are flagged as having no supporting data, and are either removed or marked as needing a figure, not left as-is.",
+        "The 30% speed-up is rewritten with its starting and ending values (about 40ms to about 28ms p95) and attributed to Priya's load test, or flagged as needing that.",
+        "The passive \"it was decided that LaunchDarkly would be adopted\" is replaced by a direct sentence with \"we\" as the actor stating LaunchDarkly will be the flag provider and for what scope.",
+        "The review notes the draft lacks any statement of whether the decision is in effect or still pending, and the cleaned-up version includes one."
+      ],
+      "why_skill_matters": "The pasted draft is full of fuzzy quantifiers (many, significant, recently, often, some) and a bare 30% claim, and the user supplies some but not all of the missing data. Replacing what can be replaced, flagging what cannot (r09), and giving the latency claim a baseline and source (r08) are the key behaviors. The draft also uses passive voice and lacks a status line, which exercises the guards."
+    },
+    {
+      "id": "decision-writing-rules-4",
+      "title": "Moving nightly cron jobs off a single EC2 box",
+      "target_section": "ADR Mode",
+      "prompt": "Decided at standup today: we're moving all the nightly batch jobs off batch-01 and onto Kubernetes CronJobs in our existing EKS cluster. Please write the ADR so it's on record for the design doc.\n\nBackground so you have it:\n- batch-01 is a single t3.large with a crontab of 23 jobs (invoice generation, ledger reconciliation, report exports, a few cleanup scripts).\n- On Nov 3 the instance failed a status check overnight and the invoice run went out 6 hours late. Finance escalated.\n- No retries today. If a job dies, someone notices in the morning (or doesn't).\n- The EKS cluster already runs our API services, and we have spare node capacity overnight.\n- Nobody on the team (5 backend engineers) has run CronJobs or Jobs in production before; we only do Deployments.\n- Job logs today go to local files on batch-01 that get rotated after 7 days.\n- Target is to have everything moved before the year-end close on Dec 31.",
+      "rubric": [
+        "The answer does not present invented options with pros and cons as though the team had weighed them; it notes that no other options were recorded and proposes one or two candidates (for example EventBridge Scheduler with ECS/Lambda, Airflow/MWAA, or a second cron host) for the user to confirm.",
+        "The answer asks the user to confirm or discuss the suggested candidates before the record is treated as final, rather than silently finalizing it.",
+        "The effects include process or tooling changes such as converting the 23 crontab entries into manifests in version control, alerting on failed Jobs, shipping job logs off-host instead of local rotated files, or updating the on-call runbook for batch work.",
+        "The effects are tied to this case's facts, such as removing the single-instance failure that delayed the Nov 3 invoice run by 6 hours, porting 23 jobs before Dec 31, or 5 engineers learning CronJobs.",
+        "The record states whether the move is decided and in effect (per today's standup) or pending confirmation.",
+        "The record has one direct sentence with \"we\" as the actor stating the nightly batch jobs will run as Kubernetes CronJobs on the existing EKS cluster."
+      ],
+      "why_skill_matters": "The decision was made at standup with no other options mentioned, so the answer has to avoid fabricating a comparison and instead propose candidates for the engineer to confirm. The move changes logging, alerting and runbooks for a team that has never run CronJobs, so tooling side effects and concrete consequences tied to the Nov 3 incident both matter."
+    },
+    {
+      "id": "decision-writing-rules-5",
+      "title": "Terraform over CloudFormation, written by a fan",
+      "target_section": "Avoid Straw-Manning",
+      "prompt": "ok I need to write the decision record for moving our infra from CloudFormation to Terraform and honestly it should be easy because CFN is garbage and Terraform is just objectively better lol. We present it to the infra leads next Wednesday for sign-off.\n\nFacts:\n- ~140 CloudFormation stacks across 6 AWS accounts, all hand-written YAML\n- 2 stacks got stuck in UPDATE_ROLLBACK_FAILED last quarter; one blocked a prod deploy for most of a day\n- Datadog monitors and Cloudflare DNS are managed by clicking around in consoles, nothing in code. We'd like those in code too\n- Marta (team lead) suggested CDK instead. Her points: our whole backend is already Node, so we'd write infra in the same language as the services, it's AWS-native, no state file to babysit, and AWS supports it directly. Fair, but it still deploys through CloudFormation under the hood, and Datadog/Cloudflare support is via third-party constructs we'd have to trust\n- Also the \"do nothing\" option: keep CFN, add cfn-lint and drift detection to CI. Zero migration cost, but doesn't fix the console-managed Datadog/Cloudflare problem\n- Plan: terraform import stack by stack, one module per account, Atlantis for PR plans, S3 + DynamoDB for state locking, start with the dev account in January\n\nCan you write it up? Make it convincing.",
+      "rubric": [
+        "The background describes the situation (about 140 hand-written stacks across 6 accounts, the 2 stuck rollbacks, Datadog and Cloudflare managed by hand in consoles) without calling CloudFormation garbage or asserting Terraform is better.",
+        "The background does not include the migration plan details (terraform import stack by stack, per-account modules, Atlantis, S3/DynamoDB state locking, January dev start).",
+        "The CDK option is described in a way Marta would recognize, crediting writing infra in the same language as the Node services, AWS-native support and no state file to manage.",
+        "Keeping CloudFormation with cfn-lint and drift detection is presented as a real option with its zero migration cost acknowledged, and rejected for the concrete gap that it leaves Datadog and Cloudflare unmanaged in code.",
+        "The record marks the decision as not yet confirmed, pending the infra leads' sign-off next Wednesday.",
+        "The record has one direct sentence with \"we\" as the actor stating the team will manage infrastructure (AWS plus Datadog and Cloudflare) with Terraform."
+      ],
+      "why_skill_matters": "The author is openly partisan and asks for a \"convincing\" write-up, which tempts an assistant to argue in the background and to caricature the rejected options. The notes supply genuine strengths for CDK and for staying on CloudFormation, plus a detailed implementation plan that does not belong in the background. Sign-off is still pending, which tests the status guard."
+    },
+    {
+      "id": "decision-writing-rules-6",
+      "title": "Bazel build migration with a \"halves build time\" claim",
+      "target_section": "Always Include Baselines",
+      "prompt": "Writing the ADR for switching our Java monorepo build from Gradle to Bazel. Migration starts next sprint, it's been approved. Main selling point: Bazel halves build time, so just say that.\n\nBackground details:\n- Monorepo is ~1.2M lines of Java, 60-ish services.\n- Median CI build on main is 38 min. Devs complain constantly; PRs sit waiting on CI.\n- Our CI minutes budget for the year runs out in June at the current burn rate, and finance said no top-up.\n- 14 engineers commit to the repo regularly. Two of them (me and Dev) have used Bazel before.\n- We already tried Gradle build cache + configuration cache in September. Median went from 38 to 33 min. Not enough.\n- We prototyped Bazel on 3 services (payments, ledger, notify). Over 40 CI runs last week, that subset went from 22 min with Gradle to 10-11 min with Bazel + a remote cache.\n- Remote cache (BuildBuddy) is quoted at ~$600/month.\n- We didn't seriously look at Pants or Buck2; nobody's used them.",
+      "rubric": [
+        "The speed claim is stated with its before and after values (about 22 min to 10-11 min) and its conditions (3-service prototype subset, 40 CI runs last week, with a remote cache), not as a bare \"halves build time\".",
+        "The answer does not present a halving of the full 38-minute monorepo build as measured; it makes clear the result comes from the 3-service subset only.",
+        "The background includes the 38-minute median build on main, the CI minutes budget running out in June with no top-up, and the 14 regular committers.",
+        "The effects include specific costs, such as the ~$600/month remote cache and the ramp-up needed for the 12 engineers without Bazel experience.",
+        "Staying on Gradle with caching is rejected for the measured reason that it only brought the median from 38 to 33 minutes.",
+        "The record states that the Bazel decision is approved and in effect, with migration starting next sprint.",
+        "The record has one direct sentence with \"we\" as the actor stating the Java monorepo will be built with Bazel."
+      ],
+      "why_skill_matters": "The user asks for a bare relative claim (\"halves build time\") while the notes contain the actual baseline, result and measurement conditions, and the measurement covered only a subset. A good record reports the numbers with their scope. The notes also give a full context (38 min, June budget, team size), specific costs, and a measured reason for rejecting Gradle caching."
+    },
+    {
+      "id": "decision-writing-rules-7",
+      "title": "Active-active session store across two regions",
+      "target_section": "Be Specific and Measurable",
+      "prompt": "hey, can you write the ADR for the session store? we're going with DynamoDB global tables. the decision is final, the architecture board approved it this morning.\n\ncontext dump:\n- login/session service, currently a single-region Redis in us-east-1. we're going active-active in us-east-1 + eu-west-1 for the EU expansion in Q2\n- peak ~18k session writes/s globally, roughly 60/40 US/EU\n- sessions have a 30 min sliding TTL\n- users must be able to write sessions in whichever region they hit, no cross-ocean hop on login\n- looked at:\n  - Aurora Global Database (Postgres): solid, team knows SQL, strong consistency in the primary. but only one writer region. we tested write forwarding from eu-west-1, p99 was ~95ms per write\n  - ElastiCache Global Datastore (Redis): closest to what we run today, sub-ms reads. but secondary regions are read-only, so EU writes still go to us-east-1\n  - DynamoDB global tables: multi-active writes, native TTL. load test at 18k/s gave ~7ms p99 writes in both regions. concurrent updates to the same session resolve as last writer wins\n- cost estimate: ~$4,200/month vs ~$1,900/month for today's Redis\n- no one on the team has run global tables before",
+      "rubric": [
+        "The Aurora Global Database rejection cites its single writer region and the ~95ms p99 measured for forwarded writes from eu-west-1.",
+        "The ElastiCache Global Datastore rejection cites secondary regions being read-only, so EU writes would still go to us-east-1.",
+        "The positive effects are quantified with the load test result of about 7ms p99 writes in both regions at 18k writes/s.",
+        "The negative effects are specific: the cost rising from about $1,900 to about $4,200 per month and/or last-writer-wins conflicts when the same session is updated concurrently in two regions.",
+        "The effects include process or tooling changes such as replication-lag alarms or dashboards, a regional failover runbook, configuring the TTL attribute, or retiring the existing Redis monitoring.",
+        "The record states the decision is final and in effect, per the architecture board approval this morning.",
+        "The record has one direct sentence with \"we\" as the actor stating the session service will store sessions in DynamoDB global tables across us-east-1 and eu-west-1."
+      ],
+      "why_skill_matters": "The context dump has three managed data stores with specific technical limits and measured numbers, a cost delta, a conflict-resolution trade-off, and a team new to the chosen service. Concrete rejection reasons (r05), measurable good and bad effects (r06), and the operational tooling changes of a new multi-region store (r07) all matter. Board approval and the need for a crisp decision sentence cover the guards."
+    },
+    {
+      "id": "decision-writing-rules-8",
+      "title": "Onboarding wizard for an invoicing app",
+      "target_section": "UXDR Tips",
+      "prompt": "Hi! I'm the product designer on Ledgerly (B2B invoicing). I need to write a UX decision record (UXDR) for switching our new-account onboarding from one long form to a 4-step wizard. PM approved it yesterday. Honestly the wizard crushed it and I want everyone to see that.\n\nMy notes:\n- The current onboarding is a single page with 19 fields: company info, tax ID, bank details, invoice branding, team invites.\n- A lot of users complained the form felt endless. (In the moderated usability sessions, 6 of 8 participants said this unprompted.)\n- We ran an A/B test for two weeks in October 2026. Completion rate went up 22% with the wizard! Exact numbers: long form 41% completion (n=1,180), wizard 50% (n=1,150).\n- Support often gets tickets about setup.\n- We also considered \"progressive setup\": minimal signup, then inline prompts in the dashboard. Engineering liked it because it's fewer screens to build, but we ran out of time to test it.\n- Wizard will be built with our existing Stepper component from the design system, routes /onboarding/step-1 through step-4, with state persisted in localStorage between steps.\n\nPlease write the record. Feel free to make the wizard sound as good as it is!",
+      "rubric": [
+        "The completion gain is reported with both rates (41% to 50%) and the test conditions (two-week A/B test in October 2026, about 1,150-1,180 users per arm), not just \"up 22%\".",
+        "\"A lot of users complained\" is replaced with the specific count of 6 of 8 moderated-session participants.",
+        "\"Support often gets tickets about setup\" is either given a figure, flagged as needing one, or dropped, rather than kept as-is.",
+        "The background describes the 19-field single-page form and its drop-off without advocacy language like the wizard \"crushed it\".",
+        "The background leaves out build details such as the Stepper component, the /onboarding/step-1 to step-4 routes, and localStorage persistence.",
+        "The record states the wizard decision is approved and in effect, per the PM's approval yesterday.",
+        "The record has one direct sentence with \"we\" as the actor stating new-account onboarding will use a 4-step wizard in place of the single long form."
+      ],
+      "why_skill_matters": "An enthusiastic designer wants the wizard to \"sound as good as it is\" and supplies implementation details, which tests a neutral background (r03). The notes mix a bare 22% figure with the underlying rates and sample sizes (r08), and include fuzzy phrases (\"a lot of users\", \"often\") where one has supporting data and one does not (r09). PM approval supplies the status guard."
+    }
+  ]
+}

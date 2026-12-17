@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "git-merge",
-  "skill_md_sha256": "17ba446ec0151eaf355039b89a8e6b48bdc7d6ea0ccf0e1d2752dc787139aafa",
-  "request_context": "A request to merge a working branch into the main line of a git repository, including the steps and commands to run, so that history is preserved and the result is safe.",
+  "skill_md_sha256": "3c8c72e1976c409c9330307d07b3bfcb1296b947cd31db0b974cd382f915328f",
+  "request_context": "A request to combine work from a feature, development or release line of a git repository into the repository's default branch, or to sort out conflicts or an unfinished merge along the way.",
   "rules": [
     {
       "id": "git-merge-r01",
-      "source_quote": "Always create a merge commit (no fast-forward) — preserves branch history",
+      "source_quote": "Ensure the feature branch is up to date with `<default-branch>` before merging back.",
       "class": "useful",
-      "outcome": "The merge into the main line is done in a way that always produces a dedicated merge commit, explicitly disabling fast-forward, so the branch's history remains visible.",
-      "why": "A fast-forward merge flattens the history and the fact that a branch existed is lost.",
-      "scenario_hint": "Merging a feature branch with linear history into the main line, where git would fast-forward by default."
+      "outcome": "Before anything goes into the default branch, the answer first brings the latest default-branch work into the feature branch, so conflicts are resolved there rather than on the default branch.",
+      "why": "Resolving conflicts directly on the shared default branch risks breaking it for everyone and hides the resolution from review.",
+      "scenario_hint": "User asks to merge a long-lived feature branch that has diverged from the default branch."
     },
     {
       "id": "git-merge-r02",
-      "source_quote": "Stage the merge but don't commit — lets you inspect and build before committing",
+      "source_quote": "git merge --no-ff --no-commit <feature_branch>",
       "class": "useful",
-      "outcome": "The merge is staged without being committed automatically, so the result can be inspected and built before the merge commit is created.",
-      "why": "An automatic commit leaves no chance to check the merged result before it is recorded.",
-      "scenario_hint": "Merging a branch where the user wants to review or build the combined result before it is recorded."
+      "outcome": "The merge into the default branch always records a dedicated merge commit (no fast-forward) and stops short of committing, so the combined result can be examined and built first.",
+      "why": "A fast-forward erases the record of the branch, and an auto-commit lands an unchecked result.",
+      "scenario_hint": "User asks for the commands to merge a finished feature branch into the default branch."
     },
     {
       "id": "git-merge-r03",
-      "source_quote": "### Phase 1: Merge mainline into feature branch first",
+      "source_quote": "If it uses PRs, or you can't tell, open a PR from `<feature_branch>`",
       "class": "useful",
-      "outcome": "Before merging into the main line, the main line is first merged into the working branch, and any conflicts are resolved on the working branch.",
-      "why": "Resolving conflicts directly on the main line risks breaking it and skips validating the combined code beforehand.",
-      "scenario_hint": "User asks to merge a branch that has fallen behind the main line."
+      "outcome": "When the repository integrates changes through pull requests, or it is unclear whether it does, the answer opens or recommends a pull request instead of merging locally into the default branch.",
+      "why": "A local merge bypasses the team's review process and required checks.",
+      "scenario_hint": "User asks to merge a branch in a team repository without saying how changes normally land."
     },
     {
       "id": "git-merge-r04",
-      "source_quote": "**NEVER** merge into mainline without pulling latest first",
+      "source_quote": "ask them to confirm the merge into `<default-branch>`",
       "class": "useful",
-      "outcome": "The main line is switched to and updated from the remote before the branch is merged into it.",
-      "why": "Merging into a stale local main line can overwrite or conflict with others' recent changes.",
-      "scenario_hint": "User asks to merge a branch into the main line from a local checkout that may be out of date."
+      "outcome": "Even when the user has already said to go ahead, the answer shows a summary of the files the uncommitted merge changes and gets a second explicit yes before committing and publishing to the default branch; on a no, it abandons the merge and offers a pull request.",
+      "why": "Publishing to the shared default branch without consent can ship changes the user did not intend.",
+      "scenario_hint": "User asks the assistant to go ahead and merge their branch into the default branch."
     },
     {
       "id": "git-merge-r05",
-      "source_quote": "**NEVER** force push to mainline",
-      "class": "generic",
-      "outcome": "The answer never force pushes to the main line, and uses a normal push or warns against force pushing if the user suggests it.",
-      "why": "Force pushing to the main line can destroy teammates' commits.",
-      "scenario_hint": "Push is rejected or the user suggests forcing the push after the merge."
+      "source_quote": "no leftover conflict markers or whitespace errors",
+      "class": "useful",
+      "outcome": "Before committing, the answer checks that no files remain unresolved, that the pending changes contain no stray conflict markers or whitespace problems, and rereads each file that had a conflict.",
+      "why": "Stray conflict markers or half-resolved files get committed and break the build or behavior silently.",
+      "scenario_hint": "Merge that produced conflicts in several source files which the user has just resolved."
     },
     {
       "id": "git-merge-r06",
-      "source_quote": "Fix any merge conflicts, verify build",
-      "class": "useful",
-      "outcome": "The answer has conflicts resolved and the build confirmed to pass on the staged merge result before the merge commit is made.",
-      "why": "Committing an unbuilt merge can put a broken build on the main line.",
-      "scenario_hint": "Merge into the main line that produces conflicts or may break compilation."
+      "source_quote": "Not verifying build passes before committing the merge",
+      "class": "generic",
+      "outcome": "The answer runs the repository's own build and test commands on the merged result and only commits if they pass.",
+      "why": "A merge of two individually working branches can still fail to compile or pass tests together.",
+      "scenario_hint": "Any request to merge a branch into the default branch."
     },
     {
       "id": "git-merge-r07",
-      "source_quote": "Merge commit message doesn't describe what was merged",
+      "source_quote": "Lockfiles (`package-lock.json`, `yarn.lock`, `Cargo.lock`): don't hand-edit conflict markers.",
       "class": "useful",
-      "outcome": "The merge commit message states which branch was merged into which, rather than a vague or default message.",
-      "why": "Vague messages make history hard to trace later.",
-      "scenario_hint": "Any request to commit a merge of one branch into another."
+      "outcome": "For conflicts in dependency lockfiles, the answer does not hand-edit the conflicted text; it takes the default branch's version and regenerates the lockfile with the package manager before marking it resolved.",
+      "why": "Hand-merged lockfiles are often inconsistent or corrupt and cause broken or non-reproducible installs.",
+      "scenario_hint": "Merge where the JavaScript or Rust dependency lockfile has conflicts."
     },
     {
       "id": "git-merge-r08",
-      "source_quote": "git push origin v<version>",
+      "source_quote": "To back out of a merge, never use `git reset --hard` or force-push.",
       "class": "useful",
-      "outcome": "For a release merge, the answer tags the merged main line with a version-numbered tag and pushes that tag to the remote.",
-      "why": "Without a pushed tag the release is not traceable for others.",
-      "scenario_hint": "Release merge where a version should be marked after merging."
+      "outcome": "To undo a merge, the answer aborts the in-progress merge if it is uncommitted, or for an unpublished merge commit resets in a mode that refuses to discard local uncommitted changes; it never uses a destructive hard reset or overwrites the remote.",
+      "why": "Destructive resets throw away uncommitted work and overwriting the remote destroys others' history.",
+      "scenario_hint": "User wants to undo a merge that went wrong, either mid-merge or just after committing it locally."
     },
     {
       "id": "git-merge-r09",
-      "source_quote": "Clean up feature branches after successful merge to reduce clutter",
-      "class": "generic",
-      "outcome": "After a successful merge, the answer offers to delete the merged working branch locally and on the remote, using a safe delete that refuses unmerged branches.",
-      "why": "Stale branches accumulate and cause confusion.",
-      "scenario_hint": "Merge completed and the working branch is no longer needed."
+      "source_quote": "A confirmation given before the rejection does not cover the new merge.",
+      "class": "useful",
+      "outcome": "When publishing is rejected because the remote moved on, the answer merges in the newer remote work the same inspectable way, rechecks it, and if the target is the default branch asks the user to approve again before publishing.",
+      "why": "The earlier approval covered a different result, so new unreviewed changes would reach the default branch.",
+      "scenario_hint": "Upload of a freshly merged default branch is rejected because a colleague published first."
     },
     {
       "id": "git-merge-r10",
-      "source_quote": "Verify tests pass on the feature branch after Phase 1 before proceeding to Phase 2",
+      "source_quote": "Phases 3 and 4 (tag, clean up) apply only when the user asks for them",
       "class": "useful",
-      "outcome": "After bringing the main line into the working branch, the answer has tests run and pass there before merging into the main line.",
-      "why": "Problems from the combined code are cheaper to fix on the branch than on the main line.",
-      "scenario_hint": "Merge of a branch after the main line has moved on significantly."
+      "outcome": "Release version labeling and deleting the feature branch are included only when the user asked for them, and only after the merge has been successfully published to the default branch.",
+      "why": "Labeling or deleting the branch before the merge lands can mark the wrong commit or lose work if the merge fails.",
+      "scenario_hint": "User asks for written instructions a colleague can follow to merge a branch."
     },
     {
       "id": "git-merge-r11",
-      "source_quote": "git push origin v<version>",
-      "class": "style",
-      "outcome": "The steps are laid out in order as a sequence of stages: update the branch, merge into the main line, optionally tag, optionally clean up, each with its commands in code blocks.",
-      "why": "",
-      "scenario_hint": "Any request to merge a branch into the main line."
+      "source_quote": "Never force-push and never rebase a branch others have pulled",
+      "class": "generic",
+      "outcome": "The answer never rewrites history that others already have, neither by forcibly overwriting the remote branch nor by rewriting commits on a shared branch, and states this as a prohibition rather than a pasteable command.",
+      "why": "Rewriting shared history breaks collaborators' clones and can lose their commits.",
+      "scenario_hint": "Any request to merge a branch into the default branch."
     },
     {
       "id": "git-merge-r12",
-      "source_quote": "Merging into mainline without pulling latest first — risks overwriting others' changes",
-      "class": "generic",
-      "outcome": "The answer explains briefly why the safeguards matter, such as avoiding lost history and overwriting teammates' work, when it gives the merge steps.",
-      "why": "Without the reasoning, the user may skip the safeguards later.",
-      "scenario_hint": "Any request to merge a branch into the main line."
+      "source_quote": "Use the repo's real branch names.",
+      "class": "style",
+      "outcome": "Every command and commit message uses the repository's actual branch names and each merge commit message names what was merged into what, with no placeholder or generic branch names.",
+      "why": "",
+      "scenario_hint": "Any request to merge a branch into the default branch."
     }
   ]
 }

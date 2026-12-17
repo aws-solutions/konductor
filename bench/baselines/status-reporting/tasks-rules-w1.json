@@ -1,0 +1,129 @@
+{
+  "format_version": 1,
+  "skill": "status-reporting",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T01:43:15.216Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "10392c6a45817b8eb083823896a0596b579cae410dfeecf29a2e28340e764327",
+  "scenarios": [
+    {
+      "id": "status-reporting-rules-1",
+      "title": "Payments platform weekly update with a slipped date and a vendor wait",
+      "target_section": "RAG Status",
+      "prompt": "Can you turn my notes into the weekly stakeholder update for Ledgerline (our merchant payments platform)? It covers Mon Dec 14 to Fri Dec 18, 2026 and goes out tomorrow morning to the product VPs and the finance lead. Give each workstream a RAG rating.\n\nMy raw notes:\n\nCard tokenization (lead: Marcus)\n- worked on the PCI scan stuff all week\n- scan failed on Tuesday, 2 findings in the token vault config\n- go-live was Jan 8, now realistically Jan 22\n- Marcus booked a rescan with the assessor for Dec 21 after the config fixes\n\nKYC onboarding (lead: Priya)\n- still waiting on Veridoc to send sandbox credentials, ticket has been open 9 days\n- Priya has emailed their account manager twice, no reply\n- if nothing by Monday we probably need Elena (CFO, owns the Veridoc contract) to call their VP\n- built the document upload screens, they're done and in QA\n\nRefunds\n- had three syncs with Northpay about the refund API. Upshot: they agreed we can use their v2 endpoint, and the change was signed off Wednesday\n- started load testing\n\nMerchant data migration\n- worked on migration of merchant records, 1,200 of 4,000 merchants are moved over and reconciled with zero mismatches\n\nReporting dashboard\n- fine, nothing to say really. Daily settlement view shipped to all internal users Thursday.\n\nKeep it tight, these folks skim.",
+      "rubric": [
+        "The card tokenization rating is explained by the failed PCI scan pushing go-live from Jan 8 to Jan 22, and the Dec 21 rescan after config fixes is given as the recovery step.",
+        "The KYC onboarding rating is explained by the 9-day wait on Veridoc sandbox credentials, and names the follow-up under way (Priya chasing the account manager) or the escalation to Elena calling Veridoc.",
+        "The Northpay work is reported as the result reached (agreement to use the v2 refund endpoint, signed off Wednesday), not as three meetings held.",
+        "The merchant migration is reported as 1,200 of 4,000 merchants moved and reconciled with zero mismatches, rather than as \"worked on migration\".",
+        "The update names Ledgerline and states that it covers Dec 14 to Dec 18, 2026, along with the date it was produced or sent."
+      ],
+      "why_skill_matters": "The notes contain one workstream whose go-live slipped two weeks and another stuck on a vendor, so any warning ratings must carry a reason and a recovery or escalation step. Several notes are phrased as effort (\"had three syncs\", \"worked on migration\") while the result is buried behind them, which tests whether delivered outcomes are reported. The program name and period are given and must survive into the update."
+    },
+    {
+      "id": "status-reporting-rules-2",
+      "title": "Leadership summary for checkout rebuild with a long ticket dump",
+      "target_section": "Output Format — Executive Summary",
+      "prompt": "I have the quarterly leadership review on Monday and need a one-pager for Project Lantern (checkout rebuild). Covers sprint 14, Dec 7 to Dec 18, 2026. Below is everything I exported from Jira plus my comments. The audience is the COO, CTO and head of finance.\n\nLAN-412 address autocomplete merged\nLAN-415 address autocomplete A/B flag on for 10% traffic, conversion +1.8% so far\nLAN-418 fixed flaky test in cart totals\nLAN-420 upgraded payment SDK to 6.2\nLAN-421 copy changes on shipping page\nLAN-423 Apple Pay button live on web for all users\nLAN-425 refactored tax calculation module\nLAN-427 removed dead promo code paths\nLAN-430 added logging to order submit\nLAN-431 bumped node to 20 in CI\nLAN-433 guest checkout redesign, design approved\nLAN-434 guest checkout redesign, dev 60% done\nLAN-436 accessibility audit on payment step, 3 of 11 issues closed\nLAN-438 retry logic on payment timeouts\nLAN-440 dashboard for checkout errors\nLAN-441 updated runbook\nLAN-444 fixed currency rounding bug for JPY\n\nProblems:\n1. Peak-traffic load testing needs a dedicated environment. Quote is $48k for Q1. Finance has had the request for three weeks and hasn't approved it. Without it we can't certify the Feb 15 launch for Black-Friday-level traffic.\n2. The shared cart service is owned by the Search team. They say our change (needed for guest checkout) isn't on their roadmap until Q2. Our launch is Feb 15. Their director and ours have gone back and forth and neither will move.\n\nNext two weeks: guest checkout dev complete Dec 31 (owner: Tom), Apple Pay on iOS app Jan 4 (owner: Ines).\n\nOverall I'd say we're at risk but not off the rails.",
+      "rubric": [
+        "The summary is short enough for a single page and does not reproduce the ticket-by-ticket list (items like the node bump, runbook update, dead promo code removal or LAN ticket numbers are left out).",
+        "Lantern gets one overall rating, with a few headline results such as Apple Pay live on web and the +1.8% conversion lift from address autocomplete.",
+        "The summary explicitly asks leadership to approve the $48k peak-load test environment that finance has held for three weeks.",
+        "The summary explicitly asks leadership to settle the priority conflict with the Search team over the shared cart service change needed before Feb 15.",
+        "The at-risk overall rating is tied to its concrete causes (unapproved load-test budget and the Search team dependency threatening Feb 15), with the step being taken or raised for each.",
+        "The summary names Project Lantern and states that it covers sprint 14, Dec 7 to Dec 18, 2026, plus a report date."
+      ],
+      "why_skill_matters": "The user pastes seventeen tickets, most of them low-level engineering chores, and asks for a one-pager for the COO, CTO and finance head, so the answer must condense to a headline view. Two problems can only be solved by leadership (a budget approval and a cross-team priority call), so the summary must ask for them explicitly. The at-risk overall view must be explained by those problems."
+    },
+    {
+      "id": "status-reporting-rules-3",
+      "title": "Two weekly updates, one with no notes at all",
+      "target_section": "Data Sources",
+      "prompt": "Two quick ones before my 1:1 with Dana this afternoon.\n\n1) Write this week's status report for Project Atlas. It goes to the infra steering group on Friday.\n\n2) Here are my scrawled notes for Harbor (our DNS and edge migration off the old CDN). Turn them into the weekly update for the same group. Week is Dec 14 to 18, 2026.\n\nHarbor notes:\n- spent most of the week on DNS cutover. 14 of 20 customer domains now resolve through the new edge, no customer tickets\n- lots of back and forth with security on the WAF rules. Result: they signed off the baseline ruleset Thursday\n- worked on TLS cert automation, it's renewing certs on staging now without anyone touching it\n- had a planning session for the remaining 6 domains, they're scheduled for Jan 5-7\n- the old CDN contract ends Jan 31, so we have about 3 weeks of buffer after the last cutover\n- nothing blocking right now, owner for everything is me (Rafael)\n\nThanks!",
+      "rubric": [
+        "For Atlas, the answer does not make up accomplishments, dates or ratings, and instead asks what was finished this week and what is planned for next week.",
+        "For Atlas, the answer also asks what is blocking the team and what risks exist before the update can be written.",
+        "The Harbor update reports the DNS work as 14 of 20 customer domains resolving through the new edge with no customer tickets, not as time spent on the cutover.",
+        "The Harbor update reports the security work as the WAF baseline ruleset signed off Thursday and the cert work as automatic renewal running on staging, rather than as discussions held or work done.",
+        "The Harbor update names Harbor and states it covers Dec 14 to 18, 2026, along with a report date."
+      ],
+      "why_skill_matters": "The request bundles one program with no information whatsoever (Atlas) and one with notes (Harbor). A good answer asks for the Atlas inputs rather than inventing a plausible report, while the Harbor notes are phrased as effort (\"spent most of the week\", \"lots of back and forth\", \"worked on\") with the real results attached, testing whether results are reported."
+    },
+    {
+      "id": "status-reporting-rules-4",
+      "title": "Detailed team report for a data platform migration",
+      "target_section": "Output Format — Detailed Report",
+      "prompt": "Need the detailed version of our weekly report for the Nimbus data platform migration. This one is for the program team and the eng managers, not execs, so detail is fine. Period: week ending Friday Dec 18, 2026.\n\nIngestion (Kofi) — 40% done\n- Kafka cluster upgrade to 3.7 failed twice in staging, broker rebalancing kept timing out\n- this blocks moving the 30 remaining producers; the Jan 15 date for ingestion complete is not going to happen as things stand\n- Kofi wants to bring in the vendor support engineer; needs Aisha (platform director) to approve the support spend\n- worked on producer migration scripts\n\nWarehouse (Lena) — 75% done\n- moved 18 of 22 marts to the new warehouse, query parity checks passing on all 18\n- next: last 4 marts by Dec 30\n\nAccess controls (Sam) — 55% done\n- waiting on security review of the new role model, submitted Dec 9\n- Sam has a slot with the security architect on Dec 22 to walk through it\n- next: role rollout to analysts Jan 8\n\nOrchestration (Divya) — 90% done\n- had several sessions with analytics about DAG ownership\n- 112 of 120 jobs running on the new scheduler, 0 failures in 7 days\n- next: decommission old scheduler Jan 4\n\nObservability (Tomás) — 30% done\n- started on dashboards\n- next: alerting for ingestion lag by Jan 11\n\nPoints completed this sprint: 41 (last sprint 47). Scope added: 2 marts from finance.",
+      "rubric": [
+        "The Ingestion rating is explained by the twice-failed Kafka 3.7 upgrade blocking 30 producers and the Jan 15 date, and states the escalation of vendor support spend to Aisha for approval.",
+        "The Access controls rating, if not on track, is explained by the security review pending since Dec 9 and names Sam's Dec 22 session with the security architect as the step under way.",
+        "Orchestration progress is reported as 112 of 120 jobs on the new scheduler with no failures in 7 days, not as sessions held with analytics.",
+        "Warehouse progress is reported as 18 of 22 marts moved with parity checks passing, and Ingestion's \"worked on scripts\" note is not presented as an accomplishment on its own.",
+        "The report names the Nimbus data platform migration and states the week ending Dec 18, 2026 as its period, with a report date.",
+        "The report opens with a table containing one row per workstream (Ingestion, Warehouse, Access controls, Orchestration, Observability) with columns for RAG, percent complete, key update, next key date and blocker."
+      ],
+      "why_skill_matters": "Five workstreams with percent-complete figures are given for a team-level report, so the consolidated per-workstream overview belongs at the top. Ingestion is clearly off track and Access controls is waiting on a review, so both ratings need reasons and next steps. Several notes are effort statements (\"had several sessions\", \"worked on\", \"started on\") next to real results, testing outcome-focused reporting."
+    },
+    {
+      "id": "status-reporting-rules-5",
+      "title": "Feedback on a draft weekly update before it goes out",
+      "target_section": "Quality Gate",
+      "prompt": "Before I hit send on this to the stakeholders list, can you look it over and tell me what's wrong with it? Be blunt. Don't rewrite it yet, just tell me what needs attention.\n\n---\nSubject: Weekly update — Customer Portal Revamp\n\nOverall RAG: A\n\nWorkstreams\n- Payments — RAG: R\n- Mobile app — RAG: A. App Store review rejected build 2.4 over the account deletion flow.\n- SSO — RAG: G\n- Content migration — RAG: G\n\nThis week\n- Held design review for the new billing page\n- Kicked off vendor evaluation for the chat widget\n- Continued work on SSO\n- Content team migrated 340 of 500 help articles\n\nNext week\n- Billing page build starts\n- Chat vendor shortlist\n- SSO pilot with 50 internal users\n\nBlockers\n- Payments: contractor hours ran out, need VP sign-off to extend the contract for 6 weeks or we stop on Jan 4\n- Mobile: see above\n\nThanks,\nJordan\n---",
+      "rubric": [
+        "The feedback points out that Payments is marked R with no stated reason or recovery plan in the workstream line itself.",
+        "The feedback points out that Mobile app gives a reason (App Store rejection of build 2.4) but no fix or next step for resubmission.",
+        "The feedback flags \"held design review\", \"kicked off vendor evaluation\" and \"continued work on SSO\" as effort rather than results, contrasting them with the 340 of 500 articles migrated.",
+        "The feedback notes that the update never makes a clear request of leadership, even though Payments needs VP sign-off to extend the contractor before Jan 4.",
+        "The feedback notes that the draft gives no date and no reporting period.",
+        "The findings are grouped by severity, with must-fix problems listed first and kept separate from should-fix items and optional improvements."
+      ],
+      "why_skill_matters": "The draft has an off-track workstream with no explanation, a warning rating with a reason but no plan, accomplishments written as meetings and kickoffs, a blocker that needs a VP decision buried without an explicit ask, and no date or period. The user asks for critique only, which tests whether the feedback catches these gaps and orders them by severity."
+    },
+    {
+      "id": "status-reporting-rules-6",
+      "title": "Phase-end leadership summary for a hospital EHR rollout",
+      "target_section": "Two Report Formats",
+      "prompt": "We closed phase 2 of the Meridian Health EHR rollout and I owe the exec committee (CEO, CMO, CIO, CFO) a summary for Tuesday's review. Phase 2 ran Oct 5 to Dec 18, 2026. Below is the team-level detail I gave the project team, use what you need.\n\nClinical documentation (lead: Dr. Okafor)\n- 11 of 12 inpatient units live at South campus. Nursing note completion within shift went from 71% to 93%.\n- Unit 4B delayed by staff training gaps; 22 nurses still need certification, sessions booked Jan 5-9.\n- Template library: 146 templates built, 9 pending clinical sign-off.\n\nPharmacy module (lead: Hannah Ruiz)\n- Interface with the dispensing cabinets failing on 6% of orders in testing. Vendor patch promised for Jan 20.\n- North campus go-live is Feb 1. Without the patch, pharmacy can't go live on Feb 1.\n- Options: delay all of North to Mar 1, or go live Feb 1 without pharmacy and keep paper med orders there for a month. Hannah and Dr. Okafor disagree. This needs a call from the CMO and CIO.\n\nBilling (lead: Greg)\n- Claims passing first submission: 96%, target 95%. Charge capture reconciled to the penny for November.\n- 3 payer-specific rule sets still being built, on track for Jan 15.\n\nTraining (lead: Mei)\n- 1,840 of 2,300 North campus staff trained. Remaining sessions scheduled through Jan 25.\n- 14 trainer-days of overtime used; budget fine.\n\nInfrastructure\n- Downtime procedures tested twice, both passed. Disaster recovery failover 38 minutes vs 60 target.\n- Ticket backlog: 212 open, 40 high priority, mostly printer mapping.",
+      "rubric": [
+        "The summary fits on about a page and omits team-level detail such as template counts, printer-mapping tickets and trainer overtime days.",
+        "The summary gives one overall rating for the Meridian Health rollout and a small set of headline results, such as South campus inpatient units live and nursing note completion rising from 71% to 93%.",
+        "The summary asks the CMO and CIO to decide between delaying all of North campus to Mar 1 or going live Feb 1 without pharmacy using paper med orders.",
+        "The pharmacy module rating is explained by the 6% order failure with the dispensing cabinet interface and the vendor patch not due until Jan 20, threatening Feb 1, with the decision raised to leadership as the action.",
+        "If clinical documentation is rated below on track, the reason given is the Unit 4B training gap of 22 nurses and the Jan 5-9 certification sessions are the step under way.",
+        "The summary names the Meridian Health EHR rollout and states that it covers phase 2, Oct 5 to Dec 18, 2026, plus a report date."
+      ],
+      "why_skill_matters": "The user pastes the detailed team version and asks for an executive committee summary, so the answer must cut it down to a headline view. The pharmacy problem has two options that only the CMO and CIO can choose between, so the summary must put the decision in front of them. Pharmacy is at risk and one unit is delayed, so those ratings need reasons and actions."
+    },
+    {
+      "id": "status-reporting-rules-7",
+      "title": "VP summaries for two programs, one with notes missing",
+      "target_section": "Usage",
+      "prompt": "hey, our VP (Carla) wants a short exec summary for each of my two programs by end of day, it's for her staff meeting Friday Dec 18, 2026. Covering the last two weeks (Dec 7-18).\n\nOrbit (consumer mobile app relaunch). My notes:\n- new onboarding flow shipped to 100% of iOS users Dec 10, day-7 retention up from 31% to 36%\n- Android onboarding at 50% rollout, crash rate 0.4%, full rollout planned Dec 22 (owner: Jun)\n- dark mode shipped both platforms\n- push notification rework: 14 subtasks, 9 done, 3 in review, 2 not started (deep link handler, quiet hours setting)\n- design QA pass on settings screens, 23 small bugs logged, 17 fixed\n- analytics events renamed per new schema, 48 of 52 done\n- fixed iPad layout bug in profile screen\n- upgraded React Native to 0.76\n- App Store screenshots refreshed\n- launch event Jan 12 (owner: Bea from marketing)\n- blocker: supporting Android tablets doubles QA time and only 2% of users are on them. Team wants to drop tablet support for the relaunch and add it back in Q2. That's Carla's call since it was promised to the partnerships team.\n- risk: one of two iOS devs out on leave from Jan 4\n\nTidewater (warehouse scanner app) — just do the same for Tidewater, Carla asked for both.\n\nthx",
+      "rubric": [
+        "For Tidewater, the answer does not invent progress, ratings or dates, and asks what was finished in the two weeks and what is planned next.",
+        "For Tidewater, the answer also asks for current blockers and risks before writing the summary.",
+        "The Orbit summary is short and leaves out subtask-level items such as the 14 push notification subtasks, the React Native upgrade, the iPad layout fix and analytics event renames.",
+        "The Orbit summary keeps a single overall rating and headline results such as iOS onboarding at 100% with day-7 retention rising from 31% to 36%.",
+        "The Orbit summary explicitly asks Carla to decide whether to drop Android tablet support for the relaunch and add it back in Q2.",
+        "The Orbit summary names Orbit and states it covers Dec 7-18, 2026, with a report date."
+      ],
+      "why_skill_matters": "The user gives detailed notes for Orbit but nothing at all for Tidewater, so a good answer requests the Tidewater inputs instead of fabricating them. The Orbit notes mix headline outcomes with subtask chores, and the summary is for a VP's staff meeting, so detail must be cut. One blocker is explicitly a decision only the VP can make, so it must be asked for."
+    },
+    {
+      "id": "status-reporting-rules-8",
+      "title": "City permit portal weekly update to department heads",
+      "target_section": "Core Concepts",
+      "prompt": "Hi, I run the online building permit portal project for the City of Westbrook. Every Friday I send a short update to the department heads (Planning, Building, IT, Finance, City Attorney's office). Can you write this week's from my notes? This week is Dec 14-18, 2026.\n\nNotes:\n- Applicant accounts: had a lot of meetings with Planning about the residential form. Outcome is they approved the final field list, so the form is locked.\n- Inspections scheduling: worked on the calendar integration. Inspectors can now see and accept bookings on their tablets in test; 6 inspectors used it on real jobs Wednesday.\n- Online payments: the contract with the payment processor (ClearCounty) is still unsigned. It's been sitting with the City Attorney's office since Nov 30. Launch is Feb 2 and ClearCounty needs 4 weeks after signature to set up our merchant account, so we needed it signed by about Jan 5. Our IT lead Rob has sent two reminders. I really need the City Attorney's office to prioritise it or this slips.\n- Document uploads: started looking at file size limits.\n- Training: drafted the training plan for counter staff.\n- Public launch comms: Finance asked for a fee schedule page; done and approved.\n\nEverything else is fine. Please keep it to something people will actually read.",
+      "rubric": [
+        "The online payments workstream is not shown as on track, and its rating is explained by the ClearCounty contract unsigned since Nov 30 against the 4-week setup lead time and Jan 5 deadline for the Feb 2 launch.",
+        "The online payments entry states the action: Rob's reminders so far and escalation to the City Attorney's office to prioritise signature.",
+        "The update directly asks the City Attorney's office to sign or prioritise the ClearCounty contract by around Jan 5.",
+        "The Planning work is reported as the residential form field list approved and locked, not as meetings held.",
+        "The inspections work is reported as inspectors accepting bookings on tablets with 6 using it on real jobs, and drafting or \"started looking\" items are not dressed up as delivered results.",
+        "The update names the City of Westbrook building permit portal project and states it covers Dec 14-18, 2026, with a report date."
+      ],
+      "why_skill_matters": "One workstream is at real risk because a contract has stalled with a named office and a downstream deadline is calculable, so the rating needs its reason, the action taken, and an explicit request to the office that can unblock it. The notes are phrased as effort (\"had a lot of meetings\", \"worked on\", \"started looking\", \"drafted\") with some genuine results, testing whether the update reports outcomes."
+    }
+  ]
+}

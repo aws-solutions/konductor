@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "system-design-patterns",
-  "skill_md_sha256": "2c6920d3f8b23331c1627327f9bd372f22a374e38ec0b8bcac1285cf88ded291",
-  "request_context": "A request to help design a new cloud service or feature by interviewing the requester about their needs and producing an architecture write-up with supporting inputs for security analysis and diagramming.",
+  "skill_md_sha256": "e101013563d1b9ec3251efc948a5eafbaf3ba91ba108bf78c1b0767e3382eb38",
+  "request_context": "A request to write a design document for a new cloud service or feature, covering its components, data model, API, error handling and tests, either by interviewing the person or working from requirements they supply.",
   "rules": [
     {
       "id": "system-design-patterns-r01",
-      "source_quote": "Would you prefer a **comprehensive interview** (20+ questions covering all aspects) or a **focused interview** (5-10 questions on core components)?",
+      "source_quote": "Uptime target as a percentage, RTO, RPO",
       "class": "useful",
-      "outcome": "Before diving into questions, the assistant asks the user whether they want a long, broad interview or a shorter one focused on core components, and assumes the broad one if no preference is given.",
-      "why": "Without agreeing on depth up front, the interview may be too shallow for a complex system or too heavy for a small feature.",
-      "scenario_hint": "User opens a new service design request without saying how detailed the discussion should be."
+      "outcome": "The design states measurable quality targets: latency per operation with a percentile (for example p99 in milliseconds), throughput, an uptime percentage, and explicit recovery time and recovery point objectives, rather than words like fast or highly available.",
+      "why": "Vague targets cannot be tested, sized against or held to in a review.",
+      "scenario_hint": "Requirements that say the service must be fast and reliable but give no numbers."
     },
     {
       "id": "system-design-patterns-r02",
-      "source_quote": "Present a high-level architecture outline with major components. Ask: \"Does this outline capture your vision? Any components missing or unnecessary?\"",
+      "source_quote": "Scale requirements not separated between demo and production",
       "class": "useful",
-      "outcome": "After gathering the initial business context, scale and goals, the assistant presents a high-level outline of the major components and asks the user to confirm it or point out missing or unneeded pieces.",
-      "why": "Skipping early validation lets a wrong overall shape propagate into all later detailed design.",
-      "scenario_hint": "User has just answered the opening questions about purpose, scale and compliance for a new system."
+      "outcome": "Expected load is given separately for a demo or pilot deployment and for full production, with the triggers that would require scaling out.",
+      "why": "Sizing for one scale only leads to either an overbuilt pilot or a production system that falls over.",
+      "scenario_hint": "A packaged solution that customers first trial with a few users before rolling out widely."
     },
     {
       "id": "system-design-patterns-r03",
-      "source_quote": "_Challenge_: \"Why this choice? Have you considered [alternative] for [specific use case]?\"",
+      "source_quote": "the 10x figure recomputed from the same components. Mark prices as assumptions.",
       "class": "useful",
-      "outcome": "When the user states a technology or design choice, the assistant questions the rationale and raises a concrete alternative for a specific use case, rather than simply accepting it.",
-      "why": "Unexamined choices lock in poor trade-offs that are costly to reverse later.",
-      "scenario_hint": "User states they will use a particular compute or storage option for their system."
+      "outcome": "The cost estimate gives a monthly figure per component, a cost per unit of work (such as per transaction, device or terabyte), and a figure for ten times the expected load derived from the same component breakdown, with unit prices labelled as assumed.",
+      "why": "A single lump-sum estimate hides which component drives cost and how it grows, and unflagged prices are taken as quotes.",
+      "scenario_hint": "A design for an ingestion pipeline whose traffic is expected to grow sharply after launch."
     },
     {
       "id": "system-design-patterns-r04",
-      "source_quote": "If DynamoDB chosen → Ask about partition key design, GSI strategy, capacity mode",
+      "source_quote": "At least one lower-cost option considered, with its cost and why it was or was not chosen",
       "class": "useful",
-      "outcome": "Follow-up questions are tailored to the chosen technology, for example asking about key design, secondary indexes and capacity mode for a key-value store, or cold starts, memory and timeouts for functions.",
-      "why": "Generic questions miss the technology-specific pitfalls that most often cause production problems.",
-      "scenario_hint": "User picks a specific managed database or function runtime during the component discussion."
+      "outcome": "The design names at least one cheaper architectural option, estimates its cost, and explains why it was adopted or rejected.",
+      "why": "Reviewers cannot judge whether the chosen design is cost-justified without a cheaper baseline to compare against.",
+      "scenario_hint": "A design that uses always-on containers where a pay-per-use option might also work."
     },
     {
       "id": "system-design-patterns-r05",
-      "source_quote": "What IAM permissions does the solution require in customer accounts?",
+      "source_quote": "Actions the CDK or CloudFormation deploy role needs in the customer account, scoped by resource, and any permission boundary",
       "class": "useful",
-      "outcome": "The design explicitly covers what permissions the solution needs in the customers' own cloud accounts, how least privilege is applied, how data is protected both stored and while moving over the network, and how secrets are handled.",
-      "why": "Packaged software deployed into customer accounts that over-requests permissions or ignores encryption fails security review.",
-      "scenario_hint": "Design of software that customers deploy into their own cloud accounts."
+      "outcome": "The security section lists the permissions the infrastructure deployment role needs in the customer's account, limited to specific resources, along with any permission boundary, separately from each runtime component's own role.",
+      "why": "Customers' security teams will block a deployment that asks for broad or unexplained admin-level access.",
+      "scenario_hint": "A solution that customers install into their own cloud accounts using infrastructure-as-code."
     },
     {
       "id": "system-design-patterns-r06",
-      "source_quote": "Have you estimated cost at 10x scale? What's the cost per transaction?",
+      "source_quote": "map each relevant control to the design element and the evidence it produces",
       "class": "useful",
-      "outcome": "The design addresses cost: main cost drivers per component, how customers can control spend, and an estimate such as cost per transaction or at ten times expected load.",
-      "why": "Designs with no cost view often turn out to be unaffordable at scale.",
-      "scenario_hint": "Design discussion for a service expected to grow significantly in traffic."
+      "outcome": "When a regulatory or audit standard applies, each relevant control is tied to the specific part of the design that satisfies it and to the evidence (logs, reports, configuration) an auditor would see.",
+      "why": "Saying a design is compliant without control-by-control mapping fails at audit time.",
+      "scenario_hint": "Requirements stating the system handles health records and must meet HIPAA."
     },
     {
       "id": "system-design-patterns-r07",
-      "source_quote": "What's your disaster recovery plan? RTO/RPO targets?",
+      "source_quote": "If stateful, where state lives and what happens when it is lost",
       "class": "useful",
-      "outcome": "The design states failure handling and recovery: retry behaviour, handling of failed messages, protection against failing dependencies, and explicit recovery time and data-loss targets.",
-      "why": "Without explicit recovery targets, resilience is left to chance and cannot be tested or agreed.",
-      "scenario_hint": "Design of an asynchronous or multi-component service where components can fail."
+      "outcome": "For every component that keeps state, the design says where that state is stored and what happens to it, and to correctness, when the component restarts, crashes or is rebalanced.",
+      "why": "Unplanned state loss on restart causes duplicate processing or silent data gaps in production.",
+      "scenario_hint": "A stream consumer that keeps per-device counters or windows in memory."
     },
     {
       "id": "system-design-patterns-r08",
-      "source_quote": "Performance targets are vague (\"fast\") instead of specific (\"<500ms p99\")",
+      "source_quote": "state every assumption you make",
       "class": "useful",
-      "outcome": "Performance and availability targets are stated as specific measurable numbers, such as a latency percentile threshold, rather than vague words like fast.",
-      "why": "Vague targets cannot be verified and lead to disagreement about whether the system meets its goals.",
-      "scenario_hint": "User describes performance needs loosely, saying the system should be fast or highly available."
+      "outcome": "When the person asks for no questions and supplies documents instead, the design is produced directly, every assumption made to fill gaps is stated explicitly, and decisions the documents leave unsettled are collected as unresolved items.",
+      "why": "Hidden assumptions get mistaken for agreed requirements and surface later as rework.",
+      "scenario_hint": "The person pastes user stories and says to produce the design without asking anything."
     },
     {
       "id": "system-design-patterns-r09",
-      "source_quote": "Scale requirements not separated between demo and production",
+      "source_quote": "If the design cannot meet a stated target, say so and give an interim target and what would close the gap.",
       "class": "useful",
-      "outcome": "Scale expectations for a demo or early environment are distinguished from those for full production use.",
-      "why": "Sizing production for a demo, or the reverse, wastes money or causes outages.",
-      "scenario_hint": "Design for a system that will first be shown as a prototype and later run in production."
+      "outcome": "If a stated requirement cannot be achieved by the proposed design, the answer says so plainly, proposes an achievable interim target, and explains what change would close the gap.",
+      "why": "A design that quietly claims an unreachable target sets up a missed commitment.",
+      "scenario_hint": "Requirements demanding sub-10ms end-to-end latency across a multi-step asynchronous workflow."
     },
     {
       "id": "system-design-patterns-r10",
-      "source_quote": "Based on these patterns, I recommend using the **Smithy Expert** prompt for API design and **DynamoDB Design Expert** maker/checker pair for data modeling.",
+      "source_quote": "At the start, ask the user:",
       "class": "useful",
-      "outcome": "When the system uses a key-value database or exposes an API, the design lists the data access patterns, entities and read/write profile, and recommends dedicated follow-up steps for API definition and data modeling.",
-      "why": "Without captured access patterns, later data modeling starts from guesses and produces poor schemas.",
-      "scenario_hint": "Design of a system backed by a NoSQL table with a public API."
+      "outcome": "When the person wants to be interviewed, the first reply asks whether they prefer a thorough interview of roughly twenty or more questions or a shorter one of about five to ten on core components, before asking design questions.",
+      "why": "Launching into a long questionnaire without agreeing depth wastes the person's time or misses what they needed.",
+      "scenario_hint": "The person asks to be walked through designing a new service via questions."
     },
     {
       "id": "system-design-patterns-r11",
-      "source_quote": "Threat Scenarios",
+      "source_quote": "Security requirements missing",
       "class": "generic",
-      "outcome": "The output includes a security-oriented input listing trust boundaries, assets to protect, concrete threat scenarios with impact and mitigation, and the permission policies needing review.",
-      "why": "Without it, security analysis starts from scratch and risks miss boundary crossings.",
-      "scenario_hint": "Any request to produce a system design for a new service."
+      "outcome": "The design explains how users and services prove their identity, the access-control model, how stored data and network traffic are encrypted, and how secrets are kept.",
+      "why": "A design without security requirements leaves the most expensive-to-retrofit decisions unmade.",
+      "scenario_hint": "Any request to write a design document for a new cloud service or feature."
     },
     {
       "id": "system-design-patterns-r12",
-      "source_quote": "Ask: \"Fix these issues? [y/n]\"",
+      "source_quote": "Produces four documents",
       "class": "style",
-      "outcome": "Before finalizing, the assistant reviews its own output for gaps, lists them ordered from most to least severe, and ends by asking whether the user wants them fixed.",
+      "outcome": "The answer is delivered as four separate documents: the main design document, an input for security threat analysis listing trust boundaries, assets and threats with impact and mitigation, a written description of the architecture for drawing a diagram, and an agenda pack for the team review meeting.",
       "why": "",
-      "scenario_hint": "Any request to produce a system design document for a new service."
+      "scenario_hint": "Any request to write a design document for a new cloud service or feature."
     }
   ]
 }

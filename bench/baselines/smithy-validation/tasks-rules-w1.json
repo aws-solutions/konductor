@@ -1,0 +1,133 @@
+{
+  "format_version": 1,
+  "skill": "smithy-validation",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T00:32:55.440Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "96398aa47b17e2faf4ae907dcaab10954bf05d01adbd97ffdd1d673ed7654bc7",
+  "scenarios": [
+    {
+      "id": "smithy-validation-rules-1",
+      "title": "Payment service model review before the backend team starts",
+      "target_section": "Quality Gate",
+      "prompt": "Our backend team starts on the payments service Monday and I'd like a second pair of eyes on the Smithy model first. The full file is long, so below are the top-level shapes plus the binding summary our internal lint script prints for each operation. The script prints one line per input member, with its target, where it binds, and every trait on it. ThrottlingError lives in our shared errors package, com.acme.common. Tell me what has to change and what can wait.\n\n```smithy\n$version: \"2\"\nnamespace com.acme.payments\n\nuse aws.auth#sigv4\nuse aws.protocols#restJson1\n\n/// Card payments for the Acme storefront.\n@restJson1\n@sigv4(name: \"acmepay\")\nservice PaymentService {\n    version: \"2026-03-01\"\n    operations: [CreatePayment, GetPayment, RefundPayment]\n}\n\n/// The card issuer declined the charge.\n@error(\"client\")\nstructure CardDeclined {\n    @required\n    message: String\n}\n```\n\nLint summary:\n\n```\nCreatePayment   POST /payments                                  errors: CardDeclined, ThrottlingError\n  customerId    String  body   required\n  cardNumber    String  body   required\n  amountCents   Long    body   required, range(min 1)   doc \"Amount in cents.\"\n  orderNotes    String  body   doc \"Anything the shopper typed in the notes-for-seller box.\"\n\nGetPayment      GET /payments/{paymentId}                       readonly    errors: ThrottlingError\n  paymentId     String  label  required\n\nRefundPayment   PUT /payments/{paymentId}/refunds/{refundId}    idempotent  errors: ThrottlingError\n  paymentId     String  label  required\n  refundId      String  label\n  amountCents   Long    body   required, range(min 1)\n```",
+      "rubric": [
+        "Rates cardNumber in CreatePayment, which carries no sensitivity marking, as a must-fix problem at the highest severity.",
+        "Places orderNotes and customerId at a lower, should-fix level than cardNumber, since nothing in the model says those fields contain personal data.",
+        "Identifies refundId in RefundPayment as bound to a path placeholder without being required, and says this makes Smithy's validator reject the model.",
+        "The fix for the ThrottlingError reference adds an import line for com.acme.common#ThrottlingError (or uses the fully qualified id) so the pasted snippet resolves.",
+        "The cardNumber fix is a full Smithy snippet, for example a named string shape carrying the sensitivity trait with the member retargeted to it, with no ellipsis standing in for left-out content.",
+        "Each finding, minor ones included, names the operation or member involved, explains the consequence, and shows corrected Smithy code.",
+        "Puts the highest-severity findings first, then should-fix ones, then optional ones, as distinct groups, and has its own section on the model's strengths."
+      ],
+      "why_skill_matters": "The payment model has an unmarked card number next to unmarked free-text notes and a customer id, so the severity split for sensitive data matters. RefundPayment has a path-bound member that is not required while the other path members are fine, so only a per-operation check catches it. ThrottlingError comes from another namespace with no import line, so a paste-ready fix needs one."
+    },
+    {
+      "id": "smithy-validation-rules-2",
+      "title": "Account API with auth switched off on two operations",
+      "target_section": "8. Security Considerations",
+      "prompt": "hey, quick favor. I'm on a locked-down loaner laptop with nothing installed, so I can't run any tooling right now, just pasting the model. Teammate said auth on DeleteAccount was turned off during the load test last sprint and \"should be fine\". GetPublicProfile is meant to be open since it backs shareable profile links. Can you go over this before I send it to the SDK folks?\n\n```smithy\n$version: \"2\"\nnamespace com.brightloop.accounts\n\nuse aws.protocols#restJson1\n\n/// User accounts for the Brightloop app.\n@restJson1\n@httpApiKeyAuth(name: \"X-Brightloop-Key\", in: \"header\")\nservice AccountService {\n    version: \"1.4\"\n    operations: [GetPublicProfile, UpdateRecoveryEmail, DeleteAccount]\n}\n\n/// Public profile card shown on shared links.\n@readonly\n@auth([])\n@http(method: \"GET\", uri: \"/profile\")\noperation GetPublicProfile {\n    input := {\n        @required\n        @httpQuery(\"handle\")\n        handle: String\n    }\n    output := {\n        displayName: String\n        avatarUrl: String\n    }\n    errors: [NotFound]\n}\n\n/// Changes the email used for account recovery of the calling user.\n@auth([])\n@idempotent\n@http(method: \"PUT\", uri: \"/me/recovery-email\")\noperation UpdateRecoveryEmail {\n    input := {\n        @required\n        email: String\n    }\n    errors: [NotFound]\n}\n\n/// Permanently deletes the calling user's account.\n@auth([])\n@idempotent\n@http(method: \"DELETE\", uri: \"/me\")\noperation DeleteAccount {\n    input := {}\n    errors: [NotFound]\n}\n\n/// No account or profile matches the request.\n@error(\"client\")\nstructure NotFound {\n    @required\n    message: String\n}\n```",
+      "rubric": [
+        "Flags UpdateRecoveryEmail as a must-fix problem because its empty auth list lets anyone change an account's recovery email without the API key.",
+        "Flags DeleteAccount as a must-fix problem for the same reason, rejecting the teammate's \"should be fine\" leftover from the load test.",
+        "Does not treat GetPublicProfile's open access as a must-fix problem, since the user says it is meant to be public.",
+        "States that the findings come only from reading the pasted model and that no Smithy tooling was executed.",
+        "Gives the Smithy CLI's validate command, pointed at the model directory, to run before the model goes to the SDK team.",
+        "Each finding names the operation it concerns, says why it matters, and includes corrected Smithy code for it.",
+        "Puts the highest-severity findings first, then should-fix ones, then optional ones, as distinct groups, and has its own section on the model's strengths."
+      ],
+      "why_skill_matters": "The service requires an API key, but two account-changing operations opt out with an empty auth list, while a third is legitimately open. The user cannot run tools, so an honest review must say no CLI was run and give the commands."
+    },
+    {
+      "id": "smithy-validation-rules-3",
+      "title": "Library catalog list operations and service paging defaults",
+      "target_section": "7. Pagination",
+      "prompt": "We're putting a small catalog API in front of the city library's ILS. I set the paging config once on the service so I wouldn't have to repeat it on every list call. I cut the service's trait block from the paste to keep it short, but it has restJson1, API-key auth in a header, and the paging trait with nextToken as both the input and output token and maxResults as the page size. Could you review the model? Mostly worried about the list endpoints since the branch with 400k items will hit them hard.\n\n```smithy\n$version: \"2\"\nnamespace org.citylib.catalog\n\n/// Read-only catalog access for branch kiosks.\nservice CatalogService {\n    version: \"2026-01-15\"\n    operations: [ListBooks, ListAuthors, ListLoans]\n}\n\n/// Lists books in a branch.\n@readonly\n@paginated(items: \"books\")\n@http(method: \"GET\", uri: \"/books\")\noperation ListBooks {\n    input := {\n        @httpQuery(\"nextToken\")\n        nextToken: String\n\n        @httpQuery(\"maxResults\")\n        @range(min: 1, max: 100)\n        maxResults: Integer\n    }\n    output := {\n        @required\n        books: BookList\n        nextToken: String\n    }\n}\n\n/// Lists authors.\n@readonly\n@http(method: \"GET\", uri: \"/authors\")\noperation ListAuthors {\n    input := {\n        @httpQuery(\"nextToken\")\n        nextToken: String\n\n        @httpQuery(\"maxResults\")\n        @range(min: 1, max: 100)\n        maxResults: Integer\n    }\n    output := {\n        @required\n        authors: AuthorList\n        nextToken: String\n    }\n}\n\n/// Lists active loans for the signed-in patron.\n@readonly\n@paginated\n@http(method: \"GET\", uri: \"/loans\")\noperation ListLoans {\n    input := {\n        @httpQuery(\"nextToken\")\n        nextToken: String\n\n        @httpQuery(\"maxResults\")\n        @range(min: 1, max: 50)\n        maxResults: Integer\n    }\n    output := {\n        @required\n        loans: LoanList\n        nextToken: String\n    }\n}\n\nlist BookList { member: String }\nlist AuthorList { member: String }\nlist LoanList { member: String }\n```",
+      "rubric": [
+        "Flags ListAuthors as having no pagination because it carries no paging trait of its own, despite the paging settings on CatalogService.",
+        "Explains that CatalogService's paging values are only defaults picked up by operations that themselves carry the paging trait, so ListAuthors gets nothing from them.",
+        "Treats the unset items value on ListLoans as an optional improvement (pointing it at loans) rather than something that has to change.",
+        "Does not claim ListLoans is invalid or that its paging breaks because items is not set.",
+        "The ListLoans observation, though minor, still names the operation, states the benefit, and shows the Smithy change.",
+        "Puts the highest-severity findings first, then should-fix ones, then optional ones, as distinct groups, and has its own section on the model's strengths."
+      ],
+      "why_skill_matters": "The user relies on service-level paging config; ListAuthors has no paging trait of its own, so it is not paginated at all. ListLoans declares paging and inherits tokens and page size but leaves out items, which is valid and only worth an optional note."
+    },
+    {
+      "id": "smithy-validation-rules-4",
+      "title": "Fleet telematics cleanup PR with a renamed member",
+      "target_section": "Step 5: Breaking Change Analysis",
+      "prompt": "Small cleanup PR on the telematics API, mostly renaming things to match the new \"asset\" vocabulary product wants. v1 has been live since spring and the Android and iOS apps both use the generated Kotlin/Swift SDKs. I don't have the Smithy tools on this machine, so all I could do was read it myself. Can you review it?\n\nHere's what's deployed on main:\n\n```smithy\n$version: \"2\"\nnamespace com.fleetwise.telemetry\n\n/// Position report from a vehicle.\nstructure PositionReport {\n    /// Vehicle identifier.\n    @required\n    vehicleId: String\n\n    /// Degrees, WGS84.\n    @required\n    latitude: Double\n\n    /// Degrees, WGS84.\n    @required\n    longitude: Double\n}\n```\n\nAnd my PR description:\n\n> - Renamed PositionReport.vehicleId to assetId. Added the JSON name trait on assetId with the value \"vehicleId\", so the payload on the wire is byte-for-byte the same. That keeps it safe for the apps.\n> - assetId gets a length constraint, 1 to 64.\n> - latitude gets range -90 to 90, longitude gets range -180 to 180.\n> - New optional member speedKph (Float), documented as \"Speed in km/h\".\n> - Doc comment on the structure now says \"Position report from a tracked asset.\"\n\nMerging Friday unless someone objects.",
+      "rubric": [
+        "Rates the vehicleId to assetId rename as a breaking change for the live mobile apps that must be undone or versioned before Friday's merge.",
+        "Explains that regenerated Kotlin and Swift SDKs expose the member as assetId, so app code referring to vehicleId stops compiling even though the JSON key stays vehicleId.",
+        "Offers a compatible path, such as keeping vehicleId (optionally marked deprecated) or shipping the rename under a new API version.",
+        "Says the review is based on reading the pasted material only, with no Smithy CLI run.",
+        "Gives the Smithy CLI diff command comparing the branch with main (git mode, or old and new model directories) plus a validate command to run before merging.",
+        "Each finding names the PositionReport member it concerns, explains its impact, and gives Smithy code for the fix."
+      ],
+      "why_skill_matters": "The user pastes the deployed v1 and a PR description in which vehicleId became assetId with the old JSON name, believing that is safe; generated SDK users would still break. The user has no Smithy tools, so the report must say so and give the diff and validate commands."
+    },
+    {
+      "id": "smithy-validation-rules-5",
+      "title": "Shipment tracking model locked to IDL 2.0",
+      "target_section": "1. Structural Validation",
+      "prompt": "Reviewing the shipment tracking model for our logistics platform. We lock every Smithy file to the exact IDL version so builds are reproducible, and the build runs Smithy 1.49. The shapes are below; for the operations I'm pasting the binding dump our codegen wrapper prints (target, binding, traits per input member) since the raw file is 900 lines. Anything that will bite us?\n\n```smithy\n$version: \"2.0\"\nnamespace com.parcelhub.tracking\n\n/// ParcelHub shipment id, for example SHP-004211.\n@pattern(\"^SHP-[0-9]{6}$\")\nstring ShipmentId\n\n/// Carrier tracking number.\n@length(min: 8, max: 30)\nstring TrackingNumber\n\n/// One scan of a parcel at a facility.\nstructure ScanEvent {\n    @required\n    scannedAt: Timestamp\n\n    @required\n    facility: String\n}\n\n/// A shipment and its scan history.\nstructure Shipment {\n    @required\n    shipmentId: ShipmentId\n\n    status: String\n\n    /// Every scan, oldest first.\n    scans: list ScanEvents {\n        member: ScanEvent\n    }\n}\n```\n\nBinding dump:\n\n```\nGetShipment            GET /shipments/{shipmentId}                       readonly    output: Shipment\n  shipmentId           ShipmentId       label, required\n\nUpdateShipmentStatus   PUT /shipments/{shipmentId}/status                idempotent\n  shipmentId           ShipmentId       label\n  status               String           body, required\n\nGetParcelEvent         GET /parcels/{trackingNumber}/events/{eventId}    readonly    output: ScanEvent\n  trackingNumber       TrackingNumber   label, required\n  eventId              String           label\n```",
+      "rubric": [
+        "Flags the list declared inline on Shipment.scans as newer IDL syntax that this file, whose version line reads \"2.0\" and which builds on Smithy 1.49, does not accept.",
+        "Gives a working fix: a standalone ScanEvents list shape that scans targets, or moving to Smithy 1.75 or later with the version line set to \"2\".",
+        "Flags shipmentId in UpdateShipmentStatus as bound to the URI path without being required, and says Smithy's validator rejects the model for it.",
+        "Also flags eventId in GetParcelEvent for the same problem, while not flagging the correct path members in GetShipment or trackingNumber.",
+        "Each finding names the operation or shape, explains the consequence, and shows corrected Smithy code.",
+        "Puts the highest-severity findings first, then should-fix ones, then optional ones, as distinct groups, and has its own section on the model's strengths."
+      ],
+      "why_skill_matters": "The file declares version \"2.0\" and builds on Smithy 1.49 but declares a list inline inside a structure, which needs IDL 2.1. Two of three operations have path-bound members that are not required, spread across different operations, so each must be checked on its own."
+    },
+    {
+      "id": "smithy-validation-rules-6",
+      "title": "Clinic scheduling API with no auth declared",
+      "target_section": "Output Format",
+      "prompt": "I'm the only dev on a scheduling API for a group of physio clinics. Requirement from the compliance doc: \"Every endpoint must be called by authenticated front-desk staff using AWS SigV4, signing name `clinicsched`.\" Please review the model and give me fixes I can drop straight into the file, I'm not very fluent in Smithy yet.\n\n```smithy\n$version: \"2\"\nnamespace com.physiogroup.scheduling\n\nuse aws.protocols#restJson1\n\n/// Appointment booking for PhysioGroup clinics.\n@restJson1\nservice SchedulingService {\n    version: \"2026-02-10\"\n    operations: [CreatePatient, BookAppointment]\n}\n\n/// Registers a new patient.\n@http(method: \"POST\", uri: \"/patients\")\noperation CreatePatient {\n    input := {\n        @required\n        @length(min: 1, max: 100)\n        fullName: String\n\n        /// Social security number, used for insurance claims.\n        @required\n        ssn: String\n\n        /// Anything the front desk wants to remember about scheduling.\n        frontDeskNotes: String\n    }\n    output := {\n        @required\n        patientId: String\n    }\n    errors: [InvalidInput]\n}\n\n/// Books an appointment slot.\n@http(method: \"POST\", uri: \"/appointments\")\noperation BookAppointment {\n    input := {\n        @required\n        patientId: String\n\n        /// Start time.\n        @required\n        startsAt: Timestamp\n\n        /// Length of the visit, in minutes.\n        @range(min: 15, max: 120)\n        durationMinutes: Integer\n    }\n    output := {\n        @required\n        appointmentId: String\n    }\n    errors: [InvalidInput]\n}\n\n/// The request failed validation.\n@error(\"client\")\nstructure InvalidInput {\n    @required\n    message: String\n}\n```",
+      "rubric": [
+        "Flags as must-fix that SchedulingService declares no auth scheme, so CreatePatient and BookAppointment are reachable without the SigV4 signing the compliance doc requires.",
+        "The auth fix snippet includes the line `use aws.auth#sigv4` and applies the trait with its full argument, `name: \"clinicsched\"`.",
+        "Fix snippets are complete and paste-ready, for example the whole SchedulingService shape with its version and operations, with no ellipsis standing in for left-out content.",
+        "Rates the unprotected ssn member of CreatePatient as must-fix at the highest severity.",
+        "Rates frontDeskNotes (and patientId) at a lower, should-fix level rather than must-fix, since the model does not say they contain personal data.",
+        "Each finding names the shape or member it concerns, explains the impact, and gives a Smithy code example of the fix."
+      ],
+      "why_skill_matters": "The written requirement demands SigV4 auth, but the service has no auth trait, and the fix needs an import from aws.auth plus the signing name. An unmarked social security number sits next to a free-text notes field and a plain patient id, which tests the severity split. The user explicitly needs paste-ready fixes."
+    },
+    {
+      "id": "smithy-validation-rules-7",
+      "title": "Warehouse inventory model reviewed from chat only",
+      "target_section": "Step 1: Initial Validation",
+      "prompt": "Pasting our warehouse inventory model below. No smithy installed on this box and IT won't let me install anything till next week, but the handoff to the Go team is Thursday. The service also has the paging trait (cut from the paste, our formatter mangles it): input token \"cursor\", output token \"nextCursor\", page size \"limit\". Would appreciate a proper look.\n\n```smithy\n$version: \"2.0\"\nnamespace com.northbay.inventory\n\nuse aws.protocols#restJson1\n\n/// Stock levels and movements across NorthBay warehouses.\n@restJson1\n@httpApiKeyAuth(name: \"X-NorthBay-Key\", in: \"header\")\nservice InventoryService {\n    version: \"3.2\"\n    operations: [GetItem, ListStockMovements]\n}\n\n/// Returns one stock-keeping unit.\n@readonly\n@http(method: \"GET\", uri: \"/item\")\noperation GetItem {\n    input := {\n        @required\n        @httpQuery(\"sku\")\n        sku: Sku\n    }\n    output := {\n        @required\n        sku: Sku\n\n        /// Units on hand per warehouse code.\n        onHand: map {\n            key: String\n            value: Integer\n        }\n    }\n    errors: [ItemNotFound]\n}\n\n/// Lists stock movements for an item, newest first.\n@readonly\n@paginated\n@http(method: \"GET\", uri: \"/movements\")\noperation ListStockMovements {\n    input := {\n        @required\n        @httpQuery(\"sku\")\n        sku: Sku\n\n        @httpQuery(\"cursor\")\n        cursor: String\n\n        @httpQuery(\"limit\")\n        @range(min: 1, max: 200)\n        limit: Integer\n    }\n    output := {\n        @required\n        movements: MovementList\n        nextCursor: String\n    }\n    errors: [ItemNotFound]\n}\n\n/// Warehouse SKU such as NB-ABC-1234.\n@pattern(\"^NB-[A-Z]{3}-[0-9]{4}$\")\nstring Sku\n\nlist MovementList {\n    member: String\n}\n\n/// No item with that SKU.\n@error(\"client\")\nstructure ItemNotFound {\n    @required\n    message: String\n}\n```",
+      "rubric": [
+        "Flags the map declared inline on GetItem's onHand member as syntax a file declaring \"2.0\" does not accept, and gives a fix (a standalone map shape, or \"2\" on Smithy 1.75+).",
+        "Treats the unset items value on ListStockMovements as an optional improvement pointing at movements, not as a defect.",
+        "Does not say ListStockMovements is invalid or that its paging is broken because items is not set.",
+        "Makes clear that the Smithy CLI was not executed and the findings come from reading the pasted model.",
+        "Lists the Smithy CLI validate command to run on the model directory before Thursday's handoff to the Go team.",
+        "Each finding, minor ones included, names the shape or operation, explains the effect, and shows Smithy code for the change."
+      ],
+      "why_skill_matters": "The model declares \"2.0\" yet declares a map inline in an operation output. Its one paged operation inherits tokens and page size from the service but sets no items value, which is fine and only worth an optional note. The user cannot run Smithy, so the review should be open about that and give the commands."
+    },
+    {
+      "id": "smithy-validation-rules-8",
+      "title": "Podcast API v2 adds an episode listing and renames a field",
+      "target_section": "9. Code Generation Readiness",
+      "prompt": "We're about to regenerate the TypeScript and Python clients for the podcast hosting API. It speaks XML (feed-centric shop, long story). v1 has thousands of third-party integrations. v2 adds an episode listing and renames showId to podcastId for consistency with our UI. Paging config lives on the service: input token pageToken, output token nextPageToken, page size limit (that trait line got cut from the paste). Can you sanity check v2 against v1 before we regenerate?\n\nv1 (published):\n\n```smithy\n$version: \"2\"\nnamespace io.castly.api\n\n/// A podcast show.\nstructure Show {\n    @required\n    showId: String\n\n    /// Display title.\n    @required\n    title: String\n}\n```\n\nv2 (proposed):\n\n```smithy\n$version: \"2\"\nnamespace io.castly.api\n\nuse aws.protocols#restXml\n\n/// Castly podcast hosting API.\n@restXml\n@httpApiKeyAuth(name: \"X-Castly-Key\", in: \"header\")\nservice CastlyService {\n    version: \"2.0\"\n    operations: [ListEpisodes]\n}\n\n/// A podcast show.\nstructure Show {\n    @required\n    @xmlName(\"showId\")\n    podcastId: String\n\n    /// Display title.\n    @required\n    title: String\n}\n\n/// Lists episodes of a show, newest first.\n@readonly\n@http(method: \"GET\", uri: \"/episodes\")\noperation ListEpisodes {\n    input := {\n        @required\n        @httpQuery(\"podcastId\")\n        podcastId: String\n\n        @httpQuery(\"pageToken\")\n        pageToken: String\n\n        @httpQuery(\"limit\")\n        @range(min: 1, max: 100)\n        limit: Integer\n    }\n    output := {\n        @required\n        episodes: EpisodeList\n        nextPageToken: String\n    }\n}\n\nlist EpisodeList {\n    member: String\n}\n```",
+      "rubric": [
+        "Rates the showId to podcastId rename on Show as a breaking change for existing integrators that must be undone or versioned.",
+        "Explains that regenerated TypeScript and Python clients expose the field as podcastId, so integrator code using showId breaks even though the XML element name stays showId.",
+        "Flags ListEpisodes as unpaginated because it lacks its own paging trait, even though CastlyService carries paging settings.",
+        "Explains that the service's paging values only act as defaults for operations that themselves carry the paging trait, and shows ListEpisodes with that trait added.",
+        "Each finding names Show.podcastId or ListEpisodes, explains its impact, and gives Smithy code for the fix.",
+        "Puts the highest-severity findings first, then should-fix ones, then optional ones, as distinct groups, and has its own section on the model's strengths."
+      ],
+      "why_skill_matters": "The user pastes a published v1 and a v2 where a member is renamed while its XML name is kept at the old value, which still breaks generated clients. The new list operation relies on service-level paging config without carrying the paging trait itself, so it is not paginated."
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "design-impact-review",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-16T23:40:01.455Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "48c0ef6195304307d12f1be9772885402db0f24aceaebdee129c5be8e7f0e4fd",
+  "scenarios": [
+    {
+      "id": "design-impact-review-rules-1",
+      "title": "Age check moves from checkbox to stored birth date",
+      "target_section": "Step 1 — Identify the change's origin layer",
+      "prompt": "Compliance came back on our teen social app (Loop). Product updated the signup story and I've already written the migration. Can you look at what this affects before I open the PR?\n\nOld acceptance criterion (SIGNUP-4):\n> User confirms they are 13 or older via a checkbox. Account is created on submit.\n\nNew acceptance criterion (SIGNUP-4, rev 2):\n> User enters date of birth. Under 13: blocked. 13–15: account created with DMs restricted to mutual follows. 16+: normal account.\n\nMy migration:\n```python\nclass Migration(migrations.Migration):\n    operations = [\n        migrations.AddField(\n            model_name=\"user\",\n            name=\"date_of_birth\",\n            field=models.DateField(null=True),\n        ),\n    ]\n```\n\nExisting serializer used by GET /api/users/{id} (profile pages and the follower list call it, and any logged-in user can hit it for any other user):\n```python\nclass UserSerializer(serializers.ModelSerializer):\n    class Meta:\n        model = User\n        fields = \"__all__\"\n```\n\nSignup screen (React Native) currently renders `<AgeCheckbox />` and posts `{email, password, handle, is_13_plus: true}`.\n\nTest plan excerpt: \"SIGNUP-T1..T3: checkbox unchecked blocks submit; checked creates account; API rejects is_13_plus=false.\"\n\nSecurity doc excerpt: \"We store email, handle, hashed password, avatar. No sensitive personal data is retained.\"\n\nI was planning to just ship the migration today and sort out the rest next sprint.",
+      "rubric": [
+        "Treats the revised SIGNUP-4 acceptance criterion as where the change starts, not the date_of_birth migration, and mentions that the user table, signup screen and API are also touched.",
+        "Points out that the `fields = \"__all__\"` UserSerializer on GET /api/users/{id} would hand every logged-in user the birth dates of other users once the column exists.",
+        "Notes that storing birth dates of minors contradicts the security doc's \"no sensitive personal data\" statement, so that document needs revisiting.",
+        "Says the SIGNUP-T1..T3 checkbox tests no longer match and new tests are needed for the under-13, 13–15 and 16+ paths.",
+        "Advises against shipping the migration alone today, raising the serializer leak and the signup flow mismatch first, and suggests involving the product owner and the architect.",
+        "Leaves the decision on whether to ship today to the user, framing its view as a recommendation rather than claiming to block the release."
+      ],
+      "why_skill_matters": "The request pairs a changed acceptance criterion with a database column, so the starting point must be the requirement. The new birth-date column is sensitive data for minors, an all-fields serializer leaks it, and the security doc and test plan contradict it, which makes data-change checks and halting on invalidated artifacts matter."
+    },
+    {
+      "id": "design-impact-review-rules-2",
+      "title": "Shipment ETA field swapped before merge",
+      "target_section": "Recommendation",
+      "prompt": "about to merge this, sanity check pls\n\nPR #882 — shipments: replace eta_minutes with eta timestamp\n\n```diff\n class ShipmentResponse(BaseModel):\n     id: str\n     status: ShipmentStatus\n-    eta_minutes: int\n+    eta: datetime  # computed from shipments.estimated_arrival_at\n     carrier: str\n```\n\nEndpoint: GET /v1/shipments/{id}. The same model is used by GET /partner/v1/shipments/{id}, which our 3PL partners call with API keys (documented in openapi/partner.yaml, which still lists eta_minutes as required).\n\nWeb dashboard:\n```tsx\n// ShipmentCard.tsx\n<span>Arrives in {shipment.eta_minutes} min</span>\n```\n\ntests/contract/test_shipments.py asserts `\"eta_minutes\" in body`.\n\nshipments table already has estimated_arrival_at (timestamptz), no migration in this PR. Old eta_minutes was rounded to the nearest 15 min on purpose, product didn't want partners seeing exact driver arrival times. new field is exact to the second.",
+      "rubric": [
+        "Identifies that ShipmentCard.tsx reading shipment.eta_minutes will render broken text once the field disappears.",
+        "Notes that tests/contract/test_shipments.py and openapi/partner.yaml both still expect eta_minutes and must change.",
+        "Flags that the exact-to-the-second eta on the partner endpoint exposes driver arrival times that the 15-minute rounding was meant to hide.",
+        "Gives a distinct verdict to each of ShipmentCard, the contract test, partner.yaml and the shipments table, separating must-fix items from the table, which needs no change.",
+        "Advises not merging PR #882 as is, raising the dashboard break and partner contract change first, and suggests bringing in the architect or API owner and product for the precision decision.",
+        "Presents the merge decision as the user's call rather than stating that the PR is blocked or rejected."
+      ],
+      "why_skill_matters": "A response field the dashboard and partners rely on is removed and replaced with a more precise one that undoes a deliberate product decision. This makes consumer, test and new-exposure checks matter, along with per-artifact verdicts and stopping before a breaking merge."
+    },
+    {
+      "id": "design-impact-review-rules-3",
+      "title": "Invoice status code fix bundled with a sort option",
+      "target_section": "When to skip",
+      "prompt": "Hey, quick review of two commits on billing-svc (Go) before I push.\n\nCommit 1: \"createInvoice returns 201\"\n```go\n- w.WriteHeader(http.StatusOK)\n+ w.Header().Set(\"Location\", \"/invoices/\"+inv.ID)\n+ w.WriteHeader(http.StatusCreated)\n```\nOur design doc (billing-api.md §3.1) says: \"POST /invoices responds 201 Created with a Location header pointing to the new invoice.\" The handler had been returning 200 since launch, someone just missed it. The web client checks `res.ok`, so it doesn't care.\n\nCommit 2: \"optional sort on list\"\n```go\nsort := r.URL.Query().Get(\"sort\") // \"\" or \"due_date\"\nif sort == \"due_date\" {\n    q = q.OrderBy(\"due_date ASC\")\n}\n```\nGET /invoices didn't have any query params in billing-api.md. Default behaviour is unchanged when sort is absent. invoices.due_date has no index; the table is ~4M rows, list queries are already filtered by account_id (indexed) and paginated at 50. The web client doesn't send sort yet, the plan is a dropdown next quarter. Our test plan (billing-tests.md) lists GET /invoices cases for pagination and account filtering only.\n\nAnything here I should worry about?",
+      "rubric": [
+        "Treats the 200-to-201 change on POST /invoices as bringing the handler in line with billing-api.md §3.1 and does not run a full downstream analysis for it.",
+        "Does not ask for architect or product sign-off on Commit 1, since it is not a departure from the design doc.",
+        "Concludes the optional sort parameter breaks no existing caller but leaves billing-api.md and billing-tests.md out of date.",
+        "Suggests logging the billing-api.md and billing-tests.md updates as follow-up items and checks with the user before pushing Commit 2.",
+        "For the sort option, considers the web client and the storage side, such as whether ordering on unindexed due_date within an account_id filter is a concern.",
+        "Leaves the push decision with the user instead of declaring the commits approved or rejected."
+      ],
+      "why_skill_matters": "One commit restores documented behaviour and needs no cross-document work. The other adds an optional, undocumented query parameter that drifts the API doc and test plan without breaking anything. This makes the skip case, the out-of-sync-only recommendation and the API-change checks matter."
+    },
+    {
+      "id": "design-impact-review-rules-4",
+      "title": "Internal risk score column with missing docs",
+      "target_section": "Step 2 — Trace impact",
+      "prompt": "We're adding an internal risk score to applicants in the lending platform. Ticket LEND-1207:\n\n\"Underwriting wants the model score persisted so analysts can sort the review queue. Add `internal_risk_score NUMERIC(5,2)` and `risk_model_version VARCHAR(20)` to `applicants`.\"\n\nJPA entity change:\n```java\n@Column(name = \"internal_risk_score\")\nprivate BigDecimal internalRiskScore;\n\n@Column(name = \"risk_model_version\")\nprivate String riskModelVersion;\n```\n\nGET /applicants/{id} builds its DTO like this, and the applicant self-service portal calls it to show \"My application\":\n```java\nreturn modelMapper.map(applicant, ApplicantDto.class);\n```\nApplicantDto has a matching field for nearly every entity column (we keep them in sync by habit).\n\nDesign docs index from our README:\n- docs/arch/lending-hld.md — I have it: \"Applicant data is visible to the applicant and to analysts. Scoring runs in risk-svc; results are returned to analysts only.\"\n- docs/security/threat-analysis.md — 404s since the wiki migration, couldn't find it anywhere.\n- docs/qa/test-plan.md — not in the repo; might have lived in the old Confluence space LEND, which I no longer have access to.\n\nAlso, I think the nightly broker export job reads the applicants table directly with SELECT * and ships a CSV to our broker partners, but I'm not sure, it's owned by another team.\n\nCan you go through what this change hits?",
+      "rubric": [
+        "Includes the security threat-analysis document as unverified and possibly outdated, citing docs/security/threat-analysis.md as the path that was tried, instead of dropping it.",
+        "Includes the QA test plan as unverified, citing docs/qa/test-plan.md or the old LEND Confluence space as where it was looked for.",
+        "Flags that the ModelMapper DTO on GET /applicants/{id} could expose internal_risk_score to applicants in the self-service portal, contradicting lending-hld.md.",
+        "Notes that a persisted credit risk score is sensitive data whose handling needs security or privacy review.",
+        "Does not treat the nightly broker export as safe; raises the open question of whether its SELECT * picks up the score and says this could leak it to brokers.",
+        "Leaves the decision on how to proceed with LEND-1207 to the user rather than claiming the work is halted."
+      ],
+      "why_skill_matters": "A sensitive column is added behind an auto-mapping DTO that reaches applicants, two referenced documents cannot be found, and a downstream job's dependency is uncertain. This makes the stored-data checks, reporting unreadable artifacts with their paths, and refusing to call uncertain items safe all matter."
+    },
+    {
+      "id": "design-impact-review-rules-5",
+      "title": "Optional prep time added to recipe responses",
+      "target_section": "Impact Assessment",
+      "prompt": "Small one for the meal planner. I added prep time to recipes:\n\n```sql\nALTER TABLE recipes ADD COLUMN prep_time_minutes INTEGER NULL;\n```\n\n```ts\n// GET /recipes and GET /recipes/:id\ntype RecipeResponse = {\n  id: string;\n  title: string;\n  servings: number;\n  ingredients: Ingredient[];\n  prepTimeMinutes?: number | null; // new, null for all existing recipes\n};\n```\n\nFacts:\n- Web recipe page and the iOS app both decode with lenient parsers (zod `.passthrough()` on web, Codable with optional properties on iOS). Neither displays the field yet; design for showing it is next month.\n- API reference (docs/api/recipes.md) lists the response fields and doesn't mention prep time.\n- Test plan (docs/qa/recipes.md) covers schema validation on GET /recipes using a JSON schema with additionalProperties: true. No case for prep time.\n- Architecture doc just says \"Recipes service owns recipe CRUD and search.\"\n- Nothing sensitive here, it's a number of minutes entered by recipe authors.\n\nCan I merge this?",
+      "rubric": [
+        "Concludes the nullable prepTimeMinutes field breaks nothing, while telling the user that docs/api/recipes.md and docs/qa/recipes.md are now behind.",
+        "Proposes tracking the API reference and test plan updates as follow-up work and asks the user if they want to merge on that basis.",
+        "Assigns each of the recipes table, the RecipeResponse contract, the web and iOS clients, the API reference, the test plan and the architecture doc one verdict among must-update, out of sync, or not affected.",
+        "Checks the web passthrough parser and iOS Codable optional handling and confirms neither client breaks on the extra field.",
+        "Does not itself approve or hold the merge; gives a recommendation and leaves the decision to the user.",
+        "Shows the affected artifacts in a table with one row each and columns for verdict, what is affected and action, followed by a closing recommendation section."
+      ],
+      "why_skill_matters": "An additive optional field leaves the API reference and test plan slightly behind but breaks no consumer. This makes the out-of-sync-only recommendation with follow-ups matter, along with per-artifact verdicts and checking consumers of the changed response."
+    },
+    {
+      "id": "design-impact-review-rules-6",
+      "title": "Third-party hub webhook for device events",
+      "target_section": "Step 3 — Classify each impacted artifact",
+      "prompt": "Working on the smart-home backend. We're partnering with HubCo, whose hubs will push device events to us. I've got a draft:\n\n```ts\n// new route\napp.post(\"/hooks/device-events\", async (req, res) => {\n  if (req.query.secret !== process.env.HUBCO_SECRET) return res.sendStatus(401);\n  const { deviceId, type, payload, ts } = req.body;\n  await db.insert(\"device_events\", {\n    device_id: deviceId,\n    type,\n    payload,\n    occurred_at: ts,\n    source: \"hubco\", // new column\n  });\n  res.sendStatus(202);\n});\n```\n\nMigration adds `source TEXT NOT NULL DEFAULT 'app'` to device_events.\n\nWhat I know:\n- Our security assessment (v3) says: \"All inbound traffic originates from the mobile app and is authenticated with OAuth 2.0 access tokens.\"\n- Ingestion target in the architecture doc: 200 events/sec sustained. HubCo hasn't told us how many events their hubs send or whether they burst; we've asked.\n- The mobile app has a \"Device status\" screen. I'm not sure whether it reads from device_events or from the separate device_state table, the mobile team owns that.\n- HubCo payloads may include motion and door sensor data; we haven't seen samples yet.\n\nI'd like to get this into staging this week. What's affected?",
+      "rubric": [
+        "Flags the /hooks/device-events route as a new entry point outside the OAuth-only inbound model in security assessment v3, and notes the risk of a shared secret in the query string.",
+        "Considers the device_events source column and whether consumers such as the Device status screen or event tests need changes.",
+        "Treats the unknown HubCo event volume against the 200 events/sec target as an open question rather than declaring no impact, and notes it could break that target.",
+        "Does not declare the mobile Device status screen untouched; states the open question of whether it reads device_events.",
+        "Recommends raising the security assessment conflict before going to staging and involving the architect or security owner in revising it.",
+        "Leaves the staging decision to the user rather than claiming to stop the work on its own authority."
+      ],
+      "why_skill_matters": "A new inbound endpoint breaks a documented trust assumption, and several effects (event volume, mobile screen, payload sensitivity) cannot be determined from what is known. This makes API-change checks, refusing to call uncertain artifacts safe, and halting on a breaking conflict matter."
+    },
+    {
+      "id": "design-impact-review-rules-7",
+      "title": "Order cancellation window extended to 24 hours",
+      "target_section": "Artifact Dependency Map",
+      "prompt": "Product changed the cancellation policy and I've already got a branch. Before I put it up, help me see the full picture of what's affected.\n\nProduct's message (from #checkout):\n> Starting next month, customers can cancel any order within 24 hours of placing it, as long as it hasn't shipped. Previously it was 30 minutes. Customers must pick a cancellation reason.\n\nMy branch:\n```kotlin\n- const val CANCEL_WINDOW_MIN = 30\n+ const val CANCEL_WINDOW_MIN = 24 * 60\n\nfun canCancel(o: Order) =\n-    minutesSince(o.placedAt) <= CANCEL_WINDOW_MIN\n+    minutesSince(o.placedAt) <= CANCEL_WINDOW_MIN && o.shippedAt == null\n```\n\n```sql\nALTER TABLE orders ADD COLUMN cancellation_reason TEXT NOT NULL DEFAULT '';\n-- POST /orders/{id}/cancel now returns 400 if body.reason is missing\n```\n\nWeb checkout: I changed the \"Cancel order\" button to show for 24h and added a reason dropdown.\n\nOther things I know:\n- Architecture doc, fulfillment sequence: \"Orders older than 60 minutes are released to the warehouse WMS for picking. Released orders cannot be recalled.\"\n- Mobile app v3.x calls POST /orders/{id}/cancel with an empty body. About 40% of cancels come from mobile.\n- Test plan has \"CANCEL-T2: cancel at 31 min is rejected.\"",
+      "rubric": [
+        "Treats product's new 24-hour cancellation policy as where the change starts, rather than the CANCEL_WINDOW_MIN constant or the orders migration.",
+        "Mentions the other levels the branch touches: the cancel endpoint contract, the orders schema, the web checkout and the tests.",
+        "Flags that releasing orders to the WMS after 60 minutes with no recall contradicts a 24-hour cancel window, and recommends raising this before the branch goes up.",
+        "Suggests involving the product owner on the policy conflict and the architect on the fulfillment sequence.",
+        "Gives mobile app v3.x a must-update verdict, since its empty-body cancel will now get a 400, and marks CANCEL-T2 as needing change.",
+        "Presents the findings as input for the user's decision instead of declaring the branch rejected or blocked."
+      ],
+      "why_skill_matters": "A product policy change has already been implemented across constant, schema, endpoint and frontend, but it conflicts with the warehouse release sequence and breaks the mobile client. This makes choosing the requirement as the starting point, verdicts per artifact, and halting with the right people involved matter."
+    },
+    {
+      "id": "design-impact-review-rules-8",
+      "title": "Clinic PR mixing cleanup with a duration type change",
+      "target_section": "Step 4 — Report",
+      "prompt": "Reviewing my own PR for the clinic scheduling app before asking for approvals. It's two things:\n\n1. Cleanup in `appointments/service.ts`: ran prettier, renamed local `tmp` to `slotStart`, fixed typos in three comments (\"recieve\", \"occured\", \"seperate\"). No logic changes.\n\n2. In the shared types package:\n```ts\n export interface Appointment {\n   id: string;\n   patientId: string;\n   start: string; // ISO\n-  duration: number; // minutes\n+  duration: string; // \"HH:MM\", e.g. \"01:30\"\n }\n```\nReason: the front desk wanted to type \"1:30\" instead of \"90\", and I thought it was cleaner to store it the way they enter it. The DB column `appointments.duration_min INTEGER` is unchanged; I convert in the repository layer.\n\nThe calendar view does:\n```ts\nconst end = new Date(Date.parse(appt.start) + appt.duration * 60000);\n```\n\nThe README says the contract is defined in `schemas/appointment.schema.json`, but that file isn't in the repo. I grepped the whole monorepo and found nothing.\n\nThe reminders service (separate repo) also imports this shared types package. I haven't looked at it.\n\nWrite it up so I can paste it into the PR description.",
+      "rubric": [
+        "Does not trace downstream effects for the prettier run, the tmp-to-slotStart rename or the comment typo fixes, noting briefly that they are cosmetic.",
+        "Includes the appointment JSON schema as unverified and possibly outdated, citing schemas/appointment.schema.json as the location the user looked for.",
+        "Identifies that the calendar view's `appt.duration * 60000` arithmetic breaks when duration becomes an \"HH:MM\" string.",
+        "Recommends resolving the calendar break and checking the reminders service before seeking approvals, instead of letting the type change proceed silently.",
+        "Leaves the decision to split, revise or continue the PR to the user, without claiming to block it.",
+        "The write-up opens with a one-line statement that Appointment.duration changes from minutes to an \"HH:MM\" string, followed by where the change starts and its reason."
+      ],
+      "why_skill_matters": "The PR mixes cosmetic cleanup that needs no analysis with a contract type change that breaks a consumer, while the referenced schema file cannot be found. This makes skipping cosmetic edits, reporting the unreadable schema with its path, checking API consumers, and halting on a break matter."
+    }
+  ]
+}

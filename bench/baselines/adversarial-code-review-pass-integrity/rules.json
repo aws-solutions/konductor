@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "adversarial-code-review-pass-integrity",
-  "skill_md_sha256": "352d74bf5964dee23eacf370dddfe96e67056f53923aad62f5244f4a7a873a8e",
-  "request_context": "A request to review a code diff for data integrity problems such as partial writes, lost updates, ordering races and unsafe retries before the change is merged.",
+  "skill_md_sha256": "8ba2c9cfe6672eeb648d20773c9408842edf29982ed56d880ac6b2bb3bd0c9b8",
+  "request_context": "A request to review a code change for data integrity problems involving multi-item mutations, atomicity, ordering and idempotency, producing a list of candidate findings.",
   "rules": [
     {
       "id": "adversarial-code-review-pass-integrity-r01",
-      "source_quote": "Perform a multi-item mutation without a transaction — two or more writes that must succeed or fail together",
+      "source_quote": "Perform a multi-item mutation without a transaction",
       "class": "useful",
-      "outcome": "Flags changes that write two or more related records in separate calls without making them all-or-nothing, describes the partial-write outcome if one call fails, and rates it as a top-severity problem.",
-      "why": "Partial writes leave the data inconsistent and are hard to detect or repair later.",
-      "scenario_hint": "Diff that updates two related records in separate calls."
+      "outcome": "Flags code that writes two or more records which must all succeed or all fail together, but does so in separate non-atomic calls, and explains the partial-write outcome.",
+      "why": "A failure between the writes leaves the data half-updated and inconsistent.",
+      "scenario_hint": "Diff that debits one account record and credits another in two separate database calls."
     },
     {
       "id": "adversarial-code-review-pass-integrity-r02",
-      "source_quote": "Issue an unconditional `put` or `update` on a resource that can see concurrent writes",
+      "source_quote": "Miss a condition expression, version check, or optimistic-lock guard on a contested resource",
       "class": "useful",
-      "outcome": "Flags blind overwrites or updates on records that concurrent requests may modify, explains the lost-update scenario, and rates it as a top-severity problem.",
+      "outcome": "Flags blind overwrites of a record that other requests may modify at the same time, where no version match or conditional guard protects it, and describes the lost-update race.",
       "why": "Concurrent writers silently clobber each other's changes.",
-      "scenario_hint": "Diff that does a read-modify-write on a shared record with no guard against concurrent changes."
+      "scenario_hint": "Diff that reads a shared inventory record, changes a count and writes the whole record back unconditionally."
     },
     {
       "id": "adversarial-code-review-pass-integrity-r03",
-      "source_quote": "Miss a condition expression, version check, or optimistic-lock guard on a contested resource",
+      "source_quote": "Introduce a write path that has no test exercising the mutation",
       "class": "useful",
-      "outcome": "Recommends a concrete guard such as a conditional write, version number check or optimistic lock for contested records, and treats a guard that is weaker than needed (for example only checking existence where a version match fits) as a minor improvement.",
-      "why": "Without a proper guard, stale writes succeed unnoticed.",
-      "scenario_hint": "Diff touching a contested record where the write has no guard or only a weak existence check."
+      "outcome": "Points out new or changed code paths that write data but have no automated test that actually performs that write.",
+      "why": "Untested write logic lets corruption bugs ship unnoticed.",
+      "scenario_hint": "Diff adding a new endpoint that persists user preferences, with tests only for the read path."
     },
     {
       "id": "adversarial-code-review-pass-integrity-r04",
-      "source_quote": "Introduce a write path that has no test exercising the mutation",
+      "source_quote": "Retry a non-idempotent operation without an idempotency key",
       "class": "useful",
-      "outcome": "Points out new or changed write paths that no test exercises, and rates this as a should-fix item rather than a critical one.",
-      "why": "Untested mutations let integrity regressions ship unnoticed.",
-      "scenario_hint": "Diff adding a new write operation with no accompanying test of that mutation."
+      "outcome": "Flags retry logic wrapped around operations that are not safe to repeat, such as creating a charge or appending a record, when no deduplication token prevents double execution.",
+      "why": "Retries after a timeout can create duplicate charges or records.",
+      "scenario_hint": "Diff that adds automatic retries around a payment creation call."
     },
     {
       "id": "adversarial-code-review-pass-integrity-r05",
-      "source_quote": "Retry a non-idempotent operation without an idempotency key",
+      "source_quote": "Depend on ordering across independent async events without a sequencing mechanism",
       "class": "useful",
-      "outcome": "Flags retries of operations that are not safe to repeat (such as creating records or charging) that lack an idempotency key, and describes the duplicate effect a retry would cause.",
-      "why": "Retries create duplicate records or repeated side effects.",
-      "scenario_hint": "Diff adding retry logic around a create or payment call."
+      "outcome": "Flags logic that assumes independent asynchronous messages or callbacks arrive in a particular order without any sequence number, versioning or ordering guarantee.",
+      "why": "Out-of-order delivery leaves records in a stale or wrong final state.",
+      "scenario_hint": "Diff where a queue consumer applies 'created' and 'updated' events assuming they always arrive in order."
     },
     {
       "id": "adversarial-code-review-pass-integrity-r06",
-      "source_quote": "Depend on ordering across independent async events without a sequencing mechanism",
+      "source_quote": "Delete or overwrite state on an error path where rollback or compensation is required",
       "class": "useful",
-      "outcome": "Flags logic that relies on independent asynchronous events arriving in a particular order, describes the race, and proposes a sequencing mechanism such as versioning or ordered delivery.",
-      "why": "Out-of-order events produce stale or inconsistent state.",
-      "scenario_hint": "Diff with event or queue handlers that assume messages arrive in order."
+      "outcome": "Flags failure-handling code that removes or replaces existing data without restoring the prior state or undoing earlier completed steps.",
+      "why": "Errors then destroy good data instead of leaving it intact.",
+      "scenario_hint": "Diff whose catch block deletes the original record after a partially failed migration step."
     },
     {
       "id": "adversarial-code-review-pass-integrity-r07",
-      "source_quote": "Delete or overwrite state on an error path where rollback or compensation is required",
+      "source_quote": "Do not flag a single-item write as requiring a transaction",
       "class": "useful",
-      "outcome": "Flags error-handling code that deletes or overwrites state without rollback or compensation, and rates it as a top-severity problem.",
-      "why": "A failure path that destroys state turns a transient error into data loss.",
-      "scenario_hint": "Diff whose catch or failure branch deletes or resets records."
+      "outcome": "Does not demand an all-or-nothing wrapper around a lone write of one record; atomicity concerns are raised only where several writes must succeed together.",
+      "why": "False positives on single writes waste reviewer time and erode trust in the findings.",
+      "scenario_hint": "Diff that saves one standalone record with a single write call."
     },
     {
       "id": "adversarial-code-review-pass-integrity-r08",
-      "source_quote": "Lose the return value of a write and then re-read the item redundantly",
+      "source_quote": "a non-atomic write in the code path actually under test (the one the test's assertions target) is still in scope and must be flagged",
       "class": "useful",
-      "outcome": "Notes where the result returned by a write is discarded and the item is fetched again, suggests using the write's returned value, and rates it as a low-priority suggestion.",
-      "why": "The extra read costs performance and adds a window for inconsistent data.",
-      "scenario_hint": "Diff that updates an item and then immediately queries it again."
+      "outcome": "Leaves bulk or unconditional writes used only to seed or clean up test data unflagged, while still flagging non-atomic writes in the production logic that the tests exercise.",
+      "why": "Flagging scaffolding is noise, but exempting whole test files hides real defects in the code under test.",
+      "scenario_hint": "Diff containing a test that seeds data with bulk writes and exercises a service method doing two separate dependent writes."
     },
     {
       "id": "adversarial-code-review-pass-integrity-r09",
-      "source_quote": "Do not flag a single-item write as requiring a transaction",
+      "source_quote": "Flag reimplementation or bypass, not absence",
       "class": "useful",
-      "outcome": "Does not demand a transaction for a lone single-record write, reserving that demand for groups of related writes that need to be all-or-nothing.",
-      "why": "Over-flagging produces false positives that waste reviewer time.",
-      "scenario_hint": "Diff containing only a single-record put or update."
+      "outcome": "When the codebase already offers a shared atomic-write helper, request deduplication layer or data access layer, the finding targets code that bypasses or re-creates it rather than claiming the capability is missing.",
+      "why": "Recommending something that already exists misdirects the fix and misses the real problem of bypassing it.",
+      "scenario_hint": "Diff where a new route calls the database client directly even though the repo has a repository layer and retry-safety middleware."
     },
     {
       "id": "adversarial-code-review-pass-integrity-r10",
-      "source_quote": "This exempts setup/teardown specifically, not test files as a whole",
-      "class": "useful",
-      "outcome": "Leaves alone bulk or unguarded writes that seed or clean up test data, but still flags multiple related writes that are not atomic when they are in the code path the test actually exercises.",
-      "why": "Fixture scaffolding is harmless, but real defects in the tested path remain.",
-      "scenario_hint": "Diff with test files containing fixture seeding and also a multi-write code path under test."
+      "source_quote": "name the file:line, the concrete failure scenario",
+      "class": "generic",
+      "outcome": "Each concern gives its exact location in the code, a concrete scenario of how the data goes wrong, and a specific suggested change.",
+      "why": "Vague findings cannot be verified or acted on by the author.",
+      "scenario_hint": "Any request to review a code change for data integrity problems."
     },
     {
       "id": "adversarial-code-review-pass-integrity-r11",
-      "source_quote": "Flag reimplementation or bypass, not absence",
+      "source_quote": "extra query where a write's return value could be used",
       "class": "useful",
-      "outcome": "Checks whether the codebase already provides a transaction helper, idempotency middleware or shared data-access layer, and flags code that reimplements or bypasses it rather than complaining that such a mechanism is missing.",
-      "why": "Recommending something that already exists, or missing a bypass of it, gives wrong advice.",
-      "scenario_hint": "Diff calling the database client directly in a codebase that has a shared repository layer and transaction helper."
+      "outcome": "Ranks non-atomic multi-record writes, blind overwrites of shared records and destructive error handling as most severe, while treating a redundant re-read after a write that already returned the item, or a weaker-than-ideal guard, as a minor improvement.",
+      "why": "Miscalibrated severity either buries corruption risks or blocks merges over trivia.",
+      "scenario_hint": "Diff mixing a two-record update without atomicity and a function that re-fetches an item right after saving it."
     },
     {
       "id": "adversarial-code-review-pass-integrity-r12",
-      "source_quote": "name the file:line, the concrete failure scenario (partial write, lost update, ordering race), and a specific fix",
-      "class": "generic",
-      "outcome": "Each concern cites the location in the code, describes a concrete failure scenario, and gives a specific suggested fix.",
-      "why": "Vague findings cannot be verified or acted on by the author.",
-      "scenario_hint": "Any request to review a diff for data integrity problems."
+      "source_quote": "Problem: {what is wrong and why it is a risk}",
+      "class": "style",
+      "outcome": "Each finding starts with a header line giving its severity tier, the review area and the code location, followed by a line describing the problem and its risk and a line with the fix.",
+      "why": "",
+      "scenario_hint": "Any request to review a code change for data integrity problems."
     }
   ]
 }

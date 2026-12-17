@@ -1,0 +1,126 @@
+{
+  "format_version": 1,
+  "skill": "program-planning",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T00:23:17.448Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "b25d3858eb8bb1288085450ec9b2f5353528b441d0c046e32399732c731da0d8",
+  "scenarios": [
+    {
+      "id": "program-planning-rules-1",
+      "title": "Warehouse migration with only phase names and an aggressive shutdown date",
+      "target_section": "Milestone Definition",
+      "prompt": "Need a plan for our Teradata → Snowflake move. Leadership only gave me phase names, so here's what I know.\n\nPhases: Discovery, Build, Parallel run, Cutover, Decommission\n\nTeams:\n- Data Platform (5 engineers): owns pipelines and the Snowflake setup\n- Analytics Engineering (3): rebuilding dbt models, ~240 of them\n- BI team (2): ~85 Tableau dashboards to repoint\n- Finance data owners: must sign off that month-end numbers match\n\nRough sizing from the leads:\n- Discovery: 3 weeks\n- Build: 6 weeks, can't start until the discovery inventory is done\n- Parallel run: 4 weeks, needs build complete. Finance wants one full month-end close run on both systems.\n- Cutover: 1 week\n- Decommission: 2 weeks. Infra won't start it until Snowflake has been the source of truth for 2 quiet weeks after cutover.\n\nWe kick off Monday March 1, 2027. Our VP told the CFO the Teradata contract can be shut off by May 28 because the renewal is expensive. Please put together the milestones and overall plan so I can send it to the VP this week.",
+      "rubric": [
+        "The parallel-run milestone has a measurable pass condition, such as Snowflake and Teradata figures for a full month-end close reconciling within a stated tolerance and signed off by the Finance data owners.",
+        "Cutover and decommission milestones are defined by checkable facts (e.g., all ~85 Tableau dashboards repointed, zero queries hitting Teradata, contract termination notice sent) rather than \"cutover complete\".",
+        "Each migration milestone is assigned to one of Data Platform, Analytics Engineering, BI or Finance data owners, with a target date and the earlier milestone it waits on.",
+        "Milestones line up with the gates between discovery, build, parallel run, cutover and decommission, rather than listing individual dbt model or dashboard work items as milestones.",
+        "States that a May 28 Teradata shutdown cannot be met because the sequential stages plus the two quiet weeks add up to about 18 weeks from March 1 (early July), instead of squeezing stages to fit May 28."
+      ],
+      "why_skill_matters": "The user gives only bare phase names and per-team responsibilities, so an answer must invent concrete, checkable completion conditions and owners for each milestone (r01) while keeping milestones at the level of stage gates rather than dbt models or dashboards (r02). The sizing adds up to roughly 18 weeks, well past the VP's May 28 promise, so the answer should say the date is infeasible rather than bend the plan to it (r06)."
+    },
+    {
+      "id": "program-planning-rules-2",
+      "title": "Subscription launch ticket dump to be turned into milestones",
+      "target_section": "Core Concepts",
+      "prompt": "Can you turn this into a program plan with milestones? Leadership wants something higher level than Jira. We're adding paid subscriptions (monthly/annual) to our meditation app Stillwater. Team: Priya (senior mobile, does both iOS and Android), Leo (backend), Mina (design), Sam (QA). Start Monday June 7, 2027, want it live in both stores by mid-August.\n\nTicket dump (estimate, assignee, planned weeks):\n1. Paywall designs – 1w – Mina – wk1\n2. Pricing copy review with marketing – 2d – Mina – wk1\n3. App Store Connect products setup – 1d – Leo – wk1\n4. Play Console products setup – 1d – Leo – wk1\n5. iOS paywall screen (StoreKit 2) – 2w – Priya – wk2-3\n6. Android paywall screen (Billing Library) – 2w – Priya – wk2-3\n7. Receipt validation service – 2w – Leo + Priya – wk2-3\n8. Restore purchases button – 2d – Priya – wk4\n9. Entitlement checks on premium content – 1w – Leo – wk4\n10. Webhooks for renewals/cancellations – 1w – Leo – wk4\n11. Analytics events for the funnel – 3d – Priya – wk4\n12. Free trial logic – 3d – Leo – wk5\n13. Sandbox purchase tests, both platforms – 1w – Sam – wk5\n14. Fix bugs from sandbox testing – 1w – Priya – wk6\n15. Internal beta via TestFlight / internal track – 1w – Sam – wk6\n16. Paywall A/B flag – 2d – Leo – wk6\n17. Store review submission – 1w (mostly waiting) – Priya – wk7\n18. Help center articles – 2d – Mina – wk7\n19. Staged rollout, 10% of users first, then everyone – 1w – Leo – wk8\n20. Post-launch revenue dashboard – 3d – Leo – wk8\n\nPriya says she's fine doing 5, 6 and 7 in parallel, she'll just work late.",
+      "rubric": [
+        "Collapses the 20 tickets into a small set of stage-level milestones for Stillwater subscriptions (e.g., designs signed off, feature complete on both platforms, internal beta passed, store approval, full rollout).",
+        "Small tickets such as the restore purchases button, help center articles or analytics events are treated as work under a milestone, not as milestones themselves.",
+        "Each milestone has a verifiable completion condition, e.g., sandbox purchase, renewal and cancellation flows passing on iOS and Android, or both store reviews approved, not \"paywall done\".",
+        "Each milestone names who owns it (Priya, Leo, Mina, Sam or their function), a target date between June and August 2027, and the milestone it depends on.",
+        "Shows that Priya is loaded well beyond a full week's capacity in weeks 2–3 with the iOS paywall, Android paywall and receipt validation at once, does not accept \"she'll work late\", and fixes it by resequencing or moving work (e.g., Leo taking receipt validation)."
+      ],
+      "why_skill_matters": "A 20-item ticket list tempts the answer to promote each ticket to a milestone; milestones should mark stage transitions (r02), and each needs a checkable condition, owner, date and predecessor (r01). Priya is scheduled on three two-week items in the same two weeks and volunteers overtime, so the answer must show her capacity and resolve the overload rather than accept it (r09)."
+    },
+    {
+      "id": "program-planning-rules-3",
+      "title": "Payments processor switch relying on a vendor and a security team",
+      "target_section": "Dependency Mapping",
+      "prompt": "We're moving checkout for our event ticketing site from our old processor to Adyen. Hard target from the CEO: live April 1, 2027 so we're ready for festival on-sales. Here's what I've pulled together from various threads:\n\n- Adyen says test credentials and our account config arrive Feb 8. (They were already 2 weeks late on the merchant agreement.)\n- Our checkout squad (4 engineers) needs ~5 weeks to build the new checkout against the sandbox.\n- Our finance reporting work (2 engineers, also our team), settlement report ingestion, can kick off the same day the checkout build starts and takes 4 weeks.\n- AppSec (a separate team that serves the whole company) must pen test before any card flow goes live. 2 weeks of testing, they need 2 weeks' notice to book, and they won't start until the feature is complete in staging.\n- We usually need ~1 week to fix pen test findings.\n- Adyen's go-live checklist requires the pen test report attached. Once we submit it, they take 10 business days to enable production processing.\n- Customer support needs a 2-day training before launch, run by our ops lead.\n\nCan you put together the plan, including how these pieces hang off each other and where you think this is going to bite us? I need to send it to the CEO and the AppSec lead tomorrow.",
+      "rubric": [
+        "Classifies the Adyen sandbox credentials and production enablement as outside-vendor dependencies, the AppSec pen test as a dependency on another company team, and checkout build → finance reporting as within the program.",
+        "States that the AppSec pen test can start only once checkout is feature complete in staging and must be booked two weeks ahead, so the booking request goes out around March 1.",
+        "Shows Adyen production enablement as a 10-business-day wait after the checklist with pen test report is submitted, and the finance reporting work as starting on the same day as the checkout build.",
+        "Gives a severity for each dependency slipping, e.g., a late Adyen sandbox rated high because it delays the entire checkout build.",
+        "Names roughly three top schedule threats for this launch (such as Adyen being late again, pen test findings taking more than a week, Adyen's enablement review), each with a concrete action like building against mocks, pre-booking AppSec, or pre-reviewing the checklist with Adyen.",
+        "Says April 1 is not reachable given the chain from Feb 8 through the pen test, fixes and Adyen's 10 business days (roughly mid-April), and offers a realistic date or explicit trade-offs instead of showing April 1 as met."
+      ],
+      "why_skill_matters": "The program depends on its own squads, a company-wide AppSec team and an outside processor, so dependencies need to be classified by where they sit (r03). The threads contain a booking notice, a gate on feature completion, a same-day start and a 10-business-day wait, so sequencing, waits and slip severity matter (r04). Adyen's history of lateness and the pen test make a short list of mitigated schedule threats valuable (r10), and the chain lands around mid-April, past the CEO's April 1 date (r06)."
+    },
+    {
+      "id": "program-planning-rules-4",
+      "title": "Carrier rating rollout where the date driver is unclear",
+      "target_section": "Critical Path",
+      "prompt": "Quick one. My director wants the new carrier rating rollout done in 9 weeks from kickoff (kickoff is Monday Aug 2, 2027). I honestly can't tell which workstream is holding us up. Here's the work:\n\n- Rate API v1 (Platform team): 4 weeks.\n- WMS integration (Warehouse Systems team): 3 weeks. Can't start until Rate API v1 is delivered, and they want it running in staging for a week to settle before they build on it.\n- Label service rewrite (Platform team, different devs): 5 weeks, starts at kickoff.\n- Ops dashboard UI (Frontend): 3 weeks, kicks off together with the Rate API work since it uses mocks.\n- End-to-end test in the Reno warehouse: 2 weeks, needs WMS integration, label service and dashboard all finished.\n- Warehouse staff training: 1 week, can begin when E2E testing begins, must finish before go-live.\n- Go-live right after E2E passes.\n\nCan you lay out the plan and tell me where I actually have room and what can't move? And whether 9 weeks is real.",
+      "rubric": [
+        "Identifies Rate API v1 → one-week staging settle → WMS integration → Reno end-to-end test as the sequence that sets the duration, about 10 weeks from August 2.",
+        "States the spare time for the off-chain work: roughly 3 weeks for the label service rewrite, 5 weeks for the ops dashboard, and 1 week for staff training.",
+        "Explicitly calls out the Rate API, WMS integration and end-to-end test as the items with no room to slip.",
+        "Describes the WMS integration as waiting for Rate API delivery plus a one-week gap, and the ops dashboard as kicking off alongside the Rate API work.",
+        "Rates how damaging each dependency slip would be, e.g., a Rate API slip high because it moves go-live directly, a dashboard slip low.",
+        "Tells the user the 9-week target is about a week shorter than the dependent sequence allows and does not present a 9-week schedule unless it names an explicit change (such as cutting the settle week) and its risk."
+      ],
+      "why_skill_matters": "Several parallel workstreams converge on an end-to-end test and the user cannot tell which one drives the date, so the answer must find the driving sequence and the spare time of the rest (r05). The WMS integration waits a week after the API is delivered and the dashboard starts together with the API, so dependency sequencing, gaps and slip severity matter (r04). The chain is 10 weeks against a 9-week demand (r06)."
+    },
+    {
+      "id": "program-planning-rules-5",
+      "title": "Hotel loyalty launch with converging workstreams and a stretched architect",
+      "target_section": "Critical Path",
+      "prompt": "I'm running the launch of Harbor Rewards, the new loyalty program for our 40 hotels. Several workstreams have to land before launch and every lead tells me theirs is the one that matters. Durations in weeks from kickoff (Jan 10, 2028):\n\n1. CRM loyalty configuration – done by our implementation partner, Bluefin Consulting – 8 weeks\n2. Member data migration from the old points system – our loyalty squad – 2 weeks, after CRM config\n3. POS/front-desk integration – Property Systems team (separate org that supports all hotel tech) – 5 weeks, needs CRM config finished because that's when the APIs are final\n4. Pilot at 3 hotels – 2 weeks, needs POS integration done\n5. Mobile app loyalty features – our app squad – 9 weeks, then ~1 week of app store review\n6. Terms & conditions – Legal – 3 weeks\n7. Launch campaign – Mosaic, our creative agency – 6 weeks, can't start until Legal finalizes the T&Cs\n\nLaunch happens after everything above, including the pilot.\n\nPeople: our only solutions architect, Marco, is needed on CRM configuration (about 60% of his week in weeks 1–8), POS integration (about 45% in weeks 4–13; they want him in early design), and the app squad (about 30% in weeks 1–9). Everyone else is dedicated.\n\nPlease put together the plan and tell me which workstream is actually driving the launch date.",
+      "rubric": [
+        "Identifies CRM configuration → POS/front-desk integration → 3-hotel pilot (about 15 weeks) as what drives the Harbor Rewards launch date, not the mobile app.",
+        "Gives the spare time for other workstreams: about 5 weeks for the app plus store review, about 5 weeks for member data migration, about 6 weeks for Legal plus the Mosaic campaign.",
+        "Explicitly marks CRM configuration, POS integration and the pilot as the items that cannot slip without moving launch.",
+        "Labels Bluefin Consulting and Mosaic as outside parties, the Property Systems team and Legal as other internal teams, and the loyalty and app squads as within the program.",
+        "Shows Marco's percentage per workstream, flags that weeks 4–8 add up to about 135%, and resolves it (e.g., delaying his POS involvement, trimming app support, or adding another architect)."
+      ],
+      "why_skill_matters": "Seven workstreams with competing claims converge on launch, so the answer must find the 15-week driving sequence and quantify spare time elsewhere (r05). The work is spread across a consulting partner, an agency, a separate hotel-tech org, Legal and the user's own squads, so classifying where each dependency sits matters (r03). Marco's stated percentages overlap to about 135% in weeks 4–8 (r09)."
+    },
+    {
+      "id": "program-planning-rules-6",
+      "title": "Year-end SSO delivery with support rotation and office closures",
+      "target_section": "Timeline Estimation",
+      "prompt": "We promised our three biggest enterprise customers SSO (SAML) and SCIM user provisioning by January 31, 2028. I'm building the plan now. Work starts Monday Nov 1, 2027.\n\nEstimates from the team (engineer-weeks of focused work):\n- SAML login: 10 engineer-weeks, backend\n- SCIM provisioning: 14 engineer-weeks, backend, needs SAML core done first\n- Admin settings UI: 3 engineer-weeks, frontend, can start once API contracts are agreed (week 2)\n- Security team review: 1 calendar week, after SAML and SCIM are complete\n- Beta with 2 customers: 2 calendar weeks after security sign-off, then GA\n\nTeam:\n- 4 backend engineers. All of them are in our production support rotation: each week one of the four is primary for incidents and does no project work.\n- 1 frontend engineer, Jo, split 50/50 with the billing team.\n- Dana (backend) is out Dec 13–17.\n- The company is closed Thanksgiving Thu–Fri (Nov 25–26) and for the winter shutdown Dec 24 through Jan 2. The Security team is out then too.\n\nMy manager did the math as 24 backend engineer-weeks / 4 engineers = 6 weeks, so \"we're done mid-December, plenty of room.\" Can you give me the real plan and dates?",
+      "rubric": [
+        "Reduces backend capacity for the production support rotation, treating about three of the four backend engineers as available for project work in any given week.",
+        "Accounts for Thanksgiving Nov 25–26, Dana's Dec 13–17 absence and the Dec 24–Jan 2 shutdown (including the Security team being out) when dating SAML, SCIM and the security review.",
+        "Schedules the admin settings UI with Jo at half time, i.e., about 6 calendar weeks for 3 engineer-weeks.",
+        "Identifies SAML → SCIM → security review → customer beta as the sequence driving GA, with the admin UI having spare time.",
+        "Rejects the manager's mid-December estimate and gives a GA date consistent with reduced capacity; if that falls after January 31, says the customer commitment is at risk instead of showing it as met."
+      ],
+      "why_skill_matters": "The window runs November through January with a weekly support rotation, a half-time frontend engineer, a vacation and two closures, so realistic dates depend on reducing capacity for each (r08). The backend work is sequential through security review and beta while the UI runs alongside, so the answer should name the driving sequence (r05). The manager's naive arithmetic hides that GA likely lands near or after January 31 (r06)."
+    },
+    {
+      "id": "program-planning-rules-7",
+      "title": "City permit system replacement leaning on one engineer",
+      "target_section": "Output Format",
+      "prompt": "I'm the only project manager in our city's IT department and I need a plan for replacing our 15-year-old building permit system with the vendor's cloud product (we signed with PermitFlow). Window is June 1 to September 30, 2027; council wants it live October 1 for the new fee schedule.\n\nWorkstreams:\n- Vendor configuration and integration with our GIS and payments: ~8 weeks\n- Data migration of ~180k permit records (lots of bad addresses and duplicates): ~7 weeks\n- SSO with our Azure AD: ~3 weeks\n- Staff training for 22 permit clerks: 2 weeks, at the end\n- Cutover weekend + 2 weeks of hypercare\n\nTeam:\n- Tomás, lead engineer, the only person who knows the old system's database and our GIS. Every workstream lead wants him: vendor integration, data migration and SSO all want him full time from June.\n- Aisha, developer, works 3 days a week (job share).\n- Ken, DBA, out on parental leave July 12–23.\n- A PermitFlow implementation consultant, 2 days a week.\n\nCity offices are closed July 5 (observed) and on Labor Day, Sept 6.\n\nLast time we tried this (2023, different vendor) it slipped 5 months and got cancelled, mostly because the data was worse than anyone thought and the vendor kept missing configuration dates. The IT director wants a plan she can actually believe.",
+      "rubric": [
+        "Assigns Tomás a percentage on each of vendor integration, data migration and SSO that never sums past his full capacity at any time, or flags the roughly threefold demand on him and resolves it by sequencing, backfilling or offloading work.",
+        "Plans Aisha at about 60% (3 days a week) and the PermitFlow consultant at 2 days a week when dating their work.",
+        "Reflects Ken's July 12–23 leave in the data migration timing, as well as the July 5 and September 6 closures.",
+        "Names about three top schedule threats tied to this program, such as poor-quality permit records, PermitFlow missing configuration dates, and dependence on Tomás.",
+        "Each named threat has a concrete mitigation (e.g., an early data profiling and cleanup pass, dated vendor deliverables with an escalation path, pairing someone with Tomás on GIS and the old database) rather than \"monitor closely\"."
+      ],
+      "why_skill_matters": "Three workstreams each want the lead engineer full time, so the plan must show his capacity split and resolve the overload (r09). Part-time staff, a parental leave and city closures inside the window change when work can finish (r08). The previous cancelled attempt points at data quality and vendor lateness, so the director needs a short list of real schedule threats with concrete counter-actions (r10)."
+    },
+    {
+      "id": "program-planning-rules-8",
+      "title": "Thermostat hardware replan after a late manufacturer delivery",
+      "target_section": "Quality Gate",
+      "prompt": "We need to replan the Ember T2 thermostat. Our contract manufacturer (Lumin EMS, Shenzhen) delivered EVT boards 3 weeks late and the old plan is dead. Retail wants units in the Best Buy and Home Depot distribution centers by Sept 15, 2027 for Q4, and that date hasn't moved.\n\nOld plan from the deck:\n\n| Milestone | Date | Done when |\n|---|---|---|\n| Firmware mostly done | Apr 9 | firmware feels stable |\n| Testing | May | testing finished |\n| Certification | June | FCC ok |\n| Launch | Aug 20 | ship it |\n\nWhere we are today (May 3): EVT is finally done. Remaining work as estimated by the leads:\n- Design freeze for DVT: May 14 (our hardware team)\n- Lumin builds DVT units: 5 weeks after design freeze\n- DVT testing (thermal, drop, start of 30-day reliability, firmware regression): 3 weeks, our hardware and firmware teams\n- FCC/IC certification at Bureau Labs (external): 5 weeks, starts after DVT passes; they need 3 weeks' notice to book a slot\n- Companion app update for the T2 (Mobile team, a separate group that ships the app for all our products): 6 weeks, can start when DVT testing starts\n- PVT / production ramp at Lumin: 3 weeks, after the FCC grant\n- Ocean freight to the US DCs: 3 weeks after production units are packed\n\nPlease redo the plan. I'm presenting to the exec team Friday and they're going to ask why they should believe this one.",
+      "rubric": [
+        "Names about three top threats to the replanned Ember T2 schedule, including another late Lumin build, each with a concrete action (e.g., weekly build status with Lumin, an FCC pre-scan before Bureau Labs, an air freight option).",
+        "Labels Lumin EMS, Bureau Labs and the freight carrier as outside vendors, the Mobile team as another internal group, and the hardware/firmware DVT work as within the program.",
+        "Shows FCC/IC certification starting only after DVT passes, with the three-week booking notice for Bureau Labs, and the companion app work starting together with DVT testing.",
+        "States how serious each dependency slip would be, e.g., a Lumin DVT delay or an FCC failure rated high, the app update rated lower given its spare time.",
+        "Replaces \"firmware feels stable\", \"testing finished\" and \"ship it\" with checkable conditions, such as DVT units passing thermal and drop tests, the FCC grant issued, or a set number of units packed.",
+        "Says units in the distribution centers by Sept 15 does not fit the replanned sequence (about Sept 24 on ocean freight) and offers explicit options such as air freight or a partial shipment, instead of showing Sept 15 as met."
+      ],
+      "why_skill_matters": "The program already slipped once on a late manufacturer delivery, so a short list of mitigated schedule threats is what makes the replan credible (r10). Dependencies span the manufacturer, a test lab, a freight carrier, a separate Mobile group and the user's own teams (r03), with booking notice, gating on DVT pass and a parallel start (r04). The pasted old plan has vague \"done when\" conditions to fix (r01), and the remaining chain lands around Sept 24, past the fixed Sept 15 retail date (r06)."
+    }
+  ]
+}

@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "kiro-design-generation",
-  "skill_md_sha256": "e8aecce473953a6246a07c785676e539ddd92490f6e607cce9419358a43ed709",
-  "request_context": "A request to turn an approved requirements document and an existing system-level architecture into a design for one feature, detailed enough for a developer to build from.",
+  "skill_md_sha256": "d42f2fd4445d9924b7b386cbc12e0ca240c35846a8948bacd7e5e9cacce2f37d",
+  "request_context": "A request to turn a system-level architecture plus an approved set of feature requirements (or a bug report) into a detailed per-feature design document with testable correctness properties.",
   "rules": [
     {
       "id": "kiro-design-generation-r01",
-      "source_quote": "Each requirement from `requirements.md` MUST map to at least one component in the design",
+      "source_quote": "Return 404 both for ids that do not exist and for ids the caller does not own",
       "class": "useful",
-      "outcome": "Every requirement in the input is handled by at least one named component of the design, and the design says which requirements it covers.",
-      "why": "Gaps between what was asked and what is designed show up at design time instead of during build.",
-      "scenario_hint": "The requirements list includes a cross-cutting item that is easy to overlook, such as audit logging or data deletion."
+      "outcome": "When callers must not reach resources they do not own, the design includes an explicit ownership check. It returns the same not-found response for unknown ids and for ids owned by someone else. It reserves a forbidden response for callers who can see the resource but lack permission for the specific action.",
+      "why": "Returning forbidden for other users' ids lets attackers enumerate which ids exist.",
+      "scenario_hint": "Requirements say users may only read or modify their own records, such as notes or monitors."
     },
     {
       "id": "kiro-design-generation-r02",
-      "source_quote": "If a requirement cannot be addressed by the design, flag it explicitly",
+      "source_quote": "Put gaps and assumptions in design.md itself",
       "class": "useful",
-      "outcome": "A requirement that the design cannot meet, or that conflicts with the supplied architecture, is called out openly instead of being left out or assumed to be satisfied.",
-      "why": "A silent gap becomes a surprise late in the project.",
-      "scenario_hint": "One requirement needs real-time updates but the supplied architecture only processes data in nightly batches."
+      "outcome": "The design document itself contains a list of gaps and assumptions, each with what was assumed. It covers requirements the upstream architecture does not define, conflicts between requirements and architecture, and missing inputs such as an absent threat model, data schema or API spec.",
+      "why": "Gaps mentioned only in chat are lost, and implementers build on silent assumptions.",
+      "scenario_hint": "Only requirements and a high-level architecture are supplied, with no security analysis, table design or API definitions."
     },
     {
       "id": "kiro-design-generation-r03",
-      "source_quote": "reference them but do not duplicate their full design",
+      "source_quote": "including the boundary values the criteria name",
       "class": "useful",
-      "outcome": "Only the components the feature needs are designed in detail. Parts owned by the wider system or by another feature, such as sign-in checks, logging or another feature's entities, are referred to and built upon, not redesigned or copied.",
-      "why": "Copied designs drift apart and bury the feature's own decisions.",
-      "scenario_hint": "The system architecture covers many features and the user wants a design for just one that reuses shared parts."
+      "outcome": "Each correctness property is phrased as a universal claim over a domain of generatable inputs and states the outcome that must hold. The input domain explicitly includes the boundary values the acceptance criteria mention.",
+      "why": "Single-example statements cannot drive randomized tests and miss the edge cases where defects live.",
+      "scenario_hint": "Acceptance criteria specify length limits or numeric ranges for inputs, such as a title of at most 200 characters."
     },
     {
       "id": "kiro-design-generation-r04",
-      "source_quote": "Component interfaces use typed signatures (not vague descriptions)",
+      "source_quote": "Every number must exist in requirements.md",
       "class": "useful",
-      "outcome": "Each component's public operations are given with parameter and return types, not only described in prose.",
-      "why": "A developer can start coding against a concrete contract and reviewers can check it.",
-      "scenario_hint": "Any request for a feature design that includes services or modules with several operations."
+      "outcome": "Every correctness property cites, by number, the specific acceptance criteria it checks, and every cited number actually exists in the provided requirements.",
+      "why": "Missing or invented citations break traceability, and downstream task generation links tests to nonexistent criteria.",
+      "scenario_hint": "Requirements with numbered acceptance criteria such as 1.1 through 3.4 are provided for design."
     },
     {
       "id": "kiro-design-generation-r05",
-      "source_quote": "Data models include field types and constraints",
+      "source_quote": "Every acceptance criterion is validated by at least one property",
       "class": "useful",
-      "outcome": "Stored and exchanged data structures list each field with its type and its constraints, such as required or optional, allowed values, format and key role.",
-      "why": "Ambiguous data shapes cause mismatches between components and in storage.",
-      "scenario_hint": "The feature stores records in a database and exposes them through an API."
+      "outcome": "Every acceptance criterion is covered either by at least one correctness property or by a specifically named test in the test plan, such as an example-based, integration or failure-injection test. Criteria about one fixed case are usually assigned to example-based tests.",
+      "why": "Uncovered criteria ship untested and regressions go unnoticed.",
+      "scenario_hint": "Requirements mix general input rules with fixed single cases, such as rejecting one HTTP method or a missing header."
     },
     {
       "id": "kiro-design-generation-r06",
-      "source_quote": "Conflict/race conditions (409)",
+      "source_quote": "Do not add behavior the requirements do not ask for (quotas, exports, alerting)",
       "class": "useful",
-      "outcome": "Failure cases are covered for invalid input, missing or insufficient permission, missing resources, conflicting concurrent changes, failures of outside services and request throttling, wherever the feature can meet them.",
-      "why": "Unplanned failure paths are where most production defects hide.",
-      "scenario_hint": "The feature accepts user input, calls another service and writes to shared data."
+      "outcome": "The design does not introduce features the requirements never asked for, such as quotas, export or alerting. Anything extra that is included is explicitly flagged as an assumption.",
+      "why": "Unrequested features inflate scope and generate implementation work nobody approved.",
+      "scenario_hint": "A simple create-and-read feature whose architecture mentions optional capabilities like usage limits or notifications."
     },
     {
       "id": "kiro-design-generation-r07",
-      "source_quote": "Recovery strategy (retry, fallback, escalate)",
+      "source_quote": "For shared components (e.g., auth middleware, logging), reference them but do not duplicate their full design",
       "class": "useful",
-      "outcome": "For each failure case the design says what the user or caller sees and whether the system retries, falls back or escalates.",
-      "why": "Naming the failure is not enough; the build team needs to know the intended behaviour.",
-      "scenario_hint": "The feature depends on an outside service that can time out or be rate limited."
+      "outcome": "Shared infrastructure such as authentication middleware or logging is referenced briefly, with a pointer to where it is designed. Components owned by other features are referenced through that feature's design rather than copied.",
+      "why": "Duplicated designs drift apart and create conflicting sources of truth.",
+      "scenario_hint": "The feature relies on a system-wide token validation layer and on an entity owned by another feature."
     },
     {
       "id": "kiro-design-generation-r08",
-      "source_quote": "Testing strategy missing one of the three levels (unit, integration, E2E)",
+      "source_quote": "Reuse the keys, indexes and TTLs the system design already defines",
       "class": "useful",
-      "outcome": "The test approach separates what is checked in isolation, what is checked across component interactions and which end-to-end user journeys are checked, with concrete example cases.",
-      "why": "Each level catches different defects and concrete cases make the plan actionable.",
-      "scenario_hint": "Any request for a feature design that should include how the feature will be tested."
+      "outcome": "The data model keeps the partition keys, sort keys, secondary indexes and expiry settings the architecture already defines. Any replacement is justified by a requirement the existing design cannot meet, with the reason stated.",
+      "why": "Silently redesigning storage keys breaks other features that share the table and its access patterns.",
+      "scenario_hint": "The supplied architecture already defines a table's key schema and indexes that the feature uses."
     },
     {
       "id": "kiro-design-generation-r09",
-      "source_quote": "Scope boundaries — what is and is not included",
-      "class": "useful",
-      "outcome": "The design states what is in and out of scope and gives the reasons for its main design choices.",
-      "why": "Readers can judge the choices and know what was left for later.",
-      "scenario_hint": "The requirements leave room for several designs, such as sync versus async processing."
+      "source_quote": "Error handling covers validation, auth, not-found, conflict, and downstream failures",
+      "class": "generic",
+      "outcome": "Error handling covers invalid input, authentication and permission failures, missing resources, conflicts and races, throttling and downstream service outages. For each it states the trigger, the system response, what the caller sees and the recovery approach.",
+      "why": "Unplanned failure paths lead to inconsistent status codes and unhandled outages in production.",
+      "scenario_hint": "Any request to produce a per-feature design for an API that accepts user input and calls other services."
     },
     {
       "id": "kiro-design-generation-r10",
-      "source_quote": "A developer reading only this design.md (plus requirements.md) should understand what to build",
-      "class": "generic",
-      "outcome": "The design is self-contained: a developer with only the requirements and this design can tell what to build without needing extra context.",
-      "why": "A design that depends on unwritten knowledge cannot be handed over.",
-      "scenario_hint": "Any request for a feature design."
+      "source_quote": "at least 100 examples per property, the generators for each input",
+      "class": "useful",
+      "outcome": "The test plan names a randomized-input testing library suited to the implementation language and requires at least 100 generated cases per property. It describes how every input is generated and states the level at which every property runs, such as handler, service or storage. It also sets out unit, integration and end-to-end scope.",
+      "why": "Without concrete setup, properties never become runnable tests or run too few cases to find bugs.",
+      "scenario_hint": "A design for a typed web service whose requirements have several input-validation criteria."
     },
     {
       "id": "kiro-design-generation-r11",
-      "source_quote": "Mermaid diagrams (SHOULD include at least one)",
-      "class": "style",
-      "outcome": "The design includes at least one diagram that shows how the components interact or how a request flows through them.",
-      "why": "",
-      "scenario_hint": "Any request for a feature design."
+      "source_quote": "the candidate causes, numbered",
+      "class": "useful",
+      "outcome": "For a bug fix, the design lists numbered candidate root causes, each marked as confirmed or excluded based on evidence from the code. It formally defines the triggering condition and lists the behaviors that must stay unchanged. It plans tests on the unpatched code that should fail before the fix, plus checks that the fix works and that preserved behavior still holds.",
+      "why": "Fixing a guessed cause without evidence or preservation checks leaves the defect in place or introduces regressions.",
+      "scenario_hint": "A bug report describing incorrect output for certain inputs, with the relevant source code available."
     },
     {
       "id": "kiro-design-generation-r12",
-      "source_quote": "Every `design.md` MUST contain exactly these 6 sections in this order",
+      "source_quote": "MUST contain these 7 `##` sections in this order",
       "class": "style",
-      "outcome": "The design opens with a summary of the feature, then covers its architecture, the components with their interfaces, the data structures, the error cases and the test approach, in that order.",
+      "outcome": "A feature design has a single top-level title followed by seven second-level sections in a fixed order. A summary comes first, then the architecture, the components with their interfaces, the data models, the correctness properties, the handling of errors and finally the testing approach. The design includes at least one text-based diagram of the flow or the component structure.",
       "why": "",
-      "scenario_hint": "Any request for a feature design."
+      "scenario_hint": "Any request to turn an architecture and approved requirements into a per-feature design document."
     }
   ]
 }

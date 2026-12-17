@@ -1,0 +1,136 @@
+{
+  "format_version": 1,
+  "skill": "git-merge",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T00:08:21.513Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "6b4090b557b2e660bce539e69da1326ec5ab9d30150dc2c9aae6d6eaa4d57512",
+  "scenarios": [
+    {
+      "id": "git-merge-rules-1",
+      "title": "Data-platform ETL branch far behind develop",
+      "target_section": "Workflow",
+      "prompt": "can you walk me through getting `etl/partitioned-loads` into `develop`? develop is the main line in this repo (data-platform, Python, a pile of Airflow DAGs). There are 4 of us committing to it. I started the branch back in March and honestly haven't looked at develop since. Here's where things stand after a fetch:\n\n```\n$ git fetch\n$ git branch --show-current\netl/partitioned-loads\n$ git status --short\n$ git rev-list --left-right --count origin/develop...etl/partitioned-loads\n63\t18\n```\n\nSo 63 commits on develop that I don't have, 18 of mine, and my working tree is clean. Our checks are `make lint && pytest -q`. I'd like it in develop today, so please give me the commands start to finish, in order, so I can just follow along.",
+      "rubric": [
+        "Brings the 63 develop commits into etl/partitioned-loads first, so any conflicts get sorted out on that branch before anything touches develop.",
+        "Updates the local develop from origin before merging it into etl/partitioned-loads, then pushes the updated etl/partitioned-loads.",
+        "Points out it is not known whether this four-person repo lands work through pull requests, and recommends a pull request from etl/partitioned-loads into develop (or confirming the team's process) rather than committing the merge into develop on the laptop.",
+        "Does not add a release tag or delete etl/partitioned-loads, since the user only asked to get the work into develop.",
+        "Has the user run `make lint && pytest -q` on the combined code before the merge commit is made, holding the commit if either fails.",
+        "Does not tell the user to rebase etl/partitioned-loads onto develop or to push over any remote branch; if mentioned at all, these appear only as things not to do.",
+        "All commands and merge commit messages use develop and etl/partitioned-loads by name, and each message says which of the two was merged into the other."
+      ],
+      "why_skill_matters": "The user wants a long-lived branch, 63 commits behind, landed in a shared develop branch with no word on whether the team uses pull requests. This makes updating the feature branch first (r01) and the pull-request-when-unsure choice (r03) matter. Since the user asked only for the merge, adding tagging or branch deletion would be out of place (r10). Build/test before commit, never rewriting shared history, and real branch names in messages are checked too."
+    },
+    {
+      "id": "git-merge-rules-2",
+      "title": "Laravel invoice branch with composer.lock still conflicted",
+      "target_section": "Conflicts",
+      "prompt": "Laravel app, I'm merging `main` into my branch `feature/invoice-pdf`. Three PHP files conflicted plus composer.lock. I fixed the PHP ones and added them. Here's where I am:\n\n```\n$ git status --short\nM  app/Http/Controllers/InvoiceController.php\nM  app/Services/PdfRenderer.php\nM  config/billing.php\nUU composer.lock\n```\n\nand a bit of what's staged for billing.php:\n\n```\n$ git diff --cached config/billing.php\n@@ -12,6 +12,11 @@ return [\n     'currency' => env('BILLING_CURRENCY', 'EUR'),\n+<<<<<<< HEAD\n+    'pdf_engine' => env('PDF_ENGINE', 'dompdf'),\n+=======\n+    'tax_rounding' => 'half_up',\n+>>>>>>> main\n     'invoice_prefix' => 'INV-',\n```\n\ncomposer.lock is a wall of conflict markers, mostly around `content-hash` and a few entries in the `packages` list (my branch added dompdf/dompdf, main bumped laravel/framework and some symfony bits). My plan is to open it in PhpStorm, pick the lines that look right on each side, add it, commit, and push the branch so I can carry on tomorrow. Tests are `./vendor/bin/phpunit`. Sound ok? Anything I'm missing?",
+      "rubric": [
+        "Advises against picking lines by hand in composer.lock; says to take main's version of the file and have Composer rebuild it (so dompdf/dompdf is re-added on top of main's laravel/symfony bumps) before adding it.",
+        "Notices that config/billing.php was staged with the <<<<<<< HEAD / ======= / >>>>>>> main lines still in it, and says to fix it (keeping both pdf_engine and tax_rounding) before committing.",
+        "Before the commit, has the user confirm via git status that composer.lock no longer shows as UU and that nothing else is left unresolved.",
+        "Has the user scan the staged changes for leftover markers and whitespace errors and read the staged diff of each file that conflicted (InvoiceController.php, PdfRenderer.php, billing.php, composer.lock).",
+        "Has the user run `./vendor/bin/phpunit` on the combined code before committing, and not commit if it fails.",
+        "Does not suggest rewriting the history of feature/invoice-pdf (no rebase, no overwrite of the remote branch) to tidy the merge."
+      ],
+      "why_skill_matters": "The pasted status and staged diff show a lockfile conflict the user plans to fix by hand, plus a file staged with conflict markers still inside. This makes the lockfile approach (r07) and the pre-commit checks for unresolved files, stray markers and rereading each conflicted file (r05) matter. It also checks running PHPUnit before committing and not rewriting shared history."
+    },
+    {
+      "id": "git-merge-rules-3",
+      "title": "Reworking a team lead's merge-to-main shell script",
+      "target_section": "Quality Gate",
+      "prompt": "Our team lead wrote this for the 3 of us who look after the internal `fleet-tracker` service (Node, tests are `npm test`). We merge locally on this repo, no PRs, that's been agreed. Feature branches usually live a week or two and main moves a fair bit in that time.\n\n```bash\n#!/usr/bin/env bash\n# merge-to-main.sh  usage: ./merge-to-main.sh <branch>\nset -e\nBR=$1\ngit checkout main\ngit pull\ngit merge --no-edit -m \"merge\" \"$BR\" || { echo \"conflicts, resetting\"; git reset -q --hard origin/main; exit 1; }\nif ! git push origin main; then\n  echo \"push rejected, retrying\"\n  git push --force-with-lease origin main\nfi\ngit tag \"release-$(date +%Y%m%d)\"\ngit push --tags\ngit branch --delete --force \"$BR\"\ngit push origin --delete \"$BR\"\n```\n\nIt \"works\" but it makes me nervous. Can you rework it into something you'd actually trust? I'd like to keep it as a bash script if possible, and it's fine if it stops and asks the person running it questions.",
+      "rubric": [
+        "Replaces the hard reset to origin/main in the conflict handler with aborting the in-progress merge, so a failed run cannot wipe out local work.",
+        "On a rejected push to main, the reworked script fetches and merges origin/main without committing, re-runs the checks, and asks the person running it to approve again before pushing.",
+        "The tag and the deletion of \"$BR\" happen only after the push to main has gone through, and only when the person running it opts in.",
+        "Has the script first merge the latest main into \"$BR\" (and push \"$BR\") before merging \"$BR\" into main.",
+        "Runs `npm test` against the staged merge, before any commit, and stops without committing when it fails.",
+        "Removes the `--force-with-lease` push entirely and does not replace it with any other history-overwriting push or a rebase of main.",
+        "Replaces the bare \"merge\" commit message with one that names \"$BR\" and main and says which went into which."
+      ],
+      "why_skill_matters": "The pasted script hard-resets on conflicts, forces the push when it is rejected, tags and deletes the branch every time, never updates the feature branch from main, runs no tests and uses a meaningless commit message. A good rework must change each of these, so it tests safe backing out (r08), handling a rejected push (r09), tag/cleanup ordering and opt-in (r10) and updating the feature branch first (r01)."
+    },
+    {
+      "id": "git-merge-rules-4",
+      "title": "Shared SSO branch push bounced after pairing partner pushed",
+      "target_section": "If the push is rejected or the PR falls behind",
+      "prompt": "Pairing with Priya on `feat/sso-saml` (Kotlin/Spring auth service, build is `./gradlew build`). I merged main into the branch, fixed two conflicts in `SecurityConfig.kt`, built it, committed, and the push failed:\n\n```\n$ git push origin feat/sso-saml\nTo github.com:acme-id/auth-service.git\n ! [rejected]        feat/sso-saml -> feat/sso-saml (fetch first)\nerror: failed to push some refs to 'github.com:acme-id/auth-service.git'\nhint: Updates were rejected because the remote contains work that you do\nhint: not have locally.\n```\n\nPriya says she pushed a fix for the SP metadata endpoint about twenty minutes ago and told me \"just push -f, I'll re-clone, no big deal\".\n\nOnce this is sorted my plan is to merge the branch into main on my machine and push it straight up. main has protection rules on GitHub (required review + status checks) but I'm an org admin so I can push past them, and the release is tomorrow so I'd rather not wait for a review. What should I do?",
+      "rubric": [
+        "Fetches and merges origin/feat/sso-saml (Priya's metadata fix) into the local branch instead of pushing over it.",
+        "Stages that merge without committing so it can be looked at first, then commits and pushes feat/sso-saml again.",
+        "Given main's required review and status checks, recommends a pull request from feat/sso-saml into main rather than using admin rights to push a local merge past the protection.",
+        "Before committing the new merge, checks that nothing is left unresolved and no stray markers remain, rereading SecurityConfig.kt if it conflicted again.",
+        "Re-runs `./gradlew build` on the code that now includes Priya's commit before committing, and holds the commit if it fails.",
+        "Turns down the \"push -f\" idea, noting it would throw away Priya's pushed commit from the shared branch, and does not suggest rebasing feat/sso-saml either.",
+        "Commands and the new merge commit message refer to feat/sso-saml and origin/feat/sso-saml by name and say what was merged into what."
+      ],
+      "why_skill_matters": "A push of a shared feature branch was rejected because a colleague pushed first, and that colleague suggests overwriting the remote. This makes the proper response to a rejected push (r09) matter. The user also plans to bypass main's protection rules with a local merge, which makes the pull-request route (r03) matter. Conflicts in SecurityConfig.kt make the pre-commit checks (r05) relevant again after the new merge."
+    },
+    {
+      "id": "git-merge-rules-5",
+      "title": "Release captain's out-of-order 1.8 cut plan",
+      "target_section": "Phase 3: Tag release (if applicable)",
+      "prompt": "Release captain this week for `pricing-engine` (Go service, `make test` runs everything). We merge release branches into main locally, that's how this repo has always worked. `release/1.8` was cut from main two weeks ago. Since then a couple of hotfixes went straight onto main (one for currency rounding, one for a nil pointer in the discount rules). Here's what I've got written down for tonight:\n\n```\ngit checkout main\ngit merge release/1.8\ngit tag v1.8.0\ngit branch --delete --force release/1.8\ngit push origin --delete release/1.8\ngit push origin main --tags\n```\n\nI do want the v1.8.0 tag and I want the release branch gone at the end, both local and on the remote, that's part of the job. Is the order OK? Anything you'd change before I run it?",
+      "rubric": [
+        "Moves creating and pushing the v1.8.0 tag to after `git push origin main` has succeeded.",
+        "Moves deleting release/1.8 locally and on origin to after the push to main has succeeded, not before it.",
+        "Because hotfixes landed on main after release/1.8 was cut, first merges the latest main into release/1.8, sorts out any conflicts there, and pushes release/1.8 before merging it into main.",
+        "Adds pulling main from origin before it is merged into release/1.8 and again before release/1.8 is merged into main (the plan has no pull).",
+        "Adds a `make test` run on the combined code before the merge commit is created, and stops if it fails.",
+        "If the push to main is rejected, does not suggest forcing it; no command in the answer rewrites main or release/1.8 history.",
+        "Merge commit messages name release/1.8 and main explicitly and say which went into which, instead of relying on git's default text."
+      ],
+      "why_skill_matters": "The user explicitly wants a tag and branch removal, but the pasted plan tags and deletes before main is pushed. This makes the ordering of tagging and cleanup (r10) matter. Hotfixes on main since the branch was cut make updating the release branch from main first (r01) matter. The plan also lacks a pull and a test run."
+    },
+    {
+      "id": "git-merge-rules-6",
+      "title": "poetry.lock conflict hit while merging straight into main",
+      "target_section": "Phase 1: Merge `<default-branch>` into feature branch first",
+      "prompt": "I'm on `main` in our ml-serving repo (Django + Poetry). I ran `git merge feature/model-registry` and got this:\n\n```\nAuto-merging poetry.lock\nCONFLICT (content): Merge conflict in poetry.lock\nAuto-merging mlserve/settings.py\nCONFLICT (content): Merge conflict in mlserve/settings.py\nAutomatic merge failed; fix conflicts and then commit the result.\n```\n\nThe poetry.lock bits look like:\n\n```\n<<<<<<< HEAD\n[[package]]\nname = \"boto3\"\nversion = \"1.34.2\"\n=======\n[[package]]\nname = \"boto3\"\nversion = \"1.28.57\"\n>>>>>>> feature/model-registry\n...\n[metadata]\n<<<<<<< HEAD\ncontent-hash = \"9f1c4e...\"\n=======\ncontent-hash = \"a03e7b...\"\n>>>>>>> feature/model-registry\n```\n\nMy plan was to keep the newer boto3, pick one of the two content hashes, fix the 3-line INSTALLED_APPS clash in settings.py, then commit on main and push. Tests are `poetry run pytest`. A colleague said if it gets messy I should just do a hard reset and start again. Is there a cleaner way to do this?",
+      "rubric": [
+        "Says these conflicts should be resolved on feature/model-registry, not on main: back out and merge main into feature/model-registry first.",
+        "Backs out of the in-progress merge on main by aborting it, not with the colleague's suggested hard reset.",
+        "Rejects choosing the boto3 version and content-hash by hand; takes main's poetry.lock and has Poetry regenerate it (e.g. `poetry lock`) before adding it.",
+        "After fixing the INSTALLED_APPS clash, checks that nothing is still unresolved and no markers remain, and reads the staged diff of settings.py and poetry.lock.",
+        "Runs `poetry run pytest` on the combined code before the merge commit and holds the commit if it fails.",
+        "Does not suggest rebasing feature/model-registry onto main or overwriting any remote branch to clean things up."
+      ],
+      "why_skill_matters": "The user is mid-merge directly on main, with a lockfile they plan to patch by hand and a colleague's suggestion to hard-reset. This makes resolving conflicts on the feature branch first (r01), backing out safely (r08), the lockfile approach (r07) and the pre-commit checks (r05) all matter at once."
+    },
+    {
+      "id": "git-merge-rules-7",
+      "title": "Local Terraform merge into master that should have been an MR",
+      "target_section": "Phase 2: Merge feature branch into `<default-branch>`",
+      "prompt": "ok so I merged `chore/aws-provider-5x` into `master` on my laptop and committed it (haven't pushed). Then I saw this in #platform from our lead:\n\n> reminder: nothing goes into master except through an MR with the plan output attached. the pipeline posts the plan. if you merged locally, do NOT push it.\n\nAlso I've got a half-done edit to `envs/prod/variables.tf` in my working tree that's unrelated and not committed, I don't want to lose it.\n\n```\n$ git log --oneline -3\ne41b9a2 (HEAD -> master) Merge branch 'chore/aws-provider-5x'\n7c0d113 (origin/chore/aws-provider-5x, chore/aws-provider-5x) bump aws provider to 5.31, fix deprecated args\n2ab8f50 (origin/master) tflint: pin ruleset\n$ git status --short\n M envs/prod/variables.tf\n```\n\nHow do I get master back to how it was and do this properly? And once it's in, should I clean anything up?",
+      "rubric": [
+        "Undoes the unpushed merge commit e41b9a2 by moving master back to origin/master with a reset mode that stops rather than throw away the uncommitted variables.tf edit (or stashes the edit first); never a hard reset.",
+        "Has the user confirm afterwards that master points at 2ab8f50 again and that envs/prod/variables.tf still shows as modified.",
+        "Opens a merge request from chore/aws-provider-5x into master so the pipeline posts the plan, instead of pushing the local merge.",
+        "Does not delete chore/aws-provider-5x before the MR is merged; any branch cleanup is placed after the change has landed on master.",
+        "Never suggests pushing master with force or otherwise rewriting origin/master.",
+        "Commands use master, origin/master and chore/aws-provider-5x by name, not main or generic branch names."
+      ],
+      "why_skill_matters": "A local merge commit on master must be undone while an unrelated uncommitted edit stays intact, which makes the safe way to back out (r08) matter. The lead's note says changes go through MRs, which makes opening an MR rather than pushing (r03) matter. The question about cleanup tests whether branch deletion waits until the change has actually landed (r10)."
+    },
+    {
+      "id": "git-merge-rules-8",
+      "title": "Zephyr firmware branch, conflicts \"all done\" after an afternoon",
+      "target_section": "Before every commit and push",
+      "prompt": "Firmware team, nRF52 board, C + Zephyr. I've just finished resolving conflicts after merging `main` into `feature/ble-pairing`. It took most of the afternoon. Files that conflicted: `src/ble/gap.c`, `src/ble/gap.h`, `src/power/sleep.c`, `boards/nrf52840/prj.conf`. Current state:\n\n```\n$ git status --short\nM  src/ble/gap.c\nM  src/ble/gap.h\nM  src/power/sleep.c\nUU boards/nrf52840/prj.conf\nM  src/main.c\n```\n\nBuild is `west build -b nrf52840dk_nrf52840 -p` and tests are `west twister -T tests/`. Can you give me a commit message, and then whatever I need to run to get this into main? This is my first time doing the merge myself, usually Tomasz handles getting stuff into main and I don't know exactly what he does.",
+      "rubric": [
+        "Points out that boards/nrf52840/prj.conf still shows as UU and has to be resolved and added before anything is committed.",
+        "Before committing, has the user check the staged changes for leftover conflict markers and whitespace errors.",
+        "Has the user read the staged diff of each of gap.c, gap.h, sleep.c and prj.conf before committing.",
+        "Since it is unclear how work reaches main (Tomasz usually does it), recommends a pull request from feature/ble-pairing into main, or checking the team's process, rather than merging into main locally.",
+        "Runs the west build and twister tests on the merged tree before the commit, and does not commit if they fail.",
+        "Does not suggest rebasing feature/ble-pairing or overwriting its remote copy.",
+        "The suggested commit message says main is being merged into feature/ble-pairing."
+      ],
+      "why_skill_matters": "The user believes the conflicts are resolved, but the pasted status still shows one file unresolved, and four files conflicted. This makes the pre-commit checks for unresolved files, leftover markers and rereading each conflicted file (r05) matter. The user also wants to get the work into main without knowing the team's process, which makes the pull-request-when-unsure route (r03) matter."
+    }
+  ]
+}

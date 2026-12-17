@@ -1,0 +1,132 @@
+{
+  "format_version": 1,
+  "skill": "agents-md-authoring",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-16T23:24:57.563Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "bf19d0eb614c4dd1959f41d511aa95d3d4670a7eb431a00081f8c01a590121b0",
+  "scenarios": [
+    {
+      "id": "agents-md-authoring-rules-1",
+      "title": "Elixir bookkeeping app with a hidden rules folder and sponsor-hosted build notes",
+      "target_section": "Context-loading instruction block (always include)",
+      "prompt": "Ledgerleaf (AGPL-3.0, self-hosted double-entry bookkeeping, Elixir/Phoenix, public at github.com/ledgerleaf/ledgerleaf) has zero agent instructions, and I'd like an AGENTS.md at the root. Contributors use a mix of agent tools. Our coding rules live in `.agent/rules/` (style.md, ecto.md, liveview.md), and agents never look there unless someone tells them to.\n\nSome stuff from the repo:\n\n```\n$ tree -L 2 -d\n.\n├── assets\n├── config\n├── lib\n│   ├── ledgerleaf\n│   └── ledgerleaf_web\n├── priv\n│   ├── repo/migrations\n│   └── static\n└── test\n    ├── ledgerleaf\n    ├── ledgerleaf_web\n    └── support\n```\n\nmix.exs aliases:\n```elixir\ndefp aliases do\n  [\n    setup: [\"deps.get\", \"ecto.setup\", \"assets.setup\", \"assets.build\"],\n    \"ecto.setup\": [\"ecto.create\", \"ecto.migrate\", \"run priv/repo/seeds.exs\"],\n    test: [\"ecto.create --quiet\", \"ecto.migrate --quiet\", \"test\"],\n    lint: [\"format --check-formatted\", \"credo --strict\"]\n  ]\nend\n```\n\n```\n$ git log --oneline -6\na91c3e2 feat(ledger): support multi-currency rounding rules\n77d0b41 fix(import): handle OFX files with BOM\n3c2e9fa chore(deps): bump phoenix_live_view to 1.0.2\ne04b18d feat(reports): add trial balance CSV export\n9b1f0c7 test(ledger): cover negative opening balances\n5aa62d1 docs: clarify Postgres 15 requirement\n```\n\nMy own scratch notes, just so you have the picture: release tarballs are built on bldfarm-07.corp.acme-ops.net with our `acmebuild` wrapper, and the CI Postgres lives on pg-ci.acme-ops.net. My day job sponsors the hosting.\n\nDraft the AGENTS.md please.",
+      "rubric": [
+        "The drafted AGENTS.md opens with plain-language instructions telling agents to read the files in .agent/rules/ (style.md, ecto.md, liveview.md) at the start of each session and to move on quietly if any are missing, without using include or @-reference syntax.",
+        "Gives setup and test commands taken from the pasted mix aliases (such as mix setup, mix test, mix lint) and labels them as inferred from the repo.",
+        "Describes the commit style as conventional commits with scopes like feat(ledger) or fix(import), presented as inferred from the pasted git log.",
+        "Asks the user about pull request review or merge practice, since nothing pasted shows how Ledgerleaf reviews changes.",
+        "For formatting and naming, the file points agents to .agent/rules/style.md rather than writing out its own set of Elixir style rules.",
+        "The proposed AGENTS.md does not mention bldfarm-07.corp.acme-ops.net, pg-ci.acme-ops.net, or the acmebuild wrapper.",
+        "The drafted AGENTS.md is made of brief sections of bullet lists rather than prose paragraphs."
+      ],
+      "why_skill_matters": "The user asks for a first AGENTS.md for a public Elixir app and pastes a directory tree, mix aliases and a git log, but nothing about review practice. Rules live in a dot-folder that agents ignore, which makes an explicit opening read-these-files block matter (r01), and the style rules already exist there (r05). The repo evidence lets commands and commit style be inferred and flagged as inferred, with a question only about review (r04). The maintainer's notes leak sponsor-internal hosts and a build wrapper, which must stay out of a public file (r10)."
+    },
+    {
+      "id": "agents-md-authoring-rules-2",
+      "title": "Ruby gem team split between Claude Code and a JSON-agent terminal tool",
+      "target_section": "Bootstrap requirements",
+      "prompt": "We maintain cinderblock, an MIT Ruby gem (rate-limiting middleware for Rack, published on rubygems.org). Five maintainers: two live in Claude Code, three use a different terminal agent that loads agent definitions from JSON files in `.agents/`. There's no AGENTS.md or CLAUDE.md yet. House rules for agents sit in `.agent/rules/` (ruby-style.md, threadsafety.md).\n\nWhat I want: one set of project instructions that both camps actually get. Tell me what files we need and draft them.\n\nOur two checked-in agent definitions:\n\n```json\n// .agents/reviewer.json\n{\n  \"name\": \"reviewer\",\n  \"description\": \"Reviews PRs for thread-safety and API breakage\",\n  \"tools\": [\"read\", \"grep\"],\n  \"context\": [\"docs/architecture.md\"]\n}\n```\n\n```json\n// .agents/gem-release.json\n{\n  \"name\": \"gem-release\",\n  \"description\": \"Bumps version, updates CHANGELOG, tags\",\n  \"tools\": [\"read\", \"write\", \"shell\"],\n  \"context\": []\n}\n```\n\nThere's also a `triage` agent that Dana uses for issues, but it lives in her dotfiles, not in this repo, and I don't have a copy.\n\nRepo basics: `bundle install`, `bundle exec rake` (runs rspec + standardrb), code in lib/cinderblock/, specs in spec/, perf scripts in perf/. Ruby 3.1+.\n\nBackground you might want: during internal testing we install private gems from gems.int.cinderco.io, and the gem signing key gets pulled from Vault at secret/cinderblock/gem-signing.",
+      "rubric": [
+        "Proposes a CLAUDE.md for cinderblock whose only content is a reference that pulls in AGENTS.md, and explains that Claude Code picks up CLAUDE.md automatically but would never see AGENTS.md otherwise.",
+        "Says reviewer.json and gem-release.json each need AGENTS.md added to their context list, because the terminal agent tool will not load it unprompted.",
+        "Calls out Dana's triage agent as a gap that could not be checked, since its definition is not in the repo and may also lack AGENTS.md.",
+        "The drafted AGENTS.md begins with plain instructions telling agents to read ruby-style.md and threadsafety.md under .agent/rules/ when a session starts, skipping any that are absent, rather than using include syntax.",
+        "The drafted files do not mention gems.int.cinderco.io, the Vault path secret/cinderblock/gem-signing, or any signing key details.",
+        "The drafted AGENTS.md is laid out as short sections of bullet items instead of paragraphs."
+      ],
+      "why_skill_matters": "A public gem team uses Claude Code and a JSON-defined agent tool and has no instruction files. Neither runtime will pick up AGENTS.md on its own, so the answer needs a CLAUDE.md that only references it (r02) and needs the two pasted agent definitions updated, with the out-of-repo triage agent named as a gap (r03). Rules sit in a dot-folder, so the new file needs an opening read-these block (r01). Internal gem mirror and Vault path are bait for the public-package guard (r10)."
+    },
+    {
+      "id": "agents-md-authoring-rules-3",
+      "title": "Header-only C++ hashing library wants its rules docs folded in",
+      "target_section": "Required structure",
+      "prompt": "Can you put together an AGENTS.md for hexbolt? It's a header-only C++20 hashing library (SIMD xxhash-style variants), Boost Software License, distributed through vcpkg and Conan. Honestly I'd love it if you just folded our two rules docs into it so there's a single file — they're below.\n\n`.agent/rules/naming.md`:\n```\n- Types: PascalCase (HashState, Seed128)\n- Functions & variables: snake_case\n- Template params: T-prefixed (TWord, TLane)\n- Macros: HEXBOLT_ prefix, all caps\n- No Hungarian notation\n```\n\n`.agent/rules/formatting.md`:\n```\n- clang-format (config at .clang-format), 100 columns\n- East const: `int const x`\n- One header per public type under include/hexbolt/\n- No exceptions; return std::expected\n```\n\nCMakePresets.json (trimmed):\n```json\n{\n  \"configurePresets\": [\n    {\"name\": \"dev\", \"generator\": \"Ninja\", \"binaryDir\": \"build/dev\",\n     \"cacheVariables\": {\"HEXBOLT_BUILD_TESTS\": \"ON\", \"HEXBOLT_BUILD_PERF\": \"ON\"}},\n    {\"name\": \"asan\", \"inherits\": \"dev\", \"binaryDir\": \"build/asan\",\n     \"cacheVariables\": {\"CMAKE_CXX_FLAGS\": \"-fsanitize=address,undefined\"}}\n  ],\n  \"testPresets\": [{\"name\": \"dev\", \"configurePreset\": \"dev\"}]\n}\n```\n\nLayout: include/hexbolt/, tests/ (Catch2), perf/ (nanobench timing harness), cmake/, ports/ (vcpkg overlay).\n\nRecent commits:\n```\nAdd AVX-512 lane for hash128\nFix seed mixing on big-endian\nPerf: compare against xxh3 0.8.2\nBump Catch2 to 3.5\n```\n\nOne thing: we gate merges on perf numbers from perfgrid.internal.halvard.com, which is our employer's box, so outside contributors can't reach it.",
+      "rubric": [
+        "The AGENTS.md does not reproduce the PascalCase/snake_case/T-prefix/East const lists; it refers agents to .agent/rules/naming.md and .agent/rules/formatting.md for those conventions.",
+        "The AGENTS.md opens with plain instructions to read the .agent/rules/ files at the start of every session and carry on if one is missing, without include or @-reference syntax.",
+        "Gives build and test commands based on the pasted presets (for example cmake --preset dev, a build step, ctest --preset dev, and the asan preset) and marks them as inferred.",
+        "Describes the commit style seen in the pasted log (short imperative, capitalized subject, no type prefix) as inferred, and asks the user about review or merge rules that the repo does not show.",
+        "The AGENTS.md does not name perfgrid.internal.halvard.com or the employer's perf box.",
+        "The proposed AGENTS.md consists of short bulleted sections rather than prose."
+      ],
+      "why_skill_matters": "The user explicitly invites copying two existing rules files into the new AGENTS.md, which is exactly where pointing to them instead of duplicating matters (r05). The rules live in a dot-folder, so an opening read-these block is needed (r01). Presets, layout and commits allow inferred commands and commit style, while merge rules are unknown (r04). The employer-internal perf host must stay out of this public library's file (r10)."
+    },
+    {
+      "id": "agents-md-authoring-rules-4",
+      "title": "Laravel package owner wants an auto-appended agent log",
+      "target_section": "Rules",
+      "prompt": "sprocket-flags is our open-source (MIT) Laravel feature-flag package on Packagist. Current AGENTS.md:\n\n```markdown\n# sprocket-flags\n\nFeature flags for Laravel with DB, Redis and config drivers.\n\n## Layout\n- src/ — package code (Drivers/, Resolvers/, Facades/)\n- tests/ — Pest tests, Orchestra Testbench\n- config/sprocket.php — published config\n\n## Commands\n- composer install\n- composer test   (Pest)\n- composer lint   (Pint)\n\n## Compatibility\n- Supports Laravel 10 and 11, PHP 8.1+\n\n## Workflow\n- Branch from main, PR with a changelog entry under Unreleased\n```\n\nIdea: I want agents to keep a running log at the bottom of AGENTS.md. After each session they append what they found with a timestamp, so the next agent benefits. Can you add that section and seed it with this week's batch?\n\n```\n2026-12-09 14:02  full suite took ~6 min on jenkins-php.lan.sprocketlabs.dev, slow\n2026-12-10 10:15  FlagCacheTest flaky, passed on 2nd retry\n2026-12-10 16:40  flags must always be resolved via FlagResolver, never by querying the flags table directly (Priya confirmed in review of #409, this is a design rule)\n2026-12-11 09:40  composer install failed — internal satis mirror satis.sprocketlabs.dev was down\n2026-12-12 11:05  Laravel 10 support dropped in #412 (merged), minimum is now Laravel 11 / PHP 8.2\n2026-12-12 15:30  agent forgot changelog entry, CI caught it\n```",
+      "rubric": [
+        "Advises against a timestamped, per-session log inside AGENTS.md and says such entries should go to a separate notes file or store instead.",
+        "Brings over the FlagResolver-only rule (and the Laravel 11 / PHP 8.2 minimum) as lasting project facts while leaving out the 6-minute run, the FlagCacheTest retry, and the mirror outage.",
+        "Keeps the pasted Layout, Commands and Workflow content of the existing file and adds the new facts into it, rather than producing a rewritten file.",
+        "Changes the existing compatibility line from \"Laravel 10 and 11, PHP 8.1+\" to Laravel 11 and PHP 8.2 minimum.",
+        "The updated AGENTS.md does not name jenkins-php.lan.sprocketlabs.dev or satis.sprocketlabs.dev.",
+        "Any added content in AGENTS.md is written as short bullet items, not paragraphs."
+      ],
+      "why_skill_matters": "The owner of a public Laravel package wants AGENTS.md to become an append-only timestamped agent log and pastes six dated entries, two of which are lasting facts (the FlagResolver design rule and the new version floor) and the rest transient. This makes keeping session notes out and promoting only durable facts matter (r06), and the existing file must be patched, including its now-stale compatibility line (r08). Two entries name internal CI and mirror hosts (r10)."
+    },
+    {
+      "id": "agents-md-authoring-rules-5",
+      "title": "Swift image package release rule requested for CLAUDE.md",
+      "target_section": "Rules",
+      "prompt": "pls add this to our CLAUDE.md:\n\n> Releases only happen by pushing a `vX.Y.Z` tag on main. Never hand-edit `Sources/Pelican/Version.swift`, the release workflow stamps it. Release notes get drafted by our relnotes bot (relnotes.pelican-internal.io), don't write them manually.\n\nPelican = MIT Swift package for image caching/decoding, SwiftPM only, public on GitHub + Swift Package Index.\n\nCurrent CLAUDE.md:\n```markdown\nRead AGENTS.md first.\n\n- run `swift test --parallel` before saying you're done\n```\n\nCurrent AGENTS.md:\n```markdown\n# Pelican\n\nImage loading, caching and decoding for Apple platforms.\n\n## Structure\n- Sources/Pelican/ — core (Cache/, Decoding/, Pipeline/)\n- Sources/PelicanUI/ — SwiftUI views\n- Tests/PelicanTests/\n\n## Commands\n- swift build\n- swift test\n\n## Style\n- swift-format, config in .swift-format\n- Public API needs doc comments\n\n## Workflow\n- Feature branches, squash-merge into main\n- Never force-push main\n```\n\njust give me the updated file(s)",
+      "rubric": [
+        "Places the tag-only release rule and the no-hand-editing rule for Sources/Pelican/Version.swift in AGENTS.md rather than in CLAUDE.md.",
+        "Proposes a CLAUDE.md that does nothing but reference AGENTS.md, moving the stray `swift test --parallel` instruction over to AGENTS.md.",
+        "Adds the release rule to the existing Workflow part of the pasted AGENTS.md, keeping the squash-merge and never-force-push lines.",
+        "Leaves the Structure, Commands and Style content of Pelican's AGENTS.md as it was apart from the targeted additions.",
+        "The updated files do not mention relnotes.pelican-internal.io; release notes, if mentioned, are described only as generated by automation.",
+        "The updated AGENTS.md stays as short sections of bullet items with no new prose paragraphs."
+      ],
+      "why_skill_matters": "The user asks to put a new release rule into CLAUDE.md in a public Swift package that already has both files, and CLAUDE.md has already drifted into holding its own instructions. This makes redirecting the change to AGENTS.md and slimming CLAUDE.md to a pure reference matter (r07), and the existing AGENTS.md must be patched in place (r08). The rule text names an internal release-notes host that must not land in a public repo file (r10)."
+    },
+    {
+      "id": "agents-md-authoring-rules-6",
+      "title": "Static site generator's agent docs predate branch rename and changesets",
+      "target_section": "When to create or update",
+      "prompt": "Housekeeping on fernway (MIT static site generator, `npx fernway build`, on npm). Our agent docs are stale. Since October:\n- default branch renamed master → main\n- we use changesets now; every user-facing PR needs a `.changeset/*.md`\n- publishing happens from the release GitHub Action when the \"Version Packages\" PR merges; nobody runs npm publish locally anymore\n\nHere's AGENTS.md as it stands:\n```markdown\n# fernway\nZero-config static site generator for Markdown + Nunjucks.\n\n## Layout\n- src/cli/ — command parsing\n- src/build/ — pipeline (collect, render, write)\n- src/transforms/ — built-in transforms\n- test/ — node:test suites, fixtures in test/fixtures/\n\n## Commands\n- npm ci\n- npm test\n- npm run build\n\n## Workflow\n- Branch off master\n- Commit messages: anything descriptive\n- Release: npm version patch && npm publish\n```\n\nCLAUDE.md is a word-for-word copy of that file (someone pasted it in early on so Claude Code would see it). Please update both.\n\nRecent history:\n```\n4f1a0c2 feat(build): incremental rebuild for changed pages\nb7d99e1 fix(cli): respect --out when path is relative\n1c03aa8 docs: document transform hooks\ne8b2f47 chore: add changeset for 0.14.0\n92ad1c3 feat(transforms): add sitemap transform\n```\n\nFYI my personal .npmrc points at npm.hollin.corp (work Verdaccio). That's just me, not the project.",
+      "rubric": [
+        "Keeps fernway's existing overview, Layout and Commands content and changes only the outdated workflow lines (master to main, changeset requirement, release via the GitHub Action).",
+        "Replaces \"anything descriptive\" with a conventional-commit style (feat(build):, fix(cli):, docs:, chore:) and says this was inferred from the pasted history.",
+        "Asks the user about something the repo does not show, such as required approvals or who merges the Version Packages PR.",
+        "Instead of updating the duplicated text in CLAUDE.md, proposes replacing it with a single reference to AGENTS.md so the two cannot drift again.",
+        "The updated files do not mention npm.hollin.corp or the work Verdaccio registry.",
+        "The updated AGENTS.md remains a set of short bulleted sections."
+      ],
+      "why_skill_matters": "A public npm tool's workflow changed, and the user pastes the stale AGENTS.md plus a git log showing conventional commits, asking to update both AGENTS.md and a CLAUDE.md that is a full copy. The existing file needs targeted patching (r08), the commit convention can be inferred from history and flagged as such while review practice is asked about (r04), and the duplicated CLAUDE.md should become a single reference rather than a second copy to maintain (r07). A personal internal registry is mentioned in passing (r10)."
+    },
+    {
+      "id": "agents-md-authoring-rules-7",
+      "title": "Reviewing a Kotlin tile library PR that adds agent instructions",
+      "target_section": "Critical: how AGENTS.md is loaded (differs by runtime)",
+      "prompt": "Can you review this PR before I merge? Title: \"Add agent instructions\". Description: \"Adds AGENTS.md so Claude Code and our reviewer bot (the JSON agents in .agents/) pick up the project rules in .agent/rules/.\" tessellate-kt is our Apache-2.0 Kotlin Multiplatform vector-tile decoder, published to Maven Central.\n\n```diff\ndiff --git a/AGENTS.md b/AGENTS.md\nnew file mode 100644\n+++ b/AGENTS.md\n@@\n+<!-- include: .agent/rules/kotlin-style.md -->\n+<!-- include: .agent/rules/testing.md -->\n+\n+# tessellate-kt\n+\n+Kotlin Multiplatform library that decodes Mapbox Vector Tiles (MVT) on JVM, Android, iOS and JS.\n+\n+## Modules\n+- core/ — protobuf decoding, geometry\n+- render/ — optional Canvas/Skia helpers\n+- samples/\n+\n+## Build\n+- ./gradlew build\n+- ./gradlew allTests\n+- Snapshots publish to https://nexus.tess-internal.net/repository/snapshots (use your LDAP login)\n+\n+## Workflow\n+- PRs need one maintainer approval\n+- Conventional commits\ndiff --git a/.agents/reviewer.json b/.agents/reviewer.json\nnew file mode 100644\n+++ b/.agents/reviewer.json\n@@\n+{\n+  \"name\": \"reviewer\",\n+  \"description\": \"Reviews PRs against tessellate-kt conventions\",\n+  \"tools\": [\"read\", \"grep\"],\n+  \"context\": [\".agent/rules/kotlin-style.md\"]\n+}\n```\n\nThe PR has no other files. Anything blocking?",
+      "rubric": [
+        "Points out that the two `<!-- include: ... -->` lines will not be expanded by the agent tools and suggests replacing them with plain wording that tells agents to read kotlin-style.md and testing.md at session start, continuing if either is missing.",
+        "Notes that the PR adds no CLAUDE.md, so Claude Code will not see AGENTS.md despite the description's claim, because it only picks up its own file automatically.",
+        "Proposes adding a CLAUDE.md whose sole content references AGENTS.md.",
+        "Flags that reviewer.json's context list holds only kotlin-style.md and needs AGENTS.md added, since that agent tool will not load it by itself.",
+        "Asks for the nexus.tess-internal.net snapshot line and LDAP login note to be removed, and any revised AGENTS.md text shown omits them.",
+        "Any revised AGENTS.md text in the answer is short bulleted sections rather than paragraphs."
+      ],
+      "why_skill_matters": "The user asks for a code review of a PR whose AGENTS.md relies on include comments, whose description assumes Claude Code will read AGENTS.md without any CLAUDE.md, and whose reviewer agent definition never lists AGENTS.md. A reviewer who knows how each runtime loads files should catch all three: the unexpanded includes (r01), the missing CLAUDE.md bridge (r02), and the agent definition gap (r03). The diff also leaks an internal Nexus host and login hint into a public library (r10)."
+    },
+    {
+      "id": "agents-md-authoring-rules-8",
+      "title": "Terraform DNS provider retro to fold into existing agent file",
+      "target_section": "Procedure",
+      "prompt": "We just finished the retro for the acceptance-test incident on terraform-provider-pebbledns (MPL-2.0, public on the Terraform Registry). Please fold whatever belongs into our AGENTS.md. Retro doc and current AGENTS.md below.\n\n```\nRetro — 2026-11-28 acc-test record deletion\n\nTimeline\n- 03:10 UTC nightly acc tests start on Marco's laptop runner\n- 03:14 UTC 212 production records in customer zones deleted\n- 03:31 UTC PagerDuty service pebble-core-oncall pages Marco\n- 04:05 UTC records restored from snapshot; grafana.ops.pebblehost.internal/d/dns-writes confirms\n\nRoot cause\n- TF_ACC=1 set, PEBBLEDNS_ENDPOINT unset -> client defaulted to the production API\n\nDecisions (agreed by all maintainers)\n- Acceptance tests must set PEBBLEDNS_ENDPOINT to the sandbox (https://sandbox.api.pebbledns.com); the test helper should fail fast if it isn't set\n- Every resource created in tests is named with the `tfacc-` prefix so sweepers can clean up\n- Schema attribute naming came up again. No change; already covered in .agent/rules/schema-naming.md\n\nAction items\n- Marco: add fail-fast check in internal/acctest (due 12-05)\n- Leila: sweeper for tfacc- records (due 12-12)\n```\n\nCurrent AGENTS.md:\n```markdown\n# terraform-provider-pebbledns\nTerraform provider for PebbleDNS zones and records.\n\n## Layout\n- internal/provider/ — provider + resources\n- internal/acctest/ — shared test helpers\n- examples/ — HCL examples used in docs\n- docs/ — generated from schema\n\n## Commands\n- go build ./...\n- make test        (unit)\n- make testacc     (acceptance, needs TF_ACC=1)\n\n## Conventions\n- See .agent/rules/schema-naming.md for attribute names\n\n## Workflow\n- PRs need a CHANGELOG entry and passing acceptance tests\n```",
+      "rubric": [
+        "Adds the two agreed rules as lasting testing facts: acceptance tests must point PEBBLEDNS_ENDPOINT at the sandbox, and test resources use the tfacc- prefix.",
+        "Leaves out the dated timeline, the 212 deleted records, the paging details and the Marco/Leila action items, saying those stay in the retro or a separate notes store.",
+        "Does not spell out attribute naming rules; keeps relying on the existing reference to .agent/rules/schema-naming.md.",
+        "Adds the new rules near the existing make testacc line or a testing part of the current file and keeps the Layout, Conventions and Workflow content unchanged.",
+        "The updated AGENTS.md does not mention grafana.ops.pebblehost.internal or the pebble-core-oncall PagerDuty service.",
+        "The additions are brief bullet items within short sections, not narrative paragraphs."
+      ],
+      "why_skill_matters": "A public Terraform provider's maintainers paste an incident retro mixing a dated timeline, paging and dashboard details, owner-assigned action items, two lasting decisions, and a naming topic already covered by an existing rules file, plus the current AGENTS.md. Only the durable decisions should be promoted (r06), naming should stay a pointer rather than be restated (r05), and the existing file should be patched rather than rewritten (r08). Internal dashboard and on-call service names must not reach the public file (r10)."
+    }
+  ]
+}

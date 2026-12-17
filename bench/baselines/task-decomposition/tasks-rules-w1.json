@@ -1,0 +1,137 @@
+{
+  "format_version": 1,
+  "skill": "task-decomposition",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T01:53:02.648Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "681e128a735223f515325a0062f91272db30956a38c0b7efd66acade573e9b4d",
+  "scenarios": [
+    {
+      "id": "task-decomposition-rules-1",
+      "title": "Recipe app split across three developers with clear specialties",
+      "target_section": "Usage",
+      "prompt": "Hey, we're kicking off Pantry Pal next sprint and I need to divide the work between my three devs. Priya is our React person, Tom has mostly written Node/Express APIs, and Ana is strongest on Postgres and data modelling. Can you break this down so they can all start Monday and not keep stepping on each other?\n\nUser stories:\n- PP-1: As a visitor I can sign up and log in with email/password.\n- PP-2: As a cook I can create a recipe with ingredients, steps and a photo.\n- PP-3: As a cook I can search recipes by one or more ingredients I have at home.\n- PP-4: As a cook I can save recipes to my favourites.\n- PP-5: As a cook I can build a weekly meal plan by dragging recipes onto days.\n- PP-6: As a cook I get a shopping list generated from my meal plan, with quantities merged.\n- PP-7: As a cook I can comment on other people's recipes.\n\nDesign notes (approved last week):\n- React SPA, talks to a REST API (Node/Express)\n- Postgres for everything relational; tables roughly: users, recipes, ingredients, recipe_ingredients, favourites, meal_plans, meal_plan_entries, comments\n- Photos uploaded to S3 via pre-signed URLs issued by the API\n- Ingredient search uses Postgres full-text plus a trigram index on ingredient names\n- JWT auth, middleware on every protected route\n\nWe have about three weeks. Just want something I can paste into our planning doc.",
+      "rubric": [
+        "Priya, Tom and Ana each get product capabilities (for example accounts and comments, recipes and search, meal plan and shopping list) that include their own React screens, Express endpoints and Postgres tables, rather than one owning all React, one all the API and one all the database work.",
+        "Recipe creation with a photo (PP-2) sits within one piece of work that covers the form, the pre-signed S3 upload endpoint and the recipes/ingredients tables, instead of being spread over all three people.",
+        "All seven stories PP-1 to PP-7 are placed in a piece of work, and each piece lists the story numbers it covers.",
+        "Every piece of work is owned by Priya, Tom or Ana; none is left without an owner or given to an unnamed placeholder.",
+        "Each piece states its endpoints, tables and screens and what it relies on, such as the meal plan piece consuming recipe IDs and ingredient quantities from the recipes piece through a stated contract and all pieces relying on the JWT middleware.",
+        "The answer opens with a title naming Pantry Pal, gives one section per piece of work with the same labelled fields in each, then a section on contracts shared between pieces and a closing section on risks."
+      ],
+      "why_skill_matters": "The request names three developers by technical specialty, which invites a frontend/backend/database split, and lists seven stories plus a design. It makes grouping by product capability (r01), full story coverage (r02) and ownership by the named people (r05) matter, along with self-contained piece descriptions."
+    },
+    {
+      "id": "task-decomposition-rules-2",
+      "title": "Library app with a dozen stories, some tiny, for four unnamed engineers",
+      "target_section": "Splitting Criteria",
+      "prompt": "We're the city library digital team. Approved scope for the ShelfLife web app below. We have four engineers, haven't decided who goes where yet. Please split this into separate workstreams so each engineer can own one and run with it.\n\n1. Patron signs in with library card number + PIN (we already have an LDAP the card system writes to).\n2. Patron searches the catalogue by title, author, ISBN.\n3. Patron sees real-time availability per branch.\n4. Patron places a hold on a checked-out item.\n5. Patron gets notified (email or SMS) when a hold is ready for pickup.\n6. Patron sees current loans and due dates.\n7. Patron renews a loan online if nobody has a hold on it.\n8. Patron pays overdue fines by card (Stripe).\n9. Staff can change the branch opening hours shown in the site footer. (tiny, maybe half a day)\n10. Staff can mark items as lost/damaged and that updates availability.\n11. Patron can toggle dark mode. (designer insists; about a day)\n12. Patron can export their loan history as CSV.\n\nArchitecture: Next.js front end, a Python FastAPI service, Postgres replica of the ILS (Integrated Library System) synced every 5 minutes, holds and renewals must be written back to the ILS through its SOAP API. Notifications go through our existing city messaging gateway.\n\nRough sizes from the team for the big ones: holds+notifications ~8 days, loans+renewals ~6 days, fines ~5 days, catalogue search+availability ~9 days.",
+      "rubric": [
+        "All twelve stories appear in the split, including the footer opening hours (9), dark mode (11) and CSV loan history export (12).",
+        "Each workstream lists the story numbers it covers, so a reader can confirm none of 1–12 is dropped.",
+        "Workstreams are owned by four numbered placeholder engineers (matching the stated team of four), not left as unassigned and not more or fewer than four owners.",
+        "The half-day footer hours story and the one-day dark mode story are folded into larger workstreams rather than each being a standalone workstream.",
+        "Each workstream states its main parts and outside dependencies, for example holds and renewals depending on the ILS SOAP write-back and notifications on the city messaging gateway."
+      ],
+      "why_skill_matters": "Twelve numbered stories include several minor or awkward ones, and the team is four engineers with no names. This tests that every story is mapped and traceable (r02), that owners are four numbered placeholders (r05), and that tiny items get merged rather than standing alone (r09)."
+    },
+    {
+      "id": "task-decomposition-rules-3",
+      "title": "Marketplace where checkout seems to need the catalog first",
+      "target_section": "Shared Interfaces",
+      "prompt": "ok so here's the situation. Craftly is a handmade-goods marketplace, design review signed off yesterday. I have three engineers (Bea, Ollie, Sam) and I'd really like all three productive from day one. My worry: checkout obviously can't work until there's a catalog with products and prices, and the seller dashboard needs orders to exist, so it feels like I'm stuck doing this in sequence. Order history also needs orders. And checkout needs to know the order history to apply the \"returning buyer\" discount. Ugh.\n\nStories:\n- S1 Seller lists a product with title, photos, price, stock count\n- S2 Buyer browses/filters products by category and price\n- S3 Buyer adds items to cart and checks out with card (Stripe)\n- S4 Buyer with 3+ previous orders gets 5% off automatically at checkout\n- S5 Buyer sees past orders and their status\n- S6 Seller sees incoming orders and marks them shipped\n- S7 Stock decrements on purchase; product shows \"sold out\" at zero\n\nDesign summary:\n- Services: catalog-service (products, stock), order-service (orders, order_items, status), payments via Stripe webhooks\n- Shared Postgres cluster, separate schemas per service\n- users table owned by auth (already exists, not in scope)\n- orders written by checkout flow, read by buyer history and seller dashboard, status updated by seller dashboard\n- stock written by catalog (seller edits) and by checkout (decrement)\n\nHow would you carve this up?",
+      "rubric": [
+        "Checkout work can start on day one against an agreed product, price and stock contract (stubbed or mocked catalog), instead of waiting for the catalog work to be finished.",
+        "The returning-buyer discount (S4) does not create a loop between checkout and order history; it is resolved, for example, by checkout reading an agreed order-count query on the order schema rather than depending on the order history piece being built.",
+        "Names the orders/order_items schema as written by checkout, read by buyer history and seller dashboard, and status-updated by the seller dashboard, and puts agreeing on it before those pieces start (or merges overlapping pieces).",
+        "Names the stock field as written by both seller edits and checkout decrement, and defines who owns it and the contract or operation the other side uses.",
+        "All seven stories S1–S7 are placed in a piece of work.",
+        "Each piece is owned by Bea, Ollie or Sam.",
+        "Each piece states what it receives and produces, for example checkout taking a cart of product IDs and producing an order record and a Stripe payment, with the Stripe webhook named as an outside dependency."
+      ],
+      "why_skill_matters": "The user believes the work must be sequential (checkout after catalog, dashboards after orders) and describes a near-loop via the returning-buyer discount, plus orders and stock written by several areas. It makes avoiding blocking and cycles (r03) and identifying shared schemas agreed up front (r04) matter, with story coverage and named owners as secondary checks."
+    },
+    {
+      "id": "task-decomposition-rules-4",
+      "title": "Fleet maintenance build with three engineers and six weeks",
+      "target_section": "Quality Gate",
+      "prompt": "Need a six-week plan for the FleetCare MVP (maintenance tracking for our trucking customers). Team is Lena, Marcus and Jo, full time, 5-day weeks. Please group into features, assign people, and lay it out week by week. Estimates below are from the team's sizing session, in days.\n\nVehicle registry\n- Import vehicles from CSV: 4\n- Vehicle create/edit/archive: 5\n- VIN lookup via NHTSA API: 3\n\nMaintenance scheduling\n- Service interval rules engine (miles/hours/calendar): 10\n- Calendar view of upcoming services: 6\n- Reminder emails to fleet managers: 4\n\nWork orders\n- Create and assign work order to mechanic: 8\n- Parts used per work order: 6\n- Mechanic mobile view (PWA): 10\n- Photo attachments on work orders: (didn't get to it)\n\nReporting\n- Cost per vehicle report: 7\n- Downtime dashboard: 9\n- Export to accounting (QuickBooks): (didn't get to it)\n\nTelematics\n- Odometer sync from Samsara: 15\n\nPlatform\n- Auth and roles (manager, mechanic, admin): 6\n- Deploy pipeline + staging env: 4\n\nThe goal for the end of six weeks is a fleet manager can register a truck, have its service come due automatically, and a mechanic closes the work order from their phone. Customer demo is end of week 6.",
+      "rubric": [
+        "Works out the team's capacity as 3 people × 6 weeks (18 engineer-weeks, about 90 days) and compares it with the 97 days of estimates the team gave, concluding the plan is over capacity.",
+        "Names specific items to cut or defer to fit, such as the downtime dashboard, Samsara odometer sync or the calendar view, with reference to the demo goal.",
+        "Leaves photo attachments and the QuickBooks export out of the 97-day total, names them as unestimated, and keeps any figures it gives them in a separate, labelled subtotal.",
+        "Keeps the team's estimates unchanged, for example rules engine 10 days, mechanic mobile view 10 days and Samsara sync 15 days.",
+        "Gives photo attachments and the QuickBooks export a number that is clearly marked as the planner's own estimate, not the team's.",
+        "Allocates work for Lena, Marcus and Jo across weeks 1–6 and names the week in which a manager can register a truck, see a service come due and a mechanic can close the work order on a phone.",
+        "States the longest chain of dependent work in weeks (for example auth → registry → rules engine → work orders → mobile view).",
+        "Each feature states its components and outside dependencies, including the NHTSA VIN API, Samsara and QuickBooks where they are kept."
+      ],
+      "why_skill_matters": "The request gives three named engineers, six weeks and day estimates totalling 97 days against 90 days of capacity, with two items unestimated, and asks for a week-by-week plan with a fixed demo goal. It makes the capacity check and cut list (r07), preserved and labelled estimates (r06), and the schedule with critical path and first end-to-end week (r08) matter."
+    },
+    {
+      "id": "task-decomposition-rules-5",
+      "title": "School attendance system with a five-week reporting block",
+      "target_section": "Feature 1: [Feature Name]",
+      "prompt": "Hi! I lead a small team (me = Kwame, plus Sofia, Dan and Mei) building attendance tracking for a school district. We have about ten weeks. I'd like the work broken into features with the tasks under each so everyone knows what they're doing. Here's what we've sized so far:\n\n- Attendance taking (teacher marks present/absent/late per period on a tablet): 8 days\n- Parent notifications (SMS/email when child marked absent, via Twilio): 7 days\n- SIS sync (nightly pull of students, classes, rosters from PowerSchool): 9 days\n- Reporting: 25 days. This is the big one and includes:\n  - state-mandated monthly attendance file (fixed CSV layout, uploaded to the state portal)\n  - teacher and principal dashboards\n  - chronic absence alerts (student missing 10%+ of days)\n  - PDF export of per-student attendance for parent meetings\n- Single sign-on with Google Workspace: no idea how long, nobody has done it here before\n\nMei has done the state file before at a previous district. Sofia knows Twilio. Dan's newest and would like something contained. Hope that's enough to go on.",
+      "rubric": [
+        "The 25-day reporting area is split into two or more features, none much larger than about two weeks for one person (for example state file, dashboards, and alerts plus PDF export).",
+        "The day figures of the reporting parts add up to the original 25 days, or the answer states which figure it changed and why.",
+        "Each feature lists its tasks in order, each with a day estimate and a one-line statement of when it is finished (for example the monthly file passes the state CSV layout validation).",
+        "The 8-day attendance taking, 7-day parent notifications and 9-day PowerSchool sync figures are kept as given.",
+        "Google Workspace SSO is flagged as having no estimate yet rather than being given an unlabelled number of days.",
+        "Every feature is owned by Kwame, Sofia, Dan or Mei.",
+        "Each feature names its components and outside dependencies, such as Twilio for notifications, PowerSchool for the sync and the state portal for the monthly file."
+      ],
+      "why_skill_matters": "The reporting area is sized at 25 days, well over two weeks for one person, within a ten-week window that does not force such a large chunk, and the user asks for features with tasks while one item has no estimate. It makes splitting the large area while keeping totals (r09), ordered tasks with preserved estimates and a flagged unknown (r06), and named owners (r05) matter."
+    },
+    {
+      "id": "task-decomposition-rules-6",
+      "title": "Neobank app where erasure clashes with record retention",
+      "target_section": "Risks and Conflicts",
+      "prompt": "We're an EU fintech building the customer app for a new savings account product. Five engineers on it. Product and legal have signed off the stories below and the architecture. Can you split it into chunks of work for the five of them?\n\nSAV-1 Customer opens an account with ID verification (Onfido).\nSAV-2 Customer links an external bank account for top-ups (open banking via TrueLayer).\nSAV-3 Customer sees balance and transaction list.\nSAV-4 Customer sets up a recurring savings transfer.\nSAV-5 Customer downloads monthly statements as PDF.\nSAV-6 Customer can close their account and have all personal data deleted (GDPR Art. 17).\nSAV-7 Compliance: all transactions and KYC records retained for 7 years after account closure (AML regulation).\nSAV-8 Support agent can look up a customer and see their recent activity.\nSAV-9 Every action by a support agent or admin is logged with who/when/what, and the log is tamper-evident.\nSAV-10 All customer-facing screens meet WCAG 2.1 AA (we're subject to the European Accessibility Act).\n\nArchitecture:\n- Mobile app (React Native) + back-office web (React)\n- Services: onboarding, accounts-ledger, payments, statements, support\n- One customers table (name, address, DOB, ID doc refs) read by onboarding, support, statements and closure\n- Ledger is append-only Postgres\n- Documents in S3 with object lock",
+      "rubric": [
+        "Points out that the deletion in SAV-6 contradicts the 7-year retention in SAV-7 and turns the resolution (for example erasing or pseudonymising personal fields while keeping ledger and KYC records) into scheduled work with an owner.",
+        "Treats WCAG 2.1 AA (SAV-10) as cross-cutting work with an owner and a place in the plan, not as an open note.",
+        "Treats the tamper-evident support/admin action log (SAV-9) as cross-cutting work across services, with an owner and a place in the plan.",
+        "All ten stories SAV-1 to SAV-10 are placed in a chunk of work.",
+        "Names the customers table as used by onboarding, support, statements and closure, and has its schema or access contract agreed before those chunks start.",
+        "Chunks are owned by five numbered placeholder engineers, matching the stated team of five.",
+        "Each chunk states its components and outside dependencies, such as Onfido for onboarding and TrueLayer for top-ups."
+      ],
+      "why_skill_matters": "The stories include a right-to-erasure requirement directly at odds with a 7-year retention requirement, plus cross-cutting audit logging and accessibility, and a customers table used by four services. It makes surfacing conflicts and cross-cutting work as owned, scheduled tasks (r10), full story coverage (r02), a shared schema agreed first (r04) and placeholder owners for five unnamed engineers (r05) matter."
+    },
+    {
+      "id": "task-decomposition-rules-7",
+      "title": "Eight-week week-by-week plan for a conference ticketing platform",
+      "target_section": "Execution",
+      "prompt": "I run a tiny events company and we're building our own ticketing so we can stop paying Eventbrite fees. Devs: me (Rosa), Jamal and Ines. We've got 8 weeks before our spring conference goes on sale, and I want a week-by-week plan.\n\nOur rough sizing, in weeks of one person's time:\n- Event setup (organiser creates event, ticket types, prices, capacity): 3\n- Ticket purchase + Stripe payments + PDF ticket with QR code: 4\n- Check-in app (door staff scan QR on a phone, offline-tolerant): 3\n- Organiser dashboard (sales, revenue, check-in counts): 3\n- Promo codes: 1.5\n- Confirmation and reminder emails (Postmark): 1\n- Waitlist when sold out: 2\n- Reserved seating map: 5\n- Badge printing at the door: 2\n\nStack: Django + Postgres, a small React front end, the check-in app as a PWA. Tickets table holds ticket id, event id, ticket type, buyer, QR token, checked_in_at.\n\nObviously check-in can't happen until tickets are being sold, and tickets can't be sold until events exist, so I assume we go in that order? Jamal is nervous about the seating map. Ines wants to own check-in since she built something similar before.",
+      "rubric": [
+        "Gives a plan for each of weeks 1–8 showing what Rosa, Jamal and Ines are each working on.",
+        "Names the week in which a buyer can purchase a ticket for an organiser-created event and have it scanned at the door with the check-in app.",
+        "States in weeks the length of the longest dependent chain (for example event setup → purchase → check-in).",
+        "Ticket purchase and the check-in app start without waiting for event setup to be finished, working against an agreed event and tickets contract (such as the tickets table fields and QR token format), with no loops between pieces.",
+        "Compares 24 person-weeks of capacity (3 × 8) with the 24.5 weeks of sizing given and names what to cut or defer, such as badge printing or part of the seating map.",
+        "Every piece is owned by Rosa, Jamal or Ines, with Ines on check-in or a stated reason otherwise.",
+        "Each piece states its parts and outside dependencies, such as Stripe for payments and Postmark for emails."
+      ],
+      "why_skill_matters": "The request asks for a week-by-week plan over a fixed eight weeks, assumes a strict sequence (events → tickets → check-in), and gives sizes totalling 24.5 person-weeks against 24 available. It makes the schedule with critical path and first end-to-end week (r08), parallel starts on agreed contracts (r03), the capacity check with cuts (r07) and named owners (r05) matter."
+    },
+    {
+      "id": "task-decomposition-rules-8",
+      "title": "Food bank volunteer app with partial estimates and two developers",
+      "target_section": "Output Format",
+      "prompt": "Volunteer project, so keep it practical. We're building ShiftMate, a volunteer shift app for our food bank. Two devs: Hana (mostly Flutter) and Pablo (mostly backend, Firebase/Cloud Functions). Please split into features for the two of them, with the tasks under each.\n\nWhat it needs to do:\n1. Volunteers browse open shifts by location and date.\n2. Volunteers sign up for a shift; shift shows remaining spots.\n3. Volunteers can cancel up to 1 hour before the shift starts.\n4. Coordinators need the final roster locked 24 hours before each shift so they can plan food handling stations.\n5. Volunteers get an SMS reminder the evening before (Twilio).\n6. Volunteers check in on arrival by scanning a QR code posted at the door.\n7. Coordinators export the roster for a shift.\n8. Several of our regulars are blind or low-vision, so the app has to work properly with TalkBack and VoiceOver.\n\nEstimates we have (days):\n- Shifts data model + Firestore rules: 2\n- Shift browsing screens: 3\n- Sign-up flow: ?\n- Cancellation: 1\n- SMS reminders via Cloud Function + Twilio: 2\n- QR check-in: ?\n- Roster export (CSV to coordinator email): 1\n- Coordinator login: 1.5\n\nNo deadline yet, we just want to know who does what.",
+      "rubric": [
+        "Hana and Pablo each own capabilities covering Flutter screens, Cloud Functions and Firestore data together (for example Hana owning shift browsing and sign-up end to end), rather than Hana taking all Flutter work and Pablo all backend work.",
+        "Each feature lists its tasks in order, giving every task a day figure and a short note on what finished looks like (for example a volunteer receives the Twilio SMS the evening before a test shift).",
+        "The given estimates are kept as stated, for example data model 2 days, shift browsing 3 days, SMS reminders 2 days, coordinator login 1.5 days.",
+        "Sign-up flow and QR check-in are flagged as lacking an estimate rather than silently given a number of days.",
+        "Points out that the 1-hour cancellation window (item 3) contradicts the 24-hour roster lock (item 4) and makes resolving it a planned task with Hana or Pablo as owner.",
+        "Makes TalkBack/VoiceOver support (item 8) planned work with an owner across all volunteer screens, not just a remark.",
+        "Each feature states its components and outside dependencies, such as Twilio for reminders and the shared shifts data model in Firestore."
+      ],
+      "why_skill_matters": "Two developers are described by layer (Flutter vs backend), inviting a frontend/backend split; the user asks for tasks under each feature while two items lack estimates and no schedule is requested; and the needs include a cancellation window that clashes with a roster lock plus a cross-cutting screen-reader requirement. It makes grouping by capability (r01), ordered tasks with preserved and flagged estimates (r06), and owned handling of conflicts and cross-cutting work (r10) matter."
+    }
+  ]
+}

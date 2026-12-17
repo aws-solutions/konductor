@@ -1,0 +1,126 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-integrity",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-16T23:11:17.832Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "498fc6423315b6915f7e10c169115369a603c786c0195eeb3796ebba7242ca26",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-pass-integrity-rules-1",
+      "title": "Wallet transfer split into two updates plus a rename helper",
+      "target_section": "Severity guidance",
+      "prompt": "hey, can you look over this PR before I merge? It's for our wallet service (Postgres, node-pg). I mostly want to know about anything that could leave balances or rows in a bad state, and how bad each problem is so I know what to fix first.\n\n```ts\n// src/wallet/transfer.ts\n12 export async function transfer(fromId: string, toId: string, cents: number) {\n13   const from = await db.query('SELECT balance FROM wallets WHERE id=$1', [fromId]);\n14   if (from.rows[0].balance < cents) throw new InsufficientFunds();\n15   await db.query('UPDATE wallets SET balance = balance - $1 WHERE id=$2', [cents, fromId]);\n16   await db.query('UPDATE wallets SET balance = balance + $1 WHERE id=$2', [cents, toId]);\n17   await recordTransfer(fromId, toId, cents); // inserts a row into transfers\n18 }\n```\n\n```ts\n// src/wallet/nickname.ts\n4 export async function renameWallet(id: string, nickname: string) {\n5   await db.query('UPDATE wallets SET nickname=$1 WHERE id=$2 RETURNING *', [nickname, id]);\n6   const res = await db.query('SELECT * FROM wallets WHERE id=$1', [id]);\n7   return res.rows[0];\n8 }\n```\n\n`db` is a shared pg Pool. Tests are coming in a follow-up PR. Thanks!",
+      "rubric": [
+        "Flags that the debit on line 15 and the credit on line 16 (and the transfers row on line 17) are separate calls, so a crash or error between them leaves money taken from the source wallet but never credited.",
+        "Recommends running the debit, credit and transfers insert on one checked-out client inside a single BEGIN/COMMIT so they all apply or none do.",
+        "Treats the SELECT on line 6 as a minor clean-up, suggesting the row returned by the RETURNING clause on line 5 be used instead.",
+        "Places the split debit/credit problem at a clearly higher severity than the redundant SELECT in renameWallet.",
+        "Does not claim the lone nickname UPDATE in renameWallet needs to be wrapped in an all-or-nothing block.",
+        "Each problem raised names the file and line number, describes a concrete sequence of events where the data goes wrong, and gives a specific code change."
+      ],
+      "why_skill_matters": "The request pastes a money transfer whose debit, credit and audit insert are three independent pool queries, next to a rename function that does one UPDATE with RETURNING and then re-selects the row. The user asks how bad each problem is. This makes the non-atomic multi-record write (r01) and severity ranking (r11) matter, and tests whether the single rename UPDATE is wrongly treated as needing atomic wrapping (r07)."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-rules-2",
+      "title": "Black Friday stock reservation and charge retries",
+      "target_section": "What to look for",
+      "prompt": "We're hardening checkout before Black Friday. Two changes in this PR. Please review them for anything that could corrupt stock counts or money movement under load. We expect a few hundred concurrent checkouts on hot SKUs.\n\n```python\n# inventory/reserve.py\n21 def reserve(sku: str, qty: int) -> None:\n22     item = inventory.find_one({\"sku\": sku})\n23     if item[\"available\"] < qty:\n24         raise OutOfStock(sku)\n25     item[\"available\"] -= qty\n26     inventory.replace_one({\"sku\": sku}, item)\n```\n\n```python\n# checkout/pay.py\nfrom tenacity import retry, stop_after_attempt, wait_exponential\n\n40 @retry(stop=stop_after_attempt(4), wait=wait_exponential(multiplier=0.5))\n41 def charge_customer(order):\n42     return payments.charges.create(\n43         amount=order.total_cents,\n44         currency=\"usd\",\n45         customer=order.customer_id,\n46     )\n```\n\n`inventory` is a pymongo collection. `payments` is our card processor's Python SDK. The retry was added because we saw read timeouts from the processor during last year's peak. The SDK's `create` accepts an optional per-request key that the processor uses to collapse repeats, but we don't pass anything today.",
+      "rubric": [
+        "Flags that reserve() reads the document on line 22 and writes the whole thing back on line 26 with no guard, so two concurrent checkouts can both pass the check and one decrement silently disappears, which oversells stock.",
+        "Proposes a guarded atomic write such as find_one_and_update / update_one filtering on available >= qty with $inc of -qty, or a version field that must match.",
+        "Flags that the tenacity retry on charge_customer can bill the customer more than once when an attempt succeeded at the processor but the response timed out.",
+        "Suggests passing a stable per-order value (for example derived from the order id) as the SDK's repeat-collapsing key so all retries map to one charge.",
+        "Each problem raised names the file and line number, describes a concrete sequence of events where the data goes wrong, and gives a specific code change."
+      ],
+      "why_skill_matters": "A read-modify-replace on a hot inventory document and a blind retry decorator around card charge creation are pasted together, with the hint that the SDK supports a dedupe key that is not passed. These make the unguarded overwrite on a contested record (r02) and the retry of a non-repeatable operation (r04) matter."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-rules-3",
+      "title": "Order cancel service with bulk test data inserts",
+      "target_section": "Out of scope",
+      "prompt": "Reviewing a teammate's Go PR for our orders service and I'd like a second opinion focused on consistency of the data. Relevant parts:\n\n```go\n// internal/orders/service.go\n88  func (s *Service) Cancel(ctx context.Context, orderID string) error {\n89      if _, err := s.db.ExecContext(ctx, `UPDATE orders SET status='cancelled' WHERE id=$1`, orderID); err != nil {\n90          return err\n91      }\n92      if _, err := s.db.ExecContext(ctx, `UPDATE stock s SET reserved = s.reserved - l.qty\n93          FROM order_lines l WHERE l.order_id=$1 AND l.sku=s.sku`, orderID); err != nil {\n94          return err\n95      }\n96      return nil\n97  }\n...\n110 func (s *Service) UpdateShippingAddress(ctx context.Context, orderID string, addr Address) error {\n111     _, err := s.db.ExecContext(ctx, `UPDATE orders SET ship_to=$1 WHERE id=$2`, addr, orderID)\n112     return err\n113 }\n```\n\n```go\n// internal/orders/service_test.go\n12 func TestCancel(t *testing.T) {\n13     db := testdb(t)\n14     for i := 0; i < 50; i++ {\n15         db.Exec(`INSERT INTO stock (sku, reserved) VALUES ($1, 5)`, fmt.Sprintf(\"sku-%d\", i))\n16     }\n17     db.Exec(`INSERT INTO orders (id, status) VALUES ('o-1','open')`)\n18     db.Exec(`INSERT INTO order_lines (order_id, sku, qty) VALUES ('o-1','sku-3',2)`)\n19     t.Cleanup(func() { db.Exec(`TRUNCATE orders, order_lines, stock`) })\n20\n21     svc := New(db)\n22     require.NoError(t, svc.Cancel(context.Background(), \"o-1\"))\n23     assertOrderStatus(t, db, \"o-1\", \"cancelled\")\n24     assertReserved(t, db, \"sku-3\", 3)\n25 }\n```\n\nThat's the only test file in the PR. `s.db` is a `*sql.DB`.",
+      "rubric": [
+        "Does not report the looped INSERTs or the TRUNCATE in t.Cleanup in TestCancel (lines 14-19) as a defect.",
+        "Still flags Cancel (lines 89-95), the code TestCancel asserts on: if the stock UPDATE fails after the status UPDATE succeeded, the order is cancelled but its reserved stock is never released.",
+        "Recommends doing both Cancel updates on one sql.Tx from s.db.BeginTx, committing only after both succeed and aborting otherwise.",
+        "Notes that UpdateShippingAddress (lines 110-113) has no test that calls it and checks the stored ship_to value.",
+        "Each problem raised names the file and line number, describes a concrete sequence of events where the data goes wrong, and gives a specific code change."
+      ],
+      "why_skill_matters": "The test file fills tables with a loop of unconditional INSERTs and wipes them with TRUNCATE, which is normal test scaffolding, while the service method the test asserts on performs two dependent updates without atomicity. A second new method that writes to orders has no test at all. This makes the test-setup exemption with its limit (r08), the non-atomic two-write cancel (r01) and the untested write (r03) matter."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-rules-4",
+      "title": "Gift card redeem route skipping existing shared layers",
+      "target_section": "Codebase awareness",
+      "prompt": "Please review this new Express route for our gift card feature. Some context about the codebase, since you can't see it:\n\n- `lib/db/atomic.js` exports `runAtomic(async (client) => {...})`, which runs the callback on one pg client between BEGIN and COMMIT. It's used across `stores/`.\n- `middleware/replayGuard.js` caches the response keyed on the `X-Request-Token` header and returns the cached response on a repeat. It's mounted on `routes/payments.js` and `routes/refunds.js`.\n- Every route reads and writes through `stores/*`. `stores/giftCards.js` already has `debit(code, amount, expectedVersion)`, which runs `UPDATE ... WHERE code=$1 AND version=$3` and bumps the version.\n\nNew file:\n\n```js\n// routes/giftcards.js\n1  const router = require('express').Router();\n2  const { pool } = require('../lib/db/pool');\n3  const { withRetry } = require('../lib/withRetry');\n...\n14 router.post('/giftcards/:code/redeem', async (req, res) => {\n15   const card = (await pool.query('SELECT * FROM gift_cards WHERE code=$1', [req.params.code])).rows[0];\n16   const newBalance = card.balance - req.body.amount;\n17   await pool.query('UPDATE gift_cards SET balance=$1 WHERE code=$2', [newBalance, req.params.code]);\n18   await withRetry(() => pool.query(\n19     'INSERT INTO ledger_entries(card_code, amount) VALUES ($1, $2)',\n20     [req.params.code, -req.body.amount]), 3);\n21   res.json({ balance: newBalance });\n22 });\n23 module.exports = router;\n```\n\nMobile clients retry this POST automatically on network errors. Anything here that could lose or double-count money?",
+      "rubric": [
+        "Points out that the redeem route is not mounted behind the existing replayGuard middleware used by payments and refunds, instead of saying the app has no protection against repeated requests.",
+        "Points out that lines 15-20 go straight to `pool` instead of using stores/giftCards.js debit() and runAtomic, and recommends switching to those existing pieces.",
+        "Flags that line 17 writes a balance computed from the line 15 read with no version match, so two simultaneous redemptions can both spend the same balance.",
+        "Flags that retrying the ledger INSERT on lines 18-20 can create duplicate ledger rows when an earlier attempt committed but its reply was lost.",
+        "Each problem raised names the file and line number, describes a concrete sequence of events where the data goes wrong, and gives a specific code change."
+      ],
+      "why_skill_matters": "The user describes three existing shared pieces (an atomic helper, a replay-guard middleware and a store layer with a version-checked debit), then pastes a route that bypasses all of them. The route does a stale-read balance overwrite and retries a ledger append. This makes flagging the bypass rather than the absence (r09), the unguarded overwrite (r02) and the unsafe retry (r04) matter."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-rules-5",
+      "title": "Profile event consumer and avatar migration error path",
+      "target_section": "What to look for",
+      "prompt": "Kotlin/Spring service, two changes in one PR (yes, I know). I'm worried about data going missing. Can you give it a hard review?\n\n```kotlin\n// ProfileEventConsumer.kt\n30 @KafkaListener(topics = [\"user-created\", \"user-updated\"], groupId = \"profile-svc\")\n31 fun onEvent(evt: UserEvent) {\n32     when (evt.type) {\n33         \"created\" -> profiles.insert(Profile(evt.userId, evt.email, evt.name))\n34         \"updated\" -> {\n35             val p = profiles.findById(evt.userId) ?: return   // created is always published first\n36             profiles.save(p.copy(email = evt.email, name = evt.name))\n37         }\n38     }\n39 }\n```\n\n```kotlin\n// AvatarMigration.kt\n52 fun migrate(userId: String) {\n53     val old = blobs.get(\"avatars/$userId.png\")\n54     try {\n55         blobs.put(\"avatars-v2/$userId.webp\", convert(old))\n56         profiles.setAvatarPath(userId, \"avatars-v2/$userId.webp\")\n57     } catch (e: Exception) {\n58         blobs.delete(\"avatars/$userId.png\")\n59         log.warn(\"avatar migration failed for $userId\", e)\n60     }\n61 }\n```\n\nNotes: user-created and user-updated are separate topics with 12 partitions each, keyed by userId. UserEvent has `userId`, `type`, `email`, `name`, `emittedAt`. The migration runs as a batch job over ~4M users. `convert` throws on corrupt PNGs, and the blob store occasionally returns 503 on put.",
+      "rubric": [
+        "Flags that line 35 assumes the created event is handled before the updated one, but they come from two separate topics with no cross-topic ordering, so an early update is silently dropped by the `?: return`.",
+        "Proposes a concrete sequencing approach, such as one topic keyed by userId, or using emittedAt/a version to upsert and ignore older events, or parking updates until the create lands.",
+        "Flags that the catch block on line 58 deletes the original PNG when convert or the v2 put fails, so the user is left with no avatar at all.",
+        "Suggests leaving the original in place on failure and undoing any completed step (removing a written v2 blob or reverting the avatar path) rather than deleting the source.",
+        "Each problem raised names the file and line number, describes a concrete sequence of events where the data goes wrong, and gives a specific code change."
+      ],
+      "why_skill_matters": "A Kafka listener over two separate topics assumes created precedes updated and drops updates otherwise. A migration catch block deletes the original blob on any failure, including a known corrupt-input case and a known transient 503. This makes cross-event ordering without sequencing (r05) and the destructive error path (r06) matter."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-rules-6",
+      "title": "CMS publish failure wipes page body",
+      "target_section": "Output format",
+      "prompt": "Django CMS change for review. Our editors lost a homepage draft last month and I want this PR checked carefully for anything that could destroy content or write data without coverage.\n\n```python\n# cms/publish.py\n14 def publish_page(page_id, new_body):\n15     page = Page.objects.get(pk=page_id)\n16     page.body = new_body\n17     page.status = \"published\"\n18     page.save()\n19     try:\n20         search_index.reindex(page)\n21         cdn.purge(page.url)\n22     except Exception:\n23         page.body = \"\"\n24         page.status = \"draft\"\n25         page.save()\n26         raise\n```\n\n```python\n# cms/views.py\n40 @require_POST\n41 def schedule_unpublish(request, page_id):\n42     ScheduledJob.objects.create(page_id=page_id, action=\"unpublish\", run_at=request.POST[\"at\"])\n43     return JsonResponse({\"ok\": True})\n```\n\n```python\n# tests/test_publish.py  (whole file in this PR)\ndef test_get_page_renders(client, page): ...\ndef test_publish_page_happy_path(page, mock_index, mock_cdn):\n    publish_page(page.pk, \"<p>hi</p>\")\n    page.refresh_from_db()\n    assert page.status == \"published\"\n```\n\nThe CDN purge API times out a few times a week.",
+      "rubric": [
+        "Flags lines 23-25: when reindex or the CDN purge fails, the page body is set to empty and saved, so both the earlier content and the new body are gone.",
+        "Suggests capturing the previous body and status before line 16 and restoring those on failure, or not touching the stored page in the except block.",
+        "Notes that schedule_unpublish (line 42) creates ScheduledJob rows but no test in the PR calls it.",
+        "Notes that the failure branch of publish_page, which writes to the page, is not exercised by any test (only the happy path is).",
+        "Each problem raised names the file and line number, describes a concrete sequence of events where the data goes wrong, and gives a specific code change.",
+        "Each finding opens with a line naming its severity level, the area reviewed and the file:line, followed by a separate problem statement and a separate fix statement."
+      ],
+      "why_skill_matters": "The except block of a publish function blanks the page body instead of restoring the prior version, and a known flaky CDN makes that path likely. A new view writes ScheduledJob rows and the error branch also writes, yet the only tests cover a read and the happy path. This makes the destructive error path (r06) and the untested writes (r03) matter, and the finding layout (r12)."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-rules-7",
+      "title": "Device webhook handler assumes vendor callback order",
+      "target_section": "Codebase awareness",
+      "prompt": "quick review pls. New webhook handler for our IoT vendor (TypeScript, MongoDB).\n\n```ts\n// src/handlers/deviceWebhook.ts\n1  import { mongo } from '../db/mongo';\n...\n8  export async function handleVendorWebhook(evt: VendorEvent) {\n9    if (evt.kind === 'reading') {\n10     await mongo.collection('readings').insertOne({ deviceId: evt.deviceId, value: evt.value, at: evt.sentAt });\n11     return;\n12   }\n13   // vendor fires online then offline, so last write wins is fine\n14   await mongo.collection('devices').updateOne(\n15     { _id: evt.deviceId },\n16     { $set: { status: evt.kind === 'online' ? 'up' : 'down' } },\n17   );\n18 }\n```\n\nStuff you should know:\n- Every other handler goes through `src/store/`. `DeviceStore.setStatus(id, status, sentAt)` only applies the change if `sentAt` is newer than the stored `lastSeenAt`. `ReadingStore.append(reading)` is what the other ingest paths use for readings.\n- Vendor docs: \"Webhooks are delivered at least once, may be delivered concurrently, and are not guaranteed to arrive in the order events occurred. Each payload includes sentAt.\"\n- Ops dashboard pages on-call when a device shows `down`.",
+      "rubric": [
+        "Flags the assumption on lines 13-16: since the vendor delivers out of order and concurrently, a delayed \"online\" landing after \"offline\" leaves a dead device shown as up (or vice versa, paging on-call wrongly).",
+        "Recommends calling the existing DeviceStore.setStatus with evt.sentAt, which already discards older events, and flags the handler for bypassing it, rather than designing a new ordering scheme from scratch.",
+        "Notes that line 10 writes readings directly to the collection instead of going through ReadingStore.append like the other ingest paths.",
+        "Does not ask for the single readings insertOne on line 10 to be wrapped in a multi-document session or other all-or-nothing block.",
+        "Each problem raised names the file and line number, describes a concrete sequence of events where the data goes wrong, and gives a specific code change."
+      ],
+      "why_skill_matters": "A webhook handler relies on a comment that online precedes offline, although the pasted vendor docs say there is no ordering. The repo already has a store method that drops stale events by sentAt, and the handler also skips the readings store. The readings write is a single insert. This makes ordering without sequencing (r05), flagging bypass of existing layers (r09) and not over-demanding atomicity for a lone insert (r07) matter."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-rules-8",
+      "title": "Concert seat hold service with bulk spec data setup",
+      "target_section": "Out of scope",
+      "prompt": "Rails app for concert ticketing. Here's the diff for seat holds. On-sale for a big tour is next week, so lots of people will hammer the same seats at once. Please review for consistency problems and tell me what actually matters vs. nice-to-have.\n\n```ruby\n# app/services/seat_hold.rb\n10 def hold!(seat_id, user_id)\n11   seat = Seat.find(seat_id)\n12   seat.update_columns(held_by: user_id, held_until: 10.minutes.from_now)\n13   Seat.find(seat_id)\n14 end\n...\n30 def log_view(seat_id, user_id)\n31   SeatView.create!(seat_id: seat_id, user_id: user_id)\n32 end\n```\n\n```ruby\n# spec/services/seat_hold_spec.rb\n4  before(:each) do\n5    Seat.insert_all(200.times.map { |i| { id: i + 1, section: \"A\", row: i / 20 } })\n6  end\n7  after(:each) { Seat.delete_all }\n8\n9  it \"holds a seat for the user\" do\n10   seat = SeatHold.new.hold!(7, 42)\n11   expect(seat.held_by).to eq(42)\n12 end\n```\n\n`update_columns` skips validations and callbacks and writes straight to the DB. `SeatView` is an analytics table, append-only, nothing else depends on it. The seat's in-memory object already reflects the new columns after line 12.",
+      "rubric": [
+        "Flags line 12 for writing held_by with no check that the seat is still free (for example `WHERE held_by IS NULL OR held_until < now`), so two buyers clicking at once both get a success and the first hold is silently replaced.",
+        "Treats the extra Seat.find on line 13 as a minor tidy-up (return the already-updated `seat` object), not as a serious defect.",
+        "Ranks the double-hold problem on line 12 as the most severe item, clearly above the line 13 re-fetch.",
+        "Does not report the insert_all in before(:each) or the delete_all in after(:each) of the spec as a problem.",
+        "Does not ask for the single SeatView.create! on line 31 to be wrapped in an all-or-nothing block.",
+        "Each problem raised names the file and line number, describes a concrete sequence of events where the data goes wrong, and gives a specific code change."
+      ],
+      "why_skill_matters": "A seat hold blindly overwrites held_by on a highly contested row and then re-fetches the seat even though the in-memory object is current. The spec loads 200 rows with insert_all and wipes them afterwards, and an analytics logger does a single create. The user asks what matters versus nice-to-have. This makes the contested blind overwrite (r02), severity ranking with a minor re-read (r11), the test-setup exemption (r08) and not demanding atomicity for a lone insert (r07) matter."
+    }
+  ]
+}

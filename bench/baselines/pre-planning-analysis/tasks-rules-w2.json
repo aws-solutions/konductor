@@ -1,0 +1,134 @@
+{
+  "format_version": 1,
+  "skill": "pre-planning-analysis",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T00:20:30.623Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "59badd0015a5384bd9a1404152ca66558c5a53382bb52974a0d3435f0081c5d6",
+  "scenarios": [
+    {
+      "id": "pre-planning-analysis-rules-1",
+      "title": "Payroll withholding rewrite bundled with a new Colorado deduction",
+      "target_section": "Refactoring",
+      "prompt": "Quick one. Priya on my team put up a proposal and I want to know how to set it up for the rest of the team.\n\nContext: our Django payroll app has `payroll/tax.py`, about 1,800 lines. Almost all of it is `calculate_withholding()`, a giant nested if/elif over the 9 states we currently run payroll in (CA, NY, TX, WA, IL, MA, NJ, GA, OR). Every client's paychecks go through it. Tests: 34 unit tests, mostly happy-path, and nobody is confident they cover the weird cases (supplemental wages, mid-year moves, reciprocity between NJ and PA residents).\n\nPriya's proposal, pasted from her doc:\n\n> 1. Replace the if/elif tree with a `StateTaxStrategy` class per state, registered in a dict.\n> 2. While we're in there, add Colorado FAMLI premium deduction (0.45% employee share) because our first Colorado client starts with the March 15 payroll run.\n> 3. Ship it as one PR so we only have to review tax.py once.\n> 4. Rename a few fields on `PayStub` (`st_wh` -> `state_withholding`) for readability.\n\nShe estimates two weeks. March 15 is about five weeks out. We have a staging environment with last year's anonymized payroll runs loaded, but we've never used it for comparisons.\n\nWhat's the right way to approach this?",
+      "rubric": [
+        "Names what kind of work this is (mainly a restructuring of the withholding code with a new Colorado deduction attached), says how sure it is, and explains why.",
+        "Recommends that the per-state strategy rewrite and the Colorado FAMLI deduction land as separate changes rather than Priya's single PR, with the rewrite confirmed on its own.",
+        "Identifies the withholding amounts for the existing nine states (including supplemental wages, mid-year moves and NJ/PA reciprocity) as what must not change, and proposes checking them, for example against last year's runs in staging, at the start and after each state is moved over.",
+        "Raises how the team would back out the rewrite if a live payroll run produced different numbers, or asks the user about it.",
+        "Spells out what this effort covers, what it leaves out, and what waits for later (for example, the PayStub field renames or other items moved to a later change).",
+        "States openly any assumption it makes, such as whether Colorado has to ship by March 15 regardless of the rewrite, so the user can correct it.",
+        "Presents separately headed parts in this order: kind of work with confidence and reasoning, open uncertainties, questions for the user, ordered roles, then covered, excluded and later items."
+      ],
+      "why_skill_matters": "The request bundles a behavior-preserving rewrite of code that every paycheck depends on with a dated new deduction and some renames, all in one PR, with weak tests. That makes classification (r01), splitting cleanup from feature work (r02), preserved-behavior checks and rollback (r03) and explicit boundaries (r10) matter."
+    },
+    {
+      "id": "pre-planning-analysis-rules-2",
+      "title": "Enterprise audit log promised by sales for a NestJS SaaS",
+      "target_section": "Build from Scratch",
+      "prompt": "We closed a deal with a 3,000-seat enterprise customer and one line in the contract addendum says we'll provide \"audit logs.\" Sales then emailed the customer this:\n\n> \"Our audit logging is SOC2-grade, tamper-proof, exportable to Splunk and Datadog, with configurable retention up to 7 years and real-time alerting on suspicious admin actions.\"\n\nNone of that exists. Our stack: NestJS API, Postgres, React admin console, ~4 years old. Things that might be relevant:\n\n- `src/activity/` – an ActivityFeed module that records stuff like \"Dana commented on Project X\" and shows it in the UI. Writes to an `activity_events` table.\n- `@Tracked('entity.action')` – a decorator someone wrote in 2022 that a handful of controllers use; it emits to ActivityFeed.\n- `src/exports/` – CSV export jobs on BullMQ that customers already use for invoices.\n\nMy plan is to just tell our dev helper \"build audit logs\" and let it go. In our workspace I have these helpers: pm, architect, dev, tester. Customer go-live is in 8 weeks.\n\nCan you get this moving?",
+      "rubric": [
+        "Calls for looking at the existing ActivityFeed module, the activity_events table, the @Tracked decorator and the BullMQ export jobs first, and building audit logging in line with them rather than a brand-new mechanism.",
+        "Asks for the codebase's existing NestJS module layout and testing conventions to be followed by the new work.",
+        "Flags the sales email's extras (tamper-proofing, Splunk and Datadog export, 7-year retention, real-time alerting) as possibly beyond what the contract's \"audit logs\" requires and asks whether each is needed for the 8-week go-live.",
+        "Warns that sending the dev helper off with just \"build audit logs\" rests on an unconfirmed idea of what the customer expects.",
+        "Recommends an ordered sequence using only pm, architect, dev and tester, giving each one's purpose, without naming helpers that were not listed.",
+        "States openly what it is assuming about the customer's actual requirement (for example, which events must be logged) so the user can confirm or correct it."
+      ],
+      "why_skill_matters": "A new feature in an established codebase that already has related building blocks, plus an inflated sales promise and a plan to hand everything to one implementer. This makes reuse of existing patterns (r04), failure-risk flags such as extras and unconfirmed assumptions (r07), and an ordered set of the listed helpers (r09) matter."
+    },
+    {
+      "id": "pre-planning-analysis-rules-3",
+      "title": "Warehouse revenue numbers drifting from Stripe",
+      "target_section": "Research",
+      "prompt": "our revenue dashboard (Snowflake + dbt, data comes in via Fivetran from Stripe) doesn't match Stripe. finance noticed. it's not every day. here's what they sent:\n\n| date | stripe gross | dashboard gross | diff |\n|---|---|---|---|\n| Nov 3 | 48,210.00 | 48,210.00 | 0 |\n| Nov 4 | 51,902.50 | 50,388.10 | -2.9% |\n| Nov 5 | 47,115.00 | 47,339.80 | +0.5% |\n| Nov 6 | 49,880.25 | 49,880.25 | 0 |\n| Nov 7 | 62,407.00 | 61,140.75 | -2.0% |\n\ntheories floating around slack: timezone (dashboard is in America/Chicago?), refunds landing on a different day, Fivetran sync lag, the `fct_payments` dbt model dedupe logic someone changed in October, multi-currency conversion.\n\nnobody owns this. I'd like someone to look into it but I don't want it to turn into a month-long rabbit hole. can you set it up?",
+      "rubric": [
+        "Classifies this as an open-ended look into an unknown cause (not yet a known bug to fix), with a stated confidence and reason.",
+        "Frames one concrete question to answer, such as what explains the gap between Stripe gross and dashboard gross on days like Nov 4, 5 and 7.",
+        "Defines when the work can stop, for example once the listed days' gaps are explained to within an agreed tolerance or attributed to specific causes.",
+        "Gives a time limit for the work and the form the result should take, such as a per-day reconciliation write-up with the causes found.",
+        "Asks the user at least one targeted question, such as which figure finance treats as correct or what size of gap is acceptable, and says why the answer matters.",
+        "Presents the Slack theories (timezone, refund timing, sync lag, October dedupe change, currency) as unverified assumptions to test rather than as established facts."
+      ],
+      "why_skill_matters": "The user has a data discrepancy with several competing theories, no owner, and an explicit fear of an endless hunt. This makes classifying the work as open investigation (r01), bounding it with a question, stop point, time limit and output form (r05), and targeted questions about what counts as correct (r08) matter."
+    },
+    {
+      "id": "pre-planning-analysis-rules-4",
+      "title": "Thinking through Spanish and Portuguese support for a clinic scheduling app",
+      "target_section": "Collaborative",
+      "prompt": "Help me think through how we should go about supporting Spanish and Brazilian Portuguese in our product. I'm the CTO of a 6-person company, so this is mostly going to land on me and one other engineer.\n\nWhat we have:\n- Appointment scheduling app for clinics. React frontend, Go backend.\n- Roughly 2,000 user-facing strings, almost all hardcoded in JSX. A few are built by string concatenation (\"You have \" + n + \" appointments\").\n- Transactional emails and SMS reminders via Postmark templates and Twilio, all English.\n- Dates are formatted with moment.js in about 40 places, US format.\n\nWhy now: a clinic chain in Mexico (around 60 locations) is interested. Someone on their side mentioned they \"also have a few offices in São Paulo.\" No signed deal, no date.\n\nThings I genuinely don't know:\n- machine translation vs. a vendor vs. having the clinic's staff review strings\n- whether to do the frontend first or the reminders first (reminders are what patients actually see)\n- whether we need right now to do proper pluralization/ICU messages or can get away with simpler keys\n\nI don't want you to just pick everything for me. I'd like to figure this out with you step by step.",
+      "rubric": [
+        "Recognizes this as a working-it-out-together request with the user, states a confidence level and gives a reason.",
+        "Lays out options at the user's open decisions (translation source, frontend vs reminders first, simple keys vs ICU plurals) with trade-offs, and leaves the choice to the user.",
+        "Splits the effort into stages with points where the user confirms, for example string extraction, then translation approach, then rollout to reminders or UI.",
+        "Restates its understanding of the goal (winning the Mexico chain, possibly São Paulo) and asks the user to confirm or correct it.",
+        "Asks targeted questions such as whether Brazilian Portuguese is needed at all for the first deal or whether patients or clinic staff are the first audience, and explains how each answer changes the order of work.",
+        "States openly the assumptions it is working from, for example that Mexican Spanish is the first locale or that the second engineer is available, so the user can correct them."
+      ],
+      "why_skill_matters": "The user explicitly wants a step-by-step joint process, lists three undecided choices, and the business driver is soft (no deal, vague mention of São Paulo). This makes classifying the request as collaborative (r01), offering choices with checkpoints and confirmations (r06), and asking targeted questions about the uncertain driver (r08) matter."
+    },
+    {
+      "id": "pre-planning-analysis-rules-5",
+      "title": "Meeting room booking tool with a ticket full of extras",
+      "target_section": "Phase 2: Anti-Pattern Detection",
+      "prompt": "Our office manager asked for a way for people to book our 6 meeting rooms instead of the shared spreadsheet. I told her I'd get it done this sprint (2 weeks, me alone, maybe 50% of my time).\n\nWe already have an internal-tools repo with two small Flask apps (visitor sign-in and snack orders). Both use our Google SSO wrapper, the same Bootstrap layout, and a `db.py` helper that talks to the shared Postgres.\n\nThen my lead edited the ticket. Here's what it says now:\n\n> **TOOLS-88: Room booking**\n> - Book the 6 rooms, see what's free today\n> - Build it as a set of microservices so other offices can reuse it\n> - Sync with Google Calendar, Outlook, and a Slack bot (`/book room-3 2pm`)\n> - Predictive occupancy using ML so we can suggest rooms\n> - Should handle 10k bookings/day eventually\n> - Mobile app would be nice\n\nWe have ~85 people in one office. For the helpers in our setup I've got pm, dev and tester.\n\nCan you break this down so I can start Monday?",
+      "rubric": [
+        "Flags microservices, ML occupancy prediction and a mobile app as additions no one at an 85-person office strictly needs for booking 6 rooms, and asks whether each is really required.",
+        "Flags the 10k bookings/day target as tuning for scale ahead of having a working tool.",
+        "States which TOOLS-88 items are in for this sprint (for example, booking the 6 rooms and today's availability), which are left out, and which are pushed to later (such as Outlook and Slack sync).",
+        "Recommends building it the way the visitor sign-in and snack orders apps are built, reusing the Google SSO wrapper, Bootstrap layout and db.py helper.",
+        "Recommends an order using only pm, dev and tester, with a purpose for each, without naming helpers the user did not mention.",
+        "States openly what it assumes, such as whether the lead's added items are firm requirements or wishes, so the user can check with the lead."
+      ],
+      "why_skill_matters": "A small internal tool whose ticket has been inflated with microservices, ML, multi-calendar sync, a mobile app and a scale target, against a two-week half-time budget. This makes failure-risk flags (r07), firm in/out/later boundaries (r10), reuse of the existing Flask apps (r04) and an order using only the named helpers (r09) matter."
+    },
+    {
+      "id": "pre-planning-analysis-rules-6",
+      "title": "VP's \"make reporting better\" thread with three different complaints",
+      "target_section": "Questions for User (if any)",
+      "prompt": "Our VP dropped this in #product and tagged me. Pasting the thread:\n\n> **Marta (VP Ops):** Reporting is a mess. Can we make it better this quarter? Customers are complaining and so is finance.\n> **Leo (Sales):** +1, the \"Export all orders\" button times out for anyone with more than ~10k rows. Lost a renewal conversation over it last week.\n> **Ines (Finance):** The weekly revenue report in the admin panel doesn't match our ledger. Off by a few hundred to a few thousand euros most weeks. No idea why.\n> **Sam (CS):** Customers keep asking for scheduled reports emailed to them every Monday. Competitor X has it.\n> **Marta:** All good points. Let's get this done.\n\nThat's all I have. No priorities, no budget, no definition of \"better.\" We're a logistics SaaS, Rails + Postgres, reports are generated synchronously in a controller.\n\nIn our assistant setup I can use these helpers: pm, architect, dev, researcher. Turn this into something they can actually work on.",
+      "rubric": [
+        "Recognizes that the thread mixes different kinds of work (the export timeout, the unexplained ledger mismatch, the new scheduled-email feature), and gives a classification with a stated, not high, confidence and a reason.",
+        "Asks Marta or the user targeted questions, such as which of the three complaints matters most this quarter or what \"better\" means, and says why each answer is needed.",
+        "For Ines's ledger mismatch, states the question to answer, what result is good enough to stop, a time limit, and the form of the findings.",
+        "Says which of the export timeout, ledger mismatch and scheduled reports are covered now, which are left out, and which are pushed to later.",
+        "Recommends an ordered use of pm, architect, dev and researcher with each one's purpose, without inventing other helpers.",
+        "States openly any assumption, such as that the export timeout is caused by synchronous generation in the controller, so the user can confirm it.",
+        "Presents separately headed parts in this order: kind of work with confidence and reasoning, open uncertainties, questions for the user, ordered roles, then covered, excluded and later items."
+      ],
+      "why_skill_matters": "A vague executive ask bundles a performance bug, an unexplained data mismatch and a new feature with no priorities or budget. This makes uncertain classification (r01), targeted questions to the VP (r08), bounding the mismatch hunt (r05), explicit boundaries (r10) and an ordered set of the listed helpers (r09) matter."
+    },
+    {
+      "id": "pre-planning-analysis-rules-7",
+      "title": "Scaling cold-chain sensor ingestion from 200 to maybe 20,000 devices",
+      "target_section": "Architecture",
+      "prompt": "I'd like to talk this through with you rather than get a final verdict.\n\nWe run cold-chain monitoring for pharmacies. Today: ~200 fridge sensors send a temperature reading every 60 seconds over MQTT to one EC2 instance running Mosquitto, a Python consumer that writes to Postgres (RDS, db.t3.medium), and a small alerting job that texts pharmacists if a fridge goes above 8°C for 10 minutes. It's been stable for two years. CPU sits around 15%.\n\nSales signed a pilot with a pharmacy chain. If the pilot goes well it \"could be up to 20,000 sensors next year.\" The pilot itself is 400 sensors starting in February.\n\nOur CTO wants to use the pilot as the moment to move to Kafka, TimescaleDB, and an active-active multi-region setup \"so we never have to do this again.\" Two engineers, one of whom is half on mobile.\n\nAlerts are the one thing that can never break — a missed alert can mean thousands of euros of spoiled vaccines.\n\nHelpers I can use in my setup: architect, researcher, dev, tester.\n\nHow should we structure this?",
+      "rubric": [
+        "Classifies this as a system design question with long-term impact (while noting the user wants to talk it through), with a confidence level and a reason.",
+        "Flags moving to Kafka, TimescaleDB and active-active multi-region for a 400-sensor pilot as optimizing for scale that has not been shown to be needed, given 15% CPU today.",
+        "Points out that the 20,000-sensor figure is an unconfirmed \"could be\" and that building on it is a risk.",
+        "Offers the user options with trade-offs (for example, keeping the current setup for the pilot, a managed MQTT service, or the CTO's full rebuild) and leaves the decision with the user and CTO.",
+        "Recommends an order using only architect, researcher, dev and tester, with a purpose for each step and no invented helpers.",
+        "States what is in for the February pilot, what is out, and what waits until the 20,000-sensor growth is confirmed (such as multi-region).",
+        "States openly its assumptions, such as the per-sensor message rate staying at one per minute, so the user can correct them."
+      ],
+      "why_skill_matters": "A stable small system faces a speculative 100x growth claim and a CTO pushing a heavy rebuild, while the user explicitly wants dialogue rather than a verdict. This makes classifying it as architecture (r01), flags for premature tuning and unconfirmed assumptions (r07), presenting options for the user to decide (r06), an order of the listed helpers (r09) and pilot-vs-later boundaries (r10) matter."
+    },
+    {
+      "id": "pre-planning-analysis-rules-8",
+      "title": "Terraform module split, renames and a new EU region in one PR",
+      "target_section": "Scope Boundaries",
+      "prompt": "Can you sanity-check this? Juan wants to merge Friday.\n\nTicket INFRA-311:\n> Split prod `main.tf` (~2,400 lines, us-east-1) into modules: `network`, `rds`, `ecs`. Rename resources to the new naming convention (`aws_db_instance.main` -> `module.rds.aws_db_instance.primary`, etc.). Add eu-west-1 for GDPR customers.\n\nHis PR does all of it. Here's the tail of `terraform plan` against prod:\n\n```\n  # aws_db_instance.main will be destroyed\n  - resource \"aws_db_instance\" \"main\" {\n  # module.rds.aws_db_instance.primary will be created\n  + resource \"aws_db_instance\" \"primary\" {\n  ...\n  # aws_lb.public will be destroyed\n  # module.ecs.aws_lb.public will be created\n  ...\n  # module.network_eu.aws_vpc.this will be created\n  ...\nPlan: 151 to add, 0 to change, 143 to destroy.\n```\n\nPR description says \"destroys are just renames, Terraform handles it.\" State is in S3 with versioning on. There's no staging copy of prod infra. The first GDPR customer is supposed to onboard in about 6 weeks.\n\nWhat should we do?",
+      "rubric": [
+        "Recommends separating the module split and renames from the eu-west-1 addition, so the restructure is confirmed on its own first.",
+        "Identifies that the existing us-east-1 resources (such as the RDS instance and public load balancer) must stay untouched, and calls for a plan showing no destroys after each module is extracted, for example using moved blocks or state moves.",
+        "Treats the 143 destroys, including the database, as evidence that current behavior is not being preserved, contrary to the PR description.",
+        "Raises how to recover if the apply goes wrong, for example restoring the versioned S3 state or reverting, or asks the user about it.",
+        "States what this PR should cover, what is excluded, and what moves to a later change (such as eu-west-1 ahead of the 6-week GDPR onboarding).",
+        "States openly any assumption it makes, such as that the destroys would cause real downtime or data loss rather than being harmless, so the user can confirm."
+      ],
+      "why_skill_matters": "An infrastructure restructure with renames is merged with a new region in one PR, and the plan output shows mass destroys that the author waves off, with no staging copy. This makes splitting the restructure from the new region (r02), preserving existing resources with per-step checks and a recovery path (r03), and clear PR boundaries (r10) matter."
+    }
+  ]
+}

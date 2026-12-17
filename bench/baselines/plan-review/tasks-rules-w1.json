@@ -1,0 +1,135 @@
+{
+  "format_version": 1,
+  "skill": "plan-review",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T00:12:47.345Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "c6d0becdebf75ff0199d0be64061df610a1d599eb6564f1838158a18ba65c473",
+  "scenarios": [
+    {
+      "id": "plan-review-rules-1",
+      "title": "Blog migration plan for a contractor who starts Monday",
+      "target_section": "1. CLARITY",
+      "prompt": "hey, can you look over this before I hand it to our contractor? We're moving the company blog off WordPress because of the hosting bill and the constant security patching. The contractor starts Monday and won't have much access to any of us, so whatever I send has to stand on its own.\n\n---\nBlog migration to Sanity: work plan\nGoal: move ~1,200 posts from WordPress into Sanity, render them through our Next.js marketing site, and retire WP by end of Q1.\n\n1. Set up a Sanity studio using our standard pattern.\n2. Write an import script for posts, authors, categories, tags, etc.\n3. Update the config so the Next.js site reads from Sanity instead of the WP REST API.\n4. Rebuild the blog index and post pages, similar to how we did the docs section.\n5. Add redirects for the old WordPress URLs. Done when it looks right.\n6. QA: run the tests, check things work on staging.\n7. Switch DNS for blog.example.com over to Vercel. Done when traffic is flowing.\n---\n\nSome things I know that aren't in the doc: a bunch of older posts have Gutenberg embed blocks (YouTube, Twitter), a few hundred slugs have accented characters in them, and about 80 posts are drafts or scheduled for later.\n\nIs this good enough to start on? Give me a rating and tell me what I need to change.",
+      "rubric": [
+        "Flags task 1's \"our standard pattern\" as undefined and asks which existing studio, repo or template the contractor should copy.",
+        "Flags task 3 for not naming which config file or environment setting to change, and task 4 for saying \"similar to the docs section\" without naming the pages or components to follow.",
+        "Points out that \"etc.\" in task 2 leaves the set of content types to import open, and asks for the full list.",
+        "Says \"looks right\" (task 5) and \"check things work\" (task 6) cannot be objectively confirmed, and asks for concrete checks such as a list of old URLs that must return 301 to the new paths or a named test command with its expected result.",
+        "Asks for specific checks covering the cases the user mentioned: Gutenberg embeds, slugs with accented characters, and the ~80 drafts or scheduled posts.",
+        "Notes that task 7's \"traffic is flowing\" has no measurable threshold or check (for example, a request to blog.example.com resolving to Vercel and returning 200).",
+        "Makes clear which of its points have to be fixed before the contractor starts and which are optional improvements."
+      ],
+      "why_skill_matters": "The plan has a stated goal but every task is vague about where to look (\"standard pattern\", \"the config\", \"similar to the docs section\", \"etc.\") and its done-conditions are subjective (\"looks right\", \"things work\", \"traffic is flowing\"). The user also lists edge cases that the plan never covers. With no direct access to the team, the contractor depends on the plan alone, so missing references (r02) and uncheckable completion criteria (r03) both matter."
+    },
+    {
+      "id": "plan-review-rules-2",
+      "title": "Well-written rate limiting plan with no done criteria",
+      "target_section": "Scoring",
+      "prompt": "Our staff engineer wrote this up and honestly I think it's one of the better plans we've had. Can you rate it out of five stars before sprint planning tomorrow morning? I want to know whether we can pull it straight into the sprint.\n\n---\nPer-partner rate limiting in the API gateway\n\nBackground: Partner \"Northwind\" sent 40k req/min during their batch job last Tuesday and took down /v2/orders for everyone else for 25 minutes. We need per-API-key limits so that one partner can't starve the others.\n\nConstraints:\n- The Redis cluster is shared with session storage. The limiter's budget is 5k ops/s at peak.\n- No new infrastructure. Use the existing client in pkg/redisclient/client.go (NewClient, line 23).\n- Limits come from config, not code.\n\nTasks:\nT1. Add a RateLimit struct (keys: per_key_rpm, burst, enabled) to internal/config/gateway.go next to the existing TimeoutConfig, and the matching block to config/gateway.yaml.\nT2. Create internal/middleware/ratelimit.go implementing a sliding-window limiter on Redis sorted sets, keyed by API key. Follow the middleware shape used in internal/middleware/auth.go (func Auth(next http.Handler) http.Handler).\nT3. Wire the limiter into BuildChain in internal/middleware/chain.go (line 42), after Auth and before Logging, so the key is already resolved.\nT4. Emit gateway_ratelimit_rejected_total{api_key} from internal/metrics/registry.go using the existing promauto pattern there.\n\nOrdering: T1 → T2 → T3 is the critical path. T4 can run in parallel with T2 once T1 is merged.\n\nRollout: ship with enabled=false, flip it on for Northwind first, then for everyone.\n---\n\nThanks!",
+      "rubric": [
+        "Notes that none of T1–T4 says how anyone confirms the task is finished, and asks for concrete commands (for example a go test invocation for the middleware package or a load test) with the expected result, such as a 429 above the configured limit.",
+        "Asks for checks on specific limiter edge cases, such as bursts at a window boundary, behavior when Redis is unavailable, or staying within the 5k ops/s Redis budget.",
+        "Gives an overall rating of two stars or fewer and says the plan cannot go into the sprint as written, because it has no acceptance criteria.",
+        "Recognizes the background, file references and ordering as strong, but still does not let them raise the overall rating above two stars.",
+        "The star rating and the go/no-go conclusion match what the answer says about each aspect. It does not call verifiability missing and then give three or more stars or say the plan is ready.",
+        "Keeps the missing done criteria, which gate the sprint, apart from minor optional notes (for example the metric label cardinality or rollout details)."
+      ],
+      "why_skill_matters": "The plan has a clear purpose, constraints, file paths with line numbers, a critical path and a note about what can run in parallel. It has no completion criteria for any task. The user expects a high score. A reviewer who weighs the strengths may give three or four stars, but because one dimension is missing entirely the rating has to be capped low (r07), and the answer has to ask for concrete verification commands and edge cases (r03)."
+    },
+    {
+      "id": "plan-review-rules-3",
+      "title": "Currency rounding change to a widely imported helper",
+      "target_section": "3. CONTEXT COMPLETENESS",
+      "prompt": "Junior dev on my team put this together for a ticket. Is it ready to hand off? Be honest.\n\nPlan:\n1. Add a currency param to round_currency in common/money.py\n2. Add a table of minor units per currency (JPY 0, USD 2, KWD 3, etc.)\n3. Update invoice generation to pass the currency\n4. Write tests\n5. Deploy\n\nHere's what the function looks like now:\n\n```python\n# common/money.py\nfrom decimal import Decimal, ROUND_HALF_UP\n\ndef round_currency(amount: Decimal) -> Decimal:\n    return amount.quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)\n```\n\nI ran a quick grep on main for where it's used:\n\n```\n$ grep -rn \"round_currency\" --include=*.py .\nbilling/invoices/generate.py:14:    total = round_currency(subtotal + tax)\nbilling/refunds/partial.py:31:    refund = round_currency(original * ratio)\nreports/tax/quarterly.py:58:    row[\"vat\"] = round_currency(vat)\napi/serializers/order.py:22:        return str(round_currency(obj.total))\ncommon/tests/test_money.py:5:from common.money import round_currency\n```\n\nAnd the invoice model, in case it matters:\n\n```python\nclass Invoice(Base):\n    __tablename__ = \"invoices\"\n    id = Column(Integer, primary_key=True)\n    currency = Column(String(3), nullable=False)\n    total = Column(Numeric(12, 2), nullable=False)\n```",
+      "rubric": [
+        "Points out that the refunds, quarterly tax report and order serializer callers from the grep are not mentioned anywhere in the plan, even though the signature change affects them.",
+        "Notes that the Invoice.total column is Numeric(12, 2), so storing three-decimal currencies like KWD conflicts with it, and the plan has no schema migration or decision about this.",
+        "Raises that the plan leaves open whether the new currency argument is required or has a default, so existing callers would either break or silently keep two decimals, and the implementer has to guess which.",
+        "Notes that the plan never explains why per-currency rounding is needed or what problem it fixes.",
+        "Notes that the plan states no dependencies or order between steps (for example, the minor-units table must exist before step 1 can use it, and the caller updates must land before deploy) and does not say what could be done in parallel.",
+        "Makes clear which gaps must be resolved before handoff and which are only nice-to-have improvements."
+      ],
+      "why_skill_matters": "The plan is a bare five-step list with no background or ordering, and it changes a helper with several callers outside invoicing. The pasted grep and model show the hidden work: three other callers and a two-decimal column that can't hold KWD amounts. A good answer finds these unlisted side effects and constraints (r04) and also notes the missing purpose and task flow (r05)."
+    },
+    {
+      "id": "plan-review-rules-4",
+      "title": "CSV export plan checked against a pasted repo listing",
+      "target_section": "File Verification",
+      "prompt": "Can you sanity check this plan for adding CSV export to reports? It was written a couple of months ago and we're only picking it up now. I've pasted the current tree and a few greps from main below so you can compare.\n\nPLAN\n1. In src/reports/exportService.ts, add exportCsv(reportId) following the same structure as exportPdf() at line 88.\n2. In src/routes/reports.ts, register GET /reports/:id/export.csv next to the existing getReportPdf handler.\n3. Format date columns with formatDate() from src/utils/formatters.ts.\n4. Use the usual streaming approach for large reports (some go past 200k rows).\n5. Add column options as appropriate.\n6. Tests go in test/reports/exportService.test.ts.\n\nCURRENT TREE (trimmed)\n```\nsrc/\n  lib/format/date.ts\n  lib/format/number.ts\n  reports/export.service.ts\n  reports/report.repository.ts\n  routes/reports.ts\n  routes/users.ts\ntest/\n  reports/export.service.test.ts\n```\n\nGREPS\n```\n$ grep -n \"exportPdf\" src/reports/export.service.ts\n112:export async function exportPdf(reportId: string, opts: PdfOptions) {\n\n$ grep -n \"getReportPdf\" src/routes/reports.ts\n(no output)\n\n$ grep -n \"Pdf\" src/routes/reports.ts\n47:router.get(\"/reports/:id/export.pdf\", downloadReportPdf);\n\n$ grep -rn \"export function formatDate\" src\nsrc/lib/format/date.ts:9:export function formatDate(d: Date, tz = \"UTC\"): string {\n```\n\nIs it good to go? Rate it out of 5.",
+      "rubric": [
+        "Points out that src/reports/exportService.ts is not in the tree and that the file appears to be src/reports/export.service.ts, with the test file renamed the same way.",
+        "Points out that getReportPdf is not found in src/routes/reports.ts and that the existing PDF route uses downloadReportPdf at line 47.",
+        "Points out that src/utils/formatters.ts does not exist and formatDate now lives in src/lib/format/date.ts, and that exportPdf is at line 112, not 88.",
+        "Flags \"the usual streaming approach\" in step 4 as undefined and asks which existing code or function to copy for streaming 200k+ row reports.",
+        "Flags \"column options as appropriate\" in step 5 as vague and asks which columns or options are meant and where they are defined.",
+        "The overall rating and the ready/not-ready conclusion agree with the problems the answer lists; it does not list several wrong paths and undefined steps and then call the plan ready to go."
+      ],
+      "why_skill_matters": "The plan names precise paths, functions and line numbers, but the pasted tree and greps show that the files were renamed or moved, the handler name changed and the line number drifted. An answer that compares the two catches these discrepancies (r06). Steps 4 and 5 also rely on an unnamed \"usual\" approach and \"as appropriate\" options, which call for clarity flags (r02)."
+    },
+    {
+      "id": "plan-review-rules-5",
+      "title": "Final pass on revised soft delete plan for users",
+      "target_section": "Review Workflow",
+      "prompt": "Our process is one round of comments, one revision, then a final call at Thursday's go/no-go. You gave the comments on v1 last week. This is v2, the last look before Thursday.\n\nYour comments on v1:\n- No statement of why we're doing this.\n- Tasks don't name files.\n- No way to tell when any task is done.\n- What happens to the unique index on users.email when a deleted user signs up again?\n\nv2:\n\nPurpose: Support needs to \"delete\" accounts on request without losing order history. Today a hard delete cascades into orders and wipes them.\n\n1. Migration db/migrate/20261210_add_deleted_at_to_users.rb adds deleted_at (datetime, indexed). Done when `bin/rails db:migrate` succeeds and `bin/rails db:rollback` reverts cleanly.\n2. Add soft_delete! to app/models/user.rb plus `default_scope { where(deleted_at: nil) }`. Done when `bin/rails test test/models/user_test.rb` passes.\n3. Backfill: mark users that already have status = 'closed' as deleted. Done when the backfill is complete.\n4. Change Admin::UsersController#destroy in app/controllers/admin/users_controller.rb to call soft_delete!. Test thoroughly.\n\nEmail index: we'll look into it.\n\nWhere does this stand for Thursday?",
+      "rubric": [
+        "States plainly that v2 is still not ready to go ahead at Thursday's go/no-go.",
+        "Lists each item that is still open (at minimum the task 3 backfill check, task 4 \"Test thoroughly\" and the email index question) and pairs each with the specific fix it needs.",
+        "Treats this as the final look: it does not end by asking for another round of revisions with no limit, and leaves Thursday a clear list of what remains.",
+        "Asks for a measurable done condition for the backfill, such as a query or count showing every status='closed' user has deleted_at set, and a named test command with an expected result for the controller change.",
+        "Asks for a check covering a deleted user signing up again with the same email against the unique index.",
+        "For each item still holding the plan back, names the problem and the specific addition needed (for example, replace \"we'll look into it\" with a chosen approach such as a partial unique index where deleted_at is null).",
+        "Recognizes which v1 comments v2 resolved (purpose, file names, criteria for tasks 1–2) and keeps the remaining gating items apart from optional extras."
+      ],
+      "why_skill_matters": "This is the second look after one revision. v2 fixes the purpose and file references, and adds done conditions for two tasks. Tasks 3 and 4 still have no checkable completion criteria, and the email index question is deferred. The answer should give a plain final not-ready call with each open item and its fix, without asking for another round (r09). It should also spell out measurable checks (r03) and give a concrete fix for each remaining gap (r08)."
+    },
+    {
+      "id": "plan-review-rules-6",
+      "title": "Bare dbt migration plan with circular references",
+      "target_section": "Blocking Issues",
+      "prompt": "Got this from the analytics team lead, who wants sign-off today so they can start next week. I'm the data platform owner. I need to know if I should approve it and, if not, exactly what to send back.\n\n> dbt migration\n>\n> 1. Move the Airflow SQL jobs to dbt.\n> 2. Create dbt models (see task 6 for the model list).\n> 3. Set up dbt Cloud.\n> 4. Backfill as needed.\n> 5. Turn off the old Airflow DAGs.\n> 6. Validate the models from task 2 against the old outputs.\n> 7. Update dashboards to point at the new tables.\n\nThat's the whole doc. For context, from my side: there are 14 SQL tasks across three DAGs (finance_daily, marketing_attribution, product_events). About 30 Looker dashboards read from those tables, and finance closes the month on the 3rd business day using finance_daily output.",
+      "rubric": [
+        "For the missing model list, explains that task 2 and task 6 refer to each other with no actual list, and says the author must name the 14 SQL jobs and the dbt model each one becomes.",
+        "For \"Backfill as needed\", says what to add: which models, what date range, and how to confirm the backfilled data matches.",
+        "For validation, says what to add: which old outputs to compare, by what method (for example row counts and column checksums per table), and what difference is acceptable.",
+        "Notes that the doc gives no reason for the move and no definition of success.",
+        "Points out the ordering problem: Airflow DAGs are turned off in task 5 before validation in task 6 and the dashboard switch in task 7. It also notes there is no critical path or parallel work identified, which matters given the finance month-end close.",
+        "Rates the plan at one star, since none of the aspects it checks is fully met, and tells the user not to approve it.",
+        "The rating and the do-not-approve conclusion match the per-aspect findings stated in the answer."
+      ],
+      "why_skill_matters": "The plan has seven one-line tasks with no purpose, no file or table references and no done criteria. Tasks 2 and 6 point at each other, and the order shuts off Airflow before validation. The user wants a decision plus exact feedback to send back, so each gap needs a concrete fix (r08). The missing narrative and broken ordering matter (r05), and since nothing passes, the rating should drop to the lowest level (r07)."
+    },
+    {
+      "id": "plan-review-rules-7",
+      "title": "iOS push provider swap with moved files and hidden callers",
+      "target_section": "What to Reject",
+      "prompt": "We're switching push notifications in the iOS app from OneSignal to Firebase Cloud Messaging (decision's made, contract ends in Feb). Here's the plan from our mobile lead. Can you go through it and tell me if it's ready? I pasted a file listing and some greps from the current main branch.\n\nPlan:\n1. Replace the OneSignal calls in App/Services/PushManager.swift (registerForPush()) with FCM equivalents.\n2. Load the FCM sender config from App/Resources/PushConfig.plist.\n3. Remove the OneSignal pod from the Podfile and add FirebaseMessaging.\n4. Push payloads will use the FCM data format going forward.\n5. QA on TestFlight.\n\nListing:\n```\nApp/AppDelegate.swift\nApp/Notifications/PushService.swift\nApp/Notifications/DeepLinkRouter.swift\nApp/Resources/GoogleService-Info.plist\nApp/Resources/Info.plist\nNotificationServiceExtension/NotificationService.swift\nPodfile\n```\n\nGreps:\n```\n$ grep -rn \"OneSignal\" App NotificationServiceExtension\nApp/AppDelegate.swift:18:        OneSignal.initialize(appId, withLaunchOptions: launchOptions)\nApp/Notifications/PushService.swift:41:    func registerForPush() {\nApp/Notifications/PushService.swift:44:        OneSignal.Notifications.requestPermission({ accepted in\nNotificationServiceExtension/NotificationService.swift:3:import OneSignalExtension\n\n$ grep -n \"custom\" App/Notifications/DeepLinkRouter.swift\n22:        guard let custom = payload[\"custom\"] as? [String: Any],\n23:              let link = custom[\"a\"] as? [String: Any] else { return }\n```\n\nAlso, our backend sends pushes today through the OneSignal REST API from the notifications-service repo.",
+      "rubric": [
+        "Points out that App/Services/PushManager.swift is not in the listing and that registerForPush() is actually in App/Notifications/PushService.swift at line 41.",
+        "Points out that App/Resources/PushConfig.plist does not exist in the listing, while App/Resources/GoogleService-Info.plist does, and asks which file is meant.",
+        "Points out that the OneSignal initialization in AppDelegate.swift and the OneSignalExtension import in the NotificationServiceExtension target are not covered by any task.",
+        "Points out that DeepLinkRouter reads the OneSignal-specific payload[\"custom\"][\"a\"] structure, so the payload change in task 4 would break deep links unless the plan addresses it.",
+        "Notes that the backend sender in the notifications-service repo still uses the OneSignal REST API and the plan says nothing about changing or coordinating it.",
+        "For each issue that prevents starting, names the problem and the specific change to the plan (for example, add a task for the extension target, fix the file path, define the new payload shape for DeepLinkRouter).",
+        "Makes clear which gaps must be fixed before work starts and which points are optional improvements."
+      ],
+      "why_skill_matters": "The plan names a file path and a config plist that the pasted listing shows don't exist where stated (r06). The greps also reveal OneSignal use in AppDelegate, a notification service extension and a deep-link router that parses OneSignal's payload. The plan doesn't mention these or the backend sender, which are the hidden dependencies an implementer would hit (r04). Since the plan isn't ready, each gap needs a concrete fix (r08)."
+    },
+    {
+      "id": "plan-review-rules-8",
+      "title": "Second look at Heroku to ECS migration after one revision",
+      "target_section": "Rating System",
+      "prompt": "Second and final pass, per our usual one-revision rule. Last time you said the Heroku → ECS migration plan had no purpose and no acceptance criteria. The team revised it, and the platform director wants a star rating and a yes/no by end of day.\n\nRevised plan:\n\nWhy: Heroku costs went up 40% at renewal, and we need VPC peering to the new data warehouse, which Heroku can't do. Target: off Heroku by March 31.\n\n1. Write Terraform for the ECS cluster, ALB and task definitions in infra/ecs/ (modules already exist under infra/modules/ecs-service).\n2. Build and push images to ECR from the existing GitHub Actions workflow (.github/workflows/deploy.yml).\n3. Set up RDS Postgres 15 in infra/rds/ matching the Heroku Postgres plan size.\n4. Cut DNS for api.example.com over to the ALB.\n5. Move secrets from Heroku config vars into SSM Parameter Store.\n6. Migrate data from Heroku Postgres to RDS with pg_dump/pg_restore during a maintenance window.\n7. Shut down the Heroku apps.\n\nEach task will be signed off by the platform team once complete.",
+      "rubric": [
+        "States plainly that after the revision the plan is still not ready, and gives the director a clear no for today.",
+        "Lists each remaining open item with the fix it needs, and does not close by proposing yet another open-ended round of revisions.",
+        "Gives two stars or fewer, because \"signed off by the platform team\" is not an objective acceptance criterion for any of the seven tasks, even though the purpose is now stated.",
+        "Points out that the DNS cutover (task 4) comes before the secrets move (task 5) and the data migration (task 6), so traffic would hit ECS before it has secrets or data. Asks for a corrected order or a stated critical path.",
+        "Notes that the plan does not say which tasks can run in parallel (for example Terraform for ECS, the ECR pipeline and RDS setup).",
+        "The star rating and the yes/no answer match the findings the answer gives on each aspect, including credit for the now-stated purpose."
+      ],
+      "why_skill_matters": "This is the second look after one revision. The team added a clear purpose and some file references, but acceptance criteria are still just \"signed off by the platform team\", and the task order sends DNS to ECS before secrets and data are moved. The answer must give a plain final not-ready call with open items and fixes (r09), cap the rating because verification still fails (r07), and catch the broken ordering and missing parallel work (r05)."
+    }
+  ]
+}

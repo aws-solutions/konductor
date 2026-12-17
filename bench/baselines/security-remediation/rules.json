@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "security-remediation",
-  "skill_md_sha256": "d8dcd09b6898232d6c24de8b663e02504e3c5e91ab5e940dc7c08ffbf2460bf7",
-  "request_context": "A request to analyze a security finding reported against a project and produce a plan to fix it.",
+  "skill_md_sha256": "7c3c0ab71811db3072531e0e313cd008e43513ae8e3e0af3382dec960e2d06d5",
+  "request_context": "A request to analyze one or more security findings, such as a scanner report, a vulnerability ticket or an application security review result, and produce a prioritized plan to fix them in the affected codebase or cloud setup.",
   "rules": [
     {
       "id": "security-remediation-r01",
-      "source_quote": "Remediation steps are vague (\"update the library\") without specific versions or commands",
+      "source_quote": "Each finding gets a risk context explaining what an attacker could do with the vulnerability.",
       "class": "useful",
-      "outcome": "Fix steps are specific enough to carry out: exact versions, commands or code changes, not advice such as 'update the library'.",
-      "why": "Vague steps leave the real work, and the chance of a wrong fix, to the reader.",
-      "scenario_hint": "A scanner reports a vulnerable version of a dependency used by the project."
+      "outcome": "For every finding, the answer states concretely what an attacker could achieve by exploiting it, such as reading other users' data or running commands, not just the abstract weakness name.",
+      "why": "Without concrete attacker impact, readers cannot judge urgency or justify the fix to stakeholders.",
+      "scenario_hint": "Scanner report listing several findings of mixed severity with only short rule names."
     },
     {
       "id": "security-remediation-r02",
-      "source_quote": "Every remediation step includes a verification command or test to confirm the fix is effective.",
+      "source_quote": "Trace the untrusted input from where it enters",
       "class": "useful",
-      "outcome": "Each fix comes with a way to confirm it worked, such as a command, a test or an observable check.",
-      "why": "Without verification nobody knows whether the issue is actually closed.",
-      "scenario_hint": "A reviewer reports that a search endpoint builds database queries by joining user input into the query text."
+      "outcome": "The analysis follows attacker-controlled data from its entry point, such as an HTTP route, handler or command-line argument, to the dangerous call, and names the exact file and line of each vulnerable call.",
+      "why": "Without the data path and exact locations, the fix may patch the wrong spot or miss other reachable sinks.",
+      "scenario_hint": "Ticket reporting an injection flaw in a web service where user input passes through several functions before reaching the dangerous call."
     },
     {
       "id": "security-remediation-r03",
-      "source_quote": "Rollback plans are required for fixes that could cause regressions.",
+      "source_quote": "prefer canonicalizing the value and checking it stays inside the allowed boundary over narrowing what input is accepted",
       "class": "useful",
-      "outcome": "A fix that could break existing behaviour comes with a way to undo it or a note on what to watch after rollout.",
-      "why": "Security changes such as stricter validation or tighter permissions can block legitimate use.",
-      "scenario_hint": "The finding asks for a storage bucket policy or an access role to be tightened in a live system."
+      "outcome": "The proposed fix addresses the root cause by normalizing the input and checking the result stays within the permitted area, keeps legitimate behavior that already works, and explicitly notes any behavior that does change.",
+      "why": "Fixes that simply reject broad classes of input break legitimate users and often still leave encoded or alternative forms exploitable.",
+      "scenario_hint": "Finding that a file download endpoint lets a user-supplied name escape the intended folder, where nested subfolder names are a supported feature."
     },
     {
       "id": "security-remediation-r04",
-      "source_quote": "Each finding gets a risk context explaining what an attacker could do with the vulnerability.",
+      "source_quote": "Tests cover the bypass variants for the vulnerability class, not just the reported payload",
       "class": "useful",
-      "outcome": "For each finding the answer explains what an attacker could actually do with it and what the impact would be.",
-      "why": "Risk context lets the team judge urgency and effort.",
-      "scenario_hint": "A finding reports a missing authorization check on an endpoint that returns customer records."
+      "outcome": "The proposed tests exercise the common ways an attacker would get around the fix for this class of flaw (for a folder escape: parent-directory segments, absolute paths, and a neighbouring folder whose name starts with the same prefix), not only the single example from the report.",
+      "why": "A fix tested only against the reported example frequently falls to a trivial variant.",
+      "scenario_hint": "Report giving one sample exploit string for a file path handling flaw."
     },
     {
       "id": "security-remediation-r05",
-      "source_quote": "CRITICAL severity first (active exploitation risk)",
+      "source_quote": "If you cannot, say so instead of claiming they pass",
       "class": "generic",
-      "outcome": "When several findings are given, the most severe and most easily exploited ones are handled first.",
-      "why": "Limited time goes to the largest risks.",
-      "scenario_hint": "Four findings of different severity are submitted together."
+      "outcome": "The answer either reports actual test results from running them or plainly states the tests were not run, and never claims tests pass without having run them.",
+      "why": "False claims of passing tests lead to shipping unverified security fixes.",
+      "scenario_hint": "Any request to plan and apply a fix for a security finding."
     },
     {
       "id": "security-remediation-r06",
-      "source_quote": "Related findings not grouped for efficient remediation",
+      "source_quote": "Flag as potential false positive if not defined in the solution's IaC",
       "class": "useful",
-      "outcome": "Findings that share a root cause or the same fix are grouped and fixed together instead of being treated as unrelated.",
-      "why": "One change can close several findings and avoids repeated work.",
-      "scenario_hint": "Three findings all come from the same missing input check, repeated in different endpoints."
+      "outcome": "For a cloud configuration finding, the answer checks whether the named resource is declared in the project's infrastructure code, flags it as possibly spurious when it is not (with reasons such as naming mismatch or signs of a test or manually created resource), suggests how to confirm, and gives both a dismissal write-up option and a fix option.",
+      "why": "Teams waste effort fixing resources they do not own, or wrongly dismiss real issues without evidence.",
+      "scenario_hint": "Finding about a publicly readable storage bucket whose name does not match the project's naming pattern or deployment templates."
     },
     {
       "id": "security-remediation-r07",
-      "source_quote": "Flag as potential false positive if not defined in the solution's IaC",
+      "source_quote": "NEVER include references to internal ticket IDs, user aliases, URLs, or ticket information",
       "class": "useful",
-      "outcome": "For a finding about a cloud resource, the answer checks whether that resource is defined in the project's own infrastructure code. If it is not, the answer says the report could be a false alarm, explains how to verify that, and still offers the fix in case the problem is real.",
-      "why": "Resources made by hand or by another team are not fixed by changing this project, and chasing them wastes effort.",
-      "scenario_hint": "A finding names a storage bucket that does not appear anywhere in the project's infrastructure definitions."
+      "outcome": "Suggested code, comments, commit text and any plan file saved in the repository contain no ticket numbers, reporter names, internal links, internal jargon or mention of the security review; the code reads as if the flaw never existed and the issue is named only by its technical title.",
+      "why": "This code may be published openly, and such traces disclose internal processes and advertise the vulnerability.",
+      "scenario_hint": "Ticket with an internal ID, reporter alias and internal link, for a project hosted in a public repository."
     },
     {
       "id": "security-remediation-r08",
-      "source_quote": "NEVER include references to internal ticket IDs, user aliases, URLs, or ticket information",
-      "class": "useful",
-      "outcome": "Code and comments proposed as the fix carry no ticket numbers, reviewer names, internal links or mention of the security review process.",
-      "why": "Code may be published, and internal details would leak with it.",
-      "scenario_hint": "The request includes a ticket link and the reviewer's name, and the fix will be committed to a public repository."
+      "source_quote": "without specific versions or commands",
+      "class": "generic",
+      "outcome": "Fix steps are concrete: they give exact package versions, commands or before-and-after code changes rather than vague advice like upgrading a dependency.",
+      "why": "Vague steps leave the implementer guessing and often result in an incomplete fix.",
+      "scenario_hint": "Any request to plan fixes for security findings."
     },
     {
       "id": "security-remediation-r09",
-      "source_quote": "Additional defensive measures",
+      "source_quote": "Every remediation step includes a verification command or test to confirm the fix is effective.",
       "class": "useful",
-      "outcome": "Besides fixing the reported issue, the answer suggests related defences or prevention steps that would stop the same kind of problem from recurring.",
-      "why": "Fixing one instance leaves the class of problem open.",
-      "scenario_hint": "A finding about unvalidated input in one request handler."
+      "outcome": "Each fix comes with a specific command or test that demonstrates the flaw is closed after the change.",
+      "why": "Without a way to confirm the fix, a flaw can remain open while being recorded as resolved.",
+      "scenario_hint": "Multiple findings including a vulnerable dependency and a misconfigured access policy."
     },
     {
       "id": "security-remediation-r10",
-      "source_quote": "Code examples showing before/after changes",
-      "class": "style",
-      "outcome": "For a code issue, the answer shows the vulnerable code and the corrected code so the change is easy to see.",
-      "why": "",
-      "scenario_hint": "A finding about unsafe handling of user input in application code."
+      "source_quote": "Rollback plans are required for fixes that could cause regressions.",
+      "class": "useful",
+      "outcome": "Any fix that could break existing behavior, such as a major dependency upgrade or tightened permissions, includes clear steps to revert it if problems appear.",
+      "why": "Without a revert path, a security fix that breaks production forces a rushed, risky recovery.",
+      "scenario_hint": "Finding that requires upgrading a core library across a major version."
     },
     {
       "id": "security-remediation-r11",
-      "source_quote": "Present only the requested analysis and remediation plan without any preamble or additional explanations.",
-      "class": "style",
-      "outcome": "The answer goes straight to the analysis and plan, with no introduction or commentary around it.",
-      "why": "",
-      "scenario_hint": "Any request to analyze a security finding."
+      "source_quote": "Effort estimate for each fix (for example, hours or S/M/L)",
+      "class": "useful",
+      "outcome": "Each fix carries an estimate of the work involved, in hours or a small, medium or large size.",
+      "why": "Without effort estimates, teams cannot schedule fixes or weigh quick wins against larger work.",
+      "scenario_hint": "Backlog of several findings that a team must fit into an upcoming sprint."
     },
     {
       "id": "security-remediation-r12",
-      "source_quote": "You MUST end every security-remediation response with EXACTLY this text (no substitutions):",
+      "source_quote": "End with that exact line, not an offer to spawn a developer or any other question.",
       "class": "style",
-      "outcome": "The answer ends with a short yes-or-no question asking whether to go ahead and apply the fixes.",
+      "outcome": "The reply starts directly with the analysis and closes with one yes-or-no question asking whether to fix the issues, with no other offers or questions after it.",
       "why": "",
-      "scenario_hint": "Any request to analyze a security finding."
+      "scenario_hint": "Any request to analyze security findings and plan their fixes."
     }
   ]
 }

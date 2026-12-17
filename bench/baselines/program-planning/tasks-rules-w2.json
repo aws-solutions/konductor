@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "program-planning",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T00:32:05.489Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "b25d3858eb8bb1288085450ec9b2f5353528b441d0c046e32399732c731da0d8",
+  "scenarios": [
+    {
+      "id": "program-planning-rules-1",
+      "title": "Game backend move to EKS ahead of a season drop",
+      "target_section": "Critical Path",
+      "prompt": "We're moving the Lantern Games backend (matchmaking + leaderboards) off our hand-rolled EC2 fleet onto EKS before Season 9 drops. The producer wants cutover done by Friday May 14, 2027, and we can start Monday March 1. Can you put together the program plan? Here's what I've got from the leads' call:\n\n- Platform team: stand up the EKS clusters, ~4 weeks. The phase name on the board is just \"cluster ready\".\n- SRE (Wen's team) insists on one full week of soak on the new cluster with synthetic traffic before any service team deploys to it.\n- Game Services: port matchmaking, ~3 weeks. Port leaderboards, ~2 weeks. Same team, different people, so they can run both at once. Board says \"ports done\".\n- Observability team: new dashboards + alerts, ~3 weeks. They can start whenever, but we are not load testing blind.\n- Load test: 2 weeks, needs both ports and the dashboards. Season 8 peak was 62k concurrent players. Marketing projects 80k for Season 9, and matchmaking p95 has to stay under 250 ms. Board says \"load test done\".\n- Cutover: 1 week, Platform + Game Services together. Board says \"live\".\n\nI need to send this to the producer tomorrow, so give me something I can forward.",
+      "rubric": [
+        "Identifies cluster build → one-week soak → matchmaking port → load test → cutover (about 11 weeks) as the sequence that sets the earliest finish.",
+        "States that the leaderboard port has roughly one week of spare time and the dashboards several weeks, and marks the cluster, soak, matchmaking, load test and cutover steps as having none.",
+        "Treats SRE's soak week as a one-week wait between the cluster being ready and the service ports starting, rather than dropping it or folding it silently into the cluster work.",
+        "Defines load test completion by a checkable target drawn from the notes, such as sustaining 80k concurrent players with matchmaking p95 under 250 ms, instead of \"load test done\".",
+        "Gives every milestone (cluster ready, ports done, load test passed, live) an owning team, a date and the items it waits on, with \"cluster ready\" and \"live\" also tied to verifiable conditions.",
+        "Says that May 14 cannot be reached from a March 1 start with this sequence (earliest around May 17) and offers options, rather than shrinking phases so the plan lands on May 14."
+      ],
+      "why_skill_matters": "The request lists four teams with durations, a mandated soak week, and two parallel ports converging on a load test, plus a producer date a few days short of what the sequence allows. The phase names on the board are vague (\"ports done\", \"live\") while the notes hold real numbers (80k players, 250 ms p95). This makes measurable milestone conditions, the date-setting chain with spare time for off-chain work, the soak wait, and honesty about the infeasible May 14 date matter."
+    },
+    {
+      "id": "program-planning-rules-2",
+      "title": "Grocery self-checkout kiosks across twelve stores",
+      "target_section": "Dependency Mapping",
+      "prompt": "I run store technology for Pell's Market (38 grocery stores in Ohio). We're putting 4 self-checkout kiosks in each of our first 12 stores. I need a program plan I can take to the ops VP. Here's the situation:\n\n- Kestrel Kiosk Co. builds and ships the units. They quote 8 weeks from PO. For what it's worth, Kestrel shipped our handheld scanners 3 weeks late last year.\n- Facilities has to run dedicated circuits at each front end before anything gets installed. Their electrician crew does about 3 stores a week.\n- Loss Prevention has to sign off camera placement over each kiosk, per store. They won't sign until the electrical is done because the layout can shift.\n- Once kiosks land at our DC, they need about 3 days of staging/imaging before they go out to stores.\n- My team (store tech): POS integration with our NCR system, ~5 weeks, can start right away. Store installs happen after staging and LP sign-off.\n- Store training and the pilot in Store 4 (Westerville) should kick off on the same day. Store managers don't want staff trained weeks before they touch the thing.\n- People: Priya is the only one who knows the NCR integration, so she'd be about 60% on that. She's also the natural pilot support lead (~45%), and she's already committed 50% through Q2 to the store network refresh, which my boss won't move.\n\nPO can go out Monday April 5, 2027. Rest of the team is two techs who can do installs full time.",
+      "rubric": [
+        "Labels the Kestrel delivery as an outside-vendor dependency, Facilities electrical and Loss Prevention sign-off as dependencies on other departments, and POS integration and installs as work inside the program.",
+        "Captures that installs can start only after roughly 3 days of staging following kiosk arrival at the DC, as a wait between delivery and install.",
+        "Sets store training and the Westerville pilot to begin together, not training first and pilot afterwards.",
+        "Rates how damaging a slip would be for each dependency, with the Kestrel delivery rated among the most serious given its record.",
+        "Names Kestrel shipping late as a top schedule threat paired with a concrete action, such as a contractual ship date, an earlier or split order, or piloting with the first shipment.",
+        "Keeps the schedule threats to a small set (around three), each with a specific action tied to these facts, such as electrician throughput of 3 stores a week.",
+        "Notices that Priya's commitments (60% NCR + 45% pilot + 50% network refresh) exceed her capacity during the overlap and either rebalances her load or flags it as unresolved."
+      ],
+      "why_skill_matters": "The request mixes a vendor with a late-shipping history, two other departments (Facilities, Loss Prevention) and the user's own team, includes a staging wait after delivery and a pair of activities that must start together, and over-commits the one integration expert. This makes dependency classification, sequencing with waits and slip severity, top risks with mitigations, and the capacity guard matter."
+    },
+    {
+      "id": "program-planning-rules-3",
+      "title": "Food bank donor database move with a consultant's task list",
+      "target_section": "Milestone Definition",
+      "prompt": "I'm the development director at Riverbend Food Bank (9 staff). We're finally leaving Raiser's Edge for Salesforce Nonprofit Cloud. Our board chair wants it live before our year-end campaign starts November 1, 2027, and we kick off Monday August 2. A consultant gave us the list below. Can you turn it into a plan with milestones the board can follow at its monthly meeting?\n\n1. Export donor and gift data from Raiser's Edge, 3 days (me, Dana)\n2. Dedupe ~42,000 donor records, 3 weeks (Marcus, our data volunteer)\n3. Create legacy donor ID field, 1 day (Cloudbridge, the consultant)\n4. Write field mapping, 1 week (Cloudbridge; they want deduped data first)\n5. Finance signs off the mapping, 1 week (Lorraine, finance manager)\n6. Configure gift/donation objects, 3 weeks (Cloudbridge)\n7. Set up recurring gifts, 1 week (Cloudbridge)\n8. Set up email receipt templates, 3 days (Dana)\n9. Test import of 1,000 records + fixes, 2 weeks (Cloudbridge)\n10. Full import, 1 week (Cloudbridge)\n11. Reconcile gift totals with finance, 1 week (Lorraine). Our auditors need FY2027 gift totals to match Raiser's Edge to the dollar.\n12. Train 6 staff, 2 days (Dana)\n13. Switch off Raiser's Edge, 1 day (Dana)\n\nPretty much every step needs the one before it, except the email templates and the training, which can happen whenever. The board isn't technical, so they need something they can tick off.",
+      "rubric": [
+        "Groups the 13 consultant items into a handful of phase milestones (for example clean data ready, system configured and accepted, data migrated and reconciled, live) rather than making each numbered item a milestone.",
+        "Treats small items such as creating the legacy donor ID field or setting up email receipt templates as work under a milestone, not as milestones of their own.",
+        "Makes completion of the migration milestone a checkable condition, such as FY2027 gift totals matching Raiser's Edge to the dollar and record counts agreeing.",
+        "Gives each milestone an owner (Dana, Marcus, Cloudbridge or Lorraine), a target date and the milestone it waits on, with conditions the board can verify rather than \"mapping done\".",
+        "States that the near-sequential chain runs about 14 weeks from August 2, past November 1, and does not present a plan that lands on November 1 by quietly cutting durations."
+      ],
+      "why_skill_matters": "The user pastes a granular consultant task list and asks for board-level milestones, which makes phase-level milestones (not tasks) matter, as well as verifiable completion conditions using the audit-to-the-dollar requirement and named owners. The sequential durations add up to more than the 13 weeks before November 1, so the guard against silently fitting the board chair's date applies."
+    },
+    {
+      "id": "program-planning-rules-4",
+      "title": "Public radio podcast app with a pledge-drive deadline",
+      "target_section": "Quality Gate",
+      "prompt": "The board of WKRL Public Radio wants our first podcast/streaming app in the stores by April 1, 2027, because the spring pledge drive starts then. I'm starting the project Monday January 4. The GM asked me for a plan and said \"just make it April 1\". My notes:\n\nOur app team (3 devs, 1 designer):\n- Design, 3 weeks\n- App build, 6 weeks, after design\n- Integration with the station's content feed, 2 weeks, needs the app build and the feed API\n\nThe station's web team (they report to the digital director, not to me):\n- New content feed API, 5 weeks, can start January 4\n\nTidewave (audio CDN, no contract signed yet):\n- Legal/contract about 3 weeks, then 2 weeks of setup on their side. Has to be live before the member beta.\n\nAfter that:\n- Member beta with 200 sustaining members, 2 weeks, after integration and the CDN are both done\n- Apple/Google submission. Apple review has been taking about a week for us; Google is usually faster.\n- Marketing needs 10 days between store approval and public launch to run on-air promos.\n\nCan you lay this out so I can walk the GM through it on Thursday?",
+      "rubric": [
+        "Classifies Tidewave and Apple/Google review as outside parties, the web team's feed API as a dependency on another station department, and design, build and integration as the app team's own work.",
+        "Captures the 10-day promo window between store approval and public launch as a wait between those two events.",
+        "Assigns a severity to a slip in each dependency, for example rating a store rejection or the unsigned Tidewave contract as high impact.",
+        "Identifies design → build → integration → beta → store review → promo window (about 16 weeks) as the sequence that sets the launch date.",
+        "States that the feed API has roughly 4 weeks of spare time and the Tidewave work about 6 weeks, and marks the steps on the date-setting sequence as having none.",
+        "Tells the GM that April 1 is not achievable from a January 4 start (earliest roughly late April) and offers options such as reduced scope, rather than producing an April 1 plan."
+      ],
+      "why_skill_matters": "The request has three parties of different kinds (own team, another station department, outside vendors and app stores), a fixed waiting period after approval, and parallel tracks converging on a beta. The board date is weeks short of the sequence. This makes dependency classification, sequencing with waits and slip severity, the date-setting chain with spare time, and the infeasible-date guard matter."
+    },
+    {
+      "id": "program-planning-rules-5",
+      "title": "Airline crew trip-swap app over the winter holidays",
+      "target_section": "Timeline Estimation",
+      "prompt": "Plan request. I'm the engineering manager for crew systems at Skyline Regional (70 E175s). We're building a crew self-service app so pilots and flight attendants can swap trips with rest-rule checking built in. It has to be in crew hands before the bid for the spring schedule opens on March 1, 2028. Kickoff is Monday November 29, 2027.\n\nPieces:\n- Rest-rule engine (Part 117 for pilots, Part 121 FA rest), 5 weeks of work for two engineers\n- Mobile app (React Native), 4 weeks, one engineer + designer\n- Integration with our existing crew scheduling system, 3 weeks, needs the rules engine\n- Pilot with 40 crew members, 2 weeks, needs integration and the app\n- Ops reporting dashboard for the crew desk, 2 weeks, nice to have before the pilot ends\n\nTeam & calendar:\n- 5 engineers: Tomás (lead), Lena, Arjun, Kai, Maribel\n- IT holiday shutdown Dec 24 – Jan 2 (ops keep flying, we don't)\n- Arjun and Kai alternate weeks carrying the pager for the current crew system; in their pager week they lose roughly half their time to it\n- Lena is on parental leave Jan 10 – Feb 4\n- QA is a contractor, 3 days a week\n- Tomás: I've penciled him at 50% on the rules engine, 35% on integration, and he's also architecture reviewer for the fuel-planning project at 25%. Integration overlaps the second half of the rules engine because he wants to start the adapter early.\n\nNeed a dated plan, please.",
+      "rubric": [
+        "Removes the Dec 24 – Jan 2 shutdown from working time and pushes the affected work later accordingly.",
+        "Reduces Arjun's and Kai's available capacity for their alternating pager weeks instead of counting them as full time.",
+        "Accounts for Lena's leave from Jan 10 to Feb 4 and for QA being available only 3 days a week when dating the pilot and testing.",
+        "Identifies rules engine → integration → crew pilot as the sequence that sets the finish date and says how close it lands to March 1.",
+        "States how much spare time the mobile app and the ops dashboard have, and marks the rules engine, integration and pilot as having none.",
+        "Notices that Tomás is at about 110% (50% + 35% + 25%) during the overlap and rebalances or explicitly flags it."
+      ],
+      "why_skill_matters": "The program window spans the year-end holidays, two engineers share a pager rotation, one is on leave and QA is part time, so calendar and capacity effects decide whether March 1 holds. Parallel pieces feed a pilot, making the date-setting chain and spare time matter, and the lead's percentages add up to more than his week, so the over-allocation guard applies."
+    },
+    {
+      "id": "program-planning-rules-6",
+      "title": "Re-baselining an EU data deletion automation project",
+      "target_section": "Output Format",
+      "prompt": "Our data subject request automation project slipped and I have to re-baseline it. Context: we're Fernhill HR, B2B HR software with ~600 EU customers. When an employee asks, we must fully delete their data across every system within one month. Today it's mostly manual and we have 230 requests in the backlog. Our DPO told the Irish DPC we'd be automated by August 31, 2027.\n\nWhat happened: the original plan assumed legal would sign off our retention exceptions (payroll records we must keep 6 years, etc.) in 2 weeks. It took 5, and now they want to review the exception list again once the connectors are built.\n\nWhere we are as of Monday June 7, 2027:\n- Discovery: 9 of 14 data stores mapped. The remaining 5 (including the legacy payroll DB and the Zendesk export) need ~2 weeks.\n- Deletion connectors: ~6 weeks for the Dublin team (3 engineers) once discovery is done. Two of the three are off Aug 2–20, and Aug 2 is a bank holiday anyway.\n- Legal re-review of the exception list: they say 2 weeks, after connectors exist.\n- End-to-end testing: 2 weeks, after legal.\n- Rollout and clearing the backlog: 1 week.\n\nThe old plan had milestones literally called \"discovery done\", \"pipeline built\", \"testing\" and \"live\". My VP said that's why nobody noticed we were late. Please give me the new plan.",
+      "rubric": [
+        "Replaces \"pipeline built\" with a checkable condition, such as deletion connectors for all 14 data stores passing test deletion requests.",
+        "Defines going live by a verifiable outcome, such as the 230-request backlog cleared and new requests completing across all 14 stores well within one month.",
+        "Names a further legal overrun (it already took 5 weeks instead of 2) as a top schedule threat, with a concrete action such as booking legal reviewers now or sending them the exception list early.",
+        "Names the Dublin team's August absences as a top schedule threat with a concrete action, keeping the list to roughly three threats.",
+        "Reduces connector capacity for Aug 2–20, when two of three Dublin engineers are out (including the Aug 2 bank holiday), and moves later dates to match.",
+        "States that August 31 cannot be met given the remaining sequence plus the August absences, and recommends telling the DPO or regulator, rather than squeezing the plan to end on August 31."
+      ],
+      "why_skill_matters": "A replan after a legal-review slip, with old milestone names that hid the delay, a regulator commitment, and a small team that is mostly away in August. This makes verifiable milestone conditions, the top schedule threats with mitigations (the known legal overrun), and calendar-driven capacity loss matter. The remaining chain plus vacations runs past August 31, so the guard against an infeasible end date applies."
+    },
+    {
+      "id": "program-planning-rules-7",
+      "title": "Bottling plant MES upgrade from a spreadsheet export",
+      "target_section": "Core Concepts",
+      "prompt": "Hi! I'm the CI engineer at Ridgefield Bottling. Corporate wants a \"real program plan with milestones\" for our MES upgrade (v4 → v7, 3 filling lines) instead of my spreadsheet. Here's the export:\n\n```\ntask,est_days,who\nOrder test server,2,IT\nBuild v7 test environment,10,IT\nCopy line recipes to test,3,Rosa\nRebuild 140 recipe screens in v7,20,Rosa\nOrder 6 new HMI panels,1,Purchasing\nUpdate label printer driver,2,IT\nWrite PLC tag mapping L1,5,Rosa\nWrite PLC tag mapping L2/L3,8,Rosa\nOperator training L1,3,Dev (shift supervisor)\nCut over Line 1,5,Rosa+Hank\nRun Line 1 at rate,5,Production\nCut over Line 2,4,Rosa+Hank\nCut over Line 3,4,Rosa+Hank\nRetire v4 server,2,IT\nCustomer audit validation paperwork,5,Quality\n```\n\nConstraints:\n- A line cutover needs the line down. Plant summer shutdown is June 28 – July 9, 2027; otherwise we only get Sunday downtime. July 5 is the observed holiday.\n- Line 1 counts as good when it holds 400 bottles/min for a full shift with no MES-caused stops.\n- Rosa and Hank are our only controls engineers. They also take weekend call for the whole plant, alternating weekends, and usually lose a day midweek recovering from call-outs. Hank is on vacation Aug 9–20.\n- Rosa supports the lines day to day, ~60% of her week. I had her down for the rest plus all the recipe and tag work.\n\nWe start Monday May 3, 2027 and want all lines on v7 by the end of September.",
+      "rubric": [
+        "Rolls the 15 spreadsheet rows into a few phase milestones (for example test environment ready, Line 1 on v7 and at rate, all lines on v7, v4 retired) rather than one milestone per row.",
+        "Keeps rows such as ordering HMI panels or updating the label printer driver as tasks under a milestone, not as milestones.",
+        "Ties the Line 1 milestone to the 400 bottles/min full-shift run with no MES-caused stops, with an owner and a date.",
+        "Places the Line 1 cutover inside the June 28 – July 9 shutdown, allows for the July 5 holiday, and plans Lines 2 and 3 around Sunday-only downtime.",
+        "Reduces Rosa's and Hank's capacity for weekend call recovery and removes Hank's Aug 9–20 vacation from the Line 2/3 cutover schedule.",
+        "Flags that Rosa's ~60% line support leaves far too little time for roughly 30+ days of recipe and tag work before the shutdown, and moves work or adds help instead of planning her beyond her week."
+      ],
+      "why_skill_matters": "A raw task export must become phase milestones for corporate, which makes milestones-as-phases and a verifiable Line 1 condition matter. Plant shutdown windows, a holiday, weekend call and a vacation shape when the scarce controls engineers can work, so calendar-aware capacity matters. Rosa's existing line duty plus all the screen and tag work is more than her week, so the over-allocation guard applies."
+    },
+    {
+      "id": "program-planning-rules-8",
+      "title": "Apparel site search swap before the holiday freeze",
+      "target_section": "Dependency Mapping",
+      "prompt": "ok need a plan for replacing our Solr site search with Algolia at Northwind Outfitters (apparel, ~45k SKUs). Hard stop: holiday code freeze is Nov 8, 2027. We can start Aug 2.\n\n- Algolia: procurement + security questionnaire, they say 3 wks (our last SaaS purchase took 7). Then 2 wks of index setup with Algolia's onboarding engineer.\n- Data Platform team owns the product catalog feed, needs ~4 wks of cleanup (sizes/colors are a mess). Last year they bumped our Solr reindex work twice for finance reporting asks.\n- Us (3 devs): new search UI, 5 wks, can start day 1. Relevance tuning 3 wks, needs both the Algolia index and the clean feed. Then A/B test 3 wks, needs UI + tuning, must finish before the freeze.\n- Jae is our only search person: 50% on the UI, would pair with Algolia's engineer during index setup (~35%), leads tuning (~80%), and Solr still pages him, call it 30% the whole time.\n\ngive me the plan",
+      "rubric": [
+        "Labels Algolia procurement and index setup as an outside-vendor dependency, the catalog feed as a dependency on the Data Platform team, and UI, tuning and A/B test as the team's own work.",
+        "Identifies Algolia procurement → index setup → relevance tuning → A/B test (about 11 weeks, ending mid-October) as the sequence that sets the finish.",
+        "States that the catalog feed has about 1 week and the search UI about 3 weeks of spare time, and that the Algolia steps, tuning and A/B test have none.",
+        "Names procurement running long like last time (7 weeks would push past Nov 8) as a top threat, with a concrete action such as starting the security questionnaire immediately or securing a trial account.",
+        "Names Data Platform deprioritizing the feed cleanup as a top threat, with a concrete action such as a written commitment from their lead or an escalation path, within a short list of about three threats.",
+        "Notices that Jae is over full capacity when UI, index setup and Solr support overlap (about 115%) and during tuning (about 110%), and reassigns work or flags it."
+      ],
+      "why_skill_matters": "The request combines a vendor with uncertain procurement, a platform team with a history of bumping this work, and the team's own tracks converging on an A/B test before a freeze, plus one specialist whose percentages exceed his week. This makes dependency classification, the date-setting chain with spare time for the feed and UI, the top schedule threats with mitigations, and the capacity guard matter."
+    }
+  ]
+}

@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "security-test-generation",
-  "skill_md_sha256": "f5b935eb57ab07f324bbd64df382a8cada64d1ade061f77fddf199870157be14",
-  "request_context": "A request to produce a security test plan for a software service, organized by security area and application layer, so a team can implement security tests.",
+  "skill_md_sha256": "9db0108dbf52738267ee181350539e8471eaa37774b958e4927d3028aaa97dcd",
+  "request_context": "A request to produce a security test plan for a software service, describing what should be tested across areas such as authentication, data protection, sessions and infrastructure.",
   "rules": [
     {
       "id": "security-test-generation-r01",
-      "source_quote": "Authentication bypass tests not included",
+      "source_quote": "report what you assumed instead of prompting",
       "class": "useful",
-      "outcome": "The plan includes tests that try to bypass authentication, such as missing, forged, expired or tampered credentials and tokens, and expects those attempts to be rejected.",
-      "why": "Without bypass tests, the most damaging class of flaw (unauthenticated access) goes unverified.",
-      "scenario_hint": "Request for security test coverage of a service with login and token-based access."
+      "outcome": "When the requester says no human is available to answer questions, or that scope is already settled, the answer asks nothing. It goes ahead on detected or supplied details and states plainly which assumptions it made.",
+      "why": "An automated or parallel run stalls or produces nothing if the answer waits on questions nobody will answer.",
+      "scenario_hint": "An automated pipeline asks for a test plan per feature and states that no one will be present to reply."
     },
     {
       "id": "security-test-generation-r02",
-      "source_quote": "SQL/NoSQL injection tests missing for all data inputs",
+      "source_quote": "Organize identified categories by:",
       "class": "useful",
-      "outcome": "The plan includes SQL and NoSQL injection tests that cover every input that reaches a data store, not just a few sample fields.",
-      "why": "Injection flaws hide in whichever input was left untested.",
-      "scenario_hint": "Service with several endpoints accepting user input stored in a database."
+      "outcome": "Tests are grouped by security area, such as authentication or data protection. Within each area they are split by where they apply: the browser-facing client, the server side, or the cloud infrastructure.",
+      "why": "A flat list hides gaps, for example an area that is tested on the server but never in its infrastructure configuration.",
+      "scenario_hint": "A web application with a single-page client, a server API and cloud-hosted resources needs security test coverage."
     },
     {
       "id": "security-test-generation-r03",
-      "source_quote": "Authorization tests missing (horizontal and vertical privilege escalation)",
+      "source_quote": "Backend API only → Backend and Infrastructure categories",
       "class": "useful",
-      "outcome": "The plan includes authorization tests for both horizontal escalation (accessing another user's data) and vertical escalation (a normal user performing admin actions).",
-      "why": "Missing either direction leaves broken access control undetected.",
-      "scenario_hint": "Multi-user service with roles and per-user resources."
+      "outcome": "The plan includes only the layers the system actually has. For example, it gives no browser-side tests for a pure server API, and for a function-based serverless service it focuses on the functions and their cloud configuration.",
+      "why": "Irrelevant tests waste effort and make the plan look generic and untrustworthy.",
+      "scenario_hint": "A request for a security test plan for a headless REST API with no user interface."
     },
     {
       "id": "security-test-generation-r04",
-      "source_quote": "No tests for sensitive data exposure in logs or error messages",
+      "source_quote": "Add best practice references to category metadata",
       "class": "useful",
-      "outcome": "The plan includes tests checking that logs, error responses and stack traces do not leak sensitive data, internal details or credentials.",
-      "why": "Information leakage through errors and logs is common and goes unnoticed without explicit tests.",
-      "scenario_hint": "Service that handles PII or secrets and returns error responses."
+      "outcome": "Each security area in the plan cites the recognized industry or cloud-provider security standards and testing guides that apply to it.",
+      "why": "Without citations, reviewers cannot check the tests against accepted standards or defend the coverage in an audit.",
+      "scenario_hint": "A team preparing for an external application security review wants a test plan."
     },
     {
       "id": "security-test-generation-r05",
-      "source_quote": "Infrastructure security tests not included (S3 public access, security group rules)",
+      "source_quote": "References: [threat model sections, API endpoints, code files]",
       "class": "useful",
-      "outcome": "The plan includes infrastructure checks such as publicly accessible storage buckets, overly open network access rules, and overly broad permission policies.",
-      "why": "Misconfigured cloud resources can expose data regardless of how secure the application code is.",
-      "scenario_hint": "Cloud-hosted service using object storage, network rules and IAM roles."
+      "outcome": "Each group of tests points back to its source: the documented threats, API endpoints or code locations that motivate it.",
+      "why": "Untraceable tests cannot be checked for completeness against the threats and endpoints they are meant to cover.",
+      "scenario_hint": "The project already has a documented threat analysis and an API definition file to build tests from."
     },
     {
       "id": "security-test-generation-r06",
-      "source_quote": "OWASP Top 10 not fully covered",
+      "source_quote": "Invalid credentials rejected (401)",
       "class": "useful",
-      "outcome": "The plan maps its tests to the OWASP Top 10 risks so that every risk category is covered or explicitly noted as not applicable.",
-      "why": "Gaps in the standard risk list leave known vulnerability classes untested.",
-      "scenario_hint": "Request for comprehensive security test coverage of a web service."
+      "outcome": "Tests that expect a rejection state the expected response. They distinguish a request that is not authenticated from one that is authenticated but forbidden, and they cover rejection of unencrypted connections.",
+      "why": "Vague expected results let a test pass when the system fails in the wrong way or leaks which check failed.",
+      "scenario_hint": "A service with login-protected endpoints and role-restricted admin operations."
     },
     {
       "id": "security-test-generation-r07",
-      "source_quote": "Test order: Positive tests → Negative tests → Edge cases (optional)",
+      "source_quote": "Authorization tests missing (horizontal and vertical privilege escalation)",
       "class": "useful",
-      "outcome": "Within each area, tests are sequenced from valid-behavior checks, to rejection of malicious or invalid input, to optional edge cases such as expired tokens, boundary values and concurrent sessions.",
-      "why": "Without a defined sequence, the plan may skip either the working baseline or the attack cases.",
-      "scenario_hint": "Plan with test cases for an authentication or input-handling area."
+      "outcome": "The plan tests both kinds of access-control abuse: a user reaching another user's data at the same permission level, and a lower-privileged user gaining higher-role capabilities.",
+      "why": "Broken access control is among the most common serious flaws, and plans often test only login and miss it.",
+      "scenario_hint": "A multi-tenant service where users own records and some users have administrator roles."
     },
     {
       "id": "security-test-generation-r08",
-      "source_quote": "Ask: \"Fix these issues? [y/n]\"",
+      "source_quote": "SQL/NoSQL injection tests missing for all data inputs",
       "class": "useful",
-      "outcome": "The plan is self-reviewed for gaps before delivery; any gaps found are listed ordered from critical to optional, and the user is asked whether to fix them (unless running unattended, where findings are just reported).",
-      "why": "Unreported gaps leave the user trusting incomplete coverage.",
-      "scenario_hint": "Finished test plan that still has missing coverage areas."
+      "outcome": "Every input that reaches a data store gets tests with query-manipulating payloads. These cover both relational and document or key-value databases, not just a sample of fields.",
+      "why": "One untested input that is passed into a query is enough for an attacker to read or destroy data.",
+      "scenario_hint": "A service whose endpoints accept user-supplied filters and identifiers that are used in database lookups."
     },
     {
       "id": "security-test-generation-r09",
-      "source_quote": "Unless `scope_confirmed=true`, ask: \"What is the primary technology stack for your application?\"",
+      "source_quote": "Infrastructure security tests not included (S3 public access, security group rules)",
       "class": "useful",
-      "outcome": "When the caller says no human is available or answers should not be requested, the assistant does not ask clarifying questions; it detects or defaults the stack and approach and states its assumptions in the answer.",
-      "why": "Questions in an unattended or parallel run block the run with nobody to answer.",
-      "scenario_hint": "Automated request for a test plan that states no one can answer questions."
+      "outcome": "The plan includes infrastructure checks such as storage buckets that are publicly readable, network firewall rules that are too permissive, and access roles with broader permissions than needed.",
+      "why": "Cloud misconfiguration exposes data directly, even when the application code itself is secure.",
+      "scenario_hint": "A service deployed on a public cloud with infrastructure defined as code, object storage and private networking."
     },
     {
       "id": "security-test-generation-r10",
-      "source_quote": "Always include as Task 1:",
-      "class": "generic",
-      "outcome": "The plan starts with a preparatory step to review security fundamentals (OWASP Top 10, cloud security documentation, the project's threat model and API specs where they exist, and the test framework in use).",
-      "why": "Testers who skip the background write shallow tests.",
-      "scenario_hint": "Any request to generate a security test plan."
+      "source_quote": "No tests for sensitive data exposure in logs or error messages",
+      "class": "useful",
+      "outcome": "The plan tests that personal data, secrets and internal details such as stack traces do not appear in logs or in error responses shown to users.",
+      "why": "Leaky errors and logs give attackers reconnaissance details and can cause privacy breaches.",
+      "scenario_hint": "A service handling personal customer data that logs request details and returns error responses to clients."
     },
     {
       "id": "security-test-generation-r11",
-      "source_quote": "Continue with source code analysis",
+      "source_quote": "Inform user about missing artifacts",
       "class": "generic",
-      "outcome": "When design documents such as a threat model or API spec are missing, the assistant says so and proceeds using the code or the information available instead of stopping.",
-      "why": "Stopping on missing documents leaves the user with no plan at all.",
-      "scenario_hint": "Project lacking a threat model or API specification."
+      "outcome": "When expected inputs such as threat documentation, API definitions or security requirements are absent, the answer says which are missing and still produces a plan from what is available.",
+      "why": "Silently missing inputs leave the reader unaware that coverage may have gaps.",
+      "scenario_hint": "Any request to produce a security test plan for a service."
     },
     {
       "id": "security-test-generation-r12",
-      "source_quote": "Order by dependency and criticality:",
+      "source_quote": "Test order: Positive tests → Negative tests → Edge cases (optional)",
       "class": "style",
-      "outcome": "Security areas are numbered and ordered with authentication and authorization first, then injection prevention, then rate limiting and endpoint protection, then encryption and data handling, then session handling, then error handling, and infrastructure last.",
+      "outcome": "Tests are written as numbered items, each with a box that can be ticked off. Within each group, the expected-success cases come first, then the attack or rejection cases, then optional boundary cases.",
       "why": "",
-      "scenario_hint": "Any request to generate a security test plan."
+      "scenario_hint": "Any request to produce a security test plan for a service."
     }
   ]
 }

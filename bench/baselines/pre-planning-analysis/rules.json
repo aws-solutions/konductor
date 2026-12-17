@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "pre-planning-analysis",
-  "skill_md_sha256": "91d2316e4dda5562a7bbd833ce4dfdae738ab7ec971629760a13ccf8441157a4",
-  "request_context": "A request that is vague or spans several phases of software delivery, where it is unclear who should handle it and the work needs to be understood, bounded and routed before any work starts.",
+  "skill_md_sha256": "956ae6e81d0b2fc3c10f3be300958e4ad72833d487dc3325fdd4ffe1529dae3f",
+  "request_context": "A request to sort out a vague or multi-part piece of software work, deciding what kind of work it is, where its boundaries lie and which specialists should handle it, before anything is built.",
   "rules": [
     {
       "id": "pre-planning-analysis-r01",
       "source_quote": "Classify the request into one of 6 types:",
       "class": "useful",
-      "outcome": "The answer commits to a single kind of work for the request (restructuring existing code, building something new, a bounded task, joint planning, system design, or investigation), states how confident it is, and justifies the choice from the wording of the request.",
-      "why": "Without an explicit classification the rest of the plan is built on an unstated guess about what the user wants.",
-      "scenario_hint": "Vague request such as 'make the checkout code better' where the kind of work is not obvious."
+      "outcome": "Names one kind of work the request represents, such as restructuring existing code, a new build, a bounded task, joint exploration with the user, system design or open investigation. It states how confident that call is and why.",
+      "why": "Without a clear call on the kind of work, the wrong risks get managed and the wrong specialists get involved.",
+      "scenario_hint": "A loosely worded request like 'make the billing code better and add invoices' that could be read several ways."
     },
     {
       "id": "pre-planning-analysis-r02",
       "source_quote": "Do NOT combine with feature changes.",
       "class": "useful",
-      "outcome": "For a restructuring request, the answer keeps the restructuring separate from any new functionality, and insists on identifying which behavior must be preserved and verifying it after each change, with a way to roll back.",
-      "why": "Mixing behavior changes into a restructuring makes regressions undetectable and hard to undo.",
-      "scenario_hint": "User asks to clean up or restructure a module and also mentions adding a small feature."
+      "outcome": "When the request mixes code restructuring with new functionality, the answer recommends splitting them. The behavior-preserving cleanup is done and confirmed separately from the feature work.",
+      "why": "Mixing the two makes regressions impossible to tell apart from intended changes and makes rollback messy.",
+      "scenario_hint": "A request to clean up a legacy module and also add a new export option to it at the same time."
     },
     {
       "id": "pre-planning-analysis-r03",
-      "source_quote": "Research patterns BEFORE implementation, reference specific files, define \"done\" criteria. Do NOT invent new patterns.",
+      "source_quote": "Pre-refactor verification, verify after EACH change, document preserved behavior.",
       "class": "useful",
-      "outcome": "For a new feature, the answer calls for studying similar existing code and the project's conventions before implementing, points to concrete existing code to follow, defines what counts as finished, and avoids introducing new patterns.",
-      "why": "Building without surveying the codebase yields inconsistent code that duplicates existing utilities.",
-      "scenario_hint": "User asks to add a new feature or module to an existing codebase."
+      "outcome": "For restructuring work, the answer identifies which existing behavior must stay unchanged. It calls for confirming that behavior before starting and again after every individual change, and asks how changes would be rolled back.",
+      "why": "Restructuring without a baseline and step-by-step checks lets silent behavior changes ship unnoticed.",
+      "scenario_hint": "A request to restructure a widely used authentication module whose callers are not fully known."
     },
     {
       "id": "pre-planning-analysis-r04",
-      "source_quote": "List deliverables and exclusions explicitly, define acceptance criteria per deliverable. Do NOT expand scope.",
+      "source_quote": "Do NOT invent new patterns.",
       "class": "useful",
-      "outcome": "For a scoped task, the answer lists the exact deliverables, names what is explicitly excluded, gives a verification criterion for each deliverable, and does not add extra work.",
-      "why": "Unbounded tasks grow beyond what was asked and cannot be verified as complete.",
-      "scenario_hint": "User requests a specific, moderately sized feature or change."
+      "outcome": "For new functionality, the answer asks for existing similar code, project conventions and reusable utilities to be examined first. The new work should follow them rather than introduce a novel approach.",
+      "why": "Skipping this produces inconsistent code that duplicates existing helpers and clashes with team conventions.",
+      "scenario_hint": "A request to add a brand-new notifications feature to an established codebase."
     },
     {
       "id": "pre-planning-analysis-r05",
-      "source_quote": "Present choices at decision points, confirm understanding, break into checkpoints. Do NOT make major decisions without user input.",
+      "source_quote": "Define exit criteria, set time bounds, specify output format.",
       "class": "useful",
-      "outcome": "For an open-ended 'help me plan' request, the answer offers options at decision points, restates its understanding for confirmation, splits the work into checkpoints, and leaves major decisions to the user rather than deciding them.",
-      "why": "Deciding major questions unilaterally produces a plan the user did not choose.",
-      "scenario_hint": "User says 'help me figure out how to approach migrating our system'."
+      "outcome": "For open-ended investigation, the answer states the specific question to answer and what counts as a good-enough result. It also gives a time budget and the form the findings should take.",
+      "why": "Unbounded investigation drags on indefinitely and yields findings nobody can act on.",
+      "scenario_hint": "A request to look into why the app sometimes gets slow, with no clear starting point."
     },
     {
       "id": "pre-planning-analysis-r06",
-      "source_quote": "Involve `k-architect` (has architecture-advisor skill), document trade-offs. Do NOT optimize prematurely.",
+      "source_quote": "Do NOT make major decisions without user input.",
       "class": "useful",
-      "outcome": "For a system-design question, the answer brings in design expertise, documents the trade-offs and alternatives of the options, considers long-term impact, and avoids tuning for performance or scale before it is justified.",
-      "why": "Structural choices are costly to reverse and are made badly when trade-offs go unrecorded.",
-      "scenario_hint": "User asks how to structure a new service or system."
+      "outcome": "When the user wants to work things out together, the answer offers options at key decision points and checks its understanding with the user. It splits the work into checkpoints instead of settling major choices on its own.",
+      "why": "Deciding big questions unilaterally in a joint-exploration request overrides what the user actually wanted to shape.",
+      "scenario_hint": "A request phrased as 'help me figure out how we should approach offline support'."
     },
     {
       "id": "pre-planning-analysis-r07",
-      "source_quote": "Define exit criteria, set time bounds, specify output format. Do NOT research indefinitely.",
+      "source_quote": "Flag these common AI failure patterns:",
       "class": "useful",
-      "outcome": "For an investigation request, the answer states the specific question to answer, what counts as good enough, a time limit, and the form the findings should take.",
-      "why": "Open-ended investigations never conclude and yield findings nobody can use.",
-      "scenario_hint": "User asks to look into whether a technology or approach is viable, with unclear path."
+      "outcome": "The answer checks the proposed work for typical failure risks and names the ones that apply. The risks are adding things nobody asked for, boundaries that keep growing, and building on unconfirmed assumptions. They also include tuning performance before it works, endless investigation, and one worker trying to do everything.",
+      "why": "Unflagged failure risks tend to materialize later as wasted effort, bloat or wrong results.",
+      "scenario_hint": "A request whose wording invites extras, like 'build a simple dashboard, and maybe make it scalable for the future'."
     },
     {
       "id": "pre-planning-analysis-r08",
-      "source_quote": "Flag these common AI failure patterns:",
+      "source_quote": "Low confidence classification without questions to resolve ambiguity",
       "class": "useful",
-      "outcome": "The answer points out risks of unrequested extras, boundaries that may grow, unvalidated assumptions, premature optimization, endless research or trying to do everything, and says how to guard against whichever apply.",
-      "why": "These failure modes are common and silently inflate or derail the work if not called out.",
-      "scenario_hint": "Loosely worded request that invites adding extras or building on guesses."
+      "outcome": "When the kind of work is uncertain or the request rests on unconfirmed assumptions, the answer asks the user targeted questions before committing to a plan. Each question says what is needed and why it matters.",
+      "why": "Routing work on a shaky interpretation sends specialists off building the wrong thing.",
+      "scenario_hint": "A request so vague that it could be a design question, a bug fix or a new feature."
     },
     {
       "id": "pre-planning-analysis-r09",
-      "source_quote": "Low confidence classification without questions to resolve ambiguity",
-      "class": "generic",
-      "outcome": "When the answer is unsure what kind of work is requested, it names the specific unclear points, explains why each matters, and asks the user targeted questions to resolve them.",
-      "why": "Proceeding on an uncertain reading wastes effort on the wrong work.",
-      "scenario_hint": "Any ambiguous request where intent cannot be determined confidently."
+      "source_quote": "Recommended agent chain references agents that don't exist",
+      "class": "useful",
+      "outcome": "The answer recommends an ordered sequence of specialist roles, each with its purpose, and does not invent named agents that the request or project never mentions.",
+      "why": "A handoff sequence naming nonexistent roles cannot be executed and stalls the work.",
+      "scenario_hint": "A request spanning requirements, design and implementation that needs several specialists in turn."
     },
     {
       "id": "pre-planning-analysis-r10",
-      "source_quote": "Recommended agent chain references agents that don't exist",
+      "source_quote": "Scope boundaries missing (no IN/OUT distinction)",
       "class": "useful",
-      "outcome": "The answer proposes an ordered sequence of specialists, each with a stated purpose, and only names specialists that actually exist in the available set.",
-      "why": "Routing to nonexistent specialists leaves the work with no owner.",
-      "scenario_hint": "Request spanning several phases such as requirements, design and implementation."
+      "outcome": "The answer explicitly lists what is included in the work, what is excluded, and what is postponed to a later stage.",
+      "why": "Without explicit exclusions, boundaries blur and the work quietly expands beyond what was asked.",
+      "scenario_hint": "A request to 'improve the onboarding flow' with no stated limits."
     },
     {
       "id": "pre-planning-analysis-r11",
-      "source_quote": "Scope boundaries missing (no IN/OUT distinction)",
-      "class": "useful",
-      "outcome": "The answer states clearly what is included, what is excluded, and what is postponed for later.",
-      "why": "Without explicit boundaries the work drifts and expectations diverge.",
-      "scenario_hint": "Any vague request that needs bounding before work starts."
+      "source_quote": "Assumptions not documented",
+      "class": "generic",
+      "outcome": "Any assumptions the answer relies on are stated openly so the user can confirm or correct them.",
+      "why": "Hidden assumptions get built upon and surface only after effort has been spent in the wrong direction.",
+      "scenario_hint": "Any request to sort out vague or multi-part software work before it starts."
     },
     {
       "id": "pre-planning-analysis-r12",
-      "source_quote": "Assumptions not documented",
-      "class": "generic",
-      "outcome": "The answer lists the assumptions it is making about the request so the user can correct them.",
-      "why": "Hidden assumptions lead to work built on wrong premises.",
-      "scenario_hint": "Any request to analyze an ambiguous task before delegating it."
+      "source_quote": "Phase 3: Output Format",
+      "class": "style",
+      "outcome": "The answer is split into separately headed parts in this order: the kind of work with confidence and reasoning, the open uncertainties, the questions for the user, the ordered list of specialists, and the included, excluded and postponed items.",
+      "why": "",
+      "scenario_hint": "Any request to sort out vague or multi-part software work before it starts."
     }
   ]
 }

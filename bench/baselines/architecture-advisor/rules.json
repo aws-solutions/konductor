@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "architecture-advisor",
-  "skill_md_sha256": "c4f3111df91fdd0ebda516196dfae67d99a669951cb682271ce7babcc808ead1",
-  "request_context": "A request for a quick recommendation, opinion or sanity check on a technical or architectural choice, rather than a full design document.",
+  "skill_md_sha256": "e8a364bd5953323dfef5502f14a39d0d46f5503706fd30a28a87e92957e107e1",
+  "request_context": "A request for a quick opinion on a technical or architecture choice, such as whether to pick one option or another or a sanity check on a planned approach, rather than a full design document.",
   "rules": [
     {
       "id": "architecture-advisor-r01",
-      "source_quote": "**One clear path**: Single primary recommendation — don't hedge",
+      "source_quote": "Single primary recommendation — don't hedge",
       "class": "useful",
-      "outcome": "The answer commits to one primary recommendation stated plainly, rather than answering with 'it depends' or laying out several equally weighted options without picking one.",
-      "why": "A hedged answer leaves the person without a direction, which defeats the purpose of asking for an opinion.",
-      "scenario_hint": "User asks whether to choose option X or option Y for a project and wants a decision."
+      "outcome": "The answer commits to one primary option as the recommended path. It does not stop at 'it depends' or present several options as equally good.",
+      "why": "A user asking which way to go is left without a decision and has to redo the analysis themselves.",
+      "scenario_hint": "User asks whether to use a message queue or direct HTTP calls between two services."
     },
     {
       "id": "architecture-advisor-r02",
-      "source_quote": "**Bias toward simplicity**: Least complex solution that fulfills requirements",
+      "source_quote": "Quick(<1h), Short(1-4h), Medium(1-2d), Large(3d+)",
       "class": "useful",
-      "outcome": "The recommendation favors the least complex approach that meets the stated requirements, and avoids proposing heavier technology or machinery the situation does not call for.",
-      "why": "Over-engineered recommendations add cost, tooling and learning burden without benefit.",
-      "scenario_hint": "User with a small or modest system asks whether to adopt a more sophisticated technology or pattern."
+      "outcome": "The answer says how much work the recommended path takes, using a coarse size band tied to a time range (under an hour, a few hours, a day or two, several days or more). If it advises against doing anything, it says that no effort estimate applies.",
+      "why": "Without a sense of cost the user cannot weigh the recommendation against other work or plan it.",
+      "scenario_hint": "User asks whether to add a caching layer in front of a slow reporting endpoint."
     },
     {
       "id": "architecture-advisor-r03",
-      "source_quote": "**Leverage existing**: Favor modifications over new components",
+      "source_quote": "Least complex solution that fulfills requirements",
       "class": "useful",
-      "outcome": "The recommendation prefers adapting or extending what the user already has over introducing new components or services, and says so when relevant.",
-      "why": "New components add operational and maintenance cost that modifying existing ones avoids.",
-      "scenario_hint": "User has an existing system and asks how to add a capability to it."
+      "outcome": "The recommendation is the simplest option that still meets the stated needs. It avoids heavier infrastructure or patterns unless the requirements actually call for them.",
+      "why": "Over-engineered choices add operational burden and slow the team down for no real benefit.",
+      "scenario_hint": "Small team with a low-traffic internal app asks whether to move to microservices on Kubernetes."
     },
     {
       "id": "architecture-advisor-r04",
-      "source_quote": "**Effort estimate**: Quick(<1h), Short(1-4h), Medium(1-2d), Large(3d+)",
+      "source_quote": "Favor modifications over new components",
       "class": "useful",
-      "outcome": "The answer gives an effort estimate for carrying out the recommendation, expressed as a rough time band (under an hour, a few hours, a day or two, or several days or more).",
-      "why": "Without an estimate the person cannot judge whether the recommendation fits their schedule.",
-      "scenario_hint": "User asks for a recommendation on an approach they will then have to implement."
+      "outcome": "Where the user's existing system can be extended or adjusted to meet the need, the answer prefers that over introducing a new service, datastore or tool.",
+      "why": "New components add integration, maintenance and learning costs that a change to what exists would avoid.",
+      "scenario_hint": "User with an existing relational database asks whether to add a separate search engine for a simple filter feature."
     },
     {
       "id": "architecture-advisor-r05",
-      "source_quote": "**Action plan**: Numbered steps for implementation",
+      "source_quote": "Quick questions get quick answers",
       "class": "useful",
-      "outcome": "The answer lays out concrete, ordered implementation steps that the person can act on, not vague advice.",
-      "why": "Vague steps leave the person unable to start executing the recommendation.",
-      "scenario_hint": "User asks what to do about a technical decision and needs to proceed afterward."
+      "outcome": "A simple question with a clear answer gets a short reply: the recommendation, a few steps and a size of work. It leaves out extended alternative analysis, risk sections and scaling discussion that the question does not need.",
+      "why": "Padding a simple answer buries the decision and wastes the user's time.",
+      "scenario_hint": "User asks whether to use local component state or a reducer for a three-field form."
     },
     {
       "id": "architecture-advisor-r06",
-      "source_quote": "**Trade-offs considered**: Alternatives evaluated and why they were rejected",
+      "source_quote": "Alternatives evaluated and why they were rejected",
       "class": "useful",
-      "outcome": "When several viable options exist, the answer names the main alternatives and explains why each was not chosen.",
-      "why": "Without seeing rejected alternatives, the person cannot trust the recommendation or revisit it intelligently.",
-      "scenario_hint": "User compares two or more viable technologies or approaches."
+      "outcome": "When several options are viable, the answer names the alternatives it weighed and gives the specific reason each was not chosen.",
+      "why": "Without seeing why other options lost, the user cannot check the reasoning or defend the choice to the team.",
+      "scenario_hint": "User asks whether to migrate a REST API to GraphQL."
     },
     {
       "id": "architecture-advisor-r07",
-      "source_quote": "**Watch out for**: Specific risks, pitfalls, or edge cases",
+      "source_quote": "Conditions under which to abandon the simple approach",
       "class": "useful",
-      "outcome": "The answer points out concrete hazards, gotchas and corner cases of the recommended approach, together with ways to handle them.",
-      "why": "Unflagged pitfalls surface later as costly surprises.",
-      "scenario_hint": "User asks for a recommendation where the chosen approach has known gotchas."
+      "outcome": "For scaling or architecture decisions, the answer states concrete, observable conditions that would mean the simple choice should be revisited, and briefly sketches the heavier alternative design to move to at that point.",
+      "why": "Without revisit signals, teams either outgrow the simple choice unnoticed or abandon it too early.",
+      "scenario_hint": "User asks whether a single relational database will hold up as their product grows, or whether to shard now."
     },
     {
       "id": "architecture-advisor-r08",
-      "source_quote": "**Escalation triggers**: Conditions under which to abandon the simple approach",
+      "source_quote": "How to handle identified risks",
       "class": "useful",
-      "outcome": "For scalability or architecture-level decisions, the answer states concrete signals or thresholds at which the simple recommended approach should be abandoned or revisited, and sketches at a high level the more complex path to move to then.",
-      "why": "Without revisit conditions, a simple choice may be kept past the point it stops working.",
-      "scenario_hint": "User asks about an architecture or scaling decision where growth may later outgrow the simple option."
+      "outcome": "The answer names specific pitfalls or edge cases of the recommended path and says how to mitigate each one. Generic warnings are not enough.",
+      "why": "Unnamed risks surface later as production incidents that a short warning could have prevented.",
+      "scenario_hint": "User asks whether to adopt event-driven processing with a queue for order handling."
     },
     {
       "id": "architecture-advisor-r09",
-      "source_quote": "Recommendation contradicts constraints the user stated",
-      "class": "generic",
-      "outcome": "The recommendation respects every constraint the user stated (budget, team skills, existing stack, deadlines) and does not propose something that violates them.",
-      "why": "A recommendation that ignores stated constraints is unusable.",
-      "scenario_hint": "User states constraints such as a small team, a fixed stack or a deadline while asking for a recommendation."
+      "source_quote": "including write sharding for low-cardinality keys and hot partitions",
+      "class": "useful",
+      "outcome": "When the advice involves choosing keys for a managed NoSQL key-value table, the answer checks for keys with few distinct values and for keys that would concentrate traffic. If it finds either, it recommends spreading writes across several key values, for example with a suffix.",
+      "why": "A key with few values or one dominant value throttles the table under load, no matter how much capacity is provisioned.",
+      "scenario_hint": "User asks whether to use order status as the partition key or as an index for a high-volume orders table in a managed NoSQL key-value store."
     },
     {
       "id": "architecture-advisor-r10",
-      "source_quote": "**Match depth to complexity**: Quick questions get quick answers",
-      "class": "useful",
-      "outcome": "For a simple, clear-cut question the answer is short: a direct verdict, a few steps and an estimate, without extended trade-off or scalability discussion.",
-      "why": "Padding a simple question with long analysis wastes the reader's time and buries the answer.",
-      "scenario_hint": "User asks a small, low-stakes either/or question with an obvious answer."
+      "source_quote": "Recommendation contradicts constraints the user stated",
+      "class": "generic",
+      "outcome": "The recommendation respects every constraint the user stated, such as budget, team expertise, mandated platform or deadline. It does not propose an option that violates one.",
+      "why": "Advice that ignores stated constraints cannot be acted on and erodes trust.",
+      "scenario_hint": "Any request for a quick recommendation on a technical or architecture choice."
     },
     {
       "id": "architecture-advisor-r11",
-      "source_quote": "**Bottom line**: 2-3 sentences capturing the recommendation",
+      "source_quote": "2-3 sentences capturing the recommendation",
       "class": "style",
-      "outcome": "The answer opens with a brief verdict of two or three sentences that states the recommendation before any detail.",
+      "outcome": "The answer opens with a short summary of two or three sentences that states the recommendation before any supporting detail.",
       "why": "",
-      "scenario_hint": "Any request for a quick recommendation or opinion."
+      "scenario_hint": "Any request for a quick recommendation on a technical or architecture choice."
     },
     {
       "id": "architecture-advisor-r12",
-      "source_quote": "Not yet. Your current API surface is small and REST is working.",
-      "class": "useful",
-      "outcome": "When the best advice is not to make a change, the answer says so directly, gives the reason, and still provides steps (such as documenting pain points and a point at which to revisit) and notes that no implementation effort applies.",
-      "why": "Recommending against a change is a legitimate answer, and omitting follow-up leaves the person without a path.",
-      "scenario_hint": "User asks whether to migrate to a newer or heavier technology that their current scale does not justify."
+      "source_quote": "Numbered steps for implementation",
+      "class": "style",
+      "outcome": "The implementation path is given as a numbered list of concrete steps.",
+      "why": "",
+      "scenario_hint": "Any request for a quick recommendation on a technical or architecture choice."
     }
   ]
 }

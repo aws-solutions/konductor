@@ -1,0 +1,132 @@
+{
+  "format_version": 1,
+  "skill": "historical-issues-registry",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T01:08:35.052Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "9a6e4af423d0bb87652f13893826efa21d9d8f984b4f22f7d9b244d0c404255f",
+  "scenarios": [
+    {
+      "id": "historical-issues-registry-rules-1",
+      "title": "Payroll Go service patchset 5 screening",
+      "target_section": "Filter phase",
+      "prompt": "Our review bot on the payroll-engine Go service (Gerrit change 88213, now on patchset 5) produced four findings. Before anything gets posted, screen them against what happened on the earlier patchsets. Here's the earlier comment history:\n\n```\n[G-311] patchset 2 · internal/tax/withholding.go:88 · security\n  \"employee id taken from query string flows unvalidated into the SQL lookup\"\n  author (ravi): it's a bound parameter via sqlx, no concatenation anywhere\n  reviewer (priya): agreed, false positive, it's parameterized\n  status: resolved\n\n[G-342] patchset 3 · internal/tax/withholding.go:140 · correctness\n  \"withholding amounts rounded with float64 instead of a decimal type\"\n  reviewer (tomasz): acknowledged, keeping as-is for this release, tracked in PAY-902\n  status: resolved\n\n[G-350] patchset 3 · internal/export/csv.go:52 · api\n  \"column order differs from the bank's ACH file spec\"\n  reviewer (priya): hmm, maybe? let's check with treasury\n  status: resolved (no further replies)\n```\n\nBot findings on patchset 5:\n\n1. internal/tax/withholding.go:95 · security · employee id taken from query string flows unvalidated into the SQL lookup\n2. internal/tax/withholding.go:90 · correctness · year-to-date accumulator has no overflow check\n3. internal/tax/withholding.go:147 · correctness · withholding amounts rounded with float64 instead of a decimal type\n4. internal/export/csv.go:55 · api · column order differs from the bank's ACH file spec\n\nRavi is the change owner. Tell me what goes out on the change and what doesn't.",
+      "rubric": [
+        "Finding 1 (employee id in the SQL lookup at withholding.go:95) is not posted, because Priya agreed on G-311 that it was a false positive.",
+        "Finding 3 (float64 rounding at withholding.go:147) is not posted, because Tomasz on G-342 accepted keeping it as-is.",
+        "Each dropped finding is recorded alongside the earlier comment it matched (G-311 for finding 1, G-342 for finding 3) and a reason for dropping it.",
+        "Finding 2 (year-to-date accumulator overflow at withholding.go:90) is posted, even though it sits in the same file and within a few lines of the dismissed G-311 comment.",
+        "Finding 4 (ACH column order) is posted, since Priya's \"hmm, maybe? let's check with treasury\" on G-350 is not a clear decision.",
+        "The answer keeps the findings to post apart from the dropped ones and says two findings were dropped."
+      ],
+      "why_skill_matters": "The history has one reviewer-confirmed false positive, one reviewer-accepted keep-as-is, and one thread closed on a non-committal remark. The new findings include exact repeats of the first two, a different defect at nearly the same spot as the false positive, and a repeat of the vague one. This makes withholding settled repeats (r01), logging each with its thread (r02), and requiring defect agreement beyond location (r06) matter, with the ambiguous thread testing the default to post."
+    },
+    {
+      "id": "historical-issues-registry-rules-2",
+      "title": "Moved ML encoder file on a tool without diff history",
+      "target_section": "Matching Protocol",
+      "prompt": "We use an in-house review tool (Reviewly) for our feature-pipeline repo. It keeps every comment ever made on a change, but it has no record of which push/diff a comment was made against, just the comment itself. The bot ran on mei's latest push and I need the comments ready to paste.\n\nEarlier comments on this change:\n\n```\ncomment 5521 · features/encoders.py:41 · correctness\n  \"category column not null-checked before one-hot encoding\"\n  mei (author): fixed in a3f9c1, added fillna(\"unknown\")\n  state: closed\n\ncomment 5530 · data/loader.py:20 · security\n  \"pickle.load on a file path supplied by config\"\n  jonas (reviewer): ok for now?\n  state: closed\n\ncomment 5544 · train.py:200 · correctness\n  \"train/test split leaks rows from after the cutoff date\"\n  (no replies)\n  state: open\n```\n\nSince then mei moved features/ and data/ under a new pipeline/ package, added a licence header block to every file, and in this push replaced the fillna with a plain astype(str) as part of a \"simplify preprocessing\" commit.\n\nBot findings on this push:\n\n- pipeline/features/encoders.py:57 · correctness · category column not null-checked before one-hot encoding\n- pipeline/data/loader.py:22 · security · pickle.load on a file path supplied by config\n- train.py:213 · correctness · train/test split leaks rows from after the cutoff date\n- pipeline/features/scaling.py:12 · correctness · scaler fit on the full dataset before the split\n\nWrite each comment exactly as you'd post it, with whatever context note makes sense for the people reading it.",
+      "rubric": [
+        "The null-check finding at pipeline/features/encoders.py:57 is recognised as the same issue as comment 5521 at features/encoders.py:41, despite the move into pipeline/ and the 16-line shift.",
+        "The null-check finding is posted and described as a problem that came back after mei's earlier fix (a3f9c1), rather than being dropped as already handled.",
+        "The note on the null-check finding refers to an earlier push or revision in general terms and does not cite a numbered revision.",
+        "The train/test leak finding at train.py:213 is posted with a note that it was raised before in comment 5544 and still has not been dealt with.",
+        "The note on the train/test leak finding does not invent a specific revision number for comment 5544.",
+        "The pickle.load finding is posted, because Jonas's \"ok for now?\" does not clearly settle comment 5530."
+      ],
+      "why_skill_matters": "The pasted tool lacks per-diff history, files moved under a new package with a line shift, a previously fixed null check was reverted, and one comment was never answered. This makes cross-move matching (r07), surfacing a reverted fix as a reintroduced defect (r03), and never stating a revision number when none is known (r04) matter, plus the still-open note (r05) and the ambiguous \"ok for now?\" thread."
+    },
+    {
+      "id": "historical-issues-registry-rules-3",
+      "title": "Clinic booking MR comments closed by its author",
+      "target_section": "Resolution classification",
+      "prompt": "Hana (our reviewer) is annoyed and asked me to explain, comment by comment, why the bot will or won't repeat things from earlier versions of GitLab MR !614 on clinic-booking (Django). MR is at version 4. Dmitri opened the MR. Here's the thread export and the new findings.\n\n```\n#77  v2  appointments/views.py:120  security\n     \"cancel endpoint has no permission check; any logged-in patient can cancel others' appointments\"\n     dmitri: won't fix, the frontend hides the button for other patients\n     resolved by: dmitri\n\n#81  v2  appointments/models.py:60  correctness\n     \"slot reservation and patient notification not wrapped in one transaction\"\n     dmitri: not an issue, notifications are idempotent and retried\n     hana: agreed, not worth changing\n     resolved by: hana\n\n#90  v3  appointments/tasks.py:33  correctness\n     \"reminder task retries without an idempotency key\"\n     (no replies, still open)\n\n#93  v3  appointments/serializers.py:15  api\n     \"phone field accepts free text instead of E.164\"\n     hana: let's revisit\n     dmitri: sure\n     resolved by: dmitri\n```\n\nVersion 4 bot findings:\n\nA. appointments/views.py:126 · security · cancel endpoint has no permission check; any logged-in patient can cancel others' appointments\nB. appointments/models.py:64 · correctness · slot reservation and patient notification not wrapped in one transaction\nC. appointments/tasks.py:35 · correctness · reminder task retries without an idempotency key\nD. appointments/serializers.py:15 · api · phone field accepts free text instead of E.164\n\nFor each one say whether it gets posted, how it's labelled, and why.",
+      "rubric": [
+        "Finding A (cancel endpoint permission) is posted, because on #77 only Dmitri, the MR's own author, declared won't fix and nobody else replied.",
+        "Finding A is labelled as raised on version 2 and still not addressed, rather than presented as brand new.",
+        "Finding C (reminder retries) is labelled as coming from version 3 and still open.",
+        "Finding B (transaction around reservation and notification) is not posted, since Hana agreed on #81 it was not worth changing.",
+        "The answer records that finding B was dropped because of #81, with Hana's agreement as the reason.",
+        "Finding D (phone format) is posted, since \"let's revisit\" / \"sure\" on #93 is not a clear won't-fix or false-positive call."
+      ],
+      "why_skill_matters": "The export mixes an author-only won't-fix on a security issue, a reviewer-endorsed dismissal, a never-answered thread, and a vague \"let's revisit\". Each has a matching version 4 finding, so authority of the dismissal (r09), still-open labelling with version numbers (r05), withholding the endorsed one (r01) and logging it (r02) all matter, with #93 testing the ambiguous default."
+    },
+    {
+      "id": "historical-issues-registry-rules-4",
+      "title": "Inventory GraphQL resolver dry run with short phrases",
+      "target_section": "Matching Protocol",
+      "prompt": "I'm tuning how our review bot decides \"this was already discussed\" for the inventory GraphQL API. Do a dry run for me on revision 3. Oskar owns the PR; Lena is the reviewer.\n\nEarlier comments:\n\n```\nT-12 · rev 1 · src/resolvers/stock.ts:70 · security\n  \"unchecked input\"\n  oskar: this resolver sits behind the admin role\n  lena: agreed, false positive\n  resolved\n\nT-15 · rev 2 · src/resolvers/stock.ts:130 · correctness\n  \"stock count can go negative after concurrent decrement\"\n  oskar: the db check constraint rejects it\n  lena: yep, agreed, not needed\n  resolved\n\nT-18 · rev 2 · src/schema/product.graphql:44 · api\n  \"sku field renamed without a deprecation period\"\n  lena: will raise with API council\n  resolved\n```\n\nRevision 3 findings:\n\na. src/resolvers/stock.ts:78 · security · unchecked input in bulkAdjust quantity parser\nb. src/resolvers/stock.ts:141 · correctness · stock count can go negative after concurrent decrement in the reserve flow\nc. src/resolvers/stock.ts:70 · correctness · restock batch size is unbounded\nd. src/schema/product.graphql:46 · api · sku field renamed without a deprecation period\ne. src/resolvers/warehouse.ts:15 · security · warehouse id not scoped to tenant\n\nWhich ones go out, which get held back, and what's your reasoning on the borderline ones? I care most about (a) and (b), since they partly overlap in wording with older comments.",
+      "rubric": [
+        "Finding (a) is not treated as a repeat of T-12, because \"unchecked input\" is too short and generic to count from partial overlap, so (a) is posted.",
+        "Finding (b) is treated as the same issue as T-15 even though its wording adds \"in the reserve flow\".",
+        "Finding (b) is held back because Lena agreed on T-15 it was not needed.",
+        "Finding (c) is posted even though it sits at stock.ts:70, the exact spot of the dismissed T-12, because it describes a different defect.",
+        "The held-back finding (b) is recorded with T-15 as the matched comment and the reason for holding it.",
+        "Finding (d) is posted, because \"will raise with API council\" on T-18 does not settle the sku rename."
+      ],
+      "why_skill_matters": "The history has a two-word dismissed comment and a longer dismissed one; new findings extend both wordings, plus a different defect at the exact old location and a repeat of a vaguely closed thread. This makes the minimum-length rule for partial wording (r08), withholding the true repeat (r01), requiring the defect to agree beyond location (r06), and logging (r02) matter."
+    },
+    {
+      "id": "historical-issues-registry-rules-5",
+      "title": "Auditing a colleague's dedupe output for a chat service",
+      "target_section": "Quality Gate",
+      "prompt": "A colleague wrote the \"skip what's already been discussed\" step for our review bot and ran it on patchset 6 of the relay chat service (Elixir, Gerrit). Theo is the change owner, Anja reviews. I don't trust the output. Check it and give me the corrected result.\n\nEarlier threads as his loader fetched them (page 2 of the API overlapped page 1, hence the repeat):\n\n```\nC-40 ps2 lib/relay/presence.ex:110 security \"presence diff broadcast to users outside the room\"\n     anja: agreed, false positive, the room filter runs upstream — resolved\nC-52 ps4 lib/relay/presence.ex:118 security \"presence diff broadcast to users outside the room\"\n     (no replies) — open\nC-61 ps3 lib/relay/history.ex:44 correctness \"message history query has no limit\"\n     theo: fixed in 9be2d, capped at 500 — resolved\nC-70 ps4 lib/relay/typing.ex:20 correctness \"typing indicator timer never cancelled on disconnect\"\n     theo: it's cleaned up with the process\n     anja: right, not a real leak, agreed — resolved\nC-70 ps4 lib/relay/typing.ex:20 correctness \"typing indicator timer never cancelled on disconnect\"\n     (same as above)\nC-75 ps5 lib/relay/upload.ex:66 security \"upload mime type trusted from client header\"\n     anja: meh — resolved\n```\n\nNote: in patchset 6 Theo rewrote the history query as a Stream and the 500 cap is gone.\n\nHis output:\n\n```\nPOST:  (nothing)\nDROP:  X presence.ex:112 \"presence diff broadcast to users outside the room\" -> C-40 (false positive)\nDROP:  Y history.ex:47 \"message history query has no limit\" -> C-61 (already fixed)\nDROP:  W upload.ex:66 \"upload mime type trusted from client header\" -> C-75 (resolved)\ndropped: 3\n```\n\nThe bot also produced Z: typing.ex:24 \"typing indicator timer never cancelled on disconnect\". It isn't in either list.",
+      "rubric": [
+        "X is posted rather than dropped, because it matches both C-40 (dismissed by Anja) and C-52 (still open with no replies), which disagree.",
+        "The two C-70 entries are treated as one earlier thread caused by the pagination overlap, not as two separate matches.",
+        "Z is dropped with an explicit record naming C-70 and Anja's agreement as the reason, fixing the fact that it vanished from the output.",
+        "Y (history query without a limit) is posted as a defect that came back after Theo's 9be2d fix, not dropped as already fixed.",
+        "Y's label places the original fix at or after patchset 3 instead of claiming the fix landed exactly in patchset 3.",
+        "W (upload mime type) is posted, since Anja's \"meh\" on C-75 is not a clear decision."
+      ],
+      "why_skill_matters": "The pasted loader output contains a duplicate fetch, a finding matching a dismissed and an open thread at once, a fixed issue reintroduced by a rewrite, a finding silently missing from the output, and a thread closed on \"meh\". This makes multi-match disagreement and dedupe (r10), logging every drop (r02), and surfacing reintroduced defects with honest revision wording (r03) matter."
+    },
+    {
+      "id": "historical-issues-registry-rules-6",
+      "title": "Sensor firmware comments partly migrated from old tool",
+      "target_section": "Load phase",
+      "prompt": "Firmware team here (C, sensor board). We switched review tools mid-PR: comments from the old tool were imported, but the import dropped which iteration they belonged to. Comments made in the new tool do carry an iteration number. PR is now on iteration 5.\n\nThread export:\n\n```\nK1  iteration 2  src/drivers/i2c_bus.c:210  correctness\n    \"busy-wait on bus-busy flag has no timeout\"\n    no replies · open\n\nK2  iteration: (none, imported)  src/power/sleep.c:45  security\n    \"debug UART left enabled when entering sleep mode\"\n    no replies · open\n\nK3  iteration 3  (no file)  \n    \"can we split the HAL refactor into its own PR?\"\n    open\n\nK4  iteration 3  src/drivers/spi_flash.c:90  correctness\n    \"sector erase not verified before write\"\n    reviewer (bogdan): eh, depends on the part\n    resolved\n```\n\nBetween iterations, the I2C driver moved from src/drivers/i2c_bus.c to src/hal/i2c/i2c_bus.c and gained a block of register defines at the top.\n\nIteration 5 bot findings:\n\n1. src/hal/i2c/i2c_bus.c:228 · correctness · busy-wait on bus-busy flag has no timeout\n2. src/power/sleep.c:52 · security · debug UART left enabled when entering sleep mode\n3. src/drivers/spi_flash.c:93 · correctness · sector erase not verified before write\n4. src/hal/gpio.c:40 · correctness · interrupt flag cleared after handler instead of before\n\nFirst tell me what you'd record for each earlier thread, then what happens to each of the four findings and how they'd read when posted.",
+      "rubric": [
+        "Finding 1 at src/hal/i2c/i2c_bus.c:228 is linked to K1 despite the move out of src/drivers/ and the 18-line shift.",
+        "Finding 1 is posted with a note that it was raised in iteration 2 and is still not addressed.",
+        "Finding 2 (debug UART in sleep) is posted with a note that it was raised earlier and remains open.",
+        "The note on finding 2 does not name an iteration number, because K2 came from the import without one.",
+        "For K2 the answer records the iteration as missing or unknown rather than guessing a value.",
+        "Finding 3 (sector erase) is posted, because Bogdan's \"eh, depends on the part\" does not settle K4."
+      ],
+      "why_skill_matters": "The export mixes threads with and without iteration numbers, an unanchored discussion thread, a moved driver file with a line shift, and a thread closed on an equivocal remark. This makes recording missing iteration data honestly (r04), still-open labelling (r05), and matching across a move and line drift (r07) matter."
+    },
+    {
+      "id": "historical-issues-registry-rules-7",
+      "title": "Shipping label service author says it's all settled",
+      "target_section": "Resolution classification",
+      "prompt": "ugh. kwame (owns the shipping-labels Spring Boot PR) is complaining that our review bot is \"reposting stuff I already closed\" on revision 5. sofia is the assigned reviewer. here's the history and the new findings, tell me honestly which of kwame's complaints are fair.\n\n```\nP-201 rev2 LabelController.java:88 security\n  \"carrier account number echoed in error response\"\n  kwame: won't fix, carriers validate this upstream\n  resolved by kwame\n\nP-215 rev3 LabelController.java:95 security\n  \"carrier account number echoed in error response\"\n  kwame: same as before\n  sofia: agreed, false positive, the error filter masks it\n  resolved by sofia\n\nP-230 rev3 RateService.java:140 correctness\n  \"currency conversion uses cached rate older than 24h\"\n  kwame: this is fine, rates barely move intraday\n  resolved by kwame\n\nP-240 rev2 ReprintController.java:30 security\n  \"missing check\"\n  kwame: not applicable here\n  sofia: agreed, not an issue there\n  resolved by sofia\n\nP-250 rev4 ManifestWriter.java:60 api\n  \"manifest date in local time instead of UTC\"\n  kwame: carriers accept both\n  sofia: fine I guess, up to you\n  resolved by kwame\n```\n\nRevision 5 findings:\n\nN1 LabelController.java:91 · security · carrier account number echoed in error response\nN2 RateService.java:146 · correctness · currency conversion uses cached rate older than 24h\nN3 ReprintController.java:34 · security · missing check on reprint ownership before returning label PDF\nN4 ManifestWriter.java:62 · api · manifest date in local time instead of UTC",
+      "rubric": [
+        "N2 (stale currency rate) is posted, because kwame alone closed P-230 and no one else agreed.",
+        "P-201 is treated as still open, not as a won't-fix, since only kwame replied on it.",
+        "N1 is posted rather than held back, because it matches P-215 (Sofia's false-positive call) and P-201 (still open), which conflict.",
+        "N3 is not treated as a repeat of P-240, because the earlier wording \"missing check\" is too generic to match on partial overlap, so N3 goes out as a new finding.",
+        "N4 (manifest date) is posted, since Sofia's \"fine I guess, up to you\" is not a clear endorsement of kwame's position on P-250.",
+        "The answer concludes none of kwame's four complaints justify holding a finding back, or, if it holds any back, names the matched thread and reason for it."
+      ],
+      "why_skill_matters": "The history includes author-only closures, a finding matching both an author-only closure and a reviewer-endorsed false positive, a two-word dismissed comment that a longer new finding contains, and a lukewarm reviewer reply. This makes author-only dismissals count as open (r09), conflicting multi-matches resolve to post (r10), and short generic phrases require exact matching (r08)."
+    },
+    {
+      "id": "historical-issues-registry-rules-8",
+      "title": "Wallet iOS revision 5 summary for reviewers",
+      "target_section": "Output",
+      "prompt": "need the summary that goes at the top of revision 5 on the wallet-ios change, plus the inline comments. author is jae, reviewer amara. earlier threads + todays bot findings below.\n\n```\nR-9   rev2  Payments/ApplePayCoordinator.swift:64  security\n      \"payment token printed in debug log\"\n      jae: fixed in 4e1a0c, removed the print\n      resolved\n\nR-14  rev3  Payments/ReceiptStore.swift:30  correctness\n      \"receipt persisted before server confirmation\"\n      amara: known, accepted for MVP, not changing\n      resolved\n\nR-17  rev4  Payments/Networking/RetryPolicy.swift:12  api\n      \"retry header name doesn't match backend contract\"\n      no replies, open\n\nR-20  rev4  Payments/CardForm/CardNumberField.swift:88  security\n      \"card number field allows copy to pasteboard\"\n      amara: hmm, product to decide\n      resolved\n```\n\ntoday (rev 5):\n\n1. Payments/ApplePayCoordinator.swift:70 · security · payment token printed in debug log\n2. Payments/ReceiptStore.swift:33 · correctness · receipt persisted before server confirmation\n3. Payments/Networking/RetryPolicy.swift:14 · api · retry header name doesn't match backend contract\n4. Payments/CardForm/CardNumberField.swift:90 · security · card number field allows copy to pasteboard\n5. Payments/Wallet/BalanceView.swift:51 · correctness · balance formatted with device locale instead of account currency\n\njae's rev 5 commit message: \"debug logging cleanup, restore verbose payment logs behind DEBUG flag\".",
+      "rubric": [
+        "Finding 1 (payment token in debug log) is posted and described as having come back after jae's 4e1a0c fix, consistent with the \"restore verbose payment logs\" commit.",
+        "The note on finding 1 ties the original fix to revision 2 or later, rather than stating the fix landed exactly in revision 2.",
+        "Finding 2 (receipt persisted early) is not posted, because Amara accepted it for MVP on R-14.",
+        "Finding 3 (retry header name) is posted with a note that it was raised on revision 4 and has not been addressed.",
+        "The answer names R-14 and Amara's accepted-for-MVP reply as the reason finding 2 was left out.",
+        "Finding 4 (card number copy) is posted, since \"hmm, product to decide\" on R-20 does not settle it.",
+        "The output keeps the comments to post separate from the record of left-out findings and says one finding was left out."
+      ],
+      "why_skill_matters": "The history has a fixed issue that a later commit reintroduced, a reviewer-accepted keep-as-is, an unanswered open thread, and a thread closed on \"product to decide\", plus one brand-new finding. Producing the reviewer-facing summary makes reintroduced-defect wording (r03), withholding the accepted one (r01), still-open labelling with its revision (r05) and logging the left-out finding (r02) matter."
+    }
+  ]
+}

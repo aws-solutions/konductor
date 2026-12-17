@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "architecture-diagram-generation",
-  "skill_md_sha256": "468f71829d94ac0a41872f13101db6ef7b4913a32095c9c6b8d80b4f8a6e9d9c",
-  "request_context": "A request to turn a system design description into a visual cloud architecture diagram, in an editable diagram file format, that can be imported into a diagramming and security review tool.",
+  "skill_md_sha256": "45f12e4c95f772acffe94acd5a9123fa0195345c33a5b45b833860573f8a4cc8",
+  "request_context": "A request to turn a written description of a cloud system design on AWS into an editable architecture diagram file for draw.io, for documentation or for security and stakeholder review.",
   "rules": [
     {
       "id": "architecture-diagram-generation-r01",
-      "source_quote": "Placing global services inside VPC boundaries",
+      "source_quote": "Global services (IAM, CloudFront, Route 53, CloudFront-scoped WAF) are inside the account but outside any region and VPC",
       "class": "useful",
-      "outcome": "Account-wide services such as object storage, CDN, DNS, identity and web firewall are drawn inside the account but outside any virtual network boundary, never inside it.",
-      "why": "Placing them in the wrong scope misrepresents the architecture and produces wrong security analysis.",
-      "scenario_hint": "Design that combines object storage, a CDN and DNS with compute running in a private network."
+      "outcome": "Services that operate globally, such as identity management, the content delivery network, public DNS and a web firewall attached to the CDN, sit inside the account box but outside every region box and every private network box.",
+      "why": "Placing global services inside a region or private network misrepresents how they are deployed and misleads security reviewers about network exposure.",
+      "scenario_hint": "Design that puts a CDN and public DNS in front of a load-balanced web tier running in a private network."
     },
     {
       "id": "architecture-diagram-generation-r02",
-      "source_quote": "Regional services (DynamoDB, Lambda, API Gateway) are inside region but outside VPC",
+      "source_quote": "S3 bucket names are global, but each bucket lives in one region, so draw it in that region.",
       "class": "useful",
-      "outcome": "Regional managed services such as key-value databases, functions, API front doors and user-pool auth are placed inside the region boundary but outside the VPC, while VM, relational database, container and load balancer resources sit inside the VPC.",
-      "why": "Mixing up regional and network-scoped placement gives a misleading picture of network exposure.",
-      "scenario_hint": "Serverless plus VPC-based workload, such as an API fronting functions and a database in a VPC."
+      "outcome": "Object storage buckets and managed NoSQL tables are drawn inside the region where they live, outside any private network, and not shown as global services.",
+      "why": "Buckets have globally unique names but are regional resources, so drawing them as global or inside a private network hides data residency and network paths.",
+      "scenario_hint": "Design storing user uploads in an object storage bucket in one specific region alongside a NoSQL table."
     },
     {
       "id": "architecture-diagram-generation-r03",
-      "source_quote": "Incorrect arrow directions for data flow",
+      "source_quote": "A Lambda function with VPC config (`VpcConfig` subnets) goes in its subnets.",
       "class": "useful",
-      "outcome": "Every connection is an arrow pointing in the direction data or requests actually flow between the connected components, with source and target correctly assigned.",
-      "why": "Reversed or missing direction misleads reviewers about who calls whom.",
-      "scenario_hint": "Any design with a request path from users through several services to a data store."
+      "outcome": "Serverless functions attached to a private network are drawn inside the subnets they are attached to, while functions without such attachment are drawn at region level outside the network.",
+      "why": "Mixing up attached and unattached functions gives a wrong picture of which code can reach private databases and what egress path it uses.",
+      "scenario_hint": "Design with one serverless function that queries a private relational database and another that only processes queue messages."
     },
     {
       "id": "architecture-diagram-generation-r04",
-      "source_quote": "Show return traffic with intermittent/dashed arrows",
+      "source_quote": "A private hosted zone stays outside the VPC, connected to each VPC it is associated with.",
       "class": "useful",
-      "outcome": "Responses and return traffic or intermittent connections are drawn as dashed arrows, distinct from solid request arrows.",
-      "why": "Without it, readers cannot tell request paths from responses.",
-      "scenario_hint": "Request/response flow such as a gateway invoking a function that replies."
+      "outcome": "DNS resolver endpoints are drawn inside their subnets, while a private DNS zone is drawn outside the private networks and linked to each network it is associated with.",
+      "why": "Drawing the private zone inside one network hides that it serves several networks and confuses hybrid DNS resolution paths.",
+      "scenario_hint": "Hybrid design where on-premises servers resolve names in a private DNS zone shared by two private networks."
     },
     {
       "id": "architecture-diagram-generation-r05",
-      "source_quote": "Add labels to arrows and lines to provide context and explain the purpose of the connection",
+      "source_quote": "Show return traffic with intermittent/dashed arrows",
       "class": "useful",
-      "outcome": "Each connection carries a label stating its protocol, port or data type, such as HTTPS or JSON, explaining the purpose of the link.",
-      "why": "Unlabeled arrows give security reviewers no way to judge the channel.",
-      "scenario_hint": "Design with several service-to-service integrations using different protocols."
+      "outcome": "Arrows are color-coded by flow type (user request path, internal calls, alerts or errors, monitoring and logs), and return or intermittent traffic is drawn with broken-line arrows.",
+      "why": "Without a consistent visual code, reviewers cannot tell primary request paths from telemetry or responses and misread the data flow.",
+      "scenario_hint": "Design with user requests, internal service calls, alarm notifications and log shipping all present."
     },
     {
       "id": "architecture-diagram-generation-r06",
-      "source_quote": "Depict AWS account boundary, even for single account solutions",
+      "source_quote": "Include protocol (HTTPS, TCP, UDP)",
       "class": "useful",
-      "outcome": "The diagram shows an account boundary around the resources even when only one account is involved, along with region and network boundaries.",
-      "why": "Missing boundaries undermine security and threat review.",
-      "scenario_hint": "Simple single-account web application design."
+      "outcome": "Each connection is labeled with its purpose and, where relevant, its protocol, port and type of data carried.",
+      "why": "Unlabeled arrows cannot support a threat model or firewall review because the nature of each flow is unknown.",
+      "scenario_hint": "Design where a web tier talks to a database on a specific port and to a third-party API over encrypted HTTP."
     },
     {
       "id": "architecture-diagram-generation-r07",
-      "source_quote": "Multi-account relationships not represented if applicable",
+      "source_quote": "Depict AWS account boundary, even for single account solutions",
       "class": "useful",
-      "outcome": "When the design spans several accounts, each participating account is drawn as its own boundary with its resources and the cross-account relationships between them shown.",
-      "why": "Collapsing accounts hides trust boundaries and cross-account access.",
-      "scenario_hint": "Design with separate production, development and shared-services accounts."
+      "outcome": "The diagram draws an enclosing box for the cloud account even when the whole system runs in a single account, with region, private network and subnet boxes nested inside it.",
+      "why": "Omitting the account box hides the ownership and blast-radius boundary that reviewers need for access and security decisions.",
+      "scenario_hint": "Small single-account web application design with no mention of accounts."
     },
     {
       "id": "architecture-diagram-generation-r08",
-      "source_quote": "Use different colors for multi-region traffic (e.g., blue for US-East-1, red for EU-West-1)",
+      "source_quote": "Mark where data crosses a trust boundary (internet to edge, edge to VPC, account to account)",
       "class": "useful",
-      "outcome": "In multi-region designs, traffic belonging to different regions is distinguished by distinct arrow colors, avoiding clutter from too many lines.",
-      "why": "Without color distinction, cross-region flows become unreadable.",
-      "scenario_hint": "Active-active design across two regions."
+      "outcome": "The diagram visibly marks the points where traffic crosses between zones of different trust, such as from the internet to the edge, from the edge into the private network, and between accounts.",
+      "why": "Without marked crossing points the diagram cannot feed a threat model, and reviewers may miss where controls are required.",
+      "scenario_hint": "Diagram requested specifically as input to an upcoming security review or threat modeling session."
     },
     {
       "id": "architecture-diagram-generation-r09",
-      "source_quote": "For complex architectures, create multiple diagrams to focus on specific areas or levels of detail",
+      "source_quote": "For multi-account scenarios, show only participating accounts of the system or subsystem",
       "class": "useful",
-      "outcome": "A large or complex system is split into several focused diagrams, and at least one depicts the production environment of the system.",
-      "why": "One overloaded diagram becomes unreadable and loses detail.",
-      "scenario_hint": "Large design with many services and multiple environments."
+      "outcome": "For multi-account designs, each diagram shows only the accounts that take part in the system or subsystem it depicts, cross-account relationships are drawn, and at least one diagram depicts the actual production environment.",
+      "why": "Showing unrelated accounts clutters the view, and lacking a production view leaves reviewers assessing something other than what runs.",
+      "scenario_hint": "Organization with separate networking, logging, shared services and workload accounts across development and production."
     },
     {
       "id": "architecture-diagram-generation-r10",
-      "source_quote": "Official AWS service icons not used",
+      "source_quote": "All IDs are unique",
       "class": "generic",
-      "outcome": "Every service is represented with its official cloud-provider icon rather than generic boxes, and icons are sized consistently by importance.",
-      "why": "Generic shapes make the diagram hard to read and inconsistent.",
-      "scenario_hint": "Any request to produce a cloud architecture diagram."
+      "outcome": "The delivered diagram file is well-formed, every element has a unique identifier, every connection points to existing elements, and nested shapes reference valid containers, so it opens and edits cleanly.",
+      "why": "Duplicate identifiers or broken references make the file fail to load or render shapes in the wrong place.",
+      "scenario_hint": "Any request to generate an AWS architecture diagram file for draw.io."
     },
     {
       "id": "architecture-diagram-generation-r11",
-      "source_quote": "Duplicate IDs",
-      "class": "generic",
-      "outcome": "The output is well-formed, complete diagram XML with unique element IDs, valid parent references and connection endpoints that refer to existing elements, so it imports without errors.",
-      "why": "Invalid or duplicate IDs break import and editing.",
-      "scenario_hint": "Any request to produce an editable diagram file."
+      "source_quote": "Put the title of the diagram on top",
+      "class": "style",
+      "outcome": "The diagram has a title at the top that names the system and states what the diagram is meant to show.",
+      "why": "",
+      "scenario_hint": "Any request to generate an AWS architecture diagram file for draw.io."
     },
     {
       "id": "architecture-diagram-generation-r12",
-      "source_quote": "Put the title of the diagram on top",
+      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
       "class": "style",
-      "outcome": "A descriptive title naming the system and the purpose of the diagram appears at the top of the diagram.",
+      "outcome": "Any self-review of the diagram lists issues from must-fix to should-fix to optional, and ends by asking whether to fix them, unless the requester already said fixing is handled elsewhere, in which case it only reports them.",
       "why": "",
-      "scenario_hint": "Any request to produce an architecture diagram."
+      "scenario_hint": "Request to review a generated diagram for placement and labeling problems before it is shared."
     }
   ]
 }
