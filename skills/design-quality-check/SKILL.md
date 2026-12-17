@@ -114,3 +114,4 @@ After scoring, confirm:
 - [ ] Every IMPORTANT issue has a concrete suggestion for resolution
 - [ ] Score reflects the worst issue type present (one IMPORTANT issue cannot yield score 5)
 - [ ] Missing required sections are flagged even if the document is otherwise well-written
+- [ ] With no SOP driving the check: the first line says what the score covers, and each design gap noticed is listed with what would close it
