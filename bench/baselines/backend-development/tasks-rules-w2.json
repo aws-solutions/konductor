@@ -113,21 +113,17 @@
         "Gives the verification step as a specific command (such as `npx jest pauseSubscription`) with its result, or says first that nothing was run and gives the command."
       ],
       "why_skill_matters": "After a handler was rerouted through a service, the service's state, date and conditional-write checks all surface as 500s, and two of them are plain Errors. Previous behavior was a 200, so the change must be named. This makes typed mapping of every new failure with tests (r02), named error classes (r09) and preserving the response shape while calling out the behavior shift (r03) matter."
-    },
+    }
+  ],
+  "trims": [
     {
-      "id": "backend-development-rules-8",
-      "title": "Taproom keg pours lost under load",
-      "target_section": "Handler Patterns",
-      "prompt": "Taproom inventory app. Friday night two bartenders logged pours on the same keg within a second and only one came off the keg level. Also this endpoint is noticeably slower than the rest. Can you fix logPour?\n\n```ts\n// handlers/logPour.ts\nimport { getKeg, putKeg } from '../kegStore';\n\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  const kegId = event.pathParameters?.kegId;\n  const { ounces } = JSON.parse(event.body ?? '{}');\n  if (!kegId || typeof ounces !== 'number' || ounces <= 0)\n    return json(400, { message: 'kegId and positive ounces required' });\n\n  const keg = await getKeg(kegId);\n  if (!keg) return json(404, { message: 'Keg not found' });\n  if (keg.remainingOz < ounces) return json(422, { message: 'Keg does not have enough left' });\n\n  await putKeg({ ...keg, remainingOz: keg.remainingOz - ounces, lastPourAt: new Date().toISOString() });\n  const updated = await getKeg(kegId);\n\n  logger.info('pour logged', { kegId, ounces, remainingOz: updated!.remainingOz });\n  return json(200, { kegId, remainingOz: updated!.remainingOz });\n};\n```\n\n```ts\n// kegStore.ts  (every handler uses this file)\nexport async function getKeg(kegId: string): Promise<Keg | undefined> {\n  const r = await ddb.send(new GetCommand({ TableName: TABLE, Key: { PK: `KEG#${kegId}`, SK: 'META' } }));\n  return r.Item as Keg | undefined;\n}\n\nexport async function putKeg(keg: Keg): Promise<void> {\n  await ddb.send(new PutCommand({ TableName: TABLE, Item: { PK: `KEG#${keg.kegId}`, SK: 'META', ...keg } }));\n}\n```\n\nKeg is `{ kegId, beerName, sizeOz, remainingOz, lastPourAt? }`. Two-person team, nothing fancy please.",
-      "rubric": [
-        "Replaces the getKeg-then-putKeg sequence with a single UpdateCommand that subtracts the ounces in the expression and is conditioned on remainingOz being at least the poured amount, so both of Friday's simultaneous pours are counted.",
-        "Removes the second getKeg call and takes remainingOz for the response and log from the update's returned attributes (ReturnValues ALL_NEW or UPDATED_NEW).",
-        "When the condition fails, the handler still returns 422 'Keg does not have enough left', and an unknown keg still returns 404 'Keg not found', rather than a 500.",
-        "The 200 body `{ kegId, remainingOz }` and the 'pour logged' log with kegId, ounces and remainingOz are unchanged.",
-        "Adds the new conditional decrement as a function in kegStore.ts and calls it from the handler, without introducing locking services, version tables, queues or new classes.",
-        "Reports how the fix was verified with a named command (for example a jest run for logPour or `npx tsc --noEmit`) and its result, or says first that it could not run it and gives the command."
-      ],
-      "why_skill_matters": "The handler does an unguarded read-modify-write that loses concurrent pours, then reads the keg again just to build the response. The codebase is a thin store module and the user wants nothing fancy. This makes a conditional atomic update (r05), using the write's return value (r04), keeping the 404/422/200 and log contract (r03) and fitting the existing simple module (r10) matter."
+      "run_id": "w8-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-17",
+      "dropped": [
+        "backend-development-rules-8"
+      ]
     }
   ]
 }

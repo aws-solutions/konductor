@@ -37,21 +37,6 @@
       "why_skill_matters": "The summary and problem paragraphs read by a PM are packed with unexpanded acronyms, while the detailed design legitimately uses technical terms. The benefits are stated as \"faster\", \"more scalable\", \"lower cost\" even though the detailed design contains the actual latency and cost numbers, so a good answer pulls those numbers up and keeps the engineering decisions unchanged."
     },
     {
-      "id": "design-doc-guidelines-rules-3",
-      "title": "Chatbot-drafted feature-flag proposal with hype and hedging",
-      "target_section": "Cut the AI Slop",
-      "prompt": "I had ChatGPT draft this proposal for our internal feature-flag service. It reads weird to me. Can you clean it up so I can post it to #eng-proposals? Keep it honest, we haven't load-tested anything past 2k flag checks per second.\n\n---\n**Flagship: A Powerful New Feature Flag Service!**\n\nIn today's fast-paced engineering landscape, feature flags are more important than ever. It's worth mentioning that our current approach stores all 312 flags as environment variables, so every flag change requires a full redeploy, which takes about 25 minutes. Changing a flag means redeploying the service.\n\nMoreover, we are excited to introduce Flagship, a fast, scalable, and maintainable service that will revolutionize how we ship! Flagship stores flags in our existing Redis cluster and services read them through a small client library with a 30-second local cache.\n\nFurthermore, Flagship could potentially possibly handle our peak traffic in some cases. It could be argued that it might scale to around 5k checks per second, although this may perhaps depend on various factors.\n\nAdditionally, it should be noted that a hosted vendor (LaunchDarkly) quoted us $38k/year, which is not only expensive but also adds an external dependency.\n\n**Conclusion**\nIn conclusion, Flagship is a fast, scalable, and maintainable feature flag service that stores flags in Redis, avoids redeploys, and saves money compared to LaunchDarkly. It is an exciting step forward!\n---",
-      "rubric": [
-        "The cleaned version removes the \"In today's fast-paced engineering landscape\" opener and the \"It's worth mentioning\" and \"it should be noted\" lead-ins.",
-        "The Moreover/Furthermore/Additionally paragraph openers, the \"fast, scalable, and maintainable\" triplet, and the hype (\"Powerful New\", \"revolutionize\", \"excited\", exclamation marks) are gone.",
-        "The sentence \"Changing a flag means redeploying the service\" (a repeat of the one before it) is cut, and the Conclusion that only replays earlier points is removed.",
-        "The hedged scaling paragraph becomes a direct statement of what is known (tested up to about 2k checks per second) followed by one plain caveat that anything higher is untested.",
-        "The 5k checks per second figure is not presented as proven capacity; it is either dropped or marked as an unverified estimate.",
-        "The facts are kept: 312 flags in environment variables, about 25-minute redeploy per change, Redis storage, client library with a 30-second local cache, and the $38k/year vendor quote."
-      ],
-      "why_skill_matters": "The pasted draft has machine-style filler openers, a chain of transition words, a repeated adjective triplet, launch-announcement hype, a redundant adjacent sentence and a conclusion that adds nothing. Its scaling paragraph stacks qualifiers while the user states the only tested number is 2k per second. A good answer cuts the noise and repetition, states the tested limit plainly, and keeps every concrete fact."
-    },
-    {
       "id": "design-doc-guidelines-rules-4",
       "title": "Claims ingestion diagram with wrong arrows",
       "target_section": "Diagram Accuracy",
@@ -124,6 +109,17 @@
         "Keeps the facts from the notes: about 6 minutes per ticket, about 3,200 tickets per week, 60/40 email-to-widget split, top-5 KB articles, $50 billing refund limit, and a human sending the reply."
       ],
       "why_skill_matters": "The notes describe two independent ticket sources and a reply path through a Zendesk internal note, but the rough diagram chains the sources and has the reply come out of KB search. The system feeds untrusted customer text to a model that can issue refunds and sends ticket data to an outside API, while the notes' only security line is about API keys. The notes also contain hype. A good writeup draws the real flow, adds security entries with mitigations and accepted risk, and drops the hype while keeping the numbers."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w8-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-17",
+      "dropped": [
+        "design-doc-guidelines-rules-3"
+      ]
     }
   ]
 }

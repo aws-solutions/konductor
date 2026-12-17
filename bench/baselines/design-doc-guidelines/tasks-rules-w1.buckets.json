@@ -113,32 +113,6 @@
         "rule_id": "design-doc-guidelines-r11"
       }
     },
-    "design-doc-guidelines-rules-3": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "design-doc-guidelines-r06"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "design-doc-guidelines-r06"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "design-doc-guidelines-r10"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "design-doc-guidelines-r07"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "design-doc-guidelines-r07"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "design-doc-guidelines-r11"
-      }
-    },
     "design-doc-guidelines-rules-4": {
       "1": {
         "bucket": "value",

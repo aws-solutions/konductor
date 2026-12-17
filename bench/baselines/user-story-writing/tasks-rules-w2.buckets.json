@@ -242,28 +242,6 @@
         "bucket": "guard",
         "rule_id": "user-story-writing-r07"
       }
-    },
-    "user-story-writing-rules-8": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "user-story-writing-r08"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "user-story-writing-r05"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "user-story-writing-r06"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "user-story-writing-r03"
-      },
-      "5": {
-        "bucket": "guard",
-        "rule_id": "user-story-writing-r07"
-      }
     }
   }
 }

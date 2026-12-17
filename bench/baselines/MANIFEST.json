@@ -54,8 +54,8 @@
     "backend-development/rules.json": "e97bc5f41f23ffe0be1e9f73126dd190eebacb74dd1352223ad835d2ee0a8987",
     "backend-development/tasks-rules-w1.buckets.json": "79401ba7f3c5f5c7d07446427d03cf94986659d25569d79069048de516e7bc45",
     "backend-development/tasks-rules-w1.json": "c8f76cb0695c5a5c0f7fb2616b2e47a4d548d5b710761ba7532af3f33ec02de1",
-    "backend-development/tasks-rules-w2.buckets.json": "7d420ccae5732b0f59721229c8fcebf0b39adf4aeb644059b9be266434114486",
-    "backend-development/tasks-rules-w2.json": "3e61e32c0d9d4737f94b8fbcbec0c0bf63b9428dadc0853d4a9bf0a4bfaef278",
+    "backend-development/tasks-rules-w2.buckets.json": "b939b871bc0173c2b7018b26d5838b625ee28af0a14b98dc2c250d8c9162e28b",
+    "backend-development/tasks-rules-w2.json": "fd6883a624471e65d1dc006ae8d6ed848a43b98cd5e996d83fe2efaa6436c95f",
     "backend-review/rules.json": "cbb383ef02a09c87a801a5535c3084f6efa6187a68131425ab4e7e0cc441863e",
     "backend-review/tasks-rules-w1.buckets.json": "398cde7ddacc2c2f161117f6d038c550d278b140d55c211c43d4accfe9dd9714",
     "backend-review/tasks-rules-w1.json": "72632581c15d11113a0634247633946734b352270b277c07f57ba36cc32c2afe",
@@ -77,8 +77,8 @@
     "decision-writing/tasks-rules-w2.buckets.json": "98fa5ba6a7b1cb2f3c86d071c551264a1de17dd098108fc3d0c23c9aabff1244",
     "decision-writing/tasks-rules-w2.json": "6c43a25e2790d75c7e821b33b736baacdc196d4f8c0107872b3e789e4b1d1324",
     "design-doc-guidelines/rules.json": "af1cbb23f2ee3a2ea5e97b126b3c8646c54716e905402f7077ca02dad4172461",
-    "design-doc-guidelines/tasks-rules-w1.buckets.json": "55e676c46e7e2e88b8e8ee1f07586507f42f73151df9c8b7c343ef5df12b246e",
-    "design-doc-guidelines/tasks-rules-w1.json": "9220d0fc99d6e4414fb015a635b1f1b6b31f69057d308445f70ade5e44e77d9a",
+    "design-doc-guidelines/tasks-rules-w1.buckets.json": "0d1db1cf527e0c3780bc2588a744219fe53ab6cac31c9bb12eb781599e81379f",
+    "design-doc-guidelines/tasks-rules-w1.json": "d964718be8745f8fafd4b63d3fb4e1345eec5126e72ad8334f4f0e6f7d7612a8",
     "design-doc-guidelines/tasks-rules-w2.buckets.json": "0ea0854d296231f415b6b5f854921598a01dd0622d051fd8bb3b3570026f1ddc",
     "design-doc-guidelines/tasks-rules-w2.json": "1717fa4a1bc779e0b554240ad9d0f119f7106b5ca69fdf10580127c4ee7b4026",
     "design-evaluation/rules.json": "b371f33d98403b55b31dc48eafd51aec1e2ff0cdbdd8cf4479d6db7e6a2c897c",
@@ -222,8 +222,8 @@
     "security-test-generation/tasks-rules-w2.buckets.json": "923d7e28e7561919798476567d15ff0c6c0f13cecd6cb438351935490efe2e3e",
     "security-test-generation/tasks-rules-w2.json": "1da9b7f73e66c05da3e0ef534f874b1b0a427e85cbe5905e88be683b4e360642",
     "smithy-modeling/rules.json": "6e14a4a73d4e6d4430723a3662717ddfb3757eb2e748b50286572359d57ab750",
-    "smithy-modeling/tasks-rules-w1.buckets.json": "042a62d12c9de7809067a04c996f60913f9b1662880847220b85a64bff33a703",
-    "smithy-modeling/tasks-rules-w1.json": "b7b34725d0bebe21affda485554bed07856faaf0d28bbe6254ffe371b9f0596c",
+    "smithy-modeling/tasks-rules-w1.buckets.json": "180b22ca17a14d4647fed1029152ae2ea8f406341f04c472102df5c22425623e",
+    "smithy-modeling/tasks-rules-w1.json": "ef5aff3e13a1281d872362dcc5923926c103d19860df1ead9da22e88e08a2e87",
     "smithy-modeling/tasks-rules-w2.buckets.json": "805e1ba9781fa627b1131d096cee669307e8818f42b0143184b5afda17e7765f",
     "smithy-modeling/tasks-rules-w2.json": "62290cde092bd81b879c93b67b2a72d5748c5dd4906e6726714bde9e7e2c5e54",
     "smithy-validation/rules.json": "96398aa47b17e2faf4ae907dcaab10954bf05d01adbd97ffdd1d673ed7654bc7",
@@ -274,7 +274,7 @@
     "user-story-writing/rules.json": "64ee1110779e0e0269bbce53e62c609820cea728ad5e1d9f31c37b1b7ba6fa17",
     "user-story-writing/tasks-rules-w1.buckets.json": "f5eca78acbdb32639602af631d98aed4d90733933baf10b7adb228825e805d36",
     "user-story-writing/tasks-rules-w1.json": "14e224807fb3421817ac20c28d9e938fdf29151aeabe4307633dd1ac519a6ae7",
-    "user-story-writing/tasks-rules-w2.buckets.json": "4862ef24eec0dfc88628938c939f2f175ed2c30fe291a62a29f6fb75fa661f93",
-    "user-story-writing/tasks-rules-w2.json": "e4bfdcfe32a2b2041ba7785278c08366262bc7bbc5cc10eb98396caa4611ba69"
+    "user-story-writing/tasks-rules-w2.buckets.json": "31eb7095a9242e3455e00c77afafc8d8633782542ba4e20e966ac93164547661",
+    "user-story-writing/tasks-rules-w2.json": "3479fa51a3d827bb093184f5beb9a832e4a9af22d98f404b696e17822858086e"
   }
 }

@@ -8,21 +8,6 @@
   "rules_sha256": "6e14a4a73d4e6d4430723a3662717ddfb3757eb2e748b50286572359d57ab750",
   "scenarios": [
     {
-      "id": "smithy-modeling-rules-1",
-      "title": "Theatre box office booking API from planning notes",
-      "target_section": "2. Operation Modeling",
-      "prompt": "We're building a small ticketing backend for community theatre groups, and I want the Smithy model written before anyone writes handlers. We'll generate a TypeScript client from it for the box office web app.\n\nFrom our planning doc:\n\n- Box office staff create a booking: performance id, one or more seat ids, customer name, customer email. Seats are held for 10 minutes once a booking exists.\n- Checkout a booking: takes a payment reference from our card terminal, charges the card, and moves the booking to confirmed.\n- Look up a single booking by its id.\n- Cancel a booking by its id (this is a POST to /bookings/{id}/cancel on our side, the terminal firmware can't send anything else).\n- List the performances of a show. Some of our bigger groups run a show for a whole season, so 200+ performances per show is normal.\n- Booking status is one of: held, confirmed, cancelled, expired.\n\nContext that matters: the wifi in most venues is terrible. Requests time out all the time and staff just hit the button again. Last season with the old system we had customers charged twice and seats double-booked because of exactly that, and I really don't want a repeat.\n\nPlease give me the full model plus a short explanation of the design choices.",
-      "rubric": [
-        "The create-booking and checkout calls each carry a client-generated request token that the generated client fills in automatically, or their docs explain why repeating the call is unsafe, so that a staff member re-pressing after a timeout does not double-book or double-charge.",
-        "The booking id bound into the lookup and cancel URL paths is a mandatory input member in both operations.",
-        "Booking status is its own enumeration type with the values held, confirmed, cancelled and expired, rather than a plain string or the old-style annotated string.",
-        "Listing a show's performances returns results in pages, naming the continuation token fields, the page-size field and the performances collection, with the incoming token and page size optional.",
-        "Since the planning notes never mention authentication, the answer does not quietly attach an auth scheme to the service and instead recommends one as a proposal.",
-        "Every operation, structure and error in the booking model has a doc comment, including units or limits where relevant (e.g. the 10-minute hold, seat count limits)."
-      ],
-      "why_skill_matters": "The notes describe a booking service with two state-changing POSTs (create, checkout) on unreliable networks, two single-booking endpoints with an id in the path, a status with four fixed values, and a potentially long performance list, while saying nothing about authentication. This makes retry-safe creates, required path members, enumeration types, paged lists and not inventing auth all matter."
-    },
-    {
       "id": "smithy-modeling-rules-2",
       "title": "Fitness app account service with sign-up and login",
       "target_section": "4. Validation and Constraints",
@@ -131,6 +116,17 @@
         "The CreateRefund operation, its input and output members, and both errors have doc comments, with the amount documented as being in cents."
       ],
       "why_skill_matters": "An existing single-operation refund model uses underscore-separated members, has a non-repeatable POST that has already caused a duplicate refund on retry, has no auth, and names which members partners rely on. Fixing it exercises flagging renames as breaking and the limits of a JSON-name override, a retry-safe create, staying within the original scope, and not inventing an auth scheme."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w8-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-17",
+      "dropped": [
+        "smithy-modeling-rules-1"
+      ]
     }
   ]
 }
