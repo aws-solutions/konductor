@@ -2,7 +2,7 @@
 """konductor's review exemption counts the whole request, every final reply after a file change carries one exact
 gate line, and the Self-Check runs before the first write, before the final reply and every 5 messages. Each
 Self-Check and routing line that loads a skill names one skill, in konductor and in both orchestrators, and no sentence
-of their prompts or loaded context files loads two skills of a split pair."""
+of any agent's prompt or loaded context files loads two skills of a split pair."""
 
 import json
 from pathlib import Path
@@ -107,20 +107,31 @@ def test_the_orchestrator_routing_line_loads_one_skill_per_sentence(agent):
     assert not [l for l in prompt.splitlines() if "`delegation-protocol`" in l and "`verification`" in l]
 
 
-ORCHESTRATORS = ["konductor", "konductor-mux-orchestrator", "konductor-cmux-orchestrator"]
-SKILL_PAIRS = [("`verification`", "`code-review`"), ("`delegation-protocol`", "`verification`")]
+# Every agent, specialists too, since each loads its own context files (k-specialist-rules is specialist-only).
+AGENTS = sorted(p.name[: -len(".agent-spec.json")] for p in (ROOT / "agents").glob("*.agent-spec.json"))
+# The pairs split so far: #696's two, and #689's research checkers.
+SKILL_PAIRS = [
+    ("`verification`", "`code-review`"),
+    ("`delegation-protocol`", "`verification`"),
+    ("doc-accuracy-analyzer", "decision-research"),
+]
 
 
 def _prompt_and_context_texts(agent):
     """The agent's system prompt and each context file it loads (contextNames), as (source, text) pairs."""
     spec = json.loads((ROOT / "agents" / f"{agent}.agent-spec.json").read_text(encoding="utf-8"))
     texts = [(f"{agent} systemPrompt", spec["config"]["systemPrompt"])]
-    for name in spec["dependencies"]["context"]["contextNames"]:
+    for name in spec["dependencies"].get("context", {}).get("contextNames", []):
         texts.append((f"context/{name}", (ROOT / "context" / name).read_text(encoding="utf-8")))
     return texts
 
 
-@pytest.mark.parametrize("agent", ORCHESTRATORS)
+def test_the_pair_check_covers_every_agent_and_its_context_files():
+    assert {"konductor", "konductor-mux-orchestrator", "konductor-cmux-orchestrator", "k-developer"} <= set(AGENTS)
+    assert any(src == "context/k-specialist-rules.md" for src, _ in _prompt_and_context_texts("k-developer"))
+
+
+@pytest.mark.parametrize("agent", AGENTS)
 def test_no_sentence_of_the_prompt_or_its_context_files_loads_two_skills_of_a_pair(agent):
     # As #689: each skill step sits in a sentence of its own, so one skill can be loaded, tested or removed alone.
     # Context files hold whole paragraphs on one line, so this splits on sentence ends, not only on lines.
