@@ -183,14 +183,27 @@ fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
         .create(&root)
         .map_err(|e| failed(&root, e.to_string()))?;
     only_mine(&root).map_err(|why| failed(&root, why))?;
-    // Without it, a start can move aside and delete a page another start has just landed and is serving.
-    let _one_start =
-        crate::cli::config_lock::acquire_named(&home.join(".konductor"), ".canvas-unpack.lock")
-            .map_err(|e| failed(&root, e.to_string()))?;
     // Something else can move the page aside just after the check; then this start unpacks it again.
-    if page.join("index.html").is_file()
-        && mine_unless_gone(&dir).map_err(|why| failed(&dir, why))?
-    {
+    let ready = || -> Result<bool, String> {
+        Ok(page.join("index.html").is_file()
+            && mine_unless_gone(&dir).map_err(|why| failed(&dir, why))?)
+    };
+    // No start moves aside a folder that holds a page, so one found here is served without the lock.
+    if ready()? {
+        return Ok(page);
+    }
+    // Without it, a start can move aside and delete a page another start has just landed and is serving.
+    let konductor = home.join(".konductor");
+    let _one_start = crate::cli::config_lock::acquire_named(&konductor, ".canvas-unpack.lock")
+        .map_err(|e| match e {
+            crate::cli::config_lock::ConfigLockError::Contended { .. } => format!(
+                "Another `flow view` was still unpacking the canvas page to {} after {} s. Run `flow view` again.",
+                dir.display(),
+                crate::cli::config_lock::LOCK_WAIT.as_secs()
+            ),
+            e => failed(&konductor.join(".canvas-unpack.lock"), e.to_string()),
+        })?;
+    if ready()? {
         return Ok(page);
     }
     builder.recursive(false);
@@ -2000,6 +2013,43 @@ mod tests {
         assert!(why.contains("is a link"), "{why}");
         assert!(outside.join("dist/index.html").is_file());
         let _ = std::fs::remove_dir_all(&outside);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_page_that_is_there_is_served_while_another_start_holds_the_unpack_lock() {
+        let source = page_folder("held-src");
+        let bytes = packed(&source);
+        let home = page_folder("held-home");
+        let page = find_page(None, Some(&home), &bytes).unwrap();
+        let konductor = home.join(".konductor");
+        let _held =
+            crate::cli::config_lock::acquire_named(&konductor, ".canvas-unpack.lock").unwrap();
+        // A lock file this start cannot open, such as one left by a run as another user.
+        set_mode(&konductor.join(".canvas-unpack.lock"), 0o444);
+        let started = std::time::Instant::now();
+        assert_eq!(find_page(None, Some(&home), &bytes).unwrap(), page);
+        assert!(started.elapsed() < std::time::Duration::from_secs(1));
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_start_that_waits_out_the_unpack_lock_says_another_start_has_it() {
+        let source = page_folder("wait-src");
+        let bytes = packed(&source);
+        let home = page_folder("wait-home");
+        version_folder(&home, &bytes);
+        let _held =
+            crate::cli::config_lock::acquire_named(&home.join(".konductor"), ".canvas-unpack.lock")
+                .unwrap();
+        let why = find_page(None, Some(&home), &bytes).expect_err("timed out");
+        assert!(
+            why.starts_with("Another `flow view` was still unpacking"),
+            "{why}"
+        );
+        assert!(!why.contains("Remove "), "{why}");
+        let _ = std::fs::remove_dir_all(&source);
         let _ = std::fs::remove_dir_all(&home);
     }
 
