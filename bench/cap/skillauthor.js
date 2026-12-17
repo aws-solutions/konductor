@@ -223,7 +223,9 @@ function batchNotes(ctx, tasks, prior) {
 function authorBatch({ batch, ctx, call, avoid, prior = [] }) {
   const { skillMd, ruleSet } = ctx;
   const ids = Array.from({ length: TASKS_PER_BATCH }, (_, i) => `${ctx.skill}-${batch}-${i + 1}`);
-  const drafts = call(`${batch}.write`, WRITER, writePrompt(skillMd, ruleSet.rules, ids, avoid), (j) => readTasks(j, ids));
+  const written = writeWithRepair(call, ctx.steps, batch, writePrompt(skillMd, ruleSet.rules, ids, avoid), (j) => readTasks(j, ids));
+  if (written.unreadable) return { tasks: [], dropped: ids.map((id) => ({ id, note: written.unreadable })), fixed: [] };
+  const drafts = written.tasks;
   const reviews = call(`${batch}.review`, REVIEWER, reviewPrompt(skillMd, ruleSet.rules, drafts), (j) => readReviews(j, ids));
   const failed = failedOf(reviews, batchNotes(ctx, drafts, prior));
   if (!failed.length) return { tasks: drafts, dropped: [], fixed: [] };
@@ -264,6 +266,11 @@ function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false, redo
   const repairs = rulesSteps().slice(1).map((step) => ({ step, model: WRITER, done: rulesSteps().some(saved) }));
   const plan = [...planOf(), ...votePlan(steps, skillMd, seats, skill)].map((p) => ({ ...p, done: !isRedone(p.step) && saved(p.step) }));
   plan.splice(1, 0, ...repairs);
+  // A batch's write repair is needed only while no reply of its write is saved (D-474).
+  for (const b of BATCHES) {
+    const at = plan.findIndex((p) => p.step === `${b}.write`);
+    plan.splice(at + 1, 0, { step: writeSteps(b)[1], model: WRITER, done: !isRedone(`${b}.write`) && writeSteps(b).some(saved) });
+  }
   const noteOf = (b) => refusals.get(b) ?? 'redone';
   const redoNote = redos.length ? { redo: redos.length === 1 ? noteOf(redos[0]) : redos.map((b) => `${b}: ${noteOf(b)}`).join('; ') } : {};
   if (dryRun) return { status: 'planned', plan, worst: plan.filter((p) => !p.done).length * WORST_PER_CALL, spent: fs.existsSync(paid.ledger) ? ledgerSpent(paid.ledger) : 0, ...redoNote };
@@ -278,7 +285,7 @@ function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false, redo
     if (voted.rules.length < 3) throw new Error(`${skill}: the vote kept ${voted.rules.length} rules (3 needed); see rule-list.md`);
     ruleSet = { ...ruleSet, rules: voted.rules, dropped: [...ruleSet.dropped, ...voted.dropped] };
   }
-  const ctx = { skill, repo, skillMd, ruleSet };
+  const ctx = { skill, repo, skillMd, ruleSet, steps };
   const results = [];
   for (const b of BATCHES) {
     const prior = results.flatMap((r) => r.tasks);
@@ -318,13 +325,42 @@ function rulesWithRepair(call, steps, skillMd) {
   }
 }
 
-/** The repair prompt: the rules prompt, the last reply and why it could not be used. */
-const repairPrompt = (skillMd, reason, text) => [
-  rulesPrompt(skillMd), '',
+/** The repair prompt: the first prompt, the last reply and why it could not be used. */
+const retryPrompt = (first, reason, text) => [
+  first, '',
   'Your last reply could not be used. Its problems:', String(reason), '',
   'Your last reply:', String(text ?? '').slice(0, 20000), '',
   'Reply again with the whole JSON object, with every problem fixed.',
 ].join('\n');
+const repairPrompt = (skillMd, reason, text) => retryPrompt(rulesPrompt(skillMd), reason, text);
+
+/** The step names of a batch write and its one repair. */
+const writeSteps = (batch) => [`${batch}.write`, `${batch}.write.repair1`];
+
+/**
+ * A batch write with one repair by the same writer (D-474): a reply that cannot be read goes back once with its problems;
+ * when the repair cannot be read either, the batch is dropped (no hand fix, no third try) and returns { unreadable }.
+ * A saved repair is read back first, and a repair kept as unreadable (`.repair1.bad-*`) stays dropped until --redo-batch.
+ */
+function writeWithRepair(call, steps, batch, prompt, parse) {
+  const [first, repair] = writeSteps(batch);
+  const has = (re) => fs.existsSync(steps) && fs.readdirSync(steps).some((f) => re.test(f));
+  const esc = repair.replace(/\./g, '\\.');
+  if (!has(new RegExp(`^${esc}\\.json$`)) && has(new RegExp(`^${esc}\\.bad-\\d+\\.json$`))) {
+    return { unreadable: `${repair}: the reply of ${WRITER} could not be read after one repair (kept as ${repair}.bad-*.json); dropped` };
+  }
+  const start = has(new RegExp(`^${esc}\\.json$`)) ? 1 : 0;
+  let p = prompt;
+  for (let i = start; ; i += 1) {
+    try {
+      return { tasks: call(i ? repair : first, WRITER, p, parse) };
+    } catch (e) {
+      if (!(e instanceof ReplyUnreadable)) throw e;
+      if (i) return { unreadable: `${e.message}; dropped after one repair` };
+      p = retryPrompt(prompt, e.reason, e.text);
+    }
+  }
+}
 
 /**
  * The vote calls of a skill for a plan: one per rule and seat. The rule count is the saved rules reply's when there is

@@ -105,13 +105,14 @@ test('with no selection given, the first 5 of each kind that do not name the ski
   assert.throws(() => writeDraft({ source: source({ selection: { load: [6, 0, 1, 2, 3], none: [7, 8, 9] } }), repo: r.repo, out: r.out }), /names "demo-check"/);
 });
 
-test('the paid author plans at most 10 calls (9 steps and 1 rules repair) and makes none on a dry run', (t) => {
+test('the paid author plans at most 12 calls (9 steps, 1 rules repair and 1 write repair a batch) and makes none on a dry run', (t) => {
   const r = rig(t);
   assert.equal(planOf(['a', 'b']).length, 9);
   const plan = withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid, dryRun: true }));
   assert.equal(plan.status, 'planned');
-  assert.equal(plan.worst, 150, 'the repair try is counted at 15 like any call until a rules reply is saved');
+  assert.equal(plan.worst, 180, 'each repair try is counted at 15 like any call until a reply of its step is saved');
   assert.equal(plan.plan[1].step, 'rules.repair1');
+  assert.deepEqual(plan.plan.filter((p) => /\.write\.repair1$/.test(p.step)).map((p) => p.step), ['a.write.repair1', 'b.write.repair1']);
   assert.deepEqual(r.calls(), []);
 });
 
@@ -265,6 +266,36 @@ test('a rules reply that cannot be read goes back once with its problems; the re
   const n = r.calls().length;
   withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
   assert.equal(r.calls().length, n, 'a rerun reads the repair back');
+});
+
+// D-474 (12-17, row 46b): glm-5's mux-dispatch a.write was broken JSON, so the skill stopped and batch b never ran.
+test('a batch write that cannot be read goes back once to the writer; the repair is read back on a rerun', (t) => {
+  const r = rig(t);
+  const env = { FAKE_KP_LOG: r.log, FAKE_KP_BROKEN_FIRST: 'skill-write:1', FAKE_KP_COUNTER: path.join(r.root, 'count') };
+  const res = withEnv(env, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.equal(res.status, 'written');
+  assert.deepEqual(r.calls().filter((c) => c === 'glm-5 skill-write'), ['glm-5 skill-write', 'glm-5 skill-write', 'glm-5 skill-write'], 'a.write, its repair, b.write');
+  const steps = path.join(r.paid.workDir, 'steps');
+  assert.ok(fs.existsSync(path.join(steps, 'a.write.bad-1.json')) && fs.existsSync(path.join(steps, 'a.write.repair1.json')));
+  const n = r.calls().length;
+  withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.equal(r.calls().length, n, 'a rerun reads the repair back');
+});
+
+test('a batch write that fails its repair too drops that batch, the other batch still runs, and a rerun does not ask again', (t) => {
+  const r = rig(t);
+  const env = { FAKE_KP_LOG: r.log, FAKE_KP_BROKEN_FIRST: 'skill-write:2', FAKE_KP_COUNTER: path.join(r.root, 'count') };
+  // An empty batch fails the baseline format as a thin one does (under 5 tasks), after the record is written.
+  const thin = /tasks-a\.json: scenarios: needs at least 5 entries, got 0/;
+  assert.throws(() => withEnv(env, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid })), thin);
+  const record = JSON.parse(fs.readFileSync(path.join(r.paid.workDir, 'author-record.json'), 'utf8'));
+  assert.deepEqual([...new Set(record.dropped.map((d) => d.batch))], ['a'], 'the record is rewritten with the drop');
+  assert.equal(record.dropped.length, 8);
+  assert.ok(record.dropped.every((d) => /a\.write\.repair1: the reply of glm-5 could not be read/.test(d.note)), JSON.stringify(record.dropped[0]));
+  assert.deepEqual(r.calls().filter((c) => c === 'glm-5 skill-write').length, 3, 'a.write, its repair, b.write: no hand fix, no third try');
+  const n = r.calls().length;
+  assert.throws(() => withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid })), thin);
+  assert.equal(r.calls().length, n, 'a dropped write stays dropped until --redo-batch a');
 });
 
 test('a rules reply that fails its repair too stops the skill after 2 calls, with the problems named', (t) => {
