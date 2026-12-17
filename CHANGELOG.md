@@ -21,27 +21,12 @@ reference.
 
 ### Added
 
-- **Workflows (Preview).** A recipe is a YAML file of stages. Each stage runs one Konductor agent in a fresh session, in order.
-- `konductor flow check` and `konductor flow show` validate a recipe and print its resolved form as JSON.
-- `konductor flow run` runs a recipe on `claude` or `kiro-cli`, or through an ACP adapter with `--harness claude-acp` or `--harness kiro-cli-acp`.
-- `flow run --goal` and `--param name=value` fill in a recipe's goal and the params it declares.
-- A stage can declare output files and checks. It is blocked when a file is not written or a check fails.
-- `konductor flow trust` shows what a recipe will run and records your yes. `flow run` asks before it runs a project recipe, a recipe with a `run` check, or any recipe in a repo with agent tool settings, and asks again when the recipe or those settings change.
-- `konductor flow verify <run-id>` runs a run's checks again and says `passed`, `failed` or `unverified`.
-- `konductor flow stop <run-id>` stops a running run.
-- `--harness fake` replays scripted replies for tests and runs no agent.
-- Each run keeps its state, events, params and a copy of its recipe under `.konductor/runs/`, and the newest 20 runs keep each stage's output.
-- The Library ships 10 recipes ported from Konductor's SOPs, run as `library/<name>`, such as `library/k-plan` and `library/k-verify`.
-- `konductor flow view` opens the workflow canvas in your browser, on `127.0.0.1` only. `--port` picks the port, for use over `ssh -L`.
-- Release builds carry the canvas page, so an installed `konductor` serves it with no extra build.
-- The canvas start screen opens a blank recipe, a copy of a Library recipe, a Library recipe as it ships, or one of yours.
-- Design view draws the recipe as a graph and edits stages, prompts and the outcome in place, keeping the rest of the file.
-- Run view shows live stage states, the agent's text and tool calls, outputs and checks, and can stop the run.
-- A stage with `typed_input: true` takes messages you type on the canvas while it runs, on the `claude` harness.
-- Runs lists past runs with their goal, time and harness, opens their details, and resumes a halted run.
-- Pressing Run on an untrusted recipe asks in the `flow view` terminal. Answer `y` there, or run `konductor flow trust`.
-- `konductor doctor` checks the versions of `kiro-cli`, `claude` and the ACP adapters.
-- The user guide has a Workflows (Preview) chapter, in Markdown and HTML.
+- **Workflows (Preview).** A recipe is a YAML file of stages, each running one Konductor agent in a fresh session. A stage can declare output files and checks, and is blocked when one fails.
+- `konductor flow` adds `check`, `show`, `run`, `verify`, `stop` and `trust`. `flow run` runs on `claude`, `kiro-cli` or an ACP adapter, takes `--goal` and `--param`, and keeps each run under `.konductor/runs/`.
+- `flow run` asks for trust first on a project recipe, a recipe with a `run` check, or a repo with agent tool settings, and asks again when they change. `konductor flow trust` records your yes.
+- The Library ships 10 recipes ported from Konductor's SOPs, such as `library/k-plan`.
+- `konductor flow view` opens the canvas on `127.0.0.1`. Design a recipe as a graph, watch and stop a run, type to a running `claude` stage that sets `typed_input: true`, and resume halted runs. Release builds carry the page.
+- `konductor doctor` checks the `kiro-cli`, `claude` and ACP adapter versions. The user guide has a Workflows (Preview) chapter.
 
 ### Changed
 
