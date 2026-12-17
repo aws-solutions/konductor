@@ -109,13 +109,15 @@ const shown = (c) => `${Object.entries(c.env).filter(([k]) => !k.startsWith('KON
  * code in `continueOn` (the row's continueOnExit, e.g. 3 = a partial job) does not stop the row: the next invocation
  * runs, and the row returns the highest such code once all have run.
  */
-function runAll(cmds, ws, deps, continueOn = []) {
+function runAll(cmds, ws, deps, continueOn = [], stopped = () => null) {
   const spawn = deps.spawn || spawnSync;
   let passed = 0;
   for (const c of cmds) {
+    if (stopped()) return passed;
     deps.out(`> ${shown(c)}`);
     const r = spawn(c.cmd, c.args, { env: { ...process.env, ...c.env }, stdio: 'inherit', cwd: ws });
     const code = r.status === null || r.status === undefined ? 1 : r.status;
+    if (stopped()) return code;
     if (code === 0) continue;
     if (!continueOn.includes(code)) return code;
     deps.out(`exit ${code}: the row goes on (continueOnExit)`);
@@ -124,11 +126,34 @@ function runAll(cmds, ws, deps, continueOn = []) {
   return passed;
 }
 
+/** The signals that end a row: run-row stamps the record and starts no further stage (exit 128 + the signal number). */
+const STOP_SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 };
+
+/**
+ * Runs the row and always stamps `ended` and `exit` in its record (12-17: 56-b2's start died with no stamp). A handler
+ * per STOP_SIGNALS entry keeps node from dying while it waits in spawnSync (a closed terminal sends SIGHUP); the stage
+ * gets the signal too, and no further stage starts. A thrown error is stamped with its message and gives exit 1.
+ * `deps.signals` (default `process`) is where the handlers go, for tests.
+ */
 function startRow(row, c, cmds, deps, extra = {}) {
   const rec = { started: new Date().toISOString(), pid: process.pid, pidStart: procStart(process.pid), ...extra };
   writeRecord(c.ws, row.id, rec);
-  const exit = runAll(cmds, c.ws, deps, row.continueOnExit || []);
-  writeRecord(c.ws, row.id, { ...rec, ended: new Date().toISOString(), exit });
+  const signals = deps.signals || process;
+  let signal = null;
+  const handlers = Object.keys(STOP_SIGNALS).map((s) => [s, () => { signal = signal || s; }]);
+  for (const [s, h] of handlers) signals.on(s, h);
+  let exit = 1;
+  let error = null;
+  try {
+    exit = runAll(cmds, c.ws, deps, row.continueOnExit || [], () => signal);
+  } catch (e) {
+    error = String(e && e.message ? e.message : e).slice(0, 400);
+    (deps.err || console.error)(`run-row: row ${row.id} stopped: ${error}`);
+  } finally {
+    for (const [s, h] of handlers) signals.removeListener(s, h);
+    if (signal) exit = 128 + STOP_SIGNALS[signal];
+    writeRecord(c.ws, row.id, { ...rec, ended: new Date().toISOString(), exit, ...(signal ? { signal } : {}), ...(error ? { error } : {}) });
+  }
   return exit;
 }
 

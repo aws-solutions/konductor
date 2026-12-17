@@ -493,6 +493,37 @@ test('a record with a pid is running only while that pid still has the recorded 
   assert.equal(procStart(2 ** 22 + 12345), null);
 });
 
+// 12-17 19:27: 56-b2's start left a record with no 'ended' and no exit, and no stage wrote a file: run-row itself died
+// (a closed terminal's SIGHUP kills a node process blocked in spawnSync before it can stamp). Every exit now stamps.
+test('run-row stamps ended and an exit when a stage throws, and passes the error on', () => {
+  const s = setUp([row('7', { each: [['a'], ['b']] })]);
+  s.deps.spawn = () => { throw new Error('write EIO'); };
+  assert.equal(cmdRunRow({ _: ['7'] }, s.deps), 1);
+  const rec = record(s.ws, '7');
+  assert.ok(rec.ended, JSON.stringify(rec));
+  assert.equal(rec.exit, 1);
+  assert.match(rec.error, /write EIO/);
+});
+
+test('run-row on SIGHUP, SIGINT or SIGTERM starts no further stage and stamps ended with exit 128 + the signal number', () => {
+  const { EventEmitter } = require('node:events');
+  for (const [sig, code] of [['SIGHUP', 129], ['SIGINT', 130], ['SIGTERM', 143]]) {
+    const s = setUp([row('7', { each: [['a'], ['b']] })]);
+    const signals = new EventEmitter();
+    const ran = [];
+    s.deps.signals = signals;
+    // The signal comes while the first stage runs (the shell sends it to the stage too, which then ends by it).
+    s.deps.spawn = (cmd, args) => { ran.push(args); signals.emit(sig); return { status: null, signal: sig }; };
+    assert.equal(cmdRunRow({ _: ['7'] }, s.deps), code, sig);
+    assert.equal(ran.length, 1, `${sig}: the second stage is not started`);
+    const rec = record(s.ws, '7');
+    assert.ok(rec.ended);
+    assert.equal(rec.exit, code);
+    assert.equal(rec.signal, sig);
+    assert.equal(signals.listenerCount(sig), 0, 'the handlers are removed after the row');
+  }
+});
+
 test('run-row records the start time of its own pid beside the pid', () => {
   const s = setUp([row('7')]);
   let during;
