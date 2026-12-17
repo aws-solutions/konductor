@@ -140,7 +140,7 @@ The keep-or-prune record also has a strict schema of its own,
 fields and points there for the rest.
 
 How a score becomes one of these words is in [Scoring](scoring.md). Why the rules look the way they do is in
-[What keeps it honest](konductor-bench.md#what-keeps-it-honest).
+[The rules both questions share](konductor-bench.md#the-rules-both-questions-share).
 
 ### The fields, in plain words
 
@@ -444,7 +444,7 @@ before the split).
 
 The rules of [the method](#the-method-without-our-code), as this bench keeps them, with where the code holds each
 one. More background is in [Scoring](scoring.md) and
-[What keeps it honest](konductor-bench.md#what-keeps-it-honest).
+[The rules both questions share](konductor-bench.md#the-rules-both-questions-share).
 
 1. **Refuse what the data cannot carry.** With too few runs, a stale baseline or no selection result, the answer is
    `NO DATA`, `NOT ENOUGH EVIDENCE` or `unsettled`, with the reason. The bench never turns these into a guess.

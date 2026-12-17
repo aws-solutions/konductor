@@ -59,7 +59,8 @@ No step may tilt a task toward Konductor:
 node bench/runner/bench.js scenarios lint bench/packs/konductor/scenarios --base main
 ```
 
-You see each prompt that leaks a skill, SOP, agent or method term, or none (exit 0).
+You see each finding, then a line like `205 task(s) checked against origin/main@...: N finding(s), N known`. Known
+findings are listed in `lint-baseline.json`; any other finding exits 1.
 
 ```bash
 node bench/runner/bench.js scenarios coverage bench/packs/konductor/scenarios --base main --out /var/tmp/coverage

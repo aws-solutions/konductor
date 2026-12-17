@@ -80,7 +80,7 @@ skill that is very large or very close to a neighbour. FIX means offered but nev
 `cap keep-prune` writes one record per skill with two depths side by side: a quick check (one answer per task, with
 and without the skill) and a deep check (repeated answers, plus a second "with" arm to measure noise). On the
 built-in stub provider the numbers are made up, so the record shows the format and tests the pipeline, never the
-skill. The README shows [how to make a stub record](../README.md#quick-start-10-minutes-free).
+skill. The quick start shows [how to make a stub record](quickstart.md#4-konductors-keep-or-prune-record-optional).
 
 ```bash
 node bench/runner/bench.js cap keep-prune --skill adversarial-design-review --run stub-pilot --out <out-dir>/kp

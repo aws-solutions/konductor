@@ -319,7 +319,7 @@ To add your agent:
 a list for a person to read. It never runs your agent and never scores anything. It makes no runnable bench tasks
 yet (D-112), and in one small trial under half of the generated cases were usable as they came. Hidden tests for any
 task made from these drafts must come from a writer that is not a Claude model; code does not check this yet. The
-steps are in [the scenarios quick start](how-to/generate-scenarios.md#path-b-any-agent-from-its-tool-list), the full
+steps are in [the scenarios guide](how-to/generate-scenarios.md#way-2-test-cases-for-any-agent-from-its-tool-list), the full
 guide in [agenteval/README.md](../agenteval/README.md).
 
 ### What is true today, and what is not yet

@@ -30,14 +30,14 @@ node bench/runner/bench.js cap scenarios --cap skill:plan-review --dry-run --out
 You see where the prompt was written. With a model call instead (paid), the same command writes 8 or more task
 drafts for a person to read. [Generate scenarios](how-to/generate-scenarios.md) has the full path.
 
-A finished scenario becomes a task: a prompt, a small project and hidden tests the agent never sees. Check a small
-task pack that ships as an example:
+A finished scenario becomes a task: a prompt, a small project and hidden tests the agent never sees. A small task
+pack ships as an example. Prove its task is fair: a reference answer must pass, and an empty or lazy one must fail:
 
 ```bash
-node bench/packs/konductor/tasks/validate-tasks.js --extra-tasks bench/docs/examples/task-packs/word-count --only-extra
+node bench/authoring/lib/dry-run.js --config bench/docs/examples/task-packs/word-count/scenario.config.js
 ```
 
-You see the pack's tasks pass the format check.
+You see `ok   word-count: reference 100, stub 0, lazy 20, alt 100`.
 
 ## 2. Run them on a stub agent
 
@@ -51,8 +51,9 @@ node bench/runner/bench.js run --suite lite --extra-tasks bench/docs/examples/ta
 ```
 
 You see one JSON summary. The stub scores 0 of 5 hidden tests, as it should, and a run this short is flagged as an
-infrastructure failure (exit code 5). `--isolate none` runs without a sandbox, so the run is marked NOT COUNTED. A
-real run of your agent uses the sandbox ([run your scenarios](how-to/benchmark-an-agent.md)).
+infrastructure failure (exit code 5). `--isolate none` runs without a sandbox, so the runs are recorded as not
+comparable and no verdict counts them. A real run of your agent uses the sandbox
+([run your scenarios](how-to/benchmark-an-agent.md)).
 
 ## 3. Read the result
 
@@ -61,9 +62,10 @@ node bench/runner/bench.js report --run /var/tmp/bench-tour/run --extra-tasks be
   --verdict platform --baseline own-agent-vanilla --out /var/tmp/bench-tour/verdict --json
 ```
 
-You see one JSON object. `own-agent-b` is listed as an A/A repeat of `own-agent-vanilla`, and the verdict is NOT
-ENOUGH EVIDENCE, with the reasons. That is the right answer for a stub: the bench never guesses. Open
-`/var/tmp/bench-tour/verdict/verdict.md` to read it as a page. [How scoring works](scoring.md) explains the words.
+You see one JSON object. `own-agent-b` is listed as an A/A repeat of `own-agent-vanilla`, so it gets no verdict:
+it only measures the noise. Open `/var/tmp/bench-tour/verdict/verdict.md` to read it as a page: the verdict table,
+the numbers with their 95% intervals, and how much evidence there is. With a second, different arm, that arm gets
+KEEP, DISCARD or NOT ENOUGH EVIDENCE. [How scoring works](scoring.md) explains the words.
 
 ## 4. Konductor's keep-or-prune record (optional)
 
