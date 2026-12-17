@@ -307,7 +307,7 @@ docout R68 E1 reports/design-quality-check-review-ergo-2026-12-17.md
 R68 E1 doc amazon-ergo - reports/design-quality-check-review-packet-2026-12-17.md
 
 # R69 (run-sheet row 69, owner 12-17 about 15:05 UTC, cap 17, beside 56-b2): the blind Amazon Ergo review of konductor #696 (one
-# skill per clause in konductor's Self-Check and the orchestrators' Routing line, head 4a39382c4) in one packet, as R64 and R68;
+# skill per clause in konductor's Self-Check, the orchestrators' Routing line and k-direct-work, merged as a50c93624) in one packet, as R64 and R68;
 # the packet holds the problem, the evidence, the old and new text, the questions and the verdict format, not Fable's verdict.
 # One doc call, reserved at 1.5 x the measured Ergo doc worst (11, so 17; D-467) and settled to its real credits. Its own job
 # folder (reports/debt-paid/R69) and reply file. Owner: bench run-row 69.
