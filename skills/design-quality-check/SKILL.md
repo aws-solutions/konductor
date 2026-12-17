@@ -1,6 +1,6 @@
 ---
 name: design-quality-check
-description: 'Scores a design doc for writing quality, structure and KISS/YAGNI. Use when asked if a doc is ready for review. Triggers: "check doc quality", "slop detection", "is this doc ready". Not for writing or restructuring (use design-doc-guidelines).'
+description: 'Scores a design doc for writing quality, structure and KISS/YAGNI, and says what a reviewer will still raise. Use when asked if a doc is ready for review. Triggers: "check doc quality", "slop detection", "is this doc ready". Not for writing or restructuring (use design-doc-guidelines).'
 version: 1.0.5
 tags: [skill, design, quality, slop-detection, completeness, clarity, checker]
 ---
@@ -14,6 +14,7 @@ Use this skill when:
 - Running the final quality gate before design review submission
 - Invoked as the first quality gate step in design review workflows
 - Engineer asks to check doc quality, detect filler language, or verify KISS/YAGNI compliance
+- Engineer asks whether a doc is ready, good enough, or review-ready
 
 Do NOT use when:
 
@@ -53,6 +54,8 @@ Do NOT use when:
 
    Flag unjustified complexity as `yagni_violation`.
 
+   While you read, keep a short list of design gaps outside the step 3 types (used in step 6): a stated requirement the design does not show it meets, a failure, rollback, restart or staleness path that is missing, a loop or ordering hazard, a number with no sizing, a decision with no alternative weighed. These never change the score.
+
 5. **Score** - Count the IMPORTANT issues (`missing_section` issues included), the SUGGESTION issues and the missing sections, then run the score script. It applies the Rubric table below:
 
    ```bash
@@ -68,9 +71,9 @@ Do NOT use when:
    python3 "$SCRIPT" --important <N> --suggestion <N> --missing-sections <N>
    ```
 
-   Replace each `<N>` with its count. It prints, for example, `{"score": 3, "gate": "Advance with revision notes", "advance": true, ...}`. If the block prints `ERROR:` or `python3` is missing, read the Rubric table, score by hand, and say in the output that the score was computed by hand. If the script prints an `error:` line, read it and correct the counts.
+   Replace each `<N>` with its count. It prints, for example, `{"score": 3, "gate": "Advance with revision notes", "advance": true, ...}`. If the block prints `ERROR:` or `python3` is missing, read the Rubric table and score by hand. Say so in a few words after the score line (for example "scored by hand"); do not open the answer with it.
 
-6. **Output** - Return:
+6. **Output** - Start with the score block:
 
    ```
    Quality Score: N/5
@@ -78,12 +81,14 @@ Do NOT use when:
    [For each issue: location (section + approximate line), type, suggestion]
    ```
 
-   When an SOP drives the check, return only this block; the SOP's later steps review the design itself.
+   Then choose by who is asking:
 
-   When no SOP drives the check, the person asked whether the doc is ready, and the score answers only part of that. Then also:
-   - In the first line, say the score is a writing and structure gate, not a design approval.
-   - After the issues, list under `Design gaps a reviewer will raise:` each gap you noticed outside the step 3 types, one line each with what would close it: a stated requirement the design does not show it meets, a missing failure, rollback or operations path, or a decision with no alternative weighed. These stay unscored.
-   - Do not call the doc ready for review while one of these gaps leaves a stated requirement unshown; name the gap instead.
+   - **An SOP drives the check:** return only this block. The SOP's later steps review the design itself.
+   - **Otherwise, the person asked if the doc is ready, good enough or review-ready:** the score covers writing and structure only, so also answer the question they asked.
+     - Add `Gate (writing and structure only):` with `passes` (score 3 or more) or `blocks` (under 3). Do not copy the Rubric's gate name here: its "Review-ready" means the writing only. Never write "Review-ready" or "ready" for the doc as a whole in this line.
+     - Add `Ready for review:` with `Yes`, or `No` and the count of blockers. A gap is a blocker when a stated requirement is not shown to be met, or a failure, rollback or hazard path is missing. Say `No` while any blocker is open, even at score 5.
+     - Add `Design gaps a reviewer will raise:` with the step 4 list, blockers first, at most 8. Each line: the gap, why a reviewer will stop on it (name the requirement or failure it touches), and the fix that closes it. Lines without a fix do not count.
+   - **Otherwise, the person asked only for a grade, a score or a writing check:** return the block. If you saw gaps that matter, add at most 3 lines under `Also noticed (not scored):`, each with its fix. Do not add a readiness verdict.
 
 ## Rubric
 
@@ -104,7 +109,8 @@ Do NOT use when:
 - Do not flag technical hedging that is accurate (e.g., "Lambda cold starts typically add 100-500ms" is not a hedge, it is a range).
 - Do not flag passive voice in formal definitions or standards references.
 - Do not penalize brevity. A short, complete doc scores higher than a verbose, incomplete one.
-- Only the issue types in step 3 count toward the score. Report anything else, such as a referenced diagram you cannot find, as an unscored note; design gaps go in step 6's list.
+- Only the issue types in step 3 count toward the score. Anything else, such as a missing failure path or a diagram you cannot find, goes in step 6's design gaps (or `Also noticed`), never in the score.
+- Do not shrink a standalone answer to the score block when the person asked if the doc is ready; a one-line note with no fix does not answer them.
 - `unsupported_claims` applies only to quantitative assertions (latency, cost, throughput). Qualitative design rationale does not require evidence URLs.
 
 ## Verification
@@ -114,4 +120,5 @@ After scoring, confirm:
 - [ ] Every IMPORTANT issue has a concrete suggestion for resolution
 - [ ] Score reflects the worst issue type present (one IMPORTANT issue cannot yield score 5)
 - [ ] Missing required sections are flagged even if the document is otherwise well-written
-- [ ] With no SOP driving the check: the first line says what the score covers, and each design gap noticed is listed with what would close it
+- [ ] With no SOP driving the check and a readiness ask: the gate line says "writing and structure only", `Ready for review:` is answered, and every design gap has a fix
+- [ ] With no SOP driving the check and a grade-only ask: no readiness verdict, and at most 3 `Also noticed` lines, each with a fix
