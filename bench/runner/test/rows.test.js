@@ -59,6 +59,23 @@ test('the real registry loads, holds every open owner row, and a cap counts as a
   }
 });
 
+test('rows 46b and 46c read done from the frozen sign-offs, not stopped and resumable (owner 12-17: checkouts removed)', () => {
+  const rows = loadRows(REAL_ROWS);
+  const signoffs = fs.readFileSync(path.join(__dirname, '..', '..', 'cap', 'baseline-signoffs.json'), 'utf8');
+  for (const [id, sha] of [['46b', '98a35e7edb7a'], ['46c', '296774dd730b']]) {
+    const r = rows.find((x) => x.id === id);
+    assert.deepEqual(r.done, { file: '{WS}/worktrees/rows/bench/cap/baseline-signoffs.json', contains: sha }, id);
+    assert.ok(signoffs.includes(sha), `${id}: the sign-off ${sha} is in bench/cap/baseline-signoffs.json`);
+  }
+  // A stopped record (exit 2) with the sign-off present reads done, in the owner's workspace layout.
+  const s = setUp([row('46c', { done: { file: '{WS}/worktrees/rows/bench/cap/baseline-signoffs.json', contains: '296774dd730b' } })]);
+  writeRecord(s.ws, '46c', { started: '2026-12-16T19:00:00Z', ended: '2026-12-16T20:00:00Z', exit: 2, pid: 1, pidStart: 1 });
+  fs.mkdirSync(path.join(s.ws, 'worktrees', 'rows', 'bench', 'cap'), { recursive: true });
+  fs.writeFileSync(path.join(s.ws, 'worktrees', 'rows', 'bench', 'cap', 'baseline-signoffs.json'), signoffs);
+  assert.equal(cmdRows({ json: true }, s.deps), 0);
+  assert.equal(JSON.parse(s.lines.join('\n')).find((x) => x.id === '46c').state, 'done');
+});
+
 test('row 54c runs both controls for row 54 on its setup and panel, in its own run folder, inside its USD cap (12-11)', () => {
   const rows = loadRows(REAL_ROWS);
   const r = rows.find((x) => x.id === '54c');
