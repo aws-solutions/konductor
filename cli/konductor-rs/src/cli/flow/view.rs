@@ -185,8 +185,15 @@ fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
         .map_err(|e| failed(&root, e.to_string()))?;
     only_mine(&root).map_err(|why| failed(&root, why))?;
     if page.join("index.html").is_file() {
-        only_mine(&dir).map_err(|why| failed(&dir, why))?;
-        return Ok(page);
+        // A racing start can move the page aside just after the check; then this start unpacks it again.
+        match std::fs::symlink_metadata(&dir) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(failed(&dir, e.to_string())),
+            Ok(meta) => {
+                mine(&dir, &meta).map_err(|why| failed(&dir, why))?;
+                return Ok(page);
+            }
+        }
     }
     builder.recursive(false);
     let staging = unique_name(&root, ".unpack");
@@ -227,8 +234,6 @@ fn land_moving_aside(
     dir: &Path,
     moved: &mut Vec<PathBuf>,
 ) -> Result<(), String> {
-    let gone =
-        || std::fs::symlink_metadata(dir).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
     let mut why = String::new();
     for _ in 0..3 {
         match std::fs::rename(staging, dir) {
@@ -237,11 +242,10 @@ fn land_moving_aside(
             Err(_) if dir.join("dist/index.html").is_file() => return Ok(()),
             Err(e) => why = e.to_string(),
         }
-        if let Err(refused) = only_mine(dir) {
-            if gone() {
-                continue;
-            }
-            return Err(refused);
+        match std::fs::symlink_metadata(dir) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e.to_string()),
+            Ok(meta) => mine(dir, &meta)?,
         }
         let aside = unique_name(root, ".stale");
         match std::fs::rename(dir, &aside) {
@@ -269,8 +273,13 @@ fn unique_name(root: &Path, prefix: &str) -> PathBuf {
 /// Refuses a link, or a folder that other users can open. An open folder is not closed and then used, since a page
 /// put in it while it was open would still be served.
 fn only_mine(dir: &Path) -> Result<(), String> {
-    use std::os::unix::fs::PermissionsExt;
     let meta = std::fs::symlink_metadata(dir).map_err(|e| e.to_string())?;
+    mine(dir, &meta)
+}
+
+/// `only_mine` on metadata already read, so a caller can tell a folder that is gone from one that is refused.
+fn mine(dir: &Path, meta: &std::fs::Metadata) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
     if !meta.is_dir() {
         return Err(format!("{} is a link or not a folder", dir.display()));
     }
@@ -1899,6 +1908,56 @@ mod tests {
             let _ = std::fs::remove_dir_all(&source);
             let _ = std::fs::remove_dir_all(&*home);
         }
+        assert!(
+            errors.is_empty(),
+            "{} errors, first: {:?}",
+            errors.len(),
+            errors.first()
+        );
+    }
+
+    #[test]
+    fn starts_get_the_page_while_another_start_keeps_moving_it_aside() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let source = page_folder("mover-src");
+        let bytes = std::sync::Arc::new(packed(&source));
+        let home = std::sync::Arc::new(page_folder("mover-home"));
+        find_page(None, Some(&home), &bytes).unwrap();
+        let dir = version_folder(&home, &bytes);
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let mover = {
+            let (dir, stop) = (dir.clone(), stop.clone());
+            std::thread::spawn(move || {
+                let aside = dir.with_extension("mover");
+                while !stop.load(Ordering::Relaxed) {
+                    if std::fs::rename(&dir, &aside).is_ok()
+                        && std::fs::rename(&aside, &dir).is_err()
+                    {
+                        let _ = std::fs::remove_dir_all(&aside);
+                    }
+                }
+            })
+        };
+        let starts: Vec<_> = (0..4)
+            .map(|_| {
+                let (bytes, home) = (bytes.clone(), home.clone());
+                std::thread::spawn(move || {
+                    // A mover that never stops can use up the tries under load; only a lost folder is this race.
+                    (0..300)
+                        .filter_map(|_| find_page(None, Some(&home), &bytes).err())
+                        .filter(|why| why.contains("No such file or directory"))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        let errors: Vec<_> = starts
+            .into_iter()
+            .flat_map(|start| start.join().unwrap())
+            .collect();
+        stop.store(true, Ordering::Relaxed);
+        mover.join().unwrap();
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&*home);
         assert!(
             errors.is_empty(),
             "{} errors, first: {:?}",
