@@ -23,26 +23,26 @@ function study(t) {
       { judge: 'glm-5', parseFailures: 1, calls: [{ ok: false }, { ok: true, jsonRepaired: true }] },
       { judge: 'gpt-5', parseFailures: 2, judgeError: 'unusable after retry: no JSON' },
     ],
-    pairwise: [{ judge: 'gpt-5', parseFailures: 0 }, { judge: 'gpt-5', judgeError: 'ExpiredToken' }],
+    pairwise: [{ judge: 'gpt-5', parseFailures: 0, calls: [{ ok: true, jsonPrefaced: true }] }, { judge: 'gpt-5', judgeError: 'ExpiredToken' }],
   });
   put('cell-b/judge/judgments.json', { graded: [{ judge: 'glm-5', parseFailures: 0 }] });
   put('cell-b/other.json', { rubric: [{ judge: 'x' }] });
   return d;
 }
 
-test('parseRates: per judge, first-try reads, reads after the re-ask, lost replies, other errors and repaired JSON', (t) => {
+test('parseRates: per judge, first-try reads, reads after the re-ask, lost replies, other errors, repaired JSON and a skipped plan line', (t) => {
   const r = parseRates([study(t)]);
   assert.equal(r.files, 2);
-  assert.deepEqual(r.byJudge['glm-5'], { records: 3, firstTry: 2, afterReask: 1, lost: 0, otherErrors: 0, repaired: 1 });
-  assert.deepEqual(r.byJudge['gpt-5'], { records: 3, firstTry: 1, afterReask: 0, lost: 1, otherErrors: 1, repaired: 0 });
-  assert.deepEqual(r.total, { records: 6, firstTry: 3, afterReask: 1, lost: 1, otherErrors: 1, repaired: 1 });
+  assert.deepEqual(r.byJudge['glm-5'], { records: 3, firstTry: 2, afterReask: 1, lost: 0, otherErrors: 0, repaired: 1, prefaced: 0 });
+  assert.deepEqual(r.byJudge['gpt-5'], { records: 3, firstTry: 1, afterReask: 0, lost: 1, otherErrors: 1, repaired: 0, prefaced: 1 });
+  assert.deepEqual(r.total, { records: 6, firstTry: 3, afterReask: 1, lost: 1, otherErrors: 1, repaired: 1, prefaced: 1 });
 });
 
 test('renderParseRates and the command line: a table with the first-try rate, judged replies only', (t) => {
   const d = study(t);
   const text = renderParseRates(parseRates([d]));
-  assert.match(text, /\| glm-5 \| 3 \| 2 \(66\.7%\) \| 1 \| 0 \| 0 \| 1 \|/);
-  assert.match(text, /\| gpt-5 \| 3 \| 1 \(50\.0%\) \| 0 \| 1 \| 1 \| 0 \|/, 'the rate leaves out replies that never came (other errors)');
+  assert.match(text, /\| glm-5 \| 3 \| 2 \(66\.7%\) \| 1 \| 0 \| 0 \| 1 \| 0 \|/);
+  assert.match(text, /\| gpt-5 \| 3 \| 1 \(50\.0%\) \| 0 \| 1 \| 1 \| 0 \| 1 \|/, 'the rate leaves out replies that never came (other errors)');
   assert.match(text, /\| all \| 6 \| 3 \(60\.0%\) \|/);
   const r = spawnSync(process.execPath, [CLI, d], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
