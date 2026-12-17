@@ -1,0 +1,147 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * The three columns of the Designer, for the light and the dark mode. A test
+ * (designer-layout-contrast.test.ts) checks that these colours are the
+ * theme's and reach WCAG AA in both modes. The tabs and the fold button are
+ * Cloudscape components, so their colours, focus ring and forced-colors
+ * behaviour come from the Cloudscape theme and none of it is set here.
+ */
+.wf-layout {
+  --wf-layout-bg: #ffffff;
+  --wf-layout-border: #e0dad0;
+  --wf-layout-text: #16131f;
+  --wf-layout-text-muted: #56516a;
+
+  display: grid;
+  grid-template-columns: minmax(160px, 220px) minmax(0, 1fr) minmax(
+      280px,
+      380px
+    );
+  gap: 12px;
+  align-items: stretch;
+  min-height: 0;
+  color: var(--wf-layout-text);
+}
+
+:root[data-theme='dark'] .wf-layout {
+  --wf-layout-bg: #171331;
+  --wf-layout-border: #2a2450;
+  --wf-layout-text: #f5f3ee;
+  --wf-layout-text-muted: #9c93b8;
+}
+
+.wf-layout[data-folded='true'] {
+  grid-template-columns: minmax(160px, 220px) minmax(0, 1fr) auto;
+}
+
+.wf-layout[data-no-left='true'] {
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+}
+
+.wf-layout[data-no-left='true'][data-folded='true'] {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.wf-layout-left,
+.wf-layout-drawing,
+.wf-layout-side {
+  min-width: 0;
+  min-height: 0;
+}
+
+.wf-layout-side {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px;
+  border-left: 1px solid var(--wf-layout-border);
+  background: var(--wf-layout-bg);
+}
+
+.wf-layout-side-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.wf-layout-side-body[hidden] {
+  display: none;
+}
+
+.wf-layout-fold {
+  align-self: flex-end;
+}
+
+/*
+ * The tabs of the side panel are set in the code font, small and spaced, so
+ * they read as the labels of a panel rather than as page navigation. The
+ * colours and the underline of the chosen tab stay Cloudscape's.
+ */
+.wf-layout-side-body [role='tab'] {
+  font: 500 10.5px var(--wf-font-code);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.wf-layout-note {
+  margin: 0;
+  color: var(--wf-layout-text-muted);
+}
+
+/* A read-only key in Properties, such as a prompt file path or a long
+   outcome: kept on its lines and broken anywhere, so it never widens the
+   panel. */
+.wf-plain-value {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wf-panel-section-label {
+  color: var(--wf-layout-text-muted) !important;
+  font: 600 10px/1.3 var(--wf-font-code) !important;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/*
+ * The drawing is as tall as the window less a small margin, so once the page
+ * is scrolled to it a long recipe fills the screen. Its height does not follow
+ * the columns beside it, so filtering the tray does not resize it. It never
+ * drops below what the floor bar and the smallest pane need.
+ */
+.wf-layout-drawing {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 32px);
+  min-height: min-content;
+}
+
+.wf-layout-drawing > .wf-canvas {
+  flex: 1 1 auto;
+}
+
+/* A narrow window has room for one column, as the Designer has below 900
+   pixels (NARROW_LAYOUT in DesignerLayout.tsx). The columns keep the order
+   of the page, so the visual order is the keyboard order. In this window the
+   page puts the drawing first, so it is on the first screen, then the
+   components, then the side panel, whose fold button still works. This block
+   is last, so no base rule after it undoes it. */
+@media (max-width: 900px) {
+  .wf-layout,
+  .wf-layout[data-folded='true'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wf-layout[data-no-left='true'],
+  .wf-layout[data-no-left='true'][data-folded='true'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wf-layout-side {
+    border-top: 1px solid var(--wf-layout-border);
+    border-left: 0;
+  }
+}

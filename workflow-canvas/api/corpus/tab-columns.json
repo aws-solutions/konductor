@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "UNKNOWN_KEY",
+      "column": 26,
+      "end_column": 31,
+      "end_line": 4,
+      "file": "tab-columns.yml",
+      "line": 4,
+      "path": "intent.owner",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

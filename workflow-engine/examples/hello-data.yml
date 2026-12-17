@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+format: konductor/1
+name: hello-data
+version: 0.1.0
+intent:
+  outcome: A note about the topic is written to NOTE.md, and a summary of it is written to SUMMARY.md.
+params:
+  goal:
+    description: What the workflow should accomplish.
+    default: Explain the topic in a short note.
+  topic:
+    description: What the note is about.
+    default: the README
+stages:
+  - name: note
+    agent: k-architect
+    outputs:
+      note: NOTE.md
+    prompt: >-
+      Write a short note about {run.topic} to {note.note}. Do not change any other file.
+  - name: summary
+    agent: k-developer
+    outputs:
+      summary: SUMMARY.md
+    prompt: >-
+      Read {note.note} and write a three-line summary of it to {summary.summary}. Do not edit {note.note}.

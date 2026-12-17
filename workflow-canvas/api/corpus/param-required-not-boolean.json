@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "WRONG_TYPE",
+      "column": 15,
+      "end_column": 18,
+      "end_line": 8,
+      "file": "param-required-not-boolean.yml",
+      "line": 8,
+      "path": "params.topic.required",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

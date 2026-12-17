@@ -1,0 +1,206 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * The Stages list: one row per stage of the recipe, for the light and the dark
+ * mode. A test (stages-list-contrast.test.ts) checks that these colours are
+ * the theme's and reach WCAG AA in both modes. The kind icon in a row takes
+ * its colour from the agent badges, as the cards do.
+ */
+.wf-stages-list {
+  --wf-stages-bg: #ffffff;
+  --wf-stages-row-bg: #faf8f4;
+  --wf-stages-text: #16131f;
+  --wf-stages-text-muted: #56516a;
+  --wf-stages-edge: #7a7490;
+  --wf-stages-work: #6236f0;
+  --wf-stages-pass: #0b7a52;
+  --wf-stages-stop: #b3261e;
+  --wf-stages-attention: #8a5a00;
+
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--wf-stages-text);
+}
+
+:root[data-theme='dark'] .wf-stages-list {
+  --wf-stages-bg: #171331;
+  --wf-stages-row-bg: #1c1740;
+  --wf-stages-text: #f5f3ee;
+  --wf-stages-text-muted: #9c93b8;
+  --wf-stages-edge: #8f86ad;
+  --wf-stages-work: #a78bfa;
+  --wf-stages-pass: #3ddc97;
+  --wf-stages-stop: #ff8b8b;
+  --wf-stages-attention: #f5b454;
+}
+
+.wf-stages-row {
+  /* A div row takes the full width of the list with its padding inside it,
+     as a button row does by default. */
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: center;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--wf-stages-edge);
+  border-radius: 8px;
+  background: var(--wf-stages-row-bg);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* A row with nothing to open: there to read, so it offers no press. */
+.wf-stages-row[data-quiet='true'] {
+  cursor: default;
+}
+
+.wf-stages-row:not([data-quiet='true']):hover {
+  border-color: var(--wf-stages-work);
+}
+
+.wf-stages-row[aria-current='true'] {
+  border-color: var(--wf-stages-work);
+  box-shadow: inset 2px 0 0 0 var(--wf-stages-work);
+}
+
+/* The stage that is waiting for the person: the row the list is opened for. */
+.wf-stages-row[data-waiting='true'] {
+  border-color: var(--wf-stages-attention);
+  box-shadow: 0 0 0 1px var(--wf-stages-attention);
+}
+
+/*
+ * The kind icon of the row, on the same badge colour the stage's card and its
+ * tray entry use, so one stage looks like itself everywhere. The palette is
+ * `theme/agent-badges.css`; agent-badge-contrast.test.ts holds all three
+ * users of it to that one set.
+ */
+.wf-stages-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  color: var(--wf-agent-text);
+}
+
+.wf-stages-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.wf-stages-icon[data-color='0'] {
+  background: var(--wf-agent-0);
+}
+
+.wf-stages-icon[data-color='1'] {
+  background: var(--wf-agent-1);
+}
+
+.wf-stages-icon[data-color='2'] {
+  background: var(--wf-agent-2);
+}
+
+.wf-stages-icon[data-color='3'] {
+  background: var(--wf-agent-3);
+}
+
+.wf-stages-icon[data-color='4'] {
+  background: var(--wf-agent-4);
+}
+
+.wf-stages-icon[data-color='5'] {
+  background: var(--wf-agent-5);
+}
+
+.wf-stages-icon[data-color='6'] {
+  background: var(--wf-agent-6);
+}
+
+.wf-stages-icon[data-color='7'] {
+  background: var(--wf-agent-7);
+}
+
+.wf-stages-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wf-stages-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 7px;
+  min-width: 0;
+}
+
+.wf-stages-name {
+  font: 600 12.5px var(--wf-font-code);
+  overflow-wrap: anywhere;
+}
+
+.wf-stages-word {
+  color: var(--wf-stages-text-muted);
+  font: 600 9px var(--wf-font-code);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.wf-stages-row[data-state='running'] .wf-stages-word {
+  color: var(--wf-stages-work);
+}
+
+.wf-stages-row[data-state='passed'] .wf-stages-word {
+  color: var(--wf-stages-pass);
+}
+
+.wf-stages-row[data-state='blocked'] .wf-stages-word {
+  color: var(--wf-stages-stop);
+}
+
+.wf-stages-waiting {
+  padding: 1px 7px;
+  border: 1px solid var(--wf-stages-attention);
+  border-radius: 999px;
+  color: var(--wf-stages-attention);
+  font: 600 9px var(--wf-font-code);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.wf-stages-latest {
+  overflow: hidden;
+  color: var(--wf-stages-text-muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wf-stages-elapsed {
+  color: var(--wf-stages-text-muted);
+  font-family: var(--wf-font-code);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (forced-colors: active) {
+  .wf-stages-row {
+    border-color: CanvasText;
+  }
+
+  .wf-stages-waiting {
+    border-color: CanvasText;
+    color: CanvasText;
+  }
+}

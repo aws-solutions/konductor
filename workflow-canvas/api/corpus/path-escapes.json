@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_VALUE",
+      "column": 13,
+      "end_column": 17,
+      "end_line": 8,
+      "file": "path-escapes.yml",
+      "line": 8,
+      "path": "intent.accept[0].file",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

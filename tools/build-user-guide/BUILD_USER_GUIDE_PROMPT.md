@@ -24,8 +24,9 @@ never hand-edit it, and never invent content that is not in the Markdown.
    `<pre>` of Mermaid source, never an image, never a live Mermaid render. Preserve node labels,
    edge labels, and the node-role semantics (ordinary step / needs-you / stop-or-refusal /
    success / skipped).
-4. **One file out.** `docs/site/user-guide.html` must open from `file://` with no build step, no
-   network fetch other than the Google Fonts link, and no local asset references.
+4. **One file out.** `docs/site/user-guide.html` must open from `file://` with no build step and
+   no local asset references. The only network fetches are the Google Fonts link and screenshots
+   linked by raw GitHub URL at a pinned commit, each with alt text, so the page still reads offline.
 5. **Behaviors must survive**: client-side search over the nav, collapsible sidebar sections,
    sticky per-page table of contents, copy-to-clipboard on every code block, the Kiro CLI /
    Claude Code runtime switcher that swaps commands, the light/dark toggle (dark default,
@@ -97,6 +98,8 @@ sop-design      docs/user-guide/sop-workflows/design.md
 sop-code        docs/user-guide/sop-workflows/code-review.md
 sop-test        docs/user-guide/sop-workflows/testing-and-specs.md
 sop-orch        docs/user-guide/sop-workflows/orchestration.md
+workflows       docs/user-guide/workflows/README.md
+wf-canvas       docs/user-guide/workflows/use-the-canvas.md
 agents          docs/user-guide/agents.md
 skills          docs/user-guide/skills.md
 reference       docs/user-guide/reference.md
@@ -108,7 +111,8 @@ contributing    docs/user-guide/appendix/contributing.md
 ```
 
 The prev/next chain through the SOP section runs `sop-plan` → `sop-design` → `sop-code` →
-`sop-test` → `sop-orch` → `agents`, which is the order `html_sop_edits.py` wires into `NAV`.
+`sop-test` → `sop-orch` → `workflows` → `wf-canvas` → `agents`, which is the order
+`html_sop_edits.py` and `html_workflow_edits.py` wire into `NAV`.
 
 A new Markdown file that is not in this list: add it to the list, to the sidebar section its
 directory implies, and to the prev/next chain — then say so in the build notes.

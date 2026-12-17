@@ -1,0 +1,730 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { EditableCheck, ParamView, StageKeys } from '../../api/types';
+import { holdsName, referenceNameError } from './link-validation';
+import { REFERENCE_SOURCE } from './reference-pattern';
+import { movedStages, placeOf } from './stage-order';
+
+/** A parameter declaration being edited. */
+export interface DraftParam {
+  readonly id: string;
+  readonly isGoal: boolean;
+  readonly sourceIndex?: number;
+  readonly name: string;
+  readonly description: string;
+  readonly default: string;
+  readonly required: boolean;
+}
+
+/** One editable acceptance check. */
+export interface DraftCheck {
+  readonly key: string;
+  readonly sourceIndex?: number;
+  readonly id: string;
+  readonly kind: 'file' | 'run';
+  readonly file: string;
+  readonly run: readonly string[];
+}
+
+/** One editable output declaration. */
+export interface DraftOutput {
+  readonly id: string;
+  readonly sourceIndex?: number;
+  readonly name: string;
+  readonly path: string;
+}
+
+export type DraftCheckReference =
+  { readonly key: string } | { readonly id: string };
+
+/** A stage being edited. The `id` stays when the stage is renamed. */
+export interface DraftStage {
+  id: string;
+  name: string;
+  agent: string;
+  /**
+   * The text of the stage's `prompt` as typed, or the empty string for none.
+   * A stage that reads its prompt from a file has the empty string and no
+   * way to change it here.
+   */
+  prompt: string;
+  outputs?: readonly DraftOutput[];
+  nextOutputId?: number;
+  /** Stable check keys, or unresolved source ids. */
+  doneWhen?: readonly DraftCheckReference[];
+  /**
+   * The name the prompts still use for this stage's outputs, kept while
+   * they cannot follow its own name, so a later rename can still find them.
+   */
+  refName?: string;
+}
+
+/** The editable workflow declaration. */
+export interface Draft {
+  stages: readonly DraftStage[];
+  params: readonly DraftParam[];
+  checks?: readonly DraftCheck[];
+  /** The `intent.outcome` as typed; `undefined` leaves the file's alone. */
+  outcome?: string;
+  /** The number that the next new stage takes for its `id`. */
+  nextId: number;
+  nextParamId: number;
+  nextCheckId?: number;
+}
+
+/** The most stages a workflow may have, as the API allows. */
+export const MAX_STAGES = 40;
+
+/** The most characters a prompt may have, as the API and the spec allow. */
+export const MAX_PROMPT_CHARS = 32768;
+
+/** The agent of a stage that was just added. */
+export const DEFAULT_AGENT = 'k-developer';
+
+function idOf(number: number): string {
+  return `s${number}`;
+}
+
+function checkReferences(
+  ids: readonly string[],
+  checks: readonly DraftCheck[],
+): DraftCheckReference[] {
+  return ids.map((id) => {
+    const matches = checks.filter((check) => check.id === id);
+    return matches.length === 1 ? { key: matches[0]!.key } : { id };
+  });
+}
+
+/**
+ * A draft that starts as the stages of a saved workflow, each with the prompt
+ * of the same place in `prompts` (none when the list is short).
+ */
+export function draftOf(
+  stages: readonly StageKeys[],
+  prompts: readonly string[] = [],
+  params: Readonly<Record<string, ParamView>> = {},
+  checks: readonly EditableCheck[] = [],
+  outcome?: string,
+): Draft {
+  const declarations = Object.entries(params);
+  let nextParamId = 1;
+  const draftParams: DraftParam[] = declarations.map(
+    ([name, param], sourceIndex) => {
+      const isGoal = name === 'goal';
+      return {
+        id: isGoal ? 'p-goal' : `p${nextParamId++}`,
+        isGoal,
+        sourceIndex,
+        name,
+        description: param.description ?? '',
+        default: param.default ?? '',
+        required: param.required ?? false,
+      };
+    },
+  );
+  if (!draftParams.some((param) => param.isGoal)) {
+    draftParams.unshift({
+      id: 'p-goal',
+      isGoal: true,
+      name: 'goal',
+      description: '',
+      default: '',
+      required: false,
+    });
+  }
+  const draftChecks: DraftCheck[] = checks.map((check, index) => ({
+    key: `c${index + 1}`,
+    sourceIndex: index,
+    id: check.id,
+    kind: check.run === undefined ? 'file' : 'run',
+    file: check.file ?? '',
+    run: check.run ?? [],
+  }));
+  return {
+    stages: stages.map((stage, index) => ({
+      ...stage,
+      id: idOf(index + 1),
+      prompt: prompts[index] ?? '',
+      outputs: Object.entries(stage.outputs ?? {}).map(
+        ([name, path], outputIndex) => ({
+          id: `${idOf(index + 1)}-o${outputIndex + 1}`,
+          sourceIndex: outputIndex,
+          name,
+          path,
+        }),
+      ),
+      nextOutputId: Object.keys(stage.outputs ?? {}).length + 1,
+      doneWhen: checkReferences(stage.done_when ?? [], draftChecks),
+    })),
+    params: draftParams,
+    checks: draftChecks,
+    ...(outcome === undefined ? {} : { outcome }),
+    nextId: stages.length + 1,
+    nextParamId,
+    nextCheckId: checks.length + 1,
+  };
+}
+
+export interface SubmittedOutputRows {
+  readonly stageId: string;
+  readonly outputIds: readonly string[];
+}
+
+/** Rebinds submitted rows to their positions in the saved response. */
+export function rebaseOutputSources(
+  draft: Draft,
+  stages: readonly StageKeys[],
+  submitted: readonly SubmittedOutputRows[],
+): Draft {
+  return {
+    ...draft,
+    stages: draft.stages.map((stage) => {
+      const stageIndex = submitted.findIndex(
+        ({ stageId }) => stageId === stage.id,
+      );
+      if (stageIndex < 0) return stage;
+      const sourceIds = submitted[stageIndex]!.outputIds;
+      const savedCount = Object.keys(stages[stageIndex]?.outputs ?? {}).length;
+      return {
+        ...stage,
+        outputs: (stage.outputs ?? []).map((output) => {
+          const sourceIndex = sourceIds.indexOf(output.id);
+          if (sourceIndex >= 0 && sourceIndex < savedCount) {
+            return { ...output, sourceIndex };
+          }
+          return {
+            id: output.id,
+            name: output.name,
+            path: output.path,
+          };
+        }),
+      };
+    }),
+  };
+}
+
+/** Rebinds submitted check keys to their positions in the saved response. */
+export function rebaseCheckSources(
+  draft: Draft,
+  checks: readonly EditableCheck[],
+  submittedKeys: readonly string[],
+): Draft {
+  return {
+    ...draft,
+    checks: (draft.checks ?? []).map((check) => {
+      const sourceIndex = submittedKeys.indexOf(check.key);
+      if (sourceIndex >= 0 && sourceIndex < checks.length) {
+        return { ...check, sourceIndex };
+      }
+      return {
+        key: check.key,
+        id: check.id,
+        kind: check.kind,
+        file: check.file,
+        run: check.run,
+      };
+    }),
+  };
+}
+
+/** The stages of a draft as the API names them. */
+export function stagesOf(draft: Draft): StageKeys[] {
+  return draft.stages.map(({ name, agent }) => ({ name, agent }));
+}
+
+/** The ids of the stages of a draft, in order. */
+export function idsOf(draft: Draft): string[] {
+  return draft.stages.map((stage) => stage.id);
+}
+
+/** The ids of source-backed params in their original order. */
+export function sourceParamIds(draft: Draft): string[] {
+  return draft.params
+    .filter((param) => param.sourceIndex !== undefined)
+    .sort((left, right) => left.sourceIndex! - right.sourceIndex!)
+    .map((param) => param.id);
+}
+
+/** Whether two lists have the same stages, in the same order. */
+export function sameStages(
+  a: readonly StageKeys[],
+  b: readonly StageKeys[],
+): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (stage, index) =>
+        stage.name === b[index]?.name && stage.agent === b[index]?.agent,
+    )
+  );
+}
+
+/** Whether another stage may be added. */
+export function canAddStage(draft: Draft): boolean {
+  return draft.stages.length < MAX_STAGES;
+}
+
+/** Whether a stage may be deleted: a workflow keeps at least one. */
+export function canRemoveStage(draft: Draft): boolean {
+  return draft.stages.length > 1;
+}
+
+/** The first `agent-N` that no stage holds, counting from 1: the next new stage's name. */
+export function nextStageName(draft: Draft): string {
+  const held = (name: string) =>
+    draft.stages.some((stage) => holdsName(stage, name));
+  let number = 1;
+  while (held(`agent-${number}`)) number += 1;
+  return `agent-${number}`;
+}
+
+/** Inserts a stage with a free name and the requested agent. */
+export function insertStage(draft: Draft, index: number, agent: string): Draft {
+  if (!canAddStage(draft)) return draft;
+  const stage = {
+    id: idOf(draft.nextId),
+    name: nextStageName(draft),
+    agent,
+    prompt: '',
+    outputs: [],
+    nextOutputId: 1,
+    doneWhen: [],
+  };
+  const at = Math.max(0, Math.min(index, draft.stages.length));
+  return {
+    ...draft,
+    stages: [...draft.stages.slice(0, at), stage, ...draft.stages.slice(at)],
+    nextId: draft.nextId + 1,
+  };
+}
+
+/** Adds a stage with a free name and the default agent at the end. */
+export function addStage(draft: Draft): Draft {
+  return insertStage(draft, draft.stages.length, DEFAULT_AGENT);
+}
+
+function change(
+  draft: Draft,
+  id: string,
+  edit: Partial<
+    Pick<
+      DraftStage,
+      'name' | 'agent' | 'prompt' | 'outputs' | 'nextOutputId' | 'doneWhen'
+    >
+  >,
+): Draft {
+  return {
+    ...draft,
+    stages: draft.stages.map((stage) =>
+      stage.id === id ? { ...stage, ...edit } : stage,
+    ),
+  };
+}
+
+// The run of backslashes before a reference: an odd run escapes it, as the
+// engine reads it.
+const ESCAPABLE_REFERENCE = new RegExp(
+  String.raw`(\\*)` + REFERENCE_SOURCE,
+  'g',
+);
+
+/**
+ * Gives the stage a new name, as typed: the check judges it, not this. Each
+ * `{old.output}` of an output the stage declares follows it into every inline
+ * prompt. A name that a reference cannot name, that another stage has, or
+ * that another stage's references wait under, moves no reference yet: they
+ * wait under the old name and follow once a rename or a delete frees the name.
+ */
+export function renameStage(draft: Draft, id: string, name: string): Draft {
+  if (!draft.stages.some((one) => one.id === id)) return draft;
+  return followNames({
+    ...draft,
+    stages: draft.stages.map((one) =>
+      one.id === id ? { ...one, name, refName: one.refName ?? one.name } : one,
+    ),
+  });
+}
+
+// Moves the references of each waiting stage whose own name is free, all in
+// one pass, so two stages can swap names. The loop drops a stage while a
+// stage that stays waiting still holds its name.
+function followNames(draft: Draft): Draft {
+  const others = (one: DraftStage) =>
+    draft.stages.filter((other) => other !== one);
+  let moving = draft.stages.filter(
+    (one) =>
+      one.refName !== undefined &&
+      referenceNameError(one.name) === undefined &&
+      !others(one).some((other) => other.name === one.name),
+  );
+  for (;;) {
+    const free = moving.filter(
+      (one) =>
+        !others(one).some(
+          (other) => !moving.includes(other) && holdsName(other, one.name),
+        ),
+    );
+    if (free.length === moving.length) break;
+    moving = free;
+  }
+  const moves = new Map(
+    moving.map((one) => [
+      one.refName!,
+      {
+        to: one.name,
+        outputs: new Set((one.outputs ?? []).map((output) => output.name)),
+      },
+    ]),
+  );
+  const follow = (prompt: string) =>
+    prompt.replace(
+      ESCAPABLE_REFERENCE,
+      (match, escape: string, scope: string, output: string) => {
+        const move = moves.get(scope);
+        return escape.length % 2 === 0 && move?.outputs.has(output)
+          ? `${escape}{${move.to}.${output}}`
+          : match;
+      },
+    );
+  return {
+    ...draft,
+    stages: draft.stages.map((one) => {
+      const prompt = follow(one.prompt);
+      if (!moving.includes(one)) {
+        return prompt === one.prompt ? one : { ...one, prompt };
+      }
+      const settled = { ...one, prompt };
+      delete settled.refName;
+      return settled;
+    }),
+  };
+}
+
+/** Gives the recipe a new `intent.outcome`, as typed. */
+export function setOutcome(draft: Draft, outcome: string): Draft {
+  return draft.outcome === outcome ? draft : { ...draft, outcome };
+}
+
+/** Gives the stage another agent. */
+export function setAgent(draft: Draft, id: string, agent: string): Draft {
+  return change(draft, id, { agent });
+}
+
+/** Gives the stage the prompt as typed; the writer and the check judge it. */
+export function setPrompt(draft: Draft, id: string, prompt: string): Draft {
+  return change(draft, id, { prompt });
+}
+
+/** Changes one output row of a stage. */
+export function setOutput(
+  draft: Draft,
+  stageId: string,
+  outputId: string,
+  output: Pick<DraftOutput, 'name' | 'path'>,
+): Draft {
+  const stage = draft.stages.find((candidate) => candidate.id === stageId);
+  const outputs = stage?.outputs ?? [];
+  if (!stage || !outputs.some((candidate) => candidate.id === outputId)) {
+    return draft;
+  }
+  return change(draft, stageId, {
+    outputs: outputs.map((candidate) =>
+      candidate.id === outputId ? { ...candidate, ...output } : candidate,
+    ),
+  });
+}
+
+/** Adds a blank output row to a stage. */
+export function addOutput(draft: Draft, stageId: string): Draft {
+  const stage = draft.stages.find((candidate) => candidate.id === stageId);
+  if (!stage) return draft;
+  const outputs = stage.outputs ?? [];
+  const nextOutputId = stage.nextOutputId ?? 1;
+  const id = `${stage.id}-o${nextOutputId}`;
+  return change(draft, stageId, {
+    outputs: [...outputs, { id, name: '', path: '' }],
+    nextOutputId: nextOutputId + 1,
+  });
+}
+
+/** Removes one output row from a stage. */
+export function removeOutput(
+  draft: Draft,
+  stageId: string,
+  outputId: string,
+): Draft {
+  const stage = draft.stages.find((candidate) => candidate.id === stageId);
+  if (!stage) return draft;
+  const before = stage.outputs ?? [];
+  const outputs = before.filter((output) => output.id !== outputId);
+  return outputs.length === before.length
+    ? draft
+    : change(draft, stageId, { outputs });
+}
+
+function bindUniqueCheckReferences(
+  stages: readonly DraftStage[],
+  checks: readonly DraftCheck[],
+): readonly DraftStage[] {
+  return stages.map((stage) => ({
+    ...stage,
+    doneWhen: (stage.doneWhen ?? []).map((reference) => {
+      if ('key' in reference) return reference;
+      const matches = checks.filter(({ id }) => id === reference.id);
+      return matches.length === 1 ? { key: matches[0]!.key } : reference;
+    }),
+  }));
+}
+
+/** Changes one acceptance check. */
+export function setCheck(
+  draft: Draft,
+  key: string,
+  check: Omit<DraftCheck, 'key' | 'sourceIndex'>,
+): Draft {
+  if (!(draft.checks ?? []).some((candidate) => candidate.key === key)) {
+    return draft;
+  }
+  const checks = (draft.checks ?? []).map((candidate) =>
+    candidate.key === key ? { ...candidate, ...check } : candidate,
+  );
+  return {
+    ...draft,
+    checks,
+    stages: bindUniqueCheckReferences(draft.stages, checks),
+  };
+}
+
+/** Adds a file check with a free id. */
+export function addCheck(draft: Draft): Draft {
+  const checks = draft.checks ?? [];
+  let number = 1;
+  const ids = new Set(checks.map((check) => check.id));
+  while (ids.has(`check-${number}`)) number += 1;
+  const next = draft.nextCheckId ?? 1;
+  const added: DraftCheck = {
+    key: `c${next}`,
+    id: `check-${number}`,
+    kind: 'file',
+    file: '',
+    run: [],
+  };
+  const nextChecks = [...checks, added];
+  return {
+    ...draft,
+    checks: nextChecks,
+    stages: bindUniqueCheckReferences(draft.stages, nextChecks),
+    nextCheckId: next + 1,
+  };
+}
+
+/** Removes one acceptance check and every reference to its stable key. */
+export function removeCheck(draft: Draft, key: string): Draft {
+  const checks = draft.checks ?? [];
+  if (!checks.some((check) => check.key === key)) return draft;
+  const nextChecks = checks.filter((check) => check.key !== key);
+  const stages = draft.stages.map((stage) => ({
+    ...stage,
+    doneWhen: (stage.doneWhen ?? []).filter(
+      (reference) => !('key' in reference) || reference.key !== key,
+    ),
+  }));
+  return {
+    ...draft,
+    checks: nextChecks,
+    stages: bindUniqueCheckReferences(stages, nextChecks),
+  };
+}
+
+/** Changes the stable check keys that one stage waits for. */
+export function setDoneWhen(
+  draft: Draft,
+  stageId: string,
+  keys: readonly string[],
+): Draft {
+  return change(draft, stageId, {
+    doneWhen: keys.map((key) => ({ key })),
+  });
+}
+
+/** Resolves stable check references to the ids written in YAML. */
+export function doneWhenIds(
+  draft: Draft,
+  references: readonly DraftCheckReference[],
+): string[] {
+  const ids = new Map((draft.checks ?? []).map(({ key, id }) => [key, id]));
+  return references.map((reference) =>
+    'id' in reference ? reference.id : (ids.get(reference.key) ?? ''),
+  );
+}
+
+export const LINK_PROMPT_ERROR = `The linked prompt would exceed ${MAX_PROMPT_CHARS} characters.`;
+
+/** Why adding an output reference would exceed the prompt contract. */
+export function outputLinkPromptError(
+  draft: Draft,
+  sourceId: string,
+  targetId: string,
+  outputName: string,
+): string | undefined {
+  const source = draft.stages.find((stage) => stage.id === sourceId);
+  const target = draft.stages.find((stage) => stage.id === targetId);
+  if (!source || !target) return undefined;
+  const line = `Read {${source.name}.${outputName}}.`;
+  const prompt = target.prompt === '' ? line : `${target.prompt}\n${line}`;
+  return [...prompt].length > MAX_PROMPT_CHARS ? LINK_PROMPT_ERROR : undefined;
+}
+
+/** Adds one chosen output reference to a later stage's prompt. */
+export function linkOutput(
+  draft: Draft,
+  sourceId: string,
+  targetId: string,
+  outputName: string,
+  newOutput?: { readonly name: string; readonly path: string },
+): Draft {
+  const sourceIndex = draft.stages.findIndex((stage) => stage.id === sourceId);
+  const targetIndex = draft.stages.findIndex((stage) => stage.id === targetId);
+  if (sourceIndex < 0 || targetIndex <= sourceIndex) return draft;
+  const source = draft.stages[sourceIndex]!;
+  const target = draft.stages[targetIndex]!;
+  const outputs = source.outputs ?? [];
+  const created =
+    outputs.length === 0 &&
+    newOutput?.name === outputName &&
+    newOutput.path !== ''
+      ? {
+          id: `${source.id}-o${source.nextOutputId ?? 1}`,
+          name: newOutput.name,
+          path: newOutput.path,
+        }
+      : undefined;
+  const output =
+    outputs.find((candidate) => candidate.name === outputName) ?? created;
+  if (!output) return draft;
+  const line = `Read {${source.name}.${output.name}}.`;
+  const prompt = target.prompt === '' ? line : `${target.prompt}\n${line}`;
+  if ([...prompt].length > MAX_PROMPT_CHARS) return draft;
+  return {
+    ...draft,
+    stages: draft.stages.map((stage) => {
+      if (stage.id === sourceId && created) {
+        return {
+          ...stage,
+          outputs: [created],
+          nextOutputId: (stage.nextOutputId ?? 1) + 1,
+        };
+      }
+      return stage.id === targetId ? { ...stage, prompt } : stage;
+    }),
+  };
+}
+
+/** Removes only a line created by the data-link action. */
+export function unlinkOutput(
+  draft: Draft,
+  sourceId: string,
+  targetId: string,
+  output: string,
+): Draft {
+  const source = draft.stages.find((stage) => stage.id === sourceId);
+  const target = draft.stages.find((stage) => stage.id === targetId);
+  if (!source || !target) return draft;
+  const line = `Read {${source.name}.${output}}.`;
+  if (target.prompt === line) return change(draft, targetId, { prompt: '' });
+  const suffix = `\n${line}`;
+  if (target.prompt.endsWith(suffix)) {
+    return change(draft, targetId, {
+      prompt: target.prompt.slice(0, -suffix.length),
+    });
+  }
+  const lines = target.prompt.split('\n');
+  const at = lines.lastIndexOf(line);
+  if (at < 0) return draft;
+  lines.splice(at, 1);
+  return change(draft, targetId, { prompt: lines.join('\n') });
+}
+
+/** Gives a parameter field the value as typed. */
+export function setParam(
+  draft: Draft,
+  id: string,
+  change: Partial<
+    Pick<DraftParam, 'name' | 'description' | 'default' | 'required'>
+  >,
+): Draft {
+  return {
+    ...draft,
+    params: draft.params.map((param) => {
+      if (param.id !== id) return param;
+      if (!param.isGoal) return { ...param, ...change };
+      const goalChange = { ...change };
+      delete goalChange.name;
+      return { ...param, ...goalChange };
+    }),
+  };
+}
+
+/** Adds a string parameter with the first free `param_N` name. */
+export function addParam(draft: Draft): Draft {
+  const names = new Set(draft.params.map((param) => param.name));
+  let number = 1;
+  while (names.has(`param_${number}`)) number += 1;
+  return {
+    ...draft,
+    params: [
+      ...draft.params,
+      {
+        id: `p${draft.nextParamId}`,
+        isGoal: false,
+        name: `param_${number}`,
+        description: '',
+        default: '',
+        required: false,
+      },
+    ],
+    nextParamId: draft.nextParamId + 1,
+  };
+}
+
+/** Removes a parameter other than the protected goal row. */
+export function removeParam(draft: Draft, id: string): Draft {
+  const param = draft.params.find((candidate) => candidate.id === id);
+  if (!param || param.isGoal) return draft;
+  return {
+    ...draft,
+    params: draft.params.filter((candidate) => candidate.id !== id),
+  };
+}
+
+/**
+ * Deletes the stage; the last one stays, and an unknown id changes nothing.
+ * References that waited for a name the stage held follow now.
+ */
+export function removeStage(draft: Draft, id: string): Draft {
+  if (!canRemoveStage(draft)) return draft;
+  const stages = draft.stages.filter((stage) => stage.id !== id);
+  return stages.length === draft.stages.length
+    ? draft
+    : followNames({ ...draft, stages });
+}
+
+/**
+ * The draft with the stage `id` at the place `to`, counting places in the
+ * list as it stands. The draft is returned as it is when there is no such
+ * stage, or when it is there already.
+ */
+export function moveStage(draft: Draft, id: string, to: number): Draft {
+  const from = placeOf(draft.stages, id);
+  const stages = movedStages(draft.stages, from, to);
+  return stages === draft.stages ? draft : { ...draft, stages };
+}
+
+/**
+ * The stage to select once `id` is gone: the one before it, or the one after
+ * it when it was the first. `undefined` when the draft has no such stage.
+ */
+export function neighbourOf(draft: Draft, id: string): string | undefined {
+  const index = draft.stages.findIndex((stage) => stage.id === id);
+  if (index < 0) return undefined;
+  return (draft.stages[index - 1] ?? draft.stages[index + 1])?.id;
+}

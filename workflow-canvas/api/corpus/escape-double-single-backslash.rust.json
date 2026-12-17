@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "YAML_SYNTAX",
+      "column": 13,
+      "end_column": 13,
+      "end_line": 9,
+      "file": "escape-double-single-backslash.yml",
+      "line": 9,
+      "path": "",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

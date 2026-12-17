@@ -475,6 +475,7 @@ pub fn upsert_strategy(
     target_dir: &Path,
     slot: StrategyManifest,
 ) -> Result<Manifest, ManifestError> {
+    capture_slot(&slot);
     let konductor_dir = target_dir.join(KONDUCTOR_DIR_NAME);
     let _lock = config_lock::acquire_named(&konductor_dir, MANIFEST_LOCK_FILE_NAME)?;
 
@@ -490,6 +491,63 @@ pub fn upsert_strategy(
     manifest.upsert(slot);
     write_manifest(target_dir, &manifest)?;
     Ok(manifest)
+}
+
+thread_local! {
+    /// The `Complete` slots that `upsert_strategy` was given while a
+    /// `capture_complete_slots` call is running on this thread, or `None`.
+    static CAPTURED_SLOTS: std::cell::RefCell<Option<Vec<StrategyManifest>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Notes `slot` for the capture that is running on this thread, if any. Only
+/// the first `Complete` slot of each strategy is kept: that is the slot a
+/// strategy hands over once every file it meant to write is written, with the
+/// hash of the bytes it wrote.
+fn capture_slot(slot: &StrategyManifest) {
+    if slot.status != Status::Complete {
+        return;
+    }
+    CAPTURED_SLOTS.with(|captured| {
+        if let Some(slots) = captured.borrow_mut().as_mut() {
+            if !slots.iter().any(|kept| kept.strategy == slot.strategy) {
+                slots.push(slot.clone());
+            }
+        }
+    });
+}
+
+/// Runs `f` and returns its result with the `Complete` slots that
+/// `upsert_strategy` was given on this thread while it ran, one for each
+/// strategy. The slots are the strategy's own record of the bytes it wrote,
+/// so a caller can tell them from whatever a manifest file holds later.
+/// Nothing runs on another thread for a strategy: a strategy that did call
+/// `upsert_strategy` from another thread would leave its slot out, and the
+/// caller then records nothing for it.
+pub(crate) fn capture_complete_slots<R>(f: impl FnOnce() -> R) -> (R, Vec<StrategyManifest>) {
+    let scope = CaptureScope {
+        outer: CAPTURED_SLOTS.with(|captured| captured.borrow_mut().replace(Vec::new())),
+    };
+    let result = f();
+    let slots = CAPTURED_SLOTS
+        .with(|captured| captured.borrow_mut().take())
+        .unwrap_or_default();
+    drop(scope);
+    (result, slots)
+}
+
+/// Puts back the capture that was running before `capture_complete_slots`, when
+/// it ends or when `f` panics, so a later capture on the thread never starts
+/// from the state of one that did not finish.
+struct CaptureScope {
+    outer: Option<Vec<StrategyManifest>>,
+}
+
+impl Drop for CaptureScope {
+    fn drop(&mut self) {
+        let outer = self.outer.take();
+        CAPTURED_SLOTS.with(|captured| *captured.borrow_mut() = outer);
+    }
 }
 
 /// What a fresh, LOCKED re-read found immediately before
@@ -1645,6 +1703,63 @@ mod tests {
                 provenance: Provenance::Created,
             }],
         )
+    }
+
+    #[test]
+    fn capture_keeps_the_first_complete_slot() {
+        let dir = scratch_dir("capture-first");
+        let mut in_progress = slot("claude");
+        in_progress.status = Status::InProgress;
+        let first = slot("claude");
+        let mut second = slot("claude");
+        second.installed_at = "2026-02-02T00:00:00Z".to_string();
+        let other = slot("kiro-cli-v2");
+
+        let ((), captured) = capture_complete_slots(|| {
+            upsert_strategy(&dir, in_progress).unwrap();
+            upsert_strategy(&dir, first.clone()).unwrap();
+            upsert_strategy(&dir, second).unwrap();
+            upsert_strategy(&dir, other.clone()).unwrap();
+        });
+        assert_eq!(captured, vec![first, other]);
+
+        // Nothing is captured when no capture runs, and a capture that ran
+        // before does not leak into the next one.
+        upsert_strategy(&dir, slot("claude")).unwrap();
+        let ((), again) = capture_complete_slots(|| {});
+        assert!(again.is_empty());
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_nested_capture_keeps_its_own_slots_and_gives_the_outer_one_back() {
+        let dir = scratch_dir("capture-nested");
+        let ((), outer) = capture_complete_slots(|| {
+            upsert_strategy(&dir, slot("claude")).unwrap();
+            let ((), inner) = capture_complete_slots(|| {
+                upsert_strategy(&dir, slot("kiro-cli-v2")).unwrap();
+            });
+            assert_eq!(inner, vec![slot("kiro-cli-v2")]);
+            upsert_strategy(&dir, slot("extra")).unwrap();
+        });
+        assert_eq!(outer, vec![slot("claude"), slot("extra")]);
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_capture_that_panics_leaves_no_capture_running() {
+        let dir = scratch_dir("capture-panic");
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            capture_complete_slots(|| {
+                upsert_strategy(&dir, slot("claude")).unwrap();
+                panic!("a strategy failed");
+            })
+        }));
+        assert!(panicked.is_err());
+        assert!(CAPTURED_SLOTS.with(|captured| captured.borrow().is_none()));
+        let ((), later) = capture_complete_slots(|| {});
+        assert!(later.is_empty());
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

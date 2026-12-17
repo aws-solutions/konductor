@@ -1,0 +1,873 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * The colours of the parts that the canvas draws itself, for the light and the
+ * dark mode. The dark values apply when the page root has data-theme="dark".
+ * A test (canvas-contrast.test.ts) reads this file, checks that the text, the
+ * edges and the port dots reach WCAG AA in both modes, and that the colours and
+ * radii match the theme module.
+ */
+.wf-canvas {
+  --wf-canvas-bg: #f5f3ee;
+  --wf-canvas-dots: #c9c1b3;
+  --wf-edge: #5f6b7a;
+  --wf-focus: #6236f0;
+  --wf-node-bg: #ffffff;
+  --wf-node-border: #7a7490;
+  --wf-intent-bg: #6236f0;
+  --wf-intent-border: #6236f0;
+  --wf-intent-text: #ffffff;
+  --wf-port: #0b7a52;
+  --wf-step-bg: #faf8f4;
+  --wf-step-border: #7a7490;
+  --wf-step-text: #16131f;
+  --wf-check-warning: #8a5a00;
+  --wf-minimap-bg: #faf8f4;
+  --wf-minimap-node: #7a7490;
+  --wf-text: #16131f;
+  --wf-text-muted: #56516a;
+  --wf-controls-bg: #ffffff;
+  --wf-controls-bg-hover: #efebff;
+  --wf-controls-border: #cfc7ba;
+  --wf-run-pending: #56516a;
+  --wf-run-working: #6236f0;
+  --wf-run-passed: #0b7a52;
+  --wf-run-blocked: #b3261e;
+  --wf-run-track: #e0dad0;
+  --wf-run-line-bg: #faf8f4;
+  --wf-run-line-text: #56516a;
+  --wf-attention: #8a5a00;
+
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  border-radius: 12px;
+  background: var(--wf-canvas-bg);
+  /* The graph library reads these for its zoom buttons and its credit line. */
+  --xy-controls-button-background-color: var(--wf-controls-bg);
+  --xy-controls-button-background-color-hover: var(--wf-controls-bg-hover);
+  --xy-controls-button-color: var(--wf-text);
+  --xy-controls-button-color-hover: var(--wf-text);
+  --xy-controls-button-border-color: var(--wf-controls-border);
+  --xy-attribution-background-color: var(--wf-controls-bg);
+}
+
+:root[data-theme='dark'] .wf-canvas {
+  --wf-canvas-bg: #08080c;
+  --wf-canvas-dots: #3a3168;
+  --wf-edge: #a39bc0;
+  --wf-focus: #a78bfa;
+  --wf-node-bg: #171331;
+  --wf-node-border: #8f86ad;
+  --wf-intent-bg: #6b4bef;
+  --wf-intent-border: #a78bfa;
+  --wf-intent-text: #ffffff;
+  --wf-port: #3ddc97;
+  --wf-step-bg: #1c1740;
+  --wf-step-border: #8f86ad;
+  --wf-step-text: #f5f3ee;
+  --wf-check-warning: #f5b454;
+  --wf-minimap-bg: #1c1740;
+  --wf-minimap-node: #8f86ad;
+  --wf-text: #f5f3ee;
+  --wf-text-muted: #9c93b8;
+  --wf-controls-bg: #171331;
+  --wf-controls-bg-hover: #1f1a44;
+  --wf-controls-border: #3a3168;
+  --wf-run-pending: #9c93b8;
+  --wf-run-working: #a78bfa;
+  --wf-run-passed: #3ddc97;
+  --wf-run-blocked: #ff8b8b;
+  --wf-run-track: #2a2450;
+  --wf-run-line-bg: #1c1740;
+  --wf-run-line-text: #9c93b8;
+  --wf-attention: #f5b454;
+}
+
+.wf-canvas .react-flow__attribution a {
+  color: var(--wf-text-muted);
+}
+
+/* The drawing sits under the floor bar and takes the height left under it. */
+.wf-canvas-flow {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* The map of the whole drawing, in the bottom right corner of the floor. */
+.wf-canvas .react-flow__minimap {
+  border: 1px solid var(--wf-node-border);
+  border-radius: 10px;
+  background: var(--wf-minimap-bg);
+}
+
+.wf-canvas .react-flow__minimap-node {
+  fill: var(--wf-minimap-node);
+  stroke: none;
+}
+
+@media (forced-colors: active) {
+  .wf-canvas .react-flow__minimap {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  .wf-canvas .react-flow__minimap-node {
+    fill: CanvasText;
+  }
+}
+
+.wf-link-menu {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 6;
+}
+
+/*
+ * What an arrow says when an ask about it was refused. It sits under the menu
+ * of the arrow, so the answer is beside the thing that was asked about.
+ */
+.wf-order-note {
+  position: absolute;
+  top: 56px;
+  right: 12px;
+  z-index: 6;
+  max-width: 320px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--wf-edge);
+  border-radius: 8px;
+  background: var(--wf-node-bg);
+  color: var(--wf-text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.wf-canvas .react-flow__edge-path {
+  stroke: var(--wf-edge);
+  stroke-width: 2.5px;
+}
+
+.wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-path {
+  stroke: var(--wf-port);
+}
+
+/*
+ * The name of an output rides its link as a small pill. It is read, not
+ * worked: the link's own path takes the clicks, and the pill lets the pointer
+ * through so it cannot swallow a drag of an arrow that passes under it.
+ */
+.wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-text,
+.wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-textbg {
+  pointer-events: none;
+}
+
+.wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-text {
+  fill: var(--wf-port);
+  font: 700 10px var(--wf-font-code);
+}
+
+.wf-canvas .react-flow__edge.wf-data-edge .react-flow__edge-textbg {
+  fill: var(--wf-node-bg);
+  stroke: var(--wf-port);
+  stroke-width: 1px;
+}
+
+.wf-canvas
+  .react-flow__edge.wf-data-edge:is(.selected, :focus-visible)
+  .react-flow__edge-textbg {
+  stroke: var(--wf-focus);
+}
+
+.wf-canvas
+  .react-flow__edge.wf-data-edge:is(.selected, :focus-visible)
+  .react-flow__edge-path {
+  stroke: var(--wf-focus);
+  stroke-width: 4px;
+}
+
+.wf-canvas
+  .react-flow__edge.wf-data-edge:is(.selected, :focus-visible)
+  .react-flow__edge-text {
+  fill: var(--wf-focus);
+}
+
+/*
+ * The ring that shows which node the keyboard is on. It is drawn in the SVG
+ * of the node (see nodes.tsx), around the outline, so it follows the rounded
+ * card. The gap is the canvas colour.
+ */
+.wf-canvas .react-flow__node:focus-visible {
+  outline: none;
+}
+
+.wf-focus-ring,
+.wf-focus-gap {
+  fill: none;
+  stroke-linejoin: round;
+  visibility: hidden;
+}
+
+.wf-focus-ring {
+  stroke: var(--wf-focus);
+}
+
+.wf-focus-gap {
+  stroke: var(--wf-canvas-bg);
+}
+
+.react-flow__node:focus-visible .wf-focus-ring,
+.react-flow__node:focus-visible .wf-focus-gap {
+  visibility: visible;
+}
+
+/* In forced-colors mode the system outline replaces the SVG ring. */
+@media (forced-colors: active) {
+  .wf-canvas .react-flow__node:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .react-flow__node:focus-visible .wf-focus-ring,
+  .react-flow__node:focus-visible .wf-focus-gap {
+    visibility: hidden;
+  }
+}
+
+.wf-node {
+  position: relative;
+  /* The outline is drawn behind the content, inside this box. */
+  isolation: isolate;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 12px 14px;
+  color: var(--wf-text);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.wf-node-stage {
+  display: grid;
+  grid-template-columns: 24px 36px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 14px 14px 14px 12px;
+}
+
+/* Where the stage comes in run order. It is kept in step with the list, so
+   moving a stage renumbers every card. */
+.wf-stage-step {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--wf-step-border);
+  border-radius: 7px;
+  background: var(--wf-step-bg);
+  color: var(--wf-step-text);
+  font: 600 12px var(--wf-font-code);
+}
+
+@media (forced-colors: active) {
+  .wf-stage-step {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}
+
+/*
+ * The grip of a card that can be dragged to another place in the order. It
+ * is the only part of the card that starts such a drag, so it is given a
+ * target wider than its dots.
+ */
+.wf-stage-grip {
+  position: absolute;
+  top: 6px;
+  right: 2px;
+  width: 18px;
+  height: 28px;
+  background-image: radial-gradient(
+    circle at center,
+    var(--wf-text-muted) 1px,
+    transparent 1.1px
+  );
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 8px 15px;
+  cursor: grab;
+}
+
+@media (forced-colors: active) {
+  .wf-stage-grip {
+    background-image: radial-gradient(
+      circle at center,
+      CanvasText 1px,
+      transparent 1.1px
+    );
+  }
+}
+
+.wf-stage-copy {
+  min-width: 0;
+}
+
+/*
+ * The kind of the stage's agent, as a glyph in a rounded square. The colour
+ * is deterministic per agent id (agent-badge.ts) and the shape comes from the
+ * kind (agent-icon.tsx), so one card differs from the next by both.
+ */
+.wf-agent-badge {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--wf-agent-0);
+  color: var(--wf-agent-text);
+}
+
+.wf-agent-glyph {
+  width: 25px;
+  height: 25px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.wf-agent-badge[data-color='1'] {
+  background: var(--wf-agent-1);
+}
+
+.wf-agent-badge[data-color='2'] {
+  background: var(--wf-agent-2);
+}
+
+.wf-agent-badge[data-color='3'] {
+  background: var(--wf-agent-3);
+}
+
+.wf-agent-badge[data-color='4'] {
+  background: var(--wf-agent-4);
+}
+
+.wf-agent-badge[data-color='5'] {
+  background: var(--wf-agent-5);
+}
+
+.wf-agent-badge[data-color='6'] {
+  background: var(--wf-agent-6);
+}
+
+.wf-agent-badge[data-color='7'] {
+  background: var(--wf-agent-7);
+}
+
+/* The stage name is a YAML key, so it is set in the code font. */
+.wf-node-title {
+  overflow: hidden;
+  font: 600 13px/1.3 var(--wf-font-code);
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wf-node-sub {
+  overflow: hidden;
+  color: var(--wf-text-muted);
+  font: 10.5px var(--wf-font-code);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wf-stage-problem {
+  overflow: hidden;
+  margin-top: 5px;
+  color: var(--wf-status-error);
+  font: 600 9.5px var(--wf-font-code);
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.wf-stage-problem:focus-visible {
+  outline: 2px solid var(--wf-focus);
+  outline-offset: 2px;
+}
+
+.wf-node-description {
+  overflow: hidden;
+  margin-top: 8px;
+  color: var(--wf-text-muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * The run block of a stage card in Run mode. Its height is fixed, so the
+ * card stays the size that the layout placed it at (RUN_BLOCK_HEIGHT in
+ * graph/layout.ts): a longer line is cut, never wrapped.
+ */
+.wf-run-block {
+  margin-top: 8px;
+}
+
+/* The state of the stage, and what the line box below leaves out. */
+.wf-run-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.wf-run-state {
+  color: var(--wf-run-pending);
+  font: 600 9.5px var(--wf-font-code);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.wf-run-dropped {
+  overflow: hidden;
+  color: var(--wf-run-pending);
+  font: italic 9px var(--wf-font-code);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wf-run-block[data-state='running'] .wf-run-state {
+  color: var(--wf-run-working);
+}
+
+.wf-run-block[data-state='passed'] .wf-run-state {
+  color: var(--wf-run-passed);
+}
+
+.wf-run-block[data-state='blocked'] .wf-run-state {
+  color: var(--wf-run-blocked);
+}
+
+.wf-run-bar {
+  overflow: hidden;
+  width: 100%;
+  height: 6px;
+  margin-top: 5px;
+  border-radius: 3px;
+  background: var(--wf-run-track);
+}
+
+.wf-run-bar-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--wf-run-pending);
+}
+
+.wf-run-block[data-state='passed'] .wf-run-bar-fill {
+  background: var(--wf-run-passed);
+}
+
+.wf-run-block[data-state='blocked'] .wf-run-bar-fill {
+  background: var(--wf-run-blocked);
+}
+
+/*
+ * A stage at work has no share to show, so its bar slides a band of the
+ * working colour across the track instead of filling to a figure.
+ */
+.wf-run-block[data-state='running'] .wf-run-bar-fill {
+  width: 40%;
+  background: var(--wf-run-working);
+  animation: wf-run-sweep 1.6s ease-in-out infinite;
+}
+
+@keyframes wf-run-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(250%);
+  }
+}
+
+/*
+ * With reduced motion the band stops moving and stays a band: a full fill is
+ * how a finished stage reads, which a working one must not borrow.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .wf-run-block[data-state='running'] .wf-run-bar-fill {
+    margin-left: 30%;
+    animation: none;
+  }
+}
+
+.wf-run-lines {
+  overflow: hidden;
+  height: 52px;
+  margin-top: 7px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--wf-run-line-bg);
+  color: var(--wf-run-line-text);
+  font: 9.5px var(--wf-font-code);
+  line-height: 14px;
+}
+
+.wf-run-line,
+.wf-run-line-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wf-run-line-note {
+  font-style: italic;
+}
+
+@media (forced-colors: active) {
+  .wf-run-state,
+  .wf-run-lines {
+    color: CanvasText;
+  }
+
+  .wf-run-lines {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .wf-run-bar {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .wf-run-bar-fill {
+    background: CanvasText;
+  }
+}
+
+.wf-node-intent .wf-node-title {
+  color: var(--wf-intent-text);
+  font: 600 9.5px var(--wf-font-code);
+  letter-spacing: 0.2em;
+}
+
+/* The outcome of the intent wraps onto up to three lines. */
+.wf-node-intent-outcome {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 8px;
+  color: var(--wf-intent-text);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.wf-node-intent-outcome[data-blank='true'] {
+  font-style: italic;
+}
+
+.wf-intent-controls {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  z-index: 2;
+  display: flex;
+  gap: 8px;
+  pointer-events: all;
+}
+
+/* The same counts where the drawing cannot be edited, as plain text. */
+.wf-intent-counts {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  display: flex;
+  gap: 12px;
+  color: var(--wf-intent-text);
+  font: 600 9.5px var(--wf-font-code);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.wf-intent-checks-control,
+.wf-intent-params-control {
+  pointer-events: all !important;
+}
+
+/* The card is one SVG (see nodes.tsx); this file only gives it colours. */
+.wf-node-shape {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.wf-node-body {
+  fill: var(--wf-node-bg);
+  stroke: var(--wf-node-border);
+  stroke-linejoin: round;
+  stroke-width: 2px;
+}
+
+.wf-node-intent .wf-node-body {
+  fill: var(--wf-intent-bg);
+  stroke: var(--wf-intent-border);
+}
+
+/*
+ * A stage the run is waiting for the person at. The card glows in the
+ * attention colour and carries a ribbon over its top edge, which is the same
+ * mark its row in the Stages list and the notice in the floor bar use:
+ * `execution/core/attention.ts` holds the one set of words.
+ *
+ * The glow breathes, so a card that needs a person is found without reading
+ * the whole drawing. Under reduced motion it stops and stays a steady
+ * outline, because the outline, not the movement, is what carries the
+ * meaning.
+ */
+.wf-node-stage[data-attention='true'] .wf-node-body {
+  stroke: var(--wf-attention);
+  stroke-width: 2;
+  animation: wf-attention-glow 1.8s ease-in-out infinite;
+}
+
+@keyframes wf-attention-glow {
+  50% {
+    stroke-width: 3.5;
+  }
+}
+
+.wf-attention-ribbon {
+  position: absolute;
+  z-index: 4;
+  top: -11px;
+  left: 14px;
+  padding: 1px 9px;
+  border: 1px solid var(--wf-attention);
+  border-radius: 999px;
+  background: var(--wf-node-bg);
+  color: var(--wf-attention);
+  font: 600 9.5px var(--wf-font-code);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wf-node-stage[data-attention='true'] .wf-node-body {
+    animation: none;
+    stroke-width: 3;
+  }
+}
+
+/*
+ * A run order port is a green dot on the middle of the top edge (in) or the
+ * bottom edge (out). `--wf-port-dot-size` matches PORT_DOT_SIZE in
+ * card-shape.ts.
+ */
+.react-flow .wf-port {
+  --wf-port-dot-size: 10px;
+  /* The handle has no height, so a link starts and ends on the border of
+     the card. The dot is drawn around it. */
+  width: var(--wf-port-dot-size);
+  min-width: 0;
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  opacity: 1;
+  pointer-events: none;
+}
+
+.react-flow .wf-port::before {
+  position: absolute;
+  top: calc(var(--wf-port-dot-size) / -2);
+  left: 0;
+  box-sizing: border-box;
+  width: var(--wf-port-dot-size);
+  height: var(--wf-port-dot-size);
+  border: 2px solid var(--wf-node-bg);
+  border-radius: 50%;
+  background: var(--wf-port);
+  box-shadow: 0 0 0 1px var(--wf-port);
+  content: '';
+}
+
+/*
+ * Where the run order can be changed, a run-order dot is something to take
+ * hold of. The dot keeps its zero height, so an arrow still meets the border
+ * of the card, and a box around it takes the pointer instead. The box is
+ * placed the same for both dots, so it sits mostly inside the card for the
+ * in dot and mostly outside it for the out dot. Past the box is where the end
+ * of the arrow is taken hold of, and the two must not fight over the same
+ * pixels: `RECONNECT_RADIUS` in view.ts reaches beyond both.
+ */
+.react-flow .wf-port-join::after {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 18px;
+  height: 16px;
+  content: '';
+  cursor: crosshair;
+  pointer-events: auto;
+}
+
+/*
+ * A data port of a drawing that cannot be edited. It stays in place, because
+ * an output link is anchored to it, and shows nothing: there is no link to
+ * draw from it.
+ */
+.react-flow .wf-data-port-quiet {
+  visibility: hidden;
+}
+
+.react-flow .wf-data-port {
+  width: 10px;
+  min-width: 10px;
+  height: 10px;
+  min-height: 10px;
+  padding: 0;
+  border: 2px solid var(--wf-node-bg);
+  border-radius: 50%;
+  background: var(--wf-port);
+  box-shadow: 0 0 0 1px var(--wf-port);
+  opacity: 1;
+}
+
+/*
+ * The stop mark of a leaf stage sits on the bottom edge of the card, in the
+ * place of the run-order dot that a followed stage has.
+ */
+.wf-node-stop {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  line-height: 0;
+  transform: translate(-50%, 50%);
+}
+
+/*
+ * In forced-colors mode the card takes the system colours, so its text does
+ * not sit on a patch of the dark fill. After the rules above, to win over them.
+ */
+@media (forced-colors: active) {
+  .wf-node-body,
+  .wf-node-intent .wf-node-body {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+
+  .wf-attention-ribbon {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .wf-node {
+    color: CanvasText;
+  }
+
+  .wf-node-intent .wf-node-title,
+  .wf-node-intent-outcome,
+  .wf-intent-counts,
+  .wf-agent-badge {
+    color: CanvasText;
+  }
+
+  .wf-agent-badge {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .wf-agent-glyph {
+    stroke: CanvasText;
+  }
+
+  .react-flow .wf-port::before {
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
+  }
+}
+
+/*
+ * Where a dragged component would land: a line across the gap between two
+ * cards, or under the last one, with the words of what it would do. The line
+ * is drawn in the gap, not on a card, so it reads as a place in the order
+ * rather than as something about the card it sits next to.
+ */
+.react-flow__node-stage.wf-drop-before::before,
+.react-flow__node-stage.wf-drop-after::after {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 4;
+  padding: 3px 8px 0;
+  border-top: 3px solid var(--wf-focus);
+  color: var(--wf-focus);
+  font: 600 10px var(--wf-font-code);
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  content: 'new stage here';
+}
+
+.react-flow__node-stage.wf-drop-before::before {
+  top: -30px;
+}
+
+.react-flow__node-stage.wf-drop-after::after {
+  bottom: -32px;
+}
+
+@media (forced-colors: active) {
+  .react-flow__node-stage.wf-drop-before::before,
+  .react-flow__node-stage.wf-drop-after::after {
+    border-top-color: Highlight;
+    color: CanvasText;
+  }
+}
+
+/*
+ * The stage that Properties shows. Its outline takes the focus colour and is
+ * thicker, so the choice shows without colour too. The name of the node says
+ * "selected" for a screen reader.
+ */
+.react-flow__node.selected .wf-node-body {
+  stroke: var(--wf-focus);
+  stroke-width: 3px;
+}
+
+@media (forced-colors: active) {
+  .react-flow__node.selected .wf-node-body {
+    stroke: Highlight;
+  }
+}
+
+/* The intent card is filled with the colour a stage's outline takes, so a
+   picked intent is ringed outside its edge instead. */
+.react-flow__node-intent.selected .wf-node-intent {
+  border-radius: 12px;
+  outline: 3px solid var(--wf-focus);
+  outline-offset: 3px;
+}
+
+@media (forced-colors: active) {
+  .react-flow__node-intent.selected .wf-node-intent {
+    outline-color: Highlight;
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_NAME",
+      "column": 3,
+      "end_column": 11,
+      "end_line": 7,
+      "file": "param-name-invalid.yml",
+      "line": 7,
+      "path": "params.Bad-Name",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

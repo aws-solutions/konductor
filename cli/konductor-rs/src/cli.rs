@@ -33,6 +33,9 @@ pub(crate) mod config;
 pub(crate) mod config_lock;
 mod dispatch;
 pub(crate) mod doctor;
+pub(crate) mod flow;
+pub(crate) mod flow_harness;
+pub(crate) mod flow_interrupt;
 pub(crate) mod gate_config;
 pub(crate) mod gate_eval;
 pub(crate) mod harness_select;
@@ -470,6 +473,19 @@ pub enum Commands {
         no_version_check: bool,
     },
 
+    /// Check, show and run workflow files.
+    ///
+    /// A workflow is `<name>.yml` in `.konductor/workflows/` of the project,
+    /// then in `~/.konductor/workflows/`. Exit codes: 0 with no errors (or a
+    /// run that passed), 1 for a run that halted, 64 for a usage error
+    /// (including a name that matches no file), 65 when the workflow has
+    /// errors, 75 when another run is active in the workspace, 77 when the
+    /// workflow is not trusted and the user did not confirm it.
+    Flow {
+        #[command(subcommand)]
+        action: FlowAction,
+    },
+
     /// Check a SOP session file against its gates and report one exit
     /// code. Reads the session file and the project config; writes nothing.
     #[command(name = "verify-run")]
@@ -574,6 +590,155 @@ pub enum Commands {
 }
 
 #[derive(Subcommand, Debug)]
+pub enum FlowAction {
+    /// Validate a workflow and report every problem with its place in the
+    /// file. Exit 0 with no errors, 65 when the workflow has errors.
+    Check {
+        /// The workflow name, which is its file name without `.yml`.
+        name: String,
+    },
+    /// Print the resolved workflow as JSON, with the text of each prompt.
+    /// The output is stable: keys are sorted, and it is the same whatever
+    /// the order of the keys in the file. Exit 65 when the workflow has
+    /// errors.
+    Show {
+        /// The workflow name, which is its file name without `.yml`.
+        name: String,
+    },
+    /// Run a workflow: one fresh session per stage, in order. A stage
+    /// passes on a valid result line, and a blocked stage halts the run.
+    /// The state is kept in `.konductor/runs/<run-id>/state.json`. Exit 0
+    /// when the run passed, 1 when it halted, 64 for a usage error, 65 when
+    /// the workflow has errors, 75 when another run is active.
+    Run {
+        /// The workflow name, which is its file name without `.yml`.
+        name: String,
+        /// What the run should achieve, at most 2048 characters. Without it
+        /// the workflow's default goal is used.
+        #[arg(long)]
+        goal: Option<String>,
+        /// A param the workflow declares, as `name=value`. Give the flag once
+        /// for each param. A param left out takes its default, and a
+        /// `required` one with no default must be given. A value is at most
+        /// 65536 characters and holds no NUL. One command-line argument is
+        /// limited by the system (about 128 KiB), so a value of that many
+        /// bytes or more needs the canvas.
+        #[arg(long = "param", value_name = "NAME=VALUE")]
+        param: Vec<String>,
+        /// The program that runs each stage: `kiro-cli`, `claude`,
+        /// `kiro-cli-acp`, `claude-acp` or `fake` (`fake` is for tests). The
+        /// two ACP values run the stage in an ACP adapter (`kiro-cli acp` or
+        /// `claude-agent-acp`) and are never chosen without the flag. Without
+        /// it the one runner harness that `konductor install` recorded is
+        /// used (`kiro-cli-v2` and `kiro-v3` mean `kiro-cli`). With both
+        /// installed, or neither, it is required.
+        #[arg(long)]
+        harness: Option<String>,
+        /// The script the `fake` harness replays. `KONDUCTOR_FAKE_SCRIPT`
+        /// names one too; this flag wins. Hidden from `--help` because it
+        /// is for tests.
+        #[arg(long = "fake-script", hide = true)]
+        fake_script: Option<std::path::PathBuf>,
+        /// The trust hash of the workflow, to run it once without being
+        /// asked. It must equal the current hash, which `flow check --json`
+        /// prints as `trust_hash`. `KONDUCTOR_TRUST` sets it too; this flag
+        /// wins. Nothing is recorded.
+        #[arg(long)]
+        trust: Option<String>,
+        /// After a hard kill, also end the processes that carry the session
+        /// marker but left the process group, such as a tmux server or a
+        /// build daemon. Without it they are listed and left running, because
+        /// a person may have other terminals in them.
+        #[arg(long = "end-leftovers")]
+        end_leftovers: bool,
+    },
+    /// Start the workflow canvas on a workflow, or on none, on the loopback
+    /// address, and print the launch address on one line. The address holds a
+    /// one-time code that works for 60 seconds. No browser is opened. A named
+    /// workflow that needs confirmation is shown and asked about first, when
+    /// there is a terminal. The page comes from `KONDUCTOR_CANVAS_DIR`, or from
+    /// `dist/` next to this program. Ctrl+C ends the server and any live session
+    /// (exit 0). Exit 64 for a usage error, 74 when the page folder is
+    /// missing or the port cannot be bound.
+    View {
+        /// The workflow name, which is its file name without `.yml`. Without it
+        /// the page starts with nothing open, and you open, copy or make one
+        /// there.
+        name: Option<String>,
+        /// The program that runs each stage of a run started from the
+        /// canvas: `kiro-cli`, `claude` or `fake` (`fake` is for tests).
+        /// Without it the one runner harness that `konductor install`
+        /// recorded is used. With both installed, or neither, it is required.
+        #[arg(long)]
+        harness: Option<String>,
+        /// The script the `fake` harness replays. `KONDUCTOR_FAKE_SCRIPT`
+        /// names one too; this flag wins. Hidden from `--help` because it
+        /// is for tests.
+        #[arg(long = "fake-script", hide = true)]
+        fake_script: Option<std::path::PathBuf>,
+        /// A run started from the canvas also ends the processes that carry the
+        /// session marker but left the process group (a tmux server, a build
+        /// daemon) of an abandoned run that nothing has settled yet. The canvas
+        /// settles a listed run when the page opens, and that settle only lists
+        /// them and leaves them running.
+        #[arg(long = "end-leftovers")]
+        end_leftovers: bool,
+        /// Listen on this port of 127.0.0.1 instead of one the system picks,
+        /// for use over `ssh -L`. With `ssh -L`, use the same port number as
+        /// the local and the remote port: a different local port gets 403 from
+        /// the Host check. The address is always 127.0.0.1. A port that cannot
+        /// be bound exits 74 and names the port.
+        #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
+        port: Option<u16>,
+    },
+    /// Run every check of the workflow that a run used, once, and say whether
+    /// they all pass: `passed`, `failed` or `unverified` (the workflow has no
+    /// check). A check that passed is recorded as verified in the state of the
+    /// run, and nothing else in it changes. It uses the workflow file as it is
+    /// now, and asks for the same confirmation as `flow run`. Exit 0 for
+    /// `passed` and `unverified`, 1 for `failed`, 64 for a usage error, 65
+    /// when the workflow has errors, 75 when another run or verify is active,
+    /// 77 when it is not confirmed.
+    Verify {
+        /// The id of the run whose workflow to verify.
+        run_id: String,
+        /// The trust hash of the workflow, to verify it once without being
+        /// asked. `KONDUCTOR_TRUST` sets it too; this flag wins.
+        #[arg(long)]
+        trust: Option<String>,
+    },
+    /// Ask a run that is going on to stop. It saves a stop request in the run's
+    /// folder and signals nothing: the program that owns the run ends the
+    /// session that is open, blocks that stage with the reason `STOPPED`, and
+    /// halts the run with exit code 1, which can take about 12 seconds. It does
+    /// not end a run whose owner is gone: the next `flow run` or `flow view`
+    /// does. A second request changes nothing. An older konductor reads a state
+    /// with the reason `STOPPED` as unreadable: the run leaves its list of
+    /// runs and the canvas answers 404 for it. Exit 0 when the request is
+    /// saved, 1 when the run is not running or the request cannot be saved, 64
+    /// for a run id that is not a run of this project.
+    Stop {
+        /// The id of the run to stop.
+        run_id: String,
+    },
+    /// Show what a workflow will run and record that you trust it, or remove
+    /// that record. A project workflow, any workflow with a `run` check, and
+    /// any workflow in a repository that has tool configuration files, runs
+    /// only after this. Exit 77 when you answer no or there is no terminal.
+    Trust {
+        /// The workflow name, which is its file name without `.yml`.
+        #[arg(required_unless_present = "revoke")]
+        name: Option<String>,
+        /// Record trust without showing the summary or asking.
+        #[arg(long, conflicts_with = "revoke")]
+        yes: bool,
+        /// Remove the trust record of this workflow.
+        #[arg(long, value_name = "NAME", conflicts_with = "name")]
+        revoke: Option<String>,
+    },
+}
+
+#[derive(Subcommand, Debug)]
 pub enum ConfigAction {
     /// Get a single config value.
     Get {
@@ -605,6 +770,7 @@ impl Commands {
             Commands::Synth { .. } => Self::SYNTH,
             Commands::Init { .. } => Self::INIT,
             Commands::Doctor { .. } => Self::DOCTOR,
+            Commands::Flow { .. } => Self::FLOW,
             Commands::VerifyRun { .. } => Self::VERIFY_RUN,
             Commands::Config { .. } => Self::CONFIG,
             Commands::Metrics { .. } => Self::METRICS,
@@ -625,6 +791,7 @@ impl Commands {
     pub(crate) const SYNTH: &'static str = "synth";
     pub(crate) const INIT: &'static str = "init";
     pub(crate) const DOCTOR: &'static str = "doctor";
+    pub(crate) const FLOW: &'static str = "flow";
     pub(crate) const VERIFY_RUN: &'static str = "verify-run";
     pub(crate) const CONFIG: &'static str = "config";
     #[allow(dead_code)]
@@ -667,9 +834,22 @@ fn usage_detail(err: &clap::Error) -> String {
         .to_string()
 }
 
+/// The arguments as text, with each byte that is not UTF-8 replaced, and whether every argument was text. The text is
+/// for the log and for the checks that read the arguments before the parse.
+fn args_as_text(args: impl Iterator<Item = std::ffi::OsString>) -> (Vec<String>, bool) {
+    let args: Vec<std::ffi::OsString> = args.collect();
+    let all_text = args.iter().all(|arg| arg.to_str().is_some());
+    let text = args
+        .iter()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+    (text, all_text)
+}
+
 /// True when argv is a `verify-run` invocation with `--json`: its parse
 /// failures keep the one-object-on-stdout contract. The subcommand is the
 /// first argument that is not a flag, since the global flags take no value.
+/// A bad argument placed before the subcommand is not a valid invocation, so its refusal goes to stderr.
 fn wants_verify_run_json(argv: &[String]) -> bool {
     let mut args = argv.iter().skip(1);
     args.clone().any(|a| a == "--json")
@@ -686,7 +866,19 @@ fn wants_verify_run_json(argv: &[String]) -> bool {
 /// paths below that terminate the process directly before `run()` ever
 /// gets a `Cli` to log from.
 pub fn parse_or_exit() -> Cli {
-    let argv: Vec<String> = std::env::args().collect();
+    let (argv, all_text) = args_as_text(std::env::args_os());
+    if !all_text {
+        // An argument that is not text is a bad invocation, not a crash. The message does not repeat it, because its
+        // bytes may be anything a terminal would act on.
+        let message = "a command-line argument is not valid UTF-8.";
+        if wants_verify_run_json(&argv) {
+            println!("{}", verify_run::usage_error_json(message));
+        } else {
+            eprintln!("konductor: {message}");
+        }
+        logging::log_invocation(&argv, EXIT_USAGE_ERROR);
+        std::process::exit(EXIT_USAGE_ERROR.into());
+    }
     match Cli::try_parse() {
         Ok(cli) => cli,
         Err(err) => {
@@ -725,7 +917,8 @@ pub fn parse_or_exit() -> Cli {
 }
 
 pub fn run(cli: Cli) -> ExitCode {
-    let argv: Vec<String> = std::env::args().collect();
+    // `parse_or_exit` has refused any argument that is not text, so this holds every argument as it is.
+    let (argv, _) = args_as_text(std::env::args_os());
     let exit_code = run_inner(cli);
     // Logged after dispatch so the recorded code is the final one;
     // fail-open (a log-write failure never changes the exit code).
@@ -763,6 +956,26 @@ fn run_inner(cli: Cli) -> u8 {
 mod tests {
     use super::*;
     use clap::{CommandFactory, Parser};
+
+    #[cfg(unix)]
+    #[test]
+    fn arguments_that_are_not_text_are_reported_and_never_panic() {
+        use std::ffi::OsString;
+        use std::os::unix::ffi::OsStringExt;
+        let good = [OsString::from("konductor"), OsString::from("--version")];
+        assert_eq!(
+            args_as_text(good.into_iter()),
+            (vec!["konductor".to_string(), "--version".to_string()], true)
+        );
+        let mixed = [
+            OsString::from("konductor"),
+            OsString::from_vec(vec![b'a', 0xff]),
+        ];
+        let (text, all_text) = args_as_text(mixed.into_iter());
+        assert!(!all_text);
+        assert_eq!(text.len(), 2);
+        assert_eq!(text[0], "konductor");
+    }
 
     #[test]
     fn parses_install_with_from_flag() {
@@ -990,6 +1203,293 @@ mod tests {
                 assert!(!all);
             }
             other => panic!("expected Uninstall, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_flow_check_and_show_with_a_name_and_the_global_json_flag() {
+        for (action, json) in [
+            ("check", false),
+            ("show", false),
+            ("check", true),
+            ("show", true),
+        ] {
+            let mut argv = vec!["konductor", Commands::FLOW, action, "hello-plan"];
+            if json {
+                argv.push("--json");
+            }
+            let cli = Cli::try_parse_from(argv).unwrap();
+            assert_eq!(cli.json, json);
+            match (action, cli.command) {
+                (
+                    "check",
+                    Some(Commands::Flow {
+                        action: FlowAction::Check { name },
+                    }),
+                )
+                | (
+                    "show",
+                    Some(Commands::Flow {
+                        action: FlowAction::Show { name },
+                    }),
+                ) => {
+                    assert_eq!(name, "hello-plan");
+                }
+                (_, other) => panic!("expected Flow {action}, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn flow_without_a_name_or_with_an_unknown_action_is_a_parse_error() {
+        for argv in [
+            vec!["konductor", Commands::FLOW, "check"],
+            vec!["konductor", Commands::FLOW, "show"],
+            vec!["konductor", Commands::FLOW, "run"],
+            vec!["konductor", Commands::FLOW, "trust"],
+            vec!["konductor", Commands::FLOW, "trust", "a", "--revoke", "b"],
+            vec![
+                "konductor",
+                Commands::FLOW,
+                "trust",
+                "--revoke",
+                "b",
+                "--yes",
+            ],
+            vec!["konductor", Commands::FLOW, "check", "a", "b"],
+        ] {
+            assert!(Cli::try_parse_from(&argv).is_err(), "{argv:?}");
+        }
+    }
+
+    #[test]
+    fn flow_names_only_the_check_show_run_view_verify_stop_and_trust_actions() {
+        let command = Cli::command();
+        let flow = command
+            .find_subcommand(Commands::FLOW)
+            .expect("flow command");
+        let names: Vec<&str> = flow.get_subcommands().map(|c| c.get_name()).collect();
+        assert_eq!(
+            names,
+            ["check", "show", "run", "view", "verify", "stop", "trust"]
+        );
+    }
+
+    #[test]
+    fn the_help_of_flow_stop_warns_about_an_older_konductor() {
+        let mut command = Cli::command();
+        let flow = command
+            .find_subcommand_mut(Commands::FLOW)
+            .expect("flow command");
+        let stop = flow.find_subcommand_mut("stop").expect("flow stop");
+        let help = stop.render_help().to_string();
+        let words = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            words.contains(
+                "An older konductor reads a state with the reason `STOPPED` as unreadable"
+            ),
+            "{help}"
+        );
+    }
+
+    #[test]
+    fn parses_flow_stop_with_a_run_id() {
+        let cli = Cli::try_parse_from(["konductor", Commands::FLOW, "stop", "20261105-1200-abcde"])
+            .unwrap();
+        match cli.command {
+            Some(Commands::Flow {
+                action: FlowAction::Stop { run_id },
+            }) => assert_eq!(run_id, "20261105-1200-abcde"),
+            other => panic!("expected flow stop, got {other:?}"),
+        }
+        assert!(Cli::try_parse_from(["konductor", Commands::FLOW, "stop"]).is_err());
+    }
+
+    #[test]
+    fn parses_flow_run_with_its_flags() {
+        let cli = Cli::try_parse_from([
+            "konductor",
+            Commands::FLOW,
+            "run",
+            "hello-plan",
+            "--goal",
+            "Do it.",
+            "--harness",
+            "fake",
+            "--fake-script",
+            "s.json",
+        ])
+        .unwrap();
+        match cli.command {
+            Some(Commands::Flow {
+                action:
+                    FlowAction::Run {
+                        name,
+                        goal,
+                        param,
+                        harness,
+                        fake_script,
+                        trust,
+                        end_leftovers,
+                    },
+            }) => {
+                assert_eq!(param, Vec::<String>::new());
+                assert_eq!(trust, None);
+                assert!(!end_leftovers);
+                assert_eq!(name, "hello-plan");
+                assert_eq!(goal.as_deref(), Some("Do it."));
+                assert_eq!(harness.as_deref(), Some("fake"));
+                assert_eq!(fake_script, Some(std::path::PathBuf::from("s.json")));
+            }
+            other => panic!("expected Flow run, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_flow_run_with_a_param_flag_for_each_param() {
+        let cli = Cli::try_parse_from([
+            "konductor",
+            Commands::FLOW,
+            "run",
+            "hello-plan",
+            "--param",
+            "topic=CHANGELOG",
+            "--param",
+            "notes=a=b",
+        ])
+        .unwrap();
+        match cli.command {
+            Some(Commands::Flow {
+                action: FlowAction::Run { param, .. },
+            }) => assert_eq!(param, ["topic=CHANGELOG", "notes=a=b"]),
+            other => panic!("expected Flow run, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_flow_trust_in_its_three_forms() {
+        let parse = |args: &[&str]| {
+            let mut argv = vec!["konductor", Commands::FLOW, "trust"];
+            argv.extend_from_slice(args);
+            match Cli::try_parse_from(argv).unwrap().command {
+                Some(Commands::Flow {
+                    action: FlowAction::Trust { name, yes, revoke },
+                }) => (name, yes, revoke),
+                other => panic!("expected Flow trust, got {other:?}"),
+            }
+        };
+        assert_eq!(parse(&["a"]), (Some("a".into()), false, None));
+        assert_eq!(parse(&["a", "--yes"]), (Some("a".into()), true, None));
+        assert_eq!(parse(&["--revoke", "a"]), (None, false, Some("a".into())));
+    }
+
+    /// `--end-leftovers` is for the two commands that sweep an abandoned run when a run starts. The others refuse it
+    /// as an unknown argument, which is a usage error (64).
+    #[test]
+    fn end_leftovers_is_accepted_by_flow_run_and_flow_view_only() {
+        let parse = |command: &str| {
+            Cli::try_parse_from(["konductor", Commands::FLOW, command, "a", "--end-leftovers"])
+        };
+        match parse("run").unwrap().command {
+            Some(Commands::Flow {
+                action: FlowAction::Run { end_leftovers, .. },
+            }) => assert!(end_leftovers),
+            other => panic!("expected Flow run, got {other:?}"),
+        }
+        match parse("view").unwrap().command {
+            Some(Commands::Flow {
+                action: FlowAction::View { end_leftovers, .. },
+            }) => assert!(end_leftovers),
+            other => panic!("expected Flow view, got {other:?}"),
+        }
+        for command in ["check", "show", "trust"] {
+            let error = parse(command).unwrap_err();
+            assert_eq!(
+                error.kind(),
+                clap::error::ErrorKind::UnknownArgument,
+                "{command}"
+            );
+        }
+        // Without the flag it is off.
+        match Cli::try_parse_from(["konductor", Commands::FLOW, "run", "a"])
+            .unwrap()
+            .command
+        {
+            Some(Commands::Flow {
+                action: FlowAction::Run { end_leftovers, .. },
+            }) => assert!(!end_leftovers),
+            other => panic!("expected Flow run, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_flow_view_with_and_without_a_harness() {
+        let parse = |args: &[&str]| {
+            let mut argv = vec!["konductor", Commands::FLOW, "view"];
+            argv.extend_from_slice(args);
+            Cli::try_parse_from(argv).map(|cli| match cli.command {
+                Some(Commands::Flow {
+                    action: FlowAction::View { name, harness, .. },
+                }) => (name, harness),
+                other => panic!("expected Flow view, got {other:?}"),
+            })
+        };
+        assert_eq!(parse(&["a"]).unwrap(), (Some("a".into()), None));
+        assert_eq!(
+            parse(&["a", "--harness", "claude"]).unwrap(),
+            (Some("a".into()), Some("claude".into()))
+        );
+        // The name is optional (no name opens the page with nothing open), and a goal is not a `view` input.
+        assert_eq!(parse(&[]).unwrap(), (None, None));
+        assert_eq!(
+            parse(&["--harness", "claude"]).unwrap(),
+            (None, Some("claude".into()))
+        );
+        assert!(parse(&["a", "--goal", "x"]).is_err());
+    }
+
+    /// `--port` takes a whole number from 1 to 65535. There is no flag for an address.
+    #[test]
+    fn flow_view_port_takes_one_to_65535_and_no_address_flag_exists() {
+        let parse = |args: &[&str]| {
+            let mut argv = vec!["konductor", Commands::FLOW, "view", "a"];
+            argv.extend_from_slice(args);
+            Cli::try_parse_from(argv).map(|cli| match cli.command {
+                Some(Commands::Flow {
+                    action: FlowAction::View { port, .. },
+                }) => port,
+                other => panic!("expected Flow view, got {other:?}"),
+            })
+        };
+        assert_eq!(parse(&[]).unwrap(), None);
+        assert_eq!(parse(&["--port", "8080"]).unwrap(), Some(8080));
+        assert_eq!(parse(&["--port", "1"]).unwrap(), Some(1));
+        assert_eq!(parse(&["--port", "65535"]).unwrap(), Some(65535));
+        for bad in ["0", "65536", "-1", "x", "80.5"] {
+            assert!(parse(&["--port", bad]).is_err(), "--port {bad}");
+        }
+        assert!(parse(&["--port", "8080", "--port", "9090"]).is_err());
+        for flag in ["--host", "--bind", "--address", "--listen"] {
+            assert!(parse(&[flag, "0.0.0.0"]).is_err(), "{flag}");
+        }
+    }
+
+    #[test]
+    fn flow_run_without_a_harness_parses_and_leaves_the_choice_to_the_index() {
+        let argv = [
+            "konductor",
+            Commands::FLOW,
+            "run",
+            "hello-plan",
+            "--goal",
+            "x",
+        ];
+        let cli = Cli::try_parse_from(argv).unwrap();
+        match cli.command {
+            Some(Commands::Flow {
+                action: FlowAction::Run { harness, .. },
+            }) => assert_eq!(harness, None),
+            other => panic!("expected Flow run, got {other:?}"),
         }
     }
 

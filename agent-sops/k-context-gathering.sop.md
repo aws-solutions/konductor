@@ -11,6 +11,7 @@ Use it before implementing features in unfamiliar code, for complex multi-system
 - **target** (required): What to analyze (e.g., a feature area, codebase section, system component, or bug)
 - **analysis_questions** (optional): Specific questions to answer during analysis
 - **scope** (optional): Directories, services, or components to focus on
+- **answers** (optional): Answers to questions an earlier run left open. Step 2 reads them as context beside what was gathered
 
 **Constraints for parameter acquisition:**
 

@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import type { RunSummaryRow } from '../execution/core/run-history';
+import { runTiming } from './run-timing';
+
+const RUN_ID = '20261024-0412-a7b3c';
+
+const row = (over: Partial<RunSummaryRow> = {}): RunSummaryRow => ({
+  run_id: RUN_ID,
+  started_at: '2026-10-24T04:12:05Z',
+  status: 'running',
+  goal: 'Add a greeting',
+  goal_truncated: false,
+  ...over,
+});
+
+describe('runTiming', () => {
+  it('takes the start time of the row the list of runs gives', () => {
+    expect(runTiming(row(), 999)).toEqual({
+      startedAt: Date.parse('2026-10-24T04:12:05Z'),
+    });
+  });
+
+  it('takes the time the page saw the run when the list has no row for it', () => {
+    expect(runTiming(undefined, 42)).toEqual({ startedAt: 42 });
+  });
+
+  it('takes the time the page saw the run when the start time cannot be read', () => {
+    expect(runTiming(row({ started_at: 'yesterday' }), 7)).toEqual({
+      startedAt: 7,
+    });
+  });
+});

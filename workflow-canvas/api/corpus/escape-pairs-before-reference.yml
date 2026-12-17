@@ -1,0 +1,9 @@
+format: konductor/1
+name: escape-pairs-before-reference
+version: 0.1.0
+intent:
+  outcome: Say hello
+stages:
+  - name: write
+    agent: k-developer
+    prompt: Say \\{run.nope} and \\\{run.nope} and \\\\{run.nope}

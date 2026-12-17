@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "NOT_SUPPORTED_BY_THIS_BUILD",
+      "column": 11,
+      "end_column": 18,
+      "end_line": 8,
+      "file": "param-type-integer.yml",
+      "line": 8,
+      "path": "params.count.type",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

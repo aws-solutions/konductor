@@ -8,7 +8,7 @@ This SOP runs a comprehensive multi-skill code review across backend, frontend, 
 
 ## Parameters
 
-- **source_dir** (required): Path to the source directory to review
+- **source_dir** (optional, default: current directory): Path to the source directory to review
 - **review_type** (optional, default: `all`): Scope — `backend`, `frontend`, `infra`, or `all`
 - **output_file** (optional, default: `code-review-report.md`): File to write the consolidated report
 - **environment** (optional): `Development`, `Staging` or `Production`, passed to `infra-validation` in Step 3

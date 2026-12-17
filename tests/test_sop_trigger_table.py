@@ -53,7 +53,7 @@ def test_adversarial_row_counts_its_step_headings():
     row = trigger_table_rows()["k-adversarial-pull-request-review"]
     assert row[2] == str(len(re.findall(r"^### ", sop, re.MULTILINE)))
     assert "after standard review" in row[0]
-    assert "`diff_input` is always required" in row[3]
+    assert "Give `diff_input` or `pr_url`" in row[3]
 
 
 def test_the_sop_guide_lists_every_trigger_table_sop():

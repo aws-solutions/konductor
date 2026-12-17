@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Lint, typecheck, test, build and end-to-end tests for workflow-canvas/. Pull
+# requests and pushes run only when that folder, this workflow or
+# workflow-engine/examples/hello-plan.yml changes; an end-to-end test reads
+# that example. The integration/** and wc/** PR targets cover stacked PRs,
+# where a PR's base is another feature branch rather than main. Pushes to main
+# and integration/** give a post-merge signal. workflow_dispatch re-runs
+# manually and ignores the path filter.
+#
+# The root .prettierrc is a trigger because `prettier --check` resolves it.
+# Install scripts are skipped: no dependency needs one to lint, test or build.
+#
+# The matrix covers the Node versions `engines` allows. .nvmrc stays on 24
+# until 26 becomes LTS on 2026-10-28.
+#
+# The e2e job runs the Playwright tests in Chromium on Node 24 only (the
+# browser, not Node, is what they exercise), starts the stub API beside the
+# app (its config is in playwright.shared.ts) and also regenerates the
+# screenshots, which must match the committed files. Both the HTML report and
+# the screenshots are uploaded whether the tests pass or fail.
+#
+# Triggers on `pull_request`, NOT `pull_request_target`, so PR-head code runs
+# with a read-only, secret-free token even for fork PRs.
+name: Workflow canvas
+
+on:
+  pull_request:
+    branches: [main, 'integration/**', 'wc/**']
+    paths:
+      - 'workflow-canvas/**'
+      - 'workflow-engine/examples/hello-plan.yml'
+      - '.prettierrc'
+      - '.github/workflows/workflow-canvas.yml'
+  push:
+    branches: [main, 'integration/**']
+    paths:
+      - 'workflow-canvas/**'
+      - 'workflow-engine/examples/hello-plan.yml'
+      - '.prettierrc'
+      - '.github/workflows/workflow-canvas.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  workflow-canvas:
+    name: Lint, typecheck, test, build (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [24, 26]
+    defaults:
+      run:
+        working-directory: workflow-canvas
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: workflow-canvas/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test
+
+      - name: API contract (also part of Test, run alone for a clear label)
+        run: npm run api:lint
+
+      - name: Stub API (also part of Test, run alone for a clear label)
+        run: npm run test:stub
+
+      - name: Build
+        run: npm run build
+
+  e2e:
+    name: End-to-end tests (Chromium)
+    runs-on: ubuntu-latest
+    # The browser and its system packages come in the image, so the job
+    # downloads none of them. Its tag must match `@playwright/test` in
+    # package-lock.json; a step below fails when it does not.
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --user 1001
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: workflow-canvas
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: workflow-canvas/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Check the image holds the Chromium this Playwright needs
+        run: |
+          revision="$(node -p 'JSON.parse(require("fs").readFileSync("node_modules/playwright-core/browsers.json")).browsers.find((b) => b.name === "chromium-headless-shell").revision')"
+          test -d "$PLAYWRIGHT_BROWSERS_PATH/chromium_headless_shell-$revision" || {
+            echo "::error::The e2e image has no Chromium $revision. Set its tag to the @playwright/test version in package-lock.json."
+            exit 1
+          }
+
+      - name: End-to-end tests
+        run: npm run test:e2e
+
+      - name: Capture screenshots
+        if: ${{ !cancelled() }}
+        run: npm run screenshots
+
+      - name: Check committed screenshots are current
+        run: |
+          git add --intent-to-add e2e/screenshots
+          git diff --exit-code -- e2e/screenshots || {
+            echo '::error::Screenshots are out of date. Run `npm run screenshots` and commit the result.'
+            exit 1
+          }
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: workflow-canvas/playwright-report/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshots
+          path: workflow-canvas/e2e/screenshots/
+          if-no-files-found: error
+          retention-days: 14

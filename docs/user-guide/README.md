@@ -42,17 +42,19 @@ lifecycle (SDLC).
    - [Code review and cleanup](sop-workflows/code-review.md)
    - [Testing, codebase analysis, and specs](sop-workflows/testing-and-specs.md)
    - [Orchestration and orientation](sop-workflows/orchestration.md)
+9. [Workflows (Preview)](workflows/README.md): recipes the CLI runs stage by stage, from a terminal or the canvas
+   - [Use the canvas](workflows/use-the-canvas.md)
 
 **Reference**
 
-9. [Agents reference](agents.md) — all 11 agents, and what each one can access
-10. [Skills catalog](skills.md) — all 79 skills, grouped, with when to use each
-11. [CLI reference](reference.md) — command table, flags, config schema, exit codes, repository layout
-12. [Troubleshooting](troubleshooting.md) — symptom → cause → fix
-13. [FAQ](faq.md)
-14. [Glossary](glossary.md)
-15. [Getting help](getting-help.md)
-16. [Appendix: contributing and customizing](appendix/contributing.md) — change agent behaviour, build the CLI from source
+10. [Agents reference](agents.md): all 11 agents, and what each one can access
+11. [Skills catalog](skills.md): all 79 skills, grouped, with when to use each
+12. [CLI reference](reference.md): command table, flags, config schema, exit codes, repository layout
+13. [Troubleshooting](troubleshooting.md): symptom → cause → fix
+14. [FAQ](faq.md)
+15. [Glossary](glossary.md)
+16. [Getting help](getting-help.md)
+17. [Appendix: contributing and customizing](appendix/contributing.md): change agent behaviour, build the CLI from source
 
 ---
 
@@ -87,16 +89,17 @@ rather than implicit in a prompt.
 | No infrastructure | Agents are configuration files — JSON specs and Markdown. There is no server, database, or cloud resource to run. Your existing Kiro or Claude Code installation executes them. |
 | Specialists, not a generalist | 11 agents with scoped tools and 79 on-demand knowledge modules, instead of one agent that must hold everything at once. |
 | Work is checked, not just produced | Agents apply a maker-checker pass to their own output, and the orchestrator verifies handoffs before moving on. |
-| Repeatable workflows | 19 SOPs encode multi-step procedures (design review, code review, test-coverage review) as explicit numbered steps with `MUST`/`MUST NOT` constraints. |
+| Repeatable procedures | 19 SOPs encode multi-step procedures (design review, code review, test-coverage review) as explicit numbered steps with `MUST`/`MUST NOT` constraints. |
+| Recipes the CLI runs (Preview) | A recipe is a YAML file of stages. `konductor flow run` runs each stage in a fresh agent session, in order, and the canvas shows it in a browser. See [Workflows](workflows/README.md). |
 | Editable behaviour | Routing rules, delegation format, and quality gates are Markdown files. You can read and change them — see [Contributing and customizing](appendix/contributing.md). |
 
 ### What Konductor is *not*
 
 Being explicit here saves real confusion:
 
-- **The CLI does not run SDLC workflows.** `konductor` installs, configures, and diagnoses. The
-  workflows are driven by the *agents*, inside your Kiro CLI or Claude Code session. There is no
-  `konductor review` or `konductor design` — see the [CLI reference](reference.md).
+- **The CLI does not run SOPs.** `konductor` installs, configures, and diagnoses. SOPs are driven
+  by the *agents*, inside your Kiro CLI or Claude Code session. There is no `konductor review` or
+  `konductor design`. `konductor flow run` runs recipes: see [Workflows](workflows/README.md).
 - **It is not an AI model or a chat interface.** Konductor supplies no model of its own. It
   configures a runtime you already have.
 - **It is not an autonomous, unsupervised system.** Several SOPs stop and require your

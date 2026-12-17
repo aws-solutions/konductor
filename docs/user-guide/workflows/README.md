@@ -1,0 +1,169 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+# Workflows (Preview)
+
+[← User guide](../README.md)
+
+Workflows can change between releases. [Not in this build](#not-in-this-build) lists what is missing.
+
+A workflow lets the `konductor` CLI run work for you, step by step, with no chat. You write the steps
+once in a file, and Konductor runs them the same way each time.
+
+---
+
+## Contents
+
+1. [The words](#the-words)
+2. [Recipes and SOPs](#recipes-and-sops)
+3. [Run a recipe from the terminal](#run-a-recipe-from-the-terminal)
+4. [Trust](#trust)
+5. [Stop and verify a run](#stop-and-verify-a-run)
+6. [Where things are kept](#where-things-are-kept)
+7. [Exit codes](#exit-codes)
+8. [Not in this build](#not-in-this-build)
+9. [Use the canvas](use-the-canvas.md): the same work in a browser page
+
+---
+
+## The words
+
+| Word | What it is |
+| --- | --- |
+| **Recipe** | A YAML file that lists stages. The command line and the file paths call it a workflow. |
+| **Stage** | One step of a recipe. Each stage hands its prompt to one Konductor agent, in a fresh session. |
+| **Run** | One pass through a recipe. Stages run one after the other. A blocked stage halts the run. |
+| **Goal** and **params** | What you give a run when you start it. The goal says what the run should achieve. Params are the other values the recipe asks for. |
+| **Trust** | Your approval of a recipe before it runs. Konductor asks again when the recipe text changes. |
+| **Library** | The recipes that ship inside `konductor`. You name one as `library/<name>`. |
+| **Canvas** | A page in your browser that shows a recipe as a drawing, and runs it. |
+
+---
+
+## Recipes and SOPs
+
+Both describe multi-step work. They run in different ways.
+
+| | SOP | Recipe |
+| --- | --- | --- |
+| Started by | You, in a Kiro CLI or Claude Code chat | `konductor flow run` or the canvas |
+| Who keeps order | The agent, following the SOP text | The `konductor` CLI, one stage at a time |
+| Sessions | One chat | One fresh session per stage |
+| Pages | [SOP workflows](../sop-workflows/README.md) | This chapter |
+
+Each Library recipe has the name of an SOP, such as `library/k-plan`. It is that SOP's job, written as
+stages the CLI runs.
+
+---
+
+## Run a recipe from the terminal
+
+You need `konductor` from [Quick Start](../quick-start.md), and Kiro CLI or Claude Code with the
+Konductor agents installed.
+
+Run a Library recipe in a git project. `k-plan` breaks a goal into tasks, and asks for an `objective`.
+The project needs a `.konductor/` folder, so run `konductor init` there once first:
+
+```bash
+konductor init
+konductor flow check library/k-plan
+konductor flow trust library/k-plan
+konductor flow run library/k-plan --goal "Plan the login page" --param objective="Add a login page"
+```
+
+- `flow check` reads the recipe and lists each problem with its place in the file.
+- `flow trust` shows what the recipe will run and asks you to approve it. See [Trust](#trust).
+- `flow run` runs each stage in turn and prints where it is. `k-plan` writes its plan to `work-plan.md`, and its notes to `plan/`.
+
+**Names.** A bare name such as `my-recipe` is looked up in `.konductor/workflows/` of the project, then in
+`~/.konductor/workflows/`, then in the Library. `library/<name>` names a Library recipe only.
+
+**Params.** Give `--param name=value` once for each param. A param you leave out takes its default. A
+`required` param with no default must be given. `konductor flow show <name>` prints the recipe as JSON,
+params included.
+
+**Harness.** If you installed Konductor for both Kiro CLI and Claude Code, or for neither, add
+`--harness kiro-cli` or `--harness claude`. With one install, that one is used.
+
+To write your own recipe, follow [Your first workflow](../../guides/your-first-workflow.md). It walks
+through a small one with no AI first.
+
+---
+
+## Trust
+
+A stage runs an agent with your rights. So some recipes run only after you approve them:
+
+- every recipe in the project's `.konductor/workflows/`
+- every recipe with a `run` check, which starts a program
+- every recipe with a stage that sets `typed_input: true`
+- every recipe, when the repository has tool configuration files
+
+`konductor flow trust <name>` shows what the recipe will run and asks. Your approval is kept in
+`~/.konductor/trust.json`, for this project only. If the recipe text changes, Konductor asks again.
+`konductor flow trust --revoke <name>` removes it.
+
+`flow run` also asks, when it runs in a terminal. With no terminal, an untrusted recipe exits `77`.
+
+---
+
+## Stop and verify a run
+
+- **Stop.** `konductor flow stop <run-id>` asks a run to stop. The run ends its open session, marks that
+  stage `STOPPED` and halts. This can take about 12 seconds. Ctrl+C in the terminal of `flow run`
+  stops it too.
+- **Verify.** `konductor flow verify <run-id>` runs the recipe's checks again, once, and prints `passed`,
+  `failed` or `unverified` (the recipe has no check).
+- **Resume.** A halted run can be picked up again from the canvas only. See
+  [Resume a halted run](use-the-canvas.md#resume-a-halted-run).
+
+The run id is the name of the run's folder in `.konductor/runs/`.
+
+---
+
+## Where things are kept
+
+| Path | What it holds |
+| --- | --- |
+| `.konductor/workflows/<name>.yml` | Recipes of this project |
+| `~/.konductor/workflows/<name>.yml` | Your recipes for all projects |
+| `.konductor/runs/<run-id>/state.json` | The state of one run |
+| `.konductor/runs/<run-id>/stages/` | What each stage gave back, for the newest 20 runs |
+| `~/.konductor/trust.json` | The recipes you trusted |
+
+Kept stage output hides values that look like secrets. This is best effort, and it can miss a short
+secret. The values of `--goal` and `--param` show as `<hidden>` in `~/.konductor/logs/konductor.log`.
+
+---
+
+## Exit codes
+
+| Code | Meaning for `flow` |
+| --- | --- |
+| `0` | No errors, or the run passed |
+| `1` | The run halted, `flow verify` said `failed`, or `flow stop` found no active run |
+| `64` | A usage error, such as a name that matches no recipe, or no `.konductor/` in the git project (run `konductor init`) |
+| `65` | The recipe has errors. `flow check` lists them |
+| `74` | `flow view` found no page, could not unpack the page in the program, would not serve it, or could not use the port. Also a trust record that cannot be kept, or no usable `HOME` |
+| `75` | Another run is active in this project |
+| `77` | The recipe is not trusted: you said no, there was no terminal, or a `--trust` hash did not match. Also a project root that is your home folder |
+
+The [CLI reference](../reference.md#exit-code-contract) has the codes of every command.
+
+---
+
+## Not in this build
+
+This build does not have the items below. `flow check` reports each key it does not read as `NOT_SUPPORTED_BY_THIS_BUILD`.
+
+- loops (`on_fail`, `max_iterations`)
+- human gates (`human_review`, `human_input`)
+- parallel stages (`parallel`)
+- one recipe that uses another (`uses`)
+- a model for each stage (`model`)
+- resume from the terminal
+
+Next: [Use the canvas](use-the-canvas.md).
+
+---
+
+[← User guide](../README.md)

@@ -1,2 +1,4 @@
 # The install manifest contract fixture is compared byte for byte.
 mcp/lib/skill-lookup-core/testdata/*.json text eol=lf
+# The shipped workflows are embedded in the binary, so their bytes must not depend on the platform's line endings.
+workflow-engine/library/*.yml text eol=lf

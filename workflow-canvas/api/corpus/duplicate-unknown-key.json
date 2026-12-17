@@ -1,0 +1,34 @@
+{
+  "diagnostics": [
+    {
+      "code": "UNKNOWN_KEY",
+      "column": 1,
+      "end_column": 6,
+      "end_line": 4,
+      "file": "duplicate-unknown-key.yml",
+      "line": 4,
+      "path": "owner",
+      "severity": "error"
+    },
+    {
+      "code": "DUPLICATE_KEY",
+      "column": 1,
+      "end_column": 6,
+      "end_line": 7,
+      "file": "duplicate-unknown-key.yml",
+      "line": 7,
+      "path": "owner",
+      "severity": "error"
+    }
+  ],
+  "errors": 2,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

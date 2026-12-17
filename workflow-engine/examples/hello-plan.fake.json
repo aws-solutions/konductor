@@ -1,0 +1,10 @@
+{
+  "stages": {
+    "plan": {
+      "reply": "I wrote a four step plan to PLAN.md.\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": [\"PLAN.md\"]}"
+    },
+    "implement": {
+      "reply": "I did step 1 of PLAN.md.\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": []}"
+    }
+  }
+}

@@ -29,6 +29,7 @@ For a systematic walk-through rather than a specific symptom, see
 7. [`konductor synth` succeeds but produces nothing](#7-konductor-synth-succeeds-but-produces-nothing)
 8. [A config value is not what I set](#8-a-config-value-is-not-what-i-set)
 9. [The first reply says `Orchestration: auto` but I set `coordinator`](#9-the-first-reply-says-orchestration-auto-but-i-set-coordinator)
+10. [`konductor flow` exits `64`, `74`, `75` or `77`](#10-konductor-flow-exits-64-74-75-or-77)
 
 ---
 
@@ -381,6 +382,32 @@ konductor doctor
   `coordinator` sessions.
 - On Kiro CLI v3 the rules may not come back after `/compact`. A `coordinator` session that starts
   writing files itself after a compaction has lost them; start a new session.
+
+---
+
+## 10. `konductor flow` exits `64`, `74`, `75` or `77`
+
+**Exit `74` from `flow view`.**
+
+| Message says | Cause | Fix |
+| --- | --- | --- |
+| The canvas page was not found | `KONDUCTOR_CANVAS_DIR` is set to a folder with no `index.html`. When it is set, `flow view` looks nowhere else. Or this `konductor` has no page in it, as in a build from a checkout, or `HOME` is not set to a usable folder | If you set `KONDUCTOR_CANVAS_DIR`, point it at a built page or unset it. Otherwise install konductor with `scripts/konductor-install.sh`, or run `konductor update --cli`. The page is built into the program. For a checkout build only, run `npm run build` in `workflow-canvas/` and set `KONDUCTOR_CANVAS_DIR` to the full path of its `dist/` |
+| The canvas page in this program could not be unpacked | `~/.konductor/canvas/`, or a folder in it, is a link, is open to other users, or cannot be written | Remove the folder the message names, then run `flow view` again |
+| The page folder ... is not served | A file or folder of the page can be written by every user, cannot be read, or the folder holds more than 10,000 entries | Make the page folder writable by you only, or set `KONDUCTOR_CANVAS_DIR` to a built page |
+| The canvas server could not bind | The port is taken | Pick another port with `--port` |
+| The canvas server could not start | The system gave no port | Try again, or name one with `--port` |
+
+**Exit `64`, "no .konductor/ found, run konductor init".** The git project has no `.konductor/` folder.
+Run `konductor init` at the top of the project, then run the command again.
+
+**Exit `75`.** Another run is active in this project. Only one runs at a time. Wait for it to end, or
+stop it with `konductor flow stop <run-id>`.
+
+**Exit `77`.** The recipe needs your trust, and you said no or there was no terminal. Run
+`konductor flow trust <name>` in a terminal and answer `y`. A run from your home folder also exits `77`;
+run it inside a project.
+
+See [Workflows](workflows/README.md#trust) for which recipes need trust.
 
 ---
 

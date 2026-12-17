@@ -15,7 +15,7 @@
 
 use std::path::PathBuf;
 
-use crate::cli::{config, init, output::ColorMode, Commands, ConfigAction};
+use crate::cli::{config, flow, init, output::ColorMode, Commands, ConfigAction};
 
 /// Entry point called by `cli::run()` once argument parsing has produced a
 /// concrete `command` to dispatch. `Init`, `Config`, `Install`, `Synth`,
@@ -136,6 +136,13 @@ pub fn dispatch(command: Commands, verbose: bool, json: bool, color: ColorMode) 
             no_version_check,
             color,
         ),
+        Commands::Flow { action } => {
+            let cwd = match resolve_cwd_reporting_json("flow", json, color) {
+                Ok(dir) => dir,
+                Err(code) => return code,
+            };
+            flow::dispatch_flow(action, &cwd, json, color)
+        }
         Commands::VerifyRun {
             session,
             root,

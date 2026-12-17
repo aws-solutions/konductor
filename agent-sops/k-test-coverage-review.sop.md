@@ -16,6 +16,7 @@ Use this SOP after implementation is complete and before release.
 - **dry_run** (optional, default: false): If true, show what would be analyzed without generating reports
 - **scope_confirmed** (optional, default: false): Set true when the caller has already authorized E2E planning for whatever gaps the analysis finds. Step 3 then reports the gap summary and proceeds without prompting. This flag also suppresses downstream scope/tool questions in delegated skills (including `security-test-generation`), which report their findings without asking instead of prompting the caller — it does not authorize any skill to change code. A parallel or unattended caller MUST set this — the prompt has no one to answer it.
 - **scope_declined** (optional, default: false): Set true when the caller has already asked the engineer whether to plan E2E tests for this analysis and the engineer said no. Step 3 then reports the gap summary and skips Step 4 without asking again. Mutually exclusive with `scope_confirmed` — a caller MUST NOT set both true. Leaving both false is not equivalent to declining: Step 3 has no way to distinguish "not yet asked" from "asked and declined" and will ask again, so a caller that already has the engineer's answer MUST set the matching flag rather than leaving both false.
+  The Library recipe asks for one required `e2e_planning`: `plan` is `scope_confirmed=true` and `skip` is `scope_declined=true`.
 
 **Constraints for parameter acquisition:**
 

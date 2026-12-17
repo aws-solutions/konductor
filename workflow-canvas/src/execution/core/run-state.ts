@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: Apache-2.0
+import {
+  stageTimes,
+  type FollowedRun,
+  type FollowedStage,
+  type RunOutcome,
+} from './run-follow';
+
+/** The state of one stage of a run, as `GET /api/runs/{id}` reports it. */
+export interface RunStageState {
+  readonly status: 'pending' | 'running' | 'passed' | 'blocked';
+  /** Set when `status` is `blocked`. */
+  readonly reason?: string;
+  /**
+   * The paths the stage reported, set only when `status` is `passed` and the
+   * server reports them.
+   */
+  readonly outputs?: readonly string[];
+  /** Set only while the stage is running and takes typed messages. */
+  readonly inputOpen?: true;
+  /**
+   * With `inputOpen`: when the stage's time limit ends, in milliseconds since
+   * the epoch.
+   */
+  readonly inputEndsAt?: number;
+}
+
+/**
+ * The state of a run, as `GET /api/runs/{id}` reports it, narrowed to the
+ * fields a follower reads. `order` holds the keys of `stages`, each once.
+ */
+export interface RunState {
+  readonly status: 'running' | 'passed' | 'halted';
+  /** The stage names in run order. */
+  readonly order: readonly string[];
+  readonly stages: Readonly<Record<string, RunStageState>>;
+  /** `null` while the run is running. */
+  readonly exitCode: number | null;
+  /** When the run ended, in milliseconds since the epoch, once it has. */
+  readonly finishedAt?: number;
+}
+
+function outcomeOf(state: RunState): RunOutcome | undefined {
+  if (state.status === 'running') return undefined;
+  return {
+    status: state.status === 'passed' ? 'passed' : 'halted',
+    // The contract has a finished run report an exit code. A reply that
+    // breaks that is still a finished run, and a halt is the honest reading
+    // of one whose code cannot be had.
+    exitCode: state.exitCode ?? (state.status === 'passed' ? 0 : 1),
+  };
+}
+
+function samePaths(
+  one: readonly string[] | undefined,
+  other: readonly string[] | undefined,
+): boolean {
+  if (one === undefined || other === undefined) return one === other;
+  return (
+    one.length === other.length && one.every((path, at) => path === other[at])
+  );
+}
+
+function stageWith(
+  stage: FollowedStage,
+  reported: RunStageState | undefined,
+): FollowedStage {
+  if (reported === undefined) return stage;
+  // A read with no paths does not take away the ones the events gave.
+  const outputs =
+    reported.status === 'passed'
+      ? (reported.outputs ?? stage.outputs)
+      : undefined;
+  if (
+    reported.status === stage.status &&
+    reported.reason === stage.reason &&
+    samePaths(outputs, stage.outputs)
+  ) {
+    return stage;
+  }
+  return {
+    name: stage.name,
+    status: reported.status,
+    console: stage.console,
+    dropped: stage.dropped,
+    ...stageTimes(stage),
+    ...(reported.reason === undefined ? {} : { reason: reported.reason }),
+    ...(outputs === undefined ? {} : { outputs }),
+  };
+}
+
+function reportedWith(
+  run: FollowedRun,
+  state: RunState,
+): readonly string[] | undefined {
+  const added = state.order.filter(
+    (name) => state.stages[name] !== undefined && !run.reported.includes(name),
+  );
+  return added.length === 0 ? undefined : [...run.reported, ...added];
+}
+
+/**
+ * Folds the state of a run into what is known of it, as `applyRunEvents`
+ * does with its events. Every stage the state names counts as reported, so a
+ * run drawn against a file it did not use shows the states it does report
+ * instead of reading as a run that reported nothing.
+ *
+ * This path carries no console line: `GET /api/runs/{id}` has none, so the
+ * lines each stage already holds are left as they are and `next` does not
+ * move. Nothing is folded in once the run has an outcome, as nothing can
+ * happen to a run after it ends.
+ *
+ * It returns the same run when the state says nothing new, so a caller can
+ * read a run again on a timer without a render for every read.
+ */
+export function applyRunState(run: FollowedRun, state: RunState): FollowedRun {
+  if (run.outcome) return run;
+  const stages = run.stages.map((stage) =>
+    stageWith(stage, state.stages[stage.name]),
+  );
+  const changed = stages.some((stage, at) => stage !== run.stages[at]);
+  const reported = reportedWith(run, state);
+  const outcome = outcomeOf(state);
+  if (!changed && reported === undefined && outcome === undefined) return run;
+  return {
+    ...run,
+    ...(changed ? { stages } : {}),
+    ...(reported === undefined ? {} : { reported }),
+    ...(outcome === undefined ? {} : { outcome }),
+    ...(outcome !== undefined && state.finishedAt !== undefined
+      ? { finishedAt: state.finishedAt }
+      : {}),
+  };
+}

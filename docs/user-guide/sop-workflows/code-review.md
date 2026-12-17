@@ -46,7 +46,7 @@ orchestrators route it there.
 
 | Parameter | Required | Default |
 | --- | --- | --- |
-| `source_dir` | **Yes** | — |
+| `source_dir` | No | the current directory |
 | `review_type` | No | `all` — or `backend`, `frontend`, `infra` |
 | `output_file` | No | `code-review-report.md` |
 | `environment` | No | none, passed to `infra-validation`, which then assumes Production |
@@ -57,11 +57,7 @@ orchestrators route it there.
 ```mermaid
 %%{init:{'theme':'base','themeVariables':{'fontSize':'14px','primaryColor':'#eef2f7','primaryTextColor':'#0f172a','primaryBorderColor':'#40556e','lineColor':'#7a8899','textColor':'#0f172a','edgeLabelBackground':'#ffffff','clusterBkg':'#fafbfc','clusterBorder':'#c9d2dc'}}}%%
 flowchart TD
-    P{"source_dir<br/>provided?"} -->|No| Ask["Ask for it, wait"]
-    Ask --> P
-    P -->|Yes| S1
-
-    S1["1. Discover changed files"]
+    S1["1. Discover changed files<br/>(source_dir defaults to the current directory)"]
     S1 --> Git{"In a git repo?"}
     Git -->|Yes| GD["git diff main...HEAD<br/>(or mainline)<br/>capture full hunks"]
     Git -->|No| Scan["Recursively scan source_dir"]
@@ -314,25 +310,26 @@ that fails or refuses is spawned once more; if it fails again it is recorded as
 
 | Parameter | Required | Default |
 | --- | --- | --- |
-| `diff_input` | **Yes, always** | — git diff output, file paths, a revision range, or raw PR diff content |
-| `pr_url` | No | none — **context only**. Step 0 uses it to read linked issues and design docs; it never derives the diff |
+| `diff_input` | **One of `diff_input` or `pr_url`** | git diff output, file paths, a revision range, or raw PR diff content |
+| `pr_url` | **One of `diff_input` or `pr_url`** | a github.com pull request URL. Step 0 reads its linked issues and design docs, and fetches its diff when `diff_input` is not given |
 | `output_file` | No | `adversarial-review-report.md` |
 
-You must always supply `diff_input`. **`pr_url` is not a substitute**: the SOP states that diff
-auto-fetch from a URL is unsupported — no agent here has a tool that resolves a pull-request URL
-to its diff — so it asks for `diff_input` even when `pr_url` is present. The SOP will not ask for
-`output_file`.
+Give `diff_input` or `pr_url`. Step 0 checks that `pr_url` is a
+`https://github.com/<owner>/<repo>/pull/<number>` URL; for GitHub Enterprise, give `diff_input`.
+With only `pr_url`, Step 0 then fetches the diff with read-only `gh` commands
+(`gh auth status --hostname github.com`, `gh pr view`, `gh pr diff`), so `gh` must be signed in. With both,
+`diff_input` is the change and `pr_url` is context only. The SOP will not ask for `output_file`.
 
 ### Flow
 
 ```mermaid
 %%{init:{'theme':'base','themeVariables':{'fontSize':'14px','primaryColor':'#eef2f7','primaryTextColor':'#0f172a','primaryBorderColor':'#40556e','lineColor':'#7a8899','textColor':'#0f172a','edgeLabelBackground':'#ffffff','clusterBkg':'#fafbfc','clusterBorder':'#c9d2dc'}}}%%
 flowchart TD
-    P{"diff_input<br/>given?"} -->|No| Ask["Ask for it, wait<br/>(pr_url does not substitute)"]
+    P{"diff_input or<br/>pr_url given?"} -->|No| Ask["Ask for one, wait"]
     Ask --> P
     P -->|Yes| S0
 
-    S0["0. Context ramp-up<br/>read pr_url for linked docs (never for the diff)<br/>read linked issues (max 3)<br/>read referenced design docs (max 3)<br/>search codebase for existing patterns:<br/>error mapping · transactions · validation · pagination<br/>one pass per source, no recursive following<br/>never block on missing context"]
+    S0["0. Context ramp-up<br/>read pr_url for linked docs<br/>fetch its diff when diff_input is not given<br/>read linked issues (max 3)<br/>read referenced design docs (max 3)<br/>search codebase for existing patterns:<br/>error mapping · transactions · validation · pagination<br/>one pass per source, no recursive following<br/>never block on missing context"]
 
     S0 --> Half["0.5. Load prior review state<br/>ALWAYS SKIPPED here — a documented no-op<br/>recorded as 'historical filtering unavailable',<br/>never as 'no prior revisions'"]
     Half --> S1["1. Ingest diff<br/>exclude binaries, lock files,<br/>build artifacts, .js.map<br/>report file count + lines changed"]

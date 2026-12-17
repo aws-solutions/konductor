@@ -1,0 +1,34 @@
+{
+  "diagnostics": [
+    {
+      "code": "STAGE_KIND_MISSING",
+      "column": 5,
+      "end_column": 7,
+      "end_line": 7,
+      "file": "stage-empty-flow.yml",
+      "line": 7,
+      "path": "stages[0]",
+      "severity": "error"
+    },
+    {
+      "code": "MISSING_KEY",
+      "column": 5,
+      "end_column": 7,
+      "end_line": 7,
+      "file": "stage-empty-flow.yml",
+      "line": 7,
+      "path": "stages[0]",
+      "severity": "error"
+    }
+  ],
+  "errors": 2,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

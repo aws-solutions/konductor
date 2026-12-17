@@ -1,0 +1,13 @@
+format: konductor/1
+name: reference-later-stage
+version: 0.1.0
+intent:
+  outcome: Say hello
+stages:
+  - name: write
+    agent: k-developer
+    prompt: Read {review.notes}.
+  - name: review
+    agent: k-quality-assurance
+    outputs:
+      notes: NOTES.md

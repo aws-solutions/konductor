@@ -1,0 +1,34 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_VALUE",
+      "column": 19,
+      "end_column": 29,
+      "end_line": 9,
+      "file": "escape-pairs-before-reference.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 56,
+      "end_column": 66,
+      "end_line": 9,
+      "file": "escape-pairs-before-reference.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    }
+  ],
+  "errors": 2,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true
+  },
+  "include": [
+    "vite.config.ts",
+    "playwright.*.ts",
+    "api/**/*.ts",
+    "stub-api/**/*.ts",
+    "test-support/**/*.ts"
+  ]
+}

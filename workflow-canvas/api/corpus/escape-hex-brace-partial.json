@@ -1,0 +1,34 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_VALUE",
+      "column": 13,
+      "end_column": 33,
+      "end_line": 9,
+      "file": "escape-hex-brace-partial.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    },
+    {
+      "code": "INVALID_VALUE",
+      "column": 13,
+      "end_column": 33,
+      "end_line": 9,
+      "file": "escape-hex-brace-partial.yml",
+      "line": 9,
+      "path": "stages.write.prompt",
+      "severity": "error"
+    }
+  ],
+  "errors": 2,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

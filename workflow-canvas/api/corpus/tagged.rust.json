@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "YAML_UNSUPPORTED",
+      "column": 7,
+      "end_column": 19,
+      "end_line": 2,
+      "file": "tagged.yml",
+      "line": 2,
+      "path": "name",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

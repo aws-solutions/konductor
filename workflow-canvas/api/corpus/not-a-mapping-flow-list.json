@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "NOT_A_MAPPING",
+      "column": 1,
+      "end_column": 7,
+      "end_line": 1,
+      "file": "not-a-mapping-flow-list.yml",
+      "line": 1,
+      "path": "",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

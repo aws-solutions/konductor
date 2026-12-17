@@ -1,0 +1,37 @@
+{
+  "diagnostics": [],
+  "errors": 0,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 1
+    },
+    "valid": true
+  },
+  "view": {
+    "format": "konductor/1",
+    "intent": {
+      "outcome": "Say hello"
+    },
+    "name": "typed-input-capital-true",
+    "params": {
+      "topic": {
+        "required": true
+      }
+    },
+    "stages": [
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "write",
+        "range": {
+          "end_line": 12,
+          "line": 10
+        },
+        "typed_input": true
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "warnings": 0
+}

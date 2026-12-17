@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import { applyRunEvents, startFollowing } from './run-follow';
+import { applyRunState, type RunState } from './run-state';
+
+const ORDER = ['draft', 'review'];
+
+function stateOf(over: Partial<RunState> = {}): RunState {
+  return {
+    status: 'running',
+    order: ORDER,
+    stages: { draft: { status: 'running' }, review: { status: 'pending' } },
+    exitCode: null,
+    ...over,
+  };
+}
+
+describe('applyRunState', () => {
+  it('takes the status of every stage the run reports', () => {
+    const run = applyRunState(startFollowing(ORDER), stateOf());
+
+    expect(run.stages.map((stage) => stage.status)).toEqual([
+      'running',
+      'pending',
+    ]);
+  });
+
+  it('keeps the start its events gave a stage when the state moves it on', () => {
+    const at = '2026-10-24T04:12:05Z';
+    const followed = applyRunEvents(startFollowing(ORDER), [
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'running', at },
+    ]);
+    const run = applyRunState(
+      followed,
+      stateOf({
+        stages: { draft: { status: 'passed' }, review: { status: 'running' } },
+      }),
+    );
+
+    expect(run.stages[0]).toMatchObject({
+      status: 'passed',
+      startedAt: Date.parse(at),
+    });
+  });
+
+  it('counts every stage the run names as reported', () => {
+    const run = applyRunState(startFollowing(ORDER), stateOf());
+
+    expect(run.reported).toEqual(ORDER);
+  });
+
+  it('keeps the reason of a blocked stage', () => {
+    const run = applyRunState(
+      startFollowing(ORDER),
+      stateOf({
+        status: 'halted',
+        exitCode: 1,
+        stages: {
+          draft: { status: 'passed' },
+          review: { status: 'blocked', reason: 'RESULT_MISSING' },
+        },
+      }),
+    );
+
+    expect(run.stages[1]).toMatchObject({
+      status: 'blocked',
+      reason: 'RESULT_MISSING',
+    });
+  });
+
+  it('ends the run that passed with its exit code', () => {
+    const run = applyRunState(
+      startFollowing(ORDER),
+      stateOf({
+        status: 'passed',
+        exitCode: 0,
+        stages: { draft: { status: 'passed' }, review: { status: 'passed' } },
+        finishedAt: 1_700_000_000_000,
+      }),
+    );
+
+    expect(run.outcome).toEqual({ status: 'passed', exitCode: 0 });
+    expect(run.finishedAt).toBe(1_700_000_000_000);
+  });
+
+  it('ends a halted run with no exit code as a halt all the same', () => {
+    const run = applyRunState(
+      startFollowing(ORDER),
+      stateOf({
+        status: 'halted',
+        exitCode: null,
+        stages: {
+          draft: { status: 'blocked', reason: 'RESULT_MISSING' },
+          review: { status: 'pending' },
+        },
+      }),
+    );
+
+    expect(run.outcome).toEqual({ status: 'halted', exitCode: 1 });
+  });
+
+  it('leaves no end time when the run reported none', () => {
+    const run = applyRunState(
+      startFollowing(ORDER),
+      stateOf({ status: 'passed', exitCode: 0 }),
+    );
+
+    expect(run.finishedAt).toBeUndefined();
+  });
+
+  it('keeps the paths of a passed stage', () => {
+    const run = applyRunState(
+      startFollowing(ORDER),
+      stateOf({
+        stages: {
+          draft: { status: 'passed', outputs: ['PLAN.md'] },
+          review: { status: 'running' },
+        },
+      }),
+    );
+
+    expect(run.stages[0]?.outputs).toEqual(['PLAN.md']);
+    expect(run.stages[1]).not.toHaveProperty('outputs');
+  });
+
+  it('keeps the paths the events gave when the state reports none', () => {
+    const followed = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'draft',
+        status: 'passed',
+        outputs: ['PLAN.md'],
+      },
+    ]);
+    const state = stateOf({
+      stages: { draft: { status: 'passed' }, review: { status: 'running' } },
+    });
+
+    expect(applyRunState(followed, state).stages[0]?.outputs).toEqual([
+      'PLAN.md',
+    ]);
+  });
+
+  it('gives back the same run when the paths are the same', () => {
+    const state = stateOf({
+      stages: {
+        draft: { status: 'passed', outputs: ['PLAN.md'] },
+        review: { status: 'running' },
+      },
+    });
+    const first = applyRunState(startFollowing(ORDER), state);
+
+    expect(applyRunState(first, state)).toBe(first);
+  });
+
+  it('gives back the same run when a fresh read has the same paths', () => {
+    const read = () =>
+      stateOf({
+        stages: {
+          draft: { status: 'passed', outputs: ['PLAN.md'] },
+          review: { status: 'running' },
+        },
+      });
+    const first = applyRunState(startFollowing(ORDER), read());
+
+    expect(applyRunState(first, read())).toBe(first);
+  });
+
+  it('takes the paths a read gives a stage the events already passed', () => {
+    const followed = applyRunEvents(startFollowing(ORDER), [
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+    ]);
+    const state = stateOf({
+      stages: {
+        draft: { status: 'passed', outputs: ['PLAN.md'] },
+        review: { status: 'running' },
+      },
+    });
+
+    expect(applyRunState(followed, state).stages[0]?.outputs).toEqual([
+      'PLAN.md',
+    ]);
+  });
+
+  it('gives back the same run when the state says nothing new', () => {
+    const first = applyRunState(startFollowing(ORDER), stateOf());
+
+    expect(applyRunState(first, stateOf())).toBe(first);
+  });
+
+  it('changes nothing once the run has ended', () => {
+    const ended = applyRunState(
+      startFollowing(ORDER),
+      stateOf({ status: 'passed', exitCode: 0 }),
+    );
+
+    expect(
+      applyRunState(
+        ended,
+        stateOf({
+          stages: {
+            draft: { status: 'blocked', reason: 'RESULT_MISSING' },
+            review: { status: 'pending' },
+          },
+        }),
+      ),
+    ).toBe(ended);
+  });
+
+  it('leaves a stage the run does not name as it was', () => {
+    const run = applyRunState(
+      startFollowing(['draft', 'gone']),
+      stateOf({ order: ['draft'], stages: { draft: { status: 'running' } } }),
+    );
+
+    expect(run.stages[1]).toMatchObject({ name: 'gone', status: 'pending' });
+    expect(run.reported).toEqual(['draft']);
+  });
+
+  it('names a stage the run reports that the drawn file has not got', () => {
+    const run = applyRunState(startFollowing(['draft']), stateOf());
+
+    expect(run.reported).toEqual(ORDER);
+    expect(run.stages).toHaveLength(1);
+  });
+
+  it('keeps the console lines a stage already holds', () => {
+    const withLine = applyRunEvents(startFollowing(ORDER), [
+      { seq: 1, type: 'console', stage: 'draft', n: 1, text: 'hello' },
+    ]);
+
+    const run = applyRunState(withLine, stateOf());
+
+    expect(run.stages[0]?.console).toEqual([{ n: 1, text: 'hello' }]);
+    expect(run.next).toBe(withLine.next);
+  });
+});

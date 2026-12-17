@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "YAML_SYNTAX",
+      "column": 4,
+      "end_column": 4,
+      "end_line": 6,
+      "file": "alias-undefined.yml",
+      "line": 6,
+      "path": "",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

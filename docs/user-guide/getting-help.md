@@ -69,8 +69,9 @@ which konductor
 cat .konductor/config.yml
 ```
 
-Plus the relevant lines from `~/.konductor/logs/konductor.log`, and — if the problem is with an
-agent rather than the CLI — which agent and which runtime you were using.
+Plus the relevant lines from `~/.konductor/logs/konductor.log`, with any goal or param text taken
+out, and, if the problem is with an agent rather than the CLI, which agent and which runtime you
+were using.
 
 The repository also ships issue and PR templates in `.github/`, which your issue form will pick up
 automatically.
@@ -121,6 +122,9 @@ More in [Contributing and customizing](appendix/contributing.md).
 | [docs/guides/getting-started-claude.md](../guides/getting-started-claude.md) | Claude Code setup, including agent-teams configuration |
 | [docs/guides/slack-integration.md](../guides/slack-integration.md) | Optional Slack MCP setup for `k-researcher` |
 | [docs/guides/asana-integration.md](../guides/asana-integration.md) | Optional Asana MCP setup for `k-product-manager` |
+| [docs/guides/your-first-workflow.md](../guides/your-first-workflow.md) | Check and run a workflow file with `konductor flow`, with no AI |
+| [workflow-canvas/README.md](../../workflow-canvas/README.md) | The canvas page in depth: every view, its API, and how to build and test it |
+| [workflow-engine/README.md](../../workflow-engine/README.md) | The engine that runs recipes, and the Library recipes |
 
 ---
 

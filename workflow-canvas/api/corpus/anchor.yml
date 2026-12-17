@@ -1,0 +1,9 @@
+format: konductor/1
+name: anchor
+version: 0.1.0
+intent: &i
+  outcome: Say hello
+x: *i
+stages:
+  - name: write
+    agent: k-developer

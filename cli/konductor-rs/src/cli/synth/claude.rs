@@ -2629,6 +2629,171 @@ mod tests {
         assert!(err.contains("Claude Code alias"), "{err}");
     }
 
+    /// Every shipped agent spec is rendered the way `install --harness claude` writes it, and the `model:` line of the
+    /// result must be `claude_model_id` of the spec's model. The dotted spec value turns into the dashed form, so a
+    /// test that hand-writes the dashed form, such as the engine's Claude conformance suite, names where it comes from.
+    #[test]
+    fn every_shipped_agent_gets_the_converted_model_in_its_claude_file() {
+        let agents = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../agents");
+        let mut seen = 0;
+        for entry in fs::read_dir(&agents).expect("the agents folder") {
+            let path = entry.unwrap().path();
+            let is_spec = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.ends_with(".agent-spec.json"));
+            if !is_spec {
+                continue;
+            }
+            let spec = crate::cli::synth::parser::parse_agent_spec_file(&path).unwrap();
+            let Some(claude) = spec.client_config.claude_cli.as_ref() else {
+                continue;
+            };
+            let packaged: HashSet<&str> = claude.skills.iter().map(String::as_str).collect();
+            let rendered = render_agent_md(
+                &spec.name,
+                &spec.config,
+                claude,
+                &[],
+                &[],
+                AgentSkills {
+                    packaged: &packaged,
+                    declared: &[],
+                },
+                &BTreeMap::new(),
+            )
+            .unwrap();
+            let expected = format!("\nmodel: {}\n", claude_model_id(&spec.config.model));
+            assert!(
+                rendered.contains(&expected),
+                "{}: expected `{}` in the rendered file",
+                spec.name,
+                expected.trim()
+            );
+            seen += 1;
+        }
+        assert!(seen >= 2, "found only {seen} shipped Claude agents");
+    }
+
+    /// The agent files that `konductor install` writes for every harness are never refused as unreadable or ambiguous by
+    /// the catalog that the trust summary and the runner use. Each harness refuses a file with a wrongly typed field, so
+    /// the field tables must accept what the transformers write. Every shipped agent is synthesized into a scratch
+    /// folder and read back through the catalog as the project's agent.
+    #[test]
+    fn every_shipped_agent_file_of_every_harness_is_read_by_the_catalog_and_none_is_ambiguous() {
+        use crate::cli::synth::kiro_cli_v2::KiroCliV2Transformer;
+        use crate::cli::synth::kiro_cli_v3::KiroCliV3Transformer;
+        use crate::cli::synth::parse_canonical::parse_canonical;
+        use crate::cli::synth::HarnessTransformer;
+        use workflow_adapters::FileAgentCatalog;
+        use workflow_core::ports::{AgentCatalog, AgentTools, Runner};
+
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let model = parse_canonical(&source).expect("the shipped agents parse");
+        let out = temp_dir("shipped-agents");
+        let transformers: [(&dyn HarnessTransformer, &str, &str, Runner); 3] = [
+            (
+                &ClaudeTransformer,
+                "claude",
+                ".claude/agents",
+                Runner::Claude,
+            ),
+            (
+                &KiroCliV2Transformer,
+                "kiro-cli-v2",
+                ".kiro/agents",
+                Runner::KiroCli,
+            ),
+            (
+                &KiroCliV3Transformer,
+                "kiro-v3",
+                ".kiro/agents",
+                Runner::KiroCli,
+            ),
+        ];
+        let mut checked = 0;
+        let mut shadowed_checked = 0;
+        for (transformer, harness, folder, runner) in transformers {
+            transformer.transform(&model, &out).expect("synthesize");
+            let project = temp_dir(&format!("shipped-project-{harness}"));
+            let agents = project.join(folder);
+            fs::create_dir_all(&agents).unwrap();
+            // The same files in the home folder, so that a file of the project has a farther one and must match a shape
+            // the harness is known to load, not only be the lone file.
+            let home = temp_dir(&format!("shipped-home-{harness}"));
+            fs::create_dir_all(home.join(folder)).unwrap();
+            let mut ids = Vec::new();
+            for entry in fs::read_dir(out.join(harness).join("agents")).unwrap() {
+                let path = entry.unwrap().path();
+                let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                // The scope files next to the agents are not agents.
+                let ext = if runner == Runner::Claude {
+                    ".md"
+                } else {
+                    ".json"
+                };
+                if !name.ends_with(ext) || name.starts_with('_') {
+                    continue;
+                }
+                fs::copy(&path, agents.join(&name)).unwrap();
+                fs::copy(&path, home.join(folder).join(&name)).unwrap();
+                ids.push(name.trim_end_matches(ext).to_string());
+            }
+            assert!(ids.len() >= 8, "{harness}: found only {ids:?}");
+            let catalog = FileAgentCatalog::new(&project, None);
+            let shadowing = FileAgentCatalog::new(&project, Some(&home));
+            for id in ids {
+                let found = catalog
+                    .definitions(&id)
+                    .into_iter()
+                    .find(|d| d.runner == runner)
+                    .unwrap_or_else(|| panic!("{harness}: no definition of {id}"));
+                assert!(
+                    !found.ambiguous,
+                    "{harness}/{id}: ambiguous: {:?}",
+                    found.tools
+                );
+                let shadowed = shadowing
+                    .definitions(&id)
+                    .into_iter()
+                    .find(|d| d.runner == runner)
+                    .unwrap_or_else(|| {
+                        panic!("{harness}: no definition of {id} with a farther file")
+                    });
+                // The Kiro CLI 2 file of `k-browser` has a `playwright-mcp` server with `args` and no `command`, `url`
+                // or `type`. Kiro CLI 3.7.1 skips such a file on the V2 engine (a chat with it answers "Mode not found")
+                // and loads it on the V3 engine, so with a farther file this build cannot say which one runs. That is a
+                // defect of the shipped file, not of the check, tracked in #440. This exception goes away when the
+                // file is fixed.
+                let skipped_by_kiro_2 = harness == "kiro-cli-v2" && id == "k-browser";
+                assert_eq!(
+                    shadowed.ambiguous, skipped_by_kiro_2,
+                    "{harness}/{id}: with a farther file: {:?}",
+                    shadowed.tools
+                );
+                shadowed_checked += 1;
+                // The Claude files end with a `disallowedTools:` list in column 0, which the catalog does not read, so their
+                // tools show as unreadable. That is a different matter from a wrongly typed field and is not asserted here.
+                if runner == Runner::KiroCli {
+                    assert!(
+                        matches!(found.tools, AgentTools::Listed(_)),
+                        "{harness}/{id}: unreadable tools: {:?}",
+                        found.tools
+                    );
+                }
+                checked += 1;
+            }
+            let _ = fs::remove_dir_all(&project);
+            let _ = fs::remove_dir_all(&home);
+        }
+        let _ = fs::remove_dir_all(&out);
+        assert!(checked >= 24, "checked only {checked} agent files");
+        assert_eq!(shadowed_checked, checked);
+        eprintln!(
+            "shipped agent files checked: {checked}, with a farther file: {shadowed_checked}"
+        );
+    }
+
     #[test]
     fn claude_model_id_maps_auto_to_inherit() {
         assert_eq!(claude_model_id("auto"), "inherit");

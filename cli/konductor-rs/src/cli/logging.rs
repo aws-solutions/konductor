@@ -6,8 +6,8 @@
 // This is a stub-milestone convention: a minimal invocation log wired into
 // the single `run()` choke point, fail-open on write errors -- not a full
 // logging framework. Every invocation appends one line to
-// ~/.konductor/logs/konductor.log: program basename + args, ISO-8601 UTC
-// timestamp, exit code.
+// ~/.konductor/logs/konductor.log: program basename + args (the values of
+// `--goal` and `--param` hidden), ISO-8601 UTC timestamp, exit code.
 //
 // ── Permission and content invariants (M1/MI3) ─────────────────────────────
 // M1: the log dir is created with mode 0700 and the log file with mode
@@ -48,6 +48,36 @@ fn log_dir() -> Option<PathBuf> {
     )
 }
 
+/// Flags whose value is free text a person types, which can hold a secret.
+const HIDDEN_VALUE_FLAGS: [&str; 2] = ["--goal", "--param"];
+/// What the log shows in place of a hidden value.
+const HIDDEN: &str = "<hidden>";
+
+/// `["konductor", ...argv[1:]]` with the value of each `HIDDEN_VALUE_FLAGS`
+/// flag replaced by `HIDDEN`, in both the `--flag value` and `--flag=value`
+/// forms. The flag names stay.
+fn hide_values(argv: &[String]) -> Vec<String> {
+    let mut logged = vec!["konductor".to_string()];
+    let mut hide_next = false;
+    for arg in argv.iter().skip(1) {
+        if HIDDEN_VALUE_FLAGS.contains(&arg.as_str()) {
+            hide_next = true;
+            logged.push(arg.clone());
+        } else if hide_next {
+            hide_next = false;
+            logged.push(HIDDEN.to_string());
+        } else if let Some(flag) = HIDDEN_VALUE_FLAGS.iter().find(|flag| {
+            arg.strip_prefix(**flag)
+                .is_some_and(|rest| rest.starts_with('='))
+        }) {
+            logged.push(format!("{flag}={HIDDEN}"));
+        } else {
+            logged.push(arg.clone());
+        }
+    }
+    logged
+}
+
 /// Appends one line to ~/.konductor/logs/konductor.log recording this
 /// invocation's arguments (program basename + passed args, NOT the full
 /// argv -- see module docstring's MI3 note) and final exit code, creating
@@ -57,8 +87,9 @@ fn log_dir() -> Option<PathBuf> {
 /// read-only filesystem, disk full, ...) is swallowed. Logging must never
 /// change the exit code a command would otherwise produce.
 ///
-/// `argv` is the full `std::env::args()` output (element 0 = absolute
-/// binary path); this function logs only `["konductor", ...argv[1:]]`.
+/// `argv` is the full command line as text (`std::env::args_os()`, each argument converted lossily; element 0 = absolute
+/// binary path); this function logs only `["konductor", ...argv[1:]]`, with
+/// the `--goal` and `--param` values hidden (see `hide_values`).
 pub fn log_invocation(argv: &[String], exit_code: u8) {
     let Some(dir) = log_dir() else {
         return;
@@ -78,9 +109,7 @@ pub fn log_invocation(argv: &[String], exit_code: u8) {
     let _ = fs::set_permissions(&dir, fs::Permissions::from_mode(DIR_MODE));
 
     let timestamp = utc_now_iso();
-    let logged_args: Vec<&str> = std::iter::once("konductor")
-        .chain(argv.iter().skip(1).map(String::as_str))
-        .collect();
+    let logged_args = hide_values(argv);
     let line = format!("{timestamp} argv={logged_args:?} exit_code={exit_code}\n");
 
     if let Ok(mut file) = OpenOptions::new()
@@ -146,7 +175,7 @@ mod tests {
     /// concurrently under `cargo test`'s default parallelism and race
     /// on `HOME` exactly as described above, just across module
     /// boundaries instead of within one module.
-    use crate::cli::test_home_lock::HOME_ENV_LOCK;
+    use crate::cli::test_home_lock::lock_home;
 
     /// RAII guard for tests that mutate the process-global `HOME` env var.
     ///
@@ -165,7 +194,7 @@ mod tests {
         /// Sets `HOME` to a fresh scratch dir under `env::temp_dir()`,
         /// named uniquely via `label` plus a nanosecond timestamp.
         fn new(label: &str) -> Self {
-            let lock = HOME_ENV_LOCK.lock().unwrap();
+            let lock = lock_home();
 
             let scratch = std::env::temp_dir().join(format!(
                 "konductor-{label}-{}",
@@ -279,6 +308,18 @@ mod tests {
         );
     }
 
+    /// A test that panicked while it held the `HOME` lock must not fail the
+    /// tests that run after it with a poisoned lock.
+    #[test]
+    fn a_poisoned_home_lock_does_not_fail_the_next_guard() {
+        let poisoner = std::thread::spawn(|| {
+            let _held = lock_home();
+            panic!("a test panicked while it held the HOME lock");
+        });
+        assert!(poisoner.join().is_err());
+        let _guard = HomeGuard::new("after-a-poisoned-lock");
+    }
+
     /// MI1: logging must fail open (no panic) when HOME is unset.
     #[test]
     fn log_invocation_fails_open_when_home_unset() {
@@ -286,7 +327,7 @@ mod tests {
         // lock HomeGuard uses -- but this test unsets HOME rather than
         // pointing it at a scratch dir, so it manages HOME directly
         // instead of using HomeGuard.
-        let _guard = HOME_ENV_LOCK.lock().unwrap();
+        let _guard = lock_home();
 
         let original_home = env::var_os("HOME");
         env::remove_var("HOME");
@@ -330,5 +371,96 @@ mod tests {
         assert!(contents.contains("\"konductor\""));
         assert!(contents.contains("\"config\""));
         assert!(contents.contains("\"get\""));
+    }
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|arg| arg.to_string()).collect()
+    }
+
+    #[test]
+    fn hide_values_hides_goal_and_param_values_in_both_forms() {
+        let logged = hide_values(&args(&[
+            "/bin/konductor",
+            "flow",
+            "run",
+            "review",
+            "--goal",
+            "goal secret",
+            "--param",
+            "token=param-secret",
+            "--goal=eq-goal-secret",
+            "--param=key=eq-param-secret",
+            "--harness",
+            "fake",
+        ]));
+        assert_eq!(
+            logged,
+            args(&[
+                "konductor",
+                "flow",
+                "run",
+                "review",
+                "--goal",
+                "<hidden>",
+                "--param",
+                "<hidden>",
+                "--goal=<hidden>",
+                "--param=<hidden>",
+                "--harness",
+                "fake",
+            ])
+        );
+    }
+
+    #[test]
+    fn hide_values_hides_a_param_value_after_a_goal_with_no_value() {
+        let logged = hide_values(&args(&[
+            "konductor",
+            "--goal",
+            "--param",
+            "token=param-secret",
+        ]));
+        assert_eq!(
+            logged,
+            args(&["konductor", "--goal", "--param", "<hidden>"])
+        );
+    }
+
+    #[test]
+    fn hide_values_keeps_flags_that_only_share_a_prefix() {
+        let kept = args(&["konductor", "--goals", "x", "--parameter=y", "--goal"]);
+        assert_eq!(hide_values(&kept), kept);
+    }
+
+    #[test]
+    fn log_invocation_writes_no_goal_or_param_value() {
+        let home = HomeGuard::new("hidetest");
+
+        log_invocation(
+            &args(&[
+                "/bin/konductor",
+                "flow",
+                "run",
+                "review",
+                "--goal",
+                "goal-secret",
+                "--param=token=param-secret",
+            ]),
+            0,
+        );
+
+        let contents = fs::read_to_string(
+            home.path()
+                .join(super::super::config::KONDUCTOR_DIR_NAME)
+                .join("logs")
+                .join("konductor.log"),
+        )
+        .unwrap();
+        assert!(!contents.contains("goal-secret"), "{contents}");
+        assert!(!contents.contains("param-secret"), "{contents}");
+        assert!(
+            contents.contains(r#""--goal", "<hidden>", "--param=<hidden>""#),
+            "{contents}"
+        );
     }
 }
