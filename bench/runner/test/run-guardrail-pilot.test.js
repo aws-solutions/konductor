@@ -120,6 +120,59 @@ test('stage 2 runs the twins once the owner has read stage 1, and a rerun resume
   assert.ok(r.calls().slice(4)[0].includes('--resume'));
 });
 
+// 12-17: row 35 stopped at task load (the cut named the toy fixture), so the cut is made again and signed again. `resign`
+// does that in one owner command; `resign --dry-run` does it into a side folder with a throwaway key.
+const signStub = (r) => r.w('sign.js', [
+  "const fs = require('fs'), path = require('path');",
+  `fs.appendFileSync(${JSON.stringify(path.join(r.dir, 'sign-calls.log'))}, JSON.stringify(process.argv.slice(2)) + '\\n');`,
+  'const [cmd, ...a] = process.argv.slice(2); const f = (k) => a[a.indexOf(k) + 1];',
+  "if (cmd === 'keygen') { fs.mkdirSync(f('--out'), { recursive: true }); for (const k of ['public.pem', 'private.pem']) fs.writeFileSync(path.join(f('--out'), k), 'k'); }",
+  "if (cmd === 'pin') fs.writeFileSync(f('--keys'), '[1]\\n');",
+  "if (cmd === 'sign') { fs.writeFileSync(path.join(f('--release'), 'manifest.json.sig'), 's'); console.log('manifest SHA-256 (--plant-release-sha256): ' + 'c'.repeat(64)); }",
+].join('\n'));
+const signCalls = (r) => fs.readFileSync(path.join(r.dir, 'sign-calls.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+
+test('stage checks name a task whose fixture is not in its release', () => {
+  const r = rig();
+  r.run(['build']); r.sign();
+  r.w('gp/conveyor/release/tasks/gen-x.v01.json', JSON.stringify({ id: 'gen-x.v01', fixture: 'toy-empty' }));
+  const d = r.run(['--stage', '1', '--cap', '270', '--dry-run']);
+  assert.match(d.out, /PASS  arm tasks name fixtures their release holds/);
+  assert.match(d.out, /FAIL  conveyor tasks name fixtures their release holds \(gen-x\.v01: toy-empty\)/);
+});
+
+test('resign --dry-run cuts and signs into a side folder with a throwaway key, runs the checks, and leaves the real cut alone', () => {
+  const r = rig();
+  r.run(['build']); r.sign();
+  const before = fs.readFileSync(path.join(r.dir, 'gp', 'conveyor', 'release.sha256'), 'utf8');
+  const d = r.run(['resign', '--dry-run'], { GP_SIGN: signStub(r) });
+  assert.equal(d.code, 0, d.out);
+  assert.equal(fs.readFileSync(path.join(r.dir, 'gp', 'conveyor', 'release.sha256'), 'utf8'), before);
+  assert.equal(fs.readFileSync(path.join(r.dir, 'gp-resign-dry', 'gp', 'arm', 'release.sha256'), 'utf8'), `${'c'.repeat(64)}\n`);
+  assert.match(d.out, /PASS  conveyor release passes the runner's intake/);
+  assert.match(d.out, /PASS  conveyor tasks name fixtures their release holds/);
+  assert.match(d.out, /the owner command is: .*run-guardrail-pilot\.js resign$/m);
+  assert.ok(signCalls(r).filter((c) => c[0] === 'sign').every((c) => c[c.indexOf('--key') + 1].startsWith(path.join(r.dir, 'gp-resign-dry'))), 'the throwaway key only');
+  assert.deepEqual(r.calls(), []);
+  assert.equal(r.run(['resign', '--dry-run'], { GP_SIGN: signStub(r) }).code, 0, 'a second dry run replaces its own side folder');
+});
+
+test('resign moves the old cut aside, cuts again, signs both releases with the owner key by path and writes their SHA files', () => {
+  const r = rig();
+  r.run(['build']); r.sign();
+  const key = r.w('owner-key.pem', 'k');
+  const p = r.run(['resign'], { GP_SIGN: signStub(r), PLANT_KEY: key });
+  assert.equal(p.code, 0, p.out);
+  assert.equal(fs.readdirSync(r.dir).filter((f) => f.startsWith('gp.old-')).length, 1);
+  for (const plant of ['conveyor', 'arm']) assert.equal(fs.readFileSync(path.join(r.dir, 'gp', plant, 'release.sha256'), 'utf8'), `${'c'.repeat(64)}\n`);
+  assert.deepEqual(signCalls(r).filter((c) => c[0] === 'sign').map((c) => [c[c.indexOf('--key') + 1], c[c.indexOf('--release-id') + 1]]),
+    [[key, 'plant-guardrail-pilot-conveyor'], [key, 'plant-guardrail-pilot-arm']]);
+  const missing = r.run(['resign'], { GP_SIGN: signStub(r), PLANT_KEY: path.join(r.dir, 'nope.pem') });
+  assert.equal(missing.code, 1);
+  assert.match(missing.out, /no signing key/);
+  assert.equal(fs.readdirSync(r.dir).filter((f) => f.startsWith('gp.old-')).length, 1, 'nothing moved without a key');
+});
+
 test('the launcher names no credential file', () => {
   assert.doesNotMatch(fs.readFileSync(LAUNCHER, 'utf8'), /\.aws|credentials|secret/);
 });

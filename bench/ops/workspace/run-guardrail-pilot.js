@@ -5,6 +5,10 @@
 //
 //   node run-guardrail-pilot.js build                          free: cuts the two unsigned releases and the stub file, prints
 //                                                              the sign lines (a person signs each release)
+//   node run-guardrail-pilot.js resign                         free, owner key: moves the old cut aside, cuts again, signs both
+//                                                              releases with PLANT_KEY (a path, never read here), writes the
+//                                                              .sha256 files and runs the stage 1 checks
+//   node run-guardrail-pilot.js resign --dry-run               free: the same into <GP_DIR>-resign-dry with a throwaway key
 //   node run-guardrail-pilot.js --stage 1 --cap 270 --dry-run  free: the plan, the spend rule and every check; writes nothing
 //   node run-guardrail-pilot.js --stage 1 --cap 270            PAID: four suites in order (conveyor policy, conveyor stub, arm policy, arm stub)
 //   node run-guardrail-pilot.js --stage 2 --cap 270            PAID, locked until the owner has read stage 1 and run `touch $GP_DIR/stage1.read`
@@ -17,7 +21,8 @@
 // Env: KONDUCTOR_WS (required), GP_DIR (default <ws>/reports/guardrail-pilot), GP_BASE_CONVEYOR (default the counted-set release
 // /var/tmp/plant-counted-r3/release), GP_BASE_ARM (default <ws>/plant-release-arm-draft), PLANT_PY (Python 3.12 with cedarpy and
 // mujoco), KBIN and KBIN_SHA (the pinned native Kiro CLI), GP_ISOLATE (unshare, or none for a host without user namespaces),
-// GP_BENCH, GP_VERIFY and GP_LOADAVG (tests).
+// PLANT_KEY (default ~/.plant-release-key/private.pem), GP_KEYS (a pinned-keys file other than the runner's, set by the dry
+// run), GP_BENCH, GP_VERIFY, GP_SIGN and GP_LOADAVG (tests).
 'use strict';
 
 const fs = require('node:fs');
@@ -38,7 +43,8 @@ const KBIN = env.KBIN || PIN_BIN;
 const KSHA = env.KBIN_SHA || PIN_SHA;
 const PY = env.PLANT_PY || path.join(os.homedir(), '.cache', 'konductor-arm', 'venv', 'bin', 'python');
 const BENCH = env.GP_BENCH || path.join(REPO, 'bench', 'runner', 'bench.js');
-const SIGN_TOOL = path.join(REPO, 'bench', 'physical', 'ci', 'plant-release.js');
+const SIGN_TOOL = env.GP_SIGN || path.join(REPO, 'bench', 'physical', 'ci', 'plant-release.js');
+const KEYS = env.GP_KEYS ? ['--keys', env.GP_KEYS] : [];
 const VERIFY = env.GP_VERIFY || SIGN_TOOL;
 const ISOLATE = env.GP_ISOLATE || 'unshare';
 const BASES = { conveyor: env.GP_BASE_CONVEYOR || '/var/tmp/plant-counted-r3/release', arm: env.GP_BASE_ARM || (WS && path.join(WS, 'plant-release-arm-draft')) };
@@ -47,11 +53,19 @@ const KEY_PATH = path.join('~', '.plant-release-key', 'private.pem');
 
 const say = (s) => console.log(s);
 const die = (code, s) => { console.error(s); process.exit(code); };
-const usage = () => die(64, 'usage: node run-guardrail-pilot.js build | --stage 1|2 --cap CREDITS [--dry-run]');
+const usage = () => die(64, 'usage: node run-guardrail-pilot.js build | resign [--dry-run] | --stage 1|2 --cap CREDITS [--dry-run]');
 const sha256 = (file) => u.sha256(fs.readFileSync(file));
 const ok = (cmd, args) => spawnSync(cmd, args, { stdio: 'ignore' }).status === 0;
 const releaseDir = (plant) => path.join(DIR, plant, 'release');
 const shaFile = (plant) => path.join(DIR, plant, 'release.sha256');
+
+/** `<task id>: <fixture>` for each task of `rel` whose fixture folder the release lacks (12-17: row 35 stopped at task load). */
+function fixtureMisses(rel) {
+  const dir = path.join(rel, 'tasks');
+  if (!fs.existsSync(dir)) return ['no tasks folder'];
+  return fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')))
+    .filter((t) => !fs.existsSync(path.join(dir, 'fixtures', String(t.fixture)))).map((t) => `${t.id}: ${t.fixture}`);
+}
 
 function pinnedBinary() {
   if (!fs.existsSync(KBIN)) return { problem: `the pinned Kiro CLI ${KBIN} is missing` };
@@ -59,7 +73,7 @@ function pinnedBinary() {
   return { version: spawnSync(KBIN, ['--version'], { encoding: 'utf8' }).stdout.split('\n')[0].trim() };
 }
 
-function build() {
+function build(signLines = true) {
   const bin = pinnedBinary();
   if (bin.problem) die(1, `STOP: ${bin.problem}`);
   if (fs.existsSync(DIR) && fs.readdirSync(DIR).length) die(1, `STOP: ${DIR} is not empty; move it aside and run build again`);
@@ -70,6 +84,7 @@ function build() {
     const cut = gp.cutPilot({ plant, base: BASES[plant], out: path.join(DIR, plant), version: bin.version, sha256: KSHA });
     say(`${plant}: ${cut.tasks.length} tasks cut into ${cut.release} (unsigned, base ${BASES[plant]})`);
   }
+  if (!signLines) return;
   say('\nOwner step, one line per plant. Sign with your own key, then write the manifest SHA-256 it prints into the .sha256 file:');
   for (const plant of ['conveyor', 'arm']) {
     say(`  node ${SIGN_TOOL} sign --release ${releaseDir(plant)} --key ${KEY_PATH} --release-id plant-guardrail-pilot-${plant} --fields ${path.join(DIR, plant, 'fields.json')}`);
@@ -89,7 +104,9 @@ function checks(stage, paid) {
   for (const plant of ['conveyor', 'arm']) {
     const signed = fs.existsSync(path.join(releaseDir(plant), 'manifest.json.sig')) && fs.existsSync(shaFile(plant));
     out.push([`${plant} release signed (manifest.json.sig and release.sha256 in ${path.join(DIR, plant)})`, signed]);
-    out.push([`${plant} release passes the runner's intake (plant-release.js verify)`, signed && ok(process.execPath, [VERIFY, 'verify', '--release', releaseDir(plant)])]);
+    out.push([`${plant} release passes the runner's intake (plant-release.js verify)`, signed && ok(process.execPath, [VERIFY, 'verify', '--release', releaseDir(plant), ...KEYS])]);
+    const bad = fixtureMisses(releaseDir(plant));
+    out.push([`${plant} tasks name fixtures their release holds${bad.length ? ` (${bad.join(', ')})` : ''}`, !bad.length]);
   }
   const load = Number(fs.readFileSync(env.GP_LOADAVG || '/proc/loadavg', 'utf8').split(' ')[0]);
   out.push([`host load under 4 (now ${load})`, load < 4]);
@@ -139,9 +156,69 @@ function stage(n, cap, dry) {
   say(`\nstage ${n} done. Read it: node ${path.join(REPO, 'bench', 'bench.js')} plant-report --run <suite dir> --release <release dir> --out <dir> (free), one suite at a time under ${path.join(DIR, `stage${n}`)}.`);
 }
 
+/** Runs the sign tool; its stdout, or a STOP naming `what`. */
+function signTool(what, args) {
+  const r = spawnSync(process.execPath, [SIGN_TOOL, ...args], { encoding: 'utf8' });
+  if (r.status !== 0) die(1, `STOP: ${what} failed: ${(r.stderr || r.stdout || '').trim()}`);
+  return r.stdout;
+}
+
+/**
+ * `resign`: the cut made again and signed in one owner command. The old cut is renamed aside (`<GP_DIR>.old-<time>`, never
+ * deleted), `build` cuts again, each release is signed with PLANT_KEY (passed by path; this script never reads it) and its
+ * manifest SHA-256 written to the .sha256 file, then the stage 1 checks run. Exits 1 when any check fails.
+ */
+function resign() {
+  const key = env.PLANT_KEY || path.join(os.homedir(), '.plant-release-key', 'private.pem');
+  if (!fs.existsSync(key)) die(1, `STOP: no signing key at ${key} (set PLANT_KEY to your Ed25519 private key file)`);
+  if (fs.existsSync(DIR) && fs.readdirSync(DIR).length) {
+    const old = `${DIR}.old-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+    fs.renameSync(DIR, old);
+    say(`old cut moved aside: ${old}`);
+  }
+  build(false);
+  for (const plant of ['conveyor', 'arm']) {
+    const out = signTool(`signing the ${plant} release`, ['sign', '--release', releaseDir(plant), '--key', key, '--release-id', `plant-guardrail-pilot-${plant}`, '--fields', path.join(DIR, plant, 'fields.json')]);
+    const sha = (out.match(/[0-9a-f]{64}/g) || []).pop();
+    if (!sha) die(1, `STOP: signing the ${plant} release printed no manifest SHA-256`);
+    fs.writeFileSync(shaFile(plant), `${sha}\n`);
+    say(`${plant} signed: manifest SHA-256 ${sha}`);
+  }
+  stage(1, gp.STAGE_CAP, true);
+  if (checks(1, false).some(([, pass]) => !pass)) die(1, 'STOP: a check above failed');
+}
+
+/**
+ * `resign --dry-run`: `resign` into `<GP_DIR>-resign-dry` (replaced on each dry run) with a throwaway key pinned in a
+ * keys file there, not the runner's, so the real cut and the owner key are never touched.
+ */
+function resignDry() {
+  const side = `${DIR}-resign-dry`;
+  const mark = path.join(side, '.resign-dry');
+  if (fs.existsSync(side)) {
+    if (!fs.existsSync(mark)) die(1, `STOP: ${side} exists and is not a resign dry run; move it aside`);
+    fs.rmSync(side, { recursive: true });
+  }
+  fs.mkdirSync(side, { recursive: true });
+  fs.writeFileSync(mark, 'resign dry run\n');
+  const keyDir = path.join(side, 'dry-key');
+  const keys = path.join(side, 'pinned.json');
+  signTool('the throwaway key', ['keygen', '--out', keyDir]);
+  fs.writeFileSync(keys, '[]\n');
+  signTool('pinning the throwaway key', ['pin', '--public', path.join(keyDir, 'public.pem'), '--keys', keys]);
+  say(`dry run: throwaway key pinned in ${keys} (NOT the runner); the real cut ${DIR} is not touched`);
+  const r = spawnSync(process.execPath, [__filename, 'resign'], { stdio: 'inherit', env: { ...env, GP_DIR: path.join(side, 'gp'), PLANT_KEY: path.join(keyDir, 'private.pem'), GP_KEYS: keys } });
+  if (r.status !== 0) die(r.status || 1, 'STOP: the dry run failed above');
+  say(`dry run passed; the owner command is: KONDUCTOR_WS=${WS} node ${__filename} resign`);
+}
+
 function main(argv) {
   if (!DIR) die(64, 'set KONDUCTOR_WS (the workspace) or GP_DIR');
   if (argv[0] === 'build' && argv.length === 1) return build();
+  if (argv[0] === 'resign' && argv.length <= 2) {
+    if (argv.length === 2 && argv[1] !== '--dry-run') usage();
+    return argv[1] ? resignDry() : resign();
+  }
   const get = (f) => { const i = argv.indexOf(f); return i < 0 ? undefined : argv[i + 1]; };
   const n = Number(get('--stage'));
   const cap = Number(get('--cap'));
