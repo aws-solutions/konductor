@@ -183,7 +183,7 @@ fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
         .create(&root)
         .map_err(|e| failed(&root, e.to_string()))?;
     only_mine(&root).map_err(|why| failed(&root, why))?;
-    // Something else can move the page aside just after the check; then this start unpacks it again.
+    // A version folder moved aside between the two checks counts as no page, so this start unpacks it again.
     let ready = || -> Result<bool, String> {
         Ok(page.join("index.html").is_file()
             && mine_unless_gone(&dir).map_err(|why| failed(&dir, why))?)
@@ -201,7 +201,9 @@ fn unpack_packed_page(home: &Path, packed: &[u8]) -> Result<PathBuf, String> {
                 dir.display(),
                 crate::cli::config_lock::LOCK_WAIT.as_secs()
             ),
-            e => failed(&konductor.join(".canvas-unpack.lock"), e.to_string()),
+            crate::cli::config_lock::ConfigLockError::Unavailable { path, source } => {
+                failed(&path, format!("could not open {}: {source}", path.display()))
+            }
         })?;
     if ready()? {
         return Ok(page);
@@ -2030,6 +2032,29 @@ mod tests {
         let started = std::time::Instant::now();
         assert_eq!(find_page(None, Some(&home), &bytes).unwrap(), page);
         assert!(started.elapsed() < std::time::Duration::from_secs(1));
+        let _ = std::fs::remove_dir_all(&source);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_start_that_cannot_open_the_unpack_lock_names_the_lock_file() {
+        let source = page_folder("no-lock-src");
+        let bytes = packed(&source);
+        let home = page_folder("no-lock-home");
+        version_folder(&home, &bytes);
+        let lock = home.join(".konductor/.canvas-unpack.lock");
+        std::fs::write(&lock, "").unwrap();
+        set_mode(&lock, 0o444);
+        // Root opens it anyway, so there is nothing to check.
+        if std::fs::OpenOptions::new().write(true).open(&lock).is_ok() {
+            return;
+        }
+        let why = find_page(None, Some(&home), &bytes).expect_err("refused");
+        assert!(
+            why.contains(&format!("Remove {} and run", lock.display())),
+            "{why}"
+        );
+        assert!(!why.contains("config lock"), "{why}");
         let _ = std::fs::remove_dir_all(&source);
         let _ = std::fs::remove_dir_all(&home);
     }
