@@ -49,6 +49,14 @@ const BATCHES_PER_SKILL = 2;
 // for it.
 const SKILLS_WITH_REFUSED_AGENT = [];
 
+// Skills whose rules.json was written from an older SKILL.md, so `plan` shows them as `rules stale`. A SKILL.md edit
+// that leaves another skill stale fails here: freeze that skill again from the rules writer, or add it to this list.
+const SKILLS_WITH_STALE_RULES = [
+  'frontend-review',
+  'iam-policy-design',
+  'non-functional-requirements',
+];
+
 test('every committed baseline passes the per-skill format check against the live skills/', () => {
   const { problems, skillCount } = verifyBaselines(layout);
   assert.deepEqual(problems, []);
@@ -78,6 +86,14 @@ test('plan reads every committed skill: ready, or rules stale when SKILL.md chan
       `${entry.skill}: ${entry.status}`,
     );
   }
+  assert.deepEqual(
+    plan.skills
+      .filter((entry) => entry.status === 'rules stale')
+      .map((entry) => entry.skill)
+      .sort(),
+    SKILLS_WITH_STALE_RULES,
+    'the skills with stale rules changed; freeze the skill again from the rules writer, or edit SKILLS_WITH_STALE_RULES',
+  );
 });
 
 // The reading A exclusions of bench/exclusions.json. A record added or removed changes this list on purpose.

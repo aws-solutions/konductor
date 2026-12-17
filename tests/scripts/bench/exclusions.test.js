@@ -100,7 +100,8 @@ test('the committed bench/exclusions.json passes the public exclusions reader an
       row.id,
     );
   }
-  // Every committed task has a request-only checklist today, so nothing is left out of reading A.
+  // No task is recorded as left out of reading A. A provider block on a checklist writer call is recorded here by a
+  // person, with a reason and a date.
   assert.deepEqual(rows, []);
 });
 
