@@ -159,7 +159,9 @@ function cmdRunRow(opts, deps = {}) {
       const exit = runAll(cmds, c.ws, { ...deps, out });
       const si = signinLine(row, c.ws, (deps.now || Date.now)());
       if (si) out(`row ${row.id}: ${si}`);
-      out(why.length ? `a start would refuse: ${why.join('; ')}` : 'a start would pass every check');
+      // A plan that exits non-zero found a stop of its own (12-17: row 35's failed task-load check), so the verdict names it.
+      const all = exit ? [...why, `its plan exited ${exit}`] : why;
+      out(all.length ? `a start would refuse: ${all.join('; ')}` : 'a start would pass every check');
       return exit;
     }
     if (why.length) return refuse(why);

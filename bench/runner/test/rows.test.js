@@ -616,6 +616,11 @@ test('--plan runs the plan args, not the paid ones, starts even where a start wo
   s.deps.rowsFile = (() => { fs.writeFileSync(s.rowsFile, JSON.stringify({ rows: [row('1')] })); return s.rowsFile; })();
   assert.equal(cmdRunRow({ _: ['1'], plan: true }, s.deps), 0);
   assert.match(s.lines.join('\n'), /a start would pass every check/);
+  // 12-17 row 35: its plan failed a check (exit 1) and the verdict still said the start would pass.
+  s.lines.length = 0;
+  assert.equal(cmdRunRow({ _: ['1'], plan: true }, { ...s.deps, spawn: () => ({ status: 1 }) }), 1);
+  assert.match(s.lines.join('\n'), /a start would refuse: its plan exited 1/);
+  assert.doesNotMatch(s.lines.join('\n'), /would pass/);
 });
 
 test('--parallel is a per-run override that becomes the row\'s env var; a row with no such override refuses it', () => {
