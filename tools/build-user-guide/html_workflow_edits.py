@@ -14,12 +14,11 @@ result, and those entries' results already include these edits.
 import json
 
 # The Markdown links the screenshots by a path outside docs/, which GitHub Pages does
-# not serve. shortcut: pinned to a commit on integration/workflow-canvas that holds
-# these PNGs, so the pictures do not move when the e2e captures are retaken. Re-pin to
-# a main commit once the canvas reaches main.
+# not serve. shortcut: pinned to a main commit that holds these PNGs, so the pictures
+# do not move when the e2e captures are retaken. Re-pin when the guide's captures change.
 _SHOTS = (
     "https://raw.githubusercontent.com/aws-solutions/konductor/"
-    "8c167d8c430dec8a1506bae8c36c4f275bca32f8/workflow-canvas/e2e/screenshots/"
+    "81d86cac210e515a869855c907288ac96d779d12/workflow-canvas/e2e/screenshots/"
 )
 
 
