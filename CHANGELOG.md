@@ -26,20 +26,20 @@ reference.
 - `konductor flow run` runs a recipe on `claude` or `kiro-cli`, or through an ACP adapter with `--harness claude-acp` or `--harness kiro-cli-acp`.
 - `flow run --goal` and `--param name=value` fill in a recipe's goal and the params it declares.
 - A stage can declare output files and checks. It is blocked when a file is not written or a check fails.
-- `konductor flow trust` shows what a recipe will run and records your yes. `flow run` asks first when the recipe or the project's agent tool settings changed.
+- `konductor flow trust` shows what a recipe will run and records your yes. `flow run` asks before it runs a project recipe, a recipe with a `run` check, or any recipe in a repo with agent tool settings, and asks again when the recipe or those settings change.
 - `konductor flow verify <run-id>` runs a run's checks again and says `passed`, `failed` or `unverified`.
 - `konductor flow stop <run-id>` stops a running run.
 - `--harness fake` replays scripted replies for tests and runs no agent.
-- Each run keeps its state, events, params, a copy of its recipe and each stage's output under `.konductor/runs/`.
+- Each run keeps its state, events, params and a copy of its recipe under `.konductor/runs/`, and the newest 20 runs keep each stage's output.
 - The Library ships 10 recipes ported from Konductor's SOPs, run as `library/<name>`, such as `library/k-plan` and `library/k-verify`.
 - `konductor flow view` opens the workflow canvas in your browser, on `127.0.0.1` only. `--port` picks the port, for use over `ssh -L`.
 - Release builds carry the canvas page, so an installed `konductor` serves it with no extra build.
 - The canvas start screen opens a blank recipe, a copy of a Library recipe, a Library recipe as it ships, or one of yours.
 - Design view draws the recipe as a graph and edits stages, prompts and the outcome in place, keeping the rest of the file.
 - Run view shows live stage states, the agent's text and tool calls, outputs and checks, and can stop the run.
-- A stage with `typed_input: true` takes messages you type while it runs, on the `claude` harness.
+- A stage with `typed_input: true` takes messages you type on the canvas while it runs, on the `claude` harness.
 - Runs lists past runs with their goal, time and harness, opens their details, and resumes a halted run.
-- Run on an untrusted recipe asks in the `flow view` terminal. Answer `y` there, or run `konductor flow trust`.
+- Pressing Run on an untrusted recipe asks in the `flow view` terminal. Answer `y` there, or run `konductor flow trust`.
 - `konductor doctor` checks the versions of `kiro-cli`, `claude` and the ACP adapters.
 - The user guide has a Workflows (Preview) chapter, in Markdown and HTML.
 
@@ -47,12 +47,15 @@ reference.
 
 - `konductor install` and `konductor update` record a SHA-256 for each file they write.
 - `konductor update` prints its `warning:` lines on standard error, as `konductor install` does.
+- `k-adversarial-pull-request-review` takes `diff_input` or a github.com `pr_url`. With only `pr_url`, it fetches the diff with read-only `gh` commands.
+- `k-code-review-workflow` and `k-verify` default `source_dir` to the current folder.
+- `k-plan` and `k-verify` take an `output_file` for their report, and `k-context-gathering` takes `answers` to questions an earlier run left open.
 
 ### Fixed
 
-- `frontend-development` reports a behaviour bug or crash as CRITICAL and inline style as IMPORTANT, even outside the asked fix.
+- `frontend-development` reports a crash or wrong behaviour in code it changed as CRITICAL, and lists clear bugs outside the asked fix without fixing them.
 - `task-decomposition` keeps the user's estimates, gives the critical path and owns every risk.
-- `sprint-planning` writes tracker-ready items with acceptance criteria, and a risk line for risky changes.
+- `sprint-planning` writes tracker-ready items with acceptance criteria, and a risk line for a change that is hard to undo or touches live systems or saved data.
 - A loaded skill works inside the deliverable and numbers the user names, not its own template.
 - `k-architect` and `k-product-manager` run `doc-accuracy-analyzer` and `decision-research` as separate checker steps.
 - `konductor`'s Self-Check and the mux and cmux orchestrators' Routing line load each skill in its own step.

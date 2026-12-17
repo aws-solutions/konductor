@@ -571,3 +571,10 @@ test('every bundled canvas package is in the committed lockfile with a license',
   const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
   assert.equal(gen.collectCanvasPackages(lock, gen.CANVAS_BUNDLED_PACKAGES).length, 38);
 });
+
+test('every runtime dependency of the canvas page is in CANVAS_BUNDLED_PACKAGES', () => {
+  const pkgPath = path.join(__dirname, '..', '..', 'workflow-canvas', 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  const missing = Object.keys(pkg.dependencies).filter((name) => !gen.CANVAS_BUNDLED_PACKAGES.includes(name));
+  assert.deepEqual(missing, []);
+});
