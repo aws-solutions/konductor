@@ -100,6 +100,25 @@
         "vote_sha256": null
       }
     },
+    "cmux-dispatch": {
+      "sha256": "d889a2873bd464e6af7d3e4f887b4fced400f2402ecad897f9db841111e47ff2",
+      "by": "nihitkas",
+      "date": "2026-12-17",
+      "at": "2026-12-17T14:37:06.843Z",
+      "from": "3c73fd3d844a:bench/baselines/cmux-dispatch",
+      "frozen": {
+        "at": "2026-12-17T14:37:07.727Z",
+        "skill_md_sha256": "b7a7f4280d00b6c668bf2091b916062e238fd0a684836746f7cc106fad535057",
+        "rules_sha256": "7f54c4af7929df826458db28fb8c9e77878082ec49ba784467571694b5084be0",
+        "tasks": {
+          "tasks-a.buckets.json": "aed32bd5950471e42c0c8f9ddfdcff68c00c6595fe7b4137b4aedd2621a8d107",
+          "tasks-a.json": "4ba8496fd256ffedcc6ed045297c179a05976101f7272fff3d4bb4a95bc1e0b2",
+          "tasks-b.buckets.json": "18e7ef434a32c46a8fd5dd1776dad7cdbb3663a307cf4bff14090c2e73b9cabc",
+          "tasks-b.json": "c43bca90a65f9e2ee35be0d808dd461492652f9c9d68b78f1852ff18336fce8d"
+        },
+        "vote_sha256": null
+      }
+    },
     "code-review": {
       "sha256": "296774dd730b042e6a04cf645b2854dcf18abe29edbcd442f84fefc9a48c99b9",
       "by": "nihitkas",

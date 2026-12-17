@@ -83,6 +83,12 @@
     "claude-teams-behavior/tasks-a.json": "6dd72d219c78ff9e5b278cfb95c72beb737ffcb0dda10caa11b60909807f2351",
     "claude-teams-behavior/tasks-b.buckets.json": "fa838313a9eb917243d1531f16adf32d2537dc82cc1f90709c36254639620343",
     "claude-teams-behavior/tasks-b.json": "2ce0f1c886a19c2ea53cb6a3a5cdf4d844c6be2c0ae0c3c23e484a072dd4eeb1",
+    "cmux-dispatch/rules.json": "7f54c4af7929df826458db28fb8c9e77878082ec49ba784467571694b5084be0",
+    "cmux-dispatch/selection.json": "2f30c892775d0cd5ee87d4e1ac811bd42c902b0ba3bf990aa5ea10aebf6e8d8e",
+    "cmux-dispatch/tasks-a.buckets.json": "aed32bd5950471e42c0c8f9ddfdcff68c00c6595fe7b4137b4aedd2621a8d107",
+    "cmux-dispatch/tasks-a.json": "4ba8496fd256ffedcc6ed045297c179a05976101f7272fff3d4bb4a95bc1e0b2",
+    "cmux-dispatch/tasks-b.buckets.json": "18e7ef434a32c46a8fd5dd1776dad7cdbb3663a307cf4bff14090c2e73b9cabc",
+    "cmux-dispatch/tasks-b.json": "c43bca90a65f9e2ee35be0d808dd461492652f9c9d68b78f1852ff18336fce8d",
     "code-review/rules.json": "18484a710d51d81338934167582e8babb87542fd0b805bf4296f3e1120f8f916",
     "code-review/selection.json": "d64483f049d1719fdac515daf36e4f0f8d35ea278d7d48602ba83f244a671b34",
     "code-review/tasks-a.buckets.json": "668b1cc877e5c6f92fecce841eae3df153befdf532bcc97d58505ad25c526803",
@@ -479,6 +485,11 @@
       "commit": "715c8f2d820585523534d5839d36cd46e3194183",
       "tree": "bc3b2ef0e6ee674895db2015b96bd54a4172bf03",
       "subject_sha256": "4ecca4fb8b6f4fb247fac9b9a70d09a1f81ec57bcfbf2a4a0cbfba400a758ce4"
+    },
+    "cmux-dispatch": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "7d3997b339e4df1c47e6fdde17f5affc9fd70e7f",
+      "subject_sha256": "a1644894bef4cab85b53b8b483a368a608c9712ac3079cd1e3e7dd78067c10a9"
     },
     "code-review": {
       "commit": "715c8f2d820585523534d5839d36cd46e3194183",

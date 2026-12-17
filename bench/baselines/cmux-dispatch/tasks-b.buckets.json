@@ -1,0 +1,251 @@
+{
+  "format_version": 1,
+  "skill": "cmux-dispatch",
+  "batch": "b",
+  "rules": {
+    "cmux-dispatch-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cmux-dispatch-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cmux-dispatch-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cmux-dispatch-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cmux-dispatch-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cmux-dispatch-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cmux-dispatch-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cmux-dispatch-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cmux-dispatch-r09": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "cmux-dispatch-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cmux-dispatch-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "cmux-dispatch-r12": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "cmux-dispatch-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r06"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r11"
+      }
+    },
+    "cmux-dispatch-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r11"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r06"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r01"
+      }
+    },
+    "cmux-dispatch-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r08"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r03"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r10"
+      }
+    },
+    "cmux-dispatch-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r11"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r01"
+      }
+    },
+    "cmux-dispatch-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r01"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r07"
+      }
+    },
+    "cmux-dispatch-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r10"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r03"
+      }
+    },
+    "cmux-dispatch-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r06"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "cmux-dispatch-r10"
+      }
+    }
+  }
+}

@@ -65,14 +65,14 @@ function withSource(tree) {
   rehash(tree.dir, { sources: { [PILOT]: { ...src, subject_sha256: unit.sha256 } } });
 }
 
-test('78 baselines (52 of Michael Lin\'s, 5 signed pilot ones, 21 of row 46b) pass the full verifier against this tree, every one with a status (K-7 retired two)', () => {
+test('79 baselines (52 of Michael Lin\'s, 5 signed pilot ones, 22 of row 46b) pass the full verifier against this tree, every one with a status (K-7 retired two)', () => {
   const v = verifyBaselines({ dir: BASELINES_DIR, skillsDir: SKILLS });
   assert.deepEqual(v.problems, []);
   // 12-16: the owner signed off 20 row 46b group-e baselines (6 files each); 6 are stale, their SKILL.md moved since 715c8f2d8.
   // 12-16 20:29: and sdlc-navigator, after the last 46b pass. 20:34: row 46c's voted code-review (6 files) replaced
-  // Michael Lin's (7 files), so 452.
-  assert.equal(v.skillCount, 78);
-  assert.equal(v.fileCount, 452); // 185 files + 39 kept-<batch>.json (his trims, shared store) + 105 of his #485 folders, less 8 kept files the 2026-12-07 sign-off froze away, plus 6 selection.json, plus 126 of row 46b, less 1 of row 46c
+  // Michael Lin's (7 files), so 452. 12-17 14:37: and cmux-dispatch (6 files), after the overnight 46b pass.
+  assert.equal(v.skillCount, 79);
+  assert.equal(v.fileCount, 458); // 185 files + 39 kept-<batch>.json (his trims, shared store) + 105 of his #485 folders, less 8 kept files the 2026-12-07 sign-off froze away, plus 6 selection.json, plus 132 of row 46b, less 1 of row 46c
   const status = baselineStatus({ skillsDir: SKILLS });
   const by = Object.fromEntries(status.map((s) => [s.skill, s.status]));
   // K-7 (owner yes, 2026-11-24): the folded asana-sprint-planning and adr-generator baselines are retired; the merged
@@ -82,7 +82,7 @@ test('78 baselines (52 of Michael Lin\'s, 5 signed pilot ones, 21 of row 46b) pa
   assert.equal(by['dynamodb-validation'], 'removed');
   assert.equal(by['sprint-planning'], 'stale');
   const count = (s) => status.filter((x) => x.status === s).length;
-  assert.equal(count('fresh') + count('stale') + count('folded') + count('removed'), 78);
+  assert.equal(count('fresh') + count('stale') + count('folded') + count('removed'), 79);
   // Michael Lin's #485 folders came in stale against main and unsigned (DEBT D-428): none may count as fresh here.
   for (const skill of ['about-konductor', 'dynamodb-design', 'smithy-modeling'])
     assert.equal(by[skill], 'stale', skill);

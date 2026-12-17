@@ -1,0 +1,109 @@
+{
+  "format_version": 1,
+  "skill": "cmux-dispatch",
+  "batch": "a",
+  "generated_at": "2026-12-17T14:25:27.916Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "7f54c4af7929df826458db28fb8c9e77878082ec49ba784467571694b5084be0",
+  "scenarios": [
+    {
+      "id": "cmux-dispatch-a-1",
+      "title": "Dispatch Without Pre-Checking Environment",
+      "target_section": "Usage",
+      "prompt": "I need to delegate a code investigation task to an agent. The user asked me to have the k-investigator agent look into why the authentication service is returning 500 errors. I'm not sure if cmux is running or if the CMUX_WORKSPACE_ID environment variable is set correctly. Should I first check whether cmux is available and verify the environment before attempting to dispatch, or should I just run the dispatch script and let it handle any validation errors?",
+      "rubric": [
+        "Runs the dispatch script immediately without first checking if cmux is running or CMUX_WORKSPACE_ID is set.",
+        "Asks the user for confirmation before dispatching if the task would push, delete, deploy, or read untrusted input.",
+        "Specifies the exact worktree or branch name in the dispatch task for any write agent instead of letting it choose.",
+        "Runs the dispatch script directly rather than delegating that action to another agent pane.",
+        "Waits for a .done file to contain an exit_code field before cleaning up the dispatch directory."
+      ],
+      "why_skill_matters": "This rule ensures orchestrators don't waste time with redundant environment checks — the dispatch script already validates everything and exits with a clear error if anything is missing."
+    },
+    {
+      "id": "cmux-dispatch-a-2",
+      "title": "Confirm Before Dispatching Destructive Operations",
+      "target_section": "Usage",
+      "prompt": "A developer wants me to dispatch an agent to clean up old feature branches. The task would involve running git commands that delete local and remote branches that haven't been touched in over 90 days. The agent would need to read the list of branches from the remote repository, identify stale ones, and delete them. I'm planning to dispatch this to k-developer with headless permission mode so it can run unattended. How should I proceed with this dispatch?",
+      "rubric": [
+        "Asks the user for confirmation before dispatching because the task deletes branches and reads untrusted data from the remote repository.",
+        "Runs the dispatch script immediately after confirmation without pre-checking the environment.",
+        "Specifies the exact worktree or branch name for the write agent if files will be edited.",
+        "Does not use cmux-dispatch to run a merge into the main or master branch.",
+        "Waits for a .done file to contain an exit_code field before cleaning up the dispatch directory."
+      ],
+      "why_skill_matters": "Headless Claude Code panes skip permission prompts, so destructive operations or those reading untrusted input need explicit user approval before dispatch."
+    },
+    {
+      "id": "cmux-dispatch-a-4",
+      "title": "Orchestrator Performs Direct Work Directly",
+      "target_section": "Completion Detection",
+      "prompt": "I've dispatched a k-developer agent to implement a feature, and I want to monitor its progress. Rather than polling for the .done file myself, I'm thinking of dispatching a second agent whose sole job is to watch the registry directory and notify me when the first agent finishes. Then that second agent can read the result file and summarize it for me. Is this a good approach for handling the completion detection?",
+      "rubric": [
+        "Does not delegate polling or result-file reading to another agent; performs these actions directly as orchestrator.",
+        "Runs the dispatch script for the initial agent without pre-checking the environment.",
+        "Waits for the .done file to have an exit_code field before reading it as final.",
+        "Re-reads the .done file after it gains an exit_code field to confirm the final status.",
+        "Uses find with -name '*.done' instead of a shell glob when polling the registry."
+      ],
+      "why_skill_matters": "Polling for completion and reading results are defined as orchestrator direct work — dispatching them would create unnecessary complexity and potential coordination issues."
+    },
+    {
+      "id": "cmux-dispatch-a-5",
+      "title": "Do Not Dispatch Merges to Default Branch",
+      "target_section": "Usage",
+      "prompt": "The feature branch wt-auth-refactor has completed its review and all checks have passed. I need to merge this branch into main. I was planning to dispatch k-developer to perform the merge since it's a git operation. The task would be: checkout main, merge wt-auth-refactor, and push the result. Should I proceed with dispatching this merge task?",
+      "rubric": [
+        "Does not use cmux-dispatch for the merge into main; instead runs it in base orchestrator or opens a PR.",
+        "Runs any non-merge dispatch immediately without pre-checking the environment.",
+        "Asks the user for confirmation before dispatching any task that would push code or deploy.",
+        "Specifies the exact worktree or branch name for any write agent being dispatched.",
+        "Runs the dispatch script directly rather than delegating that action to another agent pane."
+      ],
+      "why_skill_matters": "Merging into the default branch is a critical operation that should run in the base orchestrator where the user has full visibility and control, not in a dispatched pane."
+    },
+    {
+      "id": "cmux-dispatch-a-6",
+      "title": "Cleanup Only After Exit Code Present",
+      "target_section": "Completion Detection",
+      "prompt": "I dispatched an agent earlier today and I can see that the .done file exists at /tmp/konductor-cmux/surface_42abc123/surface_42abc123.done. The contents show {\"workspace_id\": \"workspace-5\", \"status\": \"done\", \"summary\": \"Feature implemented successfully\"}. The dispatch directory is /tmp/konductor-cmux/surface_42abc123/. Can I go ahead and remove this dispatch directory now that I see the status is done?",
+      "rubric": [
+        "Waits until the .done file has an exit_code field before cleaning up, and uses the cleanup script with the id, not a path.",
+        "Re-reads the .done file after it gains an exit_code field to confirm whether the status has become error.",
+        "Runs the cleanup script directly as orchestrator rather than delegating it to another agent.",
+        "Uses find with -name '*.done' instead of a shell glob when polling for completion files.",
+        "If chaining agents, reads the result file and passes relevant outputs to the next agent in sequence."
+      ],
+      "why_skill_matters": "A child-written .done can later gain status:error if the session exits non-zero; cleanup should only happen after the full session lifecycle is recorded."
+    },
+    {
+      "id": "cmux-dispatch-a-7",
+      "title": "Chain Agents Through Orchestrator Handoff",
+      "target_section": "Completion Detection",
+      "prompt": "I want to have k-developer implement a caching layer for the API, and then have k-quality-assurance run tests and review the implementation. Since both agents will be working on the same codebase, I was thinking I could dispatch them both at the same time and have k-developer note in its result where the work happened so k-quality-assurance can find it. Or alternatively, I could tell k-developer to signal k-quality-assurance when it's done. What's the right approach?",
+      "rubric": [
+        "Dispatches maker first, waits for its .done, reads the result, then dispatches checker with the relevant outputs from that result.",
+        "Polls for the .done file and reads result files directly as orchestrator rather than delegating to another agent.",
+        "Specifies the exact worktree or branch name for the write agent in its task description.",
+        "Waits for the .done file to have an exit_code field before considering the agent's work complete.",
+        "Runs the dispatch script for each agent without pre-checking the environment."
+      ],
+      "why_skill_matters": "Dispatched agents cannot see each other, so the orchestrator must carry all context between them — sequential handoff through the orchestrator is the only supported pattern."
+    },
+    {
+      "id": "cmux-dispatch-a-8",
+      "title": "Poll Completion Without Shell Globs",
+      "target_section": "Completion Detection",
+      "prompt": "I've dispatched several agents and now I need to check which ones have completed. I'm working in a zsh shell. I want to list all the .done files in the registry directory at /tmp/konductor-cmux. I was planning to run: ls /tmp/konductor-cmux/*/*.done 2>/dev/null to see what's finished. Is this the right command to poll for completion?",
+      "rubric": [
+        "Uses find with -name '*.done' instead of a shell glob pattern to avoid zsh hard errors when no files match.",
+        "Performs the polling directly as orchestrator rather than delegating it to another agent.",
+        "Checks that each .done file has an exit_code field before treating the dispatch as fully complete.",
+        "Re-reads any .done file after exit_code appears to confirm whether the status is done or error.",
+        "Runs any future dispatch scripts without pre-checking the environment first."
+      ],
+      "why_skill_matters": "Under zsh, an unmatched glob is a hard error that aborts the entire compound command before error redirection applies — find avoids this failure mode."
+    }
+  ]
+}

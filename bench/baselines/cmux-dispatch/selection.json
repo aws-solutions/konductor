@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "cmux-dispatch",
+  "requests": [
+    {
+      "id": "cmux-dispatch-sel-load-0",
+      "prompt": "spin up the developer agent in a split pane next to me and have it implement the /health endpoint",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "cmux-dispatch-sel-load-1",
+      "prompt": "delegate the DynamoDB design review to the architect agent in a new cmux tab, and close the tab when it's done",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "cmux-dispatch-sel-load-2",
+      "prompt": "run the QA agent in its own cmux workspace to run the full test suite, I want to watch it go",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "cmux-dispatch-sel-load-3",
+      "prompt": "have k-developer and k-quality-assurance work in parallel in separate surfaces, dev on wt-88 and QA on the test plan",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "cmux-dispatch-sel-load-4",
+      "prompt": "how do I know when the agent I launched in the other pane is finished? I keep checking manually",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "cmux-dispatch-sel-none-10",
+      "prompt": "spawn a background subagent with Agent() and SendMessage it later",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "cmux-dispatch-sel-none-11",
+      "prompt": "set up tmux with a split for tailing logs",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "cmux-dispatch-sel-none-12",
+      "prompt": "configure iTerm2 to open split panes with a profile per project",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "cmux-dispatch-sel-none-13",
+      "prompt": "run the tests in parallel with pytest-xdist",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "cmux-dispatch-sel-none-14",
+      "prompt": "write a bash script that runs 4 jobs in the background and waits for all of them",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}
