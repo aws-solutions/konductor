@@ -12,6 +12,10 @@ reference.
 
 ## [Unreleased]
 
+### Changed
+
+- The user guide's canvas pictures show a per-client rate limiting recipe instead of a toy greeting.
+
 ### Fixed
 
 - Two `flow view` starts at once no longer fail when the page folder has no page in it.
