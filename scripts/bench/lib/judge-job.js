@@ -1436,44 +1436,8 @@ function finishJudging({ summary, jobs, estimated, log }) {
   return summary;
 }
 
-/** Keys this close to their expiry are exported again before the next call (row 54, 12-11: 1-hour sessions). */
-const RENEW_BEFORE_MS = 10 * 60 * 1000;
-/** At most one renewal try a minute, so a source that has nothing fresher is not asked before every call. */
-const RENEW_EVERY_MS = 60 * 1000;
-
-/**
- * Exports the credentials again when the current ones end within RENEW_BEFORE_MS, and keeps the new ones only when
- * they last longer. A long judge job then runs on as long as the profile's source gives fresh keys (an ada or SSO
- * refresh); otherwise the 3-minute stop (assertFresh) ends it as before. One renewal runs at a time for all seats.
- * @param {object} ctx the run context (credentials, exportCredentials, renewal, secretLiterals, now, log).
- */
-async function renewCredentials(ctx) {
-  if (!ctx.exportCredentials) return;
-  const expiresAt = Date.parse(ctx.credentials?.expiration);
-  if (!Number.isFinite(expiresAt) || expiresAt - ctx.now() >= RENEW_BEFORE_MS) return;
-  if (!ctx.renewal.running) {
-    if (ctx.now() - ctx.renewal.tried < RENEW_EVERY_MS) return;
-    ctx.renewal.tried = ctx.now();
-    ctx.renewal.running = (async () => {
-      try {
-        const fresh = await ctx.exportCredentials();
-        if (Date.parse(fresh?.expiration) > expiresAt) {
-          ctx.secretLiterals.push(...opencode.exportedSecrets(fresh));
-          ctx.rebuildRedactor();
-          ctx.credentials = fresh;
-          ctx.log(`judge: AWS credentials renewed, now ending ${fresh.expiration}`);
-          ctx.recordSignin(fresh);
-        }
-      } catch (error) {
-        // The old keys stay; the guard stops the job near their expiry if no renewal works.
-        ctx.log(`judge: the AWS credentials could not be renewed: ${ctx.runRedactor(String(error?.message), { maxChars: STOP_MESSAGE_CHARS })}`);
-      } finally {
-        ctx.renewal.running = null;
-      }
-    })();
-  }
-  await ctx.renewal.running;
-}
+/** Renews the job's AWS keys near their end (aws-credentials.js renewCredentials), shared with the checklist job. */
+const renewCredentials = (ctx) => awsCredentials.renewCredentials(ctx, { job: 'judge', secretsOf: opencode.exportedSecrets, maxChars: STOP_MESSAGE_CHARS });
 
 /**
  * Opens the ledger, credentials, redactor and breaker of a paid judge run and puts them in the run context.

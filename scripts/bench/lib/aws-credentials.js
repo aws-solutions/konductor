@@ -184,7 +184,51 @@ function readSignin(runDir) {
 const endNote = (credentials) =>
   credentials && credentials.expiration ? `; the AWS keys in use end ${credentials.expiration}` : '';
 
+/** Keys this close to their expiry are exported again before the next call (row 54, 12-11: 1-hour sessions). */
+const RENEW_BEFORE_MS = 10 * 60 * 1000;
+/** At most one renewal try a minute, so a source that has nothing fresher is not asked before every call. */
+const RENEW_EVERY_MS = 60 * 1000;
+
+/**
+ * Exports the credentials again when the current ones end within RENEW_BEFORE_MS, and keeps the new ones only when
+ * they last longer. A long job then runs on as long as the profile's source gives fresh keys (an ada or SSO refresh);
+ * otherwise the 3-minute stop (assertFresh) ends it as before. One renewal runs at a time for all its calls. Used
+ * before every call by the judge job and, since 12-17 (56-b2 exit 4 in rep 2's checklists), by the checklist job.
+ * @param {object} ctx the run context (credentials, exportCredentials, renewal, secretLiterals, rebuildRedactor,
+ *   recordSignin, runRedactor, now, log); `ctx.credentials` is replaced in place by fresher keys.
+ * @param {object} o { job: the log prefix, secretsOf: credentials -> secret strings to redact, maxChars }.
+ */
+async function renewCredentials(ctx, { job, secretsOf, maxChars }) {
+  if (!ctx.exportCredentials) return;
+  const expiresAt = Date.parse(ctx.credentials?.expiration);
+  if (!Number.isFinite(expiresAt) || expiresAt - ctx.now() >= RENEW_BEFORE_MS) return;
+  if (!ctx.renewal.running) {
+    if (ctx.now() - ctx.renewal.tried < RENEW_EVERY_MS) return;
+    ctx.renewal.tried = ctx.now();
+    ctx.renewal.running = (async () => {
+      try {
+        const fresh = await ctx.exportCredentials();
+        if (Date.parse(fresh?.expiration) > expiresAt) {
+          ctx.secretLiterals.push(...secretsOf(fresh));
+          ctx.rebuildRedactor();
+          ctx.credentials = fresh;
+          ctx.log(`${job}: AWS credentials renewed, now ending ${fresh.expiration}`);
+          ctx.recordSignin(fresh);
+        }
+      } catch (error) {
+        // The old keys stay; the guard stops the job near their expiry if no renewal works.
+        ctx.log(`${job}: the AWS credentials could not be renewed: ${ctx.runRedactor(String(error?.message), { maxChars })}`);
+      } finally {
+        ctx.renewal.running = null;
+      }
+    })();
+  }
+  await ctx.renewal.running;
+}
+
 module.exports = {
+  RENEW_BEFORE_MS,
+  renewCredentials,
   EXPIRY_MARGIN_MS,
   CredentialError,
   resolveProfile,

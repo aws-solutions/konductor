@@ -416,17 +416,30 @@ async function writeChecklistsPaid({
   const credentials = await getCredentials(config);
   run.credentials = credentials;
   // When the keys end, for `bench rows` and `run-row --plan` (D-463); time only, never a key.
-  awsCredentials.writeSignin(layout.runDir, credentials, { now, job: 'checklists' });
+  const recordSignin = (keys) => awsCredentials.writeSignin(layout.runDir, keys, { now, job: 'checklists' });
+  recordSignin(credentials);
   awsCredentials.assertFresh(credentials, { now, label: 'the checklist job' });
+  // The keys are exported again near their end before each writer call, as the judge job does (12-17: 56-b2 stopped
+  // on exit 4 nine minutes into rep 2's checklists, on cached keys exported once). The guard reads the current keys.
+  const keys = {
+    credentials, now, log, recordSignin, exportCredentials: () => getCredentials(config),
+    renewal: { tried: -Infinity, running: null },
+    // The exported secret key and session token have no secret shape the module redactor knows, so the ledger gets a
+    // redactor that removes these exact values too, and those of every renewal.
+    secretLiterals: [...opencode.exportedSecrets(credentials)],
+  };
+  let current = createRedactor({ literals: keys.secretLiterals });
+  keys.rebuildRedactor = () => { current = createRedactor({ literals: keys.secretLiterals }); };
+  keys.runRedactor = (text, options) => current(text, options);
+  const renew = async () => {
+    await awsCredentials.renewCredentials(keys, { job: 'checklists', secretsOf: opencode.exportedSecrets, maxChars: STOP_MESSAGE_CHARS });
+    run.credentials = keys.credentials;
+  };
   const credentialGuard = {
     assertFresh: (label) =>
-      awsCredentials.assertFresh(credentials, { now, label }),
+      awsCredentials.assertFresh(keys.credentials, { now, label }),
   };
-  // The exported secret key and session token have no secret shape the module redactor knows, so the ledger gets a
-  // redactor that removes these exact values too.
-  run.runRedactor = createRedactor({
-    literals: opencode.exportedSecrets(credentials),
-  });
+  run.runRedactor = keys.runRedactor;
   const tracker = trackEstimatedCalls(
     createLedger({
       file: layout.ledgerFile,
@@ -442,7 +455,8 @@ async function writeChecklistsPaid({
     config,
     model,
     credentialGuard,
-    credentials,
+    credentials: () => keys.credentials,
+    renew,
   });
   const written = await checklists.writeChecklists({
     jobs,

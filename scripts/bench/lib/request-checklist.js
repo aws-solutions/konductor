@@ -742,10 +742,14 @@ function createWriterCall({
   model,
   credentialGuard = null,
   credentials = null,
+  renew = null,
   costProfile,
   timeoutMs = config.judge_timeout_ms,
 }) {
+  // `credentials` may be a getter, read at each call, so keys `renew` swapped in (checklist-job.js) are the ones used.
+  const keysNow = () => (typeof credentials === 'function' ? credentials() : credentials);
   return async (job, attempt, prompt, meta) => {
+    if (renew) await renew();
     const result = await judgeCall({
       ledger,
       config,
@@ -755,7 +759,7 @@ function createWriterCall({
       timeoutMs,
       callKind: 'writer',
       credentialGuard,
-      credentials,
+      credentials: keysNow(),
       ...(costProfile === undefined ? {} : { costProfile }),
     });
     return {

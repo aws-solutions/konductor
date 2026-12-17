@@ -259,6 +259,37 @@ test('runChecklists: a rerun finds every checklist current and makes no call', (
     assert.equal(summary.pending, 0);
   }));
 
+// 12-17 19:12: row 56-b2 stopped on exit 4 in rep 2's checklists, 9 minutes after the job started: the checklist job
+// exported its keys once (cached keys with minutes left), and only the judge job renewed them.
+test('runChecklists: keys that end within 10 minutes are exported again before the next call, as the judge job does', () =>
+  helpers.withTmpAsync(async (dir) => {
+    fs.cpSync(helpers.fixtureRoot(), dir, { recursive: true });
+    const layout = createLayout({ root: dir });
+    const soon = { ...FRESH, sessionToken: 'soon-token', expiration: new Date(NOW_MS + 8 * 60000).toISOString() };
+    const later = { ...FRESH, sessionToken: 'later-token', expiration: new Date(NOW_MS + 60 * 60000).toISOString() };
+    let exports = 0;
+    const stub = stubCall();
+    const summary = await run(layout, stub, { getCredentials: async () => (++exports === 1 ? soon : later) });
+    assert.equal(summary.status, 'done', JSON.stringify(summary.stop));
+    assert.equal(exports, 2, 'one renewal, then the fresh keys last');
+    assert.ok(stub.calls.length > 0);
+    assert.deepEqual([...new Set(stub.calls.map((c) => c.credentials.sessionToken))], ['later-token'], 'no call used the keys that were about to end');
+  }));
+
+test('runChecklists: a renewal that brings no fresher keys keeps the old ones, and the 3-minute stop still applies', () =>
+  helpers.withTmpAsync(async (dir) => {
+    fs.cpSync(helpers.fixtureRoot(), dir, { recursive: true });
+    const layout = createLayout({ root: dir });
+    const soon = { ...FRESH, expiration: new Date(NOW_MS + 8 * 60000).toISOString() };
+    let exports = 0;
+    const summary = await run(layout, stubCall(), { getCredentials: async () => { exports += 1; return soon; } });
+    assert.equal(summary.status, 'done', JSON.stringify(summary.stop));
+    assert.ok(exports >= 2, 'asked again');
+    const ending = { ...FRESH, expiration: new Date(NOW_MS + 2 * 60000).toISOString() };
+    const stopped = await run(createLayout({ root: dir, runId: 'other' }), stubCall(), { getCredentials: async () => ending });
+    assert.equal(stopped.stop.kind, 'credentials');
+  }));
+
 test('runChecklists: a rerun with every checklist current exports no credentials, so expired ones do not stop it', () =>
   helpers.withTmpAsync(async (dir) => {
     fs.cpSync(helpers.fixtureRoot(), dir, { recursive: true });
