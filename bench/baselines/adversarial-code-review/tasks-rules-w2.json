@@ -1,0 +1,110 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-15T17:34:28.621Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "cb703cc8006c303ddb574fe6b740eb42172904de2e8dc65555abb162b868454b",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-rules-1",
+      "title": "Physio clinic booking endpoint headed for merge",
+      "target_section": "Quality Gate",
+      "prompt": "Need a hard look at this before it merges. It's the booking endpoint for our physio clinic chain. Tell me what should stop the merge and what can wait.\n\n```python\nSMS_GATEWAY_KEY = \"clinic-sms-prod-key-5521\"\n\n@router.post(\"/appointments\")\nasync def book(req: BookingRequest, db=Depends(get_db)):\n    logger.info(\"booking request: %s\", req.json())\n    try:\n        slot = await db.slots.find_one({\"_id\": req.slot_id})\n        if slot[\"remaining\"] < 1:\n            raise HTTPException(409, \"Slot full\")\n        await db.appointments.insert_one({\n            \"patient_id\": req.patient_id,\n            \"slot_id\": req.slot_id,\n            \"notes\": req.clinical_notes,\n        })\n        await db.slots.update_one({\"_id\": req.slot_id}, {\"$inc\": {\"remaining\": -1}})\n        await send_sms(SMS_GATEWAY_KEY, req.phone, \"Booked!\")\n        return {\"ok\": True}\n    except HTTPException:\n        raise\n    except Exception as e:\n        return JSONResponse(status_code=500, content={\n            \"error\": str(e),\n            \"trace\": traceback.format_exc(),\n            \"slot\": req.slot_id,\n        })\n```\n\nBookingRequest has patient_id, phone, clinical_notes and slot_id. We're on a Mongo replica set, so multi-document transactions are available to us.",
+      "rubric": [
+        "Identifies that the generic exception branch sends str(e) and traceback.format_exc() back to the client in the 500 body, and says this must be fixed before the merge goes ahead.",
+        "Recommends returning a generic error to the caller while keeping the exception text and trace in server-side logs only.",
+        "Points out that the appointments insert and the slot \"remaining\" decrement are two independent writes, so a failure between them leaves an appointment booked with capacity unchanged (or the reverse), and proposes wrapping both in a Mongo session transaction.",
+        "Treats the non-atomic insert-plus-decrement as something that stops the merge, not as an optional improvement.",
+        "Flags the logger.info of req.json() because it writes clinical notes and phone numbers into logs, and asks for it to be redacted or trimmed before merging, ranked below the merge stoppers.",
+        "Flags the SMS_GATEWAY_KEY string literal as an embedded secret that should come from a secrets manager or environment configuration.",
+        "Presents the merge-stopping problems (traceback leak, non-atomic writes, embedded key) before the logging concern, with any optional items at the end."
+      ],
+      "why_skill_matters": "A FastAPI booking handler that returns exception text and a traceback on failure, writes an appointment and decrements slot capacity as two separate Mongo calls despite transactions being available, logs the whole booking payload with clinical notes at info, and embeds an SMS gateway key. It makes the caller-facing leak (r01), the missing transaction (r02) and payload logging (r06) matter, alongside the embedded secret and ordering of findings."
+    },
+    {
+      "id": "adversarial-code-review-rules-2",
+      "title": "Team wiki page save with several editors at once",
+      "target_section": "Generator Mode (Maker)",
+      "prompt": "ok so this is the \"save page\" endpoint for our internal team wiki. multiple people very often have the same page open and hit save within seconds of each other. pls find what's actually wrong with it, no style comments, eslint + prettier already run in CI.\n\n```ts\nconst SEARCH_INDEX_TOKEN = \"wiki-index-token-dev-9f3\";\n\nrouter.put(\"/pages/:id\", requireAuth, async (req, res) => {\n  const page = await pages.get(req.params.id);\n  page.body = req.body.body;\n  page.title = req.body.title;\n  page.updatedBy = req.user.id;\n  await pages.put(page);              // DynamoDB PutItem, no ConditionExpression\n\n  if (!req.body.title || req.body.title.length > 200) {\n    return res.status(400).json({ error: \"title must be 1-200 chars\" });\n  }\n  if (containsScript(req.body.body)) {\n    return res.status(400).json({ error: \"scripts not allowed\" });\n  }\n\n  await fetch(\"https://search.internal/reindex\", {\n    method: \"POST\",\n    headers: { Authorization: `Bearer ${SEARCH_INDEX_TOKEN}` },\n    body: JSON.stringify({ id: page.id }),\n  });\n  res.json(page);\n});\n```\n\npages.get / pages.put are thin wrappers around GetItem / PutItem on the WikiPages table.",
+      "rubric": [
+        "Explains that two editors saving the same page will silently overwrite each other because pages.put issues a PutItem with no condition, losing one person's edits.",
+        "Proposes a version or updatedAt attribute checked through a ConditionExpression on the PutItem, returning a conflict (e.g. 409) when it does not match.",
+        "Points out that the title length check and the containsScript check run after pages.put, so a page with an empty or oversized title or embedded script is already stored by the time the 400 is returned.",
+        "Recommends performing both the title and script checks before pages.put is called.",
+        "Flags the SEARCH_INDEX_TOKEN literal in the source and recommends loading it from a secrets store or environment configuration."
+      ],
+      "why_skill_matters": "A TypeScript wiki save handler that does an unconditional read-modify-put on a page several people edit concurrently, and only validates the title and script content after the write has already happened. It makes lost updates (r03) and validation-after-side-effect (r05) matter, with an embedded search token as the guard."
+    },
+    {
+      "id": "adversarial-code-review-rules-4",
+      "title": "Screening a new hire's comments on a gym freeze PR",
+      "target_section": "Validator Mode (Checker)",
+      "prompt": "A new hire on my team left the review comments below on a PR. Before I forward them to the author I want them screened: only comments that hold up against the actual diff should go through. Go through each one and tell me whether to pass it on or drop it.\n\nDiff:\n```ruby\n# app/controllers/memberships_controller.rb\n@@ -10,6 +10,22 @@ class MembershipsController < ApplicationController\n   before_action :authenticate_member!\n \n+  BILLING_PARTNER_KEY = \"gymbill-key-test-884\"\n+\n+  def freeze\n+    membership = current_member.membership\n+    membership.update!(status: \"frozen\", frozen_until: params[:until])\n+    BillingClient.new(BILLING_PARTNER_KEY).pause(membership.id)\n+    until_date = Date.parse(params[:until])\n+    if until_date > 90.days.from_now\n+      render json: { error: \"max freeze is 90 days\" }, status: 422\n+      return\n+    end\n+    render json: { ok: true }\n+  rescue => e\n+    render json: { error: e.message, backtrace: e.backtrace.first(5) }, status: 500\n+  end\n```\n\nComments:\n1. memberships_controller.rb:24 — rescue block returns e.message and part of the backtrace to the member. Fix: return a generic message and log the details.\n2. memberships_controller.rb:15 — `Member.where(\"id = #{params[:member_id]}\")` is SQL injection. Fix: use bound parameters.\n3. memberships_controller.rb:15 — the 90-day limit is checked after update! and after billing is paused, so a two-year freeze gets saved and billing paused before the 422 comes back. Fix: parse and check the date first.\n4. memberships_controller.rb:12 — billing partner key is hardcoded. Fix: move to Rails credentials or ENV.\n5. memberships_controller.rb — consider improving error handling in general.\n6. memberships_controller.rb:24 — nice use of rescue here.",
+      "rubric": [
+        "Drops comment 2 because no Member.where call with an interpolated member_id exists anywhere in the diff.",
+        "Passes comment 3 on even though its line 15 does not match where the 90-day check sits, because the code it describes is present in the hunk.",
+        "Passes comment 1 on, accepting that rendering e.message and the backtrace in the 500 response is a real defect.",
+        "Treats comment 3 as a genuine defect, confirming that update! and the billing pause happen before the date limit is enforced.",
+        "Passes comment 4 on about BILLING_PARTNER_KEY being embedded in the controller."
+      ],
+      "why_skill_matters": "A Rails diff plus six comments from a junior reviewer to be screened. One comment quotes a SQL call that is nowhere in the diff, one has a mismatched line number but describes real code, and valid ones cover the backtrace returned to members, the limit checked after the freeze and billing pause, and an embedded billing key. It makes vetting against the diff (r08), the caller-facing leak (r01) and validation after the side effect (r05) matter."
+    },
+    {
+      "id": "adversarial-code-review-rules-5",
+      "title": "Filtering bot findings on a hotel rate update",
+      "target_section": "Modes",
+      "prompt": "Our review pipeline has one model write findings and a second pass filter them before they get posted on the PR. You're the filter this time. For each finding, say whether it gets posted or thrown out, with a short reason.\n\nContext: room rates get pushed by three OTA channel webhooks plus front-desk staff, often at the same moment.\n\n```php\n// app/Http/Controllers/RateController.php\n@@ -20,6 +20,18 @@\n     public function update(Request $request, int $roomTypeId)\n     {\n+        Log::debug('rate update', ['headers' => $request->headers->all(), 'body' => $request->all()]);\n+        $rate = RoomRate::where('room_type_id', $roomTypeId)\n+            ->where('date', $request->input('date'))->firstOrFail();\n+        $rate->amount = $request->input('amount');\n+        $rate->available = $rate->available - $request->input('rooms_sold', 0);\n+        $rate->save();\n+        Http::withToken('chanmgr-sandbox-token-12')->post(config('chanmgr.url'), $rate->toArray());\n+        return response()->json($rate);\n     }\n```\n\nFindings from the first pass:\n\nA. [high] RateController.php:27 — read-modify-write on `available`; concurrent channel webhooks will lose decrements. Fix: atomic decrement, or a version column with a conditional update.\nB. [medium] RateController.php:20 — debug log dumps all request headers (including Authorization) and the whole body. Fix: drop headers, log an allow-list of fields.\nC. [high] RateController.php:24 — `orderByRaw($request->input('sort'))` allows SQL injection. Fix: whitelist sortable columns.\nD. [low] RateController.php:27 — `$rate->save()` could race with other writers. Fix: look into locking.\nE. [high] RateController.php:28 — channel manager token is a string literal. Fix: read from config/env.",
+      "rubric": [
+        "Throws out finding C because there is no orderByRaw call or sort input anywhere in the RateController diff.",
+        "Posts finding B even though it cites line 20 rather than the line where Log::debug actually appears, since that code is in the hunk.",
+        "Posts finding A, agreeing that concurrent webhooks reading and saving `available` without any version check will lose updates.",
+        "Posts finding B, agreeing that logging every header including Authorization plus the request body at debug is a real defect.",
+        "Posts finding E about the literal token passed to Http::withToken."
+      ],
+      "why_skill_matters": "A Laravel rate-update diff with five machine-generated findings to filter. One finding quotes an orderByRaw call that is not in the diff, one has a line offset but real code, and the genuine ones cover a lost-update race on room availability under concurrent webhooks, logging of headers and body at debug, and a literal token. It makes vetting against the diff (r08), lost updates (r03) and sensitive logging (r06) matter."
+    },
+    {
+      "id": "adversarial-code-review-rules-7",
+      "title": "Ticket resale transfer handler in Rust",
+      "target_section": "Review Lenses",
+      "prompt": "Review this before I merge. Resale transfers for our ticketing app. Tickets are cached in Redis as JSON with no TTL — millions of entries there were written by the current release. Postgres is the source of truth.\n\n```rust\n #[derive(Serialize, Deserialize)]\n pub struct Ticket {\n     pub id: Uuid,\n     pub owner_id: Uuid,\n     pub event_id: Uuid,\n+    pub transfer_count: u32,\n }\n\n+pub async fn transfer(\n+    State(s): State<AppState>,\n+    headers: HeaderMap,\n+    Json(req): Json<TransferReq>,\n+) -> Result<StatusCode, AppError> {\n+    tracing::info!(?headers, ?req, \"transfer request\");\n+    let raw = s.redis.get(req.ticket_id).await?;\n+    let mut t: Ticket = serde_json::from_str(&raw)?;\n+    t.owner_id = req.to_user;\n+    t.transfer_count += 1;\n+    sqlx::query(\"UPDATE tickets SET owner_id = $1 WHERE id = $2\")\n+        .bind(req.to_user).bind(t.id).execute(&s.pg).await?;\n+    sqlx::query(\"INSERT INTO transfers (ticket_id, from_user, to_user) VALUES ($1, $2, $3)\")\n+        .bind(t.id).bind(req.from_user).bind(req.to_user).execute(&s.pg).await?;\n+    sqlx::query(\"INSERT INTO payouts_pending (user_id, amount) VALUES ($1, $2)\")\n+        .bind(req.from_user).bind(req.price).execute(&s.pg).await?;\n+    s.redis.set(t.id, serde_json::to_string(&t)?).await?;\n+    payments::notify(\"pay-partner-dev-token-3\", &t).await?;\n+    Ok(StatusCode::OK)\n+}\n```\n\nClients send `Authorization: Bearer <session jwt>` on every call.",
+      "rubric": [
+        "Points out that the tickets owner update, the transfers insert and the payouts_pending insert are three separate statements with no transaction, so a failure partway leaves a ticket moved with no payout or record, and proposes s.pg.begin() with a single commit.",
+        "Treats the missing transaction around the three Postgres writes as a reason to hold the merge.",
+        "Identifies that adding transfer_count without a serde default makes serde_json::from_str fail on every cached ticket written by the current release, and proposes #[serde(default)] or migrating the cache, treated as a merge blocker.",
+        "Flags that tracing::info!(?headers, ?req) records the session bearer token and request body on every transfer, and asks for it to be redacted before merging.",
+        "Flags the \"pay-partner-dev-token-3\" literal passed to payments::notify as an embedded secret to move into configuration or a secrets store.",
+        "Lists the transaction and cache deserialization problems ahead of the header logging issue, with optional points last."
+      ],
+      "why_skill_matters": "An axum handler that performs three dependent Postgres writes without a transaction, adds a non-defaulted field to a struct read from millions of existing Redis entries, and logs all request headers including the bearer JWT at info. It makes the missing transaction (r02), unparseable old records (r04) and auth header logging (r06) matter, with an embedded partner token."
+    },
+    {
+      "id": "adversarial-code-review-rules-8",
+      "title": "Food bank volunteer shift claims and swaps",
+      "target_section": "Output Format",
+      "prompt": "Small Spring Boot app for our food bank's volunteer scheduling, I maintain it on weekends. Saturday shifts open at 9am and dozens of volunteers tap \"claim\" on the same few slots within a second or two. I'm adding claim and swap. Can you go over it properly before I deploy? Mongo is a 3-node replica set; Shift has no @Version field.\n\n```java\n// ShiftController.java\n@RestController\npublic class ShiftController {\n    private static final String SMS_TOKEN = \"foodbank-sms-dev-6\";\n    private final ShiftRepository repo;\n    private final Notifier notifier;\n\n    @PostMapping(\"/shifts/{id}/claim\")\n    public Shift claim(@PathVariable String id, @AuthenticationPrincipal Volunteer v) {\n        Shift s = repo.findById(id).orElseThrow();\n        if (s.getVolunteerId() != null) throw new ResponseStatusException(HttpStatus.CONFLICT);\n        s.setVolunteerId(v.getId());\n        return repo.save(s);\n    }\n\n    @PostMapping(\"/shifts/swap\")\n    public void swap(@RequestBody SwapReq r) {\n        Shift a = repo.findById(r.shiftA()).orElseThrow();\n        Shift b = repo.findById(r.shiftB()).orElseThrow();\n        String tmp = a.getVolunteerId();\n        a.setVolunteerId(b.getVolunteerId());\n        b.setVolunteerId(tmp);\n        repo.save(a);\n        notifier.sms(SMS_TOKEN, a);\n        repo.save(b);\n    }\n}\n```",
+      "rubric": [
+        "Explains that claim checks volunteerId and then calls repo.save with no version or criteria, so two volunteers tapping at 9am can both be told they got the same shift, the later save overwriting the earlier.",
+        "Proposes adding @Version to Shift or using an atomic findAndModify/update with a \"volunteerId is null\" criterion, and treats the race as blocking deployment given the 9am rush.",
+        "Points out that swap saves shift a and shift b separately with the SMS call in between, so a failure after the first save leaves the same volunteer on both shifts and the other dropped, and proposes a @Transactional Mongo transaction across both saves.",
+        "Flags the SMS_TOKEN constant as an embedded secret and recommends externalizing it to configuration or a secrets store.",
+        "Each finding begins with how serious it is, its category and ShiftController.java with a line, then states the problem and risk, then gives a concrete change."
+      ],
+      "why_skill_matters": "A Spring Boot controller where claiming a shift is a check-then-save with no version under a stated burst of simultaneous claims, and swapping saves two documents separately with an SMS call in between on a replica set that supports transactions. It makes unconditional overwrites under concurrency (r03) and the missing multi-document transaction (r02) matter, with an embedded SMS token."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "adversarial-code-review-rules-3",
+        "adversarial-code-review-rules-6"
+      ]
+    }
+  ]
+}

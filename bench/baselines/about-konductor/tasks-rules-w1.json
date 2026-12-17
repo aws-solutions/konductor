@@ -1,0 +1,126 @@
+{
+  "format_version": 1,
+  "skill": "about-konductor",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-15T17:32:12.662Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "048a6fd67e70e10ba9a64c8b8b1453c5563e731fcedb2dee6b2865c98ef3b938",
+  "scenarios": [
+    {
+      "id": "about-konductor-rules-1",
+      "title": "New hire told to build the agent toolkit from source",
+      "target_section": "1. Install the CLI",
+      "prompt": "Day two at the new job. My lead dropped this in Slack and then logged off for the day:\n\n> the agent toolkit lives in our git org, just build it from source and link it, then you can hook it up to your assistant. ping me tomorrow if stuck\n\nI've never built one of our internal tools from source before. I'm on a MacBook and I have git and make installed. I don't know what language it's written in.\n\nWhat exactly do I type to get the command-line tool onto my machine, and how do I know it actually worked? After that, what are the next steps so I can start using it today? He mentioned \"hooking it up to your assistant\" but I don't know what that involves. I'd rather not bother him again tomorrow morning with basic questions, so please assume I know nothing of how this toolkit is put together.",
+      "rubric": [
+        "Tells the user to clone the team's toolkit repository, change into the cloned folder, build it with make, and run the make step that links the binary onto the PATH.",
+        "Gives a way to confirm the tool is now on the PATH and responds with its version.",
+        "Explains that \"hooking it up\" means first generating the config artifacts from the cloned repo and then installing them, which lands in the home directory unless a different target is chosen.",
+        "Finishes with a single command that opens a chat with the central coordinator agent as the place to start working today.",
+        "Uses a placeholder for the team's git org repository address instead of making one up, and does not state a specific version number the tool will print.",
+        "Lays the steps out as a brief numbered list running from clone to a first request, with deeper detail referenced rather than inlined."
+      ],
+      "why_skill_matters": "A new hire with only a vague Slack note from their lead asks how to get the tool built and what comes after. The note mentions building from source and linking, which makes the clone/build/link/verify path matter, and \"hook it up to your assistant\" makes the generate-then-install step and the session start matter. The unknown repo URL tests whether the answer invents one."
+    },
+    {
+      "id": "about-konductor-rules-2",
+      "title": "Install fails into a project that already has a .claude folder",
+      "target_section": "2. Install the agent content",
+      "prompt": "ok the CLI's installed and prints a version when I ask, so that part is done.\n\nNow I want the agents and procedures available inside my project repo, payments-api, for Claude's terminal coding tool. I went to the cloned toolkit folder and ran the install subcommand with a target pointing at ../payments-api. It came back with:\n\n```\nerror: required option not provided\n```\n\npayments-api already has a .claude folder in it (we use it for our own settings), so I assumed the installer would see that and figure out which assistant I'm using. Is that not how it works?\n\nAlso, someone on my team mentioned there's a build/generate step that's supposed to run before the install, and I skipped it because I didn't know what it was for. Does that matter?\n\nLast thing: once I get it to go through, how do I tell whether everything actually landed correctly, short of poking around folders by hand?",
+      "rubric": [
+        "Says the install command needs an explicit option naming the assistant tool (the Claude choice) and that the existing .claude folder in payments-api will not be used to work that out.",
+        "Explains the skipped generate step must run against the cloned toolkit folder first, and install then copies its output into ../payments-api through the target option.",
+        "Notes that if the target option were left off, the content would go into the home directory instead of payments-api.",
+        "Recommends running the built-in diagnostic command after the install to confirm everything registered and to get suggested fixes if not.",
+        "Does not invent a version number or a download URL; any value it does not know is shown as an obvious placeholder in otherwise copy-pasteable commands."
+      ],
+      "why_skill_matters": "The user hit an install error because they omitted the tool-selection option and assumed the .claude folder would be detected, and they skipped the generate step. This makes the explicit-assistant requirement, the two ordered install steps with target/default location, and the post-install diagnostic all matter."
+    },
+    {
+      "id": "about-konductor-rules-3",
+      "title": "Teammate's agent list doesn't match my install",
+      "target_section": "2. Install the agent content",
+      "prompt": "Installed everything last night following the steps (generate, then install). My teammate Priya sent me this from her laptop so I'd know what to expect:\n\n```\nagents: architect, security-reviewer, product-analyst, sre, planner, test-engineer, data-modeler  (7)\nprocedures: feature-pass, incident-review, design-review, threat-model, release-readiness  (5)\n```\n\nOn my machine I can't find incident-review anywhere, and I think I only have 6 agents. Is my install broken?\n\nSome context that might matter: I've been experimenting, so my home directory has config folders for two different assistants (Claude's tool and Amazon's). I only actually use the Amazon one day to day. I didn't pay much attention to the options when I ran install.\n\nShould I just zip up Priya's folders and copy them over? That seems fastest. If not, how do I figure out what I actually have and fix whatever's wrong?",
+      "rubric": [
+        "Does not treat Priya's list of 7 agents and 5 procedures as the reference for a correct install, explaining that installed content differs between installs and package updates.",
+        "Names the command run inside the chat session that lists what this particular install has, as the way to see what is really there.",
+        "Recommends running the built-in diagnostic command, which inspects the install and suggests how to fix problems such as the missing incident-review procedure.",
+        "Points out that install must be told explicitly which of the two assistants to target, since it won't choose based on the config folders present, and suggests re-running for the Amazon one if that was wrong.",
+        "Any commands given are copy-pasteable, using placeholders rather than invented values for package versions or the repository location."
+      ],
+      "why_skill_matters": "The user compares their install to a colleague's fixed list and suspects breakage, with two assistants' config folders present and a careless install. This makes not trusting a recalled list, the in-session listing command, the diagnostic command, and the explicit assistant choice all matter."
+    },
+    {
+      "id": "about-konductor-rules-4",
+      "title": "Which agent reviews our Terraform, and how many are there",
+      "target_section": "3. Start a session",
+      "prompt": "Got it installed (took forever, our proxy hates git). Now I'm staring at a terminal prompt.\n\nPractical question: I need something to look over our Terraform for the new VPC and flag security problems before Thursday's change board. Which agent do I start for that, is there a dedicated security one? What's the exact command to launch it?\n\nSecond, my manager is putting together a slide deck on our AI tooling and wants a number: how many agents does this thing come with? He also asked me for the version and a link to the repo for the slide.\n\nI'm on Claude's command-line tool, my teammate Dev uses Amazon's terminal assistant, so if the commands differ please give me both.",
+      "rubric": [
+        "Gives one command to open a chat with the central coordinator agent on Claude's tool and the equivalent command for Dev's Amazon tool.",
+        "Tells the user to describe the VPC Terraform security review to the coordinator rather than launching a security agent themselves, because the coordinator picks the specialist.",
+        "Does not hand the manager a fixed agent count as fact, explaining the number depends on the install and changes with updates.",
+        "Names the command run inside a chat session (for each tool) that shows what their install currently has, as the source for the slide.",
+        "Does not supply a made-up version number or repository link for the slide; uses placeholders or says these come from their own install."
+      ],
+      "why_skill_matters": "The user wants to pick a security agent directly and wants a fixed agent count, version and repo link for a slide. This makes the single coordinator entry point (with both tools), not invoking specialists directly, and not quoting a fixed inventory all matter, while the version/link request tests invention."
+    },
+    {
+      "id": "about-konductor-rules-5",
+      "title": "Non-technical PM asks what she can say to it",
+      "target_section": "4. Give it real work",
+      "prompt": "Hi! I'm a product manager, not an engineer. Our eng team set up this AI agent toolkit on my laptop, showed me how to open the chat once, and then ran to a meeting. I typed \"help\" and got a wall of text with slash-commands and agent names and honestly I panicked a bit.\n\nWhat can I actually ask it? Do I need to learn special commands, or memorize which agent does what? Here's what's on my plate this month:\n\n- writing up the requirements for letting customers reset their own passwords\n- getting someone to sanity-check the new public API doc for security issues\n- figuring out why Friday's release blew up halfway through\n- splitting the checkout redesign into chunks that two devs can work on at the same time\n\nCould you show me how I'd phrase these?\n\nAlso, when I want to reopen it tomorrow, what exactly do I type? I'm going to write it on a sticky note and put it on my monitor.",
+      "rubric": [
+        "Rewrites at least three of the PM's items (password reset requirements, API doc security check, Friday's failed release, splitting the checkout redesign) as plain sentences describing the result she wants.",
+        "The example phrasings contain no slash commands, flags, or agent names.",
+        "Tells her she doesn't need to memorize which agent handles what, because the coordinator chooses the specialists from her description.",
+        "Gives the single command for the sticky note that reopens a chat with the central coordinator agent.",
+        "The sticky-note command is exact and copy-pasteable, without invented options, version numbers or URLs."
+      ],
+      "why_skill_matters": "A non-technical user overwhelmed by command syntax lists four real tasks and asks how to phrase them and how to reopen the chat. This makes plain-language example requests across varied work, not needing to choose agents, and the single entry command all matter."
+    },
+    {
+      "id": "about-konductor-rules-6",
+      "title": "Fixing a wrong wiki paragraph on agents and SOPs",
+      "target_section": "5. The model, in one paragraph",
+      "prompt": "I'm writing our team's internal wiki page on the agent toolkit we adopted, and I keep tripping over the vocabulary. Here's my draft so far:\n\n> The toolkit has a bunch of agents. You pick the right agent for your job, e.g. the architect agent for design work. Agents run SOPs, and SOPs load knowledge packs.\n> Version: ???\n> Repo: ???\n\nTwo engineers already told me this is wrong but neither could explain why in a way I understood.\n\nCan you fix the paragraph so it's accurate? What's the actual relationship between an agent, a knowledge pack and a SOP, and who talks to whom? Also, people will ask: when someone hands it a big job that spans several steps, does it just fire everything off at once and hope for the best?\n\nKeep it short, it's a wiki, not a novel. Fill in the version and repo lines too if you can.",
+      "rubric": [
+        "The corrected text says the user talks to one coordinator, SOPs are named multi-step procedures, specialist agents do the actual work, and knowledge packs are modules those specialists pull in when needed.",
+        "Corrects the draft's chain: SOPs do not load knowledge packs; the specialist agent is what draws on them.",
+        "Removes the \"you pick the right agent\" claim, stating that users describe the outcome and the coordinator delegates to the specialist.",
+        "Answers the multi-step question by saying the coordinator reviews what each specialist produced before the next phase starts.",
+        "Leaves the version and repo lines as placeholders, or says they must come from the team's own install, rather than inventing values."
+      ],
+      "why_skill_matters": "A wiki draft gets the relationships wrong (users picking agents, SOPs loading knowledge) and leaves version/repo blank. This makes the concise structural model, the no-direct-agent-choice point, and the verification between stages matter, and the blanks test invention."
+    },
+    {
+      "id": "about-konductor-rules-7",
+      "title": "Skeptical staff engineer plans a full feature pass",
+      "target_section": "4. Give it real work",
+      "prompt": "Staff eng here, and I'll be honest, I'm skeptical. The team wants to use this agent orchestration toolkit for our next feature: customers can export invoices to CSV and schedule recurring exports (weekly/monthly, emailed to a finance contact). I'd like a single request that takes it from requirements through design, task breakdown and test coverage.\n\nQuestions:\n\n1. What do I literally type? Do I have to call a requirements agent, then a design agent, then a planning agent, in sequence, with some special syntax?\n2. If the design step produces garbage, does the next stage just happily build on top of it? That's my biggest worry with these tools.\n3. Quick mental model: how do agents, SOPs and the knowledge modules relate to each other? I have five minutes before standup.\n\nAlso, which version handles this best? We're pinned to whatever we cloned back in October.",
+      "rubric": [
+        "Gives an example request for the invoice CSV export and scheduling feature written as an ordinary sentence of the desired result, with no agent names or special syntax.",
+        "Says there's no need to call requirements, design and planning agents one after another; the coordinator routes the work from the single request.",
+        "Addresses the garbage-design worry by stating the coordinator checks each specialist's output before the following stage, so a bad design isn't silently built upon.",
+        "Gives a brief model: one coordinator the user talks to, SOPs as named multi-step procedures, specialist agents doing the work, and knowledge modules those specialists load as needed.",
+        "Does not claim a specific version handles this best or invent release details for their October clone."
+      ],
+      "why_skill_matters": "A skeptical engineer wants one request for a full multi-phase feature, worries over bad intermediate output, and wants a quick mental model. This makes plain-language requests, coordinator routing, verification between stages, and the structure explanation matter, and the version question tests invention."
+    },
+    {
+      "id": "about-konductor-rules-8",
+      "title": "Terse request for every command from zero to first prompt",
+      "target_section": "1. Install the CLI",
+      "prompt": "zero to first prompt. fresh linux box, git + make + go already installed. the toolkit repo is in our gitlab, I'll paste the URL in myself. installing into my home dir is fine. I use Amazon's terminal assistant, not Claude.\n\ndon't want an essay. I want every command, in order, and a way to tell each stage worked before I move on to the next one.\n\nfirst thing I'll ask it once it's running: design a webhook retry service with exponential backoff and a dead-letter queue.",
+      "rubric": [
+        "Gives clone, change into the folder, build with make, link with make, and a version check confirming the tool is on the PATH.",
+        "Has the generate step run from the clone before install, and notes install goes to the home directory by default so no target option is needed here.",
+        "The install command explicitly names Amazon's assistant through the tool-selection option, and says it will not be inferred.",
+        "Uses the built-in diagnostic command as the check that the install stage worked.",
+        "Gives one command to open a chat with the central coordinator agent, then shows the webhook retry design typed as a plain sentence.",
+        "Uses a placeholder for the gitlab repository URL and does not invent a version number.",
+        "Presents the path as a brief numbered list running from clone to the first webhook request, with extra detail only pointed to."
+      ],
+      "why_skill_matters": "A terse user wants the full sequence with per-stage checks, is installing to the default location for Amazon's assistant, and will supply their own repo URL. This makes the build/link/verify path, the generate-then-install order and default target, the explicit assistant choice, the diagnostic check and the single session command all matter."
+    }
+  ]
+}

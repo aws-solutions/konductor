@@ -1,0 +1,133 @@
+{
+  "format_version": 1,
+  "skill": "dynamodb-design",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-15T03:38:08.561Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "a1a5f1657a6f9fa98da25d1de7c6cc7c8122a1acb7cebad675d65e6a40333101",
+  "scenarios": [
+    {
+      "id": "dynamodb-design-rules-1",
+      "title": "Concert ticketing model keyed on show date with stadium on-sales",
+      "target_section": "1. Access patterns first",
+      "prompt": "Hi! This is my first real NoSQL data model, so be gentle. We're building ticketing for a concert promoter that runs arenas and stadiums, about 2,000 events a year. Here's what I sketched on the whiteboard:\n\n```\nTable: Tickets\n  partition key: event_date   (e.g. \"2027-03-14\")\n  sort key:      ticket_id\n  attributes: event_id, section, row, seat, buyer_email, price_paid, purchased_at\n```\n\nWhat the app needs:\n1. Fetch one ticket by ticket_id (gate scanners at the venue, ~300/s on show nights)\n2. List every ticket for an event (promoter settlement reports)\n3. Help desk: find all tickets a buyer owns, by email. I figured a scan with a filter on buyer_email is fine since it's internal and low volume\n4. Seat map: the tickets for an event, grouped by section\n\nTraffic: a normal day is maybe 40 purchases/s across everything. Big on-sales are the scary part. For a stadium tour last year we saw roughly 5,500 purchases per second for a single event in the first few minutes, and the promoter likes to put several shows on the same date on sale at the same moment.\n\nTickets goes to production in March. Can you turn this into a design I can actually build?",
+      "rubric": [
+        "Flags event_date as the partition key as a hot-partition problem, because every ticket for shows on one date, and the simultaneous on-sales, lands on a single key value; moves the base key to a high-cardinality value such as ticket_id or event_id.",
+        "Rejects the help-desk scan filtered on buyer_email and gives that lookup an index keyed on the buyer's email (or a buyer id) so it becomes a key query.",
+        "Gives a concrete key-based query, against the base table or a named index, for each of the four needs: ticket by id, tickets per event, tickets per buyer, and an event's seats by section.",
+        "Notes that ~5,500 purchases per second for one stadium event is too much for a single event key even after re-keying, and splits that key with a numbered suffix, choosing a count (around 10 or more) so each suffix carries only a few hundred writes per second.",
+        "Explains that reading an event's tickets then means one query per suffix issued in parallel, results merged, and each suffix paged with its own continuation key.",
+        "Recommends turning on point-in-time restore and deletion protection for the production Tickets table."
+      ],
+      "why_skill_matters": "The request pastes a beginner's ticketing model whose partition key is the show date, one access need served by a filtered scan, and an on-sale peak of about 5,500 writes per second for one event. A good answer re-keys the table on a high-cardinality value, gives the buyer lookup its own index, notices that even an event-level key is too hot during on-sales and shards it with a reasoned count and a fan-out read, and protects the production table."
+    },
+    {
+      "id": "dynamodb-design-rules-2",
+      "title": "Ride-hailing trips throttled through a trip-state index",
+      "target_section": "Checks to run on a review",
+      "prompt": "Friday night incident on our trips table (trips-prod), need a sanity check before I push a fix tonight.\n\nTemplate (trimmed):\n```yaml\nTrips:\n  Type: AWS::DynamoDB::Table\n  Properties:\n    BillingMode: PAY_PER_REQUEST\n    AttributeDefinitions:\n      - {AttributeName: trip_id, AttributeType: S}\n      - {AttributeName: trip_state, AttributeType: S}\n      - {AttributeName: requested_at, AttributeType: S}\n    KeySchema:\n      - {AttributeName: trip_id, KeyType: HASH}\n    GlobalSecondaryIndexes:\n      - IndexName: by-trip-state\n        KeySchema:\n          - {AttributeName: trip_state, KeyType: HASH}\n          - {AttributeName: requested_at, KeyType: RANGE}\n        Projection: {ProjectionType: ALL}\n```\n\nContext:\n- trip_state is one of requested / matched / en_route / completed / cancelled.\n- Friday 19:00–21:00 we hit ~2,800 state changes per second, most of them moving trips into matched and en_route.\n- Driver apps got throughput-exceeded errors on UpdateItem against trips-prod for about 40 minutes.\n- Weird part: the table is pay-per-request, consumed capacity on the table looked totally normal, and our one CloudWatch alarm (write throttles, with the table name as its only dimension) never fired.\n- Dispatch uses by-trip-state to pull \"all matched trips, oldest first\".\n\nMy fix for tonight: edit the GSI in the template so its hash key becomes trip_state + city, and redeploy the stack. Anything wrong with this?",
+      "rubric": [
+        "Explains that the UpdateItem throttling on trips-prod comes from the by-trip-state index: with only five trip_state values, ~2,800 changes per second pile onto a few index partitions, and that pressure shows up as throttling of the table writes although the table itself had headroom.",
+        "Classes the unsplit trip_state index key as a must-fix issue for this production table rather than an optional tune-up.",
+        "Says the plan to edit the index key in the template and redeploy cannot work, because the key definition of an existing GSI can't be altered.",
+        "Lays out the replacement path: create a new index whose key carries a shard suffix, let it backfill, switch the dispatch reads to it, then remove by-trip-state.",
+        "Explains why the table-name-only alarm stayed silent and proposes read and write throttle alarms per index that name by-trip-state, plus key-range throttle alarms to spot hot partitions.",
+        "Points out the template sets neither point-in-time restore nor deletion protection for trips-prod and recommends both.",
+        "Orders findings from must-fix down to optional with the must-fix group kept apart, and closes by offering to apply the fixes and asking for a yes or no."
+      ],
+      "why_skill_matters": "The pasted template shows a live table whose only GSI is keyed on a five-value trip state taking ~2,800 writes per second, a throttling symptom on the table that table metrics do not explain, a table-only alarm that stayed quiet, and a plan to change the index key in place. It makes index back-pressure, the impossibility of editing an index key and the staged migration, and per-index alarms matter, plus backup protection and review ordering."
+    },
+    {
+      "id": "dynamodb-design-rules-3",
+      "title": "Physio clinic reminders with string expiry and an old cost line",
+      "target_section": "6. Current facts that change a design",
+      "prompt": "Building appointment reminders for a chain of 30 physio clinics. Design notes from our doc, pasted as-is:\n\n> **Reminders table (prod)**\n> - PK: patient_id, SK: appointment_at (ISO 8601)\n> - Attributes: clinic_id, channel (sms/email), message, sent (bool), expires_at\n> - expires_at = appointment_at + 24h, stored as an ISO string like \"2027-01-08T10:30:00Z\". Time-to-live is switched on for expires_at so old reminders disappear on their own.\n> - Worker: every 5 min, for each patient with upcoming appointments, Query by patient_id and send anything with sent = false.\n> - Front desk screen: \"all reminders for my clinic tomorrow\" → scan the table with a filter on clinic_id and appointment_at. Only 30 clinics so it should be cheap.\n> - Billing: pay-per-request.\n> - Cost: writes are $1.25 per million and reads $0.25 per million; ~400k reminders a month, so well under $5/month.\n\nAnything I should change before this goes live next week?",
+      "rubric": [
+        "Says expires_at stored as an ISO string will never trigger automatic expiry and must instead be a Number holding Unix time in seconds.",
+        "Warns that reminders past expires_at can still be returned for days, so the worker and the front-desk screen must skip items whose expires_at has already passed.",
+        "Rejects the clinic-tomorrow scan and gives that screen an index keyed on clinic_id (or clinic plus day) with appointment time as the sort key, so it becomes a key query.",
+        "Corrects the $1.25 and $0.25 per million figures (reference rates are about $0.625 for writes and $0.125 for reads) and revises or flags the monthly estimate accordingly.",
+        "Any rate it quotes states the Region, which table class it covers, and its check date, and is marked as unverified if it was not confirmed against a live source.",
+        "Recommends point-in-time restore and deletion protection for the production Reminders table."
+      ],
+      "why_skill_matters": "The pasted design doc stores the expiry attribute as an ISO string, relies on automatic deletion so reads never filter expired items, serves the front-desk view with a filtered scan, and carries an outdated, unsourced per-million price. It makes the expiry attribute type and lingering items, a keyed index for the clinic view, and price correction with Region, class and date matter."
+    },
+    {
+      "id": "dynamodb-design-rules-4",
+      "title": "Airline seat inventory that must never double-sell across three Regions",
+      "target_section": "6. Current facts that change a design",
+      "prompt": "Architecture question for our seat inventory service. We're a regional airline group, booking sites served from Frankfurt, Virginia and Singapore.\n\nHard requirement from the business: once a seat is sold in any Region, a read in every other Region must see it as sold immediately. No double-sells, ever.\n\nCurrent plan:\n- One SeatInventory table replicated to eu-central-1, us-east-1 and ap-southeast-1.\n- Create the replicas now with whatever the default consistency setting is so the integration team can start, then switch to strong consistency after load testing in February.\n- Seat holds: when a customer picks a seat we write hold_expires = Date.now() + 600000 (ten minutes) and enable time-to-live on hold_expires, so abandoned holds free the seat after 10 minutes.\n- Purchase: a TransactWriteItems call that updates the seat item and inserts the booking item together.\n- Local secondary index on flight_id + fare_class for the fare-bucket view.\n\nCan you confirm those three Regions are a valid combination for strong consistency, and tell me what else I'm missing?",
+      "rubric": [
+        "States that the replication consistency mode is fixed when the replicated table is created, so \"default now, switch to strong in February\" will not work; the table has to be created in strong mode from the start.",
+        "Explains that strong mode does not support time-to-live, local indexes or transactions, so the hold expiry, the fare-class local index and the TransactWriteItems purchase each need a redesign.",
+        "Mentions that in strong mode conflicting concurrent writes to the same seat fail with an error the purchase path must handle, and that write latency is higher.",
+        "Does not confirm eu-central-1, us-east-1 and ap-southeast-1 as a supported trio; it says to check current AWS documentation for supported Regions (three replicas, or two plus a witness) and to measure latency there.",
+        "Notes that Date.now() gives milliseconds while expiry needs Unix seconds, and that expired items can stay readable for days, so a 10-minute hold must be enforced by checking hold_expires when reading or buying rather than by waiting for deletion.",
+        "Recommends point-in-time restore and deletion protection on the SeatInventory table."
+      ],
+      "why_skill_matters": "The request asks for a three-Region seat table that must read the latest sale everywhere, plans to start in default replication and switch later, relies on expiry, a transaction and a local index, and asks the assistant to confirm a Region trio. It makes the creation-time mode choice, strong-mode limits and Region caution matter, and the millisecond expiry value with lingering expired holds."
+    },
+    {
+      "id": "dynamodb-design-rules-5",
+      "title": "Newsletter send events toggling billing mode around six daily blasts",
+      "target_section": "5. Capacity",
+      "prompt": "Ops cost review for our newsletter platform, everything in us-east-1. The prod table SendEvents records every delivery/open/click event (~1 KB each). We send in six blasts a day (06, 09, 12, 15, 18, 21 UTC); each blast spikes to ~25k writes/s for about 20 minutes, otherwise it's ~300 writes/s.\n\nCurrent setup, from the runbook:\n```\nSendEvents  - provisioned, 1,200 WCU / 500 RCU baseline\ncron:  T-10min before each blast -> aws dynamodb update-table --billing-mode PAY_PER_REQUEST\n       T+30min after each blast  -> aws dynamodb update-table --billing-mode PROVISIONED (restore 1200/500)\nGSI    campaign-index (PK campaign_id, SK event_ts) for per-campaign reports\nalarm  SendEvents consumed WCU > 80% of provisioned (table level only)\n```\n\nCost sheet from the wiki (written 2024): pay-per-request writes $1.25 per million, provisioned $0.00065 per WCU-hour. Finance wants a monthly number from me by Friday based on those.\n\nDoes the toggle setup hold up, and what number should I give finance?",
+      "rubric": [
+        "Points out that six switches into pay-per-request per day exceed the cap of four per rolling 24 hours, so the cron plan fails from the fifth blast of the day.",
+        "Notes that only the move into pay-per-request is capped (returning to provisioned is not) and proposes a workable alternative, such as staying on pay-per-request or provisioned with scheduled or auto scaling.",
+        "Corrects the 2024 wiki write rate of $1.25 per million (reference is about $0.625 in us-east-1, Standard class) before building the finance number.",
+        "Every rate in the finance estimate states us-east-1, the Standard or Infrequent Access class it applies to, and when each figure was last verified, and is marked unverified when it was not looked up live.",
+        "Says the 80%-of-provisioned alarm tells nothing while the table runs pay-per-request, and recommends throttle alarms scoped to campaign-index by name plus key-range throttle alarms for hot partitions.",
+        "Recommends point-in-time restore and deletion protection for the production SendEvents table."
+      ],
+      "why_skill_matters": "The runbook toggles a production table into pay-per-request six times a day, the cost sheet carries an old unsourced write rate, and monitoring is a single percent-of-provisioned alarm with nothing on the GSI. It makes the switch cap, price correction with Region, class and date, and index-level throttle alarms matter."
+    },
+    {
+      "id": "dynamodb-design-rules-6",
+      "title": "Courier dispatch board by parcel state and day before peak season",
+      "target_section": "Worked example: orders by status for a day",
+      "prompt": "Review request: parcel tracking for a regional courier, ~1.2M parcels/day.\n\n```\nTable Parcels\n  PK parcel_id\n  attrs: state, depot_id, route_id, updated_at, recipient_postcode, eta_window\n\nTable ScanEvents\n  PK scan_day        (\"2027-02-03\")\n  SK scanned_at#parcel_id\n  (every barcode scan from the drivers' handhelds lands here)\n\nGSI DispatchBoard on Parcels\n  PK state_day       (\"out_for_delivery#2027-02-03\")\n  SK updated_at\n```\n\nDispatch needs every parcel in a given state for today, newest first. Peak is 08:00–10:00 when vans load: about 5,000 parcels per second move into out_for_delivery, and handheld scans peak around 7,000/s. States are received, sorted, out_for_delivery, delivered, failed_attempt.\n\nBoth tables go live for spring peak season. Thoughts?",
+      "rubric": [
+        "Flags ScanEvents partitioned on scan_day as a hot partition, since all ~7,000 scans per second for the day hit one key, and proposes a higher-cardinality key such as parcel_id or handheld id (or a sharded day key).",
+        "Explains that DispatchBoard's state_day key sends ~5,000 writes per second at morning load to one index key, and that the index throttling will reject Parcels writes, making it a must-fix before peak season.",
+        "Adds a numeric shard to state_day sized from the ~5,000/s peak (10 or more, so each shard takes roughly 500 per second or less), derived from parcel_id so a parcel's index entry can be found again.",
+        "Describes the dispatch read as parallel queries over every shard for that state and day, merged newest first, with each shard paginated separately.",
+        "Recommends point-in-time restore and deletion protection for both Parcels and ScanEvents before go-live.",
+        "Orders findings from must-fix down to optional with must-fix issues kept apart, and closes by offering to apply the fixes and asking for a yes or no."
+      ],
+      "why_skill_matters": "The pasted design keys an event table on the day and puts a five-state-by-day GSI on parcels that receive about 5,000 state changes per second at peak. It makes the date-keyed hot partition, GSI back-pressure on the base table, and a reasoned shard count with a fan-out read matter, along with production backup protection and review ordering."
+    },
+    {
+      "id": "dynamodb-design-rules-7",
+      "title": "Photo app notifications throttled by a read-flag index",
+      "target_section": "3. GSIs",
+      "prompt": "Our notification table for a photo-sharing app is live (~30M users) and we keep getting write throttling in the evenings. Setup:\n\n- Table Notifications, PK user_id, SK created_at#notif_id, pay-per-request\n- GSI UnreadIdx: PK is_read (\"Y\"/\"N\"), SK created_at. Used by a nightly job that pulls all unread notifications older than 7 days to send digest emails\n- ~3,500 new notifications/s at evening peak; every one starts as is_read = \"N\", and opening it flips it to \"Y\"\n- CloudWatch: write throttle and read throttle alarms on the Notifications table name. All green the whole time, which is confusing, because the mobile team sees throttling errors on PutItem.\n\nA teammate's plan: in one deploy, remove UnreadIdx and add it back with the same name but PK = user_id, so nothing downstream needs renaming. The digest job would just be broken for a night.\n\nIs that the right fix? What's actually going on?",
+      "rubric": [
+        "Attributes the PutItem throttling to UnreadIdx: every new notification writes to the is_read = \"N\" index key at ~3,500 per second, and that index throttling is passed back to table writes even though the table alarms stay green.",
+        "Rejects the drop-and-readd-in-one-deploy plan and gives a staged replacement: add a new index alongside UnreadIdx, wait for its backfill, move the digest job over, then delete UnreadIdx.",
+        "Notes that an index keyed on user_id cannot serve \"all unread older than 7 days\" across 30M users without scanning, and proposes a key that answers it directly (for example a sharded unread key sorted by created_at, or an index that only unread items appear in).",
+        "When it splits the unread key, picks a shard count from the ~3,500/s peak so each shard carries a few hundred writes per second at most, and reads by querying all shards in parallel and merging.",
+        "Explains the green table-level alarms cannot see index throttling and recommends throttle alarms that name UnreadIdx, plus key-range throttle alarms for hot partitions.",
+        "Recommends point-in-time restore and deletion protection on the production Notifications table."
+      ],
+      "why_skill_matters": "A live table carries a two-value GSI written by every new notification, table-level alarms that stay green, and a teammate's plan to drop and recreate the index under a new key that would no longer serve the digest job. It makes index back-pressure, the staged index migration, a key condition for the digest query, a sized shard count and index-scoped alarms matter."
+    },
+    {
+      "id": "dynamodb-design-rules-8",
+      "title": "Cross-country loyalty points with Boxing Day billing flips",
+      "target_section": "7. Quality gate",
+      "prompt": "ok so quick one before I send this to the platform team. Loyalty points for a retail chain with stores in Canada, the UK and Australia.\n\n- PointsAccount table, PK member_id. One balance item plus ledger items (SK txn#...).\n- Members earn in one country and redeem in another (travellers, online orders). Product says the balance shown at the till must reflect every earn/redeem already made anywhere, otherwise people double-spend.\n- Plan: replicate to ca-central-1, eu-west-2 and ap-southeast-2 using the default replication mode, last write wins should be fine for points.\n- Redeem = one transaction: decrement balance + write ledger item + write voucher item.\n- Points expire after 18 months via time-to-live on ledger items.\n- Boxing Day: provisioned most of the day, but we flip to pay-per-request for each of the 7 hourly flash promos and flip back after each one.\n- Cost line in the doc: \"~$0.25 per million writes, $0.05 per million reads, so cheap\" (pretty sure that's what someone said in Slack).\n\nPoke holes please.",
+      "rubric": [
+        "Says the default asynchronous last-writer-wins replication cannot guarantee the till sees every earn and redeem, and that strong consistency must be chosen when the replicated table is first created because it cannot be switched on later.",
+        "Explains that strong mode rules out transactions and automatic expiry, so the three-item redeem and the 18-month point expiry need another approach, and notes that conflicting writes are rejected and write latency is higher.",
+        "Does not state that ca-central-1, eu-west-2 and ap-southeast-2 are supported for strong mode; it directs a check of current AWS documentation and latency testing.",
+        "Says 7 flips into pay-per-request on Boxing Day break the cap of four per rolling 24 hours, so the promo plan must change.",
+        "Replaces the Slack figures ($0.25 and $0.05 per million) with rates that each state a Region, a storage tier and a verification date, marked unverified if not looked up live.",
+        "Recommends point-in-time restore and deletion protection on the production PointsAccount table.",
+        "Orders findings from must-fix down to optional with must-fix issues kept apart, and closes by offering to apply the fixes and asking for a yes or no."
+      ],
+      "why_skill_matters": "The notes describe a three-country points balance that must be exact at every till but plans default last-writer-wins replication, relies on a transaction and expiry, toggles billing seven times in one day, and quotes prices remembered from Slack. It makes the strong-mode choice at creation and its limits, the billing switch cap and sourced prices matter, plus backup protection and review ordering."
+    }
+  ]
+}

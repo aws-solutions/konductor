@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "sprint-planning",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-15T18:24:32.438Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "e52ea1ebc4f1389c6109c45a6a140e8e94799cf795baf9e6a7efa6ee52730a9b",
+  "scenarios": [
+    {
+      "id": "sprint-planning-rules-1",
+      "title": "Thermostat firmware plan for a scrum master to review Friday",
+      "target_section": "Session Start",
+      "prompt": "I'm in a board meeting all day tomorrow and then on a flight, so don't ask me anything, I won't see it. Draft next two-week sprint for the thermostat firmware team. Priya (our scrum master) reads it Friday and enters it into Jira herself afterwards. Below are the files I have.\n\nteam.txt\n```\nPriya Nair   - scrum master, no dev tickets\nTomás Reyes  - firmware\nHana Kim     - firmware, the only one who knows our BLE stack\nJordan Ellis - QA / test automation\n```\n\npto.txt\n```\nHana  - out Mon-Wed of week 2\nJordan - out Friday of week 1\n```\n\njira.txt\n```\nProject: THERM\nComponents: Radio, Power, HVAC-Control, Test\n```\n\nbacklog.csv\n```\nkey,summary,points,notes\nTHERM-212,BLE pairing drops after OTA update,3,BLE\nTHERM-219,BLE mesh relay for multi-room setups,5,BLE\nTHERM-220,Configurable BLE advertising interval,2,BLE\nTHERM-225,Low-battery shutdown threshold,2,\nTHERM-230,HVAC short-cycle protection,3,\nTHERM-231,Hardware-in-loop test for short-cycle,2,needs Jordan's rig\nTHERM-240,Refactor logging ring buffer,3,\nTHERM-241,Update flashing runbook,1,\n```\n\nWe usually do 10 points a person per sprint.",
+      "rubric": [
+        "Treats the team makeup taken from team.txt (Priya doing no dev tickets, three developers) as an assumption that is named as such in the answer.",
+        "Labels the use of project THERM and the four components from jira.txt as assumptions rather than confirmed facts.",
+        "Delivers a complete plan assigning the THERM tickets to people instead of ending with questions for the user.",
+        "Contains a distinct step saying Priya or the user must explicitly approve before the first THERM ticket is created or edited in Jira.",
+        "Notices that the BLE tickets (212, 219, 220, 10 points) all land on Hana and exceed what she alone can carry given her days out, and proposes deferring or reassigning part of it.",
+        "States that no Jira tickets have been made or updated by this answer."
+      ],
+      "why_skill_matters": "The user forbids questions and hands over roster, leave and project files for a plan someone else executes later, which makes the assumption labelling and the separate go-ahead step matter. All three BLE tickets need Hana, whose time is reduced, so per-person load checking matters beyond the team total."
+    },
+    {
+      "id": "sprint-planning-rules-2",
+      "title": "Hospital shift-swap feature doc into GitLab",
+      "target_section": "Task Hierarchy",
+      "prompt": "We're a 3-person team (Ama, Lukas, Rin) on a hospital staff scheduling app. Two-week iterations, GitLab issues with weights, and we can nest issues under parent issues. Here's the doc from product:\n\n---\n**Objective (H1):** cut unfilled nursing shifts by 20%.\n\n**Shift Swap** — lets nurses trade shifts with manager approval. Expect about three iterations.\n\nPhase 1 (this iteration, milestone \"It-22\"):\n- Swap request API — 3 (Ama)\n- Approval rules engine (seniority, overtime caps, certification match) — 8 (Lukas)\n- Swap notification emails — 2 (Rin)\n- Swap request form in the web app — 5 (Rin)\n- Audit log of swaps — 2 (Ama)\n\nPhase 2: manager approval dashboard, payroll export.\nPhase 3: per-union rule configuration.\n---\n\nCan you set this up in GitLab for us — the overall objective, Shift Swap, the phases, and the issues for It-22? Show me exactly what you'd create.",
+      "rubric": [
+        "Creates the H1 objective, Shift Swap and the phase groupings as parent issues without the It-22 milestone, putting only the Phase 1 work issues on It-22.",
+        "Does not place Phase 2 or Phase 3 work (dashboard, payroll export, union rules) in It-22.",
+        "Leaves the objective, Shift Swap and phase parents without any weight, with weights only on the individual work issues.",
+        "Breaks the 8-weight approval rules engine into several issues of at most 5 each (for example by rule type) instead of scheduling it as one issue.",
+        "Presents the approval engine breakdown as a suggestion for Lukas or the team to accept or change.",
+        "Says the GitLab issues and milestone assignments have not been made yet and waits for approval of the whole list."
+      ],
+      "why_skill_matters": "A product doc describes a multi-iteration feature under a half-year objective with phases, which makes it matter which levels get the iteration milestone and which carry weight. One Phase 1 item is estimated at 8, so it must be split before scheduling."
+    },
+    {
+      "id": "sprint-planning-rules-3",
+      "title": "Volunteer app cycle with a grant report due mid-sprint",
+      "target_section": "Story Point Sizing",
+      "prompt": "hey, can you plan our next sprint in ClickUp? It's just me (Sol) and Femi, two weeks, we each do about 10 points.\n\nThe big thing: our funder needs the grant impact report export working by Thursday of week 2. Femi estimated it at 8 and thinks we should keep it as one card so nothing slips through the cracks before the deadline.\n\nOur list:\n- Grant impact report export (CSV + PDF, pulls volunteer hours by program) — 8\n- Volunteer hours rounding bug — 1\n- Background check status sync with Checkr — 3\n- Org admin invite flow — 3\n- Signup form accessibility fixes — 2\n- SMS shift reminders via Twilio — 8 (nice to have, board keeps asking)\n- Rebuild the volunteer-to-opportunity matching algorithm — 13 (realistically next quarter)\n\nWrite out the ClickUp cards you'd make.",
+      "rubric": [
+        "Splits the 8-point grant impact report into pieces of 5 or fewer (such as data query, CSV, PDF) rather than keeping one card as Femi suggested.",
+        "Calls the report breakdown a proposal for Sol and Femi to confirm.",
+        "Keeps SMS reminders and the matching rebuild as single backlog cards with no child cards created for them.",
+        "Commits roughly 16 to 18 of the 20 points and does not pull SMS reminders in just to use the remaining room.",
+        "Warns that the plan is near the 20-point limit once committed work passes about 16 points.",
+        "Says none of the ClickUp cards exist yet and asks for approval of the full set before making them."
+      ],
+      "why_skill_matters": "An 8-point deadline item with a teammate arguing to keep it whole tests splitting regardless of deadline. Two large items clearly will not fit and must be parked intact, and the in-scope total lands near the limit so slack and warnings matter."
+    },
+    {
+      "id": "sprint-planning-rules-4",
+      "title": "Routing team leftovers into a YouTrack sprint not yet created",
+      "target_section": "Sprint Rollover",
+      "prompt": "Sprint 31 on the route-planning team (YouTrack, project RT) closes tomorrow and these won't be done:\n\n```\nRT-88  Optimizer timeout handling      Wei    3  in progress, about half done\nRT-91  Depot geofence import           Marta  5  not started\nRT-93  Driver app offline sync fix     Wei    2  in review\nRT-95  Carrier API retry backoff       Jonas  3  in progress\n```\n\nSprint 32 doesn't exist on the board yet. These are already earmarked for it:\n\n```\nRT-100 Fuel surcharge calculation      Marta  5\nRT-102 ETA model tuning                Wei    5\nRT-104 Load balancing across depots    Jonas  3\nRT-105 Shipment tracking webhook       Jonas  3\n```\n\nMarta is on vacation the whole first week of sprint 32. Usual setup: 10 points per person, two weeks. Sort out the move for me.",
+      "rubric": [
+        "Lists RT-88, RT-91, RT-93 and RT-95 each with its owner and points and asks the user to confirm before they are moved.",
+        "Recomputes sprint 32's load with the 13 carried points added to the 16 earmarked points (29 total) and compares it to capacity.",
+        "Flags that Marta would hold 10 points (RT-91 plus RT-100) while only available for half the sprint, and suggests moving or deferring one.",
+        "Gives Wei's and Jonas's individual totals for sprint 32 (Wei 10, Jonas 9) rather than only a team figure.",
+        "Warns that sprint 32 is over capacity and proposes dropping items to bring it back to around 80 to 90 percent.",
+        "States that sprint 32 has not been created and no RT issue has been moved yet."
+      ],
+      "why_skill_matters": "Unfinished work must move to a sprint that does not yet exist, with new work already earmarked, so listing carried items for confirmation and recomputing the load matters. Marta's vacation makes her individually overloaded and the combined total exceeds the team limit."
+    },
+    {
+      "id": "sprint-planning-rules-5",
+      "title": "Claims platform backlog where only one person knows Oracle",
+      "target_section": "Capacity Tracking",
+      "prompt": "Insurance claims platform, Jira project CLM, four devs: Oksana, Ben, Carla, Dev. 10 pts each, two weeks. Oksana is the only one who can touch the legacy Oracle stuff. Everything else anyone can pick up.\n\nBacklog in priority order:\n\nCLM-301 Port claim-adjust stored proc to Postgres — 5 — Oracle\nCLM-302 Reconcile Oracle nightly batch totals — 3 — Oracle\nCLM-305 Remove Oracle trigger on claims_audit — 3 — Oracle\nCLM-310 Claims search API pagination — 3\nCLM-311 Adjuster dashboard filters — 5\nCLM-314 Fraud score webhook — 5\nCLM-316 Spring Boot 3.3 upgrade — 3\nCLM-318 PDF letter template fixes — 2\nCLM-320 Load test claims intake — 3\nCLM-322 Retry policy for document OCR — 3\nCLM-325 Feature flag cleanup — 2\nCLM-327 Failover runbook — 1\nCLM-330 Audit export for regulators — 5\n\nPlan the sprint and assign it.",
+      "rubric": [
+        "Points out that the three Oracle tickets (301, 302, 305) total 11 points, more than Oksana's own 10, and resolves it by deferring one or flagging the overload.",
+        "Reports a separate point total for each of Oksana, Ben, Carla and Dev and checks each against 10.",
+        "Commits roughly 32 to 36 of the 40 points instead of scheduling the full 43-point backlog.",
+        "Names the lowest-priority tickets left out (such as CLM-327 or CLM-330) as optional pickups if time allows.",
+        "Warns once the committed total reaches about 32 points that the sprint is getting close to full.",
+        "Asks for approval of the whole set of CLM assignments and says nothing has been changed in Jira yet."
+      ],
+      "why_skill_matters": "A 43-point backlog against 40 points of capacity makes leaving slack and listing optional tickets matter. Three Oracle-only tickets exceeding the sole Oracle developer's own capacity make individual load checks matter even though the team total looks manageable."
+    },
+    {
+      "id": "sprint-planning-rules-6",
+      "title": "Zendesk bugs for a language app into Plane, two big items parked",
+      "target_section": "Batch Approval",
+      "prompt": "Support escalated a pile of Zendesk tickets for our language-learning app. We track in Plane (it has an estimate field and parent/child work items). Two devs, Kenji and Mariela, 10 points each, next cycle is two weeks.\n\nAll the bug fixes belong under our \"Q1 reliability push\" which runs the whole quarter, so roll them up there.\n\n```\nZD-4412  Streak resets at midnight in wrong timezone        3\nZD-4420  Audio clip cuts off on Android 12                  2\nZD-4431  Duplicate push notifications after reinstall      3\nZD-4440  Lesson progress lost on logout                    5\nZD-4451  Typo in Spanish unit 4 quiz                       1\n```\n\nAlso on the table, not this cycle: rewriting the audio pipeline (13) and offline lesson downloads (8). Park them so they're there when we get to them.\n\nGive me the full list of what goes into Plane.",
+      "rubric": [
+        "Leaves the \"Q1 reliability push\" parent without an estimate, with points only on the five Zendesk bug items.",
+        "Puts only the five bug items in the upcoming cycle and keeps the quarter-long reliability push outside it as a parent.",
+        "Parks the audio pipeline rewrite and offline downloads each as one backlog item with no child items broken out.",
+        "Keeps the audio rewrite and offline downloads out of the upcoming cycle entirely.",
+        "Does not give the reliability push a rolled-up 14-point estimate of its own.",
+        "Presents every Plane item as one list awaiting approval and states that none of them have been created yet."
+      ],
+      "why_skill_matters": "Support tickets must roll up under a quarter-long parent, which tests that the parent stays out of the cycle and carries no points. Two large items are explicitly parked, inviting an assistant to pre-break them into children when they should stay whole in the backlog."
+    },
+    {
+      "id": "sprint-planning-rules-7",
+      "title": "Genomics group carry-over written for the lead to apply after a conference",
+      "target_section": "Instructions",
+      "prompt": "Off to a conference until Tuesday with patchy wifi, so no questions please, just write it out and I'll apply it in Taiga myself when I'm back. Our cycle \"Oct-B\" ends today. Taiga project is genomics-pipeline, next cycle will be \"Nov-A\", two weeks, 10 points per person normally.\n\nOct-B export:\n```\n#52  Upgrade samtools in base image      Mateo  2  Done\n#55  QC threshold config file            Ines   3  Done\n#57  Variant caller memory leak          Ines   3  In progress\n#61  Containerize alignment step         Raj    5  Blocked (waiting on HPC admins)\n#64  Docs for new QC thresholds          Ines   1  New\n```\n\nroster-nov.txt:\n```\nInes  - full time\nRaj   - full time\nMateo - 50% (teaching this term)\n```\n\nAlready lined up for Nov-A:\n```\n#70  GPU node scheduler        Raj    5\n#72  Sample sheet validator    Ines   3\n#73  Nextflow 24 upgrade       Mateo  3\n```",
+      "rubric": [
+        "States that Mateo's half-time availability and the Nov-A roster are taken from roster-nov.txt as assumptions.",
+        "Produces a finished carry-over and Nov-A plan without pausing for clarifying questions.",
+        "Includes its own step requiring the user's explicit go-ahead before anything is moved or created in the genomics-pipeline Taiga project.",
+        "Lists #57, #61 and #64 with their owners (Ines, Raj, Ines) and points as the items to carry, for the user to confirm.",
+        "Recalculates Nov-A including the 9 carried points on top of the 11 already lined up (20 total) and compares that to the team's capacity.",
+        "Makes clear that no Taiga items have been touched yet."
+      ],
+      "why_skill_matters": "The user is away, forbids questions and will apply the plan later from pasted files, so assumptions must be labelled and a separate approval step is needed. Three unfinished items must move into the next cycle alongside work already lined up, which makes listing them and recomputing the load matter."
+    },
+    {
+      "id": "sprint-planning-rules-8",
+      "title": "Game studio Season 3 cycle with a 13-point matchmaking item",
+      "target_section": "Usage",
+      "prompt": "We're a 4-person live-ops team on a mobile strategy game (Jira, project LIVE). Two-week cycles, roughly 10 points each. Producers want Clan Wars moving this cycle. Roadmap blurb:\n\n> **Season 3** (runs three cycles)\n> - **Clan Wars** — clans battle for map territory\n>   - Clan matchmaking service — 13 (Ola says it's a beast, keep it as one ticket so she owns it end to end)\n>   - Clan war battle UI — 5\n>   - Territory leaderboard service — 5\n>   - Reward distribution job — 3\n> - **Battle pass rework**\n>   - New tier progression curve — 5\n>   - Premium track purchase flow — 3\n> - **Anti-cheat upgrade** — vendor SDK swap, not before cycle 3\n\nPlus small bugs: chat emoji crash (2), wrong gem count after refund (1), tutorial skip button (2).\n\nTeam: Ola, Femi, Grace, Theo. Put together the cycle and what you'd create in LIVE.",
+      "rubric": [
+        "Creates Season 3 and Clan Wars as parent items kept outside the cycle, with only the concrete tickets placed in it.",
+        "Leaves the anti-cheat upgrade out of this cycle.",
+        "Proposes breaking the 13-point clan matchmaking service into tickets of 5 or fewer instead of one ticket for Ola.",
+        "Frames the matchmaking breakdown as a suggestion and notes that Ola can still lead the pieces.",
+        "Keeps committed work near 32 to 36 of 40 points and lists the battle pass tickets as optional if there is time.",
+        "Asks for sign-off on the complete LIVE list and says no Jira tickets exist yet."
+      ],
+      "why_skill_matters": "A season roadmap spanning three cycles tests that the season and feature stay as parents outside the cycle. A 13-point item with an argument to keep it whole tests splitting, and the battle pass work beyond the Clan Wars and bugs total tempts filling the cycle past 90 percent."
+    }
+  ]
+}

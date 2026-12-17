@@ -1,0 +1,124 @@
+{
+  "format_version": 1,
+  "skill": "design-evaluation",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-15T17:53:26.456Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "b371f33d98403b55b31dc48eafd51aec1e2ff0cdbdd8cf4479d6db7e6a2c897c",
+  "scenarios": [
+    {
+      "id": "design-evaluation-rules-1",
+      "title": "Ticket checkout design handoff with gaps in the package",
+      "target_section": "Step 0: Check the package",
+      "prompt": "We're locking the GigPass checkout design on Friday and I need a production-readiness review before the devs start. Below is everything we've got for handoff: the system design doc, the data model, and a description of the architecture diagram. This is all that exists, so please just go ahead and score what's here rather than waiting on anything else.\n\n**System design: GigPass Checkout v2**\n\nServices: checkout-api (Node/Express) and order-worker. Postgres (RDS) for orders.\n\nFlow:\n1. User picks seats; checkout-api holds them in Redis for 8 minutes.\n2. User submits card details; checkout-api calls the PayFlow charge endpoint synchronously and waits for the response.\n3. On success we write the order row, release the Redis hold, and order-worker calls MailRelay's send API to email the ticket PDF.\n4. If PayFlow returns a decline we show an error and keep the hold.\n\nAuth: users log in with email+password or Google. We issue a 15-min JWT access token (RS256, keys rotated monthly via KMS) plus a 30-day refresh token stored httpOnly/SameSite=strict. Refresh tokens are rotated on every use and the old one revoked. Admin endpoints need a separate role claim. Card data never touches our servers (PayFlow hosted fields).\n\n**Data model**\n- orders(id uuid pk, user_id, event_id, seat_ids text[], amount_cents, status, created_at)\n- users(id, email, password_hash, google_sub)\n\n**Architecture diagram (described)**\nBrowser → CloudFront → ALB → checkout-api (ECS, 2 tasks) → RDS / Redis. order-worker (ECS, 1 task) reads from an SQS queue fed by checkout-api. Outbound arrows to PayFlow and MailRelay.\n\nExpected load: big on-sales hit ~600 checkouts/minute for about 20 minutes.\n\nGive me scores and whatever you think blocks us.",
+      "rubric": [
+        "Before giving any scores, the reply points out that the GigPass package contains no threat model, no API specification and no IAM policies.",
+        "The security area gets 3/5 or lower, and the reply explains that the cap comes from the missing threat model even though the JWT and refresh-token section is detailed.",
+        "Treats the lack of any timeout, retry or fallback behaviour for the synchronous PayFlow charge call as something that must be resolved before implementation starts.",
+        "Addresses MailRelay failure specifically, e.g. retrying from the SQS queue with a dead-letter queue so a mail outage does not lose ticket emails, and flags it as part of the blocking dependency gap.",
+        "Every problem raised about the checkout design comes with a specific fix (such as an idempotency key on PayFlow retries or a circuit breaker), and the tone stays constructive rather than dismissive.",
+        "Blocking issues appear first, followed by should-fix items and then optional improvements, and the reply ends by asking whether the author wants the issues fixed."
+      ],
+      "why_skill_matters": "The request pastes a checkout design whose package omits a threat model, API spec and IAM policies while the user asks for scores, making the missing-artifact listing and the score cap on security matter. The design calls PayFlow synchronously and MailRelay from a worker with no timeout, retry or fallback strategy, so treating unhandled external-dependency failure as blocking matters."
+    },
+    {
+      "id": "design-evaluation-rules-2",
+      "title": "Office desk booking tool with heavyweight infrastructure",
+      "target_section": "Scope-Tailored Feedback",
+      "prompt": "Can you pre-review this design doc before I send it to my director? The doc is the whole input here, there's nothing else attached. She wants a scored review plus one overall confidence number out of 5 that she can drop into the steering deck.\n\n---\n**DeskHop – desk booking for the Leeds office**\n\nContext: ~80 staff, hybrid, book a desk up to 2 weeks ahead. Roughly 300 bookings/week. Internal only, behind corporate SSO.\n\nArchitecture:\n- One Spring Boot service (desk-api) serving a React SPA and a REST API.\n- Bookings are published to a Kafka cluster (3 brokers, MSK) and a consumer in the same service writes them to Postgres. Rationale: \"future-proofing for event-driven integrations\".\n- Postgres is sharded by floor (4 shards, Citus) to \"avoid hot partitions\".\n- Deployed active-active in eu-west-1 and us-east-1 with Route 53 latency routing and cross-region replication, in case the Leeds office region goes down.\n- Istio service mesh on EKS for mTLS and traffic shifting.\n\nData: desks(id, floor, zone), bookings(id, desk_id, user_email, date). Unique constraint on (desk_id, date).\n\nFailure handling: Kafka retains messages 7 days so bookings can be replayed. Postgres has daily snapshots.\n\nAuth: Okta SSO via OIDC; only users in the \"leeds-staff\" group can book.\n\nObservability: CloudWatch logs.\n\nTesting: unit tests with JUnit; manual QA before releases.\n\nRollout: two-week build, one dev (me).\n---\n\nBe honest, I suspect I got carried away.",
+      "rubric": [
+        "States that Kafka, two-region active-active deployment and an Istio mesh are not justified for one service handling about 300 bookings a week for 80 staff, and recommends direct writes to a single-region Postgres instead.",
+        "Calls the 4-shard Citus setup for a few thousand booking rows unnecessary and suggests a plain single Postgres instance.",
+        "Gives 1-to-5 scores to eight quality areas, while the overall strengths/weaknesses summary and the improvement recommendations carry no score.",
+        "The single confidence number for the director is derived only from the eight scored areas, not from the unscored summary or recommendations.",
+        "Each weakness found in DeskHop is paired with a concrete simpler alternative or fix, and the critique stays respectful of the author despite the over-building.",
+        "Orders the findings from blocking, to should-fix, to optional, and closes by asking whether the author wants them fixed."
+      ],
+      "why_skill_matters": "A single-service internal booking tool for 80 people proposes Kafka, sharded Postgres, multi-region active-active and Istio, making it matter that the review favours simplicity at small scale. The director asks for a scored review plus one overall confidence number, making it matter which areas are scored and what the average covers."
+    },
+    {
+      "id": "design-evaluation-rules-3",
+      "title": "Orders table keyed by user with reporting queries",
+      "target_section": "Quality Gate",
+      "prompt": "hey, final review pass before we hand this to the build team. attaching design doc + data model + diagram notes. that's the full set we have, score it as is pls.\n\n## Order Platform redesign (Brightcart)\n\nServices: order-service, inventory-service, notifier (3 total, all Lambda + API Gateway).\n\n### Requirements\n- R1: customer sees their own order history, newest first\n- R2: ops dashboard lists **all orders placed between two dates** across all customers (used daily, typical range 1–7 days, ~40k orders/day)\n- R3: finance exports all orders with status = REFUNDED for a given month\n- R4: order-service reserves stock via inventory-service before confirming\n\n### Data model (DynamoDB)\nTable `Orders`\n- PK: `userId`\n- SK: `orderId` (ULID)\n- attrs: status, totalPence, items (list), createdAt (ISO string)\n\nNo GSIs planned (\"keep it simple, add later if needed\").\n\n### Security\nCustomers authenticate with Cognito user pools; API Gateway uses a Cognito authorizer. Ops dashboard users are in a separate Cognito group. Data encrypted at rest with the default DynamoDB key.\n\n### Failure handling\ninventory-service call has 2s timeout and 2 retries with jitter; if it still fails the order goes to PENDING_STOCK and a Step Functions workflow retries for 30 min. notifier failures go to an SQS DLQ.\n\n### Diagram notes\nClient → API GW → order-service λ → DynamoDB; order-service → inventory-service (sync HTTP); order-service → EventBridge → notifier.\n\n### Observability\nLambda Powertools structured logs, X-Ray tracing on, CloudWatch alarms on 5xx rate.",
+      "rubric": [
+        "Identifies that the Orders table keyed by userId cannot answer R2 (all orders between two dates across customers) without a full table scan, and treats this as blocking implementation.",
+        "Also notes that R3 (refunded orders for a month) has no supporting index, and proposes a concrete fix such as a GSI on a date-bucket or status key, or a separate reporting store fed by streams.",
+        "Before scoring, notes that the Brightcart package lacks a threat model, an API specification and IAM policies.",
+        "Scores security at 3/5 or lower and attributes the cap to the absent threat model (and/or IAM policies) despite the Cognito setup.",
+        "Each gap raised in the Brightcart design comes with an actionable remedy, and the review acknowledges what is already done well (e.g. the inventory retry and PENDING_STOCK path) without being dismissive.",
+        "Presents blocking items before should-fix and optional ones, and ends by asking whether the team wants the issues fixed."
+      ],
+      "why_skill_matters": "The Orders table is keyed only by userId while requirements need cross-customer date-range and status queries, so the data model failing documented query needs should block. The package has no threat model, API spec or IAM policies, so listing them up front and capping security matter."
+    },
+    {
+      "id": "design-evaluation-rules-4",
+      "title": "Serverless ad-click ingestion at 50k requests per second",
+      "target_section": "10 Evaluation Dimensions",
+      "prompt": "Pre-read request: this design doc is the only thing I'm sharing, review just the doc. I'd like each area rated and then an overall percentage-style confidence so I can tell my VP whether we're ready.\n\n**ClickStream Ingest – design v0.9**\n\nGoal: ingest ad click events from partner SDKs. Target: sustained 50,000 requests/second, peaks of 80,000 during prime time. p99 latency under 150 ms for the SDK ack.\n\nArchitecture:\n- API Gateway (REST) → Lambda `ingest-fn` (Python, 512 MB).\n- `ingest-fn` per request:\n  1. validates payload\n  2. calls GeoLookup Inc's HTTP API to resolve IP → country/region\n  3. calls FraudShield's scoring API; drops clicks scoring > 0.9\n  4. writes to DynamoDB `clicks` (on-demand mode)\n- Nightly Glue job exports DynamoDB to S3 for the analytics team.\n\nScaling: Lambda concurrency limit raised to 20,000. DynamoDB on-demand \"scales automatically\".\n\nSecurity: partners sign requests with HMAC using per-partner secrets in Secrets Manager. WAF rate-limits per partner key.\n\nData model: clicks(click_id pk, partner_id, campaign_id, ts, country, fraud_score).\n\nObservability: CloudWatch default metrics, print() logging.\n\nTesting: pytest unit tests with mocked boto3. No load test planned yet.\n\nOpen questions: none.",
+      "rubric": [
+        "Flags that the doc gives no monthly cost figure for API Gateway, Lambda and on-demand DynamoDB at 50k–80k requests per second, and treats this as a should-fix item before building, not merely a nice-to-have.",
+        "Recommends comparing that cost against an alternative such as batching into Kinesis or running containers behind a load balancer, with at least a rough order-of-magnitude estimate or method.",
+        "Treats the lack of timeouts, retries or fallbacks for the synchronous GeoLookup and FraudShield calls inside ingest-fn as blocking implementation.",
+        "Rates eight quality areas from 1 to 5 and computes the overall confidence for the VP from those eight only, leaving the summary and recommendations unscored.",
+        "Each problem in the ClickStream design (e.g. print() logging, no load test) comes with a concrete fix, delivered in a constructive tone."
+      ],
+      "why_skill_matters": "The doc targets 50k rps on API Gateway and Lambda with no cost figures, making the missing cost-at-load check matter. Each request synchronously calls two vendors with no failure behaviour, making unhandled external-dependency failure blocking. The user asks for per-area ratings plus an overall confidence, so what is scored and averaged matters."
+    },
+    {
+      "id": "design-evaluation-rules-6",
+      "title": "Greenhouse sensor telemetry package missing security docs",
+      "target_section": "Inputs",
+      "prompt": "Hi! We're about to start building the telemetry backend for our greenhouse monitoring product and the plan is to treat this as the last check before implementation. Here's the package: design doc, OpenAPI excerpt and data model. We don't have anything more, please score it with what's here.\n\n**1. Design doc – VerdaSense Telemetry**\nFive services: device-gateway, ingest-processor, alerting, tenant-api, dashboard-bff.\n- 200,000 sensors at launch (soil moisture, temp, CO₂), each reporting every 10 seconds; growing to 1M within 18 months.\n- Devices connect over MQTT to AWS IoT Core with mutual TLS (per-device X.509 certs, provisioned at the factory).\n- IoT rule → Kinesis Data Streams (on-demand) → ingest-processor (Lambda) → Amazon Timestream.\n- alerting reads Timestream every minute and pushes alerts via SNS.\n- Retention: 7 days in memory store, 2 years magnetic.\n- Multi-tenant: tenant_id on every record; tenant-api enforces tenant scoping on queries.\n\n**2. OpenAPI excerpt (tenant-api)**\n```yaml\n/v1/tenants/{tenantId}/sensors/{sensorId}/readings:\n  get:\n    parameters:\n      - name: from\n        in: query\n      - name: to\n        in: query\n    security:\n      - cognitoJwt: []\n    responses:\n      '200': { description: readings }\n```\n\n**3. Data model (Timestream)**\n- dimensions: tenant_id, greenhouse_id, sensor_id, metric\n- measure: value (double)\n- time\n\nFailure handling: Kinesis retries failed Lambda batches; poison records go to an SQS DLQ. Runbook for IoT Core cert revocation is linked in the wiki.\n\nObservability: CloudWatch metrics for Kinesis iterator age, Lambda errors, and structured JSON logs.",
+      "rubric": [
+        "Before giving scores, notes that the VerdaSense package includes no threat model, no architecture diagram and no IAM policies.",
+        "Rates security at no more than 3/5 and states that the missing threat model and IAM policies are the reason, even though per-device mTLS and tenant scoping are described.",
+        "Flags that there is no cost estimate for ~20,000 messages per second through IoT Core, Kinesis, Lambda and Timestream (rising toward 100,000 at 1M sensors), and treats this as something to resolve before building.",
+        "Suggests a concrete way to close the cost gap, such as working out monthly message and write volumes and pricing them, or comparing against batching readings on the device.",
+        "Each weakness found in VerdaSense comes with a specific remediation, and the review credits existing strengths like the DLQ and cert-revocation runbook without being dismissive."
+      ],
+      "why_skill_matters": "The package has a design doc, OpenAPI excerpt and data model but no threat model, diagram or IAM policies, so listing the gaps first and capping security matter. The design states 200k sensors every 10 seconds growing to 1M on per-message managed services with no cost figures, so the missing cost-at-load check matters."
+    },
+    {
+      "id": "design-evaluation-rules-7",
+      "title": "Notification service go/no-go with provider calls",
+      "target_section": "Core Concepts",
+      "prompt": "Need a go/no-go on this. Please rate it area by area and give me one overall confidence score I can paste in the release ticket. Only the design doc below, review it on its own.\n\n=== Notify v3 (FinFlow app) ===\n\nServices: notify-api, template-service, preference-service, dispatcher. (4)\n\nPurpose: send transactional notifications (payment received, low balance, login from new device) by SMS, push and in-app.\n\nFlow:\n- Product services POST to notify-api.\n- notify-api looks up user preferences, renders the template, stores the notification, and hands it to dispatcher.\n- dispatcher calls SendWave (SMS vendor) REST API, or Apple APNs / Firebase FCM for push, depending on preference.\n- In-app notifications are just stored rows.\n\nStorage (DynamoDB):\n`notifications` table — PK `notification_id`; attributes user_id, channel, body, status, created_at.\n\nApp requirements:\n- The in-app bell shows the user's latest 50 notifications, newest first, loaded on every app open (~2M opens/day).\n- Support can look up a single notification by ID.\n\nAPI: versioned under /v3; v2 remains for 6 months with a deprecation header.\n\nSecurity: mTLS between internal services; PII in bodies encrypted with a KMS CMK.\n\nObservability: OpenTelemetry traces, RED metrics per service, alerts on dispatch error rate.\n\nTesting: contract tests between notify-api and product services; SendWave sandbox in staging.\n\nNot covered yet: nothing flagged.",
+      "rubric": [
+        "Treats the absence of timeouts, retries, fallback channels or circuit breaking for SendWave, APNs and FCM calls as blocking implementation.",
+        "Identifies that a notifications table keyed by notification_id cannot efficiently fetch a user's latest 50 notifications for the in-app bell, and treats this as blocking.",
+        "Gives 1-to-5 ratings to eight quality areas, leaving the strengths/weaknesses summary and the recommendations unrated.",
+        "The single confidence score for the release ticket is an average over the eight rated areas only.",
+        "Each problem found in Notify v3 comes with a specific fix (e.g. a user_id + created_at index, queue-based dispatch with retries and a dead-letter queue), stated constructively.",
+        "Orders findings from blocking to should-fix to optional, and ends by asking whether the author wants them fixed."
+      ],
+      "why_skill_matters": "The dispatcher calls an SMS vendor and push providers with no failure behaviour, making unhandled external-dependency failure blocking. The table is keyed by notification_id while the in-app bell needs a user's latest 50, so an unserved query need should block. The user asks for per-area ratings and one overall confidence score, so scoring and averaging scope matters."
+    },
+    {
+      "id": "design-evaluation-rules-8",
+      "title": "Bakery order form on two-region Kubernetes",
+      "target_section": "Step 2: Report",
+      "prompt": "My cousin runs a bakery and I volunteered to build their online pre-order form. A friend who does cloud stuff at a bank wrote the design below for me. Before I spend my weekends on it, can you review whether it's ready to build? It's just this doc.\n\n---\n**Crumb & Co. Pre-Orders – Architecture**\n\nScope: customers pre-order cakes/bread for pickup. Expected volume: about 200 orders a day, mostly 7–9am. One service (orders-app, Django) + Postgres.\n\nInfrastructure:\n- Amazon EKS clusters in eu-west-2 and eu-central-1, active-passive failover via Route 53 health checks.\n- Linkerd service mesh for mTLS and retries.\n- Horizontal Pod Autoscaler configured to scale to 10,000 requests/second.\n- Aurora Postgres global database spanning both regions.\n- NAT gateways in 3 AZs per region.\n\nPayments: Stripe Checkout (hosted page); webhook confirms the order. Webhook handler retries via Stripe's built-in redelivery; order stays \"pending\" until confirmed.\n\nEmails: order confirmation via Amazon SES, sent from a Celery task with 3 retries.\n\nSecurity: Django auth for staff admin, CSRF on, secrets in AWS Secrets Manager.\n\nObservability: Prometheus + Grafana in-cluster, Loki for logs.\n\nTesting: Django test suite, GitHub Actions CI, deploys via ArgoCD.\n\nBudget: \"should be fine\".\n---\n\nI'm a solo developer with a day job.",
+      "rubric": [
+        "States that two EKS clusters, Linkerd and an Aurora global database are not justified for one Django service taking about 200 orders a day, and recommends simpler hosting such as a single-region managed app platform with a small Postgres instance.",
+        "Notes that the 10,000 requests/second autoscaling target is orders of magnitude beyond what roughly 200 daily orders require.",
+        "Flags that the doc's \"should be fine\" budget line is not a cost figure and that no monthly cost has been worked out for the two-region EKS, NAT gateway and Aurora setup, treating this as should-fix before building.",
+        "Gives or asks for a rough monthly cost comparison between the proposed setup and a simpler option, making clear the fixed infrastructure cost is far out of proportion for a small bakery.",
+        "Each concern about the Crumb & Co. design is paired with a concrete simpler alternative or fix, and the tone stays respectful toward both the volunteer and the friend who wrote it."
+      ],
+      "why_skill_matters": "A one-service bakery order form at ~200 orders/day is designed with two-region EKS, a service mesh, an Aurora global database and a 10k rps autoscaling target, making over-engineering at small scale matter. The doc names a load but its budget line is only \"should be fine\", so the missing cost estimate at target load matters."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "design-evaluation-rules-5"
+      ]
+    }
+  ]
+}

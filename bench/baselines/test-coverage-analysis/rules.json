@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "test-coverage-analysis",
-  "skill_md_sha256": "8e817745d83de71e33a6f6a8df1a459a807fd02d1811f40a3cae028daab538d0",
-  "request_context": "A request to analyze how well an existing automated test suite covers a software project's requirements, find missing tests, and judge whether the project is ready to release.",
+  "skill_md_sha256": "fe67f5ccc1f74039475711a960a79734b9be8652824612077cae219a47006495",
+  "request_context": "A request to assess how well a codebase's existing automated tests cover its intended behaviour, or whether it is ready to ship, and to point out the missing test scenarios.",
   "rules": [
     {
       "id": "test-coverage-analysis-r01",
-      "source_quote": "Always use test case count from test runner, not file count",
+      "source_quote": "Determine application architecture and recommend appropriate testing model.",
       "class": "useful",
-      "outcome": "Test totals and percentages are based on the number of individual test cases reported by actually running the test suite, not on the number of test files, and the answer makes clear which of the two is being quoted.",
-      "why": "One file holds many test cases, so counting files badly distorts totals and distribution percentages.",
-      "scenario_hint": "Project with many test files, each containing dozens of test cases, where the user wants coverage numbers."
+      "outcome": "States what kind of application this is (for example frontend, backend service, serverless or microservices) and which balance of unit, integration and end-to-end tests suits it, then judges the existing suite against that expected balance rather than a generic ideal.",
+      "why": "Without an architecture-appropriate target, the assessment of whether coverage is good or skewed has no sound basis.",
+      "scenario_hint": "A frontend app with many unit tests and almost no integration tests, where the user asks whether its testing is adequate."
     },
     {
       "id": "test-coverage-analysis-r02",
-      "source_quote": "The testing model determines what \"good coverage\" means.",
+      "source_quote": "Do not count test files by pattern when the runner can report the real number.",
       "class": "useful",
-      "outcome": "The answer identifies the application's architecture (frontend, backend, serverless, microservices, full-stack) and chooses a matching testing approach, with a target split between unit, integration and end-to-end tests, before judging coverage.",
-      "why": "A single universal target misjudges suites; UI apps and backend APIs need different test balances.",
-      "scenario_hint": "React single-page app or Express API whose suite is dominated by one kind of test."
+      "outcome": "Reports test counts as individual test cases obtained from the project's test runner, distinguishes them from the number of test files, and openly says so when the suite could not be run and counts were estimated from declarations instead.",
+      "why": "Counting files instead of cases can understate the suite by an order of magnitude and distort every percentage derived from it.",
+      "scenario_hint": "A repository with around a hundred test files, each holding many test cases, where the user asks how many tests exist per type."
     },
     {
       "id": "test-coverage-analysis-r03",
-      "source_quote": "Compare Against Expected Distribution:",
+      "source_quote": "⚠️ Partial: Test exists but incomplete or failing",
       "class": "useful",
-      "outcome": "The answer compares the actual share of unit, integration and end-to-end tests with the target for that architecture, shows the differences, and says whether the suite is balanced or skewed, with advice on what to shift.",
-      "why": "Without the comparison, an imbalanced suite such as too many shallow component tests goes unnoticed.",
-      "scenario_hint": "Suite where most tests are unit-level but the application is a UI-heavy frontend."
+      "outcome": "Maps each stated requirement to the tests that exercise it and marks requirements whose only tests are failing or incomplete as partly covered, not covered, when computing the coverage percentage.",
+      "why": "Counting a failing or half-written test as coverage inflates the figure and hides behaviour that is not actually verified.",
+      "scenario_hint": "A feature with a list of requirements where some matching tests are currently failing or skipped."
     },
     {
       "id": "test-coverage-analysis-r04",
-      "source_quote": "For each acceptance criterion: find tests with matching requirement refs",
+      "source_quote": "Validate non-functional requirements have corresponding tests.",
       "class": "useful",
-      "outcome": "Each requirement's acceptance criteria are mapped to the specific tests that cover them, and the answer lists which criteria are covered, partially covered or have no automated test, with coverage percentages per feature.",
-      "why": "Aggregate numbers hide untested requirements that the release depends on.",
-      "scenario_hint": "User supplies user stories with acceptance criteria and asks what is not tested."
+      "outcome": "Checks stated quality targets such as performance, security, reliability and scalability for matching tests of the right kind, and reports which of these targets have no test or are only checked by an unsuitable test type.",
+      "why": "Functional tests alone miss quality-attribute failures like slow responses or security holes that surface only in production.",
+      "scenario_hint": "A project whose design notes specify a response-time limit and access-control rules, but whose tests are all functional."
     },
     {
       "id": "test-coverage-analysis-r05",
-      "source_quote": "Performance NFRs with no load tests",
+      "source_quote": "Validate all system integration points have corresponding integration tests.",
       "class": "useful",
-      "outcome": "Non-functional requirements such as performance, security, reliability and scalability are each checked for a test of the appropriate kind, and gaps are called out, including cases where only a mismatched kind of test (e.g. a unit test for a latency target) exists.",
-      "why": "Functional tests do not prove quality targets, so these gaps would otherwise ship untested.",
-      "scenario_hint": "Project with a documented response-time or security requirement but only functional tests."
+      "outcome": "Lists each place where the system talks to another service, queue or data store, says whether a real integration test exercises it, and flags connections that are only tested through mocks or lack error-scenario tests.",
+      "why": "Untested or mock-only service boundaries are a common source of release failures that unit tests never reveal.",
+      "scenario_hint": "A backend that calls a payment provider, a message queue and a database, where the tests mock all three."
     },
     {
       "id": "test-coverage-analysis-r06",
-      "source_quote": "Integration tests use mocks instead of real services (not true integration tests)",
+      "source_quote": "Manual Testing Requirements: detailed procedures with steps.",
       "class": "useful",
-      "outcome": "Integration points between components and services are enumerated and each is checked for a test; the answer flags points with no test, tests covering only the success path, and tests that mock the very service they claim to integrate.",
-      "why": "Mocked or happy-path-only integration tests give false confidence about real system behavior.",
-      "scenario_hint": "Serverless or multi-service system with database, queue and auth integrations."
+      "outcome": "For behaviour that has no automated test and is hard to automate, gives a step-by-step procedure a tester can follow by hand, including what to check at each step.",
+      "why": "Saying only that something needs testing by hand leaves the gap open, because nobody knows what exactly to do or verify.",
+      "scenario_hint": "A feature involving a complex UI interaction or an external integration with no automated test before a release."
     },
     {
       "id": "test-coverage-analysis-r07",
-      "source_quote": "Error scenarios with no negative tests",
+      "source_quote": "Happy path for core user journeys has no test coverage",
       "class": "useful",
-      "outcome": "The answer specifically looks for missing negative and error-path tests (invalid input, service failures, timeouts, boundary conditions) and names the places where they are absent.",
-      "why": "Happy-path-only suites miss the failures that most often hit production.",
-      "scenario_hint": "Service whose tests only exercise valid inputs and successful responses."
+      "outcome": "Treats an untested main success path of a core user journey, untested error-handling paths, and untested security-sensitive operations such as authentication or data access as must-fix problems, ranked above edge cases or missing performance tests.",
+      "why": "Misranking these gaps lets the most damaging untested behaviour ship while effort goes to minor gaps.",
+      "scenario_hint": "A codebase whose login and error-handling code have no tests while minor utilities are well tested."
     },
     {
       "id": "test-coverage-analysis-r08",
-      "source_quote": "Rationale for why this test type is recommended",
+      "source_quote": "list the low-value tests worth removing or refactoring.",
       "class": "useful",
-      "outcome": "Each gap comes with concrete advice: the file or function to test, the recommended kind of test and why, a sketch of the test, and a rough effort estimate; scenarios not worth automating get step-by-step manual test procedures.",
-      "why": "Vague advice like \"add more tests\" cannot be acted on.",
-      "scenario_hint": "Request to find missing tests and say what to write."
+      "outcome": "Assesses the quality of the existing tests (for example missing assertions, tests of internal details, overly long or flaky tests) and names specific low-value tests that should be removed or reworked, not only tests to add.",
+      "why": "A suite padded with low-value tests looks well covered while costing maintenance and catching few real bugs.",
+      "scenario_hint": "A suite with many tests that assert on internal implementation details or contain no assertions."
     },
     {
       "id": "test-coverage-analysis-r09",
-      "source_quote": "Identify Low-Value Tests to Consider Removing",
+      "source_quote": "Not Ready: critical gaps, failing tests, or coverage well below a threshold.",
       "class": "useful",
-      "outcome": "The answer points out existing tests of little value, such as snapshot or rendering-only component tests, trivial getter tests, tests without assertions, or duplicates across levels, and suggests removing or converting them.",
-      "why": "Low-value tests inflate counts and maintenance cost without adding confidence.",
-      "scenario_hint": "Frontend suite with many shallow rendering and snapshot tests."
+      "outcome": "When asked whether the code can ship, gives a clear verdict of ready, ready with risks, or not ready, and does not call it ready while tests are failing, serious gaps remain, or coverage falls well short of the target for its architecture.",
+      "why": "A vague or optimistic verdict lets a release go out with known failing or untested critical behaviour.",
+      "scenario_hint": "A pre-release check where a few tests fail and one critical flow has no end-to-end test."
     },
     {
       "id": "test-coverage-analysis-r10",
-      "source_quote": "No failing tests",
+      "source_quote": "give each High or Critical risk an immediate action, a short-term mitigation and a long-term fix",
       "class": "useful",
-      "outcome": "For a release-readiness question, the answer gives an explicit verdict (ready, at risk or not ready) justified by concrete conditions: failing tests, uncovered critical gaps, coverage versus targets, and test quality. Any failing test or critical gap is named as blocking.",
-      "why": "A release decision without stated gates or blockers is not actionable or defensible.",
-      "scenario_hint": "User asks \"can we ship?\" and the suite has one failing test and an untested login flow."
+      "outcome": "Rates each release risk by how likely and how damaging it is, and for every serious risk proposes what to do right now, what to do in the coming weeks to contain it, and what permanent fix to make later.",
+      "why": "Unrated risks without concrete actions leave the team unable to decide what to do before and after shipping.",
+      "scenario_hint": "A request for a pre-release readiness report on a service with several known testing gaps."
     },
     {
       "id": "test-coverage-analysis-r11",
-      "source_quote": "Risk Score: Probability × Impact",
+      "source_quote": "Provide context (file paths, line numbers, test names)",
       "class": "generic",
-      "outcome": "For a release assessment, the answer weighs the risks of the identified gaps by likelihood and impact and gives mitigations for the most serious ones, including what to do before release.",
-      "why": "Teams need to prioritize limited time on the gaps most likely to cause serious harm.",
-      "scenario_hint": "Any request to assess whether a project is ready for release based on its tests."
+      "outcome": "Each reported gap or problem points to the specific source files, test files or test names involved, so the reader can locate it.",
+      "why": "Gaps described only in general terms cannot be acted on without redoing the analysis.",
+      "scenario_hint": "Any request to assess test coverage or release readiness of a codebase."
     },
     {
       "id": "test-coverage-analysis-r12",
       "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
       "class": "style",
-      "outcome": "Findings are ordered from most to least severe, with must-fix issues clearly separated from should-fix and optional ones, and the answer ends by asking whether the user wants the issues fixed.",
+      "outcome": "Findings are grouped and ordered from must-fix through should-fix to optional improvements, and the answer ends by asking whether the user wants the issues fixed.",
       "why": "",
-      "scenario_hint": "Any request to analyze test coverage and report gaps."
+      "scenario_hint": "Any request to assess test coverage or release readiness of a codebase."
     }
   ]
 }

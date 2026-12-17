@@ -1,0 +1,135 @@
+{
+  "format_version": 1,
+  "skill": "requirements-extraction",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-15T18:11:44.007Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "e32ce480d4951c3f13cee60742f990e18651ac058daefc480245a2e2e5a3b9bc",
+  "scenarios": [
+    {
+      "id": "requirements-extraction-rules-1",
+      "title": "Clinic scheduling handoff from a press release",
+      "target_section": "Extraction Rules",
+      "prompt": "Can you turn this into the three design handoff docs for our architect, Priya? She wants a business context doc, a requirements summary, and a user stories extract. She starts design on Monday and this is all we have written down.\n\n---\nFOR IMMEDIATE RELEASE\n\nBookWell Revolutionizes Patient Scheduling for Clinics Everywhere!\n\nToday, BookWell unveils the world's most delightful scheduling experience. Clinics will never look back.\n\n\"BookWell gave me my evenings back. My front desk finally smiles again!\" (Dr. Elena Ruiz, Harbor Family Clinic)\n\n\"Honestly the best thing to happen to our practice in a decade.\" (Sam Okafor, practice manager)\n\nWhat BookWell delivers:\n- Front-desk staff spend 40% less time on phone booking (baseline today: 3.5 hours per clinic per day).\n- No-show rate drops from 18% to 9% thanks to SMS reminders sent 48 hours and 2 hours before each appointment.\n- Open-slot search returns in under 300 ms at p95.\n- 120 clinics in year one, about 2,400 staff users, with up to 600 staff signed in at once during the Monday-morning peak.\n- Saves $1.2M per year by retiring two legacy scheduling systems.\n- Staff sign in with their clinic's SSO (SAML). Patients get a magic-link email login. HIPAA applies: PHI is encrypted at rest and in transit, and every view of a patient chart is logged.\n\nUser stories\n1. As a receptionist, I want to see open slots across all providers so that I can book in one call. AC: results under 300 ms p95; shows the next 14 days.\n2. As a patient, I want to reschedule from the reminder text. AC: link expires after 72 hours.\n3. As a clinic manager, I want a weekly no-show report.\n4. As a provider, I want to block time for surgeries. AC: blocked slots disappear from search within 5 seconds.\n---\n\nThanks!",
+      "rubric": [
+        "Keeps the 40% cut in phone booking time (from 3.5 hours per clinic per day), the 18% to 9% no-show target and the $1.2M yearly saving as explicit figures.",
+        "States slot search as under 300 ms at p95 and the Monday peak as 600 concurrent staff, not as qualitative claims like \"fast\" or \"handles peak load\".",
+        "Neither Dr. Elena Ruiz's nor Sam Okafor's quote appears anywhere in the handoff.",
+        "Phrases such as \"revolutionizes\", \"most delightful\" and \"never look back\" and the for-immediate-release framing are dropped; BookWell is described in plain terms.",
+        "Provides the stories extract covering the slot search, reschedule-from-text, no-show report and surgery blocking stories, in addition to the other two documents.",
+        "The requirements summary includes SAML SSO for staff, magic-link email login for patients, HIPAA, PHI encryption at rest and in transit, and logging of every patient chart view."
+      ],
+      "why_skill_matters": "The source is a mock press release with two customer quotes and hype wording wrapped around concrete figures (40%, 18%→9%, 300 ms, 600 concurrent, $1.2M). This makes stripping promotional material and keeping numbers intact both matter, and the four stories at the end test whether the third document is actually delivered."
+    },
+    {
+      "id": "requirements-extraction-rules-2",
+      "title": "Law firm document search with gaps in the source",
+      "target_section": "Monitoring & Observability",
+      "prompt": "need the three handoff docs (business context, reqs summary, stories extract) from the notes below. the architect is an outside contractor so keep it clean and don't make stuff up, partners will read it.\n\nCasefile: search across our firm's matter documents\n\nProblem: associates spend roughly 6 hrs/week hunting for documents across shared drives and email.\nUsers: 85 attorneys, 40 paralegals, 3 records staff.\nCorpus: about 2 million documents (PDF, DOCX, archived email).\nGoals: cut time spent searching by 50%; keyword results back in under 1 second.\nDeployment: public cloud, in the firm's existing AWS account. IT is two people, so they want as little to operate as possible.\nSecurity: login through our Okta (OIDC). Ethical walls: a user screened from a matter must never see its documents, not even in result counts. Every document open and search is logged; logs kept 7 years. Encryption at rest with firm-managed keys.\n\nStories\n- As an associate, I search by keyword plus matter number. AC: under 1 s; results filtered by ethical walls.\n- As a paralegal, I upload batches of up to 5,000 documents. AC: searchable within 15 minutes.\n- As a records manager, I export the access log for one matter.\n- As a partner, I save searches and rerun them.\n\nthat's everything we have.",
+      "rubric": [
+        "Says the notes give no uptime or availability target for Casefile and raises it as a question for the architect instead of stating a figure like 99.9%.",
+        "Monitoring and alerting needs are marked as not given in the notes and raised as a question, with no invented alert thresholds or dashboards.",
+        "Does not invent competitors or differentiators (e.g. naming other e-discovery products); says the notes don't cover this.",
+        "Does not name a specific search engine or database (such as OpenSearch, Elasticsearch, Kendra, DynamoDB or Postgres), since the notes name only AWS and Okta.",
+        "Any estimate of total storage size, index size or ingest rate for the 2 million documents is visibly labelled as assumed rather than presented as a source figure.",
+        "The requirements summary includes Okta OIDC login, ethical-wall screening including result counts, logging of every open and search kept 7 years, and encryption at rest with firm-managed keys."
+      ],
+      "why_skill_matters": "The notes give users, corpus size, latency and security detail but say nothing about uptime, monitoring, peak concurrency or competitors, and they require cloud search without naming any search or database product. A thorough-looking answer is tempted to fill those gaps and pick products; the rules require marking gaps, raising them, tagging any storage estimate, and leaving unnamed vendors out."
+    },
+    {
+      "id": "requirements-extraction-rules-3",
+      "title": "Water utility inspection app with offline crews",
+      "target_section": "Story [N.X]: [Story Title]",
+      "prompt": "Pasting the PRD bits and the stories for PipeCheck. Our architect needs the usual three handoff docs: business context, requirements summary, and the key stories pulled out with what they mean for the design.\n\nPipeCheck: mobile inspection app for Lakeshore Water field crews\n- 65 inspectors, 8 district supervisors; about 1,200 inspections per week.\n- Crews work in basements and rural pump sites with no signal for hours at a time.\n- During storms, supervisors need to follow crew progress as it happens.\n- The state utility commission requires a complete, unalterable history of every change to an inspection record, kept 10 years.\n- Login via Lakeshore's Azure AD. Inspectors see only their assigned work orders; supervisors see only their district.\n- Photos stay encrypted on the device until uploaded.\n\nEpic 1: Field work\n1.1 As an inspector, I fill in and edit inspection forms with no connectivity. AC: no data lost if the app is killed; syncs automatically when signal returns.\n1.2 As an inspector, I attach up to 20 photos per inspection.\n1.3 As an inspector, I can correct a submitted inspection for 24 hours after submitting it.\n1.4 As two inspectors working the same hydrant, we can both edit that inspection.\n\nEpic 2: Supervision\n2.1 As a supervisor, I see a map of crew positions and inspection statuses that updates within 15 seconds.\n2.2 As an auditor, I see who changed which field, when, and the before/after values. AC: these records cannot be modified or deleted.\n2.3 As a supervisor, I reassign work orders between crews.\n\nNote from compliance (J. Ortega), added last week: \"Once an inspection is submitted, it is final.\"",
+      "rubric": [
+        "For story 1.1, names a concrete mechanism such as a durable on-device queue with retry-safe (idempotent) sync using client-generated record IDs, not just \"works offline\".",
+        "For story 1.4, names a specific way to reconcile two offline editors of the same inspection (e.g. record versioning, field-level merge or explicit conflict rules).",
+        "For story 2.1, names server-initiated push to supervisors (e.g. WebSockets, server-sent events or subscriptions) to meet the 15-second update.",
+        "For story 2.2, names an append-only change log that cannot be overwritten, storing before/after values for the 10-year history.",
+        "Flags that story 1.3 (correcting a submitted inspection within 24 hours) contradicts J. Ortega's note that submitted inspections are final.",
+        "Lists stories 1.2, 1.3, 1.4 and 2.3 as having no acceptance conditions, as points for the architect to resolve.",
+        "The requirements summary includes Azure AD login, work-order scoping for inspectors, district scoping for supervisors, on-device photo encryption, and the 10-year unalterable change history."
+      ],
+      "why_skill_matters": "The stories cover offline field edits, concurrent editing, a live supervisor map and a regulator-mandated change history, so a useful extract must name the mechanisms each forces. A late compliance note contradicts story 1.3, and four stories have no acceptance conditions, which should surface as unresolved points."
+    },
+    {
+      "id": "requirements-extraction-rules-4",
+      "title": "Corporate training platform with a large mixed backlog",
+      "target_section": "Excluded Stories",
+      "prompt": "Handoff time for LearnLoop. Tomasz (architect) wants three docs from us: business context, a requirements summary, and an extract of the user stories. The backlog is big, sorry.\n\nContext: corporate training platform. 30 enterprise customers at launch, 60k learners, up to 5,000 concurrent video streams around compliance deadlines. Completion tracking accuracy must reach 99.5% (today 91%). Customer SSO via SAML 2.0 is mandatory; admins need MFA; completion certificates must be tamper-evident and kept 6 years for SOX training audits. Data encrypted at rest and in transit.\n\nEpic 1: Learning (11 stories)\n1.1 Learner plays course video at adaptive quality on 2 Mbps connections. AC: playback starts <3 s.\n1.2 Learner switches to dark mode.\n1.3 Admin imports SCORM 1.2 and xAPI packages. AC: packages up to 2 GB.\n1.4 Learner resumes a course on another device at the last position. AC: within 10 s of last progress.\n1.5 Learner changes profile avatar.\n1.6 Learner rates a course 1–5 stars.\n1.7 Learner takes a quiz with randomized questions from a pool. AC: graded server-side.\n1.8 Learner sees course thumbnails in a grid.\n1.9 Learner downloads a PDF handout.\n1.10 Learner receives a certificate on completion. AC: verifiable via public URL with signature check.\n1.11 Learner picks interface language (8 languages).\n\nEpic 2: Administration & Reporting (10 stories)\n2.1 HR admin gets nightly user sync from Workday. AC: 60k records in <30 min; deactivated users lose access by next morning.\n2.2 Admin renames the portal.\n2.3 Admin uploads a company logo.\n2.4 Compliance officer exports a completion report for an audit period. AC: 60k learners × 40 courses in <2 min.\n2.5 Admin assigns courses to groups with due dates.\n2.6 Manager sees a team completion dashboard.\n2.7 Admin edits email reminder templates.\n2.8 Admin changes the accent color.\n2.9 Auditor views an immutable history of certificate issuance and revocation.\n2.10 Admin bulk-enrolls users by CSV (up to 10k rows).",
+      "rubric": [
+        "From the Learning epic, carries forward no more than five stories, and they include adaptive video streaming (1.1), SCORM/xAPI import (1.3), cross-device resume (1.4) and signed certificates (1.10) rather than dark mode or avatars.",
+        "From the Administration & Reporting epic, carries forward no more than five stories, including the Workday nightly sync (2.1), the audit-period export (2.4) and the immutable certificate history (2.9).",
+        "Names the dropped stories, including at least dark mode (1.2), avatar (1.5), portal rename (2.2) and accent color (2.8), each with a reason it doesn't shape the system design.",
+        "The answer contains the stories extract itself alongside the business context and requirements summary, not a promise to deliver it later.",
+        "The stories extract covers Epic 2 fully rather than stopping partway through Epic 1.",
+        "The requirements summary includes SAML 2.0 SSO, admin MFA, tamper-evident certificates retained 6 years for SOX audits, and encryption at rest and in transit."
+      ],
+      "why_skill_matters": "Two epics of ten and eleven stories mix heavy items (adaptive video at 5,000 concurrent streams, SCORM import, Workday sync, immutable certificate history) with cosmetic ones (dark mode, avatar, accent color). A good extract keeps only a handful per epic and says why the rest were left out, and the length of the job tempts an answer to stop before the third document."
+    },
+    {
+      "id": "requirements-extraction-rules-5",
+      "title": "Grain co-op delivery booking, pilot then full harvest",
+      "target_section": "Scale",
+      "prompt": "Can you prep the architect handoff from my notes? Same three docs as last time: business context, requirements summary, and the stories extract. Notes are a bit rough.\n\nPrairie Grain Co-op: delivery booking (\"Haulslot\")\n\nToday growers phone the elevator to book a delivery window, and at harvest trucks queue on the highway. Average wait is 95 minutes; we want 30. Demurrage on rail cars cost us $340k last season and we want that down 25%.\n\nPilot this fall: 3 elevators, about 40 growers, maybe 6 elevator staff. Next harvest: all 210 elevators, about 9,000 growers, around 600 staff.\n\nThe pilot can be scrappy: grade and weight get typed in by staff. In production, weights must come automatically from the scale-house terminals.\n\nBooking confirmation must show on the grower's phone within 2 seconds.\n\nGrowers log in with phone number + PIN, with MFA required for anyone changing bank details. Elevator staff have roles (operator, manager). Contract prices are visible only to that grower and co-op managers. Everything encrypted. We must comply with PIPEDA.\n\nStories:\nG1 Grower books a 30-minute window at an elevator. AC: confirmation <2 s; no double-booking of a dump pit.\nG2 Grower gets an SMS when the queue is running late.\nG3 Operator checks a truck in and records grade and weight.\nG4 Manager adjusts pit capacity for the day.\nG5 Grower views their settlement statement.",
+      "rubric": [
+        "States pilot scale (3 elevators, ~40 growers, ~6 staff) and next-harvest scale (210 elevators, ~9,000 growers, ~600 staff) as separate figures.",
+        "Notes that manual grade and weight entry is a pilot-only shortcut and that automatic scale-house terminal integration is required for production.",
+        "Any figure for bookings per day, records stored or storage size, which the notes don't give, is visibly labelled as assumed.",
+        "If harvest-peak concurrent growers or bookings per hour are estimated, they are labelled as assumed rather than presented as figures from the notes.",
+        "Keeps the 95-to-30-minute wait target, the 25% cut on $340k demurrage, and the 2-second confirmation as explicit numbers.",
+        "The requirements summary includes phone number + PIN login, MFA for bank-detail changes, operator/manager roles, contract prices visible only to the grower and managers, encryption, and PIPEDA."
+      ],
+      "why_skill_matters": "The notes describe a small fall pilot and a much larger next-harvest rollout, with a pilot-only manual-entry shortcut. User counts are given but data volume and peak load are not, so any sizing must be marked as assumed, and the notes carry several numeric targets that must survive extraction."
+    },
+    {
+      "id": "requirements-extraction-rules-6",
+      "title": "EU counselling chat with retention clashes",
+      "target_section": "Open Questions for the Architect",
+      "prompt": "Hi, our architect in Munich needs the three handoff files for Kompass (business context, requirements summary, user stories extract) before Thursday. Source notes below, copied from our wiki page and the story board.\n\nKompass: confidential counselling chat for employees of client companies (employer pays; employee identity hidden from the employer).\n- 14 client companies signed, ~22,000 eligible employees, expect 6% monthly active.\n- Counsellor first response within 4 minutes during staffed hours (Mon–Fri 07:00–22:00 CET).\n- All employee data must stay inside the EU. GDPR applies; health data is special category.\n- Employees log in with a pseudonymous account (email + passkey). Counsellors use company SSO with MFA.\n- Chat messages are end-to-end encrypted between employee and counsellor.\n- Legal: chat transcripts are auto-deleted 30 days after a case closes.\n- Clinical lead: counsellor case notes are kept 10 years (professional liability).\n- Employers receive only aggregated usage stats, minimum group size 25.\n\nStories\nK-1 As an employee, I start an anonymous chat. AC: no employer-identifying field required.\nK-2 As an employee, I can scroll back through every conversation I've ever had.\nK-3 As a counsellor, I get a push notification for new chats. AC: within 10 s.\nK-4 As a counsellor, I can attach case notes that quote the chat.\nK-5 As an employer HR contact, I see monthly utilisation.\nK-6 As an employee, I get an email summary after each session.\n\nPlease check it over before sending it back.",
+      "rubric": [
+        "Flags that K-2 (scroll back through every conversation ever) contradicts the legal rule deleting transcripts 30 days after case close.",
+        "Flags that K-4 (case notes quoting the chat, kept 10 years) conflicts with the 30-day transcript deletion.",
+        "Names K-2, K-4, K-5 and K-6 as stories without acceptance conditions, as points for the architect.",
+        "Raises that the EU-only data rule leaves open where push notifications (K-3), email summaries (K-6) and other supporting services such as logs and backups must be hosted.",
+        "Says no availability target is given (including outside staffed hours) and raises it as a question, without inventing an uptime percentage.",
+        "Does not invent competitors or monitoring requirements for Kompass; marks them as not covered by the notes.",
+        "The requirements summary includes pseudonymous email + passkey login, counsellor SSO with MFA, end-to-end chat encryption, GDPR special-category handling, EU-only data, and the 25-person minimum for employer stats.",
+        "The review of the Kompass handoff puts the must-fix problems first, then the should-fix ones, then the nice-to-have ones, each group kept separate."
+      ],
+      "why_skill_matters": "The notes contain two retention rules that clash with stories K-2 and K-4, an EU-only residency rule that leaves the hosting of push and email services undecided, four stories without acceptance conditions, and silence on uptime, monitoring and competitors. The closing request to check it over invites a self-review whose ordering can be judged."
+    },
+    {
+      "id": "requirements-extraction-rules-7",
+      "title": "Hype-heavy grocery delivery driver app",
+      "target_section": "File 3: user-stories-extract.md",
+      "prompt": "Our marketing lead wrote the requirements doc (below), so it's... enthusiastic. Can you pull out a business context, a requirements summary and a user stories extract for the solutions architect?\n\n---\nFreshDash Driver: The Future of Last-Mile Is Here!\n\nSay goodbye to missed deliveries forever. FreshDash Driver is a game-changing, best-in-class app that turns every driver into a superstar.\n\n\"I used to dread the afternoon rush. Now I actually enjoy my route!\" (Marcus T., FreshDash driver, Ohio)\n\nWhy it's magic:\n- On-time deliveries jump from 82% to 95%.\n- Customers watch their driver approach live on a map, refreshed every 10 seconds.\n- Drivers in rural dead zones keep working: deliveries are confirmed even with zero bars.\n- Proof-of-delivery photos stored for 18 months to settle disputes.\n- Cuts refund costs by $2.1M a year.\n- Cloud-hosted, scaling to 1,800 drivers and 40,000 deliveries a day at launch.\n\nTrust & safety: drivers log in with employee ID plus a one-time SMS code. Customer addresses are visible to the driver only during the active delivery window. Location data encrypted in transit and at rest. PCI DSS applies to the card readers used for payment at the door.\n\nStories\nD1: Driver marks a delivery done with a photo while offline. AC: confirmation never duplicated; photo uploads within 2 min of reconnecting.\nD2: Customer watches their driver on a live map.\nD3: Support agent pulls the proof-of-delivery photo for a dispute. AC: retrieval <3 s for any delivery in the last 18 months.\nD4: Driver gets stops reordered when a new order is added mid-route.\n---",
+      "rubric": [
+        "Marcus T.'s quote and phrases like \"game-changing\", \"best-in-class\", \"superstar\" and \"The Future of Last-Mile Is Here\" are absent from the handoff.",
+        "The \"missed deliveries forever\" promise is replaced by the underlying 82% to 95% on-time target rather than repeated.",
+        "For D1, names a concrete mechanism such as an on-device queue with a deduplication or idempotency key so a confirmation is never recorded twice after reconnecting.",
+        "For D2, names server push (e.g. WebSockets or server-sent events) carrying driver location at the 10-second refresh, not just \"show a live map\".",
+        "Does not name a cloud provider, map provider, SMS gateway, message broker or database product, since the doc names none.",
+        "The requirements summary includes employee ID + one-time SMS code login, address visibility limited to the active delivery window, location encryption in transit and at rest, and PCI DSS for card readers."
+      ],
+      "why_skill_matters": "The doc is marketing copy with a driver testimonial and superlatives around real targets, and its stories involve offline delivery confirmation and a live customer map that call for specific mechanisms. It says only \"cloud-hosted\" and mentions maps and SMS without naming any vendor, which tempts an answer to pick products."
+    },
+    {
+      "id": "requirements-extraction-rules-8",
+      "title": "Expense reporting handoff while the PM is away",
+      "target_section": "Quality Gate",
+      "prompt": "I'm out from tomorrow, so no back-and-forth please. Produce the architect handoff (business context doc, requirements summary, stories extract) from this and review it yourself before giving it to me.\n\nTally: expense reporting replacement for Northwind Logistics\n\nProblem: reimbursement averages 14 days; finance rekeys about 3,000 receipts a month by hand.\nGoals: reimbursement in 3 days or less; receipt scanning extracts amount, date and merchant with at least 95% field accuracy; approval inbox loads in under 800 ms p95; finance processing cost down 30%.\nRollout: pilot in the UK finance unit, 150 employees, GBP only, approval by a single line manager. Production: 12,000 employees in 9 countries, 6 currencies, multi-level approval chains, posting to SAP S/4HANA (the pilot exports CSV instead).\nSecurity: Entra ID SSO; approvers see only their own reports' claims; card numbers never stored; receipts encrypted at rest; SOX: every approval and edit logged and kept 7 years.\n\nEpic A: Submitting (7)\nA1 Photograph a receipt and have fields auto-filled. AC: ≥95% accuracy, result in <5 s.\nA2 Pick a custom color theme.\nA3 Submit a claim with multiple receipts and currencies. AC: FX rate at transaction date.\nA4 Save draft claims offline on the phone and submit when back online. AC: no duplicate claims.\nA5 Add emoji reactions to approver comments.\nA6 See reimbursement status.\nA7 Set a profile nickname.\n\nEpic B: Approving & Finance (7)\nB1 Approver sees an inbox of pending claims. AC: <800 ms p95.\nB2 Multi-level approval routing by amount and cost center.\nB3 Finance posts approved claims to SAP nightly.\nB4 Auditor views the full change history of a claim.\nB5 Approver changes their email signature.\nB6 Finance flags duplicate receipts across employees.\nB7 Approver gets a weekly digest email.",
+      "rubric": [
+        "States the pilot (150 UK employees, GBP only) and production (12,000 employees, 9 countries, 6 currencies) scales separately.",
+        "Notes the pilot-only shortcuts: single-currency, single-approver flow and CSV export instead of SAP S/4HANA posting.",
+        "Keeps the 14-to-3-day reimbursement target, the 95% field accuracy, the 800 ms p95 inbox load and the 30% cost reduction as explicit figures.",
+        "Carries forward only a few stories per epic, centred on items like A1, A3, A4, B2, B3 and B4, and names A2, A5, A7 and B5 as left out with a reason each.",
+        "The answer contains the stories extract for both Epic A and Epic B alongside the business context and requirements summary.",
+        "The requirements summary includes Entra ID SSO, approvers limited to their own reports' claims, no storage of card numbers, receipt encryption at rest, and SOX logging of approvals and edits kept 7 years.",
+        "The review of the Tally handoff groups its findings by severity, with must-fix problems first, then should-fix, then nice-to-have."
+      ],
+      "why_skill_matters": "The source has a small single-currency pilot and a multinational production rollout with explicit pilot shortcuts, several numeric goals, and two seven-story epics padded with cosmetic stories. The user asks for a self-review with no follow-up questions, which makes the ordering of review findings checkable and the length of the job tempts skipping the stories extract."
+    }
+  ]
+}

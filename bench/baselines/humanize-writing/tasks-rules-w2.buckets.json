@@ -1,0 +1,259 @@
+{
+  "format_version": 1,
+  "skill": "humanize-writing",
+  "batch": "rules-w2",
+  "rules": {
+    "humanize-writing-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "humanize-writing-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "humanize-writing-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "humanize-writing-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "humanize-writing-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "humanize-writing-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "humanize-writing-r07": {
+      "class": "useful",
+      "kept": false,
+      "bucket": "value"
+    },
+    "humanize-writing-r08": {
+      "class": "useful",
+      "kept": false,
+      "bucket": "value"
+    },
+    "humanize-writing-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "humanize-writing-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "humanize-writing-r11": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "humanize-writing-r12": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "humanize-writing-rules-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r02"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "humanize-writing-r11"
+      }
+    },
+    "humanize-writing-rules-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r02"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "humanize-writing-r11"
+      }
+    },
+    "humanize-writing-rules-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r02"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "humanize-writing-r11"
+      }
+    },
+    "humanize-writing-rules-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r02"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "humanize-writing-r11"
+      }
+    },
+    "humanize-writing-rules-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r02"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "humanize-writing-r11"
+      }
+    },
+    "humanize-writing-rules-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r10"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r01"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r02"
+      },
+      "7": {
+        "bucket": "guard",
+        "rule_id": "humanize-writing-r11"
+      }
+    },
+    "humanize-writing-rules-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r03"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "humanize-writing-r02"
+      },
+      "7": {
+        "bucket": "guard",
+        "rule_id": "humanize-writing-r11"
+      }
+    }
+  }
+}

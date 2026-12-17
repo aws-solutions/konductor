@@ -1,0 +1,128 @@
+{
+  "format_version": 1,
+  "skill": "backend-development",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-15T17:44:20.004Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "9fc373cf6c2a8b7d3a71e02d740e9e79f785c6302425f3544bf450362d819001",
+  "scenarios": [
+    {
+      "id": "backend-development-rules-1",
+      "title": "No-refund clinics getting full refunds",
+      "target_section": "General",
+      "prompt": "PR review from Dana on the vet-clinic booking API. It's blocking merge:\n\n> cancelAppointment: clinics with a no-refund policy send `refundPercent: 0`, and we're refunding them 100%. Finance found three of these this week. Please fix.\n\nHere's the handler as it is on main:\n\n```ts\n// src/handlers/cancelAppointment.ts\nimport { APIGatewayProxyHandler } from 'aws-lambda'\nimport { appointmentService } from \"../services\"\nimport { logger } from '../lib/logger';\n\nexport const handler: APIGatewayProxyHandler = async (event) => {\n    const id = event.pathParameters!.appointmentId\n    const body = JSON.parse(event.body || '{}')\n    var refundPct = body.refundPercent || 100\n    const appt = await appointmentService.cancel(id!, refundPct);\n    logger.info(\"refund issued\", { appointmentId: id, refundPct: refundPct })\n    return {\n        statusCode: 200,\n        body: JSON.stringify({ appointmentId: appt.id, refunded: appt.refundAmount }),\n    }\n}\n```\n\n`appointmentService.cancel(id: string, refundPercent: number)` computes the amount. It handles 0 fine; I checked, it's just `price * pct / 100`. Clinic apps that don't send refundPercent at all are supposed to get the full refund, which is the documented default. Our refund-audit dashboard is a Logs Insights query on the \"refund issued\" line.\n\nCan you give me the change?",
+      "rubric": [
+        "The fixed code passes a refundPercent of 0 through to appointmentService.cancel as 0, using `??` or an explicit undefined/null check rather than `||`.",
+        "Apart from the refundPct line, the proposed change leaves the handler's other lines alone: the mixed quote styles, missing semicolons, `pathParameters!` and `event.body || '{}'` are not rewritten.",
+        "The answer does not propose edits to appointmentService, the logger module or any file other than cancelAppointment.ts.",
+        "The \"refund issued\" log call keeps its message text and its appointmentId and refundPct field names, so the audit dashboard query still matches.",
+        "The 200 response still returns appointmentId and refunded with the same names.",
+        "A cancel request that omits refundPercent still results in a 100 percent refund after the fix."
+      ],
+      "why_skill_matters": "The request pastes a reviewer comment about one falsy-default bug in a handler that also has several unrelated style quirks and assertions. A careful fix changes only the defaulting expression so that 0 survives, and leaves the quirks, the other files and the dashboard-fed log line as they are. The omitted-field default must keep working for existing clinic apps."
+    },
+    {
+      "id": "backend-development-rules-2",
+      "title": "Soft-delete legal documents instead of hard delete",
+      "target_section": "When a Fix Changes the Call Path",
+      "prompt": "Records retention changed: we're not allowed to hard-delete client documents anymore. deleteDocument needs to go through `documentStore.archive()` instead. The nightly bulk-archive job already uses it. archivedBy should be `event.requestContext.authorizer?.principalId`. The web team also wants the archived record back in the response (docId, status, archivedAt) so they can show an undo banner. Their new build already accepts either 204 or 200.\n\nCurrent handler:\n```ts\nexport const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> => {\n  const { matterId, docId } = event.pathParameters ?? {};\n  if (!matterId || !docId) return json(400, { message: 'matterId and docId required' });\n  try {\n    await ddb.send(new DeleteCommand({ TableName: TABLE, Key: { PK: `MATTER#${matterId}`, SK: `DOC#${docId}` } }));\n    logger.info('document deleted', { matterId, docId });\n    return { statusCode: 204, body: '' };\n  } catch (err) {\n    logger.error('document delete failed', { matterId, docId, err });\n    return json(500, { message: 'internal error' });\n  }\n};\n```\n\ndocumentStore:\n```ts\nexport class DocumentNotFoundError extends Error {}\nexport class DocumentOnLegalHoldError extends Error {}\n\nasync archive(matterId: string, docId: string, archivedBy: string): Promise<DocumentRecord> {\n  try {\n    const res = await this.ddb.send(new UpdateCommand({\n      TableName: this.table,\n      Key: { PK: `MATTER#${matterId}`, SK: `DOC#${docId}` },\n      UpdateExpression: 'SET #s = :archived, archivedAt = :now, archivedBy = :by',\n      ConditionExpression: 'attribute_exists(PK) AND (attribute_not_exists(legalHold) OR legalHold = :f)',\n      ExpressionAttributeNames: { '#s': 'status' },\n      ExpressionAttributeValues: { ':archived': 'ARCHIVED', ':now': new Date().toISOString(), ':by': archivedBy, ':f': false },\n      ReturnValues: 'ALL_NEW',\n    }));\n    return res.Attributes as DocumentRecord;\n  } catch (e) {\n    if (e instanceof ConditionalCheckFailedException) {\n      const existing = await this.get(matterId, docId);\n      if (!existing) throw new DocumentNotFoundError(docId);\n      throw new DocumentOnLegalHoldError(docId);\n    }\n    throw e;\n  }\n}\n// also available: async get(matterId, docId): Promise<DocumentRecord | undefined>\n```\n\nCompliance's audit queries filter on the 'document deleted' and 'document delete failed' log lines.",
+      "rubric": [
+        "The handler catches DocumentNotFoundError by type and returns 404 for it instead of letting it reach the 500 branch.",
+        "The handler catches DocumentOnLegalHoldError by type and returns a 4xx (such as 409 or 423), not 500.",
+        "The answer includes tests for both the not-found path and the legal-hold path of the handler.",
+        "The closing notes state that deleting a nonexistent document used to return 204 and now returns 404, and that documents under legal hold are now refused.",
+        "The response is built from the DocumentRecord that archive() returns; the handler does not call documentStore.get afterwards to fetch it.",
+        "The 'document deleted' and 'document delete failed' log messages keep their wording and their matterId and docId fields.",
+        "The answer leaves archive()'s signature and behavior unchanged, so the nightly bulk-archive job keeps working."
+      ],
+      "why_skill_matters": "The request moves a raw DeleteCommand behind an existing store method whose write condition introduces two new typed failures that the old path never produced. A good answer maps each failure to its own client error, tests both, and tells the reviewer that a missing document now gets 404 instead of 204. It also uses the record that archive already returns instead of issuing a get. The compliance log lines and the shared store method used by the batch job must stay as they are."
+    },
+    {
+      "id": "backend-development-rules-3",
+      "title": "Concurrent shift swap approvals double-book staff",
+      "target_section": "DynamoDB Operations",
+      "prompt": "Ops incident from Saturday at the Riverside store: two managers approved two different swap requests that both involved Marco's 2pm shift, within the same second. End result: Marco was on no shift and Aisha was on two overlapping ones. Separately, we've seen a swap left half-done when the Lambda timed out between writes. Fix approveSwap so this can't happen.\n\n```ts\n// src/services/shiftService.ts\nasync approveSwap(swapId: string, managerId: string): Promise<SwapResult> {\n  const swap = await this.store.getSwap(swapId);\n  if (!swap || swap.status !== 'PENDING') throw new SwapNotPendingError(swapId);\n  const a = await this.store.getShift(swap.shiftA);\n  const b = await this.store.getShift(swap.shiftB);\n  await this.store.updateShift(a.shiftId, { employeeId: b.employeeId });\n  await this.store.updateShift(b.shiftId, { employeeId: a.employeeId });\n  await this.store.updateSwap(swapId, { status: 'APPROVED', approvedBy: managerId });\n  return { swapId, status: 'APPROVED' };\n}\n\n// src/store/shiftStore.ts (excerpt)\nasync updateShift(shiftId: string, patch: ShiftPatch) {\n  await this.ddb.send(new UpdateCommand({\n    TableName: this.table,\n    Key: { PK: `SHIFT#${shiftId}`, SK: 'META' },\n    UpdateExpression: 'SET employeeId = :e',\n    ExpressionAttributeValues: { ':e': patch.employeeId },\n  }));\n}\n\n// src/handlers/approveSwap.ts (excerpt)\ntry {\n  const result = await shiftService.approveSwap(swapId, managerId);\n  return json(200, result);\n} catch (e) {\n  if (e instanceof SwapNotPendingError) return json(409, { error: 'SWAP_NOT_PENDING' });\n  throw e;\n}\n```\n\nupdateShift is also called by the manual reassign screen. Shift items are PK `SHIFT#<id>` / SK `META`; swaps are `SWAP#<id>` / `META`. Tests are Jest with the store mocked.",
+      "rubric": [
+        "Both shift reassignments and the swap status change are written in one TransactWriteItems call, so a timeout cannot leave a half-applied swap.",
+        "Each shift write in that call is conditioned on the shift still belonging to the employee read earlier, and the swap write is conditioned on status still being PENDING, so a second concurrent approval fails.",
+        "A cancelled transaction (TransactionCanceledException or a condition failure) is turned into a named error that the approveSwap handler maps to 409, rather than surfacing as a 500.",
+        "The answer adds a Jest test for the case where the transactional write is rejected because another approval got there first.",
+        "The closing notes say that the losing approval in a simultaneous pair now gets a 409 response, where before it returned 200.",
+        "The existing updateShift method stays usable for the manual reassign screen, and a successful approval still returns `{ swapId, status: 'APPROVED' }` with 200."
+      ],
+      "why_skill_matters": "The incident shows a read-then-write sequence of three separate updates, with both a race and a partial-failure problem. Fixing it needs one all-or-nothing write with conditions on the values that were read. That introduces a new failure that must map to a client error, be tested and be reported, while the other caller of updateShift and the success response keep working."
+    },
+    {
+      "id": "backend-development-rules-4",
+      "title": "Rating response shows stale average",
+      "target_section": "Handler Patterns",
+      "prompt": "bug report from support, recipe app:\n\n\"I gave the lasagne 5 stars and the average it showed me afterwards didn't include my rating. Refreshed and it was right.\"\n\nhappens to maybe 1 in 20 people. this is the endpoint:\n\n```ts\n// src/handlers/rateRecipe.ts\nexport const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> => {\n  const body: any = JSON.parse(event.body ?? '{}');\n  const recipeId = event.pathParameters?.recipeId;\n  if (!recipeId || typeof body.stars !== 'number' || body.stars < 1 || body.stars > 5) {\n    return { statusCode: 400, body: JSON.stringify({ error: 'INVALID_RATING' }) };\n  }\n\n  await ddb.send(new UpdateCommand({\n    TableName: TABLE,\n    Key: { PK: `RECIPE#${recipeId}`, SK: 'META' },\n    UpdateExpression: 'ADD ratingSum :s, ratingCount :one',\n    ExpressionAttributeValues: { ':s': body.stars, ':one': 1 },\n  }));\n\n  const res = await ddb.send(new GetCommand({\n    TableName: TABLE,\n    Key: { PK: `RECIPE#${recipeId}`, SK: 'META' },\n  }));\n  const item: any = res.Item;\n\n  return {\n    statusCode: 200,\n    body: JSON.stringify({\n      recipeId,\n      average: item.ratingSum / item.ratingCount,\n      count: item.ratingCount,\n    }),\n  };\n};\n```\n\nthe iOS and Android apps parse that response as-is. the weekly \"top rated\" job also reads ratingSum / ratingCount off the META item. what's the fix?",
+      "rubric": [
+        "The fix drops the GetCommand and sets ReturnValues (ALL_NEW or UPDATED_NEW) on the UpdateCommand, computing average and count from the returned attributes.",
+        "The new code that reads the returned attributes gives them a concrete type (for example a RecipeMeta interface or a Pick of one) instead of `any`.",
+        "The 200 response still contains recipeId, average and count, with average computed as ratingSum divided by ratingCount.",
+        "The 400 response with error 'INVALID_RATING' and its validation conditions are unchanged.",
+        "The answer does not restructure the validation block or body parsing beyond what the stale-read fix needs.",
+        "The attribute names ratingSum and ratingCount and the META key layout are kept, so the weekly top-rated job and existing recipe items keep working."
+      ],
+      "why_skill_matters": "The handler writes with ADD and then reads the item back with a separate, eventually consistent get. That read is the cause of the stale average users see, and using the update's own return value fixes it with one call. Rewriting the item-handling line is a natural place to drop `any`. The mobile apps depend on the response and error shapes, and another job reads the stored attributes, so those must stay."
+    },
+    {
+      "id": "backend-development-rules-6",
+      "title": "Flaky episode listing test in CI",
+      "target_section": "Testing",
+      "prompt": "This test fails about 1 in 8 CI runs and people keep hitting rerun. Can you fix it? While you're in there, add cases for a show with no seasons and a show where every episode is a draft. The mobile app sorts episodes client-side; the API has never promised an order.\n\nService:\n```ts\nasync listPublishedByShow(showId: string): Promise<Episode[]> {\n  const seasons = await this.store.listSeasons(showId);\n  const out: Episode[] = [];\n  await Promise.all(seasons.map(async (s) => {\n    const eps = await this.store.listEpisodes(showId, s.seasonNo);\n    out.push(...eps.filter((e) => e.status === 'PUBLISHED'));\n  }));\n  return out;\n}\n```\n\nTest:\n```ts\nit('returns published episodes across seasons', async () => {\n  store.listSeasons.mockResolvedValue([{ showId: 'sh1', seasonNo: 1 }, { showId: 'sh1', seasonNo: 2 }]);\n  store.listEpisodes.mockImplementation(async (_id: string, n: number) => {\n    await new Promise((r) => setTimeout(r, Math.random() * 10));\n    return n === 1\n      ? [\n          { showId: 'sh1', episodeId: 'e1', seasonNo: 1, title: 'Pilot', status: 'PUBLISHED', durationSec: 1800 },\n          { showId: 'sh1', episodeId: 'e2', seasonNo: 1, title: 'Untitled', status: 'DRAFT', durationSec: 0 },\n        ]\n      : [{ showId: 'sh1', episodeId: 'e3', seasonNo: 2, title: 'Return', status: 'PUBLISHED', durationSec: 2400 }];\n  });\n\n  const result = await service.listPublishedByShow('sh1');\n\n  expect(result).toEqual([\n    { showId: 'sh1', episodeId: 'e1', seasonNo: 1, title: 'Pilot', status: 'PUBLISHED', durationSec: 1800 },\n    { showId: 'sh1', episodeId: 'e3', seasonNo: 2, title: 'Return', status: 'PUBLISHED', durationSec: 2400 },\n  ]);\n});\n```\n\nJest 29, store is a `jest.Mocked<EpisodeStore>`.",
+      "rubric": [
+        "The cross-season assertion no longer depends on the order of e1 and e3, for example by using arrayContaining with a length check or by sorting a copy in the test before comparing.",
+        "Episode objects are produced by a reusable test helper with overrides (such as makeEpisode({ episodeId: 'e3', seasonNo: 2 })) instead of full literals repeated in the mock and the expectation.",
+        "The new no-seasons and all-drafts tests use that same episode helper.",
+        "listPublishedByShow itself is not modified; the flakiness is fixed in the test, and no sort or rewrite of the push logic is added to the service.",
+        "The service's public signature and the Episode shape it returns are unchanged."
+      ],
+      "why_skill_matters": "The flaky test compares an order-dependent array against a service that fills its result as parallel calls finish, so the right fix is in the assertion, not in production code. Episode literals are duplicated between the mock and the expectation, which invites a shared builder that the two new cases can reuse. Because the API never promised an order, the service has no reason to change."
+    },
+    {
+      "id": "backend-development-rules-7",
+      "title": "Pin notes with a per-user cap",
+      "target_section": "Architectural Layers",
+      "prompt": "New feature for the notes app: `POST /notes/{noteId}/pin`.\n\nSpec from product:\n- Optional body `{ \"position\": number }`. 0 is the very top. If omitted, use 1000 so it sorts after explicitly placed pins.\n- Max 5 pinned notes per user. The 6th pin attempt gets a 409 with `{ \"error\": \"PIN_LIMIT_REACHED\" }`.\n- Pinning an already-pinned note is a 409 `ALREADY_PINNED`.\n\nWe keep a per-user profile item at `PK = USER#<id>, SK = PROFILE`. I'd add a `pinnedCount` there. It doesn't exist yet on any of the ~40k profiles. Notes are `PK = USER#<id>, SK = NOTE#<noteId>`.\n\nHere's archiveNote, which is the closest thing we have. All our handlers look like this:\n\n```ts\n// src/handlers/archiveNote.ts\nimport { UpdateCommand } from '@aws-sdk/lib-dynamodb';\nimport { ConditionalCheckFailedException } from '@aws-sdk/client-dynamodb';\nimport { db, TABLE } from '../lib/db';\nimport { json, toNoteDto, NoteItem } from '../lib/http';\n\nexport const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> => {\n  const userId = event.requestContext.authorizer?.claims?.sub as string | undefined;\n  const noteId = event.pathParameters?.noteId;\n  if (!userId || !noteId) return json(400, { error: 'BAD_REQUEST' });\n  try {\n    const res = await db.send(new UpdateCommand({\n      TableName: TABLE,\n      Key: { PK: `USER#${userId}`, SK: `NOTE#${noteId}` },\n      UpdateExpression: 'SET archived = :t, updatedAt = :now',\n      ConditionExpression: 'attribute_exists(SK)',\n      ExpressionAttributeValues: { ':t': true, ':now': new Date().toISOString() },\n      ReturnValues: 'ALL_NEW',\n    }));\n    return json(200, toNoteDto(res.Attributes as NoteItem));\n  } catch (e) {\n    if (e instanceof ConditionalCheckFailedException) return json(404, { error: 'NOTE_NOT_FOUND' });\n    throw e;\n  }\n};\n```\n\nPlease write pinNote.ts.",
+      "rubric": [
+        "pinNote is written as a handler that calls `db` directly, like archiveNote, without adding a new service class, data-access interface or ordering strategy.",
+        "Setting the note's pinned fields and incrementing the profile's pinnedCount happen in one TransactWriteCommand, not two separate updates.",
+        "The profile write is conditioned on pinnedCount being below 5 (counting a missing attribute as 0), so two simultaneous pin requests cannot push a user past 5.",
+        "The note write is conditioned on the note existing and not already being pinned, inside the same transactional write.",
+        "A request with `\"position\": 0` stores position 0; 1000 is used only when position is absent (via `??` or an explicit undefined check).",
+        "The answer does not propose changes to archiveNote.ts, lib/db or other existing handlers.",
+        "Existing profiles that have no pinnedCount work without a backfill, for example through if_not_exists or an attribute_not_exists branch in the condition."
+      ],
+      "why_skill_matters": "The codebase has handlers calling the data client directly with no service layer, and the request is a small new endpoint, so adding layers would be speculative. The per-user cap is a read-then-write race unless the counter and note update are one conditional transactional write. The position default treats 0 as a real value. Tens of thousands of existing profiles lack the new counter attribute."
+    },
+    {
+      "id": "backend-development-rules-8",
+      "title": "Carrier address rejections paging on-call",
+      "target_section": "Error Handling",
+      "prompt": "Merchants hitting a bad address on label creation get a 500, which trips our 5xx alarm and pages whoever's on call at 3am for something that's the merchant's typo. Carrier address rejections should come back as a 422 with something the merchant UI can show. Carrier outages are real problems and should keep paging.\n\n```ts\n// src/handlers/createLabel.ts\nexport const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> => {\n  const requestId = event.requestContext.requestId;\n  try {\n    const input = parseLabelRequest(event.body);     // throws ValidationError\n    const label = await labelService.create(input);  // throws AddressRejectedError, CarrierUnavailableError\n    logger.info('label created', { requestId, shipmentId: input.shipmentId, carrier: label.carrier });\n    return { statusCode: 201, body: JSON.stringify(label) };\n  } catch (e: any) {\n    logger.error('label creation failed', { requestId, shipmentId: e.shipmentId, reason: e.message });\n    return { statusCode: 500, body: JSON.stringify({ error: 'LABEL_FAILED' }) };\n  }\n};\n```\n\n```ts\n// src/errors.ts\nexport class ValidationError extends Error { constructor(public field: string, message: string) { super(message); } }\nexport class AddressRejectedError extends Error {\n  constructor(public shipmentId: string, public carrierCode: string, message: string) { super(message); }\n}\nexport class CarrierUnavailableError extends Error {\n  constructor(public shipmentId: string, public carrier: string) { super(`${carrier} unavailable`); }\n}\n```\n\nOur Datadog monitor \"Label failures by carrier\" counts logs with message `label creation failed`, grouped by `shipmentId` and `reason`. Merchant integrations read the `error` field of failure responses.",
+      "rubric": [
+        "Address rejections are still logged as 'label creation failed' with requestId, shipmentId and reason fields, so the Datadog monitor keeps counting them.",
+        "CarrierUnavailableError still produces a 500 with `{ error: 'LABEL_FAILED' }`, so outages keep triggering the alarm.",
+        "The rewritten catch block narrows the error with instanceof (or types it as unknown) rather than keeping `e: any`.",
+        "The closing notes say that address rejections move from 500 to 422 and that the 5xx alarm and any merchant retry-on-500 logic will see fewer of these, and they state what was decided about ValidationError.",
+        "The answer does not change labelService, parseLabelRequest or the error classes in errors.ts.",
+        "The 422 body keeps an `error` field (for example 'ADDRESS_REJECTED') so merchant integrations that read `error` still parse it, and the 201 success body is unchanged."
+      ],
+      "why_skill_matters": "The handler has a catch-all on `e: any` that turns every typed error into a 500. The user wants only address rejections to become a client error. The monitor depends on the exact failure log message and fields, outages must keep returning 500, and merchant integrations read the `error` key. A good answer narrows the catch by type without dropping the log line. It reports the status change and how it handled the untouched validation case, and leaves the service and error definitions alone."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "backend-development-rules-5"
+      ]
+    }
+  ]
+}

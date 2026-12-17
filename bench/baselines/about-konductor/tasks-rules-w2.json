@@ -1,0 +1,125 @@
+{
+  "format_version": 1,
+  "skill": "about-konductor",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-15T17:36:21.153Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "048a6fd67e70e10ba9a64c8b8b1453c5563e731fcedb2dee6b2865c98ef3b938",
+  "scenarios": [
+    {
+      "id": "about-konductor-rules-1",
+      "title": "Data scientist finds no package-manager release",
+      "target_section": "1. Install the CLI",
+      "prompt": "Data science team here, I'm on a fresh Ubuntu laptop. The platform group pointed me at their agent toolkit repo on our internal git server and said \"install it and talk to the coordinator.\" I tried `pip install` and `brew install` with the repo's name. Neither found anything. Someone sent me a screenshot of the repo's Makefile, and these are the targets in it:\n\n```\nbuild    link    test    clean\n```\n\nI already have make and a compiler toolchain. What do I actually do to get the command onto my PATH, how do I know it worked, and what do I type to open a chat once it's there? I use the AWS terminal chat assistant, if that matters. A colleague uses Anthropic's terminal coding tool, so if that's different, mention it.\n\nKeep it tight, I'm between meetings. I don't have the repo URL in front of me either.",
+      "rubric": [
+        "Says there is no pip or brew route and that the command is built from a local clone of the internal repo, using the Makefile's build target and then its link target to put it on PATH.",
+        "Tells the user to confirm it worked by checking that the command resolves on PATH and prints its version.",
+        "Gives one command that opens a chat with the main coordinating agent in the AWS terminal assistant, plus the matching command for the colleague's Anthropic tool, and presents that as all they need to start.",
+        "Uses an obvious placeholder for the internal repo URL, which the user does not have, and does not make up a URL or a version number.",
+        "Lays the answer out as a short numbered path from the clone to a first real request, and points elsewhere for extra detail instead of including it inline."
+      ],
+      "why_skill_matters": "A user who expected a package-manager install pastes the Makefile targets and asks how to get the CLI and how to start a chat, for two different assistant tools. With the skill, the answer should give the clone, build, link and version-check path (r01) and the single coordinator launch command for each tool (r05). It should use a placeholder for the repo URL the user does not have and keep to a short numbered path."
+    },
+    {
+      "id": "about-konductor-rules-2",
+      "title": "Fixing a first-boot laptop provisioning script",
+      "target_section": "2. Install the agent content",
+      "prompt": "I'm writing the bootstrap script that our onboarding laptops run on first boot. An earlier step already builds and links the agent toolkit CLI, and that part works: `$AGENT_CLI` prints a version string. Everyone on the team uses Anthropic's terminal coding assistant. This is the section that's supposed to put the agents and procedures in place:\n\n```bash\n# step 4: agent content\ncd /opt/src/agent-toolkit\ngit pull\n\"$AGENT_CLI\" install /opt/src/agent-toolkit\necho \"agents installed\"\n```\n\nTwo people ran it and got nothing usable: no agents show up when they start a chat. One says the CLI printed an error saying a required flag was missing. The other already had the assistant's config folder in her home directory, so she assumed the installer would just pick that up.\n\nI also want the script to fail loudly instead of cheerfully echoing success when something's off. And where does this content even land? I never gave it a destination. Can you fix the block?",
+      "rubric": [
+        "Adds a step that generates the artifacts from /opt/src/agent-toolkit and runs it before the install command.",
+        "Answers the destination question: with no destination option, content goes to the home directory of the user running the script, and a different destination can be passed explicitly.",
+        "Adds the option that names Anthropic's assistant as the target tool to the install line, and identifies its absence as the cause of the required-flag error.",
+        "Tells the second colleague that her existing config folder will not make the installer work out the assistant on its own.",
+        "Replaces the unconditional \"agents installed\" echo with the CLI's built-in health-check subcommand, and notes that it inspects the install and reports how to fix problems.",
+        "Does not make up a repository URL or version number, keeps unknowns as placeholders, and gives a corrected block that can be pasted as-is."
+      ],
+      "why_skill_matters": "The pasted script skips the generate step, leaves out the required target-tool option and never verifies the result. One colleague also assumes auto-detection from her config folder. With the skill, the answer should fix the order and the target location (r03), require the explicit tool option and deny auto-detection (r02), and add the diagnostic check in place of the echo (r04)."
+    },
+    {
+      "id": "about-konductor-rules-3",
+      "title": "Shared dotfile shortcuts to individual specialists",
+      "target_section": "3. Start a session",
+      "prompt": "ok the agent toolkit is installed on my Mac and I'm going to commit my dotfiles in a minute. I looked around the install folder, saw a bunch of agent definitions, and made shortcuts so I can jump straight to the specialists. Can you sanity check these before I push them to the shared dotfiles repo my whole squad pulls from? (`aichat` is my wrapper around the AWS terminal chat assistant.)\n\n```bash\n# agent toolkit shortcuts -- 7 agents as of today, toolkit version: ???\nalias arch='aichat chat --agent architect'\nalias secrev='aichat chat --agent security-reviewer'\nalias reqs='aichat chat --agent requirements-writer'\nalias opsfix='aichat chat --agent ops-responder'\nalias split='aichat chat --agent task-planner'\nalias qa='aichat chat --agent test-author'\nalias docs='aichat chat --agent docs-writer'\n```\n\nMy plan is that people learn which alias goes with which kind of job. Also, what's the latest toolkit version? I want to fill in that comment so nobody's confused later.",
+      "rubric": [
+        "Advises against the seven per-specialist shortcuts, explaining that the squad should describe the job in plain words and let the main coordinating agent decide which specialists and procedure handle it.",
+        "Recommends replacing the aliases with a single shortcut that opens a chat with the coordinating agent, as the only way in anyone needs.",
+        "Warns that \"7 agents as of today\" will not hold across squad members, because what is installed differs between installs and changes with updates.",
+        "Points to the slash command in the chat session that lists what each person's own install currently contains, as the reliable source.",
+        "Does not give a concrete \"latest\" version number for the toolkit; it leaves a placeholder or tells the user to read it from their installed CLI."
+      ],
+      "why_skill_matters": "The user wants to share hard-coded shortcuts to named specialists, with a fixed agent count and a blank for the version. With the skill, the answer should steer them to the single coordinator entry point (r05) and away from calling specialists directly (r06). It should also explain that the count is not portable and point to the in-session listing command (r07), without inventing a version."
+    },
+    {
+      "id": "about-konductor-rules-4",
+      "title": "Rewriting a contractor's cheat sheet for credit union analysts",
+      "target_section": "4. Give it real work",
+      "prompt": "I run the platform ops team at a regional credit union. I'm putting together a one-page cheat sheet for the agent toolkit we're piloting. A contractor drafted the \"how to ask\" section and it reads like a CLI manual. Please rewrite it so my analysts can actually use it.\n\nThere's also a \"Getting it on your machine\" line at the top that just says \"install it.\" Expand that into real steps. Our git server URL is changing during a migration, so I don't have it handy.\n\nContractor's draft:\n\n```\nHOW TO ASK\n@design  /sop:service-design  target=fraud-scoring-svc\n@sec     /review  file=docs/fraud-api.md  level=high\n@reqs    /stories  feature=card-freeze\n@ops     /rca  deploy=2026-12-11\n@plan    /split  doc=fraud-design.md  workers=2\n@all     /fullpass  feature=card-freeze\n```\n\nOne analyst also asked me: if she uses the \"fullpass\" one, does it just blast through every phase even when one of them goes sideways?",
+      "rubric": [
+        "Rewrites the six entries as everyday sentences that state the result wanted, for example asking for docs/fraud-api.md to be checked for security gaps, with no @-prefixes, slash commands or key=value parameters.",
+        "The rewrite keeps the full range of the draft: designing the fraud-scoring service, the security review, user stories for card freeze, finding out why the December 11 deploy failed, splitting the design between two people, and a full multi-phase pass on card freeze.",
+        "Tells the analysts they don't need to name an agent, because the coordinator works out which specialists handle each request.",
+        "Answers the analyst: in the full pass, the coordinator reviews each specialist's output before it moves on to the next phase.",
+        "Expands \"install it\" into cloning the repo, building it, linking the command onto PATH and checking that it reports its version.",
+        "Uses a clear placeholder for the git server URL that is changing in the migration, instead of making one up."
+      ],
+      "why_skill_matters": "The contractor's draft is written as agent-addressed command syntax. The request also asks for install steps without a known URL, and an analyst asks whether a full pass checks its own phases. With the skill, the answer should turn the six entries into plain outcome sentences of the same range (r08) and drop agent naming (r06). It should mention verification between phases (r10) and give the clone, build and link install path with a placeholder URL (r01)."
+    },
+    {
+      "id": "about-konductor-rules-5",
+      "title": "CTO fixes a hospital analogy for non-engineer cofounders",
+      "target_section": "5. The model, in one paragraph",
+      "prompt": "I'm the CTO at a 40-person freight logistics startup. I'm writing a short note to our two non-engineering cofounders explaining the agent setup we bought into, because they keep asking me \"which bot do I talk to.\" Here's my draft analogy, and I think it's muddled:\n\n> It's like a hospital. The SOPs are the doctors, each one specialised in something. The agents are the nurses who carry out whatever the doctors order. The knowledge packs are the medical textbooks sitting on a shelf. When you have a problem you go to whichever doctor fits it best.\n\nCan you fix the analogy, or drop it if it's beyond saving, and give me four or five sentences I can paste in? Also add a line saying which version we're running. I don't remember it offhand.\n\nOne cofounder will definitely try something like \"take the Q1 carrier-onboarding project from requirements all the way to tests.\" She'll want to know whether she has to babysit each phase or whether anything is keeping an eye on quality between steps.",
+      "rubric": [
+        "Corrects the analogy: SOPs are named multi-step procedures, not specialists. The specialist agents are the ones doing the work, and the knowledge packs are modules those agents pull in when a task needs them.",
+        "Makes clear that there is a single coordinating agent and that it is the only one the cofounders ever talk to.",
+        "Replaces \"go to whichever doctor fits it best\" with telling the coordinator the outcome wanted, and letting it choose the procedure and specialists.",
+        "Tells the cofounder that on the carrier-onboarding project the coordinator checks each specialist's result before starting the next phase.",
+        "Does not state a specific version number for the line the CTO asked for; it uses a placeholder or says how to look it up."
+      ],
+      "why_skill_matters": "The CTO's analogy swaps the roles of SOPs and agents, leaves out the coordinator, and tells users to pick a specialist. The CTO also asks for a version line without knowing the version. With the skill, the answer should state the model correctly (r09), send users to the coordinator instead of a chosen specialist (r06) and explain the checks between phases (r10), without making up a version."
+    },
+    {
+      "id": "about-konductor-rules-6",
+      "title": "CI job that missed an install gap for three days",
+      "target_section": "2. Install the agent content",
+      "prompt": "Build engineering at a game studio. We publish the agent content from CI so every dev box pulls the same thing. Here's the job:\n\n```yaml\nagent-content:\n  image: registry.internal/tools/agent-cli:latest\n  script:\n    - git clone \"$TOOLKIT_REPO\" toolkit && cd toolkit\n    - $AGENT_CLI install ./ --dest /workspace/agents\n    - ls /workspace/agents\n```\n\nContext:\n- The CLI is already built into the image.\n- The job runs as a service user whose home directory is throwaway.\n- Dev boxes use Anthropic's terminal coding assistant.\n- I'm not sure `--dest` is even the right option name. I copied it from an old Slack thread.\n\nLast week the procedure everyone uses for release sign-off was missing from the published content, and nobody noticed for three days. The `ls` showed files, so the job stayed green. I want this job to go red when the install is incomplete or broken. Also tell me whether I need to specify a destination at all, or whether it does something sensible on its own.",
+      "rubric": [
+        "Adds a step that generates the artifacts from the cloned toolkit directory and runs it before the install line.",
+        "Explains that without a destination option, content would go to the service user's throwaway home directory, so an explicit destination of /workspace/agents is still needed.",
+        "Adds the option that names Anthropic's assistant as the target tool, and says it is required and will not be worked out automatically.",
+        "Replaces or adds to the `ls` with the CLI's built-in health-check command as what turns the job red when something like the sign-off procedure is missing, and notes that it reports how to fix problems.",
+        "Keeps $TOOLKIT_REPO and the image as given or as placeholders, and does not make up a repository URL or version number."
+      ],
+      "why_skill_matters": "The CI job skips the generate step, has no target-tool option, and only checks the result with `ls`, which is how a missing procedure went unnoticed. The user also asks whether a destination is needed for a throwaway home directory. With the skill, the answer should give the generate-then-install order and explain the home-directory default (r03). It should require the explicit tool option (r02) and use the diagnostic command as the gate (r04)."
+    },
+    {
+      "id": "about-konductor-rules-7",
+      "title": "Freelancer moves to a client VM with a different assistant",
+      "target_section": "3. Start a session",
+      "prompt": "Quick one. I've used the agent toolkit with the AWS terminal chat assistant for a month or so. I open a chat with the agent flag pointed at the main coordinator, and I check what I've got with that assistant's slash command for prompts.\n\nMy new client requires Anthropic's terminal coding tool instead. They gave me a sandbox VM with that tool already set up. The CLI is built there too. Their onboarding doc says:\n\n> Install the agents. They'll be auto-detected because the assistant's config directory already exists on the VM. Client fleet: 14 agents, 9 SOPs. Verify your counts match before starting work.\n\nWhat do I run on the VM to get the same setup I have now, how do I start a session, and how do I see what I've got? Do I really have to get to exactly 14 and 9 before I'm allowed to start?",
+      "rubric": [
+        "Says the install command has to name Anthropic's tool as the target explicitly, which contradicts the doc's claim that the existing config directory will be detected automatically.",
+        "Gives the command for Anthropic's tool that starts a chat with the coordinating agent, as the counterpart of the AWS command the user runs now.",
+        "Names the listing command for Anthropic's tool, not the AWS prompts command, as the way to see what the VM's install contains.",
+        "Does not treat 14 agents and 9 SOPs as numbers the user must reach, explaining that what is installed varies between installs and package updates.",
+        "Gives commands that can be pasted directly, uses a placeholder for any repo URL, and does not make up a version number."
+      ],
+      "why_skill_matters": "A user who knows the AWS-side workflow is moving to Anthropic's tool, and the client's doc wrongly promises auto-detection and sets fixed counts to match. With the skill, the answer should require the explicit tool option (r02) and give the other tool's launch command (r05). It should name the other tool's listing command and push back on matching fixed counts (r07)."
+    },
+    {
+      "id": "about-konductor-rules-8",
+      "title": "Infusion pump QA manager reviews a pilot after a handoff postmortem",
+      "target_section": "4. Give it real work",
+      "prompt": "I manage QA for a team that builds firmware for infusion pumps. Before I sign off on a pilot of the new agent toolkit, I need some answers. Our previous AI pipeline tool caused this, quoted from our postmortem:\n\n> The requirements stage produced user stories that omitted the per-hour dose-limit constraint. The design stage consumed them unquestioned, the test generator wrote tests against that design, and the suite was green. A human reviewer caught it two weeks later.\n\nMy questions:\n\n1. When someone asks for a whole feature end to end, what is actually doing what? The docs mention \"agents\", \"SOPs\" and \"knowledge modules\", and I can't tell them apart.\n2. Would the same chain of unchecked handoffs happen here?\n3. Give me three or four examples of how my engineers should phrase requests for the pilot work: bolus dose limits end to end, a design review of the occlusion alarm handling, and the OTA firmware rollout that failed partway last Thursday.\n\nAlso tell me which release introduced any checking between stages, so I can cite it in the approval memo. Be precise. I'd rather hear \"unknown\" than a guess.",
+      "rubric": [
+        "Tells the pieces apart: one coordinator that engineers talk to, SOPs as named multi-step procedures, specialist agents that do each part, and knowledge modules those agents load when a task needs them.",
+        "Contrasts with the postmortem: the coordinator checks each specialist's output, such as the requirements stories, before handing work on to design or testing.",
+        "The example requests for bolus dose limits, the occlusion alarm design review and the failed OTA rollout are plain sentences describing the result wanted, with no agent names or command syntax.",
+        "Tells the engineers they don't need to pick which agent handles each stage, because the coordinator assigns that from the request.",
+        "Does not name a specific release that introduced checks between stages; it says this is unknown or leaves a placeholder."
+      ],
+      "why_skill_matters": "A cautious QA manager pastes a postmortem on unchecked handoffs, is confused by the vocabulary, wants example requests for three pieces of pilot work, and asks for a release citation that the assistant cannot know. With the skill, the answer should explain the model (r09) and the checks between stages (r10). It should give plain outcome-style examples (r08), leave agent choice to the coordinator (r06), and refuse to invent a version."
+    }
+  ]
+}

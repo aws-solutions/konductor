@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "smithy-modeling",
-  "skill_md_sha256": "5f0061e63b5af4fe1fc4781e8ba5f525ae146c32d5de29691d0c25ac779418fb",
-  "request_context": "A request to design a typed API contract for a new service from requirements or user stories, producing a model from which client code and API specs can be generated.",
+  "skill_md_sha256": "028a9e63228083e5b4a04128545be07af102fe7951d82d4509a4799650968d49",
+  "request_context": "A request to design a new service API as a typed interface definition from requirements, or to review and fix an existing definition, so that typed clients and API specifications can be generated from it.",
   "rules": [
     {
       "id": "smithy-modeling-r01",
-      "source_quote": "Pagination is required for list operations.",
+      "source_quote": "Give its input an `@idempotencyToken` member",
       "class": "useful",
-      "outcome": "Every operation that returns a collection supports paging: it accepts a page-size limit and a continuation token and returns a token for the next page, with a bounded maximum page size.",
-      "why": "Unpaginated list endpoints break or become slow as data grows and are hard to fix later without breaking clients.",
-      "scenario_hint": "Requirements include an operation that lists or searches many items of a resource."
+      "outcome": "Each POST request that creates a record or alters state accepts a client-supplied request token, so a timed-out call can be retried without the action happening twice. If it has no such token, its documentation explains why a retry is unsafe.",
+      "why": "Without a retry token, clients that retry after a timeout create duplicate orders, users or payments.",
+      "scenario_hint": "Requirements for an ordering API with create-order and checkout actions."
     },
     {
       "id": "smithy-modeling-r02",
-      "source_quote": "Security traits (`@auth`, `@sensitive`) are required for authentication and PII.",
+      "source_quote": "Mark passwords, tokens, and PII with `@sensitive` on the shape the member targets",
       "class": "useful",
-      "outcome": "Fields holding passwords, tokens, or personal data are explicitly marked as sensitive so generated code and logs do not expose them.",
-      "why": "Unmarked secrets and personal data can leak through logging and tooling.",
-      "scenario_hint": "Requirements involve user accounts, credentials, API tokens, emails, or other personal data."
+      "outcome": "Passwords, access tokens and personal data are declared as dedicated types that carry the secret-data marking. The marking sits on the type itself, not on the individual field.",
+      "why": "Unmarked secrets leak into logs and generated client output, and putting the marking on a field fails validation.",
+      "scenario_hint": "User sign-up API with email, password and phone number fields."
     },
     {
       "id": "smithy-modeling-r03",
-      "source_quote": "Use @error(\"client\") for 4xx errors",
+      "source_quote": "Mark every `@httpLabel` member `@required`",
       "class": "useful",
-      "outcome": "Failure cases are modeled as distinct error types, each classified as client-caused or server-caused and bound to a fitting HTTP status code (for example 404 for missing, 400 for invalid, 409 for conflict, 5xx for server faults).",
-      "why": "Without specific, correctly classified errors, clients cannot react properly and status codes are misleading.",
-      "scenario_hint": "Any API with operations that can fail through not-found, invalid input, conflict, or server faults."
+      "outcome": "Every input field that is bound to a placeholder in the URL path is marked as mandatory.",
+      "why": "An optional path parameter makes the model fail validation and produces URLs with an empty segment.",
+      "scenario_hint": "API with get, update and delete actions addressed by an ID in the URL path."
     },
     {
       "id": "smithy-modeling-r04",
-      "source_quote": "Specify all possible errors for each operation",
+      "source_quote": "Use an `enum` shape for a fixed set of strings, not the deprecated `@enum` trait",
       "class": "useful",
-      "outcome": "Each operation lists the specific errors it can actually produce, consistent across similar operations, rather than a single generic error or none at all.",
-      "why": "Missing or inconsistent error lists make the contract unreliable for client authors.",
-      "scenario_hint": "A multi-operation API where operations differ in how they can fail, such as lookups versus creates."
+      "outcome": "A fixed set of allowed string values is modeled as a dedicated enumeration type, not as the deprecated annotation on a plain string. A set of integer codes is an integer enumeration with an explicit value for every entry.",
+      "why": "The deprecated form triggers warnings and generates weaker client types, and implicit integer values can shift silently.",
+      "scenario_hint": "Requirements listing order statuses and numeric priority levels."
     },
     {
       "id": "smithy-modeling-r05",
-      "source_quote": "Apply @required trait to mandatory fields",
+      "source_quote": "Don't add a scheme the input never asked for",
       "class": "useful",
-      "outcome": "Fields that the requirements make mandatory are marked as required, and optional fields are left optional, in both inputs and outputs.",
-      "why": "Without required markers the contract allows incomplete requests and clients cannot rely on responses.",
-      "scenario_hint": "Requirements distinguish mandatory fields from optional ones in create or update requests."
+      "outcome": "If the requirements ask for authentication, the scheme is declared once on the service and the operations inherit it. If the requirements say nothing about authentication, no scheme is added to the model and one is only proposed as a suggestion.",
+      "why": "An authentication scheme the requirements did not ask for changes every generated client and can break callers.",
+      "scenario_hint": "Requirements for an internal catalog API that never mention authentication."
     },
     {
       "id": "smithy-modeling-r06",
-      "source_quote": "Missing constraints on strings and numbers",
+      "source_quote": "give throttling and 503 errors a `Retry-After` `@httpHeader`",
       "class": "useful",
-      "outcome": "String and numeric fields carry sensible bounds drawn from the requirements, such as length limits, numeric ranges, and format patterns for emails or identifiers.",
-      "why": "Unconstrained fields accept invalid data and push validation to every implementer.",
-      "scenario_hint": "Requirements specify limits or formats for fields such as names, emails, ages, or quantities."
+      "outcome": "The throttling (429) and service-unavailable (503) errors are marked as retryable, with throttling flagged as such. Both errors expose a Retry-After response header that says how long to wait.",
+      "why": "Without these markings, generated SDKs do not back off or retry correctly under load.",
+      "scenario_hint": "High-traffic public API whose requirements mention rate limits."
     },
     {
       "id": "smithy-modeling-r07",
-      "source_quote": "Use enums for fixed value sets",
+      "source_quote": "Errors any operation can raise (throttling, 503) go in the service's `errors` list instead",
       "class": "useful",
-      "outcome": "Fields with a fixed set of allowed values, such as status or priority, are modeled as enumerations rather than free-form strings, and generic untyped document fields are avoided.",
-      "why": "Free-form strings and untyped blobs lose type safety and allow invalid values in generated clients.",
-      "scenario_hint": "Requirements mention a field with a closed set of values like status, priority, or category."
+      "outcome": "Errors that every operation may return, such as throttling and service unavailable, are declared once at the service level. Each operation lists only the errors specific to it.",
+      "why": "Repeating shared errors on every operation is error-prone, and forgetting one leaves clients unable to recognize it.",
+      "scenario_hint": "API with five or more operations that all share rate limiting."
     },
     {
       "id": "smithy-modeling-r08",
-      "source_quote": "Apply appropriate HTTP traits (@http, @readonly, @idempotent)",
+      "source_quote": "The `inputToken` member must not be `@required`; `pageSize` should not be either",
       "class": "useful",
-      "outcome": "Each operation has an explicit HTTP method and path, with read-only operations marked safe and update or delete operations marked idempotent, and path parameters bound to input members.",
-      "why": "Missing or wrong HTTP bindings produce unusable REST APIs and incorrect retry behavior.",
-      "scenario_hint": "Designing CRUD operations for a resource."
+      "outcome": "Each list operation declares pagination by naming its continuation token, page-size parameter and the result collection being paged. The incoming token and the page size are optional inputs.",
+      "why": "A mandatory token makes the first page impossible to request, and an unnamed result collection breaks generated paginators.",
+      "scenario_hint": "Requirements for listing products or users, which may return large result sets."
     },
     {
       "id": "smithy-modeling-r09",
-      "source_quote": "Set service version following semantic versioning",
-      "class": "generic",
-      "outcome": "The model declares a valid reverse-domain namespace and a service definition with a version, a title, and a description, and lists every operation defined.",
-      "why": "A service missing its namespace, version, or operation list does not build or cannot be identified.",
-      "scenario_hint": "Any request to design a new service API."
+      "source_quote": "List `software.amazon.smithy:smithy-aws-traits` under `maven.dependencies` for `aws.*` traits",
+      "class": "useful",
+      "outcome": "When the model uses an AWS protocol or another AWS-specific annotation, the answer includes a build configuration that declares the AWS traits package as a dependency.",
+      "why": "Without that dependency the validator cannot resolve the protocol annotation and the model fails to build.",
+      "scenario_hint": "New REST JSON service API built on an AWS protocol."
     },
     {
       "id": "smithy-modeling-r10",
-      "source_quote": "Add comprehensive documentation to all public shapes",
-      "class": "generic",
-      "outcome": "Operations, structures, and fields are documented, including constraints, edge cases, and units for numeric values.",
-      "why": "Undocumented contracts leave consumers guessing about meaning and limits.",
-      "scenario_hint": "Any request to design a new service API."
+      "source_quote": "Renaming a member is a breaking change",
+      "class": "useful",
+      "outcome": "When the answer fixes an existing model, it states that renaming a field breaks generated clients even if the old JSON property name is preserved. It notes if existing callers rely on the field and flags each change that affects what is sent over the network.",
+      "why": "Silent renames break downstream SDK users at compile time or at runtime.",
+      "scenario_hint": "Request to fix an existing model whose field names separate words with underscores."
     },
     {
       "id": "smithy-modeling-r11",
-      "source_quote": "Split Models into Multiple Files",
-      "class": "useful",
-      "outcome": "For a large API with many operations or several domains, the model is split into logically separate files with a shared namespace, while a small API is kept in a single file; the layout is stated.",
-      "why": "One huge file hinders collaboration, while over-splitting a tiny API adds needless overhead.",
-      "scenario_hint": "Requirements describe a large service with a dozen or more operations across several resource types."
+      "source_quote": "Apply naming conventions (PascalCase for shapes, camelCase for members)",
+      "class": "generic",
+      "outcome": "Service, operation and type names begin every word with a capital letter, and field names begin lowercase with later words capitalized. No names use underscores, and the convention is applied consistently.",
+      "why": "Inconsistent naming produces awkward, inconsistent generated client code.",
+      "scenario_hint": "Any request to design a service API definition from requirements."
     },
     {
       "id": "smithy-modeling-r12",
-      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
+      "source_quote": "Report the changes under CRITICAL, IMPORTANT, and SUGGESTION headings in that order",
       "class": "style",
-      "outcome": "The generated model is followed by a review of its own gaps, ordered from must-fix to should-fix to optional improvements, ending with a question on whether to fix them.",
+      "outcome": "The review groups its findings into must-fix, should-fix and optional improvements, presented in that order from most to least severe.",
       "why": "",
-      "scenario_hint": "Any request to design a new service API."
+      "scenario_hint": "Any request to review or fix an existing API definition."
     }
   ]
 }

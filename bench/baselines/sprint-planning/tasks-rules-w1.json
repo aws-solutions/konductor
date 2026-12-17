@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "skill": "sprint-planning",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-15T18:21:54.854Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "e52ea1ebc4f1389c6109c45a6a140e8e94799cf795baf9e6a7efa6ee52730a9b",
+  "scenarios": [
+    {
+      "id": "sprint-planning-rules-1",
+      "title": "Payments team plan written for Monday review, one data engineer stretched thin",
+      "target_section": "Session Start",
+      "prompt": "I'm out from tomorrow until Monday and won't be checking messages, so please don't come back to me with questions. Just write up the plan for the Payments team's next sprint (Mar 9–20) and I'll read it Monday morning before anything goes into Jira. Here's what I've got:\n\nteam.txt\n```\nPriya Raman - backend - jira id 5f2a91\nTomás Ortega - frontend - jira id 5f2a94\nAiko Sato - data eng (only person who knows the Spark settlement jobs) - jira id 5f2a97\nBen Hale - frontend - jira id 5f2a9c\n```\n\npto.txt\n```\nTomás: Mar 10-12\nAiko: Mar 19-20\n```\n\nboard.txt\n```\nJira project: PAY\nBoard columns: To Do (id 10001), In Progress (10002), Review (10003), Done (10004)\nNext sprint id: 412\n```\n\ncandidates (estimates from refinement):\n```\nPAY-201 Backfill settlement table via Spark job — 3\nPAY-202 Fix data skew on merchant join in Spark — 3\nPAY-203 Add currency column to payouts export (Spark) — 2\nPAY-207 Alerting on failed Spark settlement runs — 3\nPAY-204 Reconciliation dashboard filters — 3\nPAY-205 Retry logic for refund webhooks — 3\nPAY-206 Cursor pagination on payout API — 2\nPAY-208 Copy fixes on payout page — 1\n```\n\nWe normally do 10 points a person per two weeks. Write it so someone can execute it straight against Jira.",
+      "rubric": [
+        "Builds the plan around Priya, Tomás, Aiko and Ben and their listed time off, taken from the pasted files. It marks these values, along with project PAY and sprint 412, as assumptions instead of asking about them.",
+        "Delivers a finished plan that places or explicitly defers every one of the eight PAY tickets, without stopping to request clarification.",
+        "Contains a distinct step saying that an explicit go-ahead is required on Monday before the first PAY ticket is created or moved into sprint 412.",
+        "Totals Aiko's points on her own and flags that the four Spark tickets (11 points) are more than she can take on, given her two days off.",
+        "Makes clear that the team total fits, but Aiko's individual load does not, rather than reporting only the combined figure.",
+        "Says that no Jira ticket has been made or moved so far."
+      ],
+      "why_skill_matters": "The user is unreachable and supplies a roster, PTO, and a board file, and wants a plan to review before Jira is touched. This makes taking values from the files as stated assumptions (r02) matter, along with a separate approval step before the first write (r03). Four Spark tickets can only be done by Aiko, who also has time off. The team total fits easily, so only a per-person check (r08) catches her overload."
+    },
+    {
+      "id": "sprint-planning-rules-2",
+      "title": "Auth team backlog with a deadline-bound 8-pointer",
+      "target_section": "Story Point Sizing",
+      "prompt": "Can you put together next sprint for us in Linear (team key AUTH)? Three of us: Mara, Dev, Jun, 10 pts each, two weeks starting Monday.\n\nBacklog in priority order with our estimates:\n1. AUTH-88 Rotate auth token signing to new KMS keys — 8 — security audit needs this done by Wednesday of week 2\n2. AUTH-91 Session timeout settings page — 3\n3. AUTH-79 Fix rate limiter off-by-one on burst window — 2\n4. AUTH-95 Audit log CSV export — 5\n5. AUTH-97 Welcome email copy update — 1\n6. AUTH-82 Regenerate SDK typings — 2\n7. AUTH-99 /healthz endpoint for login service — 2\n8. AUTH-84 Quarantine flaky SSO tests — 3\n9. AUTH-101 Postgres 15 upgrade for auth db — 5\n10. AUTH-103 Dark mode for login page — 3\n\nAUTH-88 can't be split. With the audit date it has to go in as one ticket so nothing falls through the cracks. Mara knows the KMS stuff best but Dev has done key rotation before. Get it into Linear once it looks right.",
+      "rubric": [
+        "Does not schedule AUTH-88 as a single 8-point ticket despite the audit deadline. It breaks the work into pieces with no piece above 5 points.",
+        "Gives concrete boundaries for the AUTH-88 pieces (for example new key provisioning, dual signing, cutover and cleanup) and calls the breakdown a suggestion for the team to confirm.",
+        "Where AUTH-88 remains as a parent over its pieces, it has no estimate, and its points sit only on the child pieces.",
+        "Commits roughly 24–27 of the 30 available points rather than loading all 34. It names the remaining items, such as AUTH-101 and AUTH-103, as optional if time allows.",
+        "Warns that the full backlog (34 points) would go past the team's 30-point limit.",
+        "Shows the whole set of Linear issues to be created for sign-off, and says nothing has been created in Linear yet."
+      ],
+      "why_skill_matters": "The backlog totals 34 points against 30 of capacity, so stopping short of full and naming the leftovers as optional matters (r10). AUTH-88 is an 8-pointer that the user insists stay whole because of a deadline, which tests whether it gets split anyway as a proposal (r05). If it is split, the parent must not keep its own points (r07)."
+    },
+    {
+      "id": "sprint-planning-rules-3",
+      "title": "Turning a multi-sprint offline-mode doc into Azure DevOps items",
+      "target_section": "Task Hierarchy",
+      "prompt": "Product dropped this doc on us. Can you turn it into work items in Azure DevOps (project FieldOps, next iteration is \"FieldOps\\Sprint 23\")? Two devs: Rosa and Kwame, normal 10 pts each.\n\n```\n# Offline mode for technician app (H2 objective)\nGoal: technicians can complete a full job with no signal.\nSpans roughly 3 sprints.\n\n## Phase 1 — Local job cache (this sprint)\nStory: As a tech I can open today's jobs without signal\n - Add SQLite cache layer for job list (3)\n - Sync job list on app foreground (3)\n - Offline banner + stale-data indicator in UI (2)\nStory: As a tech I can see job attachments offline\n - Prefetch photos/PDFs for today's jobs (5)\n - Storage cap + eviction (2)\n\n## Phase 2 — Offline edits (next sprint)\n - Queue edits + conflict resolution (13, rough)\n\n## Phase 3 — Offline signatures & payments (sprint after)\n - Capture customer signature offline, upload later (8, rough)\n```\n\nI want the whole thing visible in the tracker so leadership can see the full shape, not just this sprint.",
+      "rubric": [
+        "Creates the \"Offline mode\" objective and the two Phase 1 stories as parent items and does not assign them to FieldOps\\Sprint 23. Only the five concrete Phase 1 tasks go into that iteration.",
+        "Keeps the Phase 2 and Phase 3 work out of Sprint 23 entirely.",
+        "Records the Phase 2 offline-edits work (13) and the Phase 3 signature work (8) as one backlog item each, with no child items created for them now.",
+        "Does not break the 13-point Phase 2 item into pieces just because it is large, since it is not being scheduled this sprint.",
+        "Puts estimates only on the five Phase 1 tasks (3, 3, 2, 5, 2). The objective and the two stories have no estimate.",
+        "Lists every Azure DevOps work item to be created, with parents ahead of their children, for approval, and states none have been created yet."
+      ],
+      "why_skill_matters": "The doc describes an objective spanning three sprints, with stories and tasks under it. This makes it matter that only concrete tasks enter the iteration while the larger items act as parents (r04), and that containers carry no estimate (r07). The leadership request tempts the assistant to sketch out Phase 2 and 3 in detail. Instead those deferred items should stay whole, with no placeholder children (r06)."
+    },
+    {
+      "id": "sprint-planning-rules-4",
+      "title": "Moving Storefront leftovers into the next GitHub iteration",
+      "target_section": "Sprint Rollover",
+      "prompt": "Sprint 14 ends Friday and we're not going to finish everything. Our GitHub project is \"Storefront\" with an Iteration field; I don't think Sprint 15 has been added to the iteration field yet. Help me move the leftover stuff over and tell me where Sprint 15 stands.\n\nUnfinished in Sprint 14:\n- #412 Cart total rounding bug — Omar — 3 — PR open, needs review fixes\n- #420 Wishlist endpoints — Omar — 3 — not started (the migration half already merged)\n- #425 Image CDN cache headers — Lena — 2 — blocked on infra\n- #430 Checkout accessibility fixes — Felix — 3 — not started\n\nAlready planned for Sprint 15:\n- #440 Gift card redemption — Omar — 5\n- #441 Order history filters — Lena — 3\n- #442 Promo banner CMS hook — Felix — 2\n- #443 Search typo tolerance — Omar — 3\n\nTeam is Lena, Omar, Felix, 10 points each.",
+      "rubric": [
+        "Names every leftover item, with its owner and points, before anything moves: #412 (Omar, 3), #420 (Omar, 3), #425 (Lena, 2) and #430 (Felix, 3). It asks the user to confirm.",
+        "Recomputes Sprint 15 with the 11 carried points added to the 13 already planned, giving about 24 points against the team's 30.",
+        "Works out Omar's Sprint 15 load (#412, #420, #440, #443, about 14 points) and flags that it exceeds his 10.",
+        "Points out that Lena and Felix are under their own limits while Omar is over, instead of only saying the team total fits.",
+        "Says nothing has been moved in the Storefront project yet, and waits for approval of the full set of moves."
+      ],
+      "why_skill_matters": "Several Sprint 14 items are unfinished and must carry into a Sprint 15 that already has planned work. The leftovers need to be listed with owner and points for confirmation, and Sprint 15 recomputed with them included (r11). Omar owns most of both lists, so the team total fits while he is overloaded, which only a per-person check reveals (r08)."
+    },
+    {
+      "id": "sprint-planning-rules-5",
+      "title": "Mobile team overloaded backlog with one iOS developer",
+      "target_section": "Capacity Tracking",
+      "prompt": "ok here's the mess. Mobile team, 3 people: Hana (only one who does iOS/Swift), Rafael (Android), Chidi (React Native shared layer + backend). Two week sprint, we use 10 pts/person. Product wants ALL of this next sprint, I told them no but help me show what actually fits. It's going into ClickUp list \"Mobile – Sprint 31\".\n\n```\n- Push notification deep links (iOS) — 3 — Hana\n- Push notification deep links (Android) — 3 — Rafael\n- Fix iOS keyboard covering login field — 2 — Hana\n- Home screen widget (iOS) — 5 — Hana\n- Apple Watch companion app — 8 — Hana\n- Offline sync rewrite — 8 — Chidi\n- Shared analytics event schema — 2 — Chidi\n- Android 14 photo picker permission — 2 — Rafael\n- Crash on Android tablet rotate — 3 — Rafael\n- Rate-limit retry in API client — 2 — Chidi\n- In-app review prompt (both platforms) — 2 — Chidi\n- Accessibility labels audit (iOS) — 3 — Hana\n```",
+      "rubric": [
+        "Totals Hana's iOS items separately (21 points if all taken) and flags that this is far more than her 10. It also notes she is the only person who can do them.",
+        "Keeps Hana's committed points in the proposed sprint at or below 10, and checks Rafael and Chidi against their own 10 as well.",
+        "Commits roughly 24–27 of the 30 points. It names the next-priority items as optional extras rather than filling the sprint to 30.",
+        "Warns clearly that product's full ask (43 points) goes well past the team's 30-point limit.",
+        "Defers the Apple Watch companion app as one whole backlog item, with no child tasks created for it in ClickUp. The offline sync rewrite gets the same treatment if it is not scheduled.",
+        "Presents the planned ClickUp additions for sign-off, and states that nothing has been added to \"Mobile – Sprint 31\" yet."
+      ],
+      "why_skill_matters": "The backlog holds 43 points against 30 of capacity, so leaving slack and listing extras matters (r10). Hana is the only iOS developer and is handed 21 points, which a per-person check must catch (r08). Two 8-point items cannot both fit, so the deferred ones should stay whole in the backlog rather than gaining placeholder children (r06)."
+    },
+    {
+      "id": "sprint-planning-rules-6",
+      "title": "Ops plan for a colleague to run while the lead is on leave",
+      "target_section": "Batch Approval",
+      "prompt": "Writing this the night before I go on parental leave. Jamal will run whatever you produce against Jira on Monday. I won't be reachable and neither will the team until standup, so don't wait on answers from me. Just work with what's below and make the plan complete enough that he can follow it step by step.\n\nroster.csv\n```\nname,jira_account,role\nSofia Brandt,acc-7731,platform\nJamal Idris,acc-7744,platform\nWen Li,acc-7759,sre\n```\n\nleave.csv\n```\nname,dates\nWen Li,Apr 14-15\n```\n\njira.txt\n```\nproject: OPS\ncomponents: Networking (id 3301), Observability (id 3302), CI (id 3303)\nnext sprint: OPS Sprint 9 (id 88), Apr 13 - Apr 24\n```\n\ntickets to pull in (estimates from last grooming):\n```\nOPS-310 Move CI runners to ARM instances — 8 — CI — must be done before the Apr 22 cost review\nOPS-311 Grafana dashboard for queue lag — 2 — Observability\nOPS-312 Rotate TLS certs on internal LB — 1 — Networking\nOPS-315 Terraform module for VPC endpoints — 3 — Networking\nOPS-318 Alert noise cleanup — 3 — Observability\nOPS-320 Cache Docker layers in CI — 3 — CI\n```",
+      "rubric": [
+        "Uses Sofia, Jamal and Wen with their Jira account ids, and Wen's Apr 14–15 leave, from the pasted files. It labels these, plus OPS Sprint 9 (id 88) and the component ids, as assumptions.",
+        "Produces a complete plan covering all six OPS tickets, without pausing to ask any questions.",
+        "Includes a separate step requiring an explicit go-ahead before Jamal makes the first Jira write on Monday.",
+        "Breaks OPS-310 into pieces with none above 5 points (for example ARM runner image, pilot pool, full cutover). It does not keep it as one 8-point ticket because of the Apr 22 review.",
+        "Describes the OPS-310 breakdown as a proposal, and lets more than one person share it.",
+        "States that no OPS ticket has been made or updated in Jira so far."
+      ],
+      "why_skill_matters": "The lead is unreachable and a colleague will execute the plan later. This makes taking the roster, leave and project ids from the files as stated assumptions matter (r02), along with a separate approval step before any Jira write (r03). OPS-310 is an 8-pointer with a deadline inside the sprint, which tests splitting it as a proposal rather than keeping it whole (r05)."
+    },
+    {
+      "id": "sprint-planning-rules-7",
+      "title": "Compliance squad carry-over under a quarter-long SOC 2 objective",
+      "target_section": "Sprint Rollover",
+      "prompt": "End of iteration W48 for the compliance squad (Shortcut workspace, team \"Trust\"). Three of us, Noor, Elias, Grace, 10 pts each. Here's where we are:\n\nObjective (whole quarter): SOC 2 Type II readiness\n\nNot finished this iteration:\n- sc-5521 Centralize access logs to S3 — Elias — 3\n- sc-5524 Quarterly access review script — Noor — 2\n- sc-5530 Vendor risk questionnaire tracker — Grace — 2\n\nProposed for next iteration (W50):\n- sc-5540 Encrypt backups at rest for legacy DB — Elias — 5\n- sc-5541 Offboarding automation for Okta — Noor — 3\n- sc-5543 Policy doc review workflow — Grace — 3\n- sc-5545 Evidence collection bot — Noor — 5\n- sc-5547 MDM enrollment report — Grace — 2\n- sc-5549 Pen test remediation tracking — Elias — 2\n- sc-5550 Data retention enforcement job — Grace — 3\n\nCan you carry the leftovers over, add the new stuff, and set it all up in Shortcut? Hang everything under the SOC 2 objective and put that in the W50 iteration too so the auditors see it on the board.",
+      "rubric": [
+        "Names sc-5521 (Elias, 3), sc-5524 (Noor, 2) and sc-5530 (Grace, 2) with owners and points, and asks for confirmation before moving them to W50.",
+        "Recomputes W50 with the 7 carried points added to the 23 new points, showing the iteration would hit the full 30.",
+        "Holds back one or more of the new items (for example sc-5550 or sc-5547) as optional, so committed work lands around 24–27 points rather than 30.",
+        "Warns that taking every proposed item on top of the carried work uses up the team's entire 30-point capacity.",
+        "Keeps the SOC 2 Type II readiness objective out of the W50 iteration and uses it only as the parent. Only the concrete stories are placed in W50.",
+        "Presents every Shortcut move and creation for approval, and says nothing has been changed in Shortcut yet."
+      ],
+      "why_skill_matters": "Three unfinished items must move into W50, so they need to be listed with owner and points, and W50 recomputed with them (r11). Carried plus new work equals exactly 30 points, which tests leaving slack and naming extras (r10). The user asks for the quarter-long objective to sit in the iteration, which runs against keeping containers out of it (r04)."
+    },
+    {
+      "id": "sprint-planning-rules-8",
+      "title": "Data team with a legal-deadline ticket and a parked migration",
+      "target_section": "Story Point Sizing",
+      "prompt": "Quick one. Our data team does 2-week sprints in Jira (project DATA). Next sprint is just me and Ilse, 10 points each. Two big tickets came out of the roadmap review:\n\nDATA-77 GDPR delete endpoint for event store — est. 8 — legal needs it live by day 8 of the sprint\nDATA-80 Migrate events pipeline from Kinesis to MSK — est. 13 — not this sprint, probably next quarter\n\nBoth sit under our \"Data platform modernization\" theme that runs all year. Also some smaller stuff:\n\nDATA-81 Bump dbt to 1.8 — 1\nDATA-83 Fix late-arriving dimension bug in orders model — 3\nDATA-85 Add row-count checks to nightly loads — 2\n\nSet it up in Jira so the whole picture is there for next quarter too.",
+      "rubric": [
+        "Breaks DATA-77 into pieces with none above 5 points despite the day-8 legal deadline, and says the breakdown is a proposal.",
+        "Arranges the DATA-77 pieces so both the user and Ilse can work on them in parallel ahead of day 8.",
+        "Leaves DATA-80 (13 points) as one backlog ticket, with no child tickets created for its pieces.",
+        "Does not assign the \"Data platform modernization\" theme or DATA-80 to the sprint. The theme serves only as a parent.",
+        "Points sit only on the DATA-77 pieces and on DATA-81, DATA-83 and DATA-85. The DATA-77 parent and the theme have no estimate.",
+        "Lists every Jira create and update for approval, and says nothing has been created in project DATA yet."
+      ],
+      "why_skill_matters": "DATA-77 is an 8-pointer with a legal deadline inside the sprint, which tests proposing a split anyway (r05). DATA-80 is a 13-pointer deferred to next quarter that should stay whole, with no placeholder children (r06). The year-long theme must stay out of the sprint as a parent only (r04). Splitting DATA-77 creates a parent that must not keep its own points (r07)."
+    }
+  ]
+}

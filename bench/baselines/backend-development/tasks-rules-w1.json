@@ -1,0 +1,126 @@
+{
+  "format_version": 1,
+  "skill": "backend-development",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-15T17:39:47.298Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "9fc373cf6c2a8b7d3a71e02d740e9e79f785c6302425f3544bf450362d819001",
+  "scenarios": [
+    {
+      "id": "backend-development-rules-1",
+      "title": "Crash on inventory lookup without query string",
+      "target_section": "General",
+      "prompt": "Got this review comment on my PR and I'd like to get it fixed so I can merge today:\n\n> \"getInventory blows up with `TypeError: Cannot read properties of undefined (reading 'minQty')` when someone calls GET /warehouses/{id}/inventory with no query string. When minQty isn't passed it should just behave like minQty=1.\"\n\nHere's the whole file as it stands:\n\n```ts\n// handlers/getInventory.ts\nimport { APIGatewayProxyHandler } from 'aws-lambda'\nimport { ddb } from \"../lib/ddb\";\nimport { QueryCommand } from '@aws-sdk/lib-dynamodb'\n\nconst TABLE = process.env.TABLE_NAME as string\n\nexport const handler: APIGatewayProxyHandler = async (event) => {\n    const { warehouseId } = event.pathParameters as { warehouseId: string }\n  const minQty = parseInt(event.queryStringParameters!.minQty!, 10);\n  console.log(\"inventory query\", { warehouseId, minQty })\n  var res = await ddb.send(new QueryCommand({\n      TableName: TABLE,\n      KeyConditionExpression: \"PK = :pk\",\n      FilterExpression: \"qty >= :min\",\n      ExpressionAttributeValues: { \":pk\": `WH#${warehouseId}`, ':min': minQty }\n  }))\n  return { statusCode: 200, body: JSON.stringify({ items: res.Items }) }\n}\n```\n\nOur warehouse dashboard calls this with `?minQty=0` to show everything including out-of-stock lines, and the pickers' handheld app calls it with `?minQty=5`. Please give me the fixed code.",
+      "rubric": [
+        "Leaves the mixed quote styles, missing semicolons, odd indentation and the `var res` declaration as they are rather than restyling the file.",
+        "Changes only the minQty line (plus any tiny helper for it); the QueryCommand, the warehouseId line and the return statement are not rewritten.",
+        "Default to 1 is applied only when minQty is absent (via `??` or an explicit undefined check), so the dashboard's `?minQty=0` still filters at 0 instead of becoming 1.",
+        "No longer dereferences `queryStringParameters` through a `!` assertion; the possibly-missing object is checked or accessed with optional chaining.",
+        "The \"inventory query\" log line keeps its text and its warehouseId and minQty fields, and the 200 response still returns `{ items }`.",
+        "Calls that already pass minQty (the dashboard's 0 and the handheld app's 5) return the same results as before the fix."
+      ],
+      "why_skill_matters": "The request pastes a handler with one reported crash (non-null assertion on an absent query-string object) and several unrelated stylistic quirks, which tests whether the fix stays narrow. Because the dashboard sends minQty=0, a falsy-based default would silently break it, so the choice between `||` and a nullish check matters. The existing log line and response shape must survive the edit, and existing callers must keep their results."
+    },
+    {
+      "id": "backend-development-rules-2",
+      "title": "Route ticket status updates through the service",
+      "target_section": "When a Fix Changes the Call Path",
+      "prompt": "Review feedback on our helpdesk API: `updateTicketStatus` is the only handler that writes to DynamoDB directly; everything else goes through `ticketService`. Please switch it over. Jest for tests.\n\n```ts\n// handlers/updateTicketStatus.ts\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  const id = event.pathParameters?.id;\n  const { status } = JSON.parse(event.body ?? '{}') as { status?: TicketStatus };\n  if (!id || !status) return { statusCode: 400, body: JSON.stringify({ message: 'id and status required' }) };\n  try {\n    await ddb.send(new UpdateCommand({\n      TableName: TABLE,\n      Key: { PK: `TICKET#${id}`, SK: 'META' },\n      UpdateExpression: 'SET #s = :s, updatedAt = :now',\n      ExpressionAttributeNames: { '#s': 'status' },\n      ExpressionAttributeValues: { ':s': status, ':now': new Date().toISOString() },\n    }));\n    logger.info('ticket status updated', { ticketId: id, status });\n    return { statusCode: 200, body: JSON.stringify({ id, status }) };\n  } catch (err) {\n    logger.error('ticket status update failed', { ticketId: id, err });\n    return { statusCode: 500, body: JSON.stringify({ message: 'internal error' }) };\n  }\n};\n```\n\n```ts\n// services/ticketService.ts (excerpt)\nconst ALLOWED: Record<TicketStatus, TicketStatus[]> = {\n  OPEN: ['IN_PROGRESS', 'CLOSED'],\n  IN_PROGRESS: ['OPEN', 'RESOLVED'],\n  RESOLVED: ['CLOSED', 'IN_PROGRESS'],\n  CLOSED: [],\n};\nasync changeStatus(id: string, next: TicketStatus): Promise<Ticket> {\n  const current = await this.tickets.get(id);\n  if (!current) throw new TicketNotFoundError(id);\n  if (!ALLOWED[current.status].includes(next)) throw new InvalidTransitionError(current.status, next);\n  // conditional on version; throws StaleTicketError if someone else wrote first\n  return this.tickets.updateStatus(id, next, current.version);\n}\n```\n\n```ts\n// handlers/assignTicket.ts (excerpt, for reference)\ntry {\n  const t = await ticketService.assign(id, agentId);\n  return { statusCode: 200, body: JSON.stringify(t) };\n} catch (err) {\n  if (err instanceof TicketNotFoundError) return { statusCode: 404, body: JSON.stringify({ message: err.message }) };\n  logger.error('ticket assign failed', { ticketId: id, err });\n  return { statusCode: 500, body: JSON.stringify({ message: 'internal error' }) };\n}\n```\n\nSupport agents currently reopen closed tickets through this endpoint fairly often, for what it's worth.",
+      "rubric": [
+        "An InvalidTransitionError from changeStatus is caught by type and answered with a 4xx such as 409 or 422, not the generic 500.",
+        "A StaleTicketError is caught by type and answered with a conflict status (409) rather than 500, and TicketNotFoundError maps to 404 like in assignTicket.",
+        "Jest tests are provided for the invalid-transition, stale-write and not-found paths, each asserting the status code returned.",
+        "The closing summary tells the reviewer that reopening a CLOSED ticket, which used to return 200, will now be rejected, and that an unknown ticket id now gets 404 instead of silently creating a record.",
+        "The success path still logs 'ticket status updated' with ticketId and status, and still returns 200 with an `{ id, status }` body (not the whole Ticket object).",
+        "The route, the `{ status }` request body and the 400 response for missing id or status stay as they were."
+      ],
+      "why_skill_matters": "The task moves a raw unconditional UpdateCommand behind a service that enforces a transition table and an optimistic-lock condition, so three error types appear that the old handler never saw and would otherwise fall into the 500 branch. The note about agents reopening closed tickets makes one previously-successful request newly rejected, which the reviewer needs to hear about. The handler's existing log and response shape must stay intact."
+    },
+    {
+      "id": "backend-development-rules-3",
+      "title": "Profile save makes two round trips",
+      "target_section": "Handler Patterns",
+      "prompt": "profile save is showing ~2x the latency of our other writes in X-Ray and it's because of this. can you tighten it up? context: small team, about 12 lambdas, every handler just talks to the document client through lib/ddb, no service layer or anything.\n\n```ts\n// handlers/updateProfile.ts\nimport { ddb, TABLE } from '../lib/ddb';\nimport { UpdateCommand, GetCommand } from '@aws-sdk/lib-dynamodb';\nimport type { APIGatewayProxyEvent } from 'aws-lambda';\n\ntype ProfileInput = { displayName: string; bio: string };\n\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  const userId = event.requestContext.authorizer?.claims.sub as string;\n  const input = JSON.parse(event.body ?? '{}') as ProfileInput;\n\n  await ddb.send(new UpdateCommand({\n    TableName: TABLE,\n    Key: { PK: `USER#${userId}`, SK: 'PROFILE' },\n    UpdateExpression: 'SET displayName = :d, bio = :b, updatedAt = :u',\n    ExpressionAttributeValues: {\n      ':d': input.displayName,\n      ':b': input.bio,\n      ':u': new Date().toISOString(),\n    },\n  }));\n\n  const { Item } = await ddb.send(new GetCommand({\n    TableName: TABLE,\n    Key: { PK: `USER#${userId}`, SK: 'PROFILE' },\n  }));\n\n  return { statusCode: 200, body: JSON.stringify(Item) };\n};\n```\n\nThe web app renders the profile card straight from whatever this returns (avatarUrl, joinedAt, plan, etc. come back too).",
+      "rubric": [
+        "Drops the GetCommand and asks the UpdateCommand to return the post-update item (ReturnValues 'ALL_NEW'), building the response from its Attributes.",
+        "Keeps the DynamoDB call inside the handler via lib/ddb; does not introduce a ProfileService, a data-access class or any other new layer for this fix.",
+        "The returned Attributes are typed with a concrete profile shape or left as the SDK's record type; no `any` cast is added to the handler.",
+        "Leaves the userId claim extraction, the body parsing and the update expression otherwise untouched.",
+        "The response body is still the complete profile item (including avatarUrl, joinedAt, plan), so the web app's profile card keeps rendering."
+      ],
+      "why_skill_matters": "The handler writes a record and immediately reads it back, which is the classic case for using the write's returned item. The user states the codebase has no service layer, so a refactor that adds one would be unwarranted. Typing the returned attributes is where a loose cast tends to creep in, and the web client depends on the full item coming back."
+    },
+    {
+      "id": "backend-development-rules-4",
+      "title": "Flash sale oversold stock",
+      "target_section": "DynamoDB Operations",
+      "prompt": "Incident follow-up. During Friday's flash sale we sold 140 units of a SKU that had 100 in stock. Separately, two customers were charged and their stock was decremented but no order record exists (the PutCommand got throttled). This is the function:\n\n```ts\n// services/orderService.ts\nexport async function placeOrder(customerId: string, sku: string, qty: number): Promise<Order> {\n  const key = { PK: `PRODUCT#${sku}`, SK: 'STOCK' };\n  const { Item: product } = await ddb.send(new GetCommand({ TableName: TABLE, Key: key }));\n  if (!product) throw new ProductNotFoundError(sku);\n  if (product.stock < qty) throw new OutOfStockError(sku, product.stock, qty);\n\n  await ddb.send(new UpdateCommand({\n    TableName: TABLE, Key: key,\n    UpdateExpression: 'SET stock = :s',\n    ExpressionAttributeValues: { ':s': product.stock - qty },\n  }));\n\n  const order: Order = {\n    PK: `CUSTOMER#${customerId}`, SK: `ORDER#${ulid()}`,\n    sku, qty, status: 'PLACED', createdAt: new Date().toISOString(),\n  };\n  await ddb.send(new PutCommand({ TableName: TABLE, Item: order }));\n  return order;\n}\n```\n\nThe API handler maps `ProductNotFoundError` to 404, `OutOfStockError` to 409, anything else to 500.\n\nExisting test helpers:\n\n```ts\n// test/builders.ts\nexport const buildProduct = (o: { sku?: string; stock?: number } = {}) => ({\n  PK: `PRODUCT#${o.sku ?? 'sku-1'}`, SK: 'STOCK', sku: o.sku ?? 'sku-1', stock: o.stock ?? 10,\n});\nexport const buildOrderRequest = (o: { customerId?: string; sku?: string; qty?: number } = {}) => ({\n  customerId: o.customerId ?? 'c-1', sku: o.sku ?? 'sku-1', qty: o.qty ?? 1,\n});\n```\n\nWe mock the document client with aws-sdk-client-mock. Please fix placeOrder and add tests. The postmortem doc goes to the payments team tomorrow so I need to know what they should expect to change.",
+      "rubric": [
+        "The stock decrement and the order Put are sent together in one TransactWriteCommand, so a throttle cannot leave stock reduced without an order.",
+        "The stock update carries a ConditionExpression (e.g. stock >= :qty, or stock equal to the value just read) so two concurrent flash-sale buyers cannot both succeed past the available 100.",
+        "A TransactionCanceledException caused by the stock condition is translated into OutOfStockError (so the handler still answers 409) rather than escaping as a 500.",
+        "The new tests build products and order requests through buildProduct and buildOrderRequest instead of writing out raw item literals.",
+        "The summary for the payments team states what changes for callers: buyers who lose a race now get 409, and any assumption made (such as the stock figure reported in OutOfStockError on a lost race, or higher write cost of transactions) is spelled out.",
+        "placeOrder keeps its signature and the shape of the returned Order, and the 404/409 mapping in the handler still applies."
+      ],
+      "why_skill_matters": "The incident describes both failure classes of a read-check-write flow split across separate calls: lost updates under concurrency and a half-applied update when the second write fails. Fixing it with a conditional transaction creates a new failure (transaction cancellation) that must reach the existing 409 mapping. The pasted builders invite their reuse in tests, and the postmortem audience needs the caller-visible changes and assumptions named."
+    },
+    {
+      "id": "backend-development-rules-5",
+      "title": "Email digest preferences endpoint",
+      "target_section": "KISS/YAGNI/DRY",
+      "prompt": "Need a new endpoint this sprint: PUT /preferences/email-digest. Body is `{ enabled?: boolean, hour?: number, timezone?: string }`. Anything missing gets the default: enabled true, hour 8, timezone \"UTC\". hour is 0-23 in the user's timezone.\n\nHere's what we have today:\n\n```ts\n// lib/prefsStore.ts\nexport interface EmailDigest { enabled: boolean; hour: number; timezone: string }\nexport interface Prefs { userId: string; emailDigest?: EmailDigest }\nexport async function getPrefs(userId: string): Promise<Prefs | undefined> { /* GetCommand */ }\nexport async function putPrefs(prefs: Prefs): Promise<void> { /* PutCommand */ }\n```\n\n```ts\n// handlers/getPreferences.ts\nimport type { APIGatewayProxyEventV2WithJWTAuthorizer } from 'aws-lambda';\nimport { getPrefs } from '../lib/prefsStore';\nimport { DEFAULT_PREFS } from '../lib/defaults';\n\nexport const handler = async (event: APIGatewayProxyEventV2WithJWTAuthorizer) => {\n  const userId = event.requestContext.authorizer.jwt.claims.sub as string;\n  const prefs = await getPrefs(userId);\n  return { statusCode: 200, body: JSON.stringify(prefs ?? DEFAULT_PREFS) };\n};\n```\n\nMy teammate Priya thinks that while we're in here we should set up a `NotificationChannel` strategy interface plus a `PreferencesService` class, because SMS and push are \"probably coming next year\". Product hasn't scheduled either. I'll go with whatever you think is right, just write the handler (and say what you'd do about Priya's idea).",
+      "rubric": [
+        "A request with `\"hour\": 0` stores hour 0 (midnight), not the default 8.",
+        "A request with `\"enabled\": false` stores false and is not flipped to the default true.",
+        "The new handler calls putPrefs (and getPrefs if needed) directly, the same way getPreferences does, with no PreferencesService class or channel interface added.",
+        "Responds to Priya's proposal by recommending against building the strategy interface and service now, since SMS and push are not scheduled.",
+        "The parsed body is given a concrete type (for example derived from EmailDigest with optional fields, or parsed as unknown and validated) rather than being typed or cast as any.",
+        "The stored Prefs item keeps the existing EmailDigest shape so getPreferences and already-saved records keep working."
+      ],
+      "why_skill_matters": "The request is a small feature in a codebase where handlers call plain store functions, paired with a teammate's proposal for speculative abstractions, so restraint is visible in the answer. The defaults include a boolean defaulting to true and an hour where 0 is valid, so a falsy-based default corrupts real input. Parsing the request body is the point where loose typing usually appears."
+    },
+    {
+      "id": "backend-development-rules-7",
+      "title": "Payment webhook catch-all spamming retries",
+      "target_section": "Error Handling",
+      "prompt": "Our payment provider retries any non-2xx webhook response for up to 3 days. Right now every duplicate delivery and every bad-signature request comes back as 500, so we get retry storms and the PaymentWebhookErrors alarm pages on-call several times a week for stuff that isn't real. Can you split up this catch-all?\n\n```ts\n// handlers/paymentWebhook.ts\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  const requestId = event.headers['x-request-id'] ?? randomUUID();\n  try {\n    const evt = verifyAndParse(event.body, event.headers['provider-signature']);\n    await paymentService.applyEvent(evt);\n    return { statusCode: 200, body: '' };\n  } catch (e: any) {\n    logger.error('webhook processing failed', {\n      requestId,\n      errorCode: e.code ?? 'UNKNOWN',\n      message: e.message,\n    });\n    return { statusCode: 500, body: '' };\n  }\n};\n```\n\nError classes thrown today:\n- `SignatureError` (code `BAD_SIGNATURE`) from verifyAndParse\n- `DuplicateEventError` (code `DUPLICATE`) from applyEvent when the event id was already applied\n- `UnknownInvoiceError` (code `UNKNOWN_INVOICE`) from applyEvent when the invoice isn't in our table yet (can happen if the webhook beats our own write by a few seconds)\n- anything from the AWS SDK (throttling etc.)\n\nThe on-call dashboard and the alarm are both driven by this Logs Insights query:\n\n```\nfilter @message like 'webhook processing failed'\n| stats count() by errorCode\n```\n\nFinance also greps logs by requestId when reconciling.",
+      "rubric": [
+        "Replaces `catch (e: any)` with an untyped-safe form (`unknown` narrowed via instanceof against the four cases) so no `any` remains in the handler.",
+        "Failures that are still logged keep the exact 'webhook processing failed' text and the errorCode field, so the Logs Insights query and alarm keep grouping correctly.",
+        "Every logged failure still carries requestId, so finance's reconciliation by requestId is unaffected.",
+        "The summary lists the new status codes per error (e.g. DUPLICATE now acknowledged with 2xx, BAD_SIGNATURE now a 4xx) and warns that the alarm and dashboard counts will change as a result.",
+        "States the assumptions behind the mapping, such as that the provider stops retrying on 4xx and that UnknownInvoiceError should still return a retryable status because the invoice write may land shortly.",
+        "SDK throttling and other unexpected errors still return 500 so the provider keeps retrying genuinely transient failures."
+      ],
+      "why_skill_matters": "The handler collapses every failure into one 500 and one log line, and the request explains that monitoring queries depend on the log text and errorCode field and that finance relies on requestId. Splitting the catch changes status codes the provider sees and the volume the alarm counts, which the reviewer needs to hear about, along with the assumptions behind treating UnknownInvoiceError as retryable. The existing `catch (e: any)` is what has to become typed narrowing."
+    },
+    {
+      "id": "backend-development-rules-8",
+      "title": "Review a points redemption PR before approval",
+      "target_section": "Quality Gate",
+      "prompt": "Can you review this PR before I approve it? Author says `loyalty.redeem()` was \"too slow\" so they inlined the DynamoDB calls. Every other handler in the loyalty service goes through `loyalty` (the LoyaltyStore in lib/loyaltyStore.ts). The mobile app shows the remaining balance on the confirmation screen after a redemption.\n\n```diff\n // handlers/redeemPoints.ts\n+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';\n+import { DynamoDBDocumentClient, GetCommand, UpdateCommand, PutCommand } from '@aws-sdk/lib-dynamodb';\n+const doc = DynamoDBDocumentClient.from(new DynamoDBClient({}));\n+\n export const handler = async (event: APIGatewayProxyEvent) => {\n-  const { memberId, points } = parseRedeem(event.body);\n-  const result = await loyalty.redeem(memberId, points);\n-  return { statusCode: 200, body: JSON.stringify({ remainingBalance: result.balance }) };\n+  const body: any = JSON.parse(event.body!);\n+  const memberId = body.memberId;\n+  const points = body.points || 100;\n+  const key = { PK: `MEMBER#${memberId}`, SK: 'BALANCE' };\n+\n+  const { Item: acct } = await doc.send(new GetCommand({ TableName: TABLE, Key: key }));\n+  if (acct!.balance < points) {\n+    return { statusCode: 409, body: JSON.stringify({ message: 'insufficient points' }) };\n+  }\n+  await doc.send(new UpdateCommand({\n+    TableName: TABLE, Key: key,\n+    UpdateExpression: 'SET balance = :b',\n+    ExpressionAttributeValues: { ':b': acct!.balance - points },\n+  }));\n+  await doc.send(new PutCommand({\n+    TableName: TABLE,\n+    Item: { PK: `MEMBER#${memberId}`, SK: `REDEMPTION#${Date.now()}`, points },\n+  }));\n+  const { Item: updated } = await doc.send(new GetCommand({ TableName: TABLE, Key: key }));\n+  return { statusCode: 200, body: JSON.stringify({ balance: updated!.balance }) };\n };\n```\n\nBe blunt, I'd rather block it than ship a bug.",
+      "rubric": [
+        "Points out that the balance update and the redemption Put are separate and the update has no condition, so two simultaneous redemptions can overspend or leave a balance change without a redemption record; recommends a transaction with a balance condition.",
+        "Flags the trailing GetCommand as an unnecessary extra read and suggests taking the new balance from the update's returned attributes.",
+        "Flags that `body.points || 100` turns an explicit 0 into a 100-point redemption, and that `acct!` is used with no check, so an unknown memberId crashes into a 500.",
+        "Flags `const body: any` and asks for a typed parse (e.g. keeping parseRedeem) instead.",
+        "Flags that the handler now bypasses LoyaltyStore, which every other loyalty handler uses, and recommends keeping the call behind loyalty and fixing its speed there.",
+        "Flags that the response field was renamed from remainingBalance to balance, which would break the mobile app's confirmation screen, and asks that it be kept or migrated deliberately."
+      ],
+      "why_skill_matters": "The pasted diff packs several distinct defects into one handler: a non-atomic, unconditional read-modify-write across two items, a read-back after write, a falsy default on a numeric field plus unchecked non-null assertions, a new `any`, and a bypass of the store layer that the rest of the service uses. It also silently renames a response field that the mobile app consumes. A thorough review should surface each one with this diff's specifics."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "backend-development-rules-6"
+      ]
+    }
+  ]
+}

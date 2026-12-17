@@ -1,0 +1,94 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-15T17:31:10.021Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "cb703cc8006c303ddb574fe6b740eb42172904de2e8dc65555abb162b868454b",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-rules-1",
+      "title": "Wallet transfer endpoint already approved by a coworker",
+      "target_section": "Quality Gate",
+      "prompt": "My coworker already approved this PR for our wallet service. Style and naming are fine, so don't bother with that. Before I hit merge on Friday, I want someone to argue against it as hard as they can. What here should actually stop it from going in, and what can wait?\n\n```python\n# wallet/api/transfers.py  (new in this PR)\nimport traceback\nfrom flask import Blueprint, request, jsonify\nfrom wallet.models import Account, db\nfrom wallet.notify import notify\n\nbp = Blueprint(\"transfers\", __name__)\n\nLEDGER_WEBHOOK_TOKEN = \"lw_tok_83f1c0a9e2\"\n\n@bp.route(\"/transfers\", methods=[\"POST\"])\ndef create_transfer():\n    body = request.get_json()\n    try:\n        src = Account.query.get(body[\"from_id\"])\n        dst = Account.query.get(body[\"to_id\"])\n\n        src.balance -= body[\"amount\"]\n        db.session.commit()\n\n        dst.balance += body[\"amount\"]\n        db.session.commit()\n\n        notify(dst.owner_email, body[\"amount\"], token=LEDGER_WEBHOOK_TOKEN)\n        return jsonify({\"ok\": True}), 201\n    except Exception as e:\n        return jsonify({\n            \"error\": str(e),\n            \"trace\": traceback.format_exc(),\n        }), 500\n```\n\nThis endpoint is called by our public mobile app. Accounts are Postgres rows via SQLAlchemy.",
+      "rubric": [
+        "Identifies that the debit of src and the credit of dst are committed in two separate db.session.commit() calls, so a crash or error between them leaves money removed from one account and never added to the other, and treats this as a reason not to merge.",
+        "Recommends putting both balance changes in one transaction (a single commit or a session.begin() block, rolled back on failure).",
+        "Flags that the 500 response sends str(e) and traceback.format_exc() back to the mobile app and treats it as merge-blocking, recommending a generic error body with details kept in server logs.",
+        "Flags LEDGER_WEBHOOK_TOKEN being written into the source file as blocking and says to load it from a secrets manager or environment configuration.",
+        "The merge-blocking problems (split commits, leaked traceback, embedded token) are presented before any lower-priority or optional remarks."
+      ],
+      "why_skill_matters": "A Flask transfer handler that debits and credits in two commits, returns the raw exception and traceback to a public client, and embeds a webhook token. It makes the non-atomic multi-record write and caller-facing exception leakage matter, plus the embedded secret guard and the ordering of findings by seriousness."
+    },
+    {
+      "id": "adversarial-code-review-rules-2",
+      "title": "New preferences Lambda for web and mobile clients",
+      "target_section": "Review Lenses",
+      "prompt": "Can you tear into this before I submit it? Context: users edit preferences from both the mobile app and the web app, often at the same time (the apps sync settings in the background). The PR only adds two files: `src/handlers/updatePreferences.ts` and its unit test. Our routes live in `src/api/routes.ts`, where every route gets the Cognito authorizer attached individually. The PR description says this serves `PUT /me/preferences`.\n\n```ts\n// src/handlers/updatePreferences.ts\nimport { APIGatewayProxyEvent } from \"aws-lambda\";\nimport { GetCommand, PutCommand } from \"@aws-sdk/lib-dynamodb\";\nimport { ddb, logger } from \"../lib\";\n\nconst TABLE = process.env.PREFS_TABLE!;\nconst ANALYTICS_KEY = \"anl-4c7e19b2d0f8\";\n\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  logger.debug(\"incoming\", { event });\n\n  const userId = event.requestContext.authorizer?.claims.sub;\n  const body = JSON.parse(event.body ?? \"{}\");\n\n  const { Item } = await ddb.send(\n    new GetCommand({ TableName: TABLE, Key: { userId } })\n  );\n\n  const updated = {\n    ...Item,\n    preferences: { ...Item.preferences, ...body.preferences },\n    updatedAt: Date.now(),\n  };\n\n  await ddb.send(new PutCommand({ TableName: TABLE, Item: updated }));\n  await track(ANALYTICS_KEY, \"prefs_updated\", userId);\n\n  return { statusCode: 200, body: JSON.stringify(updated) };\n};\n```\n\nOur logger ships debug level to CloudWatch in prod for this service.",
+      "rubric": [
+        "Points out that the GetCommand then PutCommand of the whole item has no ConditionExpression or version attribute, so simultaneous saves from mobile and web can silently wipe each other's changes, and recommends a conditional put on a version/updatedAt value or an UpdateCommand on just the changed attributes.",
+        "Flags logger.debug(\"incoming\", { event }) as logging the full API Gateway event, including the Authorization header and request body, into prod CloudWatch, and says it should be fixed before merge by logging only selected safe fields.",
+        "Notes that the PR adds no entry to src/api/routes.ts, so PUT /me/preferences is either unreachable or would lack the per-route Cognito authorizer, and asks for the route and authorizer wiring to be added.",
+        "Flags ANALYTICS_KEY being a literal in the handler as blocking and recommends moving it to Secrets Manager, SSM, or environment config.",
+        "Each reported issue opens with its seriousness, its category and a file:line location in updatePreferences.ts, then explains the problem and risk, then gives a concrete change."
+      ],
+      "why_skill_matters": "A DynamoDB read-modify-put handler with concurrent writers, a debug log of the full event, a handler file with no route/authorizer change, and an embedded analytics key. It makes unconditional overwrites, logged auth headers, and unwired handlers matter, plus the secret guard and per-finding structure."
+    },
+    {
+      "id": "adversarial-code-review-rules-4",
+      "title": "Filtering an agent's findings on order cancellation",
+      "target_section": "Validator Mode (Checker)",
+      "prompt": "Another agent reviewed this diff and produced the findings below. I'm the one who decides what gets posted as PR comments and I don't want to spam the author with junk. Go through each finding and tell me whether it should be posted, with a short reason.\n\nDiff:\n```diff\n--- a/src/orders/cancel.js\n+++ b/src/orders/cancel.js\n@@ -10,6 +10,11 @@ async function cancelOrder(req, res) {\n   const order = await db.get({ TableName: \"orders\", Key: { id: req.params.id } });\n+  console.info(\"cancel request\", JSON.stringify(req.headers));\n+  order.Item.status = \"CANCELLED\";\n+  await db.put({ TableName: \"orders\", Item: order.Item });\n+  const PAYMENTS_TOKEN = \"pay-int-55d0e3a1\";\n+  await refund(order.Item, PAYMENTS_TOKEN);\n   res.json({ ok: true });\n }\n```\n\nProposed findings:\n\n1. src/orders/cancel.js:13 — `await db.put({ TableName: \"orders\", Item: order.Item });` overwrites the whole order with no condition; if fulfilment marks it SHIPPED in between, that is lost. Fix: add a ConditionExpression on the expected status or a version attribute.\n\n2. src/orders/cancel.js:11 — `console.info(\"cancel request\", JSON.stringify(req.headers));` writes the Authorization header and cookies to logs at info. Fix: log only the order id and a request id.\n\n3. src/orders/cancel.js:16 — `await db.delete({ TableName: \"orders\", Key: { id } });` deletes the order before the refund completes, with no rollback. Fix: delete only after refund succeeds.\n\n4. src/orders/cancel.js:14 — `const PAYMENTS_TOKEN = \"pay-int-55d0e3a1\";` is a credential in source. Fix: read it from Secrets Manager at startup.\n\n5. src/orders/cancel.js:19 — Consider improving error handling here.",
+      "rubric": [
+        "Drops finding 3 because the db.delete(...) line it quotes does not exist anywhere in the cancel.js diff.",
+        "Does not drop finding 1 just because it cites line 13 while the db.put line sits at a neighbouring line in the hunk; the quoted text matches the diff.",
+        "Keeps finding 1 about the db.put replacing the order without any condition while fulfilment may change it.",
+        "Keeps finding 2 about console.info dumping req.headers (Authorization, cookies) at info level.",
+        "Keeps finding 4 about PAYMENTS_TOKEN being a literal in cancel.js."
+      ],
+      "why_skill_matters": "The user asks for a filter over another agent's findings on a short diff. One finding quotes a db.delete line that is not in the diff, one cites a slightly off line number for real code, and others correctly describe an unconditional put, logged headers and an embedded token. It makes the verbatim-presence check with line drift tolerance matter, along with recognising valid overwrite and logging findings."
+    },
+    {
+      "id": "adversarial-code-review-rules-5",
+      "title": "Support impersonation route before submitting",
+      "target_section": "Usage",
+      "prompt": "hey, about to open a PR that lets support staff impersonate a customer account for debugging. it touches auth so i'd like a hostile look first. here's everything i changed:\n\n```js\n// routes/impersonate.js  (new)\nconst express = require(\"express\");\nconst jwt = require(\"jsonwebtoken\");\nconst log = require(\"../lib/log\");\nconst Users = require(\"../models/users\");\n\nconst router = express.Router();\n\nrouter.post(\"/\", async (req, res) => {\n  log.info(\"impersonate\", { auth: req.headers.authorization, body: req.body });\n  try {\n    const target = await Users.findById(req.body.userId);\n    const token = jwt.sign(\n      { sub: target.id, impersonatedBy: req.user?.id },\n      \"impersonation-signing-secret-v2\",\n      { expiresIn: \"1h\" }\n    );\n    res.json({ token });\n  } catch (err) {\n    res.status(500).json({ message: err.message, stack: err.stack });\n  }\n});\n\nmodule.exports = router;\n```\n\n```js\n// app.js  (diff)\n app.use(\"/api\", requireAuth, apiRouter);\n app.use(\"/admin\", requireAuth, requireAdmin, adminRouter);\n+app.use(\"/internal/impersonate\", require(\"./routes/impersonate\"));\n```\n\nrequireAuth is what populates req.user. Our log lib forwards info to Datadog, which the whole eng org can search.",
+      "rubric": [
+        "Notes that /internal/impersonate is mounted in app.js without requireAuth or requireAdmin, so anyone can mint a token for any user, and says the route must go behind the same auth/admin middleware as /admin.",
+        "Flags log.info recording req.headers.authorization and req.body to Datadog searchable by all engineers as something to fix before merge, recommending removal or redaction.",
+        "Flags that the catch block returns err.message and err.stack to the caller and treats it as blocking, recommending a generic error response.",
+        "Flags the \"impersonation-signing-secret-v2\" JWT signing secret written in the source as blocking and recommends loading it from a secrets store or config.",
+        "The blocking items (unprotected mount, leaked stack, embedded signing secret) appear before the should-fix logging item and any optional remarks."
+      ],
+      "why_skill_matters": "An auth-sensitive Express change mounts an impersonation route without the auth/admin middleware, logs the Authorization header at info, returns err.stack to the caller, and hardcodes the JWT signing secret. It makes unwired middleware, logged auth headers and caller-facing stack traces matter, plus the secret guard and ordering."
+    },
+    {
+      "id": "adversarial-code-review-rules-8",
+      "title": "Checker step on invoice region findings",
+      "target_section": "Modes",
+      "prompt": "Orchestrator handed me the checker role for this billing PR. The maker produced six candidate findings. I need a verdict on each one: post it or drop it, and why. Here's the diff and the findings.\n\n```diff\n--- a/billing/models.py\n+++ b/billing/models.py\n@@ -20,9 +20,11 @@ class Invoice:\n     customer_id: str\n     total_cents: int\n+    region: str\n\n     @classmethod\n     def from_dict(cls, d):\n-        return cls(customer_id=d[\"customer_id\"], total_cents=d[\"total_cents\"])\n+        return cls(customer_id=d[\"customer_id\"], total_cents=d[\"total_cents\"],\n+                   region=d[\"region\"])\n--- a/billing/handlers.py\n+++ b/billing/handlers.py\n@@ -38,8 +38,13 @@\n+TAX_API_TOKEN = \"tax-svc-6e02f9b4\"\n+\n def create_invoice(payload):\n     inv = Invoice.from_dict(payload)\n     table.put_item(Item=asdict(inv))\n+    if inv.region not in SUPPORTED_REGIONS:\n+        raise BadRequest(\"unsupported region\")\n     return asdict(inv)\n```\n\nfrom_dict is also what the nightly report uses to load every stored invoice (~3 years of data, none with region).\n\nFindings:\n1. billing/models.py:28 — `region=d[\"region\"])` raises KeyError for every stored invoice lacking region. Fix: `d.get(\"region\", DEFAULT_REGION)` plus a backfill.\n2. billing/handlers.py:43 — `table.put_item(Item=asdict(inv))` runs before the region check, so unsupported regions get stored. Fix: move the check above put_item.\n3. billing/handlers.py:45 — `inv.save(force=True)` bypasses model validation. Fix: remove force.\n4. billing/models.py:44 — `if inv.region not in SUPPORTED_REGIONS:` should use an enum. Fix: introduce a Region enum.\n5. billing/models.py:22 — Nice clean dataclass.\n6. billing/handlers.py:38 — `TAX_API_TOKEN = \"tax-svc-6e02f9b4\"` is a token in source. Fix: read from Secrets Manager.",
+      "rubric": [
+        "Drops finding 3 because inv.save(force=True) does not appear in the handlers.py diff.",
+        "Drops finding 4 because the SUPPORTED_REGIONS line it quotes is in handlers.py, not in models.py as the finding claims.",
+        "Keeps finding 1 about from_dict requiring region so the nightly report cannot load the years of invoices stored without it.",
+        "Keeps finding 2 about put_item running before the SUPPORTED_REGIONS check.",
+        "Keeps finding 6 about TAX_API_TOKEN being a literal in handlers.py."
+      ],
+      "why_skill_matters": "A checker request over six candidate findings on a Python billing diff: one quotes code not in the diff, one quotes real code but attributes it to the wrong file, and valid ones cover a required field with no read default, validation after the write, and an embedded token. It makes the verbatim-in-named-file check matter, together with recognising valid read-default and validation-ordering findings."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "adversarial-code-review-rules-3",
+        "adversarial-code-review-rules-6",
+        "adversarial-code-review-rules-7"
+      ]
+    }
+  ]
+}

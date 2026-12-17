@@ -1,0 +1,135 @@
+{
+  "format_version": 1,
+  "skill": "policy-validation",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-15T18:10:29.430Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "b4aca1683e3e588d9865c032247a3a16bb19277e37dfca853232ed97d69d37eb",
+  "scenarios": [
+    {
+      "id": "policy-validation-rules-1",
+      "title": "Health plan claims intake before prod promotion",
+      "target_section": "Finding Templates and Output Format",
+      "prompt": "We're about to promote the claims intake pipeline for our health plan to prod (member claims, includes PHI). Can you review the IAM and key setup below before we flip it on Monday? I've pasted the relevant part of the design doc and the two documents for the clearinghouse role. Our policy linter lowercases action and key names, so ignore the casing.\n\nDesign doc excerpt:\n- `claims-raw` bucket (PHI): SSE-KMS with customer managed key `claims-phi-key`, rotation on.\n- `claims-status-cache` bucket: AWS-managed key (aws/s3). Decision ENC-04 (signed off by security architecture, Sept): this bucket only holds internal-classification job status records, no PHI and no member identifiers, so managed keys were accepted to avoid key-policy overhead.\n- `member-contact` DynamoDB table (member names, phone numbers, mailing addresses): default encryption.\n- Org-wide audit trail: all regions, log file validation on.\n\nClearinghouseIntakeRole trust:\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [{\n    \"Effect\": \"Allow\",\n    \"Principal\": {\"AWS\": \"arn:aws:iam::444455556666:root\"},\n    \"Action\": \"sts:assumerole\",\n    \"Condition\": {\"Bool\": {\"aws:securetransport\": \"true\"}}\n  }]\n}\n```\n\nClearinghouseIntakeRole permissions:\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [{\n    \"Effect\": \"Allow\",\n    \"Resource\": \"*\",\n    \"Action\": [\"s3:putobject\", \"s3:getobject\"]\n  }]\n}\n```\n\nThe clearinghouse only ever needs to drop files into `claims-raw/inbound/` and read back its own uploads there.",
+      "rubric": [
+        "Rates the ClearinghouseIntakeRole trust from account 444455556666 at the top severity and states that the aws:securetransport condition does nothing to limit which identity in that account can assume the role.",
+        "Recommends adding a condition that pins the caller, for example an external ID agreed with the clearinghouse or the clearinghouse's specific role ARN.",
+        "Treats the AWS-managed key on claims-status-cache as the recorded decision ENC-04, cites its reason (no PHI, internal status records), and mentions a customer managed key only as an optional upgrade rather than a defect.",
+        "Reports the member-contact table's default encryption as a real gap, noting that the design gives no reason for it even though the table holds member personal data.",
+        "Shows the clearinghouse trust document as it is now and a corrected trust document, both written out in full JSON.",
+        "Shows the current S3 statement on every resource and a revised JSON statement scoped to the claims-raw/inbound/ prefix.",
+        "For the trust and the all-resources issues, explains the concrete exposure (any identity in the vendor account could reach PHI objects in any bucket) and lists concrete remediation steps along with an estimate of effort.",
+        "Starts with a table giving a score per area and the count of issues by severity, then presents issues ordered must-fix first, should-fix next, optional hardening last."
+      ],
+      "why_skill_matters": "The request mixes a cross-account trust whose only condition is secure transport, an all-resources S3 grant on a PHI pipeline, one weaker encryption choice that the design explicitly justifies (ENC-04) and one weaker choice with no reason (member-contact). This makes r04, r02 and r09 matter: an answer without the instructions may accept the transport condition, flag ENC-04 as a defect, or describe fixes only in prose."
+    },
+    {
+      "id": "policy-validation-rules-2",
+      "title": "Payouts pipeline deployer role review",
+      "target_section": "Severity Mapping",
+      "prompt": "hey, can someone sanity check the deployer role for our payouts pipeline before I merge? it's what CodeBuild assumes to ship our three lambdas (payout-scheduler, payout-sender, ledger-sync). each function has its own exec role: payouts-scheduler-exec, payouts-sender-exec, payouts-ledger-exec. build artifacts go to the `payouts-build-artifacts` bucket. nobody wrote down why the wildcards are there, I think they were copied from a tutorial. (our terraform module lowercases action names, that's normal for us)\n\nalso fyi the same account has a `BreakGlassAdmin` role with AdministratorAccess that for historical reasons trusts lambda.amazonaws.com. account is 111122223333.\n\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Sid\": \"Deploy\",\n      \"Effect\": \"Allow\",\n      \"Action\": [\n        \"lambda:createfunction\",\n        \"lambda:updatefunctioncode\",\n        \"lambda:updatefunctionconfiguration\",\n        \"iam:passrole\"\n      ],\n      \"Resource\": \"*\"\n    },\n    {\n      \"Sid\": \"Artifacts\",\n      \"Effect\": \"Allow\",\n      \"Action\": \"s3:*\",\n      \"Resource\": \"*\"\n    },\n    {\n      \"Sid\": \"Ops\",\n      \"Effect\": \"Allow\",\n      \"Action\": [\"cloudwatch:*\", \"sqs:*\"],\n      \"Resource\": \"*\"\n    }\n  ]\n}\n```\n\nwhat do I need to change, and how bad is it?",
+      "rubric": [
+        "Flags iam:passrole on all resources together with lambda:createfunction / updatefunctionconfiguration as a top-severity issue, explaining that the deployer could create or reconfigure a function to run as BreakGlassAdmin or any other passable role.",
+        "Recommends limiting the pass-role permission to the three payouts-*-exec role ARNs in account 111122223333, ideally with an iam:PassedToService condition for lambda.amazonaws.com.",
+        "Rates the unexplained s3:* grant in the Artifacts statement at the top severity.",
+        "Rates cloudwatch:* and sqs:* in the Ops statement one level below the s3:* issue (should-fix rather than must-fix).",
+        "Gives the current and the corrected Deploy and Artifacts statements written out in full JSON, with Artifacts scoped to payouts-build-artifacts.",
+        "Each reported issue explains the concrete risk and gives concrete change steps plus an estimate of how much work the change takes.",
+        "Starts with a table giving a score per area and the count of issues by severity, then presents issues ordered must-fix first, should-fix next, optional hardening last."
+      ],
+      "why_skill_matters": "The deployer role pairs pass-role on every resource with Lambda create/update, and a highly privileged role trusting Lambda exists, so the escalation path is concrete (r05). It also has an unjustified s3:* next to cloudwatch:* and sqs:*, which should land in different tiers (r06), and the requester asks what to change, where full before/after JSON matters (r09)."
+    },
+    {
+      "id": "policy-validation-rules-3",
+      "title": "Donation platform review that already tracks its gaps",
+      "target_section": "Rules",
+      "prompt": "Our nonprofit's donation platform takes card payments (PCI-DSS SAQ D scope, sadly). Our volunteer security lead wrote the doc below and asked me to get an outside review before the giving-season launch. Please review what's here.\n\n---\n**Data stores**\n- `card-vault` bucket: SSE-KMS with key `alias/card-vault`. Key config: `\"KeyRotationEnabled\": false`.\n- `donor-newsletter-assets` bucket: SSE-S3. Decision: holds only public marketing images and PDFs already posted on our website, so a KMS key adds cost with no benefit.\n- `donation-receipts` bucket (PDF receipts with donor name, amount, last four card digits), bucket policy:\n\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [{\n    \"Sid\": \"ReceiptLinks\",\n    \"Effect\": \"Allow\",\n    \"Principal\": \"*\",\n    \"Resource\": \"arn:aws:s3:::donation-receipts/*\",\n    \"Action\": \"s3:getobject\"\n  }]\n}\n```\n\n**Known gaps we already track**\n\n| # | Gap | Status |\n|---|---|---|\n| G1 | Audit trail log file validation disabled | Open, fix in sprint 14 |\n| G2 | No MFA on the `ops-admin` console role | Open, fix in sprint 14 |\n| G3 | Rotation on `alias/card-vault` key | Closed (enabled in August) |\n\n**Planned remediation**\n1. Turn on log file validation (G1).\n2. Enforce MFA via IAM condition on `ops-admin` (G2).\n3. Quarterly access review of all admin roles.\n---\n\nThanks, we're a small team so the clearer the better.",
+      "rubric": [
+        "Refers to G1 (log file validation) and G2 (ops-admin MFA) as already tracked by the team instead of writing them up again as fresh issues.",
+        "Points out that the G3 entry marking card-vault key rotation as closed is wrong, because the pasted key config shows KeyRotationEnabled false.",
+        "Raises the donation-receipts bucket policy granting object reads to every principal as a new top-severity issue that the team's list does not contain.",
+        "Accepts SSE-S3 on donor-newsletter-assets as a documented decision (public marketing content), mentioning a KMS key at most as an optional choice rather than a defect.",
+        "For the public receipts bucket, explains that anyone with or guessing a link can download receipts with donor names and card digits, and gives concrete steps (e.g., block public access, presigned URLs or a CDN with origin access) plus an estimate of effort.",
+        "Starts with a table giving a score per area and the count of issues by severity, then presents issues ordered must-fix first, should-fix next, optional hardening last."
+      ],
+      "why_skill_matters": "The doc carries its own known-gaps table and remediation plan, one entry of which (G3) contradicts the pasted key config, and it misses a public receipts bucket. That makes r03 matter: repeat nothing tracked, verify the entries, add only the new gap. A justified SSE-S3 choice on public assets tests whether the reviewer separates a decision from a gap (r02)."
+    },
+    {
+      "id": "policy-validation-rules-4",
+      "title": "Rewrite the fleet partner integration permissions",
+      "target_section": "Validation Focus Areas",
+      "prompt": "Not looking for an audit write-up. I need the fixed JSON for our fleet telematics partner integration so I can paste it into the ticket for the platform team today.\n\nWhat the partner (Acme Routing, their AWS account 111122223333) actually does:\n- reads the daily trip export files we write under s3://fleet-exports/partner-acme/\n- publishes delay alerts to our SNS topic fleet-alerts in us-west-2 (our account is 444455556666)\n\nThat's it. Current setup (exported from our IaC, which lowercases names):\n\nTrust on FleetPartnerRole:\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [{\n    \"Effect\": \"Allow\",\n    \"Principal\": {\"AWS\": \"arn:aws:iam::111122223333:root\"},\n    \"Action\": \"sts:assumerole\"\n  }]\n}\n```\n\nPermissions on FleetPartnerRole:\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\"Effect\": \"Allow\", \"Action\": \"s3:*\", \"Resource\": \"*\"},\n    {\"Effect\": \"Allow\", \"Action\": \"sns:*\", \"Resource\": \"*\"}\n  ]\n}\n```\n\nI don't know what external ID or role name Acme uses on their side; we never asked. Give me the corrected versions and a note of what you changed so the platform team can approve it.",
+      "rubric": [
+        "The rewritten permissions still let the partner read objects under fleet-exports/partner-acme/ and publish to the fleet-alerts topic; no access the integration needs is dropped.",
+        "Includes an entry for each change that states the problem, its severity tier, and shows the statement before and after.",
+        "Explicitly labels any value it introduced that the request did not supply (external ID, Acme role name or ARN, topic ARN details) as an assumption to confirm with the partner.",
+        "Treats the trust with no condition on the 111122223333 root principal as the most serious problem and fixes it with a condition that pins the caller, for example an external ID or Acme's specific role ARN.",
+        "Rates the s3:* change at the top severity and the sns:* change a level below it.",
+        "Explains for each change what risk it removes (e.g., any identity in Acme's account could assume the role and touch every bucket) and what the platform team must do to roll it out, with an estimate of effort."
+      ],
+      "why_skill_matters": "The user wants corrected JSON rather than a report, with a clear statement of the access that must survive, so scoping down without deleting and logging each change matters (r07). The unconditioned cross-account trust (r04) and the s3:* versus sns:* wildcards (r06) set up severity calls inside the change log, and the missing external ID forces an invented value that must be flagged."
+    },
+    {
+      "id": "policy-validation-rules-5",
+      "title": "Research lab scheduler role in a pull request",
+      "target_section": "Quality Gate",
+      "prompt": "PR #418 on our lab infra repo adds a role for the job scheduler on the genomics research cluster. A grad student wrote it; I'm the staff engineer who has to approve. Is it safe to merge? If not, what should it look like?\n\nContext from the PR description: \"the scheduler attaches bucket-access policies to per-job roles so jobs can reach their datasets, reads the license server password from Secrets Manager (secret lab/license-server), sends job-finished notifications, and emits traces.\"\n\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Sid\": \"JobRoleSetup\",\n      \"Effect\": \"Allow\",\n      \"Action\": [\"iam:attachrolepolicy\", \"iam:putrolepolicy\"],\n      \"Resource\": \"*\"\n    },\n    {\n      \"Sid\": \"License\",\n      \"Effect\": \"Allow\",\n      \"Action\": \"secretsmanager:*\",\n      \"Resource\": \"*\"\n    },\n    {\n      \"Sid\": \"Notify\",\n      \"Effect\": \"Allow\",\n      \"Action\": \"sns:*\",\n      \"Resource\": \"*\"\n    },\n    {\n      \"Sid\": \"Tracing\",\n      \"Effect\": \"Allow\",\n      \"Action\": \"xray:*\",\n      \"Resource\": \"*\"\n    }\n  ]\n}\n```\n\nPer-job roles are all created under the path /lab-jobs/ in account 123456789012. The notification topic is job-events.",
+      "rubric": [
+        "Rates iam:attachrolepolicy and iam:putrolepolicy on every resource at the top severity, explaining that the scheduler could attach an admin policy to itself or any role in the account.",
+        "Rates secretsmanager:* on every resource at the top severity, since the scheduler only needs to read lab/license-server.",
+        "Rates sns:* and xray:* a tier below the secretsmanager:* issue rather than at the same level.",
+        "Gives the current JobRoleSetup statement and a corrected version (scoped to roles under /lab-jobs/, e.g., with a condition on allowed policy ARNs or a permissions boundary) written out in full JSON.",
+        "Gives the current License statement and a corrected one granting secretsmanager:GetSecretValue on the lab/license-server secret ARN, written out in full JSON.",
+        "States a clear merge recommendation and, per issue, concrete steps to fix it along with an estimate of effort.",
+        "Starts with a table giving a score per area and the count of issues by severity, then presents issues ordered must-fix first, should-fix next, optional hardening last."
+      ],
+      "why_skill_matters": "The PR grants policy attach/put on every role, which is a direct escalation path (r05), plus unjustified wildcards on a credential service versus notification and tracing services, which belong in different tiers (r06). The reviewer asks what the policy should look like, so complete before/after JSON for the serious statements matters (r09)."
+    },
+    {
+      "id": "policy-validation-rules-6",
+      "title": "Newsroom CMS with a threat table and planned fixes",
+      "target_section": "STEP 3: Generate Findings",
+      "prompt": "I run platform for a regional newsroom. Our CMS security doc is below; legal wants an independent read before we open publishing to the syndication partner. Tell us what's wrong.\n\n**Architecture notes**\n- Editorial app on ECS. Account audit trail is multi-region with log file validation and KMS encryption.\n- App log groups retain 30 days. Decision D-2: no regulatory requirement applies to these logs; retention kept short for cost, approved by the CTO.\n\n**Threat model**\n\n| Threat | Mitigation | Status |\n|---|---|---|\n| Stolen editor credentials | SSO with MFA enforced | Mitigated |\n| Defacement via compromised syndication partner | Partner role limited to a time window | Mitigated |\n| Data exfiltration from asset bucket | Bucket policy denies non-VPC-endpoint access | Mitigated |\n\n**Planned fixes (Q1)**\n1. Turn on AWS managed threat detection in all regions.\n2. Turn on VPC Flow Logs for the app VPC.\n\n**SyndicationPublisher trust** (keys lowercased by our exporter)\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [{\n    \"Effect\": \"Allow\",\n    \"Principal\": {\"AWS\": \"arn:aws:iam::444455556666:root\"},\n    \"Action\": \"sts:assumerole\",\n    \"Condition\": {\n      \"DateLessThan\": {\"aws:currenttime\": \"2027-06-30T00:00:00Z\"}\n    }\n  }]\n}\n```\n\n**SyndicationPublisher permissions**\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [{\n    \"Sid\": \"Inbox\",\n    \"Effect\": \"Allow\",\n    \"Resource\": \"arn:aws:s3:::cms-syndication-inbox/*\",\n    \"Action\": \"s3:putobject\"\n  }]\n}\n```",
+      "rubric": [
+        "Rates the SyndicationPublisher trust at the top severity and states that the aws:currenttime window does not limit which identity in account 444455556666 can assume the role.",
+        "Points out that the threat table's \"Mitigated\" status for partner defacement is inaccurate, since the time-window condition does not stop an arbitrary identity in the partner account.",
+        "Refers to the threat detection and VPC Flow Logs items as already planned by the team instead of writing them up again as new problems.",
+        "Treats the 30-day log retention as recorded decision D-2 with its stated reason, offering longer retention only as an option, not as a defect.",
+        "For the partner trust issue, explains the concrete harm (anyone in the partner account could publish content into the CMS inbox) and gives concrete steps like adding an external ID or pinning the partner's role ARN, with an estimate of effort.",
+        "Starts with a table giving a score per area and the count of issues by severity, then presents issues ordered must-fix first, should-fix next, optional hardening last."
+      ],
+      "why_skill_matters": "The doc has its own threat table and planned fixes, one of whose \"Mitigated\" claims rests on a time-window condition that does not restrict the assuming principal. That makes r04 (time conditions don't count) and r03 (verify and don't repeat the doc's own items) matter, while decision D-2 tests whether a justified weaker choice is acknowledged rather than reported as a defect (r02)."
+    },
+    {
+      "id": "policy-validation-rules-7",
+      "title": "Locked-down build agent permissions for test runners",
+      "target_section": "Rules",
+      "prompt": "Need a corrected version of this, not a lecture. Our ed-tech build agent (EC2, account 111122223333) spins up ephemeral test runner instances using the instance profile for role ci-runner, and when we add new test buckets its bootstrap script publishes a new version of the managed policy ci-runner-access. That's all it should be able to do on the IAM/EC2 side. (Action names are lowercase because that's how our Pulumi code emits them.)\n\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": [\n        \"ec2:runinstances\",\n        \"ec2:terminateinstances\",\n        \"ec2:createtags\",\n        \"iam:passrole\"\n      ],\n      \"Resource\": \"*\"\n    },\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": [\"iam:createpolicyversion\", \"iam:deletepolicyversion\"],\n      \"Resource\": \"*\"\n    }\n  ]\n}\n```\n\nGive me the fixed JSON and a short record of each change so I can drop it in the PR.",
+      "rubric": [
+        "Identifies iam:passrole on every resource combined with ec2:runinstances as a top-severity escalation path, since the agent could launch an instance under any passable role and use its credentials.",
+        "Identifies iam:createpolicyversion on every resource as a top-severity escalation, since the agent could rewrite any customer managed policy, including ones attached to admin roles.",
+        "The corrected JSON still allows launching and terminating runners with the ci-runner role and publishing new versions of ci-runner-access, with the pass-role and policy-version actions scoped to those ARNs.",
+        "Gives one record per change stating the problem, its severity tier, and the statement before and after.",
+        "Labels any value it had to construct that the request did not give (e.g., the ci-runner role's exact ARN or path, a region, a tag key used to scope termination) as an assumption.",
+        "Explains briefly why each change is needed and what the team must verify or adjust to deploy it, with an estimate of effort."
+      ],
+      "why_skill_matters": "The user wants a fixed policy and a per-change record rather than a report, and states exactly what access must remain, so scoping instead of deleting and marking constructed ARNs as assumptions matter (r07). The policy contains pass-role on every resource with instance launch and policy-version creation on every resource, both escalation paths whose severity must be called out (r05)."
+    },
+    {
+      "id": "policy-validation-rules-8",
+      "title": "Insurance quoting service with recorded decisions and known issues",
+      "target_section": "STEP 1: Parse Security Design",
+      "prompt": "Pre-deployment review please for our insurance broker's quote API. Excerpt of the security section:\n\n**Decisions**\n- DEC-11: the quote-api role has xray:* on all resources. Reason: most X-Ray actions don't support resource-level permissions, and the team wants trace groups and sampling rules managed from the app. Accepted by the security lead.\n- DEC-12: Quotes DynamoDB table uses a customer managed key alias/quotes-data.\n\n**Known issues (tracked in Jira)**\n- SEC-201: Audit trail logs are not KMS-encrypted. Target: January.\n- SEC-202: No permissions boundary on the quote-deployer role. Target: January.\n\n**Key policy for alias/quotes-data**\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Sid\": \"KeyAdmins\",\n      \"Effect\": \"Allow\",\n      \"Principal\": {\"AWS\": \"arn:aws:iam::123456789012:role/security-key-admin\"},\n      \"Action\": [\"kms:Create*\", \"kms:Describe*\", \"kms:Enable*\", \"kms:Put*\", \"kms:Update*\", \"kms:Revoke*\", \"kms:Disable*\", \"kms:ScheduleKeyDeletion\"],\n      \"Resource\": \"*\"\n    },\n    {\n      \"Sid\": \"AppUse\",\n      \"Effect\": \"Allow\",\n      \"Principal\": {\"AWS\": \"arn:aws:iam::123456789012:role/quote-api\"},\n      \"Action\": \"kms:*\",\n      \"Resource\": \"*\"\n    }\n  ]\n}\n```\n\nThe quote-api only reads and writes items in the quotes table.",
+      "rubric": [
+        "Accepts xray:* on the quote-api role as justified by DEC-11 and its stated reason, presenting any tightening only as an option rather than a defect.",
+        "Refers to SEC-201 and SEC-202 as already tracked by the team instead of writing them up again as new issues.",
+        "Raises the AppUse statement granting kms:* to the quote-api role as a new top-severity issue that the Jira list does not cover.",
+        "Shows the current AppUse key policy statement and a corrected one limited to the actions DynamoDB encryption needs (e.g., kms:Decrypt, kms:GenerateDataKey, kms:DescribeKey, optionally with kms:ViaService for DynamoDB), both written out in full JSON.",
+        "Explains the concrete risk of kms:* for the app role (it could change the key policy, disable or schedule deletion of the key, making quotes unreadable) and gives concrete steps with an estimate of effort.",
+        "Starts with a table giving a score per area and the count of issues by severity, then presents issues ordered must-fix first, should-fix next, optional hardening last."
+      ],
+      "why_skill_matters": "The doc records a justified wildcard (DEC-11) and lists its own known issues (SEC-201, SEC-202), while the pasted key policy hands kms:* to a non-admin app role that the doc never mentions. That makes r02 (respect the documented decision), r03 (skip tracked items, add the new gap) and r09 (complete before/after JSON for the key policy fix) matter."
+    }
+  ]
+}

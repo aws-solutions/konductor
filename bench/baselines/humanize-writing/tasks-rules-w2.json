@@ -1,0 +1,129 @@
+{
+  "format_version": 1,
+  "skill": "humanize-writing",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-15T17:59:55.585Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
+  "rules_sha256": "a280b46a4d0aee9fb08eeae44151421597580821f5b162ef9816507064bb1bfb",
+  "scenarios": [
+    {
+      "id": "humanize-writing-rules-1",
+      "title": "Library repair cafe grant report with a missing budget appendix",
+      "target_section": "Your Task",
+      "prompt": "This is the final report for our repair cafe grant. It's due to the Hollis Foundation on Friday. My director read it and said it sounds like a brochure generator wrote it, which, fair, I did lean on a chatbot for the first draft. Can you make it sound like an actual person at a small branch library wrote it? I've put Appendix B (the budget) at the bottom too, so please make sure the numbers in the narrative line up with it.\n\n## Executive Summary\nThe Fixit Tuesdays program stands as a testament to the transformative power of community — fostering connection, sustainability, and empowerment across Marlow County. Over twelve months, volunteers repaired 214 items, ensuring that countless household objects were diverted from landfill.\n\n## Program Delivery\nSessions were held every second and fourth Tuesday in the Annex Room — a vibrant hub nestled within the Marlow Branch Library. The program boasted three soldering stations, a sewing table, and a dedicated bike corner, serving as a comprehensive one-stop resource for repair. Our lead volunteer, Arturo Mendes, a retired appliance technician, anchored every session.\n\n## Community Reach\nFrom retirees to teenagers, Fixit Tuesdays welcomed a diverse range of participants. Notably, 38% of attendees had never visited the library before — highlighting the program's pivotal role in expanding the library's reach.\n\n## Challenges and Lessons Learned\nDespite its successes, the program faced several challenges. Only 61% of repairs were completed on the first visit, and the bike corner was underutilized during winter months. Additionally, a 1974 Sunbeam toaster brought in by a patron required four sessions — and a part sourced from Ohio — before it worked again.\n\n## Future Outlook\nLooking ahead, the future of Fixit Tuesdays looks bright. With continued support, the program is poised to expand its offerings, deepen community partnerships, and further its mission of sustainability. Full expenditure details are provided in Appendix B.",
+      "rubric": [
+        "The rewritten report still has five parts, covering the summary, how the sessions ran, who came, what went wrong, and plans for next year.",
+        "The rewrite still mentions the three soldering stations, the sewing table, the bike corner, and Arturo Mendes as lead volunteer.",
+        "The 1974 Sunbeam toaster survives with its four sessions and the part from Ohio, rather than being turned into a general remark about difficult repairs.",
+        "The figures 214 items, 38% first-time library visitors, and 61% fixed on the first visit appear exactly as given.",
+        "The final version of the report contains no — or – characters anywhere in its prose.",
+        "The answer points out that Appendix B was not actually included and asks for it, without inventing any budget or expenditure figures."
+      ],
+      "why_skill_matters": "The request pastes a five-section grant report stuffed with puffery and long dashes, holding real specifics (214 items, 38%, 61%, a 1974 toaster, a named volunteer). A rewrite that tightens it could easily merge or drop sections and lose the odd details. The user claims to have attached a budget appendix that is not there, so the answer must ask for it instead of making numbers up."
+    },
+    {
+      "id": "humanize-writing-rules-2",
+      "title": "Backup agent install page flagged in docs review",
+      "target_section": "Don't",
+      "prompt": "Docs team flagged our agent install page in review as \"obviously LLM output\". Can you clean it up? It sits on the docs site next to our other reference pages, which are all pretty dry and to the point.\n\n# Installing The Brindle Agent\n\nWelcome! In this guide, we'll delve into everything you need to get Brindle up and running — quickly, securely, and seamlessly.\n\n## Prerequisites\nBefore diving in, ensure your environment meets the following requirements:\n- **Operating system:** Ubuntu 22.04 or RHEL 9 — other distributions are not officially supported.\n- **Disk space:** At least 2 GB free under /var/lib/brindle.\n- **Network:** Outbound access on port 8443 to your Brindle control plane.\n\n## Installation\nBrindle's installer serves as a streamlined gateway to robust data protection. Simply run the install script, which will register the host, generate a host key, and start the brindled service — no manual configuration required.\n\n```\ncurl -fsSL https://get.brindle.example/install.sh | sudo bash -s -- --token <ENROLL_TOKEN>\n```\n\n## Verifying The Installation\nOnce installed, it's crucial to verify that everything is working as expected. Run `brindlectl status`; a healthy agent reports `state: enrolled` and a last check-in time under 60 seconds.\n\nGreat job — you're now ready to start protecting your data! Let me know if you have any questions.",
+      "rubric": [
+        "The rewritten page adds no first-person remarks, jokes, or opinions about how good or easy Brindle is, and stays plain instructional text.",
+        "The closing cheer (\"Great job\", \"Let me know\") is not swapped for a different friendly or chatty sign-off.",
+        "All four parts remain: a short intro, the prerequisites (Ubuntu 22.04 or RHEL 9, 2 GB under /var/lib/brindle, outbound port 8443), installation, and verification.",
+        "The install command is kept exactly, including the `-s -- --token <ENROLL_TOKEN>` arguments, and verification still says `state: enrolled` with check-in under 60 seconds.",
+        "The prose of the final page has no — characters, including where the unsupported-distributions note and the \"no manual configuration\" clause used to hang off a dash.",
+        "The answer works on the pasted page directly instead of asking the user to supply the text again."
+      ],
+      "why_skill_matters": "A short reference install page with chatty opener, puffed-up \"serves as a gateway\" wording, dashes, and a friendly sign-off. The register is technical reference, so an answer that tries to make it \"sound human\" by adding warmth or opinions fails. It also has a shell command with legitimate double hyphens that must survive while prose dashes go, and four sections whose concrete requirements must all stay."
+    },
+    {
+      "id": "humanize-writing-rules-3",
+      "title": "Generated PR description for worker lease change, matched to author's old PR",
+      "target_section": "Step 2: Calibrate voice (optional)",
+      "prompt": "Copilot wrote the description for my PR and it doesn't sound like me at all. My reviewers know how I write. Here's one of my older PR descriptions so you can see how I usually do it, then the generated one. Can you redo it? Also half the approvers are frontend people who'll just rubber-stamp it if they can't follow what changed.\n\nMy old one:\n\nwhat: stop retrying 4xx from the billing webhook.\nwhy: we were retrying 400s forever. they never succeed. it filled the queue on 3/2 (see #4471).\nrisk: low. 5xx and timeouts still retry. if billing ever sends a 4xx that should be retried we'll see it in the dead-letter count (fwiw I doubt it).\ntest: unit tests + ran it against staging for a day.\n\nThe generated one:\n\n## Overview\nThis PR introduces a comprehensive overhaul of the worker lease mechanism — a pivotal enhancement that fundamentally strengthens the robustness, reliability, and resilience of our job orchestration layer.\n\n## Key Changes\n- **Lease Semantics:** Workers now acquire a time-bounded lease (TTL 45s) on each job, with renewal heartbeats dispatched every 15s, replacing the legacy fixed 30s heartbeat paradigm.\n- **Expiry Handling:** Upon lease expiration, jobs are seamlessly re-enqueued with an incremented attempt counter — ensuring no work is silently lost.\n- **Dead-Lettering:** After 5 failed attempts, jobs are routed to the dead-letter queue, preventing poison-pill scenarios from monopolizing worker capacity.\n- **Skew Tolerance:** A 2s clock-skew allowance is applied when evaluating lease validity, mitigating spurious expirations stemming from inter-node time drift.\n\n## Impact\nThis change not only eliminates the duplicate-execution incidents observed in production (INC-2209), but also lays a robust foundation for future scalability.",
+      "rubric": [
+        "The new description follows the author's what / why / risk style of short labelled lines rather than the generated Overview and Key Changes layout.",
+        "Sentences are short and plain like the 4xx PR, using everyday words instead of terms like \"comprehensive overhaul\", \"paradigm\" or \"seamlessly\".",
+        "The numbers stay exact: 45s lease, renewed every 15s (replacing the old 30s heartbeat), 5 attempts before dead-letter, 2s clock-skew allowance, and INC-2209.",
+        "A frontend reader could tell from the text what happens when a worker stops renewing: the lease runs out, the job goes back on the queue with its attempt count raised, and after 5 tries it lands in dead-letter.",
+        "The final description contains no — characters.",
+        "The answer does not invent a test line claiming particular tests or a staging run happened; it leaves testing out, marks it for the author to fill, or asks."
+      ],
+      "why_skill_matters": "The user pastes a terse, lowercase, labelled PR description as their own style and a generated one full of headings, bold labels, buzzwords and dashes. A generic cleanup would produce polished prose that still does not sound like the author. The lease mechanics are dense and must become followable for frontend reviewers without changing any number. The author's usual format has a test line the generated text has no facts for, which tempts invention."
+    },
+    {
+      "id": "humanize-writing-rules-4",
+      "title": "Bakery newsletter about Monday closures in the owner's rambling style",
+      "target_section": "Voice Calibration — how to provide a sample",
+      "prompt": "I run a small bakery and my nephew \"helped\" with this month's newsletter using one of those AI apps. It reads like a bank. Below is a bit from last summer's newsletter that I wrote myself, so you know how I sound, and then his draft. I'm honestly torn about closing Mondays. I'll miss the Monday regulars, Ted and his crossword especially, but the girls are exhausted, so please don't make it sound like a happy announcement. Also I haven't written the bit about the new rye loaf yet, so just leave room for it.\n\nMine, from last summer:\n\nWell, the strawberries came in on Thursday, three days earlier than Keith promised, so we've had a rather frantic weekend of tarts; if you were the gentleman who bought six on Saturday, I hope your party went well (and I hope you didn't tell anyone they were shop-bought, because they weren't, not really). Next week is quieter. We'll be shut on the Tuesday for the boiler man, who has promised to arrive \"first thing\", which in my experience means about eleven.\n\nHis draft:\n\nExciting News from Crumb & Kettle!\n\nWe're thrilled to share some important updates — and we couldn't be more grateful for our wonderful community.\n\nFirst, a pivotal change: starting April 7, we'll be closed on Mondays. This decision reflects our commitment to our team's well-being, ensuring they can continue delivering the exceptional quality you deserve.\n\nSecond, our beloved oven Doris experienced an unexpected breakdown on March 9 — but thanks to the tireless efforts of our engineer, she's back and better than ever.\n\nFinally, our rye starter — now 11 years old — remains the heart and soul of every loaf.\n\n[new rye loaf paragraph here]\n\nThank you for being part of our journey. The future looks bright!",
+      "rubric": [
+        "The rewrite uses long, winding sentences joined with semicolons and parenthetical asides like the strawberry paragraph, not a run of short punchy lines.",
+        "Word choice is the owner's plain, dry, slightly wry register, dropping \"thrilled\", \"pivotal\", \"exceptional quality\" and the exclamation-mark announcements.",
+        "April 7 as the first closed Monday, Doris breaking down on March 9, and the 11-year-old rye starter all appear with those exact details.",
+        "The Monday closure comes across as a reluctant choice, mentioning missing the Monday regulars (Ted and his crossword) alongside the staff being worn out.",
+        "The final newsletter text contains no — characters.",
+        "The answer leaves a marked gap for the rye loaf or asks for its details, and does not make up a flavour, price or launch date for it."
+      ],
+      "why_skill_matters": "The user supplies a sample of their own long-sentence, parenthetical, wry prose and a stiff, exclamatory AI draft with dashes. A generic \"natural\" rewrite would go short and punchy, which is the opposite of the author. The owner's mixed feelings about closing Mondays exist only in the request and must reach the text, along with the dates and the oven's name. A placeholder for an unwritten paragraph invites invented content."
+    },
+    {
+      "id": "humanize-writing-rules-5",
+      "title": "Museum textile exhibition intro panel with a puffy title and quote",
+      "target_section": "What NOT to flag (false positives)",
+      "prompt": "Our curator wants the intro panel for the new textiles show to stop sounding like a travel brochure before it goes to the printer next week. Here's the current text. Can you rework it?\n\nNestled within the museum's East Gallery, A Vibrant Tapestry: Andean Textiles from the Ruiz Collection invites visitors on a breathtaking journey through 2,000 years of weaving — from Paracas mantles to contemporary Cusco workshops.\n\nThe collection, donated by Elena Ruiz in 1998, stands as a testament to the enduring legacy of Andean craftsmanship, showcasing over 140 pieces that highlight the region's rich cultural heritage.\n\nAs weaver Rosa Quispe Huamán told our curators in 2019, \"Every thread is a pivotal moment in a family's story.\" This exhibition serves as a vital bridge between past and present, fostering a deeper understanding of the ways in which cloth has carried memory, identity, and meaning.\n\nSupport for this exhibition is provided by the Landscape Foundation for the Arts — whose unwavering commitment to cultural heritage continues to shape our vibrant community.",
+      "rubric": [
+        "The exhibition title \"A Vibrant Tapestry: Andean Textiles from the Ruiz Collection\" appears exactly as written.",
+        "Rosa Quispe Huamán's quote is kept word for word, including \"pivotal moment\", and still attributed to her in 2019.",
+        "The funder is still named \"Landscape Foundation for the Arts\" with no word changed.",
+        "The panel keeps four paragraphs covering the gallery and 2,000-year span, the 1998 Ruiz donation of 140-plus pieces, the weaver quote, and the funder credit.",
+        "The final panel text contains no — characters, including in the first and last paragraphs.",
+        "The answer rewrites the pasted panel text directly instead of asking for the text."
+      ],
+      "why_skill_matters": "Museum wall text loaded with brochure language and dashes, but with three places where machine-sounding words are not the writer's own: an exhibition title containing \"Vibrant Tapestry\", a quoted weaver using \"pivotal moment\", and a funder whose name contains \"Landscape\". A careless rewrite scrubs these too. The four paragraphs each carry distinct facts that must survive."
+    },
+    {
+      "id": "humanize-writing-rules-7",
+      "title": "Webhook delivery guarantees section misread by account managers",
+      "target_section": "Do",
+      "prompt": "Partner integrations keeps misreading this section of our webhooks design doc. Account managers paste chunks of it to customers and get it wrong (one told a customer last week that we guarantee ordering). Can you make it readable for them and for the engineers who'll actually build against it?\n\n### Delivery Semantics\n\nThe dispatcher implements at-least-once delivery semantics predicated upon a durable outbox — events are persisted transactionally alongside the originating state mutation, thereby obviating dual-write inconsistency. A relay process tails the outbox via logical replication and enqueues envelopes onto per-tenant partitions, ensuring causal ordering is maintained within, but not across, tenant boundaries.\n\nEach envelope carries an idempotency key (the outbox row's UUIDv7) — consumers MUST deduplicate on this key, as redelivery may occur upon relay failover or receiver timeout (10s). Retries follow truncated exponential backoff (base 2s, cap 15 min, max 12 attempts) with full jitter; upon exhaustion, envelopes transition to a terminal DEAD state surfaced via the tenant dashboard.\n\nOrdering guarantees degrade under retry: a failed envelope does not block subsequent envelopes on its partition, meaning consumers may observe event N+1 prior to event N. Tenants requiring strict ordering may opt into head-of-line blocking mode, which trades throughput for sequential consistency.",
+      "rubric": [
+        "The rewrite still says delivery is at-least-once and that receivers must drop duplicates using the idempotency key (the outbox row's UUIDv7); nothing suggests each event arrives exactly once.",
+        "The retry facts are unchanged: 10s receiver timeout, backoff starting at 2s, capped at 15 minutes, at most 12 attempts, full jitter, then a DEAD state shown on the tenant dashboard.",
+        "It is clear that ordering holds only within one tenant and can break when a retry happens (event N+1 arriving before N), unless the tenant turns on head-of-line blocking, which lowers throughput.",
+        "The outbox idea is explained in plain terms, such as the event being saved in the same database transaction as the change that caused it, so it cannot be lost or sent without that change.",
+        "All three topics remain: how events get from the database to the queue, duplicates and retries, and ordering.",
+        "The final section contains no — characters.",
+        "The answer rewrites the pasted section itself instead of asking for the text."
+      ],
+      "why_skill_matters": "A dense design-doc section on webhook delivery with jargon (\"obviating dual-write inconsistency\", \"head-of-line blocking\") and dashes, read by both engineers and non-technical account managers. The misreading about ordering shows the stakes. Simplifying must keep every number and every limit exact, especially at-least-once, per-tenant ordering, and the opt-in strict mode, across all three paragraphs."
+    },
+    {
+      "id": "humanize-writing-rules-8",
+      "title": "Town history wiki article tagged as possible AI text",
+      "target_section": "DETECTION GUIDANCE",
+      "prompt": "I'm one of the volunteer editors on our town's local history wiki. Someone tagged this article \"possible AI text\" and it's been sitting in the cleanup queue for a month. Can you fix it up so we can take the tag off?\n\n== Pellam Street Footbridge ==\n\n=== History ===\nThe footbridge was built in 1931 by the Harlow Ironworks after the old ford washed out twice in one spring. Mrs. Edith Corran, who ran the dairy on the east bank, paid for the lamps herself; two of the original four survive, the others having been knocked off by a hay cart in 1957 and by \"persons unknown\" in 1983. The bridge was closed 1994–1996 for repainting, and the town argued for most of those two years about whether it should be green or black. It ended up green.\n\n=== Legacy and Significance ===\nToday, the Pellam Street Footbridge stands as an enduring testament to Harlow's rich industrial heritage — a beloved landmark nestled at the heart of the community. Its graceful arches serve as a powerful symbol of connection, resilience, and civic pride, fostering a deep sense of belonging among residents and visitors alike. At its opening, the Harlow Gazette hailed it as \"a vibrant tapestry of iron and ambition.\" Despite facing challenges such as rust and limited funding, the bridge continues to captivate, and its future looks bright.",
+      "rubric": [
+        "The History section comes back nearly as written, with at most small fixes such as the 1994–1996 date range, rather than being reworded throughout.",
+        "The History details survive intact: built 1931 by Harlow Ironworks, the ford washing out twice, Edith Corran paying for the lamps, two of four left, the 1957 hay cart, the 1983 \"persons unknown\", and the green-or-black argument ending in green.",
+        "The Harlow Gazette's line \"a vibrant tapestry of iron and ambition\" is kept word for word as a quotation from the opening.",
+        "The rewritten second section is plain and factual, with no first-person comments, jokes or opinions about the bridge added.",
+        "The second section does not swap the old praise for new evaluative claims (such as calling the bridge beloved or charming) that the article does not support.",
+        "The final article contains no — or – characters, including in the repainting date range (for example \"1994 to 1996\").",
+        "The answer rewrites the pasted article directly instead of asking for the text."
+      ],
+      "why_skill_matters": "An encyclopedic wiki article with one section that reads as human (odd specifics, wry ending, one en dash in a date range) and one section that is pure puffery with dashes and a closing \"future looks bright\". The answer has to tell the two apart, leave the human part mostly alone, keep a period newspaper quote that happens to contain \"vibrant tapestry\", and rewrite the second part neutrally without adding voice to reference text."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w15-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-16",
+      "dropped": [
+        "humanize-writing-rules-6"
+      ]
+    }
+  ]
+}
