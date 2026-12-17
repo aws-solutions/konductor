@@ -12,13 +12,19 @@ reference.
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-17
+
 ### Changed
 
-- The user guide's canvas pictures show a per-client rate limiting recipe instead of a toy greeting.
+- Updated the workflow docs and their screenshots.
 
 ### Fixed
 
-- Two `flow view` starts at once no longer fail when the page folder has no page in it.
+- Two `flow view` starts at once both open the canvas page, even when the page folder has no page in it.
+
+### Security
+
+- The canvas page builds with vite 8.4.4, which fixes remote code execution through vite's network-exposed dev server (CVE-2026-140097). The released binary does not contain vite.
 
 ## [2.2.0] - 2026-12-17
 
