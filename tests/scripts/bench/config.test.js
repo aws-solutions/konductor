@@ -60,6 +60,7 @@ test('the example holds the expected default settings', () => {
     runner_profile: 'legacy',
     subject_concurrency: 6,
     checklist_concurrency: 4,
+    checklist_prompt_version: 2,
     judge_backend_by_seat: {},
     kiro_cap_credits: null,
     skills_root: null,
@@ -596,6 +597,14 @@ const REFUSED = [
     /confirm_above_usd: must be a number, 0 or more/,
   ],
 ];
+test('D-473: a settings file without checklist_prompt_version loads with 2; 3 is accepted; any other value is refused', () =>
+  helpers.withTmp((dir) => {
+    const file = writeSettings(dir, 'old.json', { checklist_prompt_version: undefined });
+    assert.equal(loadConfig({ defaultFile: file }).checklist_prompt_version, 2);
+    assert.equal(helpers.exampleConfig({ checklist_prompt_version: 3 }).checklist_prompt_version, 3);
+    assert.throws(() => helpers.exampleConfig({ checklist_prompt_version: 4 }), /checklist_prompt_version: must be 2 or 3/);
+  }));
+
 test('a settings file from before checklist_concurrency loads with the default of 4 (the row configs of earlier studies)', () =>
   helpers.withTmp((dir) => {
     const file = writeSettings(dir, 'old.json', { checklist_concurrency: undefined });

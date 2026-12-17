@@ -46,7 +46,7 @@ function requireScale(scale) {
  * for a task whose checklist file is absent, was written for another request, count, writer or prompt, or whose
  * request cannot be given to the writer at all. `ruleIds` are the rule ids the writer's request was stripped of.
  */
-function viewOutcomeTask(task, { skill, batch, layout, model, ruleIds = [] }) {
+function viewOutcomeTask(task, { skill, batch, layout, model, ruleIds = [], promptVersion }) {
   const waiting = (status, reason) => ({
     task: { ...task, rubric: [], checklist_status: status },
     status,
@@ -54,7 +54,7 @@ function viewOutcomeTask(task, { skill, batch, layout, model, ruleIds = [] }) {
   });
   let input;
   try {
-    input = requestOnlyInput(task, { skill, ruleIds });
+    input = requestOnlyInput(task, { skill, ruleIds, promptVersion });
   } catch (error) {
     return waiting('unsafe', error.message);
   }
@@ -94,7 +94,7 @@ function viewOutcomeTask(task, { skill, batch, layout, model, ruleIds = [] }) {
  *   missing   [{ skill, batch, id, status, reason }] the outcome tasks that wait for a checklist
  *   excluded  [{ skill, batch, id, reason, date }] the outcome tasks a person left out of reading A
  */
-function viewSets(sets, scale, { layout, exclusions, model } = {}) {
+function viewSets(sets, scale, { layout, exclusions, model, promptVersion } = {}) {
   if (requireScale(scale) !== EXCLUDED_SCALE)
     return { sets, missing: [], excluded: [] };
   if (!layout || typeof layout.checklistFile !== 'function')
@@ -123,6 +123,7 @@ function viewSets(sets, scale, { layout, exclusions, model } = {}) {
           layout,
           model,
           ruleIds,
+          promptVersion,
         });
         if (view.status !== 'ok')
           missing.push({

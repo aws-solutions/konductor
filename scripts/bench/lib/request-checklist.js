@@ -135,6 +135,20 @@ const WRITER_TEMPLATE = loadTemplate(WRITER_TEMPLATE_FILE, [
 ]);
 const WRITER_PROMPT_SHA256 = WRITER_TEMPLATE.sha256;
 /**
+ * The writer prompts by version (D-473): 2 is the default; 3 adds a rule that keeps every item inside what the request
+ * asks for. A run gets v3 only when its settings name `checklist_prompt_version: 3`, so v2 checklists stay current.
+ */
+const WRITER_TEMPLATES = {
+  2: WRITER_TEMPLATE,
+  3: loadTemplate(path.join(PROMPTS_DIR, 'checklist-prompt.request-only.v3.md'), ['request', 'count']),
+};
+/** The writer template of `version` (undefined or null is 2); any other version throws. */
+function writerTemplate(version) {
+  const template = WRITER_TEMPLATES[version ?? 2];
+  if (!template) throw new Error(`checklist prompt version ${version}: there is no such writer prompt (2 or 3)`);
+  return template;
+}
+/**
  * The repair call's prompt: the writer prompt, the writer's own rejected reply, the items that were out of range,
  * and the fixed note.
  */
@@ -276,7 +290,7 @@ function findRequestProblems(
  * Throws when the stripped request is still not clean or the item count is outside ITEM_COUNT.
  * Returns { task_id, request, request_sha256, item_count, removed }.
  */
-function requestOnlyInput(task, { skill = '', ruleIds = [] } = {}) {
+function requestOnlyInput(task, { skill = '', ruleIds = [], promptVersion } = {}) {
   const taskId = task.id;
   const { text, removed } = stripReferences(task.prompt, { skill, ruleIds });
   const problems = findRequestProblems(text, { skill, ruleIds });
@@ -297,6 +311,8 @@ function requestOnlyInput(task, { skill = '', ruleIds = [] } = {}) {
     request_sha256: sha256(text),
     item_count: itemCount,
     removed,
+    // The writer prompt version (settings checklist_prompt_version, D-473): it picks the prompt and its sha.
+    prompt_version: promptVersion ?? 2,
   };
 }
 
@@ -306,14 +322,14 @@ function requestOnlyInput(task, { skill = '', ruleIds = [] } = {}) {
  * The writer prompt for one request. Its only inputs are the request text and the item count, so nothing else can
  * be in it. Single-pass substitution: a request that holds the text "{{count}}" is not expanded.
  */
-function buildPrompt({ request, itemCount }) {
+function buildPrompt({ request, itemCount, version }) {
   if (!Number.isInteger(itemCount) || itemCount < 1)
     throw new TypeError('buildPrompt: itemCount must be a whole number');
   const values = {
     request: String(request).trim(),
     count: `exactly ${itemCount}`,
   };
-  return WRITER_TEMPLATE.text.replace(
+  return writerTemplate(version).text.replace(
     PLACEHOLDER_PATTERN,
     (_match, name) => values[name],
   );
@@ -416,9 +432,9 @@ function lengthFailures(items, { itemCount }) {
  * rejected `items`, and `bad` (lengthFailures) naming which of them were out of range. Nothing else can get in.
  * Single-pass substitution, like buildPrompt.
  */
-function buildRepairPrompt({ request, itemCount, items, bad }) {
+function buildRepairPrompt({ request, itemCount, items, bad, version }) {
   const values = {
-    prompt: buildPrompt({ request, itemCount }),
+    prompt: buildPrompt({ request, itemCount, version }),
     previous: JSON.stringify({ items }),
     listed: bad
       .map(
@@ -506,7 +522,7 @@ function checklistCurrent(record, input, model) {
     !!record &&
     record.kind === CHECKLIST_KIND &&
     record.checklist_version === CHECKLIST_VERSION &&
-    record.prompt_sha256 === WRITER_PROMPT_SHA256 &&
+    record.prompt_sha256 === writerTemplate(input.prompt_version).sha256 &&
     record.writer_model === model &&
     record.task_id === input.task_id &&
     record.request_sha256 === input.request_sha256 &&
@@ -539,7 +555,7 @@ function checklistRecord({
   return {
     kind: CHECKLIST_KIND,
     checklist_version: CHECKLIST_VERSION,
-    prompt_sha256: WRITER_PROMPT_SHA256,
+    prompt_sha256: writerTemplate(job.input.prompt_version).sha256,
     writer_model: model,
     request_sha256: job.input.request_sha256,
     items_sha256: checklistSha256(items),
@@ -632,7 +648,7 @@ function planChecklists({ sets, layout, model, config }) {
       };
       jobs.push(job);
       try {
-        job.input = requestOnlyInput(task, { skill, ruleIds });
+        job.input = requestOnlyInput(task, { skill, ruleIds, promptVersion: config.checklist_prompt_version });
       } catch (error) {
         job.state = 'blocked';
         job.problem = redact(error.message, { maxChars: REASON_CHARS });
@@ -978,6 +994,7 @@ async function repairChecklistOnce(ctx, job, state, attempt, rejected, bad) {
     itemCount,
     items: rejected,
     bad,
+    version: job.input.prompt_version,
   });
   const leaks = findRequestProblems(repairPrompt, {
     skill: job.skill,
@@ -1012,7 +1029,7 @@ async function repairChecklistOnce(ctx, job, state, attempt, rejected, bad) {
  */
 async function attemptChecklist(ctx, job, state) {
   const itemCount = job.input.item_count;
-  const prompt = buildPrompt({ request: job.input.request, itemCount });
+  const prompt = buildPrompt({ request: job.input.request, itemCount, version: job.input.prompt_version });
   for (let attempt = 1; attempt <= ctx.attempts; attempt++) {
     if (attempt > 1) await ctx.sleep(ctx.delayMs(attempt));
     const outcome = await callChecklistOnce(ctx, job, state, attempt, prompt, undefined);
@@ -1151,6 +1168,7 @@ module.exports = {
   WRITER_TEMPLATE_FILE,
   WRITER_TEMPLATE,
   WRITER_PROMPT_SHA256,
+  writerTemplate,
   REPAIR_TEMPLATE_FILE,
   REPAIR_TEMPLATE,
   REPAIR_PROMPT_SHA256,

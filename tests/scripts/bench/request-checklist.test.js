@@ -138,6 +138,37 @@ test('the writer prompt file is pinned by its bytes, and the license line never 
   assert.ok(prompt.startsWith('You write the checklist'));
 });
 
+// D-473: the v3 writer prompt keeps items inside what the request asks for; only a run whose settings name
+// checklist_prompt_version 3 gets it, so every frozen v2 checklist and its comparisons stay as they are.
+const SCOPE_RULE =
+  'Keep every item inside what the request asks for: when it asks only for part of the work, such as a grade or a list, test that part done well, and do not add items for work it declines.';
+
+test('D-473: the v3 writer prompt holds the scope rule and v2 does not; a run gets v3 only when its settings name it', () =>
+  helpers.withTmp((dir) => {
+    const v3 = checklist.writerTemplate(3);
+    assert.ok(v3.text.includes(SCOPE_RULE));
+    assert.ok(!checklist.writerTemplate(2).text.includes(SCOPE_RULE), 'the v2 prompt has no scope rule');
+    assert.equal(v3.sha256, '22492941c68cad884da2d36db8741ed44d38ea7a146cc075e578fad2f9a77992', 'a new wording is a new file');
+    assert.equal(checklist.writerTemplate(undefined).sha256, checklist.WRITER_PROMPT_SHA256, 'no setting: v2');
+    assert.throws(() => checklist.writerTemplate(4), /checklist prompt version 4/);
+    assert.ok(checklist.buildPrompt({ request: 'R', itemCount: 6, version: 3 }).includes(SCOPE_RULE));
+    assert.ok(!checklist.buildPrompt({ request: 'R', itemCount: 6 }).includes(SCOPE_RULE));
+
+    const tasks = [makeTask(1, 'Grade this design doc for me; I only want the score and the list.')];
+    const [v2Job] = plan(dir, [makeSet(tasks)]);
+    const [v3Job] = plan(dir, [makeSet(tasks)], { config: { ...config, checklist_prompt_version: 3 } });
+    assert.equal(v2Job.input.prompt_version, 2);
+    assert.equal(v3Job.input.prompt_version, 3);
+    const v2Record = checklist.checklistRecord({ job: v2Job, items: makeItems(6), model: MODEL, now: NOW });
+    const v3Record = checklist.checklistRecord({ job: v3Job, items: makeItems(6), model: MODEL, now: NOW });
+    assert.equal(v2Record.prompt_sha256, checklist.WRITER_PROMPT_SHA256, 'a run without the setting keeps the v2 sha');
+    assert.equal(v3Record.prompt_sha256, v3.sha256);
+    assert.ok(checklist.checklistCurrent(v2Record, v2Job.input, MODEL));
+    assert.ok(checklist.checklistCurrent(v3Record, v3Job.input, MODEL));
+    assert.ok(!checklist.checklistCurrent(v2Record, v3Job.input, MODEL), 'a v2 checklist is stale for a v3 run');
+    assert.ok(!checklist.checklistCurrent(v3Record, v2Job.input, MODEL), 'a v3 checklist is stale for a v2 run');
+  }));
+
 test('a prompt file with a missing, extra or stray placeholder is refused', () => {
   helpers.withTmp((dir) => {
     const load = (text) => {
@@ -284,6 +315,7 @@ test('requestOnlyInput reads the id, the prompt and the LENGTH of the rules chec
   );
   assert.deepEqual(Object.keys(input).sort(), [
     'item_count',
+    'prompt_version',
     'removed',
     'request',
     'request_sha256',

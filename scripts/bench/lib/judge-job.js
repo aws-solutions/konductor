@@ -380,6 +380,7 @@ function planJudging({
     scale,
     judgeInput,
     writer: scale === 'outcome' ? rubricWriterModel(config) : null,
+    checklistPromptVersion: config.checklist_prompt_version,
     fromLadder: ladderItems.length
       ? judgingSets(
           ladder,
@@ -496,6 +497,7 @@ function loadJobChecklist(job, planJob, env) {
       layout: env.layout,
       model: env.writer,
       ruleIds: env.ruleIds,
+      promptVersion: env.checklistPromptVersion,
     });
     if (view.status !== 'ok') {
       job.state = 'waiting';

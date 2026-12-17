@@ -55,7 +55,7 @@ const SUBJECT_BACKENDS = Object.freeze(['claude', 'kiro']);
  * Top-level settings a file may leave out, with the value it then has. Only settings added after a committed run's
  * settings files were frozen go here (subject_backend, row 55: the row-54 files stay byte-identical and still load).
  */
-const DEFAULTED = Object.freeze({ subject_backend: 'claude', report_label: null, baselines_root: null, context_files: null, read_b_stale_rules: false, checklist_concurrency: 4 });
+const DEFAULTED = Object.freeze({ subject_backend: 'claude', report_label: null, baselines_root: null, context_files: null, read_b_stale_rules: false, checklist_concurrency: 4, checklist_prompt_version: 2 });
 // The output limit of a judge call, in tokens: opencode.js writes it into the model entry and prices the reservation
 // with it. Below 256 a reply cannot hold a verdict; 128000 is the largest output limit a pinned model has.
 const MIN_OUTPUT_TOKENS = 256;
@@ -324,6 +324,7 @@ function validateRerunSettings(config, errors) {
   if (ctx !== null && (!Array.isArray(ctx) || !ctx.length || !ctx.every((name) => typeof name === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name))))
     errors.push('context_files: must be null or a non-empty list of file names in the skills checkout\'s context/ folder');
   if (typeof config.read_b_stale_rules !== 'boolean') errors.push('read_b_stale_rules: must be true or false');
+  if (![2, 3].includes(config.checklist_prompt_version)) errors.push('checklist_prompt_version: must be 2 or 3');
   const only = config.only_tasks;
   if (only !== null && (!Array.isArray(only) || !only.length || !only.every((id) => typeof id === 'string' && id)))
     errors.push('only_tasks: must be null or a non-empty list of task ids');
