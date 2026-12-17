@@ -601,7 +601,11 @@ fn a_file_name_that_is_not_utf8_refuses() {
     let project = Project::new("non-utf8");
     let dir = project.root.join(".claude/agents");
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join(std::ffi::OsStr::from_bytes(b"\xff.md")), "x").unwrap();
+    // Some file systems refuse such a name with EILSEQ (84 on Linux, 92 on macOS APFS).
+    match std::fs::write(dir.join(std::ffi::OsStr::from_bytes(b"\xff.md")), "x") {
+        Err(e) if matches!(e.raw_os_error(), Some(84 | 92)) => return,
+        made => made.unwrap(),
+    }
     assert_refused_as_unreadable(&project, "non-UTF-8 name");
 }
 
