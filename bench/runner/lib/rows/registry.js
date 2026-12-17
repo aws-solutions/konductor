@@ -14,7 +14,8 @@
 // command line; the default is the script name and the first plain argument), overrides {flag: ENV_NAME}, each [[args]] (one
 // script run per entry), eachOff [[args]] (entries parked: kept in the row but never run; move them back to each to run them), pinned (the checkout is an older tree than this one), hours (how long the row is expected to run; `bench rows` and
 // `run-row --plan` warn when its AWS sign-in ends sooner, rows/signin.js), detaches (the launcher starts the job in the background and exits 0 at once, so a
-// record's exit 0 only means started: the row is done when its `done` file says so, and otherwise reads stopped with that file's first line). A row that `bench run-row` started is also
+// record's exit 0 only means started: the row is done when its `done` file says so, and otherwise reads stopped with that file's first line), parallelOk [row ids] (the
+// paid rows it may start beside; honoured only when `approved` says "beside <id>", so every other row runs one paid row at a time). A row that `bench run-row` started is also
 // running while the pid in its record still has the recorded start time.
 
 const path = require('node:path');
@@ -37,6 +38,9 @@ function checkRow(r, ids) {
   }
   for (const n of r.needs || []) {
     if (!ids.has(n)) throw new Error(`row ${r.id} needs ${n}, which is not a row`);
+  }
+  if (r.parallelOk !== undefined && !(Array.isArray(r.parallelOk) && r.parallelOk.every((x) => typeof x === 'string'))) {
+    throw new Error(`row ${r.id}: parallelOk must be a list of row ids`);
   }
   const off = r.eachOff;
   if (off !== undefined && (!Array.isArray(off) || !off.every(Array.isArray)))

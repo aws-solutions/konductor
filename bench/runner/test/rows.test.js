@@ -691,6 +691,29 @@ test('while a paid row runs, rows shows every other startable paid row as waitin
   assert.equal(s.lines.filter((l) => /row 48/.test(l)).length, 1, 'the refusal names the running row once');
 });
 
+test('parallelOk lets a row start beside the named running row only when its approval says "beside <id>"; every other row keeps one paid row at a time', () => {
+  const approved = "owner 12-17: 'Approve it, run it now beside 48'";
+  const s = setUp([row('48', { running: { cmd: ['run-x.sh', 'judge'] } }), row('69', { parallelOk: ['48'], approved }),
+    row('70', { parallelOk: ['48'], approved: "owner 12-17: 'Approve it'" }), row('71', { parallelOk: ['50'], approved: "owner: 'run it beside 50'" }), row('50')]);
+  s.deps.procs = () => [{ pid: 11, cmd: ['bash', '/w/run-x.sh', 'judge'] }];
+  assert.equal(cmdRows({}, s.deps), 0);
+  const text = s.lines.join('\n');
+  assert.match(text, /^69 +ready +/m, 'its approval names 48, so it is ready beside it');
+  assert.match(text, /^70 +waiting +.*\(row 48 running\)$/m, 'parallelOk without the approval words is not honoured');
+  assert.match(text, /^71 +waiting +.*\(row 48 running\)$/m, 'it may run beside 50, not 48');
+  s.lines.length = 0;
+  assert.equal(cmdRunRow({ _: ['69'], plan: true }, s.deps), 0);
+  assert.match(s.lines.join('\n'), /a start would pass every check/);
+  assert.equal(s.calls.at(-1).env.BENCH_BESIDE_ROW, '48', 'the job is told the row it runs beside');
+  s.lines.length = 0;
+  assert.equal(cmdRunRow({ _: ['70'], plan: true }, s.deps), 0);
+  assert.match(s.lines.join('\n'), /a start would refuse: row 48 is running \(pid 11\): one paid row at a time/);
+  assert.equal(s.calls.at(-1).env.BENCH_BESIDE_ROW, undefined);
+  assert.equal(cmdRunRow({ _: ['70'] }, s.deps), 1, 'a start refuses');
+  fs.writeFileSync(s.rowsFile, JSON.stringify({ rows: [row('1', { parallelOk: '48' })] }));
+  assert.throws(() => loadRows(s.rowsFile), /parallelOk must be a list of row ids/);
+});
+
 test('the owner order decides next: the running row first, then the next unfinished one named after it, whatever the sheet order', () => {
   const rows = [row('3'), row('48'), row('50'), row('51', { needs: ['50'] })];
   const of = (a, b, c, d) => new Map([['3', { state: a, why: '' }], ['48', { state: b, why: '' }], ['50', { state: c, why: '' }], ['51', { state: d, why: d === 'waiting' ? 'waits for row 50' : '' }]]);

@@ -21,13 +21,22 @@ function capText(row) {
 }
 
 /**
+ * True when `row` may start while paid row `other` runs: its `parallelOk` names `other` and its owner approval says
+ * "beside <other id>". Without both, the one-paid-row rule holds.
+ */
+const mayRunBeside = (row, other) => (row.parallelOk || []).includes(other.id) && String(row.approved || '').includes(`beside ${other.id}`);
+
+/** The paid row other than `row` that is running and that `row` may not run beside, or undefined. */
+const busyRow = (row, rows, states) => rows.find((r) => r.id !== row.id && r.paid !== false && states.get(r.id).state === 'running' && !mayRunBeside(row, r));
+
+/**
  * The state a row shows: as `states` says, except that while one paid row runs, any other paid row that could start shows
  * waiting ("row X running"), since a start would refuse it (refusals). `states` keeps it ready, so the next line still names it.
  */
 function shownState(row, rows, states) {
   const st = states.get(row.id);
   if (st.state !== 'ready' || row.paid === false) return st;
-  const busy = rows.find((r) => r.id !== row.id && r.paid !== false && states.get(r.id).state === 'running');
+  const busy = busyRow(row, rows, states);
   return busy ? { ...st, state: 'waiting', why: `row ${busy.id} running` } : st;
 }
 
@@ -59,8 +68,8 @@ function nextLine(rows, states, order) {
     return st.state === 'ready' ? `next: bench run-row ${target}${after}` : `next in order: ${target} is ${st.state}${st.why ? ` (${st.why})` : ''}`;
   }
   const next = rows.find((r) => r.script && states.get(r.id).state === 'ready');
-  const busy = rows.find((r) => r.paid !== false && states.get(r.id).state === 'running');
   if (!next) return 'next: nothing is ready';
+  const busy = busyRow(next, rows, states);
   return `next: bench run-row ${next.id}${busy && next.paid !== false ? ` (row ${busy.id} is running, so it waits)` : ''}`;
 }
 
@@ -82,7 +91,7 @@ function refusals(row, { ws, rows, states }, opts) {
   if (st.state === 'done' && !opts.again) out.push(`row ${row.id} is already done; run it again with --again`);
   if (['locked', 'waiting', 'superseded'].includes(st.state)) out.push(st.why);
   if (!row.script) out.push(`row ${row.id} has no start line`);
-  const other = rows.find((r) => r.id !== row.id && r.paid !== false && states.get(r.id).state === 'running');
+  const other = busyRow(row, rows, states);
   if (other && row.paid !== false) out.push(`row ${other.id} is running (pid ${states.get(other.id).pid}): one paid row at a time`);
   if (row.script) {
     if (!fs.existsSync(checkoutDir(row, ws))) out.push(`checkout ${checkoutDir(row, ws)} is missing`);
@@ -168,6 +177,9 @@ function cmdRunRow(opts, deps = {}) {
     if (opts.prep) return runPrep(row, c, opts, { ...deps, out }, refuse);
     const cmds = row.blocked || !row.script ? [] : buildCommands(row, { ws: c.ws, plan: Boolean(opts.plan), overrides: opts.parallel === undefined ? {} : { parallel: opts.parallel } });
     const why = refusals(row, c, opts);
+    // The job is told which approved row it runs beside, so its own one-paid-call wait lets it start (debt-paid/run.sh busy).
+    const beside = c.rows.find((r) => r.id !== row.id && c.states.get(r.id).state === 'running' && mayRunBeside(row, r));
+    if (beside) for (const x of cmds) x.env.BENCH_BESIDE_ROW = beside.id;
     if ((row.eachOff || []).length) out(`row ${row.id}: ${row.eachOff.length} each entries parked (eachOff), not run; move them back to each to run them`);
     if (opts.plan) {
       if (!cmds.length) return refuse(why);

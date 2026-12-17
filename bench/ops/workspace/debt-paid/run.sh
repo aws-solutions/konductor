@@ -94,11 +94,11 @@ left_calls() { calls_of | while read -r _j c _r; do has_result "$c" || echo "$c"
 rc_calls() { touch "$LEDGER"; awk '{ for (i = 4; i <= NF; i++) if ($i ~ /^rc=/ && $i != "rc=0") print $1 " " $i }' "$LEDGER" | paste -sd, - | sed 's/,/, /g'; }
 
 # Why a paid call may not start now, or nothing.
-busy() {
-  pgrep -f "$PAID_PAT" >/dev/null && { echo "another paid job runs ($(pgrep -af "$PAID_PAT" | head -n 1 | cut -c1-80))"; return 0; }
+busy() {   # BENCH_BESIDE_ROW (run-row sets it only for a row whose approval says "beside <id>"): no other-paid-job check, load limit 6
+  [ -z "${BENCH_BESIDE_ROW:-}" ] && pgrep -f "$PAID_PAT" >/dev/null && { echo "another paid job runs ($(pgrep -af "$PAID_PAT" | head -n 1 | cut -c1-80))"; return 0; }
   flock -n "$HEAVY_LOCK" true 2>/dev/null || { echo "the heavy lock $HEAVY_LOCK is held"; return 0; }
-  [ "${HOST_CHECK:-1}" = 0 ] && [ -z "${LOADAVG:-}" ] && return 1   # LOADAVG (a test override) replaces /proc/loadavg, read even with HOST_CHECK=0
-  awk -v l="$(cut -d' ' -f1 "${LOADAVG:-/proc/loadavg}")" 'BEGIN { exit !(l >= 4) }' && { echo "load $(cut -d' ' -f1 "${LOADAVG:-/proc/loadavg}") is 4 or more"; return 0; }
+  [ "${HOST_CHECK:-1}" = 0 ] && [ -z "${LOADAVG:-}" ] && return 1; local max=4; [ -n "${BENCH_BESIDE_ROW:-}" ] && max=6   # LOADAVG (a test override) replaces /proc/loadavg, read even with HOST_CHECK=0
+  awk -v l="$(cut -d' ' -f1 "${LOADAVG:-/proc/loadavg}")" -v m="$max" 'BEGIN { exit !(l >= m) }' && { echo "load $(cut -d' ' -f1 "${LOADAVG:-/proc/loadavg}") is $max or more"; return 0; }
   return 1
 }
 
@@ -242,7 +242,7 @@ EOF
   fi
   exec 9> "$JOB_LOCK"
   flock -n 9 || stop "another debt-paid run holds $JOB_LOCK"
-  wait_free busy
+  if [ -n "${BENCH_BESIDE_ROW:-}" ]; then say "runs beside row $BENCH_BESIDE_ROW (its approval allows it)"; fi; wait_free busy
   kiro_pinned "$KIRO" "$KIRO_SHA"
   "$KIRO" whoami >/dev/null 2>&1 || stop "kiro-cli is not signed in: run '$KIRO login', then this script again"
   [ -s "$STATE/pin.txt" ] || echo "$pin" > "$STATE/pin.txt"

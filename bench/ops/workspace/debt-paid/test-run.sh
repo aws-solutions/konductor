@@ -123,12 +123,14 @@ grep -q 'deepseek-3.2 recheck\|gpt-5.6-luna recheck' "$T/calls" && ! grep -qi cl
 sed -n 1p "$T/calls" | grep -q ' author$' && ok "a new task gets the batch's author prompt" || bad "first D-137 call: $(sed -n 1p "$T/calls")"
 
 # case 7
-sleep 61 & BUSY=$!
-: > "$T/calls"; PAID_PAT='sleep 61' WAIT_MAX=0 run b D-132 --go; rc=$?
-kill "$BUSY" 2>/dev/null; wait "$BUSY" 2>/dev/null
+sleep 61 & BUSY=$!; : > "$T/calls"; PAID_PAT='sleep 61' WAIT_MAX=0 run b D-132 --go; rc=$?; kill "$BUSY" 2>/dev/null; wait "$BUSY" 2>/dev/null
 [ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'STOP: another paid job runs' "$T/log" && ok "another paid job: refused, no call" || { bad "busy: rc $rc"; tail -2 "$T/log"; }
-flock -x "$T/job.lock" sleep 60 & HOLDER=$!; sleep 0.3
-: > "$T/calls"; run l D-132 --go; rc=$?
+# case 7c (row 69): BENCH_BESIDE_ROW (run-row sets it only for a row approved beside a running row) runs beside a paid job under load 6
+sleep 61 & BUSY=$!; echo "4.79 4.10 3.90 1/100 1" > "$T/loadavg"; : > "$T/calls"; BENCH_BESIDE_ROW=56-b2 LOADAVG="$T/loadavg" PAID_PAT='sleep 61' WAIT_MAX=0 run bb D-132 --go; rc=$?
+[ "$rc" = 0 ] && [ "$(calls)" -gt 0 ] && grep -q 'runs beside row 56-b2' "$T/log" && ok "beside a row: runs while another paid job runs at load 4.79" || { bad "beside: rc $rc, calls $(calls)"; tail -3 "$T/log"; }
+echo "6.20 5.10 4.90 1/100 1" > "$T/loadavg"; : > "$T/calls"; BENCH_BESIDE_ROW=56-b2 LOADAVG="$T/loadavg" PAID_PAT='sleep 61' WAIT_MAX=0 run bh D-132 --go; rc=$?; kill "$BUSY" 2>/dev/null; wait "$BUSY" 2>/dev/null
+[ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'STOP: load 6.20 is 6 or more' "$T/log" && ok "beside a row: a load of 6 or more still stops it, no call" || { bad "beside high load: rc $rc"; tail -3 "$T/log"; }
+flock -x "$T/job.lock" sleep 60 & HOLDER=$!; sleep 0.3; : > "$T/calls"; run l D-132 --go; rc=$?
 pkill -P "$HOLDER" 2>/dev/null; kill "$HOLDER" 2>/dev/null; wait "$HOLDER" 2>/dev/null
 [ "$rc" = 1 ] && [ "$(calls)" = 0 ] && grep -q 'STOP: another debt-paid run holds' "$T/log" && ok "the job lock: refused, no call" || { bad "lock: rc $rc"; tail -2 "$T/log"; }
 # case 7b: the default PAID_PAT counts a paid call (a bench run, a kiro-cli call, the Claude Code kit, an opencode run), never a
@@ -285,8 +287,7 @@ sed -i 's/^cap Z 100$/cap Z 130/' "$T/jobs-m.txt"
 [ "$(calls)" = 2 ] && [ "$rc" = 0 ] && grep -q '^C1 glm-5 111 reserve ' "$T/mh/ledger" && grep -q '^C1 glm-5 -96 .* worst=111 counted=15 settle ' "$T/mh/ledger" && grep -q '^C2 deepseek-3.2 -1 .* worst=16 counted=15 settle ' "$T/mh/ledger" && [ "$(counted "$T/mh/ledger")" = 30 ] \
   && ok "cap 130: both run, worst=111 and worst=16 in the ledger" || { bad "measured go: rc $rc, calls $(calls), ledger $(cat "$T/mh/ledger" 2>/dev/null)"; tail -3 "$T/log"; }
 
-# case 16: a load blip waits, it does not stop (P3 stopped at once on 2026-12-02 21:50: "STOP: the load is 4 or more; nothing started").
-# LOADAVG stands in for /proc/loadavg and is read even with HOST_CHECK=0. High at the start, low 3 s later: the job waits, then runs.
+# case 16: a load blip waits, not stops (P3, 12-02); LOADAVG stands in for /proc/loadavg; high at the start, low 3 s later: it waits, then runs.
 echo "4.79 4.10 3.90 1/100 1" > "$T/loadavg"; ( sleep 3; echo "0.50 1.00 1.50 1/100 1" > "$T/loadavg" ) & LOADER=$!
 : > "$T/calls"; LOADAVG="$T/loadavg" WAIT_MAX=30 WAIT_STEP=1 run lw D-132 --go; rc=$?; wait "$LOADER" 2>/dev/null
 [ "$rc" = 0 ] && [ "$(calls)" -gt 0 ] && grep -q 'waiting: load 4.79 is 4 or more (waited' "$T/log" && ! grep -q 'STOP' "$T/log" \
