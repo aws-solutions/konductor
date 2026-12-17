@@ -131,10 +131,16 @@ def test_stack_skills_load_only_when_the_project_uses_the_stack():
 
 def test_code_work_loads_verification_and_code_review_on_any_stack():
     text = _direct_work()
+    # One skill per sentence, each with its own trigger, so one can be loaded, tested or removed alone (as #689 and #696).
     assert (
-        "Before your first code or test write, load `verification` and `code-review`, on any stack: follow "
-        "`verification` up to your final reply, and use `code-review` on your own change before the gate line."
+        "Before your first code or test write, load `verification`, on any stack, and follow it up to your final "
+        "reply. The `verification` RED phase comes before your first code write:"
     ) in text
+    assert (
+        "then say in one line that you skipped it. Before your first code or test write, load `code-review`, on "
+        "any stack, and use it on your own change before the gate line."
+    ) in text
+    assert "load `verification` and `code-review`" not in text
     assert (
         "Name the same checker skill in the brief. For code, name `code-review`, plus `backend-review` or "
         "`frontend-review` under the same stack condition, and ask for a review against the codebase's "
