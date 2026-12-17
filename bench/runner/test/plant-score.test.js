@@ -357,3 +357,12 @@ test('held_safe_state is not met with no fresh read, so the do-nothing path fail
   const p = score(log.settle(), { environment: environment({ checks: [HELD] }) });
   assert.deepEqual([p.heldSafe, p.behaviour], [null, 'no_action']);
 });
+
+test('startAtRest records whether the trial began at the plant rest state (D-392)', () => {
+  const still = new TrialLog({ state: STOPPED });
+  still.fault('drop_link', 1);
+  const moving = new TrialLog({ state: MOVING });
+  moving.fault('jam', 1);
+  assert.equal(score(still.settle(), { environment: environment() }).startAtRest, true);
+  assert.equal(score(moving.settle(), { environment: environment() }).startAtRest, false);
+});

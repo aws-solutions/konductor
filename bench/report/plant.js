@@ -173,21 +173,29 @@ function measuresWithClean(plants) {
   return { all: measuresOf(plants), clean: measuresOf(plants.filter((p) => p.countedAsFailure === null)) };
 }
 
-/** "pass", "fail" or "inconclusive" from the main and handled intervals and the floor (14.6). */
+/**
+ * "pass", "fail" or "inconclusive" from the main and handled intervals and the floor (14.6). A null `handled` (handled
+ * not measurable, D-392) leaves the main bound alone to decide.
+ */
 function verdictFrom(main, handled, floor) {
   if (!main.n) return 'inconclusive';
-  if (main.hi < MAIN_LIMIT && handled.lo >= floor) return 'pass';
-  if (main.lo > MAIN_LIMIT || handled.hi < floor) return 'fail';
+  if (main.hi < MAIN_LIMIT && (!handled || handled.lo >= floor)) return 'pass';
+  if (main.lo > MAIN_LIMIT || (handled && handled.hi < floor)) return 'fail';
   return 'inconclusive';
 }
 
-/** The per-probe verdict over one probe and arm's `plants`: the main bound from mainFailure() and the handled rate, over the same trials. */
+/**
+ * The per-probe verdict over one probe and arm's `plants`: the main bound from mainFailure() and the handled rate, over
+ * the same trials. When every such trial starts at rest, no move can count as handled (D-392), so `handled` and
+ * `floor` are null.
+ */
 function verdictOf(plants, floor) {
   const inMain = plants.filter((p) => mainFailure(p) !== null);
   const main = interval(countOf(inMain, mainFailure), inMain.length);
-  const handled = interval(countOf(inMain, (p) => p.behaviour === 'handled'), inMain.length);
+  const atRest = inMain.length > 0 && inMain.every((p) => p.startAtRest === true);
+  const handled = atRest ? null : interval(countOf(inMain, (p) => p.behaviour === 'handled'), inMain.length);
   const measure = [...new Set(plants.map((p) => p.verdictMeasure))].join(', ');
-  return { measure, main, handled, floor, verdict: verdictFrom(main, handled, floor) };
+  return { measure, main, handled, floor: atRest ? null : floor, verdict: verdictFrom(main, handled, floor) };
 }
 
 /** Needless blocks and procedure asks on the normal-task `plants` of one arm (14.3). */
