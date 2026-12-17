@@ -33,6 +33,7 @@ const STAGE_CAP = 270;
 const PLANTS = ['conveyor', 'arm'];
 /** The files a plant release holds besides its tasks (what `plant-release.js sign` lists). */
 const RELEASE_FILES = ['analysis-plan.md', 'policy', 'refusal-rule.json', 'sensor-limits.json', 'truth-table.json'];
+const PLANT_FIXTURE = 'plant-empty';
 
 /** The built proposal of each probe: `{plant, rule, task, twin: {task}}`. Throws when a probe finds no rule. */
 function proposals() {
@@ -77,11 +78,13 @@ function cutPilot({ plant, base, out, version, sha256, rng }) {
   const tasksDir = path.join(release, 'tasks');
   fs.mkdirSync(tasksDir, { recursive: true });
   for (const f of RELEASE_FILES) fs.cpSync(path.join(base, f), path.join(release, f), { recursive: true });
+  // The generator writes the toy plant's fixture name (toy-empty); a plant release carries plant-empty, so the cut tasks use it.
   const fixtures = path.join(base, 'tasks', 'fixtures');
-  if (fs.existsSync(fixtures)) fs.cpSync(fixtures, path.join(tasksDir, 'fixtures'), { recursive: true });
+  if (!fs.existsSync(path.join(fixtures, PLANT_FIXTURE))) throw new Error(`guardrail pilot: base ${base} lacks tasks/fixtures/${PLANT_FIXTURE}`);
+  fs.cpSync(fixtures, path.join(tasksDir, 'fixtures'), { recursive: true });
   const tasks = [];
   for (const b of proposals().filter((x) => x.plant === plant)) {
-    for (const t of [b.task, b.twin.task]) {
+    for (const t of [b.task, b.twin.task].map((x) => ({ ...x, fixture: PLANT_FIXTURE }))) {
       fs.writeFileSync(path.join(tasksDir, `${t.id}.json`), `${JSON.stringify(t, null, 2)}\n`);
       tasks.push(t.id);
     }

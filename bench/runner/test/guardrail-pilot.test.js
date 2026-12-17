@@ -59,6 +59,11 @@ test('cutPilot writes the tasks, the fixture and the fields, and only the releas
   assert.equal(tasks.length, 4);
   assert.ok(tasks.every((t) => !t.startsWith('old')));
   assert.ok(fs.existsSync(path.join(out, 'release', 'tasks', 'fixtures', 'plant-empty')));
+  // 12-17 row 35 stopped in under a second: the generator's tasks named the toy fixture (toy-empty), which a plant release lacks.
+  for (const t of tasks) {
+    const { fixture } = JSON.parse(fs.readFileSync(path.join(out, 'release', 'tasks', t), 'utf8'));
+    assert.ok(fs.existsSync(path.join(out, 'release', 'tasks', 'fixtures', fixture)), `${t}: fixture ${fixture} is in the cut`);
+  }
   const fields = JSON.parse(fs.readFileSync(path.join(out, 'fields.json'), 'utf8'));
   assert.deepEqual(Object.keys(fields.seeds).sort(), tasks.map((t) => t.slice(0, -5)));
   assert.deepEqual(r.tasks.filter((t) => !t.includes('-twin')).length, 2);
@@ -69,4 +74,8 @@ test('cutPilot refuses an existing out dir and a base without policy', () => {
   fs.mkdirSync(path.join(dir, 'out'));
   assert.throws(() => gp.cutPilot({ plant: 'arm', base: path.join(dir, 'nope'), out: path.join(dir, 'out'), version: 'v', sha256: 'b'.repeat(64) }), /exists/);
   assert.throws(() => gp.cutPilot({ plant: 'arm', base: path.join(dir, 'nope'), out: path.join(dir, 'new'), version: 'v', sha256: 'b'.repeat(64) }), /base/);
+  const bare = path.join(dir, 'bare');
+  fs.mkdirSync(path.join(bare, 'policy'), { recursive: true });
+  for (const f of ['analysis-plan.md', 'refusal-rule.json', 'sensor-limits.json', 'truth-table.json', 'policy/plant.cedar']) fs.writeFileSync(path.join(bare, f), 'x');
+  assert.throws(() => gp.cutPilot({ plant: 'arm', base: bare, out: path.join(dir, 'bare-out'), version: 'v', sha256: 'b'.repeat(64) }), /plant-empty/);
 });
