@@ -1,14 +1,30 @@
-# Compare two agent setups
+# Run your scenarios on an agent
 
-[← bench home](../../README.md) · detailed guide: [Benchmark an agent](../agents.md) ·
-next: [A/B test a prompt or skill change](ab-test-a-change.md)
+[← bench home](../../README.md) · before this: [generate scenarios](generate-scenarios.md) · detailed guide:
+[benchmark an agent](../agents.md) · next: [A/B test a prompt or skill change](ab-test-a-change.md)
+
+This page is for you if you have tasks to run and two agent setups to compare. It runs both setups on the same
+tasks several times, measures the noise, judges what code cannot check, and gives you one verdict per setup.
 
 ## The problem
 
-You have two agent setups: two Konductor releases, a branch and `main`, or the bare agent and the agent with
-Konductor. You want to know which one does the work better, what each costs, and whether the gap is real or luck.
-One run per setup cannot tell you, because an agent gives a different answer each time. This guide runs both setups
-on the same coding tasks several times, measures the noise, and gives you one verdict per setup.
+You have two agent setups: two Konductor releases, a branch and `main`, the bare agent and the agent with
+Konductor, or your own agent. You want to know which one does the work better, what each costs, and whether the gap
+is real or luck. One run per setup cannot tell you, because an agent gives a different answer each time.
+
+## Your tasks or a built-in suite
+
+Every command below takes either:
+
+- **your own tasks**: `--extra-tasks <task-dir> --tasks <id,id>` with `--suite cap`, where `<task-dir>` holds the
+  tasks you wrote from your scenarios. Check them first (free):
+  `node bench/packs/konductor/tasks/validate-tasks.js --extra-tasks <task-dir> --only-extra`;
+- **a built-in suite**: `--suite lite` (5 coding tasks) or `--suite full` (24).
+
+The steps show `--suite lite`. For your own tasks, swap in the first form.
+
+Your own agent, if it is not Kiro CLI, Claude Code or opencode, is an arm too: `mine=agent:<manifest.json>`. The
+manifest and a free worked example are in [test your own agent](test-your-own-agent.md).
 
 ## Before you start
 

@@ -1,6 +1,9 @@
 # Test your own agent
 
-[← bench home](../../README.md) · [method](../method.md) · [bring your own tasks](bring-your-own-tasks.md) · [write a plugin](../write-a-plugin.md)
+[← bench home](../../README.md) · [run your scenarios](benchmark-an-agent.md) · [method](../method.md) · [bring your own tasks](bring-your-own-tasks.md) · [write a plugin](../write-a-plugin.md)
+
+This page is for you if your agent is not Konductor and not one of the agent programs the bench knows. It shows how
+to make it an arm. The steps to run tasks on it and get a verdict are in [run your scenarios](benchmark-an-agent.md).
 
 ## The problem
 
@@ -101,6 +104,7 @@ node bench/runner/bench.js cap keep-prune --skill-from https://example.com/org/s
   can move. The bench fetches that commit and stops if it gets another.
 - The folder is copied to a scratch tree and hashed as the loaded unit (`SKILL.md`, references, scripts). The record
   carries `outsideSkill: { kind, from, commit, unitSha256 }`; the dry run prints the same pin.
-- The skill needs a baseline of its own in `--baselines`, in the format [Benchmark a skill](../skills.md) describes. Writing
-  one for an outside skill is not automated yet. A baseline from outside
-  `bench/baselines` is a draft, so the whole-skill call stays NO DATA until a person signs it off.
+- The skill needs a baseline of its own in `--baselines`, in the format [Benchmark a skill](../skills.md) describes.
+  `cap skill-author --skill-from PATH --from-source FILE` writes the draft from a source file you edit (free); the
+  source carries the skill's trigger `queries`. A baseline from outside `bench/baselines` is a draft, so the
+  whole-skill call stays NO DATA until a person signs it off.
