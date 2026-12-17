@@ -20,7 +20,7 @@ set -euo pipefail
 stop() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
 
 main() {
-  local here checkout ws r sha cs kbin venv log bench wave hc rc prep plan0 plan1 cap
+  local here checkout ws r sha cs kbin venv bench wave hc rc prep plan0 plan1 cap
   here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
   checkout=${PCHK_CHECKOUT:-$(git -C "$here" rev-parse --show-toplevel)}
   ws=${KONDUCTOR_WS:-}

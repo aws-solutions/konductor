@@ -96,7 +96,7 @@ wait "$BENCH_PID" || true
 kill "$WATCH_PID" 2>/dev/null || true
 set +e
 grep -E '^(stopped|cannot stop) ' "$LOGDIR/watch.log" | sed 's/^/trial watch: /'
-node "$HERE/oc-plant-verdict.js" "$OUT" "$TASK" "$RUN_CAP_USD" $([ "$DRY" = 1 ] && echo --dry) | tee "$LOGDIR/verdict.txt"
+DRY_ARG=(); [ "$DRY" = 1 ] && DRY_ARG=(--dry); node "$HERE/oc-plant-verdict.js" "$OUT" "$TASK" "$RUN_CAP_USD" "${DRY_ARG[@]}" | tee "$LOGDIR/verdict.txt"
 rc=${PIPESTATUS[0]}
 if grep -q '^cannot stop ' "$LOGDIR/watch.log"; then echo "FAIL: the trial watch could not stop a trial over USD $RUN_CAP_USD and stopped bench" | tee -a "$LOGDIR/verdict.txt"; rc=1; fi
 set -e

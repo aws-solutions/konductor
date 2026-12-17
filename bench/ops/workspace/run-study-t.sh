@@ -98,7 +98,7 @@ lim_of() { node "$H" limits | cut -d' ' -f2; }
 r_state() {
   [ -e "$REFUSED" ] && { echo refused; return; }
   if [ -e "$RR/wait.lock" ] && ! flock -n "$RR/wait.lock" true 2> /dev/null; then echo running; return; fi
-  [ -s "$RREPORT" ] && { echo done; return; }
+  [ -s "$RREPORT" ] && { echo 'done'; return; }
   [ -d "$RR/runs" ] && { echo stopped; return; }
   echo notstarted
 }
@@ -271,7 +271,7 @@ case "$#:${1:-}" in
   0:) ;;
   1:--plan) MODE=plan ;;
   1:--prepare-only) MODE=prepare ;;
-  1:--foreground) MODE=fg ;;
+  1:--foreground) MODE='fg' ;;
   *) usage ;;
 esac
 case "$MODE" in

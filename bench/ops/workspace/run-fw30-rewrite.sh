@@ -42,7 +42,7 @@ main() {
   export KP_BASELINES=${KP_BASELINES:-$KONDUCTOR_WS/reports/fw30/unit-baselines}
   # shellcheck source=kp-pilot-lib.sh
   . "$self/kp-pilot-lib.sh"
-  kp_setup fw30$([ "$dry" = 1 ] && echo -dry || true)
+  kp_setup "fw30$([ "$dry" = 1 ] && echo -dry || true)"
   kp_refresh
   briefs=$KP_WT/bench/cap/unit-baselines/context-k-orchestrator-shared/briefs-fw30.json
   [ -f "$briefs" ] || kp_stop "$briefs is missing at the pinned commit: delete $KP_PIN_FILE to pin a newer head"

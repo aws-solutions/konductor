@@ -201,7 +201,7 @@ plan() {
   echo "waits for: the study chain ($REST_LOCK; $(if chain_running; then echo "HELD now"; else echo "free now"; fi)), checking every $POLL_S s"
   echo "then, one at a time, each with its approved cap and in a clean environment (no cap flag exists):"
   while IFS='|' read -r name kind cap envs cmd; do
-    i=$((i + 1)); state=todo; [ -e "$(mark_of "$name")" ] && state=done
+    i=$((i + 1)); state=todo; [ -e "$(mark_of "$name")" ] && state='done'
     echo "  $i. $name: $cap ($state) -- $cmd"
   done <<< "$STEPS"
   echo "v5q arm: must freeze as ${ARM_HASH:0:12} (now: $(frozen_hash || echo "not frozen yet; the queue freezes it"))"
@@ -216,7 +216,7 @@ MODE=paid
 case "$#:${1:-}" in
   0:) ;;
   1:--plan) MODE=plan ;;
-  1:--foreground) MODE=fg ;;
+  1:--foreground) MODE='fg' ;;
   *) echo "usage: bash $0 [--plan | --foreground]  (the caps are fixed; there is no cap flag)"; exit 64 ;;
 esac
 case "$MODE" in

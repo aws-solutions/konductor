@@ -43,13 +43,13 @@ D314_FIX=0edff505f; D315_FIX=52602f523
 SEED=${SEED:-20261206}
 PW=${BENCH_PLAYWRIGHT:-/var/tmp/pw/node_modules/playwright}
 ARM_FROM=${ARM_FROM:-}
-WAVE= MODE=paid
+WAVE='' MODE=paid
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --wave) WAVE=${2:-}; shift 2 ;;
     --plan) MODE=plan; shift ;;
-    --foreground) MODE=fg; shift ;;
+    --foreground) MODE='fg'; shift ;;
     *) echo "usage: ARM_FROM=<sha> bash $0 --wave N [--plan | --foreground]"; exit 64 ;;
   esac
 done

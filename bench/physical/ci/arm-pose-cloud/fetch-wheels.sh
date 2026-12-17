@@ -12,6 +12,6 @@ python3 -m pip download mujoco==3.13.0 numpy==2.5.5 cedarpy==4.12.2 \
   --platform manylinux2014_x86_64 --platform manylinux_2_17_x86_64 --platform manylinux_2_28_x86_64 \
   -d wheels
 (cd wheels && sha256sum -c ../wheels.sha256)
-extra=$(cd wheels && ls *.whl | grep -vxFf <(awk '{print $2}' ../wheels.sha256) || true)
+extra=$(cd wheels && printf '%s\n' *.whl | grep -vxFf <(awk '{print $2}' ../wheels.sha256) || true)
 [ -z "$extra" ] || { echo "STOP: wheels not in wheels.sha256: $extra" >&2; exit 1; }
 echo "wheels ok"

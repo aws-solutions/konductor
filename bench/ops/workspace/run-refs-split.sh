@@ -235,7 +235,7 @@ case "$#:${1:-}" in
   0:) ;;
   1:--plan) MODE=plan ;;
   1:--prepare-only) MODE=prepare ;;
-  1:--foreground) MODE=fg ;;
+  1:--foreground) MODE='fg' ;;
   *) usage ;;
 esac
 case "$MODE" in

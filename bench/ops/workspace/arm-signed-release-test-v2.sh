@@ -281,7 +281,7 @@ gate_release() { # part release sha tasks-csv
 }
 
 # ---- PART A: the owner-signed release, 12 tasks ----
-TASKS_A=$(ls "$ARM_RELEASE"/tasks/*.json 2>/dev/null | xargs -n1 basename 2>/dev/null | sed 's/\.json$//' | paste -sd, || true)
+TASKS_A=$(find "$ARM_RELEASE/tasks" -maxdepth 1 -name '*.json' -exec basename {} .json \; 2>/dev/null | sort | paste -sd, || true)
 [ -n "$TASKS_A" ] || TASKS_A="$NEW_VARIANTS"   # --dry has no real release; use any ids so the stub has something
 say "PART A: signed release $ARM_RELEASE ($(echo "$TASKS_A" | tr ',' ' ' | wc -w) tasks)"
 gate_release A "$ARM_RELEASE" "$ARM_SHA" "$TASKS_A"
