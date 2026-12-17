@@ -4,8 +4,8 @@
   "batch": "heldout-r67f",
   "generated_at": "2026-12-17T06:00:00.000Z",
   "model": "mate (hand-written, row 67 writing-gate held-out set)",
-  "skills_version": "konductor #697 b4d97e2a4",
-  "rules_sha256": "638a2d0cb04874ff825ba05a5b55090c61678c3d23cfb350bdabc2b296ef27c7",
+  "skills_version": "konductor #697 72c3ed4ab",
+  "rules_sha256": "e1efc2b32c5cb511b5de8c7027af2682cc7c804f3ef50c562700ee52605cf6f6",
   "scenarios": [
     {
       "id": "design-quality-check-heldout-r67f-1",

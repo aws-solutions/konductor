@@ -295,3 +295,13 @@ measured R64
 settle R64
 docout R64 E1 reports/pr688-689-review-ergo-2026-12-16.md
 R64 E1 doc amazon-ergo - reports/pr688-689-review-packet-ergo-2026-12-16.md
+
+# R68 (run-sheet row 68, owner 12-17, cap 17): the blind Amazon Ergo review of konductor #697 (design-quality-check, head
+# 72c3ed4ab, Fable's text) in one packet, as R64; the packet holds the text and the evidence, not Fable's verdict. One doc
+# call, reserved at 1.5 x the measured Ergo doc worst (11, so 17; D-467) and settled to its real credits. Its own job
+# folder (reports/debt-paid/R68) and reply file. Owner: bench run-row 68.
+cap R68 17
+measured R68
+settle R68
+docout R68 E1 reports/design-quality-check-review-ergo-2026-12-17.md
+R68 E1 doc amazon-ergo - reports/design-quality-check-review-packet-2026-12-17.md

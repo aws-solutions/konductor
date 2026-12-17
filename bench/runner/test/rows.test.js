@@ -774,6 +774,7 @@ test('row 67 tests the design-quality-check fix against the current text and no 
   assert.equal(r.approved, "owner 12-17 about 05:30 UTC: 'Approve row 67 at 120 credits + $14'");
   assert.deepEqual(r.caps, [{ via: 'fixed', value: 120, unit: 'credits' }, { via: 'fixed', value: 14, unit: 'USD' }]);
   assert.deepEqual(r.pinSkills.prs, [697]);
+  assert.equal(r.pinSkills.ref, '72c3ed4ab28d2f89a9c9a061893130ecd256995d', '#697 with Fable\'s text');
   assert.deepEqual(r.needs, ['66']);
   assert.deepEqual(r.needsFile.map((f) => [f.contains, f.after]), [['Controls: k56-r1 PASS, k56-r2 PASS.', '66']]);
   assert.equal(r.each.length, 28);
@@ -896,6 +897,25 @@ test('row 64 is one blind Ergo doc call on the #688 and #689 packet, as rows 58 
   const jobs = fs.readFileSync(path.join(dir, 'jobs.txt'), 'utf8').split('\n').filter((l) => !l.startsWith('#') && /^\S+ R64\b|^R64 /.test(l));
   assert.deepEqual(jobs, ['cap R64 7', 'measured R64', 'settle R64', 'docout R64 E1 reports/pr688-689-review-ergo-2026-12-16.md',
     'R64 E1 doc amazon-ergo - reports/pr688-689-review-packet-ergo-2026-12-16.md']);
+});
+
+test('row 68 is one blind Ergo doc call on the design-quality-check packet (#697 at 72c3ed4ab, no Fable verdict), as row 64, own job R68, cap 17, approved by the owner (12-17)', () => {
+  const rows = loadRows(REAL_ROWS);
+  const [r64, r] = ['64', '68'].map((id) => rows.find((x) => x.id === id));
+  assert.equal(r.script, r64.script);
+  assert.deepEqual(r.args, ['R68', '--go', '--call-worst', '11', '{caps}']);
+  assert.deepEqual(r.planArgs, ['R68', '--plan', '--call-worst', '11', '{caps}']);
+  assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap', value: 17, unit: 'credits' }]);
+  assert.equal(r.approved, "owner 12-17 about 06:40 UTC: 'Approve the Ergo review at 17 credits'");
+  assert.equal(r.env.AWS_PROFILE, 'default');
+  assert.deepEqual(r.needs, ['56-b2', '46b', '35']);
+  const packet = '{WS}/reports/design-quality-check-review-packet-2026-12-17.md';
+  assert.deepEqual(r.needsFile.map((f) => [f.path, f.contains]), [[packet, '72c3ed4ab']], 'the packet names the pushed #697 head');
+  assert.equal(r.done.file, '{WS}/reports/design-quality-check-review-ergo-2026-12-17.md');
+  const dir = path.join(__dirname, '..', '..', 'ops', 'workspace', 'debt-paid');
+  const jobs = fs.readFileSync(path.join(dir, 'jobs.txt'), 'utf8').split('\n').filter((l) => !l.startsWith('#') && /^\S+ R68\b|^R68 /.test(l));
+  assert.deepEqual(jobs, ['cap R68 17', 'measured R68', 'settle R68', 'docout R68 E1 reports/design-quality-check-review-ergo-2026-12-17.md',
+    'R68 E1 doc amazon-ergo - reports/design-quality-check-review-packet-2026-12-17.md']);
 });
 
 test('row 59 runs only the v3 arm (fa2025d1b, 0ffd0de40), reads the stored row 57 and row 55 arms, and is approved by the owner (12-13 about 19:10 UTC)', () => {

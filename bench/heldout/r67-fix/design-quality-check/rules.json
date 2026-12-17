@@ -1,7 +1,7 @@
 {
   "format_version": 1,
   "skill": "design-quality-check",
-  "skill_md_sha256": "82f83408fa89f676f3f68740b82d6db37b6081342b36637650cf8d6343475020",
+  "skill_md_sha256": "8c6a6bb4234269c78a0c0509ee59c26c7037df59ecdd04889c8e2e219f572c9f",
   "request_context": "A request to grade or check the writing quality and readiness of a short design doc, often with a score or a review gate in mind.",
   "rules": [
     {
