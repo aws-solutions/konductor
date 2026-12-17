@@ -84,7 +84,6 @@ test('the committed bench/exclusions.json passes the public exclusions reader an
   const rows = Object.entries(data.batches).flatMap(([batch, entry]) =>
     entry.scenarios.map((row) => ({ batch, ...row })),
   );
-  assert.equal(rows.length, 3);
   for (const row of rows) {
     assert.deepEqual(Object.keys(row).sort(), [
       'batch',
@@ -101,14 +100,8 @@ test('the committed bench/exclusions.json passes the public exclusions reader an
       row.id,
     );
   }
-  assert.deepEqual(
-    rows.map((row) => `${row.batch}/${row.id}`),
-    [
-      'rules-b7/security-test-generation-rules-1',
-      'rules-b7/security-test-generation-rules-3',
-      'rules-c3/security-test-generation-rules-8',
-    ],
-  );
+  // Every committed task has a request-only checklist today, so nothing is left out of reading A.
+  assert.deepEqual(rows, []);
 });
 
 test('a malformed exclusions file is refused as a whole: the items scale, a missing reason, a bad date, a repeated id', () =>

@@ -81,11 +81,7 @@ test('plan reads every committed skill: ready, or rules stale when SKILL.md chan
 });
 
 // The reading A exclusions of bench/exclusions.json. A record added or removed changes this list on purpose.
-const EXCLUDED_IDS = [
-  'security-test-generation-rules-1',
-  'security-test-generation-rules-3',
-  'security-test-generation-rules-8',
-];
+const EXCLUDED_IDS = [];
 
 test('every record of bench/exclusions.json names a task of a committed baseline, and the plan leaves out exactly those tasks', () => {
   const exclusions = loadExclusions(layout);
