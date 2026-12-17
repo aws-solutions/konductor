@@ -16,7 +16,7 @@ reference.
 
 ### Fixed
 
-- Two `flow view` starts at once no longer fail when the page folder has no page in it.
+- Two `flow view` starts at once both open the canvas page, even when the page folder has no page in it.
 
 ### Security
 
