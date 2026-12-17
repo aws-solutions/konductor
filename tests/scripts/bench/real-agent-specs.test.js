@@ -21,8 +21,6 @@ const { stripSkillReferencesReport, loadAgentSpec } = arms;
 // The pairs of the agent specs that `buildArms` refuses, as `agent / skill`. The folder listing has no guaranteed
 // order, so the test sorts both sides. The cause of each refusal comes from `buildArms` and is printed on a mismatch.
 const REFUSED_REAL_PAIRS = [
-  'k-architect / doc-accuracy-analyzer',
-  'k-product-manager / doc-accuracy-analyzer',
   'konductor / verification',
   'konductor-cmux-orchestrator / delegation-protocol',
   'konductor-mux-orchestrator / delegation-protocol',

@@ -1,7 +1,7 @@
 ---
 name: frontend-development
-description: Implements frontend changes for React/TypeScript apps built on the AWS Cloudscape Design System. Use when fixing type safety issues, form patterns, component extraction, or adding UI features. Uses Cloudscape components only, never native HTML.
-version: 1.1.0
+description: Implements frontend changes in React/TypeScript apps on the AWS Cloudscape Design System, using Cloudscape components only. Use when fixing type safety, form patterns or component extraction, or adding UI features. Not for Lambda/DynamoDB backends (use backend-development).
+version: 1.1.1
 tags: [skill, frontend, react, typescript, cloudscape, forms, implementation]
 ---
 
@@ -9,7 +9,7 @@ tags: [skill, frontend, react, typescript, cloudscape, forms, implementation]
 
 ## Overview
 
-Implements frontend changes with surgical precision — only the specific issue, nothing more. Covers React Hook Form + Zod validation patterns, Cloudscape component compliance, TypeScript type safety, component extraction, and test improvements.
+Implements frontend changes with surgical precision — change only what was asked, and report clear behaviour bugs seen in the code you read. Covers React Hook Form + Zod validation patterns, Cloudscape component compliance, TypeScript type safety, component extraction, and test improvements.
 
 ## Usage
 
@@ -33,7 +33,7 @@ No native HTML elements in UI code. Use `Box` instead of `<div>`/`<span>`, `Inpu
 
 ## Core Principles
 
-**Always read the complete file before making changes.** Make minimal changes — only fix the specific issue. Follow established patterns. Maintain backward compatibility.
+**Always read the complete file before making changes.** Change only what was asked. Do not fix unrelated bugs; report each clear behaviour bug in the code you read, with a one-line suggested fix. Pre-existing bugs are reported, not fixed. Prioritise the requested flow and its direct dependencies. Follow established patterns. Maintain backward compatibility.
 
 ## Rules
 
@@ -46,6 +46,7 @@ This is the single rule set for frontend code. `frontend-review` checks changes 
 - Form sub-components use `useFormContext` — no prop drilling
 - Wizard pages wrapped in `FormProvider`
 - Use `.refine()` for cross-field validation, not `.transform()`
+- Validation and other derived state must refresh when their inputs change; for a cross-field rule, use `deps` or `trigger` to re-validate the dependent field
 - Use constraint constants for validation messages — not hardcoded strings
 
 ### Cloudscape Compliance
@@ -90,11 +91,13 @@ For each change, provide:
 3. Exact code changes
 4. How to verify the fix
 5. What else might be affected
+6. Out-of-scope observations (not applied): each clear bug outside the request, with its one-line suggested fix
 
 ## Quality Gate
 
 **CRITICAL (must fix before done):**
 
+- Code this task added or changed crashes or misbehaves on realistic input
 - TypeScript compilation fails
 - Tests fail
 - Native HTML element used instead of Cloudscape component
@@ -118,4 +121,4 @@ For each change, provide:
 - Could strengthen test assertions to check actual error messages
 - Could add missing edge case tests
 
-Present findings as: CRITICAL → IMPORTANT → SUGGESTION. Ask: "Fix these issues? [y/n]" — unless `scope_confirmed` is true, in which case report all the findings and leave fixing to the caller, without asking.
+Present findings as: CRITICAL → IMPORTANT → SUGGESTION. Ask: "Fix these issues? [y/n]" about in-scope findings only (out-of-scope observations are reported, never fixed) — unless `scope_confirmed` is true, in which case report all the findings and leave fixing to the caller, without asking.

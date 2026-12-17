@@ -401,7 +401,8 @@ fn get_skill_tool() -> Tool {
         "Fetch the full body (including frontmatter) of one skill by exact, case-insensitive name. \
          When no skill has that name, returns the body of the agent SOP of that name instead \
          (the same body prompts/get returns), so an SOP's steps can be read with this tool. \
-         A reference file of a skill is read with the name <skill>/references/<file>.md \
+         A reference file of a skill is read with the name <skill>/references/<file>.md, \
+         or <skill>/references/<file> without the extension \
          (a skill's SKILL.md says when to read each one); a skill name always wins over that form.",
         json!({
             "type": "object",
@@ -627,10 +628,11 @@ impl SkillLookupServer {
     }
 
     /// Reads `<skill>/references/<file>` for `get_skill`: the same response shape as a skill body,
-    /// under the same ceiling. The file must be a plain `.md` name, and its canonical path must stay
-    /// inside the skill's own `references/` folder, which must itself stay inside the skill's
-    /// folder, so a `..` name or a symlink cannot reach another file. The skill part follows the
-    /// skill lookup (case-insensitive, `--skill-name-filter` applies).
+    /// under the same ceiling. The file must be a plain `.md` name (`.md` is added to a name with
+    /// no `.` in it), and its canonical path must stay inside the skill's own `references/`
+    /// folder, which must itself stay inside the skill's folder, so a `..` name or a symlink
+    /// cannot reach another file. The skill part follows the skill lookup (case-insensitive,
+    /// `--skill-name-filter` applies).
     fn get_skill_reference(
         &self,
         name: &str,
@@ -641,6 +643,15 @@ impl SkillLookupServer {
             .index
             .get(skill)
             .ok_or_else(|| McpErrorData::invalid_params(self.skill_not_found(skill), None))?;
+        // A reference is often named without `.md`. A file part with no `.` in it gets `.md`;
+        // any other dotted name (`guide.txt`, `design-v1.2`) is checked as given and refused below.
+        let with_ext;
+        let file = if file.contains('.') {
+            file
+        } else {
+            with_ext = format!("{file}.md");
+            with_ext.as_str()
+        };
         if !is_plain_reference_file(file) {
             return Err(McpErrorData::invalid_params(
                 format!(
@@ -2160,6 +2171,29 @@ mod tool_handlers {
     }
 
     #[test]
+    fn get_skill_reads_a_reference_named_without_its_md_extension() {
+        let dir = temp_dir("get-skill-reference-no-ext");
+        write_skill(&dir, "alpha", "first", &[]);
+        write_reference(&dir, "alpha", "guide.md", "# Guide\n\nDetail.\n");
+        let result = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/guide")]))
+            .unwrap();
+        let body = json_content(&result);
+        assert_eq!(body["name"], "alpha/references/guide.md");
+        assert_eq!(body["content"], "# Guide\n\nDetail.\n");
+        let err = server(&dir)
+            .get_skill(&args(&[("name", "alpha/references/nope")]))
+            .unwrap_err();
+        assert!(
+            err.message
+                .starts_with("reference not found: alpha/references/nope.md"),
+            "{}",
+            err.message
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn get_skill_reference_skill_part_is_case_insensitive_and_reports_canonical_casing() {
         let dir = temp_dir("get-skill-reference-case");
         write_skill(&dir, "AlphaSkill", "first", &[]);
@@ -2280,6 +2314,9 @@ mod tool_handlers {
             "alpha/references/guide.md/",
             "alpha/references/a\\b.md",
             "alpha/references/a\0b.md",
+            "alpha/references/sub/guide",
+            "alpha/references/a\\b",
+            "alpha/references/a\0b",
         ] {
             let err = srv.get_skill(&args(&[("name", name)])).unwrap_err();
             assert_eq!(

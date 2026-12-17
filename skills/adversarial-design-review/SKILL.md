@@ -1,7 +1,7 @@
 ---
 name: adversarial-design-review
 description: 'Challenges a design doc''s decisions and trade-offs. Use to stress-test a design, not a code diff. Triggers: "adversarial design review", "challenge my design", "devil''s advocate".'
-version: 1.1.1
+version: 1.1.2
 tags: [skill, design, adversarial, review, architecture, checker]
 ---
 
@@ -153,5 +153,7 @@ Flag any identified fallacy as IMPORTANT with the fallacy name and the affected 
 **CRITICAL findings require immediate resolution** — the document does not advance to PE review with any CRITICAL finding present.
 
 **Exit condition for pe-review loop:** 0 CRITICAL + 0 IMPORTANT + fewer than 3 SUGGESTION findings.
+
+**Round cap:** when an SOP drives this loop, its own round limit and stop handling win. Otherwise a doc gets one revision and one re-review round, as the review ceiling in the `constraints` skill's Review findings says. A round is one full pass of Steps 1 to 8 on the doc as the author revised it. In round 2, Step 2 does not ask again: reuse the round 1 answer (opted in: Steps 3 to 8; declined: Step 2's single-voice review, then Steps 6 to 8). A caller that starts a fresh reviewer for the re-review passes the round number and the round 1 consent answer; with no round number, treat the run as round 1, and with a round number but no answer, ask once. If the exit condition is not met after the re-review, stop. List each open CRITICAL or IMPORTANT finding under `UNRESOLVED:` with what would close it, and report that the exit condition was not met. An open CRITICAL still blocks advancing (see above).
 
 Present findings as: CRITICAL (architectural) → CRITICAL (factual) → IMPORTANT → SUGGESTION.

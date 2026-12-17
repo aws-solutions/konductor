@@ -1,7 +1,7 @@
 ---
 name: external-research
 description: Search external documentation, web resources, and best practices. Use when gathering information about open-source libraries, AWS services, industry patterns, or external tools.
-version: 1.0.0
+version: 1.0.1
 tags: [skill, research, external, web, documentation, best-practices]
 ---
 
@@ -33,6 +33,8 @@ Use `WebFetch` to retrieve content from a known URL. When no URL is known, use `
 3. **Prefer official docs over community content** — blogs and forums may be outdated or wrong
 4. **Check version relevance** — ensure docs match the version you're actually using
 5. **Note recency** — flag if content is older than 12 months for fast-moving technologies
+
+If no source for a finding can be fetched, go on and report the finding as UNVERIFIED with the URLs you tried. Never fill the gap from memory. When no Tier 1 or 2 source covers the question, Source Reliability lets you use Tier 3 or 4; say so.
 
 ## Source Reliability
 

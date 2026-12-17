@@ -1,7 +1,7 @@
 ---
 name: backend-review
-description: 'Reviews backend code changes for architectural pattern compliance, type safety, DynamoDB correctness, and test quality. Use when reviewing a backend diff or PR (TS Lambda handlers, services, DynamoDB access), or asked to check backend code before review. Produces CRITICAL/IMPORTANT/SUGGESTION findings.'
-version: 1.1.0
+description: Reviews backend changes for pattern compliance, type safety, DynamoDB correctness and test quality. Use when reviewing a backend diff or PR (TS Lambda handlers, services, DynamoDB access), or before opening one. Produces CRITICAL/IMPORTANT/SUGGESTION findings. Not for Cloudscape UI (use frontend-review).
+version: 1.1.1
 tags: [skill, backend, code-review, lambda, dynamodb, typescript, checker]
 ---
 

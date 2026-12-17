@@ -1,7 +1,7 @@
 ---
 name: kiro-design-generation
-description: Transforms system design artifacts into a per-feature Kiro IDE design.md with Correctness Properties. Use to turn a system design and an approved requirements.md or bugfix.md into a Kiro design.md, spec step 2, or step 1 of a design-first spec.
-version: 1.2.0
+description: Transforms system design artifacts into a per-feature Kiro IDE design.md with Correctness Properties. Use to turn a system design and an approved requirements.md or bugfix.md into a Kiro design.md, spec step 2, or step 1 of a design-first spec. Not for tasks.md (use kiro-task-generation).
+version: 1.2.1
 tags: [skill, kiro, specs, design, low-level-design, per-feature]
 ---
 

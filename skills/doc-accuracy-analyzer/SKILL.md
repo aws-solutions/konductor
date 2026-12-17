@@ -1,7 +1,7 @@
 ---
 name: doc-accuracy-analyzer
-description: Use when asked to fact-check or verify the claims in a design doc, before review or after a reviewer questions accuracy. Routes AWS feature, limit, pricing and Region claims to aws-service-validator, checks the rest against primary sources, and produces an accuracy report.
-version: 1.0.0
+description: Use when asked to fact-check or verify the claims in a design doc, before review or after a reviewer questions accuracy. Routes AWS claims to aws-service-validator, checks the rest against primary sources, and produces an accuracy report. Not for doc style (use design-quality-check).
+version: 1.0.1
 ---
 
 # Doc Accuracy Analyzer

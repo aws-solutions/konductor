@@ -1,7 +1,7 @@
 ---
 name: aws-service-validator
-description: 'Fact-checks AWS feature, limit, pricing and Region claims. Use when a design doc makes AWS claims or doc-accuracy-analyzer passes them. Triggers: "validate my AWS claims", "verify regional availability".'
-version: 1.1.1
+description: 'Fact-checks AWS feature, limit, pricing and Region claims. Use for AWS claims in a design doc or from doc-accuracy-analyzer. Triggers: "validate my AWS claims", "verify regional availability". Not for other claims (use doc-accuracy-analyzer).'
+version: 1.1.2
 tags: [skill, aws, validation, fact-checking, design, accuracy]
 ---
 

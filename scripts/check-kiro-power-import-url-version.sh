@@ -19,6 +19,10 @@
 # (see check-plugin-json-version-drift.sh/validate-pr.yml), so this never
 # flags its own documentation of the rule.
 #
+# It also scans tag-pinned github.com/aws-solutions/konductor/(blob|tree)/vX.Y.Z/
+# links in every tracked text file under skills/ and powers/ (SKILL.md,
+# references/*.md, POWER.md, ...). Binaries and CHANGELOG.md are skipped.
+#
 # Wired into `make kiro-power-check`, same as check-plugin-json-version-drift.sh.
 #
 # Usage: check-kiro-power-import-url-version.sh
@@ -62,6 +66,31 @@ fi
 
 if [[ "$bad" -ne 0 ]]; then
   echo "error: [check-kiro-power-import-url-version] one or more import URLs do not name the current release tag. Update them to tree/${EXPECTED_TAG}/powers/konductor." >&2
+  exit 1
+fi
+
+# shortcut: only github.com blob/tree links are scanned; add raw.githubusercontent.com
+# or releases/tag forms here if a skill ever uses them.
+# Second pass: tag-pinned blob/tree links inside shipped skill text. A
+# skill's "More detail" links must point at the release being cut, or
+# users who install that release read docs from the previous one.
+# Only vX.Y.Z tags match, so main and v<VERSION> placeholders stay allowed.
+SKILL_LINK_PATTERN='aws-solutions/konductor/(blob|tree)/v[0-9]+\.[0-9]+\.[0-9]+/'
+SKILL_FILES="$(git ls-files -z -- skills powers ':!CHANGELOG.md' | xargs -0r grep -lIE "$SKILL_LINK_PATTERN" 2>/dev/null || true)"
+skill_bad=0
+while IFS= read -r file; do
+  [[ -z "$file" ]] && continue
+  while IFS= read -r found_tag; do
+    [[ -z "$found_tag" ]] && continue
+    if [[ "$found_tag" != "$EXPECTED_TAG" ]]; then
+      echo "error: [check-kiro-power-import-url-version] ${file}: skill link names '${found_tag}', expected '${EXPECTED_TAG}' (from VERSION)" >&2
+      skill_bad=1
+    fi
+  done < <(grep -oE "$SKILL_LINK_PATTERN" "$file" | sed -E 's#.*/(v[0-9]+\.[0-9]+\.[0-9]+)/#\1#')
+done <<< "$SKILL_FILES"
+
+if [[ "$skill_bad" -ne 0 ]]; then
+  echo "error: [check-kiro-power-import-url-version] one or more skill links do not name the current release tag ${EXPECTED_TAG}." >&2
   exit 1
 fi
 
