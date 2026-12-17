@@ -290,6 +290,12 @@
     "legacy-to-agentic-estimate/tasks-a.json": "c2efd7929dc1ddc67af3736a4ebbc9ff47ed6f21c1d6a636bbb3cbfc15cb01e2",
     "legacy-to-agentic-estimate/tasks-b.buckets.json": "28b2f2f20d90b43e9c76cc7acb839dedac1d56dcf913d8bb38163f525720991d",
     "legacy-to-agentic-estimate/tasks-b.json": "692d32b88b3bc0f01258e555e126e62c5a6ebb6f5af462a3228a30167217d9b9",
+    "mux-dispatch/rules.json": "82b20ad3c97ee04c12f14288c9f2f1b9d6b29a572e6bfbfb009eed90ce462c18",
+    "mux-dispatch/selection.json": "1412508811b362f686e22b30ace4db1070616ffb3b67ba710b3fe57ba78c1513",
+    "mux-dispatch/tasks-a.buckets.json": "1ea8eeb74b3b49ac64df583462cfbc1b4a40a2577bd87cb6f0c00582a04d44d9",
+    "mux-dispatch/tasks-a.json": "cef6cad27b816fd68d6af0c77d6e1d41d706344e874f354031c1322de8f48c69",
+    "mux-dispatch/tasks-b.buckets.json": "c04474a7e9e2c6515e4d8f28497a4286df56743c23d1ee9f9e05021e46a50fee",
+    "mux-dispatch/tasks-b.json": "be69cd07db993cab98ed3b850e2d0bb0133f38411312763ddb9743c3f257c8bb",
     "non-functional-requirements/rules.json": "1df86c645e4d2e6a314a89a1c804b9baa2a9e7096e571b46ab2bc0dbd729ffc3",
     "non-functional-requirements/tasks-rules-n8b.buckets.json": "773456b18cd0a48bc8a47abcdac24be9691da7b8c928dd911bb8c3e59e66c09d",
     "non-functional-requirements/tasks-rules-n8b.json": "8f686bff0a5f63c92be7fa664bcae864e97c2e96941fd239c889cbbdc3e5e67e",
@@ -570,6 +576,11 @@
       "commit": "715c8f2d820585523534d5839d36cd46e3194183",
       "tree": "87290548e90d7324dbc67c545d17f0d526d4eb76",
       "subject_sha256": "6f35e479d9cb9f3a7a83283ab4728a7f8e7f78124e2c51503a70b80bac55bcbd"
+    },
+    "mux-dispatch": {
+      "commit": "715c8f2d820585523534d5839d36cd46e3194183",
+      "tree": "31d2d9984f3830b9aafa6632d2644313ec161f4f",
+      "subject_sha256": "5690dd6a06cd931d780e71264cf2bd176806ee51b4b07fa0f0a4e3f58628e741"
     },
     "persistent-memory": {
       "commit": "715c8f2d820585523534d5839d36cd46e3194183",

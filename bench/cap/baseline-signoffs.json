@@ -384,6 +384,25 @@
         "vote_sha256": null
       }
     },
+    "mux-dispatch": {
+      "sha256": "98a35e7edb7af008bd5359f45d5406e9c98f32fb40afd0efd597c310d8c5338c",
+      "by": "nihitkas",
+      "date": "2026-12-17",
+      "at": "2026-12-17T15:15:27.238Z",
+      "from": "dd87cf98782b:bench/baselines/mux-dispatch",
+      "frozen": {
+        "at": "2026-12-17T15:15:28.014Z",
+        "skill_md_sha256": "3cda17ae6b83cd1063d8d8dda7eed0d2d0025a046cc6b60ad910c8e43649f401",
+        "rules_sha256": "82b20ad3c97ee04c12f14288c9f2f1b9d6b29a572e6bfbfb009eed90ce462c18",
+        "tasks": {
+          "tasks-a.buckets.json": "1ea8eeb74b3b49ac64df583462cfbc1b4a40a2577bd87cb6f0c00582a04d44d9",
+          "tasks-a.json": "cef6cad27b816fd68d6af0c77d6e1d41d706344e874f354031c1322de8f48c69",
+          "tasks-b.buckets.json": "c04474a7e9e2c6515e4d8f28497a4286df56743c23d1ee9f9e05021e46a50fee",
+          "tasks-b.json": "be69cd07db993cab98ed3b850e2d0bb0133f38411312763ddb9743c3f257c8bb"
+        },
+        "vote_sha256": null
+      }
+    },
     "persistent-memory": {
       "sha256": "402ab8c855c1c2d304d84d3b4ecd099f246e47fd4423dcc302e1d2fa22fc0816",
       "by": "nihitkas",

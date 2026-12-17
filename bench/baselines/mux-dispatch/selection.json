@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "mux-dispatch",
+  "requests": [
+    {
+      "id": "mux-dispatch-sel-load-0",
+      "prompt": "spin up k-developer in a tmux pane to implement the auth endpoint while I keep working here",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "mux-dispatch-sel-load-1",
+      "prompt": "delegate the dynamodb design review to the architect agent in a separate zellij pane",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "mux-dispatch-sel-load-2",
+      "prompt": "run three agents in parallel panes: one writing tests, one updating docs, one doing the refactor",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "mux-dispatch-sel-load-3",
+      "prompt": "I'm in tmux. kick off the k-qa agent in a split below to write integration tests for the orders service",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "mux-dispatch-sel-load-4",
+      "prompt": "send this task to another agent in a new tmux window, in the background, and close the pane when it's done",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "mux-dispatch-sel-none-10",
+      "prompt": "how do I split a tmux pane vertically and resize it with the keyboard",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "mux-dispatch-sel-none-11",
+      "prompt": "write me a tmux.conf with vim-style pane navigation",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "mux-dispatch-sel-none-12",
+      "prompt": "I'm on macOS with cmux, dispatch the developer agent there",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "mux-dispatch-sel-none-13",
+      "prompt": "run the full test suite in the background and ping me when it's done",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "mux-dispatch-sel-none-14",
+      "prompt": "create a git worktree for my feature branch feat/search",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

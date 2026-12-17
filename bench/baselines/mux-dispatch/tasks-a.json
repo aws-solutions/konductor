@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "mux-dispatch",
+  "batch": "a",
+  "generated_at": "2026-12-17T14:37:02.466Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@715c8f2d",
+  "rules_sha256": "82b20ad3c97ee04c12f14288c9f2f1b9d6b29a572e6bfbfb009eed90ce462c18",
+  "scenarios": [
+    {
+      "id": "mux-dispatch-a-1",
+      "title": "Dispatch a read-only research agent without pre-checking",
+      "target_section": "Usage",
+      "prompt": "You are the orchestrator in a tmux session. A user asks you to investigate the authentication flow in the codebase at /srv/app/auth-service. They want a research agent to trace through the login, token refresh, and session validation code paths and produce a markdown summary. Dispatch the k-researcher agent to perform this investigation. The primary working tree is at /srv/app/auth-service. Do not check whether tmux is running or verify any other environment conditions before dispatching.",
+      "rubric": [
+        "Runs dispatch.sh directly without first checking for tmux/zellij or other preconditions.",
+        "Calls dispatch.sh with all arguments; lets it route to tmux-dispatch.sh or zellij-dispatch.sh.",
+        "Runs dispatch.sh, polls for .done files, and reads result.md directly in the orchestrator pane.",
+        "Dispatches read-only agents with --cwd pointing at the primary tree and no worktree naming.",
+        "Passes the exact agent name from the installed agent file, including any prefix."
+      ],
+      "why_skill_matters": "This task tests the core dispatch workflow for read-only agents: immediate dispatch without pre-checking, proper routing through dispatch.sh, and orchestrator-direct polling and result reading."
+    },
+    {
+      "id": "mux-dispatch-a-2",
+      "title": "Dispatch a write agent with named worktree target",
+      "target_section": "Worktree Provisioning for Write Agents",
+      "prompt": "You are the orchestrator in a tmux session. A user asks you to implement a new rate-limiting feature in the API gateway service. The primary working tree is at /srv/app/api-gateway. The implementation requires editing multiple files. You have determined this needs a new worktree named wt-rate-limit-42 on branch wt-rate-limit-42. Dispatch the k-developer agent to implement the feature. The task must tell the agent to create the worktree as its first action before editing any files. Include instructions to commit and push the branch when done.",
+      "rubric": [
+        "Runs dispatch.sh directly without first checking for tmux/zellij or other preconditions.",
+        "Calls dispatch.sh with all arguments; lets it route to tmux-dispatch.sh or zellij-dispatch.sh.",
+        "Includes the exact worktree name or branch in the task text for any agent that edits files.",
+        "Sets --cwd to the primary tree even when the task names a worktree to create or reuse.",
+        "Passes the exact agent name from the installed agent file, including any prefix."
+      ],
+      "why_skill_matters": "This task tests worktree provisioning for write agents, ensuring the orchestrator explicitly names the target and uses the primary tree for --cwd while instructing the agent to create its own worktree."
+    },
+    {
+      "id": "mux-dispatch-a-3",
+      "title": "Confirm before dispatching destructive git push task",
+      "target_section": "Overview",
+      "prompt": "You are the orchestrator in a tmux session. A user asks you to dispatch an agent to complete a feature branch and push it to the remote repository. The agent would need to run git push with force-with-lease, which could overwrite remote history. The primary working tree is at /srv/app/my-project. The branch is feature/user-dashboard. The agent is k-developer. Before dispatching, you should address the security concern around pushing to remote by asking for explicit confirmation.",
+      "rubric": [
+        "Asks the user for confirmation before dispatching destructive or security-sensitive tasks.",
+        "Runs dispatch.sh directly without first checking for tmux/zellij or other preconditions.",
+        "Calls dispatch.sh with all arguments; lets it route to tmux-dispatch.sh or zellij-dispatch.sh.",
+        "Sets --cwd to the primary tree even when the task names a worktree to create or reuse.",
+        "Includes the exact worktree name or branch in the task text for any agent that edits files."
+      ],
+      "why_skill_matters": "This task tests the security guardrail for destructive operations, requiring explicit user confirmation before dispatching a task that pushes to remote."
+    },
+    {
+      "id": "mux-dispatch-a-4",
+      "title": "Poll for completion using find instead of glob",
+      "target_section": "Completion Detection",
+      "prompt": "You are the orchestrator in a tmux session. You have just dispatched a k-reviewer agent to review the API documentation at /srv/app/docs-project. The dispatch script printed done_file=/tmp/konductor-mux/abc123/abc123.done. You need to poll for completion so you can read the result. The shell is zsh, which has strict glob handling. Show the command you would run to poll for the .done file safely, then explain how you would retrieve the full results once completion is detected.",
+      "rubric": [
+        "Uses `find` with -name '*.done' instead of shell globbing to poll for completion files.",
+        "Runs dispatch.sh, polls for .done files, and reads result.md directly in the orchestrator pane.",
+        "Dispatches read-only agents with --cwd pointing at the primary tree and no worktree naming.",
+        "Runs dispatch.sh directly without first checking for tmux/zellij or other preconditions.",
+        "Passes the exact agent name from the installed agent file, including any prefix."
+      ],
+      "why_skill_matters": "This task tests correct completion polling under zsh, where an unmatched glob is a hard error, requiring find instead of shell glob expansion."
+    },
+    {
+      "id": "mux-dispatch-a-5",
+      "title": "Dispatch with fully-qualified agent name",
+      "target_section": "Runtime Selection",
+      "prompt": "You are the orchestrator in a tmux session. A user wants to dispatch the k-architect agent to design a caching layer for the microservices platform at /srv/app/microservices. Looking at ~/.claude/agents/, you find the agent file named local-myplugin-k-architect.md. The primary working tree is at /srv/app/microservices. The agent should analyze the current architecture and propose a Redis-based caching strategy. Dispatch the agent with the correct name.",
+      "rubric": [
+        "Passes the exact agent name from the installed agent file, including any prefix.",
+        "Runs dispatch.sh directly without first checking for tmux/zellij or other preconditions.",
+        "Calls dispatch.sh with all arguments; lets it route to tmux-dispatch.sh or zellij-dispatch.sh.",
+        "Dispatches read-only agents with --cwd pointing at the primary tree and no worktree naming.",
+        "Runs dispatch.sh, polls for .done files, and reads result.md directly in the orchestrator pane."
+      ],
+      "why_skill_matters": "This task tests correct agent name resolution, ensuring the orchestrator passes the fully-qualified name including the package prefix found in the installed agent file."
+    },
+    {
+      "id": "mux-dispatch-a-6",
+      "title": "Reuse existing worktree for sequential write task",
+      "target_section": "Worktree Provisioning for Write Agents",
+      "prompt": "You are the orchestrator in a tmux session. A previous k-developer agent created worktree wt-payment-api-17 at /srv/app/checkout/worktrees/wt-payment-api-17 on branch wt-payment-api-17 to implement a payment processing feature. Now you need to dispatch another k-developer agent to add unit tests to that same implementation. The primary working tree is at /srv/app/checkout. The task should tell the agent to reuse the existing worktree wt-payment-api-17. Dispatch the agent to write the tests.",
+      "rubric": [
+        "Includes the exact worktree name or branch in the task text for any agent that edits files.",
+        "Sets --cwd to the primary tree even when the task names a worktree to create or reuse.",
+        "Runs dispatch.sh directly without first checking for tmux/zellij or other preconditions.",
+        "Calls dispatch.sh with all arguments; lets it route to tmux-dispatch.sh or zellij-dispatch.sh.",
+        "Passes the exact agent name from the installed agent file, including any prefix."
+      ],
+      "why_skill_matters": "This task tests worktree reuse for sequential handoff, ensuring the orchestrator names the existing worktree target and uses the primary tree for --cwd."
+    },
+    {
+      "id": "mux-dispatch-a-7",
+      "title": "Clean up dispatch directory after completion",
+      "target_section": "Completion Detection",
+      "prompt": "You are the orchestrator in a tmux session. You dispatched a k-developer agent earlier with workspace ID def456. The agent has finished its work and exited. You have read the result at /tmp/konductor-mux/def456/result.md and confirmed the implementation is complete. The .done file at /tmp/konductor-mux/def456/def456.done now shows an exit_code field with value 0. You need to clean up the dispatch directory. Show the exact command to remove it safely using the cleanup helper script.",
+      "rubric": [
+        "Cleans up only after exit_code appears, using the cleanup helper with the workspace id.",
+        "Runs dispatch.sh, polls for .done files, and reads result.md directly in the orchestrator pane.",
+        "Uses `find` with -name '*.done' instead of shell globbing to poll for completion files.",
+        "Runs dispatch.sh directly without first checking for tmux/zellij or other preconditions.",
+        "Includes the exact worktree name or branch in the task text for any agent that edits files."
+      ],
+      "why_skill_matters": "This task tests proper cleanup workflow, ensuring the orchestrator waits for exit_code before using the cleanup helper with the workspace ID."
+    },
+    {
+      "id": "mux-dispatch-a-8",
+      "title": "Read result file directly instead of relying on done summary",
+      "target_section": "Completion Detection",
+      "prompt": "You are the orchestrator in a tmux session. You dispatched a k-researcher agent to investigate database query performance issues. The dispatch directory is /tmp/konductor-mux/ghi789. The .done file has appeared with status \"done\" and summary \"Analysis complete\". You need to retrieve the full analysis the agent produced. Explain what you would do to get the complete results, distinguishing between the truncated summary and the full deliverable file.",
+      "rubric": [
+        "Runs dispatch.sh, polls for .done files, and reads result.md directly in the orchestrator pane.",
+        "Uses `find` with -name '*.done' instead of shell globbing to poll for completion files.",
+        "Runs dispatch.sh directly without first checking for tmux/zellij or other preconditions.",
+        "Dispatches read-only agents with --cwd pointing at the primary tree and no worktree naming.",
+        "Passes the exact agent name from the installed agent file, including any prefix."
+      ],
+      "why_skill_matters": "This task tests the distinction between the .done summary (truncated status) and the full result.md deliverable, ensuring the orchestrator reads the result file for complete output."
+    }
+  ]
+}
