@@ -29,9 +29,13 @@ const RUN = 'stub-e2e';
 /**
  * One subject run at a time, so the spend STOP always lands on the same run. The stub reports 1 USD for each subject
  * run (SUBJECT_COST_USD), well above its upper estimate (p90) of about 0.12 USD. With max_usd 4.8 the plan (4.79 USD
- * upper estimate) passes and the ledger refuses the sixth subject run.
+ * upper estimate) passes and the ledger refuses the sixth subject run. The judge width is pinned at 3 as well, so the
+ * recorded steps in stub-run.expected.json do not change when the example's default changes.
  */
-const SETTINGS = helpers.settingsWith({ subject_concurrency: 1 });
+const SETTINGS = helpers.settingsWith({
+  subject_concurrency: 1,
+  judge_concurrency: 3,
+});
 
 const capture = () => {
   const io = { text: '', errors: '' };
