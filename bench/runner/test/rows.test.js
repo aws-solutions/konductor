@@ -773,7 +773,8 @@ test('row 67 tests the design-quality-check fix against the current text and no 
   const r = loadRows(REAL_ROWS).find((x) => x.id === '67');
   assert.equal(r.approved, "owner 12-17 about 05:30 UTC: 'Approve row 67 at 120 credits + $14'");
   assert.deepEqual(r.caps, [{ via: 'fixed', value: 120, unit: 'credits' }, { via: 'fixed', value: 14, unit: 'USD' }]);
-  assert.deepEqual(r.pinSkills.prs, [697]);
+  // 12-17 (owner): the row tests a draft fix, so it does not wait for #697 to merge; the ref pins its head (row 61 pattern).
+  assert.deepEqual(r.pinSkills.prs, []);
   assert.equal(r.pinSkills.ref, '72c3ed4ab28d2f89a9c9a061893130ecd256995d', '#697 with Fable\'s text');
   assert.deepEqual(r.needs, ['66']);
   assert.deepEqual(r.needsFile.map((f) => [f.contains, f.after]), [['Controls: k56-r1 PASS, k56-r2 PASS.', '66']]);
@@ -908,7 +909,8 @@ test('row 68 is one blind Ergo doc call on the design-quality-check packet (#697
   assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap', value: 17, unit: 'credits' }]);
   assert.equal(r.approved, "owner 12-17 about 06:40 UTC: 'Approve the Ergo review at 17 credits'");
   assert.equal(r.env.AWS_PROFILE, 'default');
-  assert.deepEqual(r.needs, ['56-b2', '46b', '35']);
+  // 12-17 (owner): 46b and 35 share no checkout, job, ledger or file with it; run-row still runs one paid row at a time.
+  assert.deepEqual(r.needs, ['56-b2']);
   const packet = '{WS}/reports/design-quality-check-review-packet-2026-12-17.md';
   assert.deepEqual(r.needsFile.map((f) => [f.path, f.contains]), [[packet, '72c3ed4ab']], 'the packet names the pushed #697 head');
   assert.equal(r.done.file, '{WS}/reports/design-quality-check-review-ergo-2026-12-17.md');

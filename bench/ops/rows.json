@@ -583,10 +583,10 @@
       "id": "68", "title": "Amazon Ergo reviews konductor #697 (design-quality-check answers by who asks; head 72c3ed4ab, Fable's text) blind in one packet (1 doc call, as row 64; packet only: problem, evidence, old vs new text, questions, verdict format; no Fable verdict)", "checkout": "r68-review",
       "script": "bench/ops/workspace/debt-paid/run.sh", "args": ["R68", "--go", "--call-worst", "11", "{caps}"], "planArgs": ["R68", "--plan", "--call-worst", "11", "{caps}"], "env": {"AWS_PROFILE": "default"},
       "caps": [{ "via": "arg", "flag": "--cap", "value": 17, "unit": "credits" }], "approved": "owner 12-17 about 06:40 UTC: 'Approve the Ergo review at 17 credits'",
-      "needs": ["56-b2", "46b", "35"],
+      "needs": ["56-b2"],
       "needsFile": [{ "path": "{WS}/reports/design-quality-check-review-packet-2026-12-17.md", "contains": "72c3ed4ab", "why": "the review packet is the call's whole prompt and names #697's pushed head" }],
       "done": { "file": "{WS}/reports/design-quality-check-review-ergo-2026-12-17.md" },
-      "note": "As row 64, after D-467: the call is reserved at 1.5 x the measured Ergo doc worst (measured.txt amazon-ergo doc small 11, R64's 10.747), 17, and settled to real credits; --plan refuses a cap below one call's worst. The packet is about 1,280 words, larger than R64's (about 1,070), so a real cost near R64's is expected; the cap stops the job before a second call. Own job R68 (reports/debt-paid/R68) and reply file. Runs after the owner's overnight queue (46b, then 35) and 56-b2, one paid row at a time."
+      "note": "As row 64, after D-467: the call is reserved at 1.5 x the measured Ergo doc worst (measured.txt amazon-ergo doc small 11, R64's 10.747), 17, and settled to real credits; --plan refuses a cap below one call's worst. The packet is about 1,280 words, larger than R64's (about 1,070), so a real cost near R64's is expected; the cap stops the job before a second call. Own job R68 (reports/debt-paid/R68) and reply file. Runs after 56-b2; it shares no checkout, job, ledger or file with 46b or 35 (owner 12-17), and run-row still runs one paid row at a time."
     },
     {
       "id": "65", "title": "prompt cache check (12-16): 6 grok judge calls on 56-b1 bundles (adversarial-code-review-pass-schema rules-b4 tasks 1 and 8, rules-n1 task 1, both arms) through the fixed opencode path, where every call opens its system prompt with its own nonce; target: 0 cache-read tokens per call", "checkout": "r65-bench", "script": "scripts/bench/job.js", "env": {"AWS_PROFILE": "default"}, "args": ["{each}", "--root", "{CO}"], "planArgs": ["{each}", "--root", "{CO}", "--dry-run"], "caps": [{"via": "fixed", "value": 0.6, "unit": "USD"}], "approved": "owner 12-16: 6-call check, cap $0.20; owner 12-16: 'Raise row 65 cap to $0.60'", "pinSkills": {"checkout": "r56-skills", "ref": "715c8f2d820585523534d5839d36cd46e3194183", "prs": []},
@@ -634,7 +634,7 @@
       "caps": [{"via": "fixed", "value": 120, "unit": "credits"}, {"via": "fixed", "value": 14, "unit": "USD"}], "approved": "owner 12-17 about 05:30 UTC: 'Approve row 67 at 120 credits + $14'", "continueOnExit": [3],
       "needs": ["66"],
       "needsFile": [{"path": "{WS}/worktrees/r56-bench/bench/out/k56-r1/reps.md", "contains": "Controls: k56-r1 PASS, k56-r2 PASS.", "after": "66", "why": "the 56 controls PASS after row 66's fresh grok judgments: the two-rep report (bench.js report --skills convention-control,dose-ladder --runs k56-r1,k56-r2, run free by mate after row 66 ends) shows k56-r1 and k56-r2 PASS"}],
-      "pinSkills": {"checkout": "r67-skills-fix", "ref": "72c3ed4ab28d2f89a9c9a061893130ecd256995d", "prs": [697]},
+      "pinSkills": {"checkout": "r67-skills-fix", "ref": "72c3ed4ab28d2f89a9c9a061893130ecd256995d", "prs": []},
       "each": [
         ["pairs","--skills","design-quality-check","--run","k67-main-r1","--config","worktrees/r67-bench/bench/ops/row67/config-67-main.json"],
         ["checklists","--skills","design-quality-check","--run","k67-main-r1","--config","worktrees/r67-bench/bench/ops/row67/config-67-main.json"],
