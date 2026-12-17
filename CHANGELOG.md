@@ -14,6 +14,10 @@ reference.
 
 ## [2.2.1] - 2026-12-17
 
+### Changed
+
+- Updated the workflow docs and their screenshots.
+
 ### Fixed
 
 - Two `flow view` starts at once both open the canvas page, even when the page folder has no page in it.
