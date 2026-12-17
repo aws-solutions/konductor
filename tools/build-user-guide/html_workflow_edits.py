@@ -67,11 +67,11 @@ _WORKFLOWS = _page(
              note="Each Library recipe has the name of an SOP, such as library/k-plan. It is that SOP's job, written as stages the CLI runs."),
         _sec("wf-terminal", "Run from the terminal", "Run a recipe from the terminal",
              paras=["You need konductor from Quick Start, and Kiro CLI or Claude Code with the Konductor agents installed.",
-                    "Run a Library recipe in a git project. k-plan breaks a goal into tasks, and asks for an objective. The project needs a .konductor/ folder, so run konductor init there once first:"],
-             code='konductor init\nkonductor flow check library/k-plan\nkonductor flow trust library/k-plan\nkonductor flow run library/k-plan --goal "Plan the login page" --param objective="Add a login page"',
-             bullets=["flow check reads the recipe and lists each problem with its place in the file.",
-                      "flow trust shows what the recipe will run and asks you to approve it. See Trust.",
-                      "flow run runs each stage in turn and prints where it is. k-plan writes its plan to work-plan.md, and its notes to plan/.",
+                    "Run a Library recipe in a git project. k-plan breaks a goal into tasks, and asks for an objective. After you build the feature, k-code-review-workflow reviews the change. The project needs a .konductor/ folder, so run konductor init there once first:"],
+             code='konductor flow trust library/k-plan\nkonductor flow run library/k-plan --goal "Plan rate limiting for the API" --param objective="Add per-client rate limiting to the HTTP API, with tests and a config setting for the limit"\nkonductor flow trust library/k-code-review-workflow\nkonductor flow run library/k-code-review-workflow --goal "Review the rate limiting change"',
+             bullets=["konductor flow check <name> reads a recipe and lists each problem with its place in the file.",
+                      "flow trust shows what a recipe will run and asks you to approve it. See Trust.",
+                      "flow run runs each stage in turn and prints where it is. k-plan writes its plan to work-plan.md, and its notes to plan/. k-code-review-workflow writes its report to code-review-report.md.",
                       "Names. A bare name such as my-recipe is looked up in .konductor/workflows/ of the project, then in ~/.konductor/workflows/, then in the Library. library/<name> names a Library recipe only.",
                       "Params. Give --param name=value once for each param. A param you leave out takes its default. A required param with no default must be given. konductor flow show <name> prints the recipe as JSON, params included.",
                       "Harness. If you installed Konductor for both Kiro CLI and Claude Code, or for neither, add --harness kiro-cli or --harness claude. With one install, that one is used."],
@@ -247,7 +247,7 @@ WORKFLOW_EDITS = [
     ("NAV_KEYWORDS",
      "const SUMMARY = {\n",
      "const NAV_KEYWORDS = {\n"
-     "  workflows: \"recipe recipes stage run goal params trust library flow check flow trust flow run flow show flow stop flow verify exit codes\",\n"
+     "  workflows: \"recipe recipes stage run goal params trust library flow check flow trust flow run flow show flow stop flow verify exit codes k-plan k-code-review-workflow code review\",\n"
      "  \"wf-canvas\": \"recipe recipes canvas flow view design library run trust resume kept output typed input remote ssh port\"\n"
      "};\n"
      "const SUMMARY = {\n"),

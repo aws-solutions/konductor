@@ -61,18 +61,19 @@ You need `konductor` from [Quick Start](../quick-start.md), and Kiro CLI or Clau
 Konductor agents installed.
 
 Run a Library recipe in a git project. `k-plan` breaks a goal into tasks, and asks for an `objective`.
-The project needs a `.konductor/` folder, so run `konductor init` there once first:
+After you build the feature, `k-code-review-workflow` reviews the change. The project needs a
+`.konductor/` folder, so run `konductor init` there once first:
 
 ```bash
-konductor init
-konductor flow check library/k-plan
 konductor flow trust library/k-plan
-konductor flow run library/k-plan --goal "Plan the login page" --param objective="Add a login page"
+konductor flow run library/k-plan --goal "Plan rate limiting for the API" --param objective="Add per-client rate limiting to the HTTP API, with tests and a config setting for the limit"
+konductor flow trust library/k-code-review-workflow
+konductor flow run library/k-code-review-workflow --goal "Review the rate limiting change"
 ```
 
-- `flow check` reads the recipe and lists each problem with its place in the file.
-- `flow trust` shows what the recipe will run and asks you to approve it. See [Trust](#trust).
-- `flow run` runs each stage in turn and prints where it is. `k-plan` writes its plan to `work-plan.md`, and its notes to `plan/`.
+- `konductor flow check <name>` reads a recipe and lists each problem with its place in the file.
+- `flow trust` shows what a recipe will run and asks you to approve it. See [Trust](#trust).
+- `flow run` runs each stage in turn and prints where it is. `k-plan` writes its plan to `work-plan.md`, and its notes to `plan/`. `k-code-review-workflow` writes its report to `code-review-report.md`.
 
 **Names.** A bare name such as `my-recipe` is looked up in `.konductor/workflows/` of the project, then in
 `~/.konductor/workflows/`, then in the Library. `library/<name>` names a Library recipe only.

@@ -473,8 +473,8 @@ test('generateNotice succeeds and reports per-graph counts when both graphs are 
 
   assert.equal(
     result.componentCount,
-    135,
-    'no name overlap -- union is the simple sum',
+    135 + gen.CANVAS_BUNDLED_PACKAGES.length,
+    'no name overlap -- union is the simple sum plus the canvas packages',
   );
   assert.deepEqual(
     result.perGraphCounts.map((g) => g.uniqueNameCount),
@@ -551,4 +551,30 @@ test('generateNotice throws via the union backstop when both graphs clear their 
       return true;
     },
   );
+});
+
+test('collectCanvasPackages reads each license from the lockfile entry', () => {
+  const lock = { packages: { 'node_modules/react': { version: '19.3.1', license: 'MIT' } } };
+  assert.deepEqual(gen.collectCanvasPackages(lock, ['react']), [
+    { name: 'react', version: '19.3.1', license: 'MIT' },
+  ]);
+});
+
+test('collectCanvasPackages fails closed on a package missing from the lockfile or with no license', () => {
+  assert.throws(() => gen.collectCanvasPackages({ packages: {} }, ['react']), /not in workflow-canvas/);
+  const noLicense = { packages: { 'node_modules/react': { version: '19.3.1' } } };
+  assert.throws(() => gen.collectCanvasPackages(noLicense, ['react']), /has no license/);
+});
+
+test('every bundled canvas package is in the committed lockfile with a license', () => {
+  const lockPath = path.join(__dirname, '..', '..', 'workflow-canvas', 'package-lock.json');
+  const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
+  assert.equal(gen.collectCanvasPackages(lock, gen.CANVAS_BUNDLED_PACKAGES).length, 38);
+});
+
+test('every runtime dependency of the canvas page is in CANVAS_BUNDLED_PACKAGES', () => {
+  const pkgPath = path.join(__dirname, '..', '..', 'workflow-canvas', 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  const missing = Object.keys(pkg.dependencies).filter((name) => !gen.CANVAS_BUNDLED_PACKAGES.includes(name));
+  assert.deepEqual(missing, []);
 });

@@ -15,6 +15,23 @@ THIRD PARTY COMPONENTS
 
 This software includes third party software subject to the following copyrights:
 
+@babel/runtime under the MIT license.
+@cloudscape-design/component-toolkit under the Apache-2.0 license.
+@cloudscape-design/components under the Apache-2.0 license.
+@cloudscape-design/global-styles under the Apache-2.0 license.
+@cloudscape-design/theming-runtime under the Apache-2.0 license.
+@dnd-kit/accessibility under the MIT license.
+@dnd-kit/core under the MIT license.
+@dnd-kit/sortable under the MIT license.
+@dnd-kit/utilities under the MIT license.
+@fontsource/jetbrains-mono under the OFL-1.1 license.
+@fontsource/outfit under the OFL-1.1 license.
+@formatjs/fast-memoize under the MIT license.
+@formatjs/icu-messageformat-parser under the MIT license.
+@formatjs/icu-skeleton-parser under the MIT license.
+@material/material-color-utilities under the Apache-2.0 license.
+@xyflow/react under the MIT license.
+@xyflow/system under the MIT license.
 adler2 under the 0BSD OR MIT OR Apache-2.0 license.
 android_system_properties under the MIT OR Apache-2.0 license.
 anstream under the MIT OR Apache-2.0 license.
@@ -36,12 +53,23 @@ clap under the MIT OR Apache-2.0 license.
 clap_builder under the MIT OR Apache-2.0 license.
 clap_derive under the MIT OR Apache-2.0 license.
 clap_lex under the MIT OR Apache-2.0 license.
+classcat under the MIT license.
+clsx under the MIT license.
 colorchoice under the MIT OR Apache-2.0 license.
 const-oid under the Apache-2.0 OR MIT license.
 core-foundation-sys under the MIT OR Apache-2.0 license.
 cpufeatures under the MIT OR Apache-2.0 license.
 crc32fast under the MIT OR Apache-2.0 license.
 crypto-common under the MIT OR Apache-2.0 license.
+d3-color under the ISC license.
+d3-dispatch under the ISC license.
+d3-drag under the ISC license.
+d3-ease under the BSD-3-Clause license.
+d3-interpolate under the ISC license.
+d3-selection under the ISC license.
+d3-timer under the ISC license.
+d3-transition under the ISC license.
+d3-zoom under the ISC license.
 darling under the MIT license.
 darling_core under the MIT license.
 darling_macro under the MIT license.
@@ -82,6 +110,7 @@ ident_case under the MIT/Apache-2.0 license.
 idna under the MIT OR Apache-2.0 license.
 idna_adapter under the Apache-2.0 OR MIT license.
 indexmap under the Apache-2.0 OR MIT license.
+intl-messageformat under the BSD-3-Clause license.
 is_terminal_polyfill under the MIT OR Apache-2.0 license.
 itoa under the MIT OR Apache-2.0 license.
 js-sys under the MIT OR Apache-2.0 license.
@@ -103,6 +132,10 @@ potential_utf under the Unicode-3.0 license.
 proc-macro2 under the MIT OR Apache-2.0 license.
 quote under the MIT OR Apache-2.0 license.
 r-efi under the MIT OR Apache-2.0 OR LGPL-2.1-or-later license.
+react under the MIT license.
+react-dom under the MIT license.
+react-is under the MIT license.
+react-transition-group under the BSD-3-Clause license.
 ref-cast under the MIT OR Apache-2.0 license.
 ref-cast-impl under the MIT OR Apache-2.0 license.
 ring under the Apache-2.0 AND ISC license.
@@ -115,6 +148,7 @@ rustls-webpki under the ISC license.
 rustversion under the MIT OR Apache-2.0 license.
 ryu under the Apache-2.0 OR BSL-1.0 license.
 saphyr-parser under the MIT OR Apache-2.0 license.
+scheduler under the MIT license.
 schemars under the MIT license.
 schemars_derive under the MIT license.
 serde under the MIT OR Apache-2.0 license.
@@ -149,6 +183,7 @@ tokio-util under the MIT license.
 tracing under the MIT license.
 tracing-attributes under the MIT license.
 tracing-core under the MIT license.
+tslib under the 0BSD license.
 typenum under the MIT OR Apache-2.0 license.
 unicode-general-category under the Apache-2.0 license.
 unicode-ident under the (MIT OR Apache-2.0) AND Unicode-3.0 license.
@@ -158,6 +193,7 @@ unsafe-libyaml under the MIT license.
 untrusted under the ISC license.
 ureq under the MIT OR Apache-2.0 license.
 url under the MIT OR Apache-2.0 license.
+use-sync-external-store under the MIT license.
 utf8_iter under the Apache-2.0 OR MIT license.
 utf8parse under the Apache-2.0 OR MIT license.
 utf_types under the Apache-2.0 OR MIT license.
@@ -189,6 +225,7 @@ windows_x86_64_gnullvm under the MIT OR Apache-2.0 license.
 windows_x86_64_msvc under the MIT OR Apache-2.0 license.
 writeable under the Unicode-3.0 license.
 xattr under the MIT OR Apache-2.0 license.
+yaml under the ISC license.
 yoke under the Unicode-3.0 license.
 yoke-derive under the Unicode-3.0 license.
 zerofrom under the Unicode-3.0 license.
@@ -199,6 +236,7 @@ zerovec under the Unicode-3.0 license.
 zerovec-derive under the Unicode-3.0 license.
 zlib-rs under the Zlib license.
 zmij under the MIT license.
+zustand under the MIT license.
 
 **********************
 OPEN SOURCE LICENSES
@@ -213,6 +251,7 @@ ISC - https://spdx.org/licenses/ISC.html
 LGPL-2.1-or-later - https://spdx.org/licenses/LGPL-2.1-or-later.html
 LLVM-exception - https://spdx.org/licenses/LLVM-exception.html
 MIT - https://spdx.org/licenses/MIT.html
+OFL-1.1 - https://spdx.org/licenses/OFL-1.1.html
 Unicode-3.0 - https://spdx.org/licenses/Unicode-3.0.html
 Unlicense - https://spdx.org/licenses/Unlicense.html
 Zlib - https://spdx.org/licenses/Zlib.html
