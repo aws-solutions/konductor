@@ -166,7 +166,8 @@ test('resign --dry-run cuts and signs into a side folder with a throwaway key, r
   assert.equal(fs.readFileSync(path.join(r.dir, 'gp-resign-dry', 'gp', 'arm', 'release.sha256'), 'utf8'), `${'c'.repeat(64)}\n`);
   assert.match(d.out, /PASS  conveyor release passes the runner's intake/);
   assert.match(d.out, /PASS  conveyor tasks load in the runner/);
-  assert.match(d.out, /the owner command is: .*run-guardrail-pilot\.js resign$/m);
+  assert.match(d.out, /the owner command is: \S*scripts\/bench run-row 35 --prep, then \S*scripts\/bench run-row 35$/m);
+  assert.doesNotMatch(d.out, /KONDUCTOR_WS=/, 'the owner form has no env prefix');
   assert.ok(signCalls(r).filter((c) => c[0] === 'sign').every((c) => c[c.indexOf('--key') + 1].startsWith(path.join(r.dir, 'gp-resign-dry'))), 'the throwaway key only');
   assert.deepEqual(r.calls(), []);
   assert.equal(r.run(['resign', '--dry-run'], { GP_SIGN: signStub(r) }).code, 0, 'a second dry run replaces its own side folder');

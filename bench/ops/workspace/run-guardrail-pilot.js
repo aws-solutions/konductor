@@ -220,7 +220,9 @@ function resignDry() {
   say(`dry run: throwaway key pinned in ${keys} (NOT the runner); the real cut ${DIR} is not touched`);
   const r = spawnSync(process.execPath, [__filename, 'resign'], { stdio: 'inherit', env: { ...env, GP_DIR: path.join(side, 'gp'), PLANT_KEY: path.join(keyDir, 'private.pem'), GP_KEYS: keys } });
   if (r.status !== 0) die(r.status || 1, 'STOP: the dry run failed above');
-  say(`dry run passed; the owner command is: KONDUCTOR_WS=${WS} node ${__filename} resign`);
+  // The owner launcher sets KONDUCTOR_WS, so the owner form has no env prefix (row 35's prep step is this resign).
+  const launcher = path.join(WS, 'scripts', 'bench');
+  say(`dry run passed; the owner command is: ${launcher} run-row 35 --prep, then ${launcher} run-row 35`);
 }
 
 function main(argv) {
