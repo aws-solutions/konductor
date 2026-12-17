@@ -1,5 +1,5 @@
 {
-  "_comment": "Per test file, the lines that name a real /var/tmp/konductor-* path (real-tmp-lint.test.js, DEBT D-468, 2026-12-16). Each counted line replaces the real path with the test's own temp dir or checks a script's default; none runs against it. The counts may only drop: lower a file's count in the commit that removes a line.",
+  "_comment": "Per test file, the lines that name a real /var/tmp/konductor-* path (real-tmp-lint.test.js, DEBT D-468, 2026-12-16). Each counted line replaces the real path with the test's own temp dir or checks a script's default; none runs against it. The counts may only drop: lower a file's count in the commit that removes a line. 2026-12-17 (on purpose, D-468): rows.test.js 3 to 5 and run-guardrail-pilot.test.js 0 to 1 (447108c91, row 35's pilot folder moved outside home): the new lines only assert the default path (row 35's and 36's needsFile strings, a regex over the launcher source); no test opens the real folder.",
   "files": {
     "bench/ops/workspace/test-run-rerun-v5.sh": 3,
     "bench/ops/workspace/test-run-study-t.sh": 1,
@@ -16,6 +16,7 @@
     "bench/runner/test/prompt-fix-skill-routing-replay.test.js": 1,
     "bench/runner/test/references-read-split-suite.test.js": 1,
     "bench/runner/test/references-tail-suite.test.js": 1,
-    "bench/runner/test/rows.test.js": 3
+    "bench/runner/test/rows.test.js": 5,
+    "bench/runner/test/run-guardrail-pilot.test.js": 1
   }
 }
