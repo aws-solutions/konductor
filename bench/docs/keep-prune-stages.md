@@ -275,8 +275,8 @@ At quick depth the keep arm reads its kind's frame line and the unit's text ahea
 reads the request alone. There are no tools, no repository and no skills server. So quick depth only shows what the
 unit's text changes in an answer whose inputs fit in the prompt.
 
-**Stage 4, context files.** Four can run as the pilot did. `k-coordinator-digest` is listed by no agent. The new
-`k-specialist-rules` has no briefs yet.
+**Stage 4, context files.** Five can run as the pilot did. `k-coordinator-digest` is listed by no agent. `k-specialist-rules`
+(about 550 tokens, read by the specialists) has 16 draft briefs since 2026-12-17; a second person reviews them.
 
 | Unit | Est. tokens | Read by | Fits quick? | What its 16 tasks must cover |
 | --- | --- | --- | --- | --- |
@@ -284,6 +284,7 @@ unit's text changes in an answer whose inputs fit in the prompt.
 | `k-direct-work` | 2,025 | `konductor` | yes | when the orchestrator works itself and when it delegates |
 | `k-orchestrator-routing-rules` | 6,585 | the mux and cmux orchestrators | yes | mux and cmux routing, not plain `konductor` |
 | `k-core-rules` | 3,029 | 11 agents, specialists too | yes | both roles: tasks for an orchestrator and for a specialist |
+| `k-specialist-rules` | 555 | the `k-*` specialists | yes | no spawning, notes, splits, denials, independence, user decisions |
 
 A real session loads its context files together, and the quick keep arm loads only the unit, so quick depth measures
 the unit alone. Dropping it from the full set is the deep check's `cap variant --drop` arm.

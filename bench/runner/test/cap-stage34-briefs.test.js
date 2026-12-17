@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 'use strict';
 
-// DEBT D-172: the briefs of the stage 3 and 4 units that have them (11 SOPs, 4 context files), 16 each in two batches
+// DEBT D-172: the briefs of the stage 3 and 4 units that have them (11 SOPs, 5 context files), 16 each in two batches
 // of 8, so `cap unit-author` can write their baselines once the owner sets a cap. Free: no model call. Same shape
 // rules as cap-stage2-briefs.test.js. These are drafts by one writer; a second person reviews the situations.
 
@@ -16,8 +16,8 @@ const UNITS = fs.readdirSync(UNIT_BASELINES_DIR).filter((d) => /^(sop|context)-/
 const idOf = (dir) => dir.replace(/^(sop|context)-/, '$1:');
 const load = (dir) => loadBriefs(path.join(UNIT_BASELINES_DIR, dir, 'briefs.json'), idOf(dir));
 
-test('15 stage 3 and 4 units have briefs: the pilot context file, 3 more context files and 11 quick SOPs', () => {
-  assert.equal(UNITS.filter((d) => d.startsWith('context-')).length, 4, UNITS.join(', '));
+test('16 stage 3 and 4 units have briefs: the pilot context file, 4 more context files and 11 quick SOPs', () => {
+  assert.equal(UNITS.filter((d) => d.startsWith('context-')).length, 5, UNITS.join(', '));
   assert.equal(UNITS.filter((d) => d.startsWith('sop-')).length, 11, UNITS.join(', '));
 });
 
@@ -63,9 +63,10 @@ test('piecesShortOfBriefs lists each piece of 500 bytes or more with fewer than 
 // Trim runs (cap unit-stage --drop-piece) score the tasks that name the piece, so each of the three context units that
 // have a trim run needs at least 2 briefs per piece of 500 bytes or more (Fable, 2026-12-07; shortcut: the pilot unit's
 // signed briefs name sections, not piece ids, so it is not checked here; add `piece` to them before its trim run).
-const TRIM_UNITS = ['context-k-core-rules', 'context-k-direct-work', 'context-k-orchestrator-routing-rules'];
+// `k-specialist-rules` is one piece, so the same check also holds for it.
+const TRIM_UNITS = ['context-k-core-rules', 'context-k-direct-work', 'context-k-orchestrator-routing-rules', 'context-k-specialist-rules'];
 
-test('every piece of 500 bytes or more of the 3 trim units has at least 2 briefs naming its id (cap units --sections)', () => {
+test('every piece of 500 bytes or more of the 3 trim units and k-specialist-rules has at least 2 briefs naming its id (cap units --sections)', () => {
   const repo = path.join(UNIT_BASELINES_DIR, '..', '..', '..');
   for (const dir of TRIM_UNITS) {
     const name = idOf(dir).split(':')[1];
