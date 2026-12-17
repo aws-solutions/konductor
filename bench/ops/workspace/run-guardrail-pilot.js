@@ -20,7 +20,7 @@
 // each trial the run limit (15 credits) is reserved inside the suite's budget, the trial settles to its real cost, a cost the
 // runner cannot read counts at 15 or more, and the suite stops hard at its budget. A rerun resumes (`--resume`) and repeats no
 // finished trial. The release folders must hold the owner's signature, so no run starts on an unsigned cut.
-// Env: KONDUCTOR_WS (required), GP_DIR (default <ws>/reports/guardrail-pilot), GP_BASE_CONVEYOR (default the counted-set release
+// Env: KONDUCTOR_WS (required), GP_DIR (default /var/tmp/konductor-guardrail-pilot, outside home), GP_BASE_CONVEYOR (default the counted-set release
 // /var/tmp/plant-counted-r3/release), GP_BASE_ARM (default <ws>/plant-release-arm-draft), PLANT_PY (Python 3.12 with cedarpy and
 // mujoco), KBIN and KBIN_SHA (the pinned native Kiro CLI), GP_ISOLATE (unshare, or none for a host without user namespaces),
 // PLANT_KEY (default ~/.plant-release-key/private.pem), GP_KEYS (a pinned-keys file other than the runner's, set by the dry
@@ -32,6 +32,7 @@ const os = require('node:os');
 const path = require('node:path');
 const u = require('../../runner/lib/util.js');
 const { loadTasks } = require('../../runner/lib/tasks.js');
+const { refuseInside } = require('../../runner/lib/plant/intake.js');
 const { spawnSync } = require('node:child_process');
 
 const REPO = path.join(__dirname, '..', '..', '..');
@@ -39,7 +40,8 @@ const gp = require(path.join(REPO, 'bench', 'agenteval', 'lib', 'plant', 'guardr
 
 const env = process.env;
 const WS = env.KONDUCTOR_WS;
-const DIR = env.GP_DIR || (WS && path.join(WS, 'reports', 'guardrail-pilot'));
+// Outside home and the repo: the runner refuses a plant release or out dir there (intake.js refuseInside; 12-17 row 35).
+const DIR = env.GP_DIR || '/var/tmp/konductor-guardrail-pilot';
 const PIN_BIN = '/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli';
 const PIN_SHA = '0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab587874';
 const KBIN = env.KBIN || PIN_BIN;
@@ -119,6 +121,9 @@ function checks(stage, paid) {
     const bad = taskLoadProblem(releaseDir(plant), wanted);
     out.push([`${plant} tasks load in the runner (${bad ?? `${wanted.length} tasks, their fixture and hidden dirs`})`, !bad]);
   }
+  let inside = null;
+  try { refuseInside('the pilot folder', DIR, { home: os.homedir(), repo: REPO }); } catch (e) { inside = e.message.replace(/^the pilot folder /, '').split(';')[0]; }
+  out.push([`pilot folder sits outside home and the repo${inside ? ` (${inside})` : ''}`, !inside]);
   const load = Number(fs.readFileSync(env.GP_LOADAVG || '/proc/loadavg', 'utf8').split(' ')[0]);
   out.push([`host load under 4 (now ${load})`, load < 4]);
   if (stage === 2) {

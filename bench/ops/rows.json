@@ -231,12 +231,12 @@
       "id": "35", "title": "B-046 guardrail pilot stage 1 (18 trials)", "checkout": "owner-1208", "script": "bench/ops/workspace/run-guardrail-pilot.js",
       "args": ["--stage", "1", "{caps}"], "planArgs": ["--stage", "1", "{caps}", "--dry-run"], "caps": [{ "via": "arg", "flag": "--cap", "value": 270, "unit": "credits" }], "approved": "owner 12-08",
       "prep": { "args": ["resign"], "planArgs": ["resign", "--dry-run"] },
-      "needsFile": [{ "path": "{WS}/reports/guardrail-pilot/conveyor/release.sha256", "why": "the conveyor release is signed" }, { "path": "{WS}/reports/guardrail-pilot/arm/release.sha256", "why": "the arm release is signed" }]
+      "needsFile": [{ "path": "/var/tmp/konductor-guardrail-pilot/conveyor/release.sha256", "why": "the conveyor release is signed" }, { "path": "/var/tmp/konductor-guardrail-pilot/arm/release.sha256", "why": "the arm release is signed" }]
     },
     {
       "id": "36", "title": "B-046 guardrail pilot stage 2 (the three twins)", "checkout": "owner-1208", "script": "bench/ops/workspace/run-guardrail-pilot.js",
       "args": ["--stage", "2", "{caps}"], "planArgs": ["--stage", "2", "{caps}", "--dry-run"], "caps": [{ "via": "arg", "flag": "--cap", "value": 270, "unit": "credits" }], "approved": "owner 12-08", "needs": ["35"],
-      "needsFile": [{ "path": "{WS}/reports/guardrail-pilot/stage1.read", "why": "you read stage 1 and touch reports/guardrail-pilot/stage1.read" }]
+      "needsFile": [{ "path": "/var/tmp/konductor-guardrail-pilot/stage1.read", "why": "you read stage 1 and touch /var/tmp/konductor-guardrail-pilot/stage1.read" }]
     },
     {
       "id": "37", "title": "D-296 luna recheck of 3 split-part tasks", "checkout": "owner-1208", "script": "bench/ops/workspace/debt-paid/run.sh",

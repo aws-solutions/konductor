@@ -645,6 +645,9 @@ test('--prep runs the row\'s free owner step (its prep args, --plan its dry run)
 test('row 35 cuts again and signs with `run-row 35 --prep` (the launcher\'s resign), its dry run with --prep --plan', () => {
   const r = loadRows(REAL_ROWS).find((x) => x.id === '35');
   assert.deepEqual(r.prep, { args: ['resign'], planArgs: ['resign', '--dry-run'] });
+  // The pilot folder sits outside home (the runner refuses a plant release there; 12-17 14:37 exit 1).
+  assert.deepEqual(r.needsFile.map((f) => f.path), ['/var/tmp/konductor-guardrail-pilot/conveyor/release.sha256', '/var/tmp/konductor-guardrail-pilot/arm/release.sha256']);
+  assert.equal(loadRows(REAL_ROWS).find((x) => x.id === '36').needsFile[0].path, '/var/tmp/konductor-guardrail-pilot/stage1.read');
 });
 
 test('--parallel is a per-run override that becomes the row\'s env var; a row with no such override refuses it', () => {

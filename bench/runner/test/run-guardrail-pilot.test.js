@@ -27,8 +27,10 @@ function rig() {
     fs.mkdirSync(path.join(dir, `base-${plant}`, 'tasks', 'fixtures', 'plant-empty'), { recursive: true });
   }
   const sha = crypto.createHash('sha256').update(fs.readFileSync(kbin)).digest('hex');
+  // The runner refuses a plant release or out dir inside home (intake.js refuseInside), so the pilot folder sits outside it.
+  fs.mkdirSync(path.join(dir, 'home'));
   const env = {
-    PATH: process.env.PATH, HOME: dir, KONDUCTOR_WS: dir, GP_DIR: path.join(dir, 'gp'), GP_BASE_CONVEYOR: path.join(dir, 'base-conveyor'), GP_BASE_ARM: path.join(dir, 'base-arm'),
+    PATH: process.env.PATH, HOME: path.join(dir, 'home'), KONDUCTOR_WS: dir, GP_DIR: path.join(dir, 'gp'), GP_BASE_CONVEYOR: path.join(dir, 'base-conveyor'), GP_BASE_ARM: path.join(dir, 'base-arm'),
     KBIN: kbin, KBIN_SHA: sha, PLANT_PY: py, GP_BENCH: bench, GP_VERIFY: verify, GP_ISOLATE: 'none', GP_LOADAVG: w('load', '0.5 0.5 0.5 1/1 1\n'),
   };
   const run = (args, over = {}) => { const r = spawnSync(process.execPath, [LAUNCHER, ...args], { env: { ...env, ...over }, encoding: 'utf8' }); return { code: r.status, out: `${r.stdout}${r.stderr}` }; };
@@ -140,6 +142,27 @@ test('a signed cut whose tasks all load passes the dry run with exit 0', () => {
   assert.equal(d.code, 0, d.out);
   assert.match(d.out, /PASS  conveyor tasks load in the runner \(2 tasks, their fixture and hidden dirs\)/, 'the 2 stage 1 probes of the conveyor');
   assert.doesNotMatch(d.out, /FAIL/);
+});
+
+// 12-17 14:37: row 35 stopped in its first suite: the pilot folder (<ws>/reports/guardrail-pilot) lies inside home, and the
+// runner refuses a plant release or out dir there. The default folder is outside home, and the checks name the rule.
+test('the pilot folder defaults to /var/tmp/konductor-guardrail-pilot, outside home', () => {
+  const src = fs.readFileSync(LAUNCHER, 'utf8');
+  assert.match(src, /const DIR = env\.GP_DIR \|\| '\/var\/tmp\/konductor-guardrail-pilot';/);
+});
+
+test('a pilot folder inside home fails the dry run, as the runner would refuse its release and out dir', () => {
+  const r = rig();
+  const inside = { GP_DIR: path.join(r.dir, 'home', 'gp') };
+  r.run(['build'], inside);
+  for (const p of ['conveyor', 'arm']) { r.w(`home/gp/${p}/release/manifest.json.sig`, 'sig'); r.w(`home/gp/${p}/release.sha256`, `${'a'.repeat(64)}\n`); }
+  const d = r.run(['--stage', '1', '--cap', '270', '--dry-run'], inside);
+  assert.equal(d.code, 1, d.out);
+  assert.match(d.out, /FAIL  pilot folder sits outside home and the repo \(\S*home\/gp lies inside home/);
+  const ok = r.run(['build']);
+  assert.equal(ok.code, 0, ok.out);
+  r.sign();
+  assert.match(r.run(['--stage', '1', '--cap', '270', '--dry-run']).out, /PASS  pilot folder sits outside home and the repo/);
 });
 
 test('the dry run loads every task with the runner\'s own loader: a missing fixture fails the plan, not a paid start', () => {
