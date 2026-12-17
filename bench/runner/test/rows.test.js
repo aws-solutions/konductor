@@ -316,6 +316,24 @@ test('row states: ready, done, stopped, running, waiting on a row, waiting on a 
   assert.equal(st.get('d').pid, 7);
 });
 
+test('a needsFile with contains and after waits until the file holds the text and was written after that row ended (12-17: row 67 reads row 66\'s controls)', () => {
+  const s = setUp([]);
+  const gate = { path: '{WS}/ctl.json', contains: '"status":"PASS"', after: 'a', why: 'the controls pass after row a' };
+  const rows = [row('a'), row('z', { needsFile: [gate] })];
+  const file = path.join(s.ws, 'ctl.json');
+  const why = () => rowStates(rows, { ws: s.ws, procs: [] }).get('z');
+  writeRecord(s.ws, 'a', { exit: 0, ended: '2026-12-17T06:00:00.000Z' });
+  assert.equal(why().state, 'waiting', 'no file yet');
+  fs.writeFileSync(file, '{"status":"FAIL"}');
+  fs.utimesSync(file, new Date('2026-12-17T07:00:00Z'), new Date('2026-12-17T07:00:00Z'));
+  assert.match(why().why, /the controls pass after row a/, 'the file lacks the text');
+  fs.writeFileSync(file, '{"status":"PASS"}');
+  fs.utimesSync(file, new Date('2026-12-17T05:00:00Z'), new Date('2026-12-17T05:00:00Z'));
+  assert.equal(why().state, 'waiting', 'written before row a ended');
+  fs.utimesSync(file, new Date('2026-12-17T07:00:00Z'), new Date('2026-12-17T07:00:00Z'));
+  assert.equal(why().state, 'ready');
+});
+
 test('a superseded row shows superseded with its reason, is never next, and a start refuses with the reason; a row with no script cannot start', () => {
   const s = setUp([row('11', { superseded: 'replaced by row 48', script: undefined }), row('9', { script: undefined, done: { file: '{WS}/nope' } }), row('3')]);
   const st = rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [] });
@@ -729,6 +747,9 @@ test('row 66 asks again only grok\'s cached judgments of rows 54, 56a and 56-b1,
   assert.equal(r.approved, "owner 12-16 21:15 UTC: 'Approve row 66 at a $41 cap'");
   assert.equal(r.env.AWS_PROFILE, 'default');
   assert.equal(r.pinSkills.ref, '715c8f2d820585523534d5839d36cd46e3194183', 'the skills tree 56a and 56-b1 ran on');
+  // 12-17: its own skills checkout. r56-skills moved to 477fa68cf for 56-b2, so its answers read as stale there.
+  assert.equal(r.pinSkills.checkout, 'r66-skills');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(__dirname, '../../ops/row56/config-66a.json'), 'utf8')).skills_root, '../r66-skills');
   // The owner's $41 is the row's own stop across both ledgers: every stage reserves 1.5 x the measured worst grok call
   // (0.1105, 56a) in one row ledger capped at 41 before each call.
   for (const e of r.each)
@@ -748,19 +769,27 @@ test('row 66 asks again only grok\'s cached judgments of rows 54, 56a and 56-b1,
   }
 });
 
-test('row 67 tests the design-quality-check fix against the current text and no skill, not approved, 120 credits + $14, every judge stage under the row cap (12-17)', () => {
+test('row 67 tests the design-quality-check fix against the current text and no skill on the 16 old tasks and the writing-gate set, approved at 120 credits + $14, after row 66 and its control PASS (12-17)', () => {
   const r = loadRows(REAL_ROWS).find((x) => x.id === '67');
-  assert.equal(r.approved, null);
+  assert.equal(r.approved, "owner 12-17 about 05:30 UTC: 'Approve row 67 at 120 credits + $14'");
   assert.deepEqual(r.caps, [{ via: 'fixed', value: 120, unit: 'credits' }, { via: 'fixed', value: 14, unit: 'USD' }]);
   assert.deepEqual(r.pinSkills.prs, [697]);
-  assert.equal(r.each.length, 18);
+  assert.deepEqual(r.needs, ['66']);
+  assert.deepEqual(r.needsFile.map((f) => [f.contains, f.after]), [['Controls: k56-r1 PASS, k56-r2 PASS.', '66']]);
+  assert.equal(r.each.length, 28);
+  assert.ok(!r.each.some((e) => /convention-control|fixture-d/.test(e.join(' '))), 'the controls come from row 66, not re-run');
   const judges = r.each.filter((e) => e[0] === 'judge');
-  assert.equal(judges.length, 8);
+  assert.equal(judges.length, 12);
   for (const e of judges) assert.equal(e[e.indexOf('--row-cap') + 1], '14', JSON.stringify(e));
-  const cfg = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../ops/row67', `config-67-${n}.json`), 'utf8'));
-  assert.deepEqual(['main', 'fix-r1', 'fix-r2'].map((n) => [cfg(n).skills_root, cfg(n).shared_control_run, cfg(n).kiro_cap_credits]),
-    [['../r67-skills-main', null, 120], ['../r67-skills-fix', 'k67-main-r1', 120], ['../r67-skills-fix', 'k67-main-r2', 120]]);
-  assert.deepEqual(Object.keys(cfg('main').models.judges).sort(), ['deepseek', 'grok', 'luna']);
+  const cfg = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../ops/row67', `config-67${n}.json`), 'utf8'));
+  assert.deepEqual(['-main', '-fix-r1', '-fix-r2', 'w-main', 'w-fix'].map((n) => [cfg(n).skills_root, cfg(n).shared_control_run, cfg(n).baselines_root ?? null, cfg(n).kiro_cap_credits, cfg(n).subject_concurrency]),
+    [['../r67-skills-main', null, null, 120, 1], ['../r67-skills-fix', 'k67-main-r1', null, 120, 1], ['../r67-skills-fix', 'k67-main-r2', null, 120, 1],
+      ['../r67-skills-main', null, 'bench/heldout/r67-main', 120, 1], ['../r67-skills-fix', null, 'bench/heldout/r67-fix', 120, 1]]);
+  assert.deepEqual(Object.keys(cfg('-main').models.judges).sort(), ['deepseek', 'grok', 'luna']);
+  // Per task type readout: 8 design-review asks and 8 writing-only asks, together the 16 old tasks, each once.
+  const tag = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../ops/row67', `report-67-${n}-asks.json`), 'utf8')).only_tasks;
+  const [d, w] = [tag('design'), tag('writing')];
+  assert.deepEqual([d.length, w.length, new Set([...d, ...w]).size], [8, 8, 16]);
 });
 
 test('row 63 is a new clean run as row 9 on today\'s konductor main, judged as row 48 by luna, Ergo and grok, in its own study folder, approved by the owner 12-14', () => {

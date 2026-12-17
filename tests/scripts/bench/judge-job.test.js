@@ -3734,6 +3734,25 @@ test('job main judge --row-cap: needs --row-ledger and --call-worst with it, and
     assert.match(ok.out, /row cap: USD 41\.00/);
   }));
 
+test('--redo-cached refuses, before anything moves, when a cached judgment would wait on a stale answer instead of being asked (12-17: row 66 on a moved skills tree)', () =>
+  withRepo(async ({ layout, config, tmpRoot, run }) => {
+    await run(stubJudge());
+    const { taskSet } = loadTaskSet({ layout, config, skill: SKILL, tmpRoot });
+    const task = taskSet.batches[0].tasks[0];
+    fs.appendFileSync(layout.ledgerFile, settleLine(layout.runId, labelOf(task.id, 'xai'), 1745));
+    // The skills tree moved under the run: the with answer was made under other inputs, so it is stale.
+    writeAnswer(layout, { batch: 'b1', task, arm: 'with', text: WITH_TEXT, inputs: { ...task.inputs.with, input_sha256: sha256('another skills tree') } });
+    const file = layout.judgmentFile('items', SKILL, 'b1', task.id, 'xai', 'with');
+    for (const dryRun of [true, false]) {
+      const stub = stubJudge();
+      const summary = await run(stub, { redoCached: 'xai', dryRun });
+      assert.equal(summary.status, 'refused', JSON.stringify(summary.refused));
+      assert.match(summary.refused.join('\n'), /--redo-cached: 1 of 1 cached judgment\(s\) would wait instead of being asked: .*the with answer is stale/);
+      assert.equal(stub.calls.length, 0);
+      assert.ok(fs.existsSync(file), 'nothing was set aside');
+    }
+  }, THREE_FAMILIES));
+
 test('job main judge --redo-cached: refused on a seat the panel does not have and on a job that is not judge', () =>
   withRepo(async ({ layout, tmpRoot }) => {
     const err = [];

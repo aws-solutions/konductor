@@ -1560,7 +1560,17 @@ function redoCachedPlan({ config, layout, scale, skills, seat, dryRun, summary, 
   }
   log(`judge: redo-cached: panel of ${MIN_PANEL_FAMILIES} families (${panelFamilies(judges).join(', ')}), none the subject's (${familyOf(config.models.subject)})`);
   const planned = planFor();
-  summary.redo_cached = setAsideCached({ layout, seat, scale, skills, dryRun, only: new Set(planned.jobs.map((job) => job.label)) });
+  const only = new Set(planned.jobs.map((job) => job.label));
+  // A cached judgment whose answer or checklist is stale would wait, not be asked again (a skills tree moved under the
+  // run): refuse before anything moves, so a rescore never judges nothing and never leaves files set aside for nothing.
+  const found = new Set(setAsideCached({ layout, seat, scale, skills, dryRun: true, only }).labels);
+  const waiting = planned.jobs.filter((job) => found.has(job.label) && job.state === 'waiting');
+  if (waiting.length) {
+    summary.refused.push(`--redo-cached: ${waiting.length} of ${found.size} cached judgment(s) would wait instead of being asked: ${waiting[0].label}: ${waiting[0].reason}`);
+    summary.status = 'refused';
+    return null;
+  }
+  summary.redo_cached = setAsideCached({ layout, seat, scale, skills, dryRun, only });
   return summary.redo_cached.moved ? planFor() : planned;
 }
 

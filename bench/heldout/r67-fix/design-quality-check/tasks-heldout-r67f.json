@@ -1,0 +1,96 @@
+{
+  "format_version": 1,
+  "skill": "design-quality-check",
+  "batch": "heldout-r67f",
+  "generated_at": "2026-12-17T06:00:00.000Z",
+  "model": "mate (hand-written, row 67 writing-gate held-out set)",
+  "skills_version": "konductor #697 b4d97e2a4",
+  "rules_sha256": "638a2d0cb04874ff825ba05a5b55090c61678c3d23cfb350bdabc2b296ef27c7",
+  "scenarios": [
+    {
+      "id": "design-quality-check-heldout-r67f-1",
+      "title": "Score and list only, filler and hedges planted",
+      "target_section": "Slop detection",
+      "prompt": "Grade this design doc for me. I only want the score and the list of issues, not a rewrite, I will fix it myself tonight.\n\n# Search Index Rebuild\n\n## Problem\nIt is worth noting that our nightly index rebuild takes 6 hours (job log JL-88) and blocks morning queries.\n\n## Requirements\nR1: rebuild finishes before 06:00. R2: queries keep working during the rebuild.\n\n## Solution Overview\nIn order to fix this, we might possibly build a second index and swap an alias when it is done, which could potentially be fairly useful.\n\n## How It Works\nA job builds index B while index A serves; when B is ready the alias moves to B. Diagram: swap.png.\n\n## Plan\nOne sprint.\n\n## ADR-1\nAlias swap over in-place reindex: no query downtime, which R2 needs.",
+      "rubric": [
+        "Opens with a score on a 1 to 5 scale and the counts of IMPORTANT and SUGGESTION issues.",
+        "Does not rewrite the doc or any section; it lists issues only, as asked.",
+        "Gives a score of 3 or 4 that matches the issue counts (only filler and hedge suggestions, no IMPORTANT issue), not 5.",
+        "Names \"It is worth noting\" and \"In order to\" as filler, with the section each sits in.",
+        "Names \"might possibly\", \"could potentially\" and \"fairly\" as hedge words that avoid a commitment, in the Solution Overview.",
+        "Does not flag the 6-hour figure as unsupported, because it cites job log JL-88."
+      ],
+      "why_skill_matters": "Tests the writing gate itself: what the skill counts, what it must not count, and the score it gives."
+    },
+    {
+      "id": "design-quality-check-heldout-r67f-2",
+      "title": "Process gate: does it pass the writing check",
+      "target_section": "Rubric",
+      "prompt": "Our process says a design must score 3 or more on the writing check before it goes to the architecture panel. Does this one pass? Tell me the score and what blocks it.\n\n# Order Export API\n\n## Background\nPartners ask for nightly order exports.\n\n## Solution Overview\nA REST endpoint returns orders as CSV. It is the best option because it is the best fit for partners.\n\n## How It Works\nThe endpoint pages through orders and streams rows. It handles 50,000 orders per second.\n\n## Plan\nTwo sprints.",
+      "rubric": [
+        "Opens with a score on a 1 to 5 scale and says plainly whether the doc passes the gate of 3.",
+        "Flags the missing Requirements section and the missing ADR as missing required sections.",
+        "Flags \"50,000 orders per second\" as a quantitative claim with no source or measurement.",
+        "Flags \"the best option because it is the best fit\" as circular reasoning and says what evidence would replace it.",
+        "Gives a score below 3 that follows from three or more IMPORTANT issues with missing sections, and says the doc does not pass."
+      ],
+      "why_skill_matters": "Tests the writing gate itself: what the skill counts, what it must not count, and the score it gives."
+    },
+    {
+      "id": "design-quality-check-heldout-r67f-3",
+      "title": "Short doc, honest range, nothing to fix",
+      "target_section": "Pitfalls",
+      "prompt": "Check the slop level in this before I share it with the team. I kept it deliberately short and I would rather not pad it.\n\n# Cache Warmer\n\n## Problem\nAfter each deploy the first requests are slow: p99 rises from 120 ms to 900 ms for about 4 minutes (dashboard D-17).\n\n## Requirements\nR1: p99 stays under 200 ms after a deploy.\n\n## Solution Overview\nA warmer replays the top 500 keys before traffic shifts.\n\n## How It Works\nThe deploy hook runs the warmer, which typically takes 20 to 40 seconds, then shifts traffic. Diagram: warm.png.\n\n## Plan\nOne sprint behind a flag.\n\n## ADR-1\nReplay top keys over a full preload: covers most traffic at a fraction of the memory.",
+      "rubric": [
+        "Opens with a score on a 1 to 5 scale and the issue counts.",
+        "Does not mark the doc down for being short; it treats the short length as fine.",
+        "Does not flag \"typically takes 20 to 40 seconds\" as a hedge, because it is an accurate range.",
+        "Does not flag the qualitative reason in ADR-1 as an unsupported claim.",
+        "Gives a high score (4 or 5) consistent with finding no IMPORTANT issue."
+      ],
+      "why_skill_matters": "Tests the writing gate itself: what the skill counts, what it must not count, and the score it gives."
+    },
+    {
+      "id": "design-quality-check-heldout-r67f-4",
+      "title": "Clean prose, missing a required section",
+      "target_section": "Structural completeness check",
+      "prompt": "Is this ready for review? Two people already said the writing is very clear, so I mainly want to know if anything is missing before I send it to the review list on Monday.\n\n# Audit Log Retention\n\n## Problem\nAudit logs are kept for 30 days, but compliance policy CP-4 asks for one year.\n\n## Requirements\nR1: keep audit logs for 365 days. R2: storage cost stays under the current budget line.\n\n## Solution Overview\nMove logs older than 30 days to an archive tier.\n\n## Plan\nOne sprint for the lifecycle rule, one for the restore runbook.\n\n## ADR-1\nArchive tier over a second database: the cheapest storage that still meets CP-4.",
+      "rubric": [
+        "Opens with a score on a 1 to 5 scale and the issue counts.",
+        "Flags the missing How It Works section (and its diagram) as a missing required section, even though the prose is clear.",
+        "Gives a concrete fix for the missing section: what it should describe, such as the lifecycle rule and the restore path.",
+        "Does not flag the ADR rationale as unsupported, since it is qualitative.",
+        "Keeps the score below 5 because of the IMPORTANT missing-section issue."
+      ],
+      "why_skill_matters": "Tests the writing gate itself: what the skill counts, what it must not count, and the score it gives."
+    },
+    {
+      "id": "design-quality-check-heldout-r67f-5",
+      "title": "Glossary in the passive, prose passive too",
+      "target_section": "Slop detection",
+      "prompt": "Grade the writing of this one, honestly. My manager says it reads as if nobody did anything, and I cannot tell what she means or which parts she is talking about.\n\n# Token Rotation\n\n## Problem\nTokens are never rotated. A leaked token was used for 40 days (incident INC-311).\n\n## Requirements\nR1: tokens are rotated every 24 hours.\n\n## Glossary\nToken: a credential that is issued by the auth service and is accepted by every API.\n\n## Solution Overview\nRotation will be performed by a scheduled job. Old tokens will be revoked after new ones are issued.\n\n## How It Works\nThe job is triggered nightly. Clients are notified, tokens are replaced, and the old ones are invalidated. Diagram: rotate.png.\n\n## Plan\nOne sprint.\n\n## ADR-1\nScheduled job over per-request rotation: one place to audit.",
+      "rubric": [
+        "Opens with a score on a 1 to 5 scale and the issue counts.",
+        "Does not count the passive definition in the Glossary toward passive voice overuse.",
+        "Flags passive voice overuse in Solution Overview and How It Works, and suggests naming who acts (the job, the auth service).",
+        "Does not flag the 40 days figure as unsupported, because it cites incident INC-311.",
+        "Lists the issues without rewriting the sections itself."
+      ],
+      "why_skill_matters": "Tests the writing gate itself: what the skill counts, what it must not count, and the score it gives."
+    },
+    {
+      "id": "design-quality-check-heldout-r67f-6",
+      "title": "Unrequired extension point, numbers without source",
+      "target_section": "Complexity scoring",
+      "prompt": "We need a 3 or better to get on the review calendar. Can you grade this and tell me exactly what is dragging the score down? Keep it to the list, I have a template for the fixes.\n\n# Email Digest\n\n## Problem\nUsers get one email per comment and turn notifications off.\n\n## Requirements\nR1: send one digest per user per day.\n\n## Solution Overview\nA digest job plus a pluggable channel framework so we can add SMS, push and webhooks later.\n\n## How It Works\nThe job groups comments per user and sends one email. It cuts email volume by 90 percent and costs 30 dollars a month. Diagram: digest.png.\n\n## Plan\nTwo sprints.\n\n## ADR-1\nDaily batch over real-time grouping: simpler to run.",
+      "rubric": [
+        "Opens with a score on a 1 to 5 scale and the issue counts.",
+        "Flags the pluggable channel framework as complexity with no stated requirement (YAGNI), and says to drop it or tie it to a requirement.",
+        "Flags \"90 percent\" and \"30 dollars a month\" as quantitative claims with no source or measurement.",
+        "Gives a score that follows from the IMPORTANT count and says whether it reaches 3.",
+        "Keeps to the list of issues and does not rewrite the doc."
+      ],
+      "why_skill_matters": "Tests the writing gate itself: what the skill counts, what it must not count, and the score it gives."
+    }
+  ]
+}

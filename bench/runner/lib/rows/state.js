@@ -155,6 +155,19 @@ function doneByFile(row, ctx) {
   return text !== null && (!row.done.contains || text.includes(row.done.contains));
 }
 
+/**
+ * True when a needsFile entry is met: the file exists, holds `contains` when given, and when `after` names a row, was
+ * last written after that row's run record ended (so a readout from before that row does not count).
+ */
+function fileReady(f, row, ctx) {
+  const file = expand(f.path, row, ctx.ws);
+  if (!fs.existsSync(file)) return false;
+  if (f.contains && !(readTextOrNull(file) || '').includes(f.contains)) return false;
+  if (!f.after) return true;
+  const ended = Date.parse(readRecord(ctx.ws, f.after)?.ended);
+  return Number.isFinite(ended) && fs.statSync(file).mtimeMs > ended;
+}
+
 /** Running, done or stopped from the machine alone; null when nothing says the row has started. */
 function startedState(row, ctx) {
   // The row's own run record (started by `bench run-row`, not ended, its starter alive) comes first; a process match is the fallback.
@@ -180,7 +193,7 @@ function statusLine(row, ctx) {
  */
 function waitingFor(row, ctx, done) {
   const open = (row.needs || []).filter((n) => !done.has(n));
-  const file = (row.needsFile || []).find((f) => !fs.existsSync(expand(f.path, row, ctx.ws)));
+  const file = (row.needsFile || []).find((f) => !fileReady(f, row, ctx));
   const pin = row.pinSkills && !ctx.overrideMerged ? pinReason(row, ctx.ws, ctx.git) : null;
   const why = [open.length ? `waits for row ${open.join(', ')}` : null, file ? `waits for: ${file.why}` : null, pin].filter(Boolean);
   return why.length ? why.join('; ') : null;

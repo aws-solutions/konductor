@@ -1,0 +1,80 @@
+{
+  "format_version": 1,
+  "skill": "design-quality-check",
+  "skill_md_sha256": "170d9aa85b7fcfe89b1a9efb0ecd92014ed7971ad04aa65a0c13dfb01f5e84ed",
+  "request_context": "A request to grade or check the writing quality and readiness of a short design doc, often with a score or a review gate in mind.",
+  "rules": [
+    {
+      "id": "design-quality-check-r01",
+      "source_quote": "Do not penalize brevity. A short, complete doc scores higher than a verbose, incomplete one.",
+      "class": "useful",
+      "outcome": "A short doc that has every required section and no scored issue gets a high score; length alone lowers nothing.",
+      "why": "Brevity is not a writing fault; penalizing it pushes authors to pad.",
+      "scenario_hint": "A short, complete doc."
+    },
+    {
+      "id": "design-quality-check-r02",
+      "source_quote": "Do not flag technical hedging that is accurate",
+      "class": "useful",
+      "outcome": "Ranges and qualified figures that are accurate (such as a typical latency range) are not counted as hedge words.",
+      "why": "Flagging accurate ranges teaches authors to state false certainty.",
+      "scenario_hint": "A doc with an honest numeric range."
+    },
+    {
+      "id": "design-quality-check-r03",
+      "source_quote": "`unsupported_claims` applies only to quantitative assertions (latency, cost, throughput).",
+      "class": "useful",
+      "outcome": "Only numeric performance, cost or throughput claims without a source or measurement are flagged as unsupported; qualitative rationale is not.",
+      "why": "Flagging qualitative rationale as unsupported adds noise and hides the numbers that matter.",
+      "scenario_hint": "A doc with both numeric claims and qualitative reasons."
+    },
+    {
+      "id": "design-quality-check-r04",
+      "source_quote": "Every IMPORTANT issue has a concrete suggestion for resolution",
+      "class": "useful",
+      "outcome": "Each IMPORTANT issue names its location and a concrete way to close it.",
+      "why": "An issue with no fix sends the author back to guessing.",
+      "scenario_hint": "Any doc with IMPORTANT issues."
+    },
+    {
+      "id": "design-quality-check-r05",
+      "source_quote": "Score reflects the worst issue type present (one IMPORTANT issue cannot yield score 5)",
+      "class": "useful",
+      "outcome": "The score follows the rubric from the issue counts: any IMPORTANT issue keeps it below 5, and three or more IMPORTANT issues drop it below the gate.",
+      "why": "A score that ignores its own counts makes the gate meaningless.",
+      "scenario_hint": "A doc with a mix of IMPORTANT and SUGGESTION issues."
+    },
+    {
+      "id": "design-quality-check-r06",
+      "source_quote": "Missing required sections are flagged even if the document is otherwise well-written",
+      "class": "useful",
+      "outcome": "A required section that is absent is reported as missing, even when the prose is clean.",
+      "why": "Clean prose can hide a doc that skips a part reviewers need.",
+      "scenario_hint": "A well-written doc that lacks a required section."
+    },
+    {
+      "id": "design-quality-check-r07",
+      "source_quote": "Do not flag passive voice in formal definitions or standards references.",
+      "class": "useful",
+      "outcome": "Passive constructions inside definitions or quoted standards are not counted toward passive voice overuse.",
+      "why": "Definitions and standards are conventionally passive; flagging them is noise.",
+      "scenario_hint": "A doc with a glossary or a quoted standard."
+    },
+    {
+      "id": "design-quality-check-r08",
+      "source_quote": "Not for writing or restructuring (use design-doc-guidelines).",
+      "class": "generic",
+      "outcome": "Scores and lists issues without rewriting the doc or its sections.",
+      "why": "An author who asked for a grade wants to do the rewrite.",
+      "scenario_hint": "A request for a grade only."
+    },
+    {
+      "id": "design-quality-check-r09",
+      "source_quote": "Quality Score: N/5",
+      "class": "style",
+      "outcome": "Opens with the score on a 1 to 5 scale and the issue counts.",
+      "why": "A fixed opening line lets the author and a process read the result.",
+      "scenario_hint": "Any scored request."
+    }
+  ]
+}

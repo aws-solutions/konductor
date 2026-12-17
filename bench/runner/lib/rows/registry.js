@@ -6,7 +6,7 @@
 //
 // Row fields: id, title, paid (default true), checkout (folder under <workspace>/worktrees), script (path in that checkout),
 // args and planArgs ({caps} and {each} are replaced), continueOnExit (exit codes of an `each` entry that do not stop the row), env ({WS} and {CO} are replaced), caps [{via: arg|env|fixed, flag|name,
-// value, unit}], approved (who approved the caps; null refuses a start), needs [row ids], needsFile [{path, why}], blocked
+// value, unit}], approved (who approved the caps; null refuses a start), needs [row ids], needsFile [{path, why, contains?, after?}] (contains: text the file must hold; after: a row id whose run record must have ended before the file was last written), blocked
 // (a reason that refuses a start), superseded (the row that replaced it; shown, never started), a row with no script is shown
 // only (its state still comes from `done`), done {file, contains?} (evidence that the row ran: the file exists and holds the word),
 // running {lock} (a lock file the job holds while it runs; read from /proc/locks) or {cmd} (words a live process has in its
