@@ -16,7 +16,8 @@
  * path/workspace crates (Cargo reports those with a null `source`), and
  * writes the union — deduplicated by crate name, license expressions
  * reproduced verbatim as each crate declares them, never normalized — into
- * NOTICE.txt.
+ * NOTICE.txt. The npm packages that release builds pack with the canvas
+ * page are listed too, with licenses read from workflow-canvas/package-lock.json.
  *
  * Toolchain note: the transitive dependency tree declares a minimum
  * supported Rust version (see cli/konductor-rs/Cargo.toml's own
@@ -43,8 +44,10 @@
  *     across the two graphs (or across versions within one graph)
  *   - either graph's own third-party count being implausibly low (checked
  *     independently, before unioning -- see MIN_PLAUSIBLE_GRAPH_COMPONENT_COUNT)
- *   - an implausibly low final union component count (backstop, see
+ *   - an implausibly low union crate count (backstop, see
  *     MIN_PLAUSIBLE_COMPONENT_COUNT)
+ *   - a bundled canvas npm package missing from the canvas lockfile, or with
+ *     no license there
  *
  * Running this script twice with no dependency changes in between produces
  * a byte-identical NOTICE.txt.
@@ -67,6 +70,53 @@ const RUST_VERSION_SOURCE = path.join(
 const GRAPH_DIRS = [
   path.join(REPO_ROOT, 'cli', 'konductor-rs'),
   path.join(REPO_ROOT, 'mcp'),
+];
+
+const CANVAS_LOCK_PATH = path.join(REPO_ROOT, 'workflow-canvas', 'package-lock.json');
+
+// The npm packages in the canvas page that release builds pack into the
+// binary, from the built page's source map plus the two font packages its
+// CSS imports. shortcut: kept by hand; add a CI check that compares it with
+// a `vite build --sourcemap` when canvas dependencies change often.
+const CANVAS_BUNDLED_PACKAGES = [
+  '@babel/runtime',
+  '@cloudscape-design/component-toolkit',
+  '@cloudscape-design/components',
+  '@cloudscape-design/global-styles',
+  '@cloudscape-design/theming-runtime',
+  '@dnd-kit/accessibility',
+  '@dnd-kit/core',
+  '@dnd-kit/sortable',
+  '@dnd-kit/utilities',
+  '@fontsource/jetbrains-mono',
+  '@fontsource/outfit',
+  '@formatjs/fast-memoize',
+  '@formatjs/icu-messageformat-parser',
+  '@formatjs/icu-skeleton-parser',
+  '@material/material-color-utilities',
+  '@xyflow/react',
+  '@xyflow/system',
+  'classcat',
+  'clsx',
+  'd3-color',
+  'd3-dispatch',
+  'd3-drag',
+  'd3-ease',
+  'd3-interpolate',
+  'd3-selection',
+  'd3-timer',
+  'd3-transition',
+  'd3-zoom',
+  'intl-messageformat',
+  'react',
+  'react-dom',
+  'react-is',
+  'react-transition-group',
+  'scheduler',
+  'tslib',
+  'use-sync-external-store',
+  'yaml',
+  'zustand',
 ];
 
 // Well below the real count (173 unique crate names as of this writing) but
@@ -260,6 +310,20 @@ function collectThirdParty(packages, graphLabel) {
   return out;
 }
 
+/** Reads each bundled canvas package's license from its package-lock entry. Fails closed. */
+function collectCanvasPackages(lock, names) {
+  return names.map((name) => {
+    const entry = lock.packages && lock.packages[`node_modules/${name}`];
+    if (!entry) {
+      throw new Error(`npm package "${name}" is not in workflow-canvas/package-lock.json. Failing closed.`);
+    }
+    if (!entry.license) {
+      throw new Error(`npm package "${name}@${entry.version}" has no license in workflow-canvas/package-lock.json. Failing closed.`);
+    }
+    return { name, version: entry.version, license: entry.license };
+  });
+}
+
 /**
  * Deduplicates by crate name across both graphs. A crate resolved at two
  * versions with the SAME license expression collapses to one entry (the
@@ -385,7 +449,8 @@ function buildNoticeBody(components) {
  * validates each graph's own third-party count independently before
  * unioning (see assertPlausibleGraphComponentCount), merges the union by
  * crate name, validates the union count as a backstop
- * (assertPlausibleComponentCount), and writes NOTICE.txt.
+ * (assertPlausibleComponentCount), adds the bundled canvas npm packages,
+ * and writes NOTICE.txt.
  *
  * Returns a report object rather than writing to console directly, so
  * tests can assert on the outcome without capturing stdout. Writing to
@@ -408,8 +473,10 @@ function generateNotice() {
     perGraphCounts.push({ graphLabel, uniqueNameCount });
     allEntries.push(...entries);
   }
+  assertPlausibleComponentCount(mergeByName(allEntries).length);
+  const canvasLock = JSON.parse(fs.readFileSync(CANVAS_LOCK_PATH, 'utf8'));
+  allEntries.push(...collectCanvasPackages(canvasLock, CANVAS_BUNDLED_PACKAGES));
   const merged = mergeByName(allEntries);
-  assertPlausibleComponentCount(merged.length);
   const content = buildNoticeBody(merged);
   fs.writeFileSync(NOTICE_PATH, content, 'utf8');
   return {
@@ -441,6 +508,7 @@ module.exports = {
   runCargoMetadata,
   reachablePackageIds,
   collectThirdParty,
+  collectCanvasPackages,
   mergeByName,
   decomposeLicense,
   buildNoticeBody,
@@ -451,4 +519,5 @@ module.exports = {
   main,
   MIN_PLAUSIBLE_COMPONENT_COUNT,
   MIN_PLAUSIBLE_GRAPH_COMPONENT_COUNT,
+  CANVAS_BUNDLED_PACKAGES,
 };
