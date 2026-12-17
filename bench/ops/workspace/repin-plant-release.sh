@@ -21,7 +21,7 @@
 # retired/tasks.
 set -euo pipefail
 
-stop() { echo "STOP: $*" >&2; exit 1; }
+STOP_STDERR=1; . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"   # stop: "STOP: MSG" on stderr, exit 1
 
 # swap_release BASE REL TASKS SWAPS FIELDS KVER KSHA: REL is BASE (no manifest) with each OLD task of SWAPS (OLD=NEW,...)
 # replaced by TASKS/NEW.json; FIELDS is BASE's owner fields with NEW given OLD's seed (OLD's seed dropped) and the

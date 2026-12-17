@@ -44,7 +44,7 @@ NAME=konductor-quiet
 # user-writable tree there. R_OLD is that old mount point, which renew still reads from a container made before.
 R_IN=/work/plant-counted-r1
 R_OLD=/var/tmp/plant-counted-r1
-stop() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
+STOP_STDERR=1; . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"   # stop: "STOP: MSG" on stderr, exit 1
 
 usage() { sed -n '7,19p' "${BASH_SOURCE[0]}" | sed 's/^# //'; }
 [ $# -ge 1 ] || { usage >&2; exit 64; }

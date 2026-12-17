@@ -17,7 +17,7 @@
 # python3.12), PCHK_CHECKOUT (the repo this script sits in), PCHK_LOG, PCHK_BENCH_CMD, PCHK_WAVE.
 set -euo pipefail
 
-stop() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
+STOP_STDERR=1; . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"   # stop: "STOP: MSG" on stderr, exit 1
 
 main() {
   local here checkout ws r sha cs kbin venv bench wave hc rc prep plan0 plan1 cap

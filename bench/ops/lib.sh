@@ -11,8 +11,8 @@ say() {
   if [ -n "${SAY_LOG:-}" ] && [ "${SAY_CHILD:-0}" != 1 ] && [ -d "$(dirname "$SAY_LOG")" ]; then echo "[$(date -u +%H:%M)] $*" | tee -a "$SAY_LOG"
   else echo "[$(date -u +%H:%M)] $*"; fi
 }
-# stop MSG...: say "STOP: MSG", then exit 1.
-stop() { say "STOP: $*"; exit 1; }
+# stop MSG...: say "STOP: MSG", then exit 1. With STOP_STDERR=1 (set before the source line), a bare "STOP: MSG" on stderr.
+stop() { if [ "${STOP_STDERR:-0}" = 1 ]; then echo "STOP: $*" >&2; else say "STOP: $*"; fi; exit 1; }
 # fail MSG...: "FAIL: MSG" on stdout, then exit 1 (the stub tests' failure line).
 fail() { echo "FAIL: $*"; exit 1; }
 # calc EXPR: the JavaScript arithmetic EXPR rounded to 4 decimals (the spend math of the paid scripts; D-337).

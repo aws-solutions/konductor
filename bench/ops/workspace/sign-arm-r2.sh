@@ -36,7 +36,7 @@ if [ -f "$CHECKOUT/bench/physical/gateway-wheels.json" ]; then
   WHEELS=$(node -e 'process.stdout.write(JSON.stringify(require(process.argv[1])))' "$CHECKOUT/bench/physical/gateway-wheels.json")
 fi
 TOOL="$CHECKOUT/bench/physical/ci/plant-release.js"
-stop() { echo "STOP: $*" >&2; exit 1; }
+STOP_STDERR=1; . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"   # stop: "STOP: MSG" on stderr, exit 1
 
 [ -f "$TOOL" ] || stop "no plant-release.js at $TOOL (set PLANT_CHECKOUT)"
 [ -f "$R1/manifest.json.sig" ] || stop "no signed r1 release at $R1 (set ARM_R1)"

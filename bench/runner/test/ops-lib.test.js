@@ -48,6 +48,18 @@ test('lib.sh say prints a UTC time stamp; stop says STOP and exits 1; fail print
   assert.equal(failed.stdout, 'FAIL: case 2\n');
 });
 
+test('with STOP_STDERR=1, stop writes a bare "STOP: MSG" line to stderr, nothing to stdout, and exits 1 (B-005)', () => {
+  const stopped = spawnSync('sh', ['-c', `STOP_STDERR=1; . "${LIB}"; stop no room; echo after`], { encoding: 'utf8' });
+  assert.equal(stopped.status, 1);
+  assert.equal(stopped.stdout, '');
+  assert.equal(stopped.stderr, 'STOP: no room\n');
+});
+
+test('no ops script keeps its own stop that only writes "STOP: MSG" to stderr: it sets STOP_STDERR=1 and sources lib.sh (B-005)', () => {
+  const own = /^stop\(\) \{ (echo "STOP: \$\*"|printf 'STOP: %s\\n' "\$\*") >&2; exit 1; \}$/m;
+  assert.deepEqual(opsScripts().filter((rel) => own.test(fs.readFileSync(path.join(OPS, rel), 'utf8'))), []);
+});
+
 test('kiro_pinned stops every paid call while study R has recorded a refused reference read, and passes without the file', () => {
   const dir = mkScratch('ops-lib-refused-');
   try {

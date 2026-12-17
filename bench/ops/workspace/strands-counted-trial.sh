@@ -32,8 +32,7 @@
 set -euo pipefail
 [ "${1:-}" = generator ] || : "${KONDUCTOR_WS:?set KONDUCTOR_WS to the owner workspace (the launcher in <workspace>/scripts sets it)}"
 
-. "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"   # wait_free; its say and stop give way to this script's stop above
-stop() { echo "STOP: $*" >&2; exit 1; }
+STOP_STDERR=1; . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"   # wait_free; stop: "STOP: MSG" on stderr, exit 1
 
 # generator_pilot ARGS: the scenario generator pilot of one plant, one command per plant. Owner terminal only. The owner
 # approved cap 90 credits for the conveyor and 90 for the arm (12-08), 180 in all.

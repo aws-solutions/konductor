@@ -50,7 +50,7 @@ OUT_ROOT=${CC_OUT_ROOT:-/var/tmp}   # outside home and the repo, as bench requir
 TS=$(date -u +%Y%m%d-%H%M%S)
 # v2: `|| true`, because under set -e a failed `[ ]` in the substitution made the paid path exit 1 here with no message.
 LOGDIR="$W/reports/cc-plant-check-$TS$([ "$DRY" = 1 ] && echo -dry || true)"
-stop() { echo "STOP: $*" >&2; exit 1; }
+STOP_STDERR=1; . "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"   # stop: "STOP: MSG" on stderr, exit 1
 
 [ -f "$CHECKOUT/bench/runner/bench.js" ] || stop "no bench at $CHECKOUT (set PLANT_CHECKOUT)"
 [ -f "$ARM_RELEASE/manifest.json.sig" ] || stop "no signed arm release at $ARM_RELEASE"
