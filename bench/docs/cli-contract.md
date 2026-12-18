@@ -139,6 +139,7 @@ Rows marked "other" have a usage text in `node bench/bench.js --help`; their fla
 | `skills` | The skills actually used in a run (`--json` allowed) | free |
 | `calibrate` | Judge calibration against a person's ratings; subcommands below | free |
 | `pack` | The task pack manifest (`bench-pack.json`); subcommands below | free |
+| `tasks` | Writes tasks in another harness's format; subcommands below | free |
 | `list-arms` | Lists the arms and the refs they resolve to | free |
 | `plugins` | Lists the plugins found (`--json` allowed) | free |
 | `quickstart` | Checks the host for the free toy plant and dry runs, names the fix for each miss; `--run` starts the toy walkthrough; exit 1 when a required piece is missing | free |
@@ -166,6 +167,7 @@ Rows marked "other" have a usage text in `node bench/bench.js --help`; their fla
 | `pack hash` | Prints the pack name, version and hash a run records |
 | `pack write` | Writes the manifest; refuses a version too low for the change |
 | `pack path` | Prints the pack root in use |
+| `tasks export` | Writes tasks as Harbor task directories (`--format harbor`, see [Harbor](harbor.md)) |
 | `cap list` | Lists the skills, agents, SOPs and context files |
 | `cap audit` | Audits the registry and the baselines |
 | `cap variant` | Builds a variant tree with parts dropped or replaced |

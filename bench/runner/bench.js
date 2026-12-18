@@ -127,6 +127,7 @@ const DISPATCH = {
   cap: (opts) => cmdCap(opts),
   scenarios: (opts) => cmdScenarios(opts),
   pack: (opts) => cmdPack(opts),
+  tasks: (opts) => require('./lib/harbor-export.js').cmdTasks(opts),
   gc: (opts) => cleanup.cmdGc(opts),
   archive: (opts) => cleanup.cmdArchive(opts),
 };

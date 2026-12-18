@@ -88,6 +88,7 @@ Every command that spends takes a budget or a cap and has a free first step. Rea
 | Test a prompt or skill change as an A/B | [A/B test a change](docs/how-to/ab-test-a-change.md) |
 | Run your own agent, not Kiro CLI or Konductor | [Test your own agent](docs/how-to/test-your-own-agent.md) · [Write a plugin](docs/write-a-plugin.md) |
 | Write a task pack with hidden tests, in any language | [Bring your own tasks](docs/how-to/bring-your-own-tasks.md) |
+| Run our tasks in Harbor (`bench tasks export --format harbor`) | [Harbor](docs/harbor.md) |
 | Pick and check judges | [The judge panel](docs/how-to/judge-panel.md) |
 | See, plan or start a paid step (`bench rows`, `bench run-row`) | [Paid steps](docs/paid-steps.md) |
 | Keep spend safe: caps, the ledger, limits, resume | [Safety and caps](docs/safety-and-caps.md) |
