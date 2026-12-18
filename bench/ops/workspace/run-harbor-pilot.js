@@ -4,8 +4,10 @@
 // Kiro CLI with and without konductor through Harbor's own trial runner, on Harbor's hello-world task and Terminal-Bench
 // 2.0's fix-git: 4 trials, one at a time, in local Docker.
 //
-//   node run-harbor-pilot.js --cap 25 --dry-run   free: every check, and `harbor run --dry-run` of each trial; spends
-//                                                 nothing and writes only its docker config; exit 1 when a check fails
+//   node run-harbor-pilot.js --cap 25 --dry-run   free: every check, `harbor run --dry-run` of each trial, and a real
+//                                                 build, start and stop of each task's container with Harbor's no-model
+//                                                 `nop` agent (envCheck); spends nothing and writes only its docker config
+//                                                 and <HP_DIR>/env-check; exit 1 when a check fails. A paid start runs it too.
 //   node run-harbor-pilot.js --cap 25             PAID: the 4 trials in order; a rerun resumes and repeats no finished trial
 //
 // Spend: the row's own ledger (<HP_DIR>/ledger.jsonl), not Harbor. Before each trial the spend so far plus a reserve of
@@ -26,7 +28,8 @@
 //
 // Env: KONDUCTOR_WS (required), HP_DIR (default /var/tmp/konductor-harbor-pilot), HP_HARBOR (the pinned Harbor 0.28.0 venv),
 // HP_KONDUCTOR_DIR and HP_KONDUCTOR_SHA (the konductor v2.1.0 linux musl release binary), KBIN and KBIN_SHA (the pinned
-// Kiro CLI), HP_COMPOSE and HP_COMPOSE_SHA (the pinned docker compose plugin, found through <HP_DIR>/docker-config),
+// Kiro CLI), HP_COMPOSE, HP_COMPOSE_SHA, HP_BUILDX and HP_BUILDX_SHA (the pinned docker compose and buildx plugins, found
+// through <HP_DIR>/docker-config),
 // HP_AUTH_DB (default the Kiro sign-in database), HP_DOCKER, HP_LOADAVG and HP_POLL_MS (tests).
 'use strict';
 
@@ -56,6 +59,11 @@ const DOCKER = env.HP_DOCKER || 'docker';
 // never ~/.docker.
 const COMPOSE = env.HP_COMPOSE || '/var/tmp/konductor-bench-tools/docker-cli/cli-plugins/docker-compose';
 const COMPOSE_SHA = env.HP_COMPOSE_SHA || 'cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359';
+// Docker buildx v0.39.1 (buildx-v0.39.1.linux-amd64 and its checksums.txt SHA-256), beside compose: `compose build` needs
+// buildx 0.17 or later, and the host's is 0.12.2-m.2 (12-18). A plugin in cliPluginsExtraDirs wins over the system one.
+const BUILDX = env.HP_BUILDX || path.join(path.dirname(COMPOSE), 'docker-buildx');
+const BUILDX_SHA = env.HP_BUILDX_SHA || '903090816da68f8bc1a2ff5346dd163a5adacfce4548d003c75df42cd47a9bf4';
+const BUILDX_MIN = [0, 17];
 const POLL_MS = Number(env.HP_POLL_MS || 2000);
 const MODEL = 'claude-sonnet-5.5';
 const AGENT = 'bench.harbor.konductor_kiro:KonductorKiro';
@@ -134,6 +142,11 @@ function checks(cap) {
   out.push([`docker compose plugin ${COMPOSE} has SHA-256 ${COMPOSE_SHA.slice(0, 12)}`, fs.existsSync(COMPOSE) && u.sha256(fs.readFileSync(COMPOSE)) === COMPOSE_SHA]);
   writeDockerConfig();
   out.push([`docker compose answers (${DOCKER} compose version, DOCKER_CONFIG ${DOCKER_CONFIG})`, spawnSync(DOCKER, ['compose', 'version'], { stdio: 'ignore', env: childEnv() }).status === 0]);
+  out.push([`docker buildx plugin ${BUILDX} has SHA-256 ${BUILDX_SHA.slice(0, 12)}`, fs.existsSync(BUILDX) && u.sha256(fs.readFileSync(BUILDX)) === BUILDX_SHA]);
+  const bx = spawnSync(DOCKER, ['buildx', 'version'], { encoding: 'utf8', env: childEnv() });
+  const bxv = bx.status === 0 ? (/\bv?(\d+)\.(\d+)\.\d+\S*/.exec(bx.stdout.split(/\s+/)[1] || '') || null) : null;
+  const bxOk = Boolean(bxv) && (Number(bxv[1]) > BUILDX_MIN[0] || (Number(bxv[1]) === BUILDX_MIN[0] && Number(bxv[2]) >= BUILDX_MIN[1]));
+  out.push([`docker buildx ${BUILDX_MIN.join('.')} or later answers (${bxv ? bxv[0] : 'no version'}, same DOCKER_CONFIG)`, bxOk]);
   out.push([`Kiro sign-in database ${AUTH_DB} exists (copied per trial, never read here)`, fs.existsSync(AUTH_DB)]);
   let inside = null;
   try { refuseInside('the pilot folder', DIR, { home: os.homedir(), repo: REPO }); } catch (e) { inside = e.message.replace(/^the pilot folder /, '').split(';')[0]; }
@@ -246,6 +259,25 @@ async function paid(cap) {
   say(`\npilot 1 done: ${spendState().spent} credits of ${cap}. Trials and Harbor's records: ${path.join(DIR, 'jobs')}`);
 }
 
+/**
+ * The free end-to-end Docker check of one task: Harbor's own trial runner with its no-model `nop` agent builds the task's
+ * image, starts its container, runs nothing and stops it (--delete), under the pilot's DOCKER_CONFIG. No model, no sign-in,
+ * no mount. Returns a `[label, pass]` check; it fails when Harbor exits non-zero, records an exception, or never finishes
+ * the environment setup.
+ */
+function envCheck(t) {
+  const out = path.join(DIR, 'env-check', t.name);
+  fs.rmSync(out, { recursive: true, force: true });
+  fs.mkdirSync(out, { recursive: true, mode: 0o700 });
+  const r = spawnSync(HARBOR, ['run', '-d', t.dataset, ...(t.include ? ['-i', t.include] : []), '-a', 'nop', '-n', '1', '--delete', '-o', out, '--job-name', 'env-check'],
+    { encoding: 'utf8', env: childEnv(), timeout: 15 * 60 * 1000 });
+  const trials = trialResults(path.join(out, 'env-check'));
+  const exc = trials.map((x) => x.exception_info).find(Boolean);
+  const pass = r.status === 0 && trials.length > 0 && !exc && trials.every((x) => x.environment_setup && x.environment_setup.finished_at);
+  const why = exc ? `: ${exc.exception_type}: ${String(exc.exception_message).split('\n').filter(Boolean).pop()}` : r.status !== 0 ? `: harbor exited ${r.status}` : !trials.length ? ': no trial record' : '';
+  return [`Harbor builds, starts and stops the ${t.name} environment (nop agent, no model)${pass ? '' : why.slice(0, 300)}`, pass];
+}
+
 function plan(cap) {
   say(`Harbor pilot 1: ${TRIALS.length} trials, cap ${cap} credits, one at a time, per-trial credit limit ${TRIAL_LIMIT}`);
   for (const t of TRIALS) say(`  trial ${t.name} ${t.arm}: ${t.dataset}${t.include ? ` -i ${t.include}` : ''}, ${MODEL}`);
@@ -256,6 +288,7 @@ function plan(cap) {
     const r = spawnSync(HARBOR, harborArgs(t, { authCopy: path.join(DIR, 'trials', t.id, 'auth.sqlite3'), sessions: path.join(DIR, 'trials', t.id, 'session'), dry: true }), { encoding: 'utf8', env: childEnv() });
     results.push([`harbor run --dry-run of trial ${t.name} ${t.arm}`, r.status === 0]);
   }
+  for (const t of TASKS) results.push(envCheck(t));
   for (const [label, pass] of results) say(`${pass ? 'PASS' : 'FAIL'}  ${label}`);
   return results.filter(([, pass]) => !pass).length;
 }

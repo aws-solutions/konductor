@@ -35,6 +35,12 @@ fs.appendFileSync(log, JSON.stringify({ args: a, dry: a.includes('--dry-run'), t
   sessionMode: ms ? (ms.mode & 0o777).toString(8) : null, sessionEmpty: ms ? fs.readdirSync(src).length === 0 : null,
   copyMode: st ? (st.mode & 0o777).toString(8) : null, dirMode: st ? (fs.statSync(path.dirname(copy)).mode & 0o777).toString(8) : null }) + '\\n');
 if (a.includes('--dry-run')) { console.log('Dry run OK — 1 trial(s); nothing was run.'); process.exit(0); }
+if (f('-a') === 'nop') {
+  const t = path.join(f('-o'), f('--job-name'), 'trial-1'); fs.mkdirSync(t, { recursive: true });
+  const bad = process.env.FAKE_NOP_FAIL === f('-d');
+  fs.writeFileSync(path.join(t, 'result.json'), JSON.stringify({ environment_setup: bad ? null : { finished_at: 'now' }, exception_info: bad ? { exception_type: 'RuntimeError', exception_message: 'compose build requires buildx 0.17.0 or later' } : null }));
+  process.exit(0);
+}
 const mount = JSON.parse(f('--mounts'))[0].source;
 const credits = Number(process.env.FAKE_CREDITS || '2');
 const ws = path.join(mount, 'ws1', 'sess_a1'); fs.mkdirSync(ws, { recursive: true });
@@ -56,20 +62,23 @@ function rig() {
   // folder (cliPluginsExtraDirs) holding docker-compose, as the real CLI finds the plugin (12-18: this host has none).
   const docker = w('docker', `#!/bin/sh
 echo "$* DOCKER_CONFIG=$DOCKER_CONFIG" >> "$FAKE_DOCKER_LOG"
-if [ "$1" = compose ]; then
+if [ "$1" = compose ] || [ "$1" = buildx ]; then
   dir=$(node -e 'try { console.log(require(process.argv[1]).cliPluginsExtraDirs[0]) } catch { }' "$DOCKER_CONFIG/config.json")
-  [ -n "$dir" ] && [ -x "$dir/docker-compose" ] || { echo "docker: 'compose' is not a docker command." >&2; exit 1; }
+  p="$dir/docker-$1"; shift
+  [ -n "$dir" ] && [ -x "$p" ] || { echo "docker: not a docker command." >&2; exit 1; }
+  exec "$p" "$@"
 fi
 exit 0
 `, 0o755);
   const compose = w('docker-cli/cli-plugins/docker-compose', '#!/bin/sh\necho "Docker Compose version v5.8.1"\n', 0o755);
+  const buildx = w('docker-cli/cli-plugins/docker-buildx', '#!/bin/sh\necho "github.com/docker/buildx ${FAKE_BUILDX_VERSION:-v0.39.1} 334b63f"\n', 0o755);
   const auth = w('home/.local/share/kiro-cli/data.sqlite3', 'SIGNIN-BYTES', 0o600);
   const log = path.join(dir, 'harbor-calls.log');
   const env = {
     PATH: process.env.PATH, HOME: path.join(dir, 'home'), KONDUCTOR_WS: dir, HP_DIR: path.join(dir, 'hp'), HP_HARBOR: harbor,
     HP_KONDUCTOR_DIR: path.dirname(kon), HP_KONDUCTOR_SHA: sha(kon), KBIN: kbin, KBIN_SHA: sha(kbin), HP_AUTH_DB: auth, HP_DOCKER: docker,
     HP_LOADAVG: w('load', '0.5 0.5 0.5 1/1 1\n'), HP_POLL_MS: '20', FAKE_LOG: log,
-    HP_COMPOSE: compose, HP_COMPOSE_SHA: sha(compose), FAKE_DOCKER_LOG: path.join(dir, 'docker-calls.log'),
+    HP_COMPOSE: compose, HP_COMPOSE_SHA: sha(compose), HP_BUILDX: buildx, HP_BUILDX_SHA: sha(buildx), FAKE_DOCKER_LOG: path.join(dir, 'docker-calls.log'),
   };
   const run = (args, over = {}) => { const r = spawnSync(process.execPath, [LAUNCHER, ...args], { env: { ...env, ...over }, encoding: 'utf8', timeout: 30000 }); return { code: r.status, out: `${r.stdout}${r.stderr}` }; };
   const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
@@ -79,6 +88,8 @@ exit 0
 }
 
 const arg = (c, k) => c.args[c.args.indexOf(k) + 1];
+/** A paid trial's harbor run: not a dry run, and not the free environment check (Harbor's no-model `nop` agent). */
+const isTrial = (c) => !c.dry && arg(c, '-a') !== 'nop';
 const ak = (c) => Object.fromEntries(c.args.flatMap((x, i) => (x === '--ak' ? [c.args[i + 1].split('=')] : [])).map(([k, ...v]) => [k, v.join('=')]));
 
 test('bad arguments exit 64', () => {
@@ -99,8 +110,9 @@ test('the dry run checks every tool, dry-runs each of the 4 trials through Harbo
   assert.match(d.out, /PASS  konductor release binary/);
   assert.doesNotMatch(d.out, /FAIL/);
   const calls = r.calls();
-  assert.equal(calls.length, 4);
-  assert.ok(calls.every((c) => c.dry && c.telemetry === 'off'));
+  assert.equal(calls.filter((c) => c.dry).length, 4);
+  assert.equal(calls.filter(isTrial).length, 0);
+  assert.ok(calls.every((c) => c.telemetry === 'off'));
   assert.deepEqual(r.ledger(), []);
   assert.doesNotMatch(d.out, /SIGNIN-BYTES/);
 });
@@ -117,7 +129,7 @@ test('a paid run makes the 4 trials one at a time, each with its own owner-only 
   const r = rig();
   const p = r.run(['--cap', '25']);
   assert.equal(p.code, 0, p.out);
-  const runs = r.calls().filter((c) => !c.dry);
+  const runs = r.calls().filter(isTrial);
   assert.equal(runs.length, 4);
   for (const c of runs) {
     assert.equal(c.telemetry, 'off');
@@ -152,7 +164,7 @@ test('a paid run makes the 4 trials one at a time, each with its own owner-only 
   assert.doesNotMatch(p.out + fs.readFileSync(path.join(r.dir, 'hp', 'ledger.jsonl'), 'utf8'), /SIGNIN-BYTES/);
   const again = r.run(['--cap', '25']);
   assert.equal(again.code, 0);
-  assert.equal(r.calls().filter((c) => !c.dry).length, 4, 'a rerun resumes and repeats no finished trial');
+  assert.equal(r.calls().filter(isTrial).length, 4, 'a rerun resumes and repeats no finished trial');
 });
 
 test('before each trial the spend so far plus 1.1 x the larger of the limit and the largest charge must fit the cap', () => {
@@ -160,7 +172,7 @@ test('before each trial the spend so far plus 1.1 x the larger of the limit and 
   const p = r.run(['--cap', '25'], { FAKE_CREDITS: '9' });
   assert.equal(p.code, 3, p.out);
   assert.match(p.out, /STOP: the next trial could pass the cap: spent 18 \+ reserve 9\.9 > 25/);
-  assert.equal(r.calls().filter((c) => !c.dry).length, 2);
+  assert.equal(r.calls().filter(isTrial).length, 2);
 });
 
 test('a trial whose session passes the per-trial limit is stopped and charged at least the limit', () => {
@@ -170,7 +182,7 @@ test('a trial whose session passes the per-trial limit is stopped and charged at
   const [first] = r.ledger().filter((e) => e.type === 'settle');
   assert.ok(first.credits >= 5, JSON.stringify(first));
   assert.equal(first.killed, true);
-  assert.ok(!fs.existsSync(ak(r.calls().filter((c) => !c.dry)[0]).auth_copy));
+  assert.ok(!fs.existsSync(ak(r.calls().filter(isTrial)[0]).auth_copy));
 });
 
 test('a trial that exits non-zero stops the pilot, charges its reserve when no credits were read, and a rerun resumes', () => {
@@ -203,6 +215,41 @@ test('the plan checks `docker compose version` through the pinned plugin, given 
   assert.match(env, new RegExp(`DOCKER_CONFIG=${cfg}`));
 });
 
+// 12-18 18:33: the rerun failed at `compose build requires buildx 0.17.0 or later` (the host's buildx is 0.12.2-m.2).
+test('the plan checks the pinned buildx plugin and that `docker buildx version` is 0.17 or later through the same DOCKER_CONFIG', () => {
+  const r = rig();
+  assert.match(r.run(['--cap', '25', '--dry-run'], { HP_BUILDX_SHA: 'a'.repeat(64) }).out, /FAIL  docker buildx plugin/);
+  const old = r.run(['--cap', '25', '--dry-run'], { FAKE_BUILDX_VERSION: '0.12.2-m.2' });
+  assert.equal(old.code, 1);
+  assert.match(old.out, /FAIL  docker buildx 0\.17 or later answers .*0\.12\.2-m\.2/);
+  const d = r.run(['--cap', '25', '--dry-run']);
+  assert.equal(d.code, 0, d.out);
+  assert.match(d.out, /PASS  docker buildx 0\.17 or later answers .*v0\.39\.1/);
+  const cfg = path.join(r.dir, 'hp', 'docker-config');
+  assert.ok(r.dockerCalls().includes(`buildx version DOCKER_CONFIG=${cfg}`));
+});
+
+test('the plan builds, starts and stops each task\'s container through Harbor with its no-model agent (nop), and fails on a setup error', () => {
+  const r = rig();
+  const d = r.run(['--cap', '25', '--dry-run']);
+  assert.equal(d.code, 0, d.out);
+  const nops = r.calls().filter((c) => arg(c, '-a') === 'nop');
+  assert.deepEqual(nops.map((c) => arg(c, '-d')), ['hello-world', 'terminal-bench@2.0']);
+  for (const c of nops) {
+    assert.ok(!c.dry && c.args.includes('--delete') && !c.args.includes('-m') && !c.args.includes('--mounts') && !c.args.some((x) => /auth_copy/.test(x)), c.args.join(' '));
+    assert.ok(arg(c, '-o').startsWith(path.join(r.dir, 'hp', 'env-check')));
+  }
+  assert.match(d.out, /PASS  Harbor builds, starts and stops the hello-world environment \(nop agent, no model\)/);
+  assert.deepEqual(r.ledger(), [], 'the check spends nothing');
+  const bad = r.run(['--cap', '25', '--dry-run'], { FAKE_NOP_FAIL: 'hello-world' });
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /FAIL  Harbor builds, starts and stops the hello-world environment .*compose build requires buildx 0\.17\.0/);
+  const paid = r.run(['--cap', '25'], { FAKE_NOP_FAIL: 'terminal-bench@2.0' });
+  assert.equal(paid.code, 1);
+  assert.match(paid.out, /STOP: not started/);
+  assert.equal(r.calls().filter(isTrial).length, 0, 'no paid trial starts');
+});
+
 test('a trial whose environment never started settles at 0, not its reserve; the pilot stops and a rerun asks it again', () => {
   const r = rig();
   const never = FAKE_HARBOR.replace('split(credits);', `const t = path.join(f('-o'), f('--job-name'), 'trial-1'); fs.mkdirSync(t, { recursive: true });
@@ -215,7 +262,7 @@ process.exit(0);`);
   assert.deepEqual(settles.map((e) => [e.id, e.credits, e.failed]), [['hello-world-konductor', 0, true]]);
   const again = r.run(['--cap', '25']);
   assert.equal(again.code, 0, again.out);
-  assert.equal(r.calls().filter((c) => !c.dry).length, 5, 'the failed trial is asked again, then the other 3');
+  assert.equal(r.calls().filter(isTrial).length, 5, 'the failed trial is asked again, then the other 3');
   assert.ok(fs.readdirSync(path.join(r.dir, 'hp', 'jobs-failed')).some((n) => n.startsWith('hello-world-konductor-')), 'its old Harbor job folder is kept aside');
 });
 
@@ -227,7 +274,7 @@ test('a void line takes back an earlier settle: it counts nothing and its trial 
     { type: 'void', id: 'hello-world-konductor', why: 'no container started' }].map((e) => JSON.stringify(e)).join('\n') + '\n');
   assert.match(r.run(['--cap', '25', '--dry-run']).out, /spent \(now 0\)/);
   assert.equal(r.run(['--cap', '25']).code, 0);
-  assert.equal(r.calls().filter((c) => !c.dry).length, 4);
+  assert.equal(r.calls().filter(isTrial).length, 4);
 });
 
 test('the container steps quote what they run, check the pinned hashes, and never name KIRO_API_KEY', () => {
