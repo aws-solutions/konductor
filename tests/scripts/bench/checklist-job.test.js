@@ -431,7 +431,7 @@ test('runChecklists: --dry-run lists every pending and copied checklist and make
     assert.ok(summary.worst_case_usd >= summary.projected_usd);
   }));
 
-test('runChecklists: at most checklist_concurrency (4 by default) writer calls run at once, and the file time is the job clock', () =>
+test('runChecklists: at most checklist_concurrency writer calls run at once, and the file time is the job clock', () =>
   helpers.withTmpAsync(async (dir) => {
     fs.cpSync(helpers.fixtureRoot(), dir, { recursive: true });
     const layout = createLayout({ root: dir });
@@ -454,8 +454,12 @@ test('runChecklists: at most checklist_concurrency (4 by default) writer calls r
     assert.equal(summary.status, 'done');
     assert.equal(summary.results.written.length, 9);
     assert.equal(summary.results.copied.length, 0);
-    assert.equal(most, helpers.exampleConfig().checklist_concurrency);
-    assert.equal(helpers.exampleConfig().checklist_concurrency, 4);
+    // The fixture settings pin the width at 4, below the 9 checklists, so the pool is what holds the calls back.
+    const width = loadConfig({
+      defaultFile: layout.configFile,
+    }).checklist_concurrency;
+    assert.equal(width, 4);
+    assert.equal(most, width);
     const written = helpers.readJson(
       layout.checklistFile(SKILL, 'b1', 'brew-log-rules-1'),
     );

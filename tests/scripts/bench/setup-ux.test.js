@@ -23,6 +23,9 @@ const helpers = require('./helpers');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
 const EXAMPLE = path.join(REPO_ROOT, 'bench', 'config.example.json');
+/** A setting's default, read from the example settings that upgrade-config copies a missing setting from. */
+const exampleValue = (name) =>
+  JSON.parse(fs.readFileSync(EXAMPLE, 'utf8'))[name];
 const SECRET = 'SECRETVALUEDONOTPRINT1234';
 
 function capture() {
@@ -311,7 +314,10 @@ test('upgrade-config adds a missing setting with its default only with --write, 
       wrote.out,
     );
     const after = JSON.parse(fs.readFileSync(file, 'utf8'));
-    assert.equal(after.checklist_concurrency, 4);
+    assert.equal(
+      after.checklist_concurrency,
+      exampleValue('checklist_concurrency'),
+    );
     assert.equal(after.max_usd, 12);
     assert.equal(after.aws_profile, 'bench-test');
     assert.deepEqual(
@@ -344,7 +350,7 @@ test('upgrade-config --write on a symbolic link writes the file it points to, ke
     assert.ok(fs.lstatSync(link).isSymbolicLink(), 'the link stays a link');
     assert.equal(
       JSON.parse(fs.readFileSync(target, 'utf8')).checklist_concurrency,
-      4,
+      exampleValue('checklist_concurrency'),
     );
     assert.equal(fs.statSync(target).mode & 0o777, 0o644);
   }));
