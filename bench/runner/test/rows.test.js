@@ -102,8 +102,9 @@ test('rows 71 and 71b (D-475) carry the owner\'s 12-18 approval: part 1, then pa
     assert.ok(x.approved.startsWith(`owner 12-18 about 18:05 UTC: ${text}`), x.id);
     assert.equal(x.checkout, 'r71-review');
   }
-  assert.deepEqual(r.args, ['--set', 'd475-1', '--vote', '{caps}']);
-  assert.deepEqual(r.planArgs, ['--set', 'd475-1', '--vote', '--dry-run']);
+  // 12-18 21:19: task-decomposition's batch b came out empty; the rerun asks that batch again (a passed batch never is).
+  assert.deepEqual(r.args, ['--set', 'd475-1', '--vote', '--redo-batch', 'task-decomposition:b', '{caps}']);
+  assert.deepEqual(r.planArgs, ['--set', 'd475-1', '--vote', '--redo-batch', 'task-decomposition:b', '--dry-run']);
   assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap-credits', value: 250, unit: 'credits' }]);
   assert.deepEqual(b.needs, ['71']);
   assert.deepEqual(b.each, [2, 3, 4].map((p, i) => ['--set', `d475-${p}`, '--vote', '--cap-credits', String([2350, 2700, 2750][i])]));

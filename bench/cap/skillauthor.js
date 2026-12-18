@@ -63,7 +63,8 @@ const rulesPrompt = (skillMd) => [
   'Return 8 to 16 rules. Each rule has "q": a quote copied exactly from the skill, at least 12 characters; "c": "useful" (it should',
   'change what a good answer does), "style" (format only), or "generic" (what any good answer does anyway; give exactly one);',
   '"o": what an answer that follows the rule does, in plain words; "w": why it matters; "h": a situation where it applies.',
-  'Also return "request_context": one sentence on the kind of request the skill is for.',
+  'Also return "request_context": one sentence on the kind of request the skill is for. Vote seats read it blind, so it',
+  'never uses the words skill or benchmark and never names the skill: write "Requests to ...", not "This skill is for ...".',
   'Reply only with JSON: {"request_context": "...", "rules": [{"q": "...", "c": "...", "o": "...", "w": "...", "h": "..."}]}',
 ].join('\n');
 
@@ -90,7 +91,8 @@ const reviewPrompt = (skillMd, rules, tasks) => [
 const fixPrompt = (skillMd, rules, failed) => [
   'You fix skill benchmark tasks that a reviewer or the format check failed. Fix each once, using its note, and keep its id.',
   'Same rules as before: a self-contained prompt of at least 45 words that never names the skill or quotes a rule; 5 to 8 checks,',
-  'each [rule number, one checkable sentence], on rules whose class is not style.', '', 'The skill:', fileBlock(skillMd), '',
+  'each [rule number, one checkable sentence], on rules whose class is not style. When you remove a check, replace it with a',
+  'check on a rule whose class is not style, so every rubric keeps at least 5.', '', 'The skill:', fileBlock(skillMd), '',
   'Rules:', JSON.stringify(numbered(rules), null, 2), '', 'Failed tasks with notes:', JSON.stringify(failed, null, 2), '',
   'Reply only with JSON: {"tasks": [{"id": "...", "title": "...", "section": "...", "prompt": "...", "rubric": [[1, "..."]], "why": "..."}]}',
 ].join('\n');
@@ -279,7 +281,7 @@ function authorSkill({ skill, repo, out = DRAFTS_DIR, paid, dryRun = false, redo
   }
   if (redone.length) moveAside(steps, fs.readdirSync(steps).filter((f) => isRedone(f)));
   const call = callerOf(paid, skill);
-  let ruleSet = rulesWithRepair(call, steps, skillMd);
+  let ruleSet = rulesWithRepair(call, steps, skillMd, skill);
   if (vote) {
     const voted = voteRules({ skill, skillMd, ruleSet, call, seats, writer: WRITER, workDir: paid.workDir, sleep });
     if (voted.rules.length < 3) throw new Error(`${skill}: the vote kept ${voted.rules.length} rules (3 needed); see rule-list.md`);
@@ -308,9 +310,16 @@ const rulesSteps = () => ['rules', ...Array.from({ length: RULE_REPAIRS }, (_, i
  * the writer with its problems listed, at most RULE_REPAIRS times; then the last error is thrown. On a rerun the newest
  * saved reply is read back first, so a repair that worked is never paid for again.
  */
-function rulesWithRepair(call, steps, skillMd) {
+function rulesWithRepair(call, steps, skillMd, skill) {
   const names = rulesSteps();
-  const parse = (j) => readRules(j, skillMd);
+  // A request_context the vote's leak gate refuses (12-18, row 71: "This skill is for ...") makes the reply unusable, so
+  // it goes to the same one repair as an unreadable reply; the gate itself is not changed.
+  const parse = (j) => {
+    const ruleSet = readRules(j, skillMd);
+    const { context } = gateProblems(skill, skillMd, ruleSet);
+    if (context.length) throw new Error(`the request_context fails the leak gates: ${context.join('; ')}`);
+    return ruleSet;
+  };
   const savedAt = names.findLastIndex((s) => fs.existsSync(path.join(steps, `${s}.json`)));
   let i = Math.max(savedAt, 0);
   let prompt = rulesPrompt(skillMd);

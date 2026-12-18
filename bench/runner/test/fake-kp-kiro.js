@@ -64,8 +64,10 @@ if (prompt.startsWith('You write benchmark tasks')) {
   kind = 'rules';
   const body = prompt.slice(prompt.indexOf('<<<FILE\n') + 8, prompt.indexOf('\nFILE>>>')).split('---').pop();
   const lines = body.split('\n').filter((l) => l.trim().length >= 12 && !l.startsWith('#'));
-  // The request context names no skill: the vote's leak gate refuses one that says "skill".
-  reply = { request_context: 'A request to review a release plan before it ships.', rules: lines.map((q, i) => ({ q, c: i === 1 ? 'style' : i === lines.length - 1 ? 'generic' : 'useful', o: `Does what line ${i + 1} says.`, w: 'it matters', h: 'a plan' })) };
+  // The request context names no skill: the vote's leak gate refuses one that says "skill". FAKE_KP_LEAKY_RC=1: the
+  // first rules reply says "This skill is for ..." (glm-5 on row 71), and a repair (its prompt quotes the problem) does not.
+  const leaky = process.env.FAKE_KP_LEAKY_RC && !prompt.includes('Your last reply could not be used');
+  reply = { request_context: leaky ? 'This skill is for reviewing a release plan before it ships.' : 'A request to review a release plan before it ships.', rules: lines.map((q, i) => ({ q, c: i === 1 ? 'style' : i === lines.length - 1 ? 'generic' : 'useful', o: `Does what line ${i + 1} says.`, w: 'it matters', h: 'a plan' })) };
 } else if (prompt.startsWith('You write skill benchmark tasks') || prompt.startsWith('You fix skill benchmark tasks')) {
   kind = prompt.startsWith('You fix') ? 'skill-fix' : 'skill-write';
   const rules = jsonAfter('Rules:\n', '\n\n');

@@ -12,13 +12,13 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 const { writeDraft, defaultSelection } = require('../../cap/skillsource.js');
-const { authorSkill, reviewDraft, reviewPlan, planOf, readRules, votePlan, formatNotes } = require('../../cap/skillauthor.js');
+const { authorSkill, reviewDraft, reviewPlan, planOf, readRules, votePlan, formatNotes, rulesPrompt: rulesPromptText, fixPrompt: fixPromptText } = require('../../cap/skillauthor.js');
 const { normalizeForMatch } = require('../../cap/baselineformats.js');
 const { verifyBaselines } = require('../../cap/baselineverify.js');
 
 const FAKE = path.join(__dirname, 'fake-kp-kiro.js');
 const FAKE_SHA = require('node:crypto').createHash('sha256').update(fs.readFileSync(FAKE)).digest('hex');
-process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'SHORT', 'HOMEPATH', 'REJECT', 'STYLE', 'VOTE_LOG', 'BROKEN', 'BROKEN_FIRST', 'COUNTER', 'COPYA', 'UNAVAILABLE'].map((n) => `FAKE_KP_${n}`).join(',');
+process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'SHORT', 'HOMEPATH', 'REJECT', 'STYLE', 'VOTE_LOG', 'BROKEN', 'BROKEN_FIRST', 'COUNTER', 'COPYA', 'UNAVAILABLE', 'LEAKY_RC'].map((n) => `FAKE_KP_${n}`).join(',');
 const SKILL = 'demo-check';
 const SKILL_MD = [
   '---', `name: ${SKILL}`, 'description: Use when asked to check a demo plan before release.', '---', '', '# Demo Check', '',
@@ -296,6 +296,32 @@ test('a batch write that fails its repair too drops that batch, the other batch 
   const n = r.calls().length;
   assert.throws(() => withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid })), thin);
   assert.equal(r.calls().length, n, 'a dropped write stays dropped until --redo-batch a');
+});
+
+// 12-18 row 71: glm-5 wrote "This skill is for ..." as the request_context of 2 skills, which the vote's leak gate
+// refuses, so the skill stopped after one call. The gate stays; the rules step's own repair now gets the problem.
+test('a request_context that fails the leak gate goes back to the writer once as a rules repair, and the vote then runs', (t) => {
+  const r = rig(t);
+  const env = { FAKE_KP_LOG: r.log, FAKE_KP_LEAKY_RC: '1', FAKE_KP_VOTE_LOG: path.join(r.root, 'prompts.jsonl') };
+  const res = withEnv(env, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid, vote: true }));
+  assert.equal(res.status, 'written', JSON.stringify(res.problems));
+  assert.deepEqual(r.calls().slice(0, 2), ['glm-5 rules', 'glm-5 rules'], `the rules call and its repair: ${r.calls().slice(0, 4)}`);
+  const bad = JSON.parse(fs.readFileSync(path.join(r.paid.workDir, 'steps', 'rules.bad-1.json'), 'utf8'));
+  assert.match(bad.text, /This skill is for/);
+  const seen = fs.readFileSync(path.join(r.root, 'prompts.jsonl'), 'utf8');
+  assert.doesNotMatch(seen, /This skill is for/, 'no seat sees the leaky context');
+  const repair = JSON.parse(fs.readFileSync(path.join(r.paid.workDir, 'steps', 'rules.repair1.json'), 'utf8'));
+  assert.ok(repair.text.includes('A request to review'));
+});
+
+test('the rules prompt tells the writer the request_context must not name the skill or the benchmark', () => {
+  assert.match(rulesPromptText('x'), /request_context.*never uses the words skill or benchmark/s);
+});
+
+// 12-18 row 71: the b.fix of task-decomposition removed checks on style rules and left 3 or 4, so all 8 b tasks failed
+// the 5-check floor on the recheck. The fix prompt now says to replace a removed check.
+test('the fix prompt says a removed check is replaced, so a rubric keeps at least 5', () => {
+  assert.match(fixPromptText('x', [], []).replace(/\s+/g, ' '), /replace it with a check on a rule whose class is not style, so every rubric keeps at least 5/);
 });
 
 test('a rules reply that fails its repair too stops the skill after 2 calls, with the problems named', (t) => {
