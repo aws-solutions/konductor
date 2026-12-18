@@ -277,3 +277,65 @@ test('an unknown set, or a reviewer of the writers\' family, makes no call', (t)
   assert.match(r.stderr, /not a calibrated reviewer/);
   assert.equal(fs.existsSync(work), false);
 });
+
+// D-475, row 71: the frozen baselines whose tasks a Claude model wrote (each task file's `model`), in the priority order
+// stale and signed, stale, signed, the rest (stale: baselines-stale-allow.json; signed: cap/baseline-signoffs.json).
+function claudeWrittenParts() {
+  const dir = path.join(REPO, 'bench', 'baselines');
+  const stale = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, 'baselines-stale-allow.json'), 'utf8')).skills);
+  const signed = JSON.parse(fs.readFileSync(path.join(REPO, 'bench', 'cap', 'baseline-signoffs.json'), 'utf8')).signoffs;
+  const claude = fs.readdirSync(dir).sort().filter((s) => fs.statSync(path.join(dir, s)).isDirectory()
+    && fs.readdirSync(path.join(dir, s)).some((f) => /^tasks-.*\.json$/.test(f) && !f.endsWith('.buckets.json')
+      && /claude|anthropic/i.test(JSON.parse(fs.readFileSync(path.join(dir, s, f), 'utf8')).model)));
+  const part = (s) => (stale.has(s) ? (signed[s] ? 0 : 1) : signed[s] ? 2 : 3);
+  return [0, 1, 2, 3].map((p) => claude.filter((s) => part(s) === p));
+}
+
+test('--set d475 --vote authors the 56 Claude-written baselines in priority order with the vote, cap 2750 (row 71)', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const r = dry(d, ['--set', 'd475', '--vote']);
+  if (pinnedMissing(r)) return t.skip('the pinned kiro-cli is not on this host');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const parts = claudeWrittenParts();
+  assert.deepEqual(parts.map((p) => p.length), [5, 43, 7, 1]);
+  assert.deepEqual(skillsOf(r), parts.flat());
+  for (const l of stubRuns(r)) {
+    assert.match(l, / --vote /);
+    assert.match(l, /--cap 2750 /);
+    assert.doesNotMatch(l, /--review-only|--from-source|--rewrite-gone|--reviewer/);
+  }
+  assert.match(r.stdout, /--set d475 --vote --cap-credits 2750/);
+  assert.match(r.stdout, /up to 3248 calls|3248 calls/, 'the dry run names the worst case, 58 calls a skill');
+  assert.equal(fs.existsSync(path.join(d, 'w')), false);
+});
+
+test('--set d475-1 to d475-4 run one part each, with its own share of the cap', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const parts = claudeWrittenParts();
+  for (const [i, cap] of [[1, 250], [2, 2100], [3, 350], [4, 50]]) {
+    const r = dry(d, ['--set', `d475-${i}`, '--vote']);
+    if (pinnedMissing(r)) return t.skip('the pinned kiro-cli is not on this host');
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(skillsOf(r), parts[i - 1], `part ${i}`);
+    for (const l of stubRuns(r)) assert.match(l, new RegExp(`--cap ${cap} `));
+  }
+});
+
+test('--vote is for author sets only, not with --rewrite-gone, and one skill of a voted set is capped at 870 (58 calls)', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  for (const args of [['--set', 'pilot', '--vote'], ['--set', 'michael9', '--vote'], ['--set', 'd-rewrite', '--rewrite-gone', '--vote']]) {
+    const r = dry(d, args);
+    assert.equal(r.status, 64, `${args.join(' ')}: ${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /--vote/);
+  }
+  const one = dry(d, ['--set', 'd475', '--vote', '--skill', 'verification']);
+  if (pinnedMissing(one)) return t.skip('the pinned kiro-cli is not on this host');
+  assert.equal(one.status, 0, one.stdout + one.stderr);
+  assert.deepEqual(skillsOf(one), ['verification']);
+  assert.match(stubRuns(one)[0], /--cap 870 /);
+  const novote = dry(d, ['--set', 'group-e', '--skill', 'app-discovery']);
+  if (!pinnedMissing(novote)) assert.doesNotMatch(stubRuns(novote)[0], / --vote /, 'no --vote unless asked');
+});

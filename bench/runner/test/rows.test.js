@@ -59,15 +59,18 @@ test('the real registry loads, holds every open owner row, and a cap counts as a
   }
 });
 
-test('row 71 (D-475, re-author the Claude-written baselines) is proposed only: no approval, locked until it has a start line', () => {
+test('row 71 (D-475, re-author the Claude-written baselines) is proposed only: its start line is d475 with the vote, and it is locked with no approval', () => {
   const rows = loadRows(REAL_ROWS);
   const r = rows.find((x) => x.id === '71');
   assert.equal(r.approved, null, 'the owner has not approved a cap');
-  assert.match(r.blocked, /no start line/);
+  assert.equal(r.blocked, undefined, 'it has a start line now');
+  assert.deepEqual(r.args, ['--set', 'd475', '--vote', '{caps}']);
+  assert.deepEqual(r.planArgs, ['--set', 'd475', '--vote', '--dry-run']);
   assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap-credits', value: 2750, unit: 'credits' }]);
   assert.match(r.note, /D-475/);
-  const s = setUp([row('71', { approved: null, blocked: r.blocked })]);
+  const s = setUp([row('71', { approved: null })]);
   assert.equal(cmdRunRow({ _: ['71'] }, s.deps), 1);
+  assert.match(s.lines.join('\n'), /cap not approved/);
   assert.deepEqual(s.calls, [], 'nothing starts');
 });
 
