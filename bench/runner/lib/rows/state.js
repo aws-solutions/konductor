@@ -2,7 +2,8 @@
 'use strict';
 
 // What state each row is in, read from the machine and not kept by hand: a live process (running), a done-file, or the record
-// `bench run-row` writes at <workspace>/reports/rows/<id>.json ({started, pid, ended, exit}). A record is plain JSON, so a row
+// `bench run-row` writes at <workspace>/reports/rows/<id>.json ({started, pid, ended, exit}, plus stop: the failing stage's STOP
+// line from <id>.log, which keeps the stages' output). A record is plain JSON, so a row
 // that ran before run-row existed is marked done by writing {"exit": 0} there.
 
 const fs = require('node:fs');

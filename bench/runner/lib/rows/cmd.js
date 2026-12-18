@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { loadRegistry, rowsFilePath, checkoutDir } = require('./registry.js');
-const { listProcs, rowStates, writeRecord, procStart } = require('./state.js');
+const { listProcs, rowStates, writeRecord, procStart, stateDir } = require('./state.js');
 const { buildCommands, awsProfileProblem } = require('./command.js');
 const { fetchPin, pinTree } = require('./pin.js');
 const { signinLine } = require('./signin.js');
@@ -105,18 +105,62 @@ function refusals(row, { ws, rows, states }, opts) {
 const shown = (c) => `${Object.entries(c.env).filter(([k]) => !k.startsWith('KONDUCTOR_')).map(([k, v]) => `${k}=${v}`).join(' ')} ${c.cmd === 'bash' ? 'bash' : 'node'} ${c.args.join(' ')}`.trim();
 
 /**
+ * The real stage start. With `o.log`, bash runs the stage with its stdout and stderr through tee, so the terminal still
+ * shows them live and the log keeps a copy; pipefail keeps the stage's own exit code.
+ */
+function teeSpawn(cmd, args, o) {
+  const { log, ...rest } = o;
+  if (!log) return spawnSync(cmd, args, rest);
+  return spawnSync('bash', ['-c', 'set -o pipefail; log=$1; shift; "$@" 2>&1 | tee -a "$log"', 'run-row', log, cmd, ...args], rest);
+}
+
+/** Bytes of the log read back for a stop line: a job's STOP line is near its end. */
+const STOP_TAIL_BYTES = 65536;
+
+/**
+ * The line that says why a stage failed, from what it wrote to `log` after byte `from`: its last `STOP (` line (job.js
+ * prints `STOP (<kind>): <message>`, the message naming the failed call), else its last line that is not JSON; cut to
+ * 400 characters. null when the stage wrote nothing or the log cannot be read.
+ */
+function stopLine(log, from) {
+  let text;
+  try {
+    const fd = fs.openSync(log, 'r');
+    try {
+      const size = fs.fstatSync(fd).size;
+      const start = Math.max(from, size - STOP_TAIL_BYTES);
+      const buf = Buffer.alloc(Math.max(0, size - start));
+      fs.readSync(fd, buf, 0, buf.length, start);
+      text = buf.toString('utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return null;
+  }
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const line = lines.filter((l) => l.startsWith('STOP (')).pop() || lines.filter((l) => !l.startsWith('{')).pop();
+  return line ? line.slice(0, 400) : null;
+}
+
+const logSize = (log) => { try { return fs.statSync(log).size; } catch { return 0; } };
+
+/**
  * Runs each invocation in turn (inherited stdio), stopping at the first failure; returns that exit code, or 0. An exit
  * code in `continueOn` (the row's continueOnExit, e.g. 3 = a partial job) does not stop the row: the next invocation
- * runs, and the row returns the highest such code once all have run.
+ * runs, and the row returns the highest such code once all have run. With `seen.log` (a start), each stage's output is
+ * copied there too, and `seen.stop` is set to the stopLine of the stage that ends the row with a failure.
  */
-function runAll(cmds, ws, deps, continueOn = [], stopped = () => null) {
-  const spawn = deps.spawn || spawnSync;
+function runAll(cmds, ws, deps, continueOn = [], stopped = () => null, seen = {}) {
+  const spawn = deps.spawn || teeSpawn;
   let passed = 0;
   for (const c of cmds) {
     if (stopped()) return passed;
     deps.out(`> ${shown(c)}`);
-    const r = spawn(c.cmd, c.args, { env: { ...process.env, ...c.env }, stdio: 'inherit', cwd: ws });
+    const from = seen.log ? logSize(seen.log) : 0;
+    const r = spawn(c.cmd, c.args, { env: { ...process.env, ...c.env }, stdio: 'inherit', cwd: ws, ...(seen.log ? { log: seen.log } : {}) });
     const code = r.status === null || r.status === undefined ? 1 : r.status;
+    if (code !== 0 && seen.log) seen.stop = stopLine(seen.log, from);
     if (stopped()) return code;
     if (code === 0) continue;
     if (!continueOn.includes(code)) return code;
@@ -138,6 +182,9 @@ const STOP_SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 };
 function startRow(row, c, cmds, deps, extra = {}) {
   const rec = { started: new Date().toISOString(), pid: process.pid, pidStart: procStart(process.pid), ...extra };
   writeRecord(c.ws, row.id, rec);
+  // The stages' output, kept beside the record (owner-only: a stage may print paths and prompts), appended per start.
+  const seen = { log: path.join(stateDir(c.ws), `${row.id}.log`) };
+  fs.appendFileSync(seen.log, `== run-row ${row.id}: start ${rec.started}, pid ${process.pid}\n`, { mode: 0o600 });
   const signals = deps.signals || process;
   let signal = null;
   const handlers = Object.keys(STOP_SIGNALS).map((s) => [s, () => { signal = signal || s; }]);
@@ -145,14 +192,15 @@ function startRow(row, c, cmds, deps, extra = {}) {
   let exit = 1;
   let error = null;
   try {
-    exit = runAll(cmds, c.ws, deps, row.continueOnExit || [], () => signal);
+    exit = runAll(cmds, c.ws, deps, row.continueOnExit || [], () => signal, seen);
   } catch (e) {
     error = String(e && e.message ? e.message : e).slice(0, 400);
     (deps.err || console.error)(`run-row: row ${row.id} stopped: ${error}`);
   } finally {
     for (const [s, h] of handlers) signals.removeListener(s, h);
     if (signal) exit = 128 + STOP_SIGNALS[signal];
-    writeRecord(c.ws, row.id, { ...rec, ended: new Date().toISOString(), exit, ...(signal ? { signal } : {}), ...(error ? { error } : {}) });
+    const stop = exit && seen.stop ? { stop: seen.stop } : {};
+    writeRecord(c.ws, row.id, { ...rec, ended: new Date().toISOString(), exit, ...(signal ? { signal } : {}), ...(error ? { error } : {}), ...stop });
   }
   return exit;
 }
@@ -226,4 +274,4 @@ function cmdRunRow(opts, deps = {}) {
   }
 }
 
-module.exports = { cmdRows, cmdRunRow, renderRows };
+module.exports = { cmdRows, cmdRunRow, renderRows, teeSpawn };

@@ -59,6 +59,23 @@ test('the real registry loads, holds every open owner row, and a cap counts as a
   }
 });
 
+test('row 56-b2f is row 56-b2 with only its config changed, and that config changes only the grok width and timeout', () => {
+  const rows = loadRows(REAL_ROWS);
+  const b2 = rows.find((x) => x.id === '56-b2');
+  const fast = rows.find((x) => x.id === '56-b2f');
+  const OLD = 'worktrees/r56-bench/bench/ops/row56/config-56-b2.json';
+  const NEW = 'worktrees/rows/bench/ops/row56/config-56-b2f.json';
+  assert.ok(b2.each.every((e) => e.at(-1) === OLD), 'the default row 56-b2 keeps its own config');
+  assert.deepEqual(fast.each, b2.each.map((e) => [...e.slice(0, -1), NEW]));
+  for (const k of ['checkout', 'script', 'env', 'args', 'planArgs', 'caps', 'needs', 'continueOnExit', 'pinSkills']) assert.deepEqual(fast[k], b2[k], k);
+  const read = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'row56', f), 'utf8'));
+  const a = read('config-56-b2.json');
+  const b = read('config-56-b2f.json');
+  assert.deepEqual([a.judge_concurrency_by_seat, a.judge_timeout_ms_by_seat], [{ grok: 2 }, { grok: 720000 }]);
+  assert.deepEqual([b.judge_concurrency_by_seat, b.judge_timeout_ms_by_seat], [{ grok: 4 }, { grok: 900000 }]);
+  assert.deepEqual({ ...b, judge_concurrency_by_seat: a.judge_concurrency_by_seat, judge_timeout_ms_by_seat: a.judge_timeout_ms_by_seat }, a);
+});
+
 test('row 71 (D-475, re-author the Claude-written baselines) is proposed only: its start line is d475 with the vote, and it is locked with no approval', () => {
   const rows = loadRows(REAL_ROWS);
   const r = rows.find((x) => x.id === '71');
@@ -554,6 +571,47 @@ test('run-row on SIGHUP, SIGINT or SIGTERM starts no further stage and stamps en
     assert.equal(rec.signal, sig);
     assert.equal(signals.listenerCount(sig), 0, 'the handlers are removed after the row');
   }
+});
+
+// 12-18 07:12: 56-b2 stopped on exit 4 and its record held only the exit; the STOP line naming the failed grok call went
+// to the terminal alone. A start now keeps the stages' output in reports/rows/<id>.log and puts the last STOP line in the record.
+test('run-row puts the STOP line of the stage that ended the row in its record, read from the row log', () => {
+  const s = setUp([row('7', { args: ['{each}'], each: [['a'], ['b']] })]);
+  const logs = [];
+  s.deps.spawn = (cmd, args, o) => {
+    logs.push(o.log);
+    const first = args.includes('a');
+    fs.appendFileSync(o.log, first ? 'STOP (spend): an older stage\n' : 'judge: run k1\nSTOP (credentials): grok call failed: ExpiredTokenException\n{"exit_code":4}\n');
+    return { status: first ? 0 : 4 };
+  };
+  assert.equal(cmdRunRow({ _: ['7'] }, s.deps), 4);
+  assert.deepEqual(logs, Array(2).fill(path.join(s.ws, 'reports', 'rows', '7.log')));
+  const rec = record(s.ws, '7');
+  assert.equal(rec.exit, 4);
+  assert.equal(rec.stop, 'STOP (credentials): grok call failed: ExpiredTokenException');
+  assert.equal(fs.statSync(logs[0]).mode & 0o777, 0o600);
+});
+
+test('run-row records no stop for a row that passes, and the last output line for a failed stage with no STOP line', () => {
+  const s = setUp([row('7'), row('8')]);
+  s.deps.spawn = (cmd, args, o) => { fs.appendFileSync(o.log, 'all good\n'); return { status: 0 }; };
+  assert.equal(cmdRunRow({ _: ['7'] }, s.deps), 0);
+  assert.equal(record(s.ws, '7').stop, undefined);
+  s.deps.spawn = (cmd, args, o) => { fs.appendFileSync(o.log, 'starting\nError: bad flag\n\n'); return { status: 64 }; };
+  assert.equal(cmdRunRow({ _: ['8'] }, s.deps), 64);
+  assert.equal(record(s.ws, '8').stop, 'Error: bad flag');
+});
+
+test('teeSpawn shows a stage on the terminal and copies it to the log, keeping its own exit code', () => {
+  const { teeSpawn } = require('../lib/rows/cmd.js');
+  const dir = fs.realpathSync(mkScratch('tee-'));
+  const log = path.join(dir, 'row.log');
+  const script = 'console.log("STOP (credentials): x"); console.error("on stderr"); process.exit(4)';
+  const r = teeSpawn(process.execPath, ['-e', script], { env: process.env, stdio: 'pipe', cwd: dir, log, encoding: 'utf8' });
+  assert.equal(r.status, 4);
+  assert.match(r.stdout, /STOP \(credentials\): x/);
+  assert.match(fs.readFileSync(log, 'utf8'), /STOP \(credentials\): x\n[^]*on stderr/);
+  assert.equal(teeSpawn(process.execPath, ['-e', 'process.exit(0)'], { env: process.env, stdio: 'pipe', cwd: dir, log }).status, 0);
 });
 
 test('run-row records the start time of its own pid beside the pid', () => {

@@ -2350,6 +2350,24 @@ test('4 judgments in a row that fail every try stop the job (systemic); nothing 
     assert.equal(summary.remaining, 30);
   }));
 
+// Row 56-b2f (12-18) resumes 56-b2's run folders with grok at 4 calls at once and a 900 s timeout: neither setting may
+// make a stored judgment stale, or the faster row would pay to judge again what 56-b2 already judged.
+test('judge concurrency and judge timeout are not judgment inputs: judgments made under one setting stay current under another', () =>
+  withRepo(async ({ layout, config, tmpRoot, run }) => {
+    const first = await run(stubJudge(), { config: helpers.exampleConfig({ judge_concurrency: 1, judge_concurrency_by_seat: { xai: 2 }, judge_timeout_ms_by_seat: { xai: 720000 } }) });
+    assert.equal(first.status, 'done', JSON.stringify(first.stop));
+    const fast = helpers.exampleConfig({ judge_concurrency: 1, judge_concurrency_by_seat: { xai: 4 }, judge_timeout_ms: 300000, judge_timeout_ms_by_seat: { xai: 900000 } });
+    const stub = stubJudge();
+    const again = await run(stub, { config: fast });
+    assert.equal(stub.calls.length, 0, 'nothing is judged again');
+    assert.equal(again.pending, 0);
+    const digests = (cfg) => judgeJob.planJudging({ layout, config: cfg, skills: [SKILL], scale: 'items',
+      judgeInput: require('../../../scripts/bench/lib/judge-input').createJudgeInput({ literals: [] }), armsTmpRoot: tmpRoot,
+    }).jobs.map((job) => `${job.label} ${job.inputs.input_sha256}`);
+    assert.deepEqual(digests(fast), digests(config));
+    assert.ok(digests(fast).length > 0);
+  }));
+
 // ---- a provider outage (row 54, 12-11: Ergo 'temporarily unavailable'), waited out per seat like D-444 ------------
 const UNAVAILABLE = "kiro-cli exit 1, status null: an error in the response stream: The model you've selected is temporarily unavailable.";
 const oneAtATime = () => helpers.exampleConfig({ judge_concurrency: 1, judge_concurrency_by_seat: { xai: 1 } });
