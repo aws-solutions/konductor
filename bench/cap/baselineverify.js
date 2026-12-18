@@ -61,6 +61,9 @@ const HOME_PATH = /\/(?:Users|home)\/[^\s/"'\\]+\/|[A-Za-z]:\\{1,2}Users\\{1,2}/
 /** The secret part of a match: after the name and separator for the named shapes, the whole match otherwise. */
 const secretOf = (m) => (m[2] === undefined ? m[0] : m[0].slice(m[1].length + m[2].length));
 
+/** The 12-digit numbers in `text` (AWS account-id shaped) that are not the AWS documentation example ids. */
+const accountNumbersIn = (text) => (String(text).match(TWELVE_DIGITS) || []).filter((d) => !AWS_EXAMPLE_ACCOUNTS.includes(d));
+
 /**
  * Findings for the text of one file: credential-shaped strings, home-directory paths, 12-digit numbers.
  * @param {string} key the file's manifest key, named in each finding
@@ -73,7 +76,7 @@ function scanText(key, text) {
   }
   const findings = Object.entries(counts).map(([name, n]) => `${key}: credential-shaped text (${name}, ${n} found)`);
   if (HOME_PATH.test(text)) findings.push(`${key}: a home-directory path`);
-  const numbers = (text.match(TWELVE_DIGITS) || []).filter((d) => !AWS_EXAMPLE_ACCOUNTS.includes(d));
+  const numbers = accountNumbersIn(text);
   if (numbers.length) findings.push(`${key}: ${numbers.length} 12-digit number(s) that are not AWS documentation account ids (first ends in ${numbers[0].slice(-4)})`);
   return findings;
 }
@@ -242,4 +245,4 @@ function verifyBaselines({ dir, skillsDir }) {
   return { problems, warnings, fileCount: files.size, skillCount: skills.size, manifest, skills };
 }
 
-module.exports = { MANIFEST_NAME, scanText, readSkillBaseline, verifyBaselines };
+module.exports = { MANIFEST_NAME, scanText, accountNumbersIn, readSkillBaseline, verifyBaselines };
