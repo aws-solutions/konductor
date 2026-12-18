@@ -99,6 +99,21 @@ test('a tests check under the container grader fails the fixture, passes the ref
   assert.ok(runs.every((l) => l.includes('--network none') && /-v \S+\/hidden-[^:]+:\/grade/.test(l)), runs.join('\n'));
 });
 
+// The real docker, opt-in: BENCH_GRADER_IMAGE names a local node image (pinned digest, e.g. node@sha256:...), else skipped.
+test('a real container grades the fixture 0 and the solution 36/36 (BENCH_GRADER_IMAGE)', { skip: !process.env.BENCH_GRADER_IMAGE && 'set BENCH_GRADER_IMAGE to a local node image' }, () => {
+  const root = tmp();
+  const grader = graderOf({ grader: 'container', 'grader-image': process.env.BENCH_GRADER_IMAGE });
+  const task = loadTasks().get('hard-quota-service');
+  const check = task.checks.find((c) => c.type === 'tests');
+  const { NODE_TEST_CONTEXT, ...env } = process.env;
+  const opts = { hiddenDir: task.hiddenDir, pristineDir: task.fixtureDir, scratchDir: path.join(root, 'scratch'), env, grader };
+  assert.equal(evalCheck(task.fixtureDir, check, opts).passed, false);
+  const after = path.join(root, 'after');
+  fs.cpSync(task.fixtureDir, after, { recursive: true });
+  fs.cpSync(path.join(task.hiddenDir, '..', '..', 'solutions', task.id), after, { recursive: true });
+  assert.match(evalCheck(after, check, opts).detail, /^36\/36 hidden tests passed \(graded in a fresh /);
+});
+
 test('without a grader the tests check runs as before, with no container', () => {
   const root = tmp();
   const { log } = fakeDocker(root);

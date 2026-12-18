@@ -49,8 +49,11 @@ node bench/runner/bench.js run --suite hard --arms vanilla --tasks hard-quota-se
 The container mounts only the graded copy (at `/grade`), runs as your user with `--network none`, `--cap-drop ALL` and
 `no-new-privileges`, and gets no host variable except the two bench input files a hidden test may read
 (`BENCH_CONVERSATION`, `BENCH_FINAL_TEXT`), mounted read-only. `--grader-image IMAGE` picks the image (default
-`node:22.12.0-bookworm-slim`). The bench never pulls it: without docker, or without the image on the host, the run stops
-before any agent starts. Each check's detail then ends `(graded in a fresh IMAGE container)`.
+`node:22.12.0-bookworm-slim`; pin it by digest, for example
+`node@sha256:35531c52ce27b6575d69755c73e65d4468dba93a25644eed56dc12879cae9213`, that tag's digest on 2026-12-18). The bench never pulls it: without docker, or without the image on the host, the run stops
+before any agent starts. Each check's detail then ends `(graded in a fresh IMAGE container)`. `grader.test.js` checks
+the wiring with a fake docker; set `BENCH_GRADER_IMAGE` to a local node image to grade a real task in a real container
+too (the fixture fails, the reference solution passes 36 of 36).
 
 Two kinds of task are unchanged. A real-repository task's tests keep their own runner and isolation. A plant task is
 graded from the gateway's and the simulator's logs, which the gateway writes outside the agent's workspace, so its
