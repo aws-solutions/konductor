@@ -28,7 +28,10 @@ const log = process.env.FAKE_LOG;
 const ak = Object.fromEntries(a.flatMap((x, i) => (x === '--ak' ? [a[i + 1].split('=')] : [])).map(([k, ...v]) => [k, v.join('=')]));
 const copy = ak.auth_copy;
 const st = copy && fs.existsSync(copy) ? fs.statSync(copy) : null;
+const src = a.includes('--mounts') ? JSON.parse(f('--mounts'))[0].source : null;
+const ms = src && fs.existsSync(src) ? fs.statSync(src) : null;
 fs.appendFileSync(log, JSON.stringify({ args: a, dry: a.includes('--dry-run'), telemetry: process.env.HARBOR_TELEMETRY, apiKey: 'KIRO_API_KEY' in process.env,
+  sessionMode: ms ? (ms.mode & 0o777).toString(8) : null, sessionEmpty: ms ? fs.readdirSync(src).length === 0 : null,
   copyMode: st ? (st.mode & 0o777).toString(8) : null, dirMode: st ? (fs.statSync(path.dirname(copy)).mode & 0o777).toString(8) : null }) + '\\n');
 if (a.includes('--dry-run')) { console.log('Dry run OK — 1 trial(s); nothing was run.'); process.exit(0); }
 const mount = JSON.parse(f('--mounts'))[0].source;
@@ -114,10 +117,22 @@ test('a paid run makes the 4 trials one at a time, each with its own owner-only 
     const k = ak(c);
     assert.ok(!fs.existsSync(k.auth_copy), 'the sign-in copy is deleted after its trial');
     assert.ok(k.auth_copy.startsWith(path.join(r.dir, 'hp')), 'the copy sits in the pilot folder, outside the repo');
-    const [m] = JSON.parse(arg(c, '--mounts'));
+    const mounts = JSON.parse(arg(c, '--mounts'));
+    assert.equal(mounts.length, 1, 'one mount only');
+    const [m] = mounts;
     assert.equal(m.type, 'bind');
-    assert.ok(!m.source.includes('auth'), 'only the session folder is mounted, never the sign-in copy');
+    // A fresh, empty, owner-only folder of this trial only: never the owner's Kiro data, sessions or sign-in.
+    assert.equal(m.source, path.join(r.dir, 'hp', 'trials', arg(c, '--job-name'), 'session'));
+    assert.equal(c.sessionMode, '700');
+    assert.equal(c.sessionEmpty, true, 'the session folder is empty when the trial starts');
     assert.equal(m.target, '/root/.kiro/sessions');
+    assert.ok(!fs.existsSync(path.dirname(m.source)), 'the trial folder is deleted after the trial');
+    const rec = path.join(r.dir, 'hp', 'records', arg(c, '--job-name'), 'session');
+    const file = path.join(rec, 'ws1', 'sess_a1', 'messages.jsonl');
+    assert.ok(fs.existsSync(file), 'the session is kept for the run record');
+    assert.equal((fs.statSync(file).mode & 0o222), 0, 'the kept copy is read-only');
+    // Files read-only (0444); folders owner-only (0700), so the record can still be removed by its owner.
+    assert.equal((fs.statSync(rec).mode & 0o777).toString(8), '700');
   }
   assert.deepEqual(runs.map((c) => [arg(c, '-d'), ak(c).arm]), [['hello-world', 'konductor'], ['hello-world', 'vanilla'], ['terminal-bench@2.0', 'konductor'], ['terminal-bench@2.0', 'vanilla']]);
   assert.deepEqual(r.ledger().filter((e) => e.type === 'settle').map((e) => e.credits), [2, 2, 2, 2]);

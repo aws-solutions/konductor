@@ -10,16 +10,18 @@
 //
 // Spend: the row's own ledger (<HP_DIR>/ledger.jsonl), not Harbor. Before each trial the spend so far plus a reserve of
 // 1.1 x the larger of the per-trial limit and the largest charge so far must fit the cap, or the pilot stops (exit 3).
-// During a trial, the trial's Kiro session folder is bind-mounted to the host and read as it grows (credit-watch.js
-// makeSplitReader); past the per-trial limit the trial is killed and charged at least the limit. A trial with no credit
-// reading is charged its reserve.
+// The one bind mount: a fresh, empty, owner-only <HP_DIR>/trials/<id>/session on the host as the container's
+// /root/.kiro/sessions, read as it grows (credit-watch.js makeSplitReader); past the per-trial limit the trial is killed
+// and charged at least the limit. A trial with no credit reading is charged its reserve. After the trial the folder is
+// copied to <HP_DIR>/records/<id>/session (files read-only) and the trial folder is deleted.
 //
 // The sign-in: Kiro authenticates from its sign-in database, never a KIRO_API_KEY. Each trial gets its own copy in an
 // owner-only folder under <HP_DIR>/trials/<id> (outside home and the repo), passed to the agent by path; the agent uploads
 // it into the running container (a copy, not a mount, so the container cannot write back to it), keeps it owner-only
 // under the agent's HOME, outside /logs, and deletes it before Harbor removes the container (--delete). The launcher
-// deletes the host copy when the trial ends, however it ends. It never reads or prints the database; only the session
-// folder is mounted. The container publishes no port; Harbor's usage stats are off (HARBOR_TELEMETRY=off).
+// deletes the host copy when the trial ends, however it ends. It never reads or prints the database. The container
+// publishes no port; Harbor's usage stats are off (HARBOR_TELEMETRY=off). Outbound traffic is Docker's default: Harbor
+// 0.28.0 applies an allow-list only to tasks that declare one, and these two do not (DEBT D-476).
 //
 // Env: KONDUCTOR_WS (required), HP_DIR (default /var/tmp/konductor-harbor-pilot), HP_HARBOR (the pinned Harbor 0.28.0 venv),
 // HP_KONDUCTOR_DIR and HP_KONDUCTOR_SHA (the konductor v2.1.0 linux musl release binary), KBIN and KBIN_SHA (the pinned
@@ -118,6 +120,25 @@ function harborCredits(jobDir) {
   return found.length ? found.reduce((s, c) => s + c, 0) : null;
 }
 
+/**
+ * Copies the trial's session folder to <HP_DIR>/records/<id>/session for the run record: regular files only (no link is
+ * followed or copied), files read-only, folders owner-only. The mounted folder itself is deleted by the caller.
+ */
+function keepSession(id, session) {
+  const dest = path.join(DIR, 'records', id, 'session');
+  fs.rmSync(path.dirname(dest), { recursive: true, force: true });
+  const copy = (from, to) => {
+    fs.mkdirSync(to, { recursive: true, mode: 0o700 });
+    for (const e of fs.existsSync(from) ? fs.readdirSync(from, { withFileTypes: true }) : []) {
+      if (e.isDirectory()) copy(path.join(from, e.name), path.join(to, e.name));
+      else if (e.isFile()) { fs.copyFileSync(path.join(from, e.name), path.join(to, e.name)); fs.chmodSync(path.join(to, e.name), 0o444); }
+    }
+    fs.chmodSync(to, 0o700);
+  };
+  copy(session, dest);
+  fs.chmodSync(path.dirname(dest), 0o700);
+}
+
 /** Runs one trial; resolves { code, killed, split }. The sign-in copy is deleted in the caller's finally. */
 function runTrial(t, { authCopy, sessions }) {
   return new Promise((resolve) => {
@@ -144,20 +165,25 @@ async function paid(cap) {
     const reserve = reserveOf(largest);
     if (spent + reserve > cap) die(3, `STOP: the next trial could pass the cap: spent ${spent} + reserve ${reserve} > ${cap}; nothing more starts`);
     book({ type: 'reserve', id: t.id, credits: reserve });
+    // The trial's own folder: a fresh, empty, owner-only `session` (the one bind mount) and the sign-in copy (uploaded,
+    // never mounted). Nothing of the owner's Kiro data is mounted.
     const trialDir = path.join(DIR, 'trials', t.id);
+    const session = path.join(trialDir, 'session');
     fs.rmSync(trialDir, { recursive: true, force: true });
-    fs.mkdirSync(path.join(trialDir, 'sessions'), { recursive: true, mode: 0o700 });
+    fs.mkdirSync(session, { recursive: true, mode: 0o700 });
     fs.chmodSync(trialDir, 0o700);
-    fs.chmodSync(path.join(trialDir, 'sessions'), 0o700);
+    fs.chmodSync(session, 0o700);
     const authCopy = path.join(trialDir, 'auth.sqlite3');
     let result;
     try {
       fs.copyFileSync(AUTH_DB, authCopy);
       fs.chmodSync(authCopy, 0o600);
       say(`\nPAID trial ${t.name} ${t.arm} (reserve ${reserve}, spent so far ${spent} of ${cap})`);
-      result = await runTrial(t, { authCopy, sessions: path.join(trialDir, 'sessions') });
+      result = await runTrial(t, { authCopy, sessions: session });
     } finally {
       fs.rmSync(authCopy, { force: true });
+      keepSession(t.id, session);
+      fs.rmSync(trialDir, { recursive: true, force: true });
     }
     const real = harborCredits(path.join(DIR, 'jobs', t.id));
     const measured = real ?? result.split;
@@ -176,7 +202,7 @@ function plan(cap) {
   say(`spend: before each trial, spent (now ${spent}) + 1.1 x max(${TRIAL_LIMIT}, the largest charge) (now ${reserveOf(largest)}) must fit ${cap}; a trial past ${TRIAL_LIMIT} is killed`);
   const results = checks(cap);
   for (const t of TRIALS) {
-    const r = spawnSync(HARBOR, harborArgs(t, { authCopy: path.join(DIR, 'trials', t.id, 'auth.sqlite3'), sessions: path.join(DIR, 'trials', t.id, 'sessions'), dry: true }), { encoding: 'utf8', env: childEnv() });
+    const r = spawnSync(HARBOR, harborArgs(t, { authCopy: path.join(DIR, 'trials', t.id, 'auth.sqlite3'), sessions: path.join(DIR, 'trials', t.id, 'session'), dry: true }), { encoding: 'utf8', env: childEnv() });
     results.push([`harbor run --dry-run of trial ${t.name} ${t.arm}`, r.status === 0]);
   }
   for (const [label, pass] of results) say(`${pass ? 'PASS' : 'FAIL'}  ${label}`);
