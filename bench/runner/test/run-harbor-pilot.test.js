@@ -25,6 +25,7 @@ const a = process.argv.slice(2);
 if (a[0] === '--version') { console.log('0.28.0'); process.exit(0); }
 const f = (k) => a[a.indexOf(k) + 1];
 const log = process.env.FAKE_LOG;
+fs.appendFileSync(path.join(path.dirname(log), 'harbor-env.log'), 'DOCKER_CONFIG=' + process.env.DOCKER_CONFIG + '\\n');
 const ak = Object.fromEntries(a.flatMap((x, i) => (x === '--ak' ? [a[i + 1].split('=')] : [])).map(([k, ...v]) => [k, v.join('=')]));
 const copy = ak.auth_copy;
 const st = copy && fs.existsSync(copy) ? fs.statSync(copy) : null;
@@ -51,18 +52,30 @@ function rig() {
   const kbin = w('pin/kiro-cli', '#!/bin/sh\necho "kiro-cli 3.7.0"\n', 0o755);
   const kon = w('konductor/konductor', '#!/bin/sh\necho "konductor 2.1.0"\n', 0o755);
   const harbor = w('harbor', FAKE_HARBOR, 0o755);
-  const docker = w('docker', '#!/bin/sh\nexit 0\n', 0o755);
+  // The fake docker logs the DOCKER_CONFIG it was given; `compose version` answers only when that config names a plugin
+  // folder (cliPluginsExtraDirs) holding docker-compose, as the real CLI finds the plugin (12-18: this host has none).
+  const docker = w('docker', `#!/bin/sh
+echo "$* DOCKER_CONFIG=$DOCKER_CONFIG" >> "$FAKE_DOCKER_LOG"
+if [ "$1" = compose ]; then
+  dir=$(node -e 'try { console.log(require(process.argv[1]).cliPluginsExtraDirs[0]) } catch { }' "$DOCKER_CONFIG/config.json")
+  [ -n "$dir" ] && [ -x "$dir/docker-compose" ] || { echo "docker: 'compose' is not a docker command." >&2; exit 1; }
+fi
+exit 0
+`, 0o755);
+  const compose = w('docker-cli/cli-plugins/docker-compose', '#!/bin/sh\necho "Docker Compose version v5.8.1"\n', 0o755);
   const auth = w('home/.local/share/kiro-cli/data.sqlite3', 'SIGNIN-BYTES', 0o600);
   const log = path.join(dir, 'harbor-calls.log');
   const env = {
     PATH: process.env.PATH, HOME: path.join(dir, 'home'), KONDUCTOR_WS: dir, HP_DIR: path.join(dir, 'hp'), HP_HARBOR: harbor,
     HP_KONDUCTOR_DIR: path.dirname(kon), HP_KONDUCTOR_SHA: sha(kon), KBIN: kbin, KBIN_SHA: sha(kbin), HP_AUTH_DB: auth, HP_DOCKER: docker,
     HP_LOADAVG: w('load', '0.5 0.5 0.5 1/1 1\n'), HP_POLL_MS: '20', FAKE_LOG: log,
+    HP_COMPOSE: compose, HP_COMPOSE_SHA: sha(compose), FAKE_DOCKER_LOG: path.join(dir, 'docker-calls.log'),
   };
   const run = (args, over = {}) => { const r = spawnSync(process.execPath, [LAUNCHER, ...args], { env: { ...env, ...over }, encoding: 'utf8', timeout: 30000 }); return { code: r.status, out: `${r.stdout}${r.stderr}` }; };
   const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+  const dockerCalls = () => (fs.existsSync(env.FAKE_DOCKER_LOG) ? fs.readFileSync(env.FAKE_DOCKER_LOG, 'utf8').trim().split('\n') : []);
   const ledger = () => { const f = path.join(dir, 'hp', 'ledger.jsonl'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []; };
-  return { dir, run, calls, ledger, w };
+  return { dir, run, calls, ledger, w, dockerCalls, env };
 }
 
 const arg = (c, k) => c.args[c.args.indexOf(k) + 1];
@@ -168,6 +181,53 @@ test('a trial that exits non-zero stops the pilot, charges its reserve when no c
   assert.match(p.out, /trial hello-world konductor: harbor exited 2/);
   const [s] = r.ledger().filter((e) => e.type === 'settle');
   assert.equal(s.credits, 5.5);
+});
+
+// 12-18 18:09: row 70's 3 trials failed at `docker compose` (no compose plugin on the host), before any container or Kiro
+// started, and each was charged its reserve (18.21 counted for 0 real).
+test('the plan checks `docker compose version` through the pinned plugin, given by a DOCKER_CONFIG of its own, and harbor gets it', () => {
+  const r = rig();
+  const bad = r.run(['--cap', '25', '--dry-run'], { HP_COMPOSE_SHA: 'a'.repeat(64) });
+  assert.equal(bad.code, 1);
+  assert.match(bad.out, /FAIL  docker compose plugin/);
+  const gone = r.run(['--cap', '25', '--dry-run'], { HP_COMPOSE: path.join(r.dir, 'none', 'docker-compose') });
+  assert.match(gone.out, /FAIL  docker compose answers/);
+  const d = r.run(['--cap', '25', '--dry-run']);
+  assert.equal(d.code, 0, d.out);
+  assert.match(d.out, /PASS  docker compose answers/);
+  const cfg = path.join(r.dir, 'hp', 'docker-config');
+  assert.ok(r.dockerCalls().some((l) => l === `compose version DOCKER_CONFIG=${cfg}`), r.dockerCalls().join('\n'));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(cfg, 'config.json'), 'utf8')), { cliPluginsExtraDirs: [path.dirname(r.env.HP_COMPOSE)] });
+  assert.equal((fs.statSync(cfg).mode & 0o777).toString(8), '700');
+  const env = fs.readFileSync(path.join(r.dir, 'harbor-env.log'), 'utf8');
+  assert.match(env, new RegExp(`DOCKER_CONFIG=${cfg}`));
+});
+
+test('a trial whose environment never started settles at 0, not its reserve; the pilot stops and a rerun asks it again', () => {
+  const r = rig();
+  const never = FAKE_HARBOR.replace('split(credits);', `const t = path.join(f('-o'), f('--job-name'), 'trial-1'); fs.mkdirSync(t, { recursive: true });
+fs.writeFileSync(path.join(t, 'result.json'), JSON.stringify({ agent_setup: null, agent_execution: null, exception_info: { exception_type: 'RuntimeError', exception_message: 'Docker compose command failed' } }));
+process.exit(0);`);
+  const p = r.run(['--cap', '25'], { HP_HARBOR: r.w('never-harbor', never, 0o755) });
+  assert.equal(p.code, 1, p.out);
+  assert.match(p.out, /trial hello-world konductor: 0 credits \(the agent never started: RuntimeError: Docker compose command failed\)/);
+  const settles = r.ledger().filter((e) => e.type === 'settle');
+  assert.deepEqual(settles.map((e) => [e.id, e.credits, e.failed]), [['hello-world-konductor', 0, true]]);
+  const again = r.run(['--cap', '25']);
+  assert.equal(again.code, 0, again.out);
+  assert.equal(r.calls().filter((c) => !c.dry).length, 5, 'the failed trial is asked again, then the other 3');
+  assert.ok(fs.readdirSync(path.join(r.dir, 'hp', 'jobs-failed')).some((n) => n.startsWith('hello-world-konductor-')), 'its old Harbor job folder is kept aside');
+});
+
+test('a void line takes back an earlier settle: it counts nothing and its trial runs again', () => {
+  const r = rig();
+  fs.mkdirSync(path.join(r.dir, 'hp'), { recursive: true });
+  fs.writeFileSync(path.join(r.dir, 'hp', 'ledger.jsonl'), [
+    { type: 'reserve', id: 'hello-world-konductor', credits: 5.5 }, { type: 'settle', id: 'hello-world-konductor', credits: 5.5, real: null, split: null, exit: 0 },
+    { type: 'void', id: 'hello-world-konductor', why: 'no container started' }].map((e) => JSON.stringify(e)).join('\n') + '\n');
+  assert.match(r.run(['--cap', '25', '--dry-run']).out, /spent \(now 0\)/);
+  assert.equal(r.run(['--cap', '25']).code, 0);
+  assert.equal(r.calls().filter((c) => !c.dry).length, 4);
 });
 
 test('the container steps quote what they run, check the pinned hashes, and never name KIRO_API_KEY', () => {

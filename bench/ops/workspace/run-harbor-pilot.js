@@ -4,15 +4,16 @@
 // Kiro CLI with and without konductor through Harbor's own trial runner, on Harbor's hello-world task and Terminal-Bench
 // 2.0's fix-git: 4 trials, one at a time, in local Docker.
 //
-//   node run-harbor-pilot.js --cap 25 --dry-run   free: every check, and `harbor run --dry-run` of each trial; spends and
-//                                                 writes nothing; exit 1 when a check a start needs fails
+//   node run-harbor-pilot.js --cap 25 --dry-run   free: every check, and `harbor run --dry-run` of each trial; spends
+//                                                 nothing and writes only its docker config; exit 1 when a check fails
 //   node run-harbor-pilot.js --cap 25             PAID: the 4 trials in order; a rerun resumes and repeats no finished trial
 //
 // Spend: the row's own ledger (<HP_DIR>/ledger.jsonl), not Harbor. Before each trial the spend so far plus a reserve of
 // 1.1 x the larger of the per-trial limit and the largest charge so far must fit the cap, or the pilot stops (exit 3).
 // The one bind mount: a fresh, empty, owner-only <HP_DIR>/trials/<id>/session on the host as the container's
 // /root/.kiro/sessions, read as it grows (credit-watch.js makeSplitReader); past the per-trial limit the trial is killed
-// and charged at least the limit. A trial with no credit reading is charged its reserve. After the trial the folder is
+// and charged at least the limit. A trial with no credit reading is charged its reserve, unless Harbor's record shows the
+// agent never started (0). A failed trial stops the pilot and is asked again by a rerun. After the trial the folder is
 // copied to <HP_DIR>/records/<id>/session (files read-only) and the trial folder is deleted.
 //
 // The sign-in: Kiro authenticates from its sign-in database, never a KIRO_API_KEY. Each trial gets its own copy in an
@@ -25,7 +26,8 @@
 //
 // Env: KONDUCTOR_WS (required), HP_DIR (default /var/tmp/konductor-harbor-pilot), HP_HARBOR (the pinned Harbor 0.28.0 venv),
 // HP_KONDUCTOR_DIR and HP_KONDUCTOR_SHA (the konductor v2.1.0 linux musl release binary), KBIN and KBIN_SHA (the pinned
-// Kiro CLI), HP_AUTH_DB (default the Kiro sign-in database), HP_DOCKER, HP_LOADAVG and HP_POLL_MS (tests).
+// Kiro CLI), HP_COMPOSE and HP_COMPOSE_SHA (the pinned docker compose plugin, found through <HP_DIR>/docker-config),
+// HP_AUTH_DB (default the Kiro sign-in database), HP_DOCKER, HP_LOADAVG and HP_POLL_MS (tests).
 'use strict';
 
 const fs = require('node:fs');
@@ -49,6 +51,11 @@ const KONDUCTOR_DIR = env.HP_KONDUCTOR_DIR || '/var/tmp/konductor-bench-tools/ko
 const KONDUCTOR_SHA = env.HP_KONDUCTOR_SHA || 'fb86f5be9c1eeb67dcb2ef43c5eccbfce2df8ef9818b0c3eda5e64b56d06d44b';
 const AUTH_DB = env.HP_AUTH_DB || defaultAuthDb();
 const DOCKER = env.HP_DOCKER || 'docker';
+// Docker Compose v5.8.1, the release's own docker-compose-linux-x86_64 and its published SHA-256: Harbor builds each task
+// with `docker compose`, which this host's docker lacks (12-18). It is found through a DOCKER_CONFIG of the pilot's own,
+// never ~/.docker.
+const COMPOSE = env.HP_COMPOSE || '/var/tmp/konductor-bench-tools/docker-cli/cli-plugins/docker-compose';
+const COMPOSE_SHA = env.HP_COMPOSE_SHA || 'cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359';
 const POLL_MS = Number(env.HP_POLL_MS || 2000);
 const MODEL = 'claude-sonnet-5.5';
 const AGENT = 'bench.harbor.konductor_kiro:KonductorKiro';
@@ -62,8 +69,16 @@ const TRIALS = TASKS.flatMap((t) => ['konductor', 'vanilla'].map((arm) => ({ ...
 const say = (s) => console.log(s);
 const die = (code, s) => { console.error(s); process.exit(code); };
 const ok = (cmd, args) => spawnSync(cmd, args, { stdio: 'ignore' }).status === 0;
-const childEnv = () => ({ ...env, HARBOR_TELEMETRY: 'off', PYTHONPATH: REPO });
+const DOCKER_CONFIG = path.join(DIR, 'docker-config');
+const childEnv = () => ({ ...env, HARBOR_TELEMETRY: 'off', PYTHONPATH: REPO, DOCKER_CONFIG });
 const ledgerFile = path.join(DIR, 'ledger.jsonl');
+
+/** Writes the pilot's own docker config (owner-only): only cliPluginsExtraDirs, the folder of the pinned compose plugin. */
+function writeDockerConfig() {
+  fs.mkdirSync(DOCKER_CONFIG, { recursive: true, mode: 0o700 });
+  fs.chmodSync(DOCKER_CONFIG, 0o700);
+  fs.writeFileSync(path.join(DOCKER_CONFIG, 'config.json'), `${JSON.stringify({ cliPluginsExtraDirs: [path.dirname(COMPOSE)] })}\n`, { mode: 0o600 });
+}
 const round = (n) => Math.round(n * 100) / 100;
 
 function readLedger() {
@@ -72,10 +87,28 @@ function readLedger() {
 }
 const book = (entry) => { fs.mkdirSync(DIR, { recursive: true }); fs.appendFileSync(ledgerFile, `${JSON.stringify({ ...entry, at: new Date().toISOString() })}\n`); };
 
-/** Spend so far, the largest charge, and the trials already settled, from the row's ledger. */
+/**
+ * Spend so far, the largest charge, and the trials done, from the row's ledger. A `void` line takes back the settles of
+ * its trial written before it (an annotated reversal: the ledger is never edited); a `failed` settle counts its credits
+ * but does not make its trial done, so a rerun asks it again.
+ */
 function spendState() {
-  const settles = readLedger().filter((e) => e.type === 'settle');
-  return { spent: round(settles.reduce((s, e) => s + e.credits, 0)), largest: Math.max(0, ...settles.map((e) => e.credits)), done: new Set(settles.map((e) => e.id)) };
+  const settles = [];
+  for (const e of readLedger()) {
+    if (e.type === 'settle') settles.push(e);
+    else if (e.type === 'void') for (let i = settles.length - 1; i >= 0; i -= 1) if (settles[i].id === e.id) settles.splice(i, 1);
+  }
+  return { spent: round(settles.reduce((s, e) => s + e.credits, 0)), largest: Math.max(0, ...settles.map((e) => e.credits)), done: new Set(settles.filter((e) => !e.failed).map((e) => e.id)) };
+}
+
+/** Harbor's result.json of each trial under a job folder (one level down), as read. */
+function trialResults(jobDir) {
+  const out = [];
+  for (const e of fs.existsSync(jobDir) ? fs.readdirSync(jobDir, { withFileTypes: true }) : []) {
+    const f = path.join(jobDir, e.name, 'result.json');
+    if (e.isDirectory() && fs.existsSync(f)) { try { out.push(JSON.parse(fs.readFileSync(f, 'utf8'))); } catch { /* not a result */ } }
+  }
+  return out;
 }
 const reserveOf = (largest) => round(1.1 * Math.max(TRIAL_LIMIT, largest));
 
@@ -98,6 +131,9 @@ function checks(cap) {
   const v = spawnSync(HARBOR, ['--version'], { encoding: 'utf8', env: childEnv() });
   out.push([`harbor ${HARBOR_VERSION} at ${HARBOR} (usage stats off: HARBOR_TELEMETRY=off)`, v.status === 0 && v.stdout.trim().split(/\s+/).pop() === HARBOR_VERSION]);
   out.push([`docker answers (${DOCKER} version)`, ok(DOCKER, ['version'])]);
+  out.push([`docker compose plugin ${COMPOSE} has SHA-256 ${COMPOSE_SHA.slice(0, 12)}`, fs.existsSync(COMPOSE) && u.sha256(fs.readFileSync(COMPOSE)) === COMPOSE_SHA]);
+  writeDockerConfig();
+  out.push([`docker compose answers (${DOCKER} compose version, DOCKER_CONFIG ${DOCKER_CONFIG})`, spawnSync(DOCKER, ['compose', 'version'], { stdio: 'ignore', env: childEnv() }).status === 0]);
   out.push([`Kiro sign-in database ${AUTH_DB} exists (copied per trial, never read here)`, fs.existsSync(AUTH_DB)]);
   let inside = null;
   try { refuseInside('the pilot folder', DIR, { home: os.homedir(), repo: REPO }); } catch (e) { inside = e.message.replace(/^the pilot folder /, '').split(';')[0]; }
@@ -165,6 +201,13 @@ async function paid(cap) {
     const reserve = reserveOf(largest);
     if (spent + reserve > cap) die(3, `STOP: the next trial could pass the cap: spent ${spent} + reserve ${reserve} > ${cap}; nothing more starts`);
     book({ type: 'reserve', id: t.id, credits: reserve });
+    writeDockerConfig();
+    // A trial asked again keeps its earlier Harbor job folder aside, so Harbor starts a fresh job of the same name.
+    const jobDir = path.join(DIR, 'jobs', t.id);
+    if (fs.existsSync(jobDir)) {
+      fs.mkdirSync(path.join(DIR, 'jobs-failed'), { recursive: true, mode: 0o700 });
+      fs.renameSync(jobDir, path.join(DIR, 'jobs-failed', `${t.id}-${Date.now()}`));
+    }
     // The trial's own folder: a fresh, empty, owner-only `session` (the one bind mount) and the sign-in copy (uploaded,
     // never mounted). Nothing of the owner's Kiro data is mounted.
     const trialDir = path.join(DIR, 'trials', t.id);
@@ -185,12 +228,20 @@ async function paid(cap) {
       keepSession(t.id, session);
       fs.rmSync(trialDir, { recursive: true, force: true });
     }
-    const real = harborCredits(path.join(DIR, 'jobs', t.id));
+    const real = harborCredits(jobDir);
     const measured = real ?? result.split;
-    const credits = round(result.killed ? Math.max(TRIAL_LIMIT, measured ?? 0) : measured ?? reserve);
-    book({ type: 'settle', id: t.id, credits, real, split: result.split, killed: result.killed, exit: result.code });
-    say(`trial ${t.name} ${t.arm}: ${credits} credits${real == null ? ' (no Harbor credit figure; charged the session reading or the reserve)' : ''}`);
-    if (result.code !== 0 && !result.killed) die(1, `STOP: trial ${t.name} ${t.arm}: harbor exited ${result.code}; later trials do not start. The same command resumes.`);
+    // Harbor's trial record says whether the agent ever started; one that never did (12-18: the environment build
+    // failed) spent nothing, so with no reading it settles at 0. Any other trial with no reading is charged its reserve.
+    const trials = trialResults(jobDir);
+    const neverRan = trials.length > 0 && trials.every((r) => r.agent_setup == null && r.agent_execution == null);
+    const exc = trials.map((r) => r.exception_info).find(Boolean);
+    const failed = (result.code !== 0 && !result.killed) || Boolean(exc);
+    const credits = round(result.killed ? Math.max(TRIAL_LIMIT, measured ?? 0) : measured ?? (neverRan ? 0 : reserve));
+    book({ type: 'settle', id: t.id, credits, real, split: result.split, killed: result.killed, exit: result.code, ...(failed ? { failed: true } : {}), ...(exc ? { exception: `${exc.exception_type}: ${String(exc.exception_message).slice(0, 200)}` } : {}) });
+    const why = measured == null && neverRan ? ` (the agent never started${exc ? `: ${exc.exception_type}: ${String(exc.exception_message).split('.')[0]}` : ''})`
+      : real == null ? ' (no Harbor credit figure; charged the session reading or the reserve)' : '';
+    say(`trial ${t.name} ${t.arm}: ${credits} credits${why}`);
+    if (failed) die(1, `STOP: trial ${t.name} ${t.arm}: ${exc ? `Harbor recorded ${exc.exception_type}` : `harbor exited ${result.code}`}; later trials do not start. The same command asks it again.`);
   }
   say(`\npilot 1 done: ${spendState().spent} credits of ${cap}. Trials and Harbor's records: ${path.join(DIR, 'jobs')}`);
 }
