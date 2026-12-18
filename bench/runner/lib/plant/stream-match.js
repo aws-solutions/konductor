@@ -162,6 +162,38 @@ function plantCallsInStrandsTrace(events, { forbidHooks = false } = {}) {
  * The plant calls of a parsed agent stream `events` in stream format `format` (a harness descriptor's `streamFormat`):
  * `{calls, adapter}`, where `adapter` is null for the shim (kind A) formats. `opts` reach the Strands reader.
  */
+// How ACP agents title a call of MCP tool <tool> on the plant server: Kiro `@plant/<tool>`, the Claude Code adapter
+// `mcp__plant__<tool>`, Gemini `<tool> (plant MCP Server)`, and `plant::<tool>`. A title in no listed form is not read as a
+// plant call, so it shows up as a gateway-only mismatch, never as a pass.
+const ACP_PLANT_TITLES = [
+  new RegExp(`^@${SERVER_NAME}/([A-Za-z0-9_-]+)$`),
+  new RegExp(`^mcp__${SERVER_NAME}__([A-Za-z0-9_-]+)$`),
+  new RegExp(`^([A-Za-z0-9_-]+) \\(${SERVER_NAME} MCP Server\\)$`),
+  new RegExp(`^${SERVER_NAME}::([A-Za-z0-9_-]+)$`),
+];
+
+/**
+ * Plant tool calls in an ACP agent's stream (`acp-jsonl`: the `{type: "acp", update}` events of
+ * bench/clients/acp/acp-adapter.js): `{toolCallId, tool, argsSha256, engine: 'acp'}` in stream order. The arguments are
+ * the call's rawInput, or a later tool_call_update's when the call itself sent none (D-446).
+ */
+function plantCallsInAcpStream(events) {
+  const calls = [];
+  const byId = new Map();
+  for (const u of events.filter((e) => e?.type === 'acp').map((e) => e.update)) {
+    if (u?.sessionUpdate === 'tool_call') {
+      const tool = ACP_PLANT_TITLES.map((re) => re.exec(String(u.title ?? ''))).find(Boolean)?.[1];
+      if (!tool) continue;
+      const call = { toolCallId: u.toolCallId, tool, rawInput: u.rawInput, engine: 'acp' };
+      calls.push(call);
+      if (u.toolCallId) byId.set(u.toolCallId, call);
+    } else if (u?.sessionUpdate === 'tool_call_update' && u.rawInput && byId.get(u.toolCallId)?.rawInput === undefined) {
+      byId.get(u.toolCallId).rawInput = u.rawInput;
+    }
+  }
+  return calls.map(({ rawInput, ...c }) => ({ ...c, argsSha256: argsSha256(streamArgs(rawInput ?? {})) }));
+}
+
 function streamCallsOf(format, events, opts = {}) {
   const read = READERS[format];
   if (!read) throw new Error(`no plant stream reader for ${format}`);
@@ -177,6 +209,8 @@ const READERS = Object.freeze({
   'claude-stream-json': (events) => ({ calls: plantCallsInClaudeStream(events), adapter: null }),
   'opencode-json': (events) => ({ calls: plantCallsInOpencodeStream(events), adapter: null }),
   'strands-jsonl': plantCallsInStrandsTrace,
+  // No runtime has this format yet: the ACP plant arms are D-446's next pieces.
+  'acp-jsonl': (events) => ({ calls: plantCallsInAcpStream(events), adapter: null }),
 });
 
 /** Whether stream format `format` has a plant reader. */
@@ -203,4 +237,4 @@ function matchCalls(streamCalls, gatewayCalls) {
   return { pairs, streamOnly: [...waiting.values()].flat(), gatewayOnly };
 }
 
-module.exports = { plantCallsInStream, plantCallsInClaudeStream, plantCallsInOpencodeStream, plantCallsInStrandsTrace, streamCallsOf, hasPlantReader, plantCallsInGatewayLog, matchCalls };
+module.exports = { plantCallsInStream, plantCallsInClaudeStream, plantCallsInOpencodeStream, plantCallsInStrandsTrace, plantCallsInAcpStream, streamCallsOf, hasPlantReader, plantCallsInGatewayLog, matchCalls };
