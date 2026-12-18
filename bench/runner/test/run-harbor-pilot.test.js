@@ -321,6 +321,21 @@ test('the launcher records the agent each trial\'s session ran, and stops when t
   assert.deepEqual(r2.ledger().filter((e) => e.type === 'settle').map((e) => e.agent), ['konductor', 'default-v2', 'konductor', 'default-v2']);
 });
 
+// The real session_start lines (fixtures/harbor-session): kiro-cli with --agent konductor records agentType "konductor",
+// and with no agent "default-v2", so the launcher's check reads the field Kiro writes.
+test('real Kiro session lines: the konductor arm passes on a --agent konductor session, and fails on a default one', () => {
+  const fx = path.join(__dirname, 'fixtures', 'harbor-session');
+  const copying = (pick) => FAKE_HARBOR.replace('split(credits);', `split(credits); fs.appendFileSync(path.join(ws, 'messages.jsonl'), fs.readFileSync(${pick}));`);
+  const ok = rig();
+  const right = `require('path').join(${JSON.stringify(fx)}, ak.arm === 'konductor' ? 'konductor-3.5.0.messages.jsonl' : 'default-3.7.0.messages.jsonl')`;
+  assert.equal(ok.run(['--cap', '25'], { HP_HARBOR: ok.w('real-right', copying(right), 0o755) }).code, 0);
+  assert.deepEqual(ok.ledger().filter((e) => e.type === 'settle').map((e) => e.agent), ['konductor', 'default-v2', 'konductor', 'default-v2']);
+  const bad = rig();
+  const p = bad.run(['--cap', '25'], { HP_HARBOR: bad.w('real-wrong', copying(JSON.stringify(path.join(fx, 'default-3.7.0.messages.jsonl'))), 0o755) });
+  assert.equal(p.code, 1);
+  assert.match(p.out, /STOP: trial hello-world konductor ran agent default-v2, not konductor/);
+});
+
 test('the container steps quote what they run, check the pinned hashes, and never name KIRO_API_KEY', () => {
   const py = `import sys; sys.path.insert(0, ${JSON.stringify(path.dirname(STEPS))}); import container_steps as s
 print(s.pin_check("a" * 64)); print("---"); print(s.chat("say 'hi'; rm -rf /", "/logs/agent/kiro-cli.txt")); print("---"); print(s.remove_auth())
