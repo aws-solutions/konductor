@@ -29,6 +29,8 @@ A task file whose `rules_sha256` differs from `rules.json` is stale, not broken:
 
 A baseline is fresh only when the whole loaded unit is unchanged (`cap/subjectunit.js`). The unit is `SKILL.md`, every other file in the skill folder except `evals/`, and every file of another skill that `SKILL.md` names. A stale or unmapped baseline gives NO DATA, with the reason named.
 
+The skills whose `rules.json` hash no longer matches `skills/<skill>/SKILL.md` are listed in `bench/runner/test/baselines-stale-allow.json`; `baselines-stale.test.js` fails when a skill turns stale and is not listed, and when a listed skill is fresh again, so the list only shrinks (48 skills on 2026-12-18).
+
 His baselines hashed `SKILL.md` only (legacy). A legacy baseline is fresh only when `SKILL.md` is byte-identical and the unit is still `SKILL.md` alone. On the head that merged main on 2026-11-18 (`e5fa114c`, 80 skills), 1 of 35 is fresh (`frontend-review`) and 32 are stale, because main edited their skills. `asana-sprint-planning` was folded into `sprint-planning`, and `dynamodb-validation` was removed in #219. 47 skills have no baseline. Do not refresh stale baselines in place: a person writes and reviews new ones.
 
 ## Provenance fields for new baselines
