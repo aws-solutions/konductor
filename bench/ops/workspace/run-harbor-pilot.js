@@ -275,7 +275,17 @@ function envCheck(t) {
   const exc = trials.map((x) => x.exception_info).find(Boolean);
   const pass = r.status === 0 && trials.length > 0 && !exc && trials.every((x) => x.environment_setup && x.environment_setup.finished_at);
   const why = exc ? `: ${exc.exception_type}: ${String(exc.exception_message).split('\n').filter(Boolean).pop()}` : r.status !== 0 ? `: harbor exited ${r.status}` : !trials.length ? ': no trial record' : '';
-  return [`Harbor builds, starts and stops the ${t.name} environment (nop agent, no model)${pass ? '' : why.slice(0, 300)}`, pass];
+  return [`Harbor builds, starts and stops the ${t.name} environment (nop agent, no model)${pass ? '' : why.slice(0, 300)}`, pass, pass ? null : errorTail(r)];
+}
+
+/**
+ * The last lines a failed harbor call wrote (stderr, else stdout), so a FAIL line explains itself: table borders and
+ * blank lines are dropped, the last 8 kept, each cut to 300 characters.
+ */
+function errorTail(r) {
+  const text = `${r.stderr || ''}`.trim() || `${r.stdout || ''}`;
+  if (r.error) return [String(r.error.message)];
+  return text.split('\n').map((l) => l.trimEnd()).filter((l) => l.trim() && !/^[\s│├└┌┏┃┡┗━─┳╇┩┓┛╋┼┬┴┤┐┘]+$/.test(l)).slice(-8).map((l) => l.slice(0, 300));
 }
 
 function plan(cap) {
@@ -286,10 +296,13 @@ function plan(cap) {
   const results = checks(cap);
   for (const t of TRIALS) {
     const r = spawnSync(HARBOR, harborArgs(t, { authCopy: path.join(DIR, 'trials', t.id, 'auth.sqlite3'), sessions: path.join(DIR, 'trials', t.id, 'session'), dry: true }), { encoding: 'utf8', env: childEnv() });
-    results.push([`harbor run --dry-run of trial ${t.name} ${t.arm}`, r.status === 0]);
+    results.push([`harbor run --dry-run of trial ${t.name} ${t.arm}`, r.status === 0, r.status === 0 ? null : errorTail(r)]);
   }
   for (const t of TASKS) results.push(envCheck(t));
-  for (const [label, pass] of results) say(`${pass ? 'PASS' : 'FAIL'}  ${label}`);
+  for (const [label, pass, tail] of results) {
+    say(`${pass ? 'PASS' : 'FAIL'}  ${label}`);
+    for (const l of pass ? [] : tail || []) say(`      | ${l}`);
+  }
   return results.filter(([, pass]) => !pass).length;
 }
 

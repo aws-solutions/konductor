@@ -34,6 +34,7 @@ const ms = src && fs.existsSync(src) ? fs.statSync(src) : null;
 fs.appendFileSync(log, JSON.stringify({ args: a, dry: a.includes('--dry-run'), telemetry: process.env.HARBOR_TELEMETRY, apiKey: 'KIRO_API_KEY' in process.env,
   sessionMode: ms ? (ms.mode & 0o777).toString(8) : null, sessionEmpty: ms ? fs.readdirSync(src).length === 0 : null,
   copyMode: st ? (st.mode & 0o777).toString(8) : null, dirMode: st ? (fs.statSync(path.dirname(copy)).mode & 0o777).toString(8) : null }) + '\\n');
+if (process.env.FAKE_HARBOR_ERROR && (a.includes('--dry-run') || f('-a') === 'nop')) { console.log('Resolving dataset'); console.error('Error: ' + process.env.FAKE_HARBOR_ERROR); process.exit(1); }
 if (a.includes('--dry-run')) { console.log('Dry run OK — 1 trial(s); nothing was run.'); process.exit(0); }
 if (f('-a') === 'nop') {
   const t = path.join(f('-o'), f('--job-name'), 'trial-1'); fs.mkdirSync(t, { recursive: true });
@@ -248,6 +249,16 @@ test('the plan builds, starts and stops each task\'s container through Harbor wi
   assert.equal(paid.code, 1);
   assert.match(paid.out, /STOP: not started/);
   assert.equal(r.calls().filter(isTrial).length, 0, 'no paid trial starts');
+});
+
+// 12-18 20:09: the plan said only 'FAIL  harbor run --dry-run of trial ...' and 'harbor exited 1', with no reason.
+test('a failed harbor check prints the last lines harbor wrote, under its FAIL line', () => {
+  const r = rig();
+  const d = r.run(['--cap', '25', '--dry-run'], { FAKE_HARBOR_ERROR: 'registry fetch failed: HTTP 503' });
+  assert.equal(d.code, 1);
+  assert.match(d.out, /FAIL  harbor run --dry-run of trial hello-world konductor\n {6}\| Error: registry fetch failed: HTTP 503/);
+  assert.match(d.out, /FAIL  Harbor builds, starts and stops the hello-world environment .*harbor exited 1\n {6}\| Error: registry fetch failed: HTTP 503/);
+  assert.doesNotMatch(d.out, /PASS  harbor run --dry-run[^\n]*\n {6}\|/, 'a passing check prints no tail');
 });
 
 test('a trial whose environment never started settles at 0, not its reserve; the pilot stops and a rerun asks it again', () => {
