@@ -1003,6 +1003,18 @@ test('row 64 is one blind Ergo doc call on the #688 and #689 packet, as rows 58 
     'R64 E1 doc amazon-ergo - reports/pr688-689-review-packet-ergo-2026-12-16.md']);
 });
 
+test('row 70 is Harbor pilot 1 (4 trials through Harbor, one at a time), cap 25 credits by its own stop, after 56-b2, approved by the owner (12-18)', () => {
+  const r = loadRows(REAL_ROWS).find((x) => x.id === '70');
+  assert.equal(r.approved, "owner 12-18 about 04:15 UTC: 'Approve Harbor pilot 1 at 25 credits'");
+  assert.equal(r.script, 'bench/ops/workspace/run-harbor-pilot.js');
+  assert.equal(r.checkout, 'r70-harbor');
+  assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap', value: 25, unit: 'credits' }]);
+  assert.deepEqual(r.args, ['{caps}']);
+  assert.deepEqual(r.planArgs, ['{caps}', '--dry-run']);
+  assert.deepEqual(r.needs, ['56-b2'], 'one paid row at a time');
+  assert.equal(r.parallelOk, undefined);
+});
+
 test('row 68 is one blind Ergo doc call on the design-quality-check packet (#697 at 72c3ed4ab, no Fable verdict), as row 64, own job R68, cap 17, approved by the owner (12-17)', () => {
   const rows = loadRows(REAL_ROWS);
   const [r64, r] = ['64', '68'].map((id) => rows.find((x) => x.id === id));
