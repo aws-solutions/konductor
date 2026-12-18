@@ -59,6 +59,18 @@ test('the real registry loads, holds every open owner row, and a cap counts as a
   }
 });
 
+test('row 71 (D-475, re-author the Claude-written baselines) is proposed only: no approval, locked until it has a start line', () => {
+  const rows = loadRows(REAL_ROWS);
+  const r = rows.find((x) => x.id === '71');
+  assert.equal(r.approved, null, 'the owner has not approved a cap');
+  assert.match(r.blocked, /no start line/);
+  assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap-credits', value: 2750, unit: 'credits' }]);
+  assert.match(r.note, /D-475/);
+  const s = setUp([row('71', { approved: null, blocked: r.blocked })]);
+  assert.equal(cmdRunRow({ _: ['71'] }, s.deps), 1);
+  assert.deepEqual(s.calls, [], 'nothing starts');
+});
+
 test('rows 46b and 46c read done from the frozen sign-offs, not stopped and resumable (owner 12-17: checkouts removed)', () => {
   const rows = loadRows(REAL_ROWS);
   const signoffs = fs.readFileSync(path.join(__dirname, '..', '..', 'cap', 'baseline-signoffs.json'), 'utf8');
