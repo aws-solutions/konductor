@@ -310,11 +310,13 @@ test('--set d475 --vote authors the 56 Claude-written baselines in priority orde
   assert.equal(fs.existsSync(path.join(d, 'w')), false);
 });
 
-test('--set d475-1 to d475-4 run one part each, with its own share of the cap', (t) => {
+// The parts share one ledger (the d475 work folder), whose total each call's reserve is checked against, so a part's cap
+// is its share plus the shares of the parts before it: 250, +2100, +350, +50 (12-18, row 71).
+test('--set d475-1 to d475-4 run one part each, capped at its share plus the earlier parts\' shares', (t) => {
   const d = mkScratch('skill-review-');
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   const parts = claudeWrittenParts();
-  for (const [i, cap] of [[1, 250], [2, 2100], [3, 350], [4, 50]]) {
+  for (const [i, cap] of [[1, 250], [2, 2350], [3, 2700], [4, 2750]]) {
     const r = dry(d, ['--set', `d475-${i}`, '--vote']);
     if (pinnedMissing(r)) return t.skip('the pinned kiro-cli is not on this host');
     assert.equal(r.status, 0, r.stdout + r.stderr);

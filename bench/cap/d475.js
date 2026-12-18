@@ -8,7 +8,8 @@
  * reviews, the blind rule vote), in this order of parts:
  *   1 stale and signed, 2 stale and unsigned, 3 fresh and signed, 4 fresh and unsigned.
  * Stale: bench/runner/test/baselines-stale-allow.json; signed: bench/cap/baseline-signoffs.json. Each part has its share
- * of row 71's cap (PART_CAPS, from the 12-18 pricing: 44.6 counted a skill at p90, rounded up). A skill re-authored by
+ * of row 71's cap (PART_CAPS, from the 12-18 pricing: 44.6 counted a skill at p90, rounded up); a part's printed cap
+ * adds the shares of the parts before it, since all parts book into one ledger. A skill re-authored by
  * a non-Claude writer leaves the list by itself.
  *
  *   node bench/cap/d475.js [-1|-2|-3|-4]   prints the cap, then one skill a line: all parts, or one
@@ -46,7 +47,8 @@ if (require.main === module) {
   }
   const parts = claudeWrittenParts();
   const i = m[1] ? Number(m[1]) - 1 : null;
-  const cap = i === null ? PART_CAPS.reduce((a, b) => a + b, 0) : PART_CAPS[i];
+  // All parts write one ledger (the d475 work folder), so part i's cap is its share plus the earlier parts' shares.
+  const cap = PART_CAPS.slice(0, i === null ? PART_CAPS.length : i + 1).reduce((a, b) => a + b, 0);
   process.stdout.write(`${[cap, ...(i === null ? parts.flat() : parts[i])].join('\n')}\n`);
 }
 

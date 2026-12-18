@@ -304,7 +304,6 @@ test('row 53: debt-paid job R53, four Ergo doc calls (one per skill packet), cap
     ...skills.map((s, i) => `docout R53 E${i + 1} reports/skill-deep-dive-ergo-reply-${s}-2026-12-09.md`),
     ...skills.map((s, i) => `R53 E${i + 1} doc amazon-ergo - reports/${packet(s)}`)]);
   assert.deepEqual(row.needsFile.map((f) => f.path), skills.map((s) => `{WS}/reports/${packet(s)}`));
-  assert.deepEqual(require('../../ops/rows.json').order.slice(-2), ['52', '53']);
 });
 
 test('stopArgs: a plan with stopAtFirstLoad stops every run at its first skill load, at most 4 tool calls; others get "-"', () => {

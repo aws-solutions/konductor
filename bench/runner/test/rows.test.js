@@ -92,14 +92,25 @@ test('a row whose variant (variantOf) ended exit 0 is done via that row, and a r
   assert.equal(loadRows(REAL_ROWS).find((x) => x.id === '56-b2f').variantOf, '56-b2');
 });
 
-test('row 71 (D-475, re-author the Claude-written baselines) is proposed only: its start line is d475 with the vote, and it is locked with no approval', () => {
+test('rows 71 and 71b (D-475) carry the owner\'s 12-18 approval: part 1, then parts 2 to 4 at running ledger caps up to 2,750; 45b is superseded; the queue order', () => {
   const rows = loadRows(REAL_ROWS);
-  const r = rows.find((x) => x.id === '71');
-  assert.equal(r.approved, null, 'the owner has not approved a cap');
-  assert.equal(r.blocked, undefined, 'it has a start line now');
-  assert.deepEqual(r.args, ['--set', 'd475', '--vote', '{caps}']);
-  assert.deepEqual(r.planArgs, ['--set', 'd475', '--vote', '--dry-run']);
-  assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap-credits', value: 2750, unit: 'credits' }]);
+  const by = (id) => rows.find((x) => x.id === id);
+  const r = by('71');
+  const b = by('71b');
+  const text = "'approved. anything that helps with konductor's benchmarking and improvement.'";
+  for (const x of [r, b]) {
+    assert.ok(x.approved.startsWith(`owner 12-18 about 18:05 UTC: ${text}`), x.id);
+    assert.equal(x.checkout, 'r71-review');
+  }
+  assert.deepEqual(r.args, ['--set', 'd475-1', '--vote', '{caps}']);
+  assert.deepEqual(r.planArgs, ['--set', 'd475-1', '--vote', '--dry-run']);
+  assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap-credits', value: 250, unit: 'credits' }]);
+  assert.deepEqual(b.needs, ['71']);
+  assert.deepEqual(b.each, [2, 3, 4].map((p, i) => ['--set', `d475-${p}`, '--vote', '--cap-credits', String([2350, 2700, 2750][i])]));
+  assert.deepEqual(b.caps, [{ via: 'fixed', value: 2750, unit: 'credits' }]);
+  assert.match(by('45b').superseded, /rows 71 and 71b/);
+  assert.deepEqual(by('56-b3').needs, ['66', '71b']);
+  assert.deepEqual(loadRegistry(REAL_ROWS).order, ['70', '71', '71b', '66', '67', '56-b3']);
   assert.match(r.note, /D-475/);
   const s = setUp([row('71', { approved: null })]);
   assert.equal(cmdRunRow({ _: ['71'] }, s.deps), 1);
@@ -181,7 +192,8 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
   for (const s of ['task-decomposition', 'sprint-planning', 'frontend-development', 'e2e-test-strategy']) assert.notEqual(seen.get(s), '56a', `${s} was covered by rows 54/55`);
   assert.ok(r['56a'].each.some((e) => arg(e, '--skills') === 'convention-control') && r['56a'].each.some((e) => arg(e, '--ladder')), '56a runs both controls');
   // 12-16: row 66 (grok rescore of k56-r1 and k56-r2) runs between 56-b2 and 56-b3.
-  assert.deepEqual([r['56a'].needs, r['56-b1'].needs, r['56-b2'].needs, r['56-b3'].needs], [['55'], ['56a'], ['56-b1'], ['66']]);
+  // 12-18: 56-b3 also waits for row 71b, which re-authors its 17 Claude-written baselines (D-475).
+  assert.deepEqual([r['56a'].needs, r['56-b1'].needs, r['56-b2'].needs, r['56-b3'].needs], [['55'], ['56a'], ['56-b1'], ['66', '71b']]);
   assert.match(r['56-b4'].blocked, /baseline/, '56-b4 waits for the 23 baselines to be written and signed');
   // 12-15 about 21:30: the owner raised the shared USD cap through 56-b1 from 85 to 90 (rep 2's plan projected $85.74).
   // 12-16 about 01:50: 90 -> 97 (rep 2's plan projected $93.13 at p90; end p90 $96.43).
@@ -862,9 +874,7 @@ test('the owner order decides next: the running row first, then the next unfinis
   assert.match(renderRows(rows, of('ready', 'ready', 'ready', 'waiting'), []), /next: bench run-row 3$/);
 });
 
-test('the real registry names the owner order 48, 48b, 50, 51, 52, 53, and row 51 waits on row 50', () => {
-  const { order } = loadRegistry(REAL_ROWS);
-  assert.deepEqual(order, ['48', '48b', '50', '51', '52', '53']);
+test('row 51 waits on row 50 (the owner order is now 12-18\'s, pinned in the rows 71 and 71b test)', () => {
   const rows = loadRows(REAL_ROWS);
   assert.deepEqual(rows.find((r) => r.id === '51').needs, ['50']);
 });

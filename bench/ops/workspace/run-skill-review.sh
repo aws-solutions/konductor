@@ -16,7 +16,7 @@
 #   d-rewrite the 23 stale skills whose rule quotes are gone from SKILL.md (row 45); cap 3105
 #   group-e   the 23 skills with no baseline (row 46); cap 3105
 #   d475      the baselines whose tasks a Claude model wrote (row 71, D-475; bench/cap/d475.js lists them by part, 56 on 12-18),
-#             d475-1 to d475-4 one part each; cap 2750 (250, 2100, 350, 50). --vote (author sets) adds the blind rule vote as row 46c: 58 calls a skill
+#             d475-1 to d475-4 one part each; cap 2750 (250, 2100, 350, 50; one ledger, so the part caps add up: 250, 2350, 2700, 2750). --vote (author sets) adds the blind rule vote as row 46c: 58 calls a skill
 #   --rewrite-gone (set d-rewrite only) the cheaper path for row 45: the skill's frozen baseline stays, and one glm-5 call rewrites only the rules
 #             whose quote left SKILL.md, then amazon-ergo reviews each batch (cap/skillrewrite.js): 3 calls, 45 counted a skill, cap 1035; --reviewer may name luna instead
 #
