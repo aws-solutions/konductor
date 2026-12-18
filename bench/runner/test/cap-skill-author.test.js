@@ -12,7 +12,7 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 const { writeDraft, defaultSelection } = require('../../cap/skillsource.js');
-const { authorSkill, reviewDraft, reviewPlan, planOf, readRules, votePlan, formatNotes, rulesPrompt: rulesPromptText, fixPrompt: fixPromptText } = require('../../cap/skillauthor.js');
+const { authorSkill, reviewDraft, reviewPlan, planOf, readRules, votePlan, formatNotes, rulesPrompt: rulesPromptText, fixPrompt: fixPromptText, writePrompt: writePromptText } = require('../../cap/skillauthor.js');
 const { normalizeForMatch } = require('../../cap/baselineformats.js');
 const { verifyBaselines } = require('../../cap/baselineverify.js');
 
@@ -322,6 +322,17 @@ test('the rules prompt tells the writer the request_context must not name the sk
 // the 5-check floor on the recheck. The fix prompt now says to replace a removed check.
 test('the fix prompt says a removed check is replaced, so a rubric keeps at least 5', () => {
   assert.match(fixPromptText('x', [], []).replace(/\s+/g, ' '), /replace it with a check on a rule whose class is not style, so every rubric keeps at least 5/);
+});
+
+// 12-18 21:57 row 71: adversarial-design-review's b.fix kept 'adversarial' in 6 prompts the review had failed for it
+// ("hints at the skill by asking for 'adversarial review'"), so the recheck failed them again and batch b kept 2.
+test('the write and fix prompts name the skill and tell the writer to drop the words a note quotes', () => {
+  const write = writePromptText('x', [], ['adversarial-design-review-b-1'], [], 'adversarial-design-review').replace(/\s+/g, ' ');
+  assert.match(write, /The skill's name is "adversarial-design-review": a prompt never uses a word of it that names the method being tested/);
+  const fix = fixPromptText('x', [], [], 'adversarial-design-review').replace(/\s+/g, ' ');
+  assert.match(fix, /The skill's name is "adversarial-design-review"/);
+  assert.match(fix, /When a note quotes words of the prompt, the fixed prompt no longer contains them/);
+  assert.match(fix, /keep every list at or above its floor/);
 });
 
 test('a rules reply that fails its repair too stops the skill after 2 calls, with the problems named', (t) => {

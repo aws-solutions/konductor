@@ -59,6 +59,18 @@ test('--plan lists each row with its cap, expected spend and hours, runs each ro
   assert.equal(readRecord(s.ws, 'a'), null);
 });
 
+// 12-18 row 71: a stopped row resumes from the queue with the args rows.json gives it (here --redo-batch), and a row that
+// needs it starts only after it ends 0: `run-queue 71 71b 66 67 70:again` is one start.
+test('a stopped row with a --redo-batch in its rows.json args runs first with those args, then the row that needs it', () => {
+  const s = setUp([row('a', { args: ['a', '--redo-batch', 'x:b'], planArgs: ['a', '--redo-batch', 'x:b', '--dry-run'] }), row('b', { needs: ['a'] })]);
+  writeRecord(s.ws, 'a', { started: 'x', ended: 'y', exit: 2 });
+  assert.equal(cmdRunQueue({ _: ['a', 'b'] }, s.deps), 0, s.lines.join('\n'));
+  assert.deepEqual(starts(s), ['a', 'b']);
+  const runA = s.spawned.find((x) => x[1] === 'a' && !x.includes('--dry-run'));
+  assert.deepEqual(runA.slice(1), ['a', '--redo-batch', 'x:b']);
+  assert.ok(s.spawned.some((x) => x[1] === 'a' && x.includes('--dry-run') && x.includes('--redo-batch')), 'its plan ran dry with the redo too');
+});
+
 test('the rows run one at a time, in order, each with its run record, and the queue record ends with every exit', () => {
   const s = setUp([row('a'), row('b', { needs: ['a'] })]);
   assert.equal(cmdRunQueue({ _: ['a', 'b'] }, s.deps), 0);

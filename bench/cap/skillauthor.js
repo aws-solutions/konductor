@@ -68,9 +68,12 @@ const rulesPrompt = (skillMd) => [
   'Reply only with JSON: {"request_context": "...", "rules": [{"q": "...", "c": "...", "o": "...", "w": "...", "h": "..."}]}',
 ].join('\n');
 
-const writePrompt = (skillMd, rules, ids, avoid) => [
+/** The line naming the skill, so a prompt can avoid the words of its name (12-18: 'adversarial review' failed 6 prompts). */
+const nameLine = (skill) => (skill ? [`The skill's name is "${skill}": a prompt never uses a word of it that names the method being tested.`] : []);
+
+const writePrompt = (skillMd, rules, ids, avoid, skill) => [
   'You write skill benchmark tasks. A model answers each task once, with no tools, once with the skill loaded and once without;',
-  'judges score each answer against the task\'s checks.', '', 'The skill:', fileBlock(skillMd), '',
+  'judges score each answer against the task\'s checks.', ...nameLine(skill), '', 'The skill:', fileBlock(skillMd), '',
   'Write one task per id. Each task has "id"; "title"; "section" (the skill section it tests); "prompt": a self-contained request of',
   'at least 45 words that pastes any document, diff or log it needs, and never names the skill, a rule id or a rule quote; "rubric":',
   '5 to 8 checks, each [rule number, one checkable sentence], on rules whose class is not style; "why": why the skill matters here.',
@@ -88,8 +91,10 @@ const reviewPrompt = (skillMd, rules, tasks) => [
   'Reply only with JSON: {"reviews": [{"id": "...", "verdict": "pass" or "fail", "note": "one sentence"}]}, one per task.',
 ].join('\n');
 
-const fixPrompt = (skillMd, rules, failed) => [
+const fixPrompt = (skillMd, rules, failed, skill) => [
   'You fix skill benchmark tasks that a reviewer or the format check failed. Fix each once, using its note, and keep its id.',
+  'When a note quotes words of the prompt, the fixed prompt no longer contains them. Removing text must not cut a task short:',
+  'keep every list at or above its floor (a prompt of at least 45 words, a rubric of at least 5 checks).', ...nameLine(skill),
   'Same rules as before: a self-contained prompt of at least 45 words that never names the skill or quotes a rule; 5 to 8 checks,',
   'each [rule number, one checkable sentence], on rules whose class is not style. When you remove a check, replace it with a',
   'check on a rule whose class is not style, so every rubric keeps at least 5.', '', 'The skill:', fileBlock(skillMd), '',
@@ -225,7 +230,7 @@ function batchNotes(ctx, tasks, prior) {
 function authorBatch({ batch, ctx, call, avoid, prior = [] }) {
   const { skillMd, ruleSet } = ctx;
   const ids = Array.from({ length: TASKS_PER_BATCH }, (_, i) => `${ctx.skill}-${batch}-${i + 1}`);
-  const written = writeWithRepair(call, ctx.steps, batch, writePrompt(skillMd, ruleSet.rules, ids, avoid), (j) => readTasks(j, ids));
+  const written = writeWithRepair(call, ctx.steps, batch, writePrompt(skillMd, ruleSet.rules, ids, avoid, ctx.skill), (j) => readTasks(j, ids));
   if (written.unreadable) return { tasks: [], dropped: ids.map((id) => ({ id, note: written.unreadable })), fixed: [] };
   const drafts = written.tasks;
   const reviews = call(`${batch}.review`, REVIEWER, reviewPrompt(skillMd, ruleSet.rules, drafts), (j) => readReviews(j, ids));
@@ -233,7 +238,7 @@ function authorBatch({ batch, ctx, call, avoid, prior = [] }) {
   if (!failed.length) return { tasks: drafts, dropped: [], fixed: [] };
   const failedIds = failed.map((x) => x.id);
   const withNotes = drafts.filter((t) => failedIds.includes(t.id)).map((t) => ({ ...t, note: failed.find((x) => x.id === t.id).note }));
-  const fixes = call(`${batch}.fix`, WRITER, fixPrompt(skillMd, ruleSet.rules, withNotes), (j) => readTasks(j, failedIds));
+  const fixes = call(`${batch}.fix`, WRITER, fixPrompt(skillMd, ruleSet.rules, withNotes, ctx.skill), (j) => readTasks(j, failedIds));
   const rechecks = call(`${batch}.recheck`, REVIEWER, reviewPrompt(skillMd, ruleSet.rules, fixes), (j) => readReviews(j, failedIds));
   const fixedById = new Map(fixes.map((t) => [t.id, t]));
   const merged = drafts.map((t) => fixedById.get(t.id) ?? t);
