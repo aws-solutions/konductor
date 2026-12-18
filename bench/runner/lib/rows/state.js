@@ -214,6 +214,11 @@ function rowStates(rows, ctx0) {
   }
   const ctx = { ...ctx0, starters };
   for (const r of rows) out.set(r.id, startedState(r, ctx) || { state: 'ready', why: '' });
+  // A variant row (variantOf: the same work under other settings, 12-18: 56-b2f) that is done makes its row done too.
+  for (const r of rows) {
+    const base = out.get(r.variantOf);
+    if (base && base.state !== 'running' && base.state !== 'done' && out.get(r.id).state === 'done') out.set(r.variantOf, { state: 'done', why: `via row ${r.id}` });
+  }
   const done = new Set([...out].filter(([, v]) => v.state === 'done').map(([k]) => k));
   for (const r of rows) {
     const cur = out.get(r.id);

@@ -76,6 +76,22 @@ test('row 56-b2f is row 56-b2 with only its config changed, and that config chan
   assert.deepEqual({ ...b, judge_concurrency_by_seat: a.judge_concurrency_by_seat, judge_timeout_ms_by_seat: a.judge_timeout_ms_by_seat }, a);
 });
 
+// 12-18: 56-b2 stopped on exit 4 and its work finished as row 56-b2f (exit 0), so rows that need 56-b2 waited for it.
+test('a row whose variant (variantOf) ended exit 0 is done via that row, and a row that needs it may start', () => {
+  const s = setUp([row('a'), row('a-fast', { variantOf: 'a' }), row('b', { needs: ['a'] })]);
+  writeRecord(s.ws, 'a', { started: 'x', ended: 'y', exit: 4 });
+  let st = rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [] });
+  assert.equal(st.get('a').state, 'stopped');
+  assert.equal(st.get('b').state, 'waiting');
+  writeRecord(s.ws, 'a-fast', { started: 'x', ended: 'y', exit: 0 });
+  st = rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [] });
+  assert.deepEqual(st.get('a'), { state: 'done', why: 'via row a-fast' });
+  assert.equal(st.get('b').state, 'ready');
+  writeRecord(s.ws, 'a-fast', { started: 'x', ended: 'y', exit: 3 });
+  assert.equal(rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [] }).get('b').state, 'waiting', 'a variant that did not end 0 meets nothing');
+  assert.equal(loadRows(REAL_ROWS).find((x) => x.id === '56-b2f').variantOf, '56-b2');
+});
+
 test('row 71 (D-475, re-author the Claude-written baselines) is proposed only: its start line is d475 with the vote, and it is locked with no approval', () => {
   const rows = loadRows(REAL_ROWS);
   const r = rows.find((x) => x.id === '71');
