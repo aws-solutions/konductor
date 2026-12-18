@@ -33,7 +33,9 @@ function claudeWrittenParts(repo = REPO) {
   const isClaude = (skill) => fs.readdirSync(path.join(dir, skill))
     .some((f) => /^tasks-.*\.json$/.test(f) && !f.endsWith('.buckets.json')
       && /claude|anthropic/i.test(String(JSON.parse(fs.readFileSync(path.join(dir, skill, f), 'utf8')).model)));
-  const skills = fs.readdirSync(dir).sort().filter((s) => fs.statSync(path.join(dir, s)).isDirectory() && isClaude(s));
+  // A baseline whose skill no longer ships (no skills/<s>/SKILL.md; 12-18: dynamodb-validation) has nothing to re-author.
+  const ships = (s) => fs.existsSync(path.join(repo, 'skills', s, 'SKILL.md'));
+  const skills = fs.readdirSync(dir).sort().filter((s) => fs.statSync(path.join(dir, s)).isDirectory() && ships(s) && isClaude(s));
   const part = (s) => (stale.has(s) ? (signed[s] ? 0 : 1) : signed[s] ? 2 : 3);
   return [0, 1, 2, 3].map((p) => skills.filter((s) => part(s) === p));
 }

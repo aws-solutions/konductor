@@ -284,21 +284,31 @@ function claudeWrittenParts() {
   const dir = path.join(REPO, 'bench', 'baselines');
   const stale = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, 'baselines-stale-allow.json'), 'utf8')).skills);
   const signed = JSON.parse(fs.readFileSync(path.join(REPO, 'bench', 'cap', 'baseline-signoffs.json'), 'utf8')).signoffs;
+  // A baseline whose skill no longer ships (no skills/<s>/SKILL.md, 12-18: dynamodb-validation) has nothing to re-author.
   const claude = fs.readdirSync(dir).sort().filter((s) => fs.statSync(path.join(dir, s)).isDirectory()
+    && fs.existsSync(path.join(REPO, 'skills', s, 'SKILL.md'))
     && fs.readdirSync(path.join(dir, s)).some((f) => /^tasks-.*\.json$/.test(f) && !f.endsWith('.buckets.json')
       && /claude|anthropic/i.test(JSON.parse(fs.readFileSync(path.join(dir, s, f), 'utf8')).model)));
   const part = (s) => (stale.has(s) ? (signed[s] ? 0 : 1) : signed[s] ? 2 : 3);
   return [0, 1, 2, 3].map((p) => claude.filter((s) => part(s) === p));
 }
 
-test('--set d475 --vote authors the 56 Claude-written baselines in priority order with the vote, cap 2750 (row 71)', (t) => {
+test('d475 leaves out a Claude-written baseline whose skill no longer ships (dynamodb-validation)', () => {
+  assert.ok(fs.existsSync(path.join(REPO, 'bench', 'baselines', 'dynamodb-validation')));
+  assert.ok(!fs.existsSync(path.join(REPO, 'skills', 'dynamodb-validation', 'SKILL.md')));
+  const listed = spawnSync(process.execPath, [path.join(REPO, 'bench', 'cap', 'd475.js')], { encoding: 'utf8' }).stdout.trim().split('\n');
+  assert.ok(!listed.includes('dynamodb-validation'));
+  assert.deepEqual(listed.slice(1), claudeWrittenParts().flat());
+});
+
+test('--set d475 --vote authors the 55 Claude-written baselines in priority order with the vote, cap 2750 (row 71)', (t) => {
   const d = mkScratch('skill-review-');
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   const r = dry(d, ['--set', 'd475', '--vote']);
   if (pinnedMissing(r)) return t.skip('the pinned kiro-cli is not on this host');
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const parts = claudeWrittenParts();
-  assert.deepEqual(parts.map((p) => p.length), [5, 43, 7, 1]);
+  assert.deepEqual(parts.map((p) => p.length), [5, 43, 7, 0]);
   assert.deepEqual(skillsOf(r), parts.flat());
   for (const l of stubRuns(r)) {
     assert.match(l, / --vote /);
@@ -306,7 +316,7 @@ test('--set d475 --vote authors the 56 Claude-written baselines in priority orde
     assert.doesNotMatch(l, /--review-only|--from-source|--rewrite-gone|--reviewer/);
   }
   assert.match(r.stdout, /--set d475 --vote --cap-credits 2750/);
-  assert.match(r.stdout, /up to 3248 calls|3248 calls/, 'the dry run names the worst case, 58 calls a skill');
+  assert.match(r.stdout, /up to 3190 calls|3190 calls/, 'the dry run names the worst case, 58 calls a skill');
   assert.equal(fs.existsSync(path.join(d, 'w')), false);
 });
 
