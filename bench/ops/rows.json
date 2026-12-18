@@ -632,6 +632,7 @@
       "script": "bench/ops/workspace/run-skill-review.sh", "args": ["{each}"], "planArgs": ["{each}", "--dry-run"],
       "caps": [{ "via": "fixed", "value": 2750, "unit": "credits" }], "approved": "owner 12-18 about 18:05 UTC: 'approved. anything that helps with konductor's benchmarking and improvement.' (row 71 with 71b: 2,750 counted credits, parts 250/2,100/350/50)",
       "needs": ["71"],
+      "expected": [{ "value": 1445, "unit": "credits" }], "hours": 10,
       "each": [
         ["--set", "d475-2", "--vote", "--cap-credits", "2350"],
         ["--set", "d475-3", "--vote", "--cap-credits", "2700"],
@@ -646,7 +647,7 @@
     },
     {
       "id": "66", "title": "grok rescore (12-16): ask again only the grok judgments that read a provider prompt cache before the nonce fix (da394cfa2): 56-b1 515, 56a 173 (with its controls), 54 240 (with ctl-r54); judge --redo-cached grok sets the old files aside, nothing else is asked", "checkout": "r66-bench", "script": "scripts/bench/job.js", "env": {"AWS_PROFILE": "default"}, "args": ["{each}"], "planArgs": ["{each}", "--dry-run"],
-      "caps": [{"via": "fixed", "value": 41, "unit": "USD"}], "approved": "owner 12-16 21:15 UTC: 'Approve row 66 at a $41 cap'", "needs": ["56-b2"], "pinSkills": {"checkout": "r66-skills", "ref": "715c8f2d820585523534d5839d36cd46e3194183", "prs": []},
+      "caps": [{"via": "fixed", "value": 41, "unit": "USD"}], "approved": "owner 12-16 21:15 UTC: 'Approve row 66 at a $41 cap'", "needs": ["56-b2"], "expected": [{"value": 28.25, "unit": "USD"}], "hours": 4, "pinSkills": {"checkout": "r66-skills", "ref": "715c8f2d820585523534d5839d36cd46e3194183", "prs": []},
       "each": [
         ["judge","--scale","outcome","--skills","about-konductor,adversarial-code-review,adversarial-code-review-pass-integrity,adversarial-code-review-pass-schema,adversarial-code-review-pass-security,adversarial-design-review,agents-md-authoring,architecture-advisor,architecture-diagram-generation,argumentation-reference,backend-development,backend-review,constraints,decision-writing,design-doc-guidelines,design-evaluation,design-impact-review,design-quality-check,code-review,program-planning,trade-off-evaluator,convention-control","--run","k56-r1","--config","worktrees/r66-bench/bench/ops/row56/config-66a.json","--root","worktrees/r56-bench","--row-cap","41","--row-ledger","worktrees/r66-bench/bench/out/row66-ledger.jsonl","--call-worst","0.1105","--redo-cached","grok"],
         ["judge","--scale","items","--skills","about-konductor,adversarial-code-review,adversarial-code-review-pass-integrity,adversarial-code-review-pass-schema,adversarial-code-review-pass-security,adversarial-design-review,agents-md-authoring,architecture-advisor,architecture-diagram-generation,argumentation-reference,backend-development,backend-review,constraints,decision-writing,design-doc-guidelines,design-evaluation,design-impact-review,design-quality-check,code-review,program-planning,trade-off-evaluator,convention-control","--run","k56-r1","--config","worktrees/r66-bench/bench/ops/row56/config-66a.json","--root","worktrees/r56-bench","--row-cap","41","--row-ledger","worktrees/r66-bench/bench/out/row66-ledger.jsonl","--call-worst","0.1105","--redo-cached","grok"],
@@ -682,9 +683,9 @@
     },
     {
       "id": "67", "title": "design-quality-check A/B (12-17; fix and prune both open): fixed text (konductor #697, draft) vs current text (main) vs no skill, on the 16 tasks of 56-b1 (reading A) and a 6-task writing-gate held-out set (bench/heldout/r67-main, r67-fix; readings A and B), Kiro CLI one turn as 56-b1, 2 reps, luna, DeepSeek V3.2 and grok-4.7; the 56 controls are not re-run: row 66 re-judges them with the nonce on, and this row waits for their PASS", "checkout": "r67-bench", "script": "scripts/bench/job.js", "env": {"AWS_PROFILE": "default"}, "args": ["{each}", "--root", "{CO}"], "planArgs": ["{each}", "--root", "{CO}", "--dry-run"],
-      "caps": [{"via": "fixed", "value": 120, "unit": "credits"}, {"via": "fixed", "value": 14, "unit": "USD"}], "approved": "owner 12-17 about 05:30 UTC: 'Approve row 67 at 120 credits + $14'", "continueOnExit": [3],
+      "caps": [{"via": "fixed", "value": 120, "unit": "credits"}, {"via": "fixed", "value": 14, "unit": "USD"}], "approved": "owner 12-17 about 05:30 UTC: 'Approve row 67 at 120 credits + $14'", "continueOnExit": [3], "expected": [{"value": 86, "unit": "credits"}, {"value": 6.72, "unit": "USD"}], "hours": 3,
       "needs": ["66"],
-      "needsFile": [{"path": "{WS}/worktrees/r56-bench/bench/out/k56-r1/reps.md", "contains": "Controls: k56-r1 PASS, k56-r2 PASS.", "after": "66", "why": "the 56 controls PASS after row 66's fresh grok judgments: the two-rep report (bench.js report --skills convention-control,dose-ladder --runs k56-r1,k56-r2, run free by mate after row 66 ends) shows k56-r1 and k56-r2 PASS"}],
+      "needsFile": [{"path": "{WS}/worktrees/r56-bench/bench/out/k56-r1/reps.md", "contains": "Controls: k56-r1 PASS, k56-r2 PASS.", "after": "66", "why": "the 56 controls PASS after row 66's fresh grok judgments: the two-rep report (bench.js report --skills convention-control,dose-ladder --runs k56-r1,k56-r2, run free by mate after row 66 ends) shows k56-r1 and k56-r2 PASS", "make": {"checkout": "r66-bench", "script": "scripts/bench/bench.js", "args": ["report", "--skills", "convention-control,dose-ladder", "--runs", "k56-r1,k56-r2", "--root", "{WS}/worktrees/r56-bench"]}}],
       "pinSkills": {"checkout": "r67-skills-fix", "ref": "72c3ed4ab28d2f89a9c9a061893130ecd256995d", "prs": []},
       "each": [
         ["pairs","--skills","design-quality-check","--run","k67-main-r1","--config","worktrees/r67-bench/bench/ops/row67/config-67-main.json"],

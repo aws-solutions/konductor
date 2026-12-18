@@ -274,4 +274,4 @@ function cmdRunRow(opts, deps = {}) {
   }
 }
 
-module.exports = { cmdRows, cmdRunRow, renderRows, teeSpawn };
+module.exports = { cmdRows, cmdRunRow, renderRows, teeSpawn, context, refusals, capText, runAll, shown };

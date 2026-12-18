@@ -234,4 +234,4 @@ function rowStates(rows, ctx0) {
   return out;
 }
 
-module.exports = { listProcs, rowStates, runningProc, lockHolder, procStart, ppidOf, readRecord, writeRecord, stateDir };
+module.exports = { listProcs, rowStates, runningProc, lockHolder, procStart, ppidOf, readRecord, writeRecord, stateDir, fileReady };

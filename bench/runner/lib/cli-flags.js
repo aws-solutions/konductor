@@ -34,6 +34,7 @@ const FLAGS = {
   'plant-host-check': ['release', 'release-sha256', 'kiro-bin', 'plant-python', 'out', 'json'],
   rows: ['json'],
   'run-row': ['plan', 'again', 'parallel', 'override-merged', 'prep'],
+  'run-queue': ['plan'],
   report: ['run', 'baseline', 'out', 'bench-dir', 'extra-tasks', 'detail', 'format', 'scoring', 'profile', 'verdict', 'phases', 'test-arms', 'changed-skills', 'criteria-pack', 'allow-stale-pack', 'complete-pairs', 'judge-calibration', 'json'],
   'report-2x2': ['kiro-vanilla', 'kiro-konductor', 'cc-vanilla', 'cc-konductor', 'cell', 'out', 'json', 'bench-dir', 'extra-tasks', 'scoring', 'criteria-pack', 'prereg', 'stats'],
   compare: ['base', 'head', 'min-rel', 'rule', 'force', 'allow-mixed-pass', 'aa', 'bench-dir'],
@@ -119,7 +120,7 @@ const BOOLEAN_FLAGS = new Set([
 ]);
 
 // Positional arguments a command takes after its name (and subcommand): the directory of `scenarios lint DIR`, the second trial of `sim --compare A B`.
-const POSITIONALS = { 'run-row': 1, sim: 1, 'scenarios lint': 1, 'scenarios coverage': 1, 'scenarios prereg': 2, 'scenarios pilot-table': Infinity, 'scenarios ready': 1, 'scenarios spot-review': 1, 'scenarios emit': 1 };
+const POSITIONALS = { 'run-row': 1, 'run-queue': Infinity, sim: 1, 'scenarios lint': 1, 'scenarios coverage': 1, 'scenarios prereg': 2, 'scenarios pilot-table': Infinity, 'scenarios ready': 1, 'scenarios spot-review': 1, 'scenarios emit': 1 };
 
 const COMMANDS = [...new Set(Object.keys(FLAGS).map((k) => k.split(' ')[0]))];
 

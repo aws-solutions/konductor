@@ -120,6 +120,7 @@ const DISPATCH = {
   'plant-host-check': (opts) => require('./lib/plant/host-check.js').cmdPlantHostCheck(opts),
   rows: (opts) => { process.exitCode = require('./lib/rows/cmd.js').cmdRows(opts); },
   'run-row': (opts) => { process.exitCode = require('./lib/rows/cmd.js').cmdRunRow(opts); },
+  'run-queue': (opts) => { process.exitCode = require('./lib/rows/queue.js').cmdRunQueue(opts); },
   backfill: (opts) => evalCommands.cmdBackfill(opts),
   compare: (opts) => evalCommands.cmdCompare(opts),
   skills: (opts) => evalCommands.cmdSkills(opts),

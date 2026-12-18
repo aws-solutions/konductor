@@ -43,6 +43,29 @@ The row runs its own script from its own checkout. A start refuses, and runs not
 A stopped row keeps its saved work. Run the same command to resume it. What each exit code means is in
 [troubleshooting](troubleshooting.md#a-paid-step-ended-with-an-exit-code).
 
+## Run several rows in a row (paid)
+
+```bash
+<workspace>/scripts/bench run-queue <id> <id> ... --plan
+<workspace>/scripts/bench run-queue <id> <id> ...
+```
+
+An entry `<id>:again` runs that row as `run-row <id> --again`, for a row that is done but must run once more.
+`--plan` lists the rows with each cap, the expected spend (row field `expected`) and the expected hours, adds them up,
+and runs each row's own plan. It spends nothing.
+
+Without `--plan` the queue first waits for any paid row that is already running, and stops unless that row ends with
+exit 0. Then it runs the rows one at a time, in order. Each row goes through `run-row`: the same refusals, caps, ledger
+and run record. Before each row, the queue:
+
+1. runs the free step that writes a file the row needs, when the row names one (`needsFile` `make`, a step with no model call);
+2. checks the AWS sign-in with `aws sts get-caller-identity`, and stops with "run mwinit" when it fails;
+3. runs the row's plan, and stops when it fails.
+
+The queue stops at the first row that is refused, or that does not end with exit 0, and starts nothing after it. Its
+state is in `<workspace>/reports/rows/queue.json`: the rows, the one in progress, each exit, when it ended, and why it
+stopped. A second queue refuses to start while one runs.
+
 ## How a cap is counted
 
 Before each call, the step reserves the call's worst case in its spend ledger and refuses the call if the reserve
