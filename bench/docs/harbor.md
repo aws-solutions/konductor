@@ -34,3 +34,27 @@ reward yet, so the Harbor reward covers the hidden tests only.
 an image without a digest is reported as `unpinned-image`, so give `IMAGE@sha256:...` for a task clean under all rules. `bench/runner/test/harbor-export.test.js` runs that lint when the pinned
 binary is on the host (set `BENCH_HARBOR` for another path) and runs `test.sh` on the fixture (reward 0) and on the
 reference solution (reward 1).
+
+## Transcripts in ATIF
+
+Each run of a harness that `trace` reads (Kiro CLI, Claude Code) also saves `trajectory.json` beside `stream.jsonl`: the
+same timeline in Harbor's [Agent Trajectory Interchange Format](https://docs.harborframework.com/agents/atif), schema
+`ATIF-v1.8`. For a run saved before this, print it with `trace --format atif`:
+
+```bash
+node bench/runner/bench.js trace --run DIR --arm A --task T --rep N --format atif > trajectory.json
+```
+
+| Timeline entry | ATIF step |
+| --- | --- |
+| The prompt | A `user` step with the prompt as its message. |
+| A thought | An `agent` step with `reasoning_content`. |
+| An assistant message | An `agent` step with the message. |
+| A tool call, skill load or find, or a sub-agent spawn | An `agent` step with one tool call and, once the call ended, an observation that names it. A failed call has `extra.status` `failed`; a call made in a sub-agent has `extra.agent`. |
+
+`agent` names the harness, its version and the model, with the arm, task and replicate in `extra`. `final_metrics`
+has the step count, the cost in USD when the run has one, and the credits, wall time and status in `extra`. The
+timeline has no time per entry and no token counts, so steps carry no timestamp and the token totals are absent.
+Writing the file never fails a run; a problem is printed on stderr. `bench/runner/test/atif.test.js` checks the ATIF
+rules (sequential step ids, agent-only fields on agent steps only, each observation naming a tool call of its step) and,
+when the pinned Harbor venv is on the host, validates both files with Harbor's own `Trajectory` model.

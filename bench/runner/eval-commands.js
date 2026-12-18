@@ -714,10 +714,15 @@ async function cmdExplain(opts) {
 async function cmdTrace(opts) {
   const dir = need(opts, 'run');
   const format = flagValue(opts, 'format') ?? 'md';
-  if (!['md', 'json'].includes(format)) throw new Error('--format takes md or json');
+  if (!['md', 'json', 'atif'].includes(format)) throw new Error('--format takes md, json or atif');
   for (const f of ['arm', 'task', 'rep']) if (opts[f] === undefined) throw new Error(`trace needs --${f} (one run: --arm A --task T --rep N)`);
   const runDir = locateRun(dir, { arm: flagValue(opts, 'arm'), task: flagValue(opts, 'task'), rep: numOpt(opts, 'rep', null, { int: true }) });
   const trace = buildTrace(runDir, { instructions: Boolean(opts.instructions), repoRoot: opts['repo-root'] ? path.resolve(opts['repo-root']) : path.resolve(__dirname, '..', '..') });
+  if (format === 'atif') {
+    const result = require('./lib/util.js').readJsonOrNull(path.join(runDir, 'result.json')) ?? {};
+    console.log(JSON.stringify(require('./lib/atif.js').toAtif(trace, result), null, 2));
+    return;
+  }
   console.log(format === 'json' ? JSON.stringify(trace, null, 2) : renderTrace(trace, { full: Boolean(opts.full) }).trimEnd());
 }
 

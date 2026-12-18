@@ -529,6 +529,11 @@ function sealResult(result, { harness, ctx, installsWindow, outDir }) {
   if (ctx.introspect) {
     try { introspectReport.writeReport(outDir); } catch (e) { process.stderr.write(`[bench] introspect report: ${e.message}\n`); }
   }
+  // The transcript in Harbor's ATIF too (atif.js), for a harness whose stream the trace reads; never a reason to fail the run.
+  const runtime = require('./harness/runtime.js');
+  if (runtime.descriptorOf(runtime.runtimeOf(out)).supports.trace) {
+    try { require('./atif.js').writeAtif(outDir); } catch (e) { process.stderr.write(`[bench] ${require('./atif.js').ATIF_FILE}: ${e.message}\n`); }
+  }
   return out;
 }
 
