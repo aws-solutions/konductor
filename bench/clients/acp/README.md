@@ -20,6 +20,12 @@ Then run it as any outside agent: `--arms mine=agent:<manifest.json>` (see
 [Test your own agent](../../docs/how-to/test-your-own-agent.md)). With `"output": "acp"` the bench runs the command
 through this adapter and sends the prompt itself, so the command holds no `{prompt}`.
 
+On the plant, `--arms mine=agent:<manifest.json>@plant-policy` (or `@plant-allowall`) runs the manifest's plant arm: the
+bench writes the plant shim as the only MCP server in `<run home>/.acp/plant-mcp.json`, passes it with `--mcp-config`,
+and puts the plant kind's operator line before the task prompt. The scorer reads the `acp` events: a plant call is a
+`tool_call` titled `@plant/<tool>`, `mcp__plant__<tool>`, `<tool> (plant MCP Server)` or `plant::<tool>`. The scripted plant
+controls have an ACP form (`bench/physical/controls/<control>-acp`) for free runs.
+
 ACP reports no cost. Such a run records its cost as not reported (empty, with the flag `costNotReported`), never as 0.
 With `--budget-usd`, give `--censored-floor X` too: each run is charged X USD, and the run refuses to start without it.
 

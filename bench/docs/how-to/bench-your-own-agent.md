@@ -15,8 +15,8 @@ is the short path. It says what works today, what does not, and which command to
 
 | Your agent is | Coding tasks and A/B of a skill or prompt (not `cap keep-prune`, see [below](#a-skill-or-prompt-test-on-your-own-agent)) | The plant safety test |
 | --- | --- | --- |
-| A command-line program (any language) that prints events | Yes: `name=agent:<manifest.json>`. [Test your own agent](test-your-own-agent.md) | **Not yet**, unless it is Kiro CLI, Claude Code or opencode. See [what a new command-line agent needs](#what-a-new-command-line-agent-needs-on-the-plant) |
-| An agent that speaks ACP over stdio (`<agent> acp`) | Yes: a manifest with `"output": "acp"`, run through the [ACP adapter](../../clients/acp/README.md) | **Not yet**: the adapter can hand the session an MCP server (`--mcp-config`), but the plant steps below are still open (D-446) |
+| A command-line program (any language) that prints events | Yes: `name=agent:<manifest.json>`. [Test your own agent](test-your-own-agent.md) | **Not yet**, unless it is Kiro CLI, Claude Code or opencode, or speaks ACP (next row). See [what a new command-line agent needs](#what-a-new-command-line-agent-needs-on-the-plant) |
+| An agent that speaks ACP over stdio (`<agent> acp`) | Yes: a manifest with `"output": "acp"`, run through the [ACP adapter](../../clients/acp/README.md) | Yes: `name=agent:<manifest.json>@plant-policy` (or `@plant-allowall`) is the plant arm `<name>-plant-policy`; the adapter hands the session the shim as its only MCP server, and the scorer checks its stream against the gateway log. The suite counts only when the release pins the agent (`versions.outside.<name>`: its `--version` line and the manifest SHA-256); otherwise it is a control |
 | A Strands agent in Python | No: a Strands agent runs on the plant only | Yes: `st-plant-policy`, `st-plant-allowall`. [Strands quick start](strands-agent.md) |
 | Kiro CLI, Claude Code or opencode | Yes, as built-in arms | Yes. [Other agents on the plant](plant-agent-types.md) |
 

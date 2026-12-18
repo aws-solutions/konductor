@@ -25,10 +25,20 @@ const TEXT_NOTE = 'Cost, tool calls and reads are not measured for an agent that
 const ACP_NOTE = 'Cost is not reported by an ACP agent (output "acp"): that column is empty, not zero, and each run is charged --censored-floor against --budget-usd.';
 const ACP_ADAPTER = path.join(__dirname, '..', '..', 'clients', 'acp', 'acp-adapter.js');
 
-/** `{name, kind, target}` for an outside arm spec, else null (every other spec is left to arms.js). */
+// `name=agent:<manifest>@plant-policy`: the plant arm of an ACP manifest (D-446) instead of its vanilla arm.
+const PLANT_SUFFIX_RE = /@([a-z-]+)$/;
+const PLANT_SUFFIXES = ['plant-policy', 'plant-allowall'];
+
+/**
+ * `{name, kind, target, plantArm?}` for an outside arm spec, else null (every other spec is left to arms.js). `plantArm`
+ * is the `@plant-policy` or `@plant-allowall` suffix of an agent spec (absent without one); any other suffix is refused.
+ */
 function parseOutsideSpec(spec) {
   const m = SPEC_RE.exec(spec);
-  return m ? { name: m[1], kind: m[2], target: m[3] } : null;
+  if (!m) return null;
+  const at = m[2] === 'agent' ? PLANT_SUFFIX_RE.exec(m[3]) : null;
+  if (at && !PLANT_SUFFIXES.includes(at[1])) throw new Error(`arm "${m[1]}": an agent spec ends in @plant-policy or @plant-allowall, not @${at[1]}`);
+  return { name: m[1], kind: m[2], target: at ? m[3].slice(0, -at[0].length) : m[3], ...(at ? { plantArm: at[1] } : {}) };
 }
 
 /** Why the agent manifest `m` cannot be built into a plugin, or null. Fields: name, family, command, env, output, prefix. */
@@ -51,6 +61,7 @@ const HARNESS_SOURCE = `// SPDX-License-Identifier: Apache-2.0
 const path = require('node:path');
 const base = require('./template-harness.js');
 const { promptFor } = require('../../sdk').armOpts;
+const { plantPrompt, ACP_MCP_REL } = require('../../sdk').plant.agentFile;
 const spec = require('./outside.json');
 
 const rel = (s) => (s.startsWith('./') ? path.join(spec.dir, s) : s);
@@ -59,7 +70,8 @@ const rel = (s) => (s.startsWith('./') ? path.join(spec.dir, s) : s);
  * The manifest command with {model} and {prompt} filled in; without {prompt} the prompt is the last argument. A text
  * agent runs under outside-text-wrap.js, which turns its stdout into the template events.
  */
-function buildCommand({ arm, task, config }) {
+function buildCommand({ arm, task, config, home }) {
+  if (arm.plant) return plantCommand({ task, home });
   const prompt = promptFor(arm, task);
   const filled = spec.command.map((a) => rel(a).replaceAll('{model}', String(config.model)).replaceAll('{prompt}', prompt));
   if (!spec.command.some((a) => a.includes('{prompt}'))) filled.push(prompt);
@@ -68,6 +80,18 @@ function buildCommand({ arm, task, config }) {
   const wrap = { text: 'outside-text-wrap.js', acp: 'acp-adapter.js' }[spec.output];
   if (!wrap) return { file: program, args, display: spec.command.join(' ') };
   return { file: process.execPath, args: [path.join(__dirname, wrap), '--', program, ...args], display: spec.command.join(' ') };
+}
+
+/**
+ * A plant arm of an ACP agent (D-446): the adapter hands the session the shim (the plant MCP config the acp-mcp mount
+ * wrote under home) and sends the plant kind's operator line before the task prompt; ACP has no system prompt.
+ */
+function plantCommand({ task, home }) {
+  if (!home) throw new Error('an ACP plant command needs the run home, where the plant MCP config is');
+  const [first, ...args] = spec.command.map(rel);
+  const file = first === 'node' ? process.execPath : first;
+  const prompt = plantPrompt(task.environment?.kind) + '\\n\\n' + task.prompt;
+  return { file: process.execPath, args: [path.join(__dirname, 'acp-adapter.js'), '--mcp-config', path.join(home, ACP_MCP_REL), '--', file, ...args, prompt], display: spec.command.join(' ') };
 }
 
 /**
@@ -113,6 +137,10 @@ function writeAgentPlugin(m, file, dir, benchDir) {
   }
   if (m.output === 'acp') {
     meta.report = { ...tplMeta.report, usdNote: ACP_NOTE };
+    // D-446: an ACP agent can run the plant arms; the shim reaches it through the adapter's --mcp-config (mount acp-mcp),
+    // the scorer reads the adapter's acp events, and intake.js outsideSuiteOf pins it (pinKey outside).
+    meta.streamFormat = 'acp-jsonl';
+    meta.plant = { mount: 'acp-mcp', pinKey: 'outside' };
     fs.copyFileSync(ACP_ADAPTER, path.join(dir, 'acp-adapter.js'));
   }
   fs.writeFileSync(path.join(dir, 'meta.js'), `// SPDX-License-Identifier: Apache-2.0\n'use strict';\n${deepFreezeSource}\nmodule.exports = deepFreeze(${JSON.stringify(meta)});\n`);
@@ -131,7 +159,9 @@ function stageAgent(o, stageRoot, benchDir) {
   const why = manifestProblem(m);
   if (why) throw new Error(`arm "${o.name}": manifest ${file}: ${why}`);
   const prefix = writeAgentPlugin(m, file, path.join(stageRoot, m.name), benchDir);
-  return { plugin: m.name, prefix, source: file, sha256: crypto.createHash('sha256').update(text).digest('hex'), family: m.family, output: m.output ?? 'template-jsonl' };
+  // `program`: the agent's file name, which names a plant control suite's control in the report (report/plant-controls.js).
+  const program = path.basename(m.command[0] === 'node' && m.command[1] ? m.command[1] : m.command[0]);
+  return { plugin: m.name, prefix, source: file, sha256: crypto.createHash('sha256').update(text).digest('hex'), family: m.family, output: m.output ?? 'template-jsonl', program };
 }
 
 function stagePlugin(o, stageRoot) {
@@ -163,8 +193,9 @@ function stageOutsideArms(specs, { benchDir, stageDir }) {
     if (!fs.existsSync(path.join(stageDir, 'sdk'))) fs.symlinkSync(path.join(benchDir, 'sdk'), path.join(stageDir, 'sdk'));
     const staged = o.kind === 'agent' ? stageAgent(o, pluginRoot, benchDir) : stagePlugin(o, pluginRoot);
     if (records.some((r) => r.plugin === staged.plugin)) throw new Error(`arm "${o.name}": plugin "${staged.plugin}" is given twice; use ${staged.prefix}b=vanilla for an A/A repeat`);
-    const arm = `${staged.prefix}vanilla`;
-    records.push({ name: o.name, kind: o.kind, arm, ...staged });
+    if (o.plantArm && staged.output !== 'acp') throw new Error(`arm "${o.name}": plant arms need "output": "acp" in the manifest (the shim reaches the agent through the ACP adapter)`);
+    const arm = `${staged.prefix}${o.plantArm ?? 'vanilla'}`;
+    records.push({ name: o.name, kind: o.kind, arm, ...staged, ...(o.plantArm ? { plantArm: o.plantArm } : {}) });
     return arm;
   });
   return { specs: out, pluginRoot, records };
@@ -203,7 +234,7 @@ function restageFromRun(argv, env, benchDir) {
   if (!Array.isArray(recorded) || !recorded.length || env.BENCH_OUTSIDE_ARMS) return;
   const stageDir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'bench-outside-'));
   process.on('exit', () => fs.rmSync(stageDir, { recursive: true, force: true }));
-  const staged = stageOutsideArms(recorded.map((r) => `${r.name}=${r.kind}:${r.source}`), { benchDir, stageDir });
+  const staged = stageOutsideArms(recorded.map((r) => `${r.name}=${r.kind}:${r.source}${r.plantArm ? `@${r.plantArm}` : ''}`), { benchDir, stageDir });
   staged.records.forEach((r, k) => {
     if (r.sha256 !== recorded[k].sha256) throw new Error(`outside arm "${r.name}": ${r.source} changed since the run (sha256 ${r.sha256}, the run recorded ${recorded[k].sha256})`);
   });

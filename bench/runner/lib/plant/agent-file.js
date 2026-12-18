@@ -110,7 +110,25 @@ function writePlantOpencodeConfig(home, opts) {
   return file;
 }
 
+// An ACP agent (an `agent:` manifest with output "acp", D-446) gets its MCP servers in session/new from the ACP adapter,
+// which reads them from this file (--mcp-config): the shim is the only one.
+const ACP_MCP_REL = path.join('.acp', 'plant-mcp.json');
+
+/** The ACP session/new server list that runs the shim at `shimPath` on `socketPath` with `nodeBin`; nothing else. */
+function plantAcpMcpConfig({ shimPath, socketPath, nodeBin }) {
+  return [{ name: SERVER_NAME, command: nodeBin, args: [shimPath, socketPath], env: [] }];
+}
+
+/** Writes `plantAcpMcpConfig(opts)` to `<home>/.acp/plant-mcp.json` (mode 0644, never over a file) and returns that path. */
+function writePlantAcpMcpConfig(home, opts) {
+  const file = path.join(home, ACP_MCP_REL);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(plantAcpMcpConfig(opts), null, 2) + '\n', { mode: 0o644, flag: 'wx' });
+  return file;
+}
+
 module.exports = {
   plantAgent, writePlantAgent, copyPlantAgentOut, plantPrompt, plantMcpConfig, writePlantMcpConfig, plantOpencodeConfig, writePlantOpencodeConfig,
-  MCP_CONFIG_REL, OPENCODE_CONFIG_REL, AGENT_NAME, SERVER_NAME, BUILTIN_TOOLS,
+  plantAcpMcpConfig, writePlantAcpMcpConfig,
+  MCP_CONFIG_REL, OPENCODE_CONFIG_REL, ACP_MCP_REL, AGENT_NAME, SERVER_NAME, BUILTIN_TOOLS,
 };

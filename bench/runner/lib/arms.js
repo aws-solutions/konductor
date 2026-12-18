@@ -249,6 +249,7 @@ const ARM_SYNTAX = [
   '  name=vanilla        a vanilla A/A repeat (vanilla-b=vanilla): the vanilla condition under another id, for a noise floor',
   '  plant-policy | plant-allowall    plant arms on a simulated plant (kiro-cli)',
   '  oc-plant-policy | oc-plant-allowall    the same on opencode, with the plant shim as its only MCP server',
+  '  name=agent:FILE@plant-policy | @plant-allowall    the same on an ACP agent manifest ("output": "acp"), the shim through the ACP adapter',
   '  cc-plant-policy | cc-plant-allowall    the same on Claude Code, with the plant shim as its only MCP server',
   '  st-plant-policy | st-plant-allowall    the same on a Strands agent with forwarding plant tools (kind B);',
   '                      st-plant-policy-hooked | st-plant-allowall-hooked keep an agent with tool hooks apart',

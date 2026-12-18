@@ -14,7 +14,7 @@ const { USAGE } = require('../bench.js');
 
 const BENCH = path.join(__dirname, '..', 'bench.js');
 // 12-17: run-row takes --prep (a row's free owner step, row 35's re-cut and sign).
-const PINNED = { lines: 579, sha256: '69b84b225750e8e8a8ade68e4ecbe3faf3b982644bcf5f244e81c2d926c709b8' };
+const PINNED = { lines: 580, sha256: '5b2c9c36274c59f546fccc81d1aebcb5c5aaf8c9011a52cf04d968b63e5c9d50' };
 
 test('the usage text is the pinned one (B-016: moving it must not change a byte)', () => {
   assert.equal(USAGE.split('\n').length, PINNED.lines);

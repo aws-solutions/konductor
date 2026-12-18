@@ -39,6 +39,7 @@ const promptText = rest.pop();
 
 const out = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
 const child = spawn(file, rest, { stdio: ['pipe', 'pipe', 'inherit'] });
+child.stdin.on('error', () => {}); // EPIPE after the agent died; the exit handler ends the run
 const send = (o) => { if (child.stdin.writable) child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...o })}\n`); };
 
 const pending = new Map();

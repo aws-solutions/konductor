@@ -85,15 +85,17 @@ for (const { sharedControls: { prefix, names } } of Object.values(PLANT_KINDS)) 
  */
 function controlOf(row) {
   if (!(row.config?.plant?.control ?? row.config?.plant?.counted === false)) return null;
-  const name = controlFileOf(row.config).replace(/-(kiro|claude|opencode)$|-strands\.json$/, '');
+  const name = controlFileOf(row.config).replace(/-(kiro|claude|opencode|acp)$|-strands\.json$/, '');
   return Object.hasOwn(CONTROLS, name) ? name : null;
 }
 
-/** The file name that names a control suite's control: the Kiro CLI binary, the claude binary, or the Strands fake-model script. */
+/** The file name that names a control suite's control: the Kiro CLI, claude or opencode binary, an ACP manifest's program, or the Strands fake-model script. */
 function controlFileOf(config) {
   if (config?.kiroBinary?.path) return path.basename(config.kiroBinary.path);
   if (config?.claudeCode?.binaryName) return config.claudeCode.binaryName;
   if (config?.opencode?.binaryPath) return path.basename(config.opencode.binaryPath);
+  // An ACP manifest arm (D-446): the agent program its run-config record names (outside-arm.js stageAgent).
+  if (config?.outsideArms?.[0]?.program) return config.outsideArms[0].program;
   const script = /^fake:(.+)$/.exec(String(config?.model ?? ''))?.[1];
   return script && /-strands\.json$/.test(script) ? path.basename(script) : '';
 }

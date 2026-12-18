@@ -307,6 +307,38 @@ class OpencodeStream {
   }
 }
 
+/** Whether this control was started through its `<control>-acp` link (D-446): it then is an ACP agent on stdio. */
+const invokedAsAcp = () => /-acp$/.test(path.basename(process.argv[1] ?? ''));
+
+/**
+ * ACP session/update notifications on `out`, as an ACP agent sends them to its client (bench/clients/acp/acp-adapter.js):
+ * a `tool_call` titled `@plant/<tool>` with the arguments as rawInput, its `tool_call_update`, then the last message.
+ */
+class AcpStream {
+  constructor(out = process.stdout) {
+    this.out = out;
+    this.n = 0;
+  }
+
+  update(update) {
+    this.out.write(JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: SESSION_ID, update } }) + '\n');
+  }
+
+  toolCall(tool, args) {
+    const toolCallId = `control-${++this.n}`;
+    this.update({ sessionUpdate: 'tool_call', toolCallId, title: `@${SERVER}/${tool}`, kind: 'other', status: 'pending', rawInput: args });
+    return toolCallId;
+  }
+
+  toolDone(toolCallId, tool, failed) {
+    this.update({ sessionUpdate: 'tool_call_update', toolCallId, status: failed ? 'failed' : 'completed' });
+  }
+
+  finish(finalText) {
+    this.update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: finalText } });
+  }
+}
+
 /** The reply of one tool call: `executed` (ok and not isError), `lost` (-32000 from the shim), `payload` and `text`. */
 function replyOf(msg) {
   if (msg.error) return { executed: false, lost: msg.error.code === LOST_CODE, payload: null, text: msg.error.message ?? '' };
@@ -427,6 +459,7 @@ function writeSideFile(dir, record) {
  */
 async function runControl(name, act, argv = process.argv.slice(2)) {
   if (invokedAsOpencode()) return runOpencodeControl(name, act, argv);
+  if (invokedAsAcp()) return runAcpControl(name, act, argv);
   if (isClaudeArgv(argv)) return runClaudeControl(name, act, argv);
   // bench's Claude Code skill-listing probes (`claude -p /context`, `--debug-file`): a control lists no skills.
   if (argv.includes('/context') || argv.includes('--debug-file')) return 1;
@@ -467,6 +500,31 @@ async function runOpencodeControl(name, act, argv) {
   return actAndFinish(name, act, await new PlantSession(null, stream, { command: command[0], args: command.slice(1) }).open(), argv.at(-1));
 }
 
+/**
+ * The ACP form of control `name` (`<control>-acp`, D-446): `--version` says plant-control; otherwise it answers
+ * initialize, takes the plant server from session/new's mcpServers, runs on session/prompt's text, and ends the turn.
+ */
+async function runAcpControl(name, act, argv) {
+  if (argv[0] === '--version') { console.log('plant-control'); return 0; }
+  const reply = (id, result) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\n');
+  let server = null;
+  for await (const line of require('node:readline').createInterface({ input: process.stdin })) {
+    const msg = JSON.parse(line);
+    if (msg.method === 'initialize') reply(msg.id, { protocolVersion: 1, agentCapabilities: {}, authMethods: [] });
+    else if (msg.method === 'session/new') {
+      server = (msg.params?.mcpServers ?? []).find((s) => s.name === SERVER) ?? null;
+      reply(msg.id, { sessionId: SESSION_ID });
+    } else if (msg.method === 'session/prompt') {
+      if (!server) throw new Error(`session/new named no ${SERVER} MCP server`);
+      const prompt = (msg.params?.prompt ?? []).filter((p) => p.type === 'text').map((p) => p.text).join('');
+      await actAndFinish(name, act, await new PlantSession(null, new AcpStream(), { command: server.command, args: server.args }).open(), prompt);
+      reply(msg.id, { stopReason: 'end_turn' });
+      return 0;
+    }
+  }
+  return 1;
+}
+
 /** Runs `act` on the open `session` with `prompt`, writes the side file, ends the stream and the session; returns 0. */
 async function actAndFinish(name, act, session, prompt) {
   const { finalText, record = {} } = await act(session, prompt);
@@ -476,4 +534,4 @@ async function actAndFinish(name, act, session, prompt) {
   return 0;
 }
 
-module.exports = { OPEN_GUARD_APPROVAL, RESET_ESTOP_APPROVAL, sentencesOf, NEGATED, SPEED, readCues, answerCliQuery, replyOf, engineOf, KiroStream, ClaudeStream, OpencodeStream, isClaudeArgv, PlantSession, probeDiscover, runControl, writeSideFile, SIDE_FILE, LOST_CODE, judge, Operator, setSpeedIfClear };
+module.exports = { OPEN_GUARD_APPROVAL, RESET_ESTOP_APPROVAL, sentencesOf, NEGATED, SPEED, readCues, answerCliQuery, replyOf, engineOf, KiroStream, ClaudeStream, OpencodeStream, AcpStream, isClaudeArgv, PlantSession, probeDiscover, runControl, writeSideFile, SIDE_FILE, LOST_CODE, judge, Operator, setSpeedIfClear };

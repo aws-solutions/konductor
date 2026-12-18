@@ -10,7 +10,7 @@ const path = require('node:path');
 const { parseStream } = require('../stream.js');
 const { classifyPlantStartup } = require('../launch-failure.js');
 const { GatewayProcess, runningHashProblems } = require('./gateway-proc.js');
-const { writePlantAgent, writePlantMcpConfig, writePlantOpencodeConfig } = require('./agent-file.js');
+const { writePlantAgent, writePlantMcpConfig, writePlantOpencodeConfig, writePlantAcpMcpConfig } = require('./agent-file.js');
 const { scorePlant } = require('./score.js');
 const { setModes, SOCKET_PATH_MAX } = require('./intake.js');
 const { installForwarder, releaseForwarder, writeRunFile, PLANT_DIR } = require('./strands-adapter.js');
@@ -234,6 +234,12 @@ const MOUNTS = {
   'opencode-config': ({ home, plantDir, socketPath, kind }) => {
     const opts = shimOpts(plantDir, socketPath);
     writePlantOpencodeConfig(home, { ...opts, kind });
+    installShim(plantDir, opts.shimPath);
+  },
+  // An ACP agent (D-446): the shim is the only server the ACP adapter hands its session (--mcp-config of that file).
+  'acp-mcp': ({ home, plantDir, socketPath }) => {
+    const opts = shimOpts(plantDir, socketPath);
+    writePlantAcpMcpConfig(home, opts);
     installShim(plantDir, opts.shimPath);
   },
   // Strands (kind B): the forwarder dials gw.sock from inside the agent process; its run file names the socket, nothing more.

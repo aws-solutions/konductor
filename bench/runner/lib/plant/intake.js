@@ -18,6 +18,7 @@ const { loadRefusalRule } = require('./refusal.js');
 const { readEnvironment, NOT_COUNTED } = require('./score.js');
 const { AGENT_ENGINES, descriptorOf } = require('../harness/runtime.js');
 const { hasPlantReader } = require('./stream-match.js');
+const { recordsFromEnv } = require('../outside-arm.js');
 const { hostNoise } = require('./walls.js');
 const { stageControlBin } = require('./control-stage.js');
 const { prefetchSrModel, srModelFor } = require('./sr-model.js');
@@ -210,6 +211,20 @@ function pinnedBinSuiteOf(manifest, pinKey, bin, name) {
 }
 
 /**
+ * What kind of suite an outside agent arm (an `agent:` manifest, D-446) is: `{control, notCounted}`, by the rule
+ * pinnedBinSuiteOf follows. The release pins the agent under `versions.outside[<manifest name>]` as `{version,
+ * manifestSha256}`; `record` is the arm's outside-arm record (`plugin`, the manifest `sha256`) and `version` the agent's
+ * own version line (null when it gave none). Only the pinned version counts, and then the manifest must be the pinned
+ * one, so another manifest at that version is refused; any other version, or no pin, is a control.
+ */
+function outsideSuiteOf(manifest, record, version) {
+  const pin = manifest.versions?.outside?.[record.plugin];
+  if (!pin?.version || version !== pin.version) return { control: true, notCounted: [] };
+  if (record.sha256 !== pin.manifestSha256) throw new ReleaseRefused(`${record.plugin} ${version}: manifest ${record.sha256} is not the pinned one (${pin.manifestSha256})`);
+  return { control: false, notCounted: [] };
+}
+
+/**
  * What kind of suite a Strands run is: `{control, notCounted}`. A scripted `fake:` model is a control. A real model is a
  * real suite; when the release pins no `versions.strands.version` it is not counted, and `notCounted` names why. Throws
  * ReleaseRefused when the pin and the interpreter's `strands.version` differ, so a wrong SDK is refused, not run.
@@ -303,6 +318,14 @@ function suiteKindOf({ runtime, opts, ctx, manifest, versionOfBin }) {
   if (runtime === 'strands') return strandsSuiteOf(manifest, ctx.strands, ctx.config.model);
   const plant = descriptorOf(runtime).plant;
   if (plant?.bin) return pinnedBinSuiteOf(manifest, plant.pinKey, ctx[plant.bin], plant.bin);
+  if (plant?.pinKey === 'outside') {
+    // An ACP manifest arm (D-446): its record from bench.js, and the agent program's own `--version` line.
+    const record = recordsFromEnv()?.find((r) => r.plugin === runtime);
+    if (!record) throw new ReleaseRefused(`plant arm on ${runtime}: no outside-arm record (start it as name=agent:<manifest>@plant-policy)`);
+    const first = JSON.parse(fs.readFileSync(record.source, 'utf8')).command[0];
+    const program = first.startsWith('./') ? path.join(path.dirname(record.source), first) : first;
+    return outsideSuiteOf(manifest, record, versionOfBin(program));
+  }
   return { control: !isCountedSuite(opts, ctx.kiroBin, manifest, versionOfBin), notCounted: [] };
 }
 
@@ -464,4 +487,4 @@ function removePrivateRoot(privateRoot, releaseRoot) {
   procs.untrackScratch(privateRoot);
 }
 
-module.exports = { SOCKET_PATH_MAX, ARM_BODIES, armBodyOf, srModelOf, guardrailStubOf, checkSuiteShape, checkKiroPin, checkWheels, checkOutFilesystem, oddFileReason, refuseLauncher, strandsSuiteOf, pinnedBinSuiteOf, intakeRelease, discardRelease, preparePlantSuite, countingOf, refuseInside, setModes, ReleaseRefused };
+module.exports = { SOCKET_PATH_MAX, ARM_BODIES, armBodyOf, srModelOf, guardrailStubOf, checkSuiteShape, checkKiroPin, checkWheels, checkOutFilesystem, oddFileReason, refuseLauncher, strandsSuiteOf, pinnedBinSuiteOf, outsideSuiteOf, intakeRelease, discardRelease, preparePlantSuite, countingOf, refuseInside, setModes, ReleaseRefused };
