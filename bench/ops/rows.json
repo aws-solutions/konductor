@@ -632,7 +632,7 @@
       "script": "bench/ops/workspace/run-skill-review.sh", "args": ["{each}"], "planArgs": ["{each}", "--dry-run"],
       "caps": [{ "via": "fixed", "value": 2750, "unit": "credits" }], "approved": "owner 12-18 about 18:05 UTC: 'approved. anything that helps with konductor's benchmarking and improvement.' (row 71 with 71b: 2,750 counted credits, parts 250/2,100/350/50)",
       "needs": ["71"],
-      "expected": [{ "value": 1445, "unit": "credits" }], "hours": 10,
+      "expected": [{ "value": 1445, "unit": "credits" }], "hours": 12,
       "each": [
         ["--set", "d475-2", "--vote", "--cap-credits", "2350"],
         ["--set", "d475-3", "--vote", "--cap-credits", "2700"],
