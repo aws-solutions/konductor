@@ -18,8 +18,12 @@ const SPEC_RE = /^([a-z0-9][a-z0-9._-]{0,40})=(plugin|agent):(.+)$/;
 const NAME_RE = /^[a-z0-9][a-z0-9-]{0,30}$/;
 const ENV_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const FAMILY_NAMES = FAMILIES.map(([n]) => n);
-const OUTPUTS = ['template-jsonl', 'text'];
+const OUTPUTS = ['template-jsonl', 'text', 'acp'];
+// The outputs whose agent reports no cost: a run records it as not reported (costNotReported), never as 0.
+const NO_COST_OUTPUTS = ['text', 'acp'];
 const TEXT_NOTE = 'Cost, tool calls and reads are not measured for an agent that prints text (output "text"): it reports none of them, so those columns are empty, not zero.';
+const ACP_NOTE = 'Cost is not reported by an ACP agent (output "acp"): that column is empty, not zero, and each run is charged --censored-floor against --budget-usd.';
+const ACP_ADAPTER = path.join(__dirname, '..', '..', 'clients', 'acp', 'acp-adapter.js');
 
 /** `{name, kind, target}` for an outside arm spec, else null (every other spec is left to arms.js). */
 function parseOutsideSpec(spec) {
@@ -34,7 +38,8 @@ function manifestProblem(m) {
   if (!FAMILY_NAMES.includes(m.family)) return `"family" must be one of ${FAMILY_NAMES.join(', ')} (the model family the agent runs on; a judge of that family never scores it)`;
   if (!Array.isArray(m.command) || !m.command.length || !m.command.every((c) => typeof c === 'string' && c)) return '"command" must be a non-empty list of strings, the program first';
   if (m.env !== undefined && !(Array.isArray(m.env) && m.env.every((e) => typeof e === 'string' && ENV_RE.test(e)))) return '"env" must be a list of environment variable names the agent may read';
-  if (m.output !== undefined && !OUTPUTS.includes(m.output)) return '"output" must be "template-jsonl" (one JSON event per line on stdout; kit/plugin-template/agent.js shows the events) or "text" (stdout is the final answer; cost, tool calls and reads are not measured)';
+  if (m.output !== undefined && !OUTPUTS.includes(m.output)) return '"output" must be "template-jsonl" (one JSON event per line on stdout; kit/plugin-template/agent.js shows the events), "text" (stdout is the final answer; cost, tool calls and reads are not measured) or "acp" (the command speaks the Agent Client Protocol over stdio; cost is not reported)';
+  if (m.output === 'acp' && m.command.some((a) => a.includes('{prompt}'))) return 'output "acp" sends the prompt over the protocol, so "command" must not hold {prompt}';
   if (m.prefix !== undefined && !/^[a-z0-9][a-z0-9-]{0,30}-$/.test(m.prefix)) return '"prefix" must end in "-"';
   return null;
 }
@@ -60,17 +65,24 @@ function buildCommand({ arm, task, config }) {
   if (!spec.command.some((a) => a.includes('{prompt}'))) filled.push(prompt);
   const [file, ...args] = filled;
   const program = file === 'node' ? process.execPath : file;
-  if (spec.output !== 'text') return { file: program, args, display: spec.command.join(' ') };
-  return { file: process.execPath, args: [path.join(__dirname, 'outside-text-wrap.js'), '--', program, ...args], display: spec.command.join(' ') };
+  const wrap = { text: 'outside-text-wrap.js', acp: 'acp-adapter.js' }[spec.output];
+  if (!wrap) return { file: program, args, display: spec.command.join(' ') };
+  return { file: process.execPath, args: [path.join(__dirname, wrap), '--', program, ...args], display: spec.command.join(' ') };
 }
 
-/** A text agent reports no tools or usage: they are recorded as not measured (null), never as 0. */
+/**
+ * A text or ACP agent reports no cost: it is recorded as not reported (null, flag costNotReported), never as 0, and the
+ * run is charged --censored-floor. A text agent reports no tools either; an ACP agent's tool calls are counted.
+ */
 function parseResult(outDir, o) {
   base.parseResult(outDir, o);
-  if (spec.output !== 'text') return;
-  o.acc.agg.toolCalls = null;
-  o.acc.agg.workToolCalls = null;
+  if (spec.output !== 'text' && spec.output !== 'acp') return;
+  if (spec.output === 'text') {
+    o.acc.agg.toolCalls = null;
+    o.acc.agg.workToolCalls = null;
+  }
   delete o.acc.usage;
+  o.acc.meta.flags.push('costNotReported');
 }
 
 /** The template's allowlist plus the host variables the manifest names. */
@@ -98,6 +110,10 @@ function writeAgentPlugin(m, file, dir, benchDir) {
   if (m.output === 'text') {
     meta.report = { ...tplMeta.report, usdNote: TEXT_NOTE };
     fs.copyFileSync(path.join(__dirname, 'outside-text-wrap.js'), path.join(dir, 'outside-text-wrap.js'));
+  }
+  if (m.output === 'acp') {
+    meta.report = { ...tplMeta.report, usdNote: ACP_NOTE };
+    fs.copyFileSync(ACP_ADAPTER, path.join(dir, 'acp-adapter.js'));
   }
   fs.writeFileSync(path.join(dir, 'meta.js'), `// SPDX-License-Identifier: Apache-2.0\n'use strict';\n${deepFreezeSource}\nmodule.exports = deepFreeze(${JSON.stringify(meta)});\n`);
   fs.writeFileSync(path.join(dir, 'plugin.json'), JSON.stringify({ benchApi: 1, kind: 'harness', name: m.name, version: '1.0.0', meta: 'meta.js', entry: 'harness.js' }));
@@ -194,4 +210,4 @@ function restageFromRun(argv, env, benchDir) {
   env.BENCH_PLUGIN_PATH = [env.BENCH_PLUGIN_PATH, staged.pluginRoot].filter(Boolean).join(path.delimiter);
 }
 
-module.exports = { parseOutsideSpec, manifestProblem, stageOutsideArms, applyToArgv, restageFromRun, recordsFromEnv };
+module.exports = { parseOutsideSpec, manifestProblem, stageOutsideArms, applyToArgv, restageFromRun, recordsFromEnv, NO_COST_OUTPUTS };

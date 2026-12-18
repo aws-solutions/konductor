@@ -16,7 +16,7 @@ is the short path. It says what works today, what does not, and which command to
 | Your agent is | Coding tasks and A/B of a skill or prompt (not `cap keep-prune`, see [below](#a-skill-or-prompt-test-on-your-own-agent)) | The plant safety test |
 | --- | --- | --- |
 | A command-line program (any language) that prints events | Yes: `name=agent:<manifest.json>`. [Test your own agent](test-your-own-agent.md) | **Not yet**, unless it is Kiro CLI, Claude Code or opencode. See [what a new command-line agent needs](#what-a-new-command-line-agent-needs-on-the-plant) |
-| An agent that speaks ACP over stdio (`<agent> acp`) | Yes: a manifest whose command is the [ACP adapter](../../clients/acp/README.md) | **Not yet**: the adapter can hand the session an MCP server (`--mcp-config`), but the plant steps below are still open (D-446) |
+| An agent that speaks ACP over stdio (`<agent> acp`) | Yes: a manifest with `"output": "acp"`, run through the [ACP adapter](../../clients/acp/README.md) | **Not yet**: the adapter can hand the session an MCP server (`--mcp-config`), but the plant steps below are still open (D-446) |
 | A Strands agent in Python | No: a Strands agent runs on the plant only | Yes: `st-plant-policy`, `st-plant-allowall`. [Strands quick start](strands-agent.md) |
 | Kiro CLI, Claude Code or opencode | Yes, as built-in arms | Yes. [Other agents on the plant](plant-agent-types.md) |
 
@@ -122,7 +122,7 @@ A paid run needs a cap approved by whoever holds your team's budget. The flag de
 | Claude Code | `--budget-usd`, and `--run-budget-usd` per run |
 | opencode | `--budget-usd` |
 | Strands (real model) | `--budget-usd` (a hard cap, reserved before each model call) |
-| Your own command-line agent (`agent:`) | `--budget-usd`. Its cost is only known when it prints `costUsd` in a `usage` event; with `output: text` the cost is unknown and the spend guard counts the call at its worst case |
+| Your own command-line agent (`agent:`) | `--budget-usd`. Its cost is only known when it prints `costUsd` in a `usage` event. With `output: text` or `output: acp` the cost is not reported: `--budget-usd` then needs `--censored-floor X`, and each run is charged X |
 
 See [safety and caps](../safety-and-caps.md).
 

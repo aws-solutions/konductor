@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { resolveArm } = require('./arms.js');
-const { recordsFromEnv } = require('./outside-arm.js');
+const { recordsFromEnv, NO_COST_OUTPUTS } = require('./outside-arm.js');
 const { applyArmOptions, attachVariant } = require('./arm-opts.js');
 const { applyOracle } = require('./oracle.js');
 const { applyForcedMustLoad } = require('./forced-must-load.js');
@@ -177,6 +177,11 @@ function checkHarnessFlags({ opts, tasks, runtime }) {
   if (budgetCredits !== null && !(budgetCredits > 0)) throw new Error(`--${budgetFlag} must be a positive number`);
   const censoredFloor = opts['censored-floor'] ? Number(opts['censored-floor']) : isUsd ? DEFAULT_CENSORED_FLOOR_USD : DEFAULT_CENSORED_FLOOR;
   if (!(censoredFloor >= 0)) throw new Error('--censored-floor must be a non-negative number');
+  // An outside agent that reports no cost is charged --censored-floor per run, so the budget needs that number said out loud.
+  const noCost = (recordsFromEnv() ?? []).filter((a) => NO_COST_OUTPUTS.includes(a.output));
+  if (budgetCredits !== null && noCost.length && opts['censored-floor'] === undefined) {
+    throw new Error(`${noCost.map((a) => a.plugin).join(', ')} reports no cost (output "${noCost[0].output}"), so --${budgetFlag} cannot see what a run spends: give --censored-floor X, the USD each run is charged`);
+  }
   let runCreditLimit = null;
   if (opts['run-credit-limit'] !== undefined) {
     runCreditLimit = Number(opts['run-credit-limit']);

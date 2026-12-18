@@ -25,7 +25,7 @@ function findAll(dir, name) {
 
 test('the manifest accepts output "text" and still refuses any other kind, naming both', () => {
   assert.equal(manifestProblem(GOOD), null);
-  assert.match(manifestProblem({ ...GOOD, output: 'xml' }), /"template-jsonl" .* or "text"/);
+  assert.match(manifestProblem({ ...GOOD, output: 'xml' }), /"template-jsonl" .*, "text" .* or "acp"/);
 });
 
 test('a text agent runs with no plugin folder; its answer is the stream, and cost, tools and reads are not measured', (t) => {
@@ -35,13 +35,15 @@ test('a text agent runs with no plugin folder; its answer is the stream, and cos
   fs.writeFileSync(path.join(root, 'agent.json'), JSON.stringify(GOOD));
   const out = path.join(root, 'out');
   const r = spawnSync(process.execPath, [BENCH_JS, 'run', '--suite', 'lite', '--extra-tasks', PACK, '--tasks', 'word-count', '--arms', `mine=agent:${path.join(root, 'agent.json')}`,
-    '--budget-usd', '0.01', '--model', 'fake', '--isolate', 'none', '--allow-unisolated', '--out', out], { encoding: 'utf8', timeout: 180000 });
+    '--budget-usd', '0.01', '--censored-floor', '0.005', '--model', 'fake', '--isolate', 'none', '--allow-unisolated', '--out', out], { encoding: 'utf8', timeout: 180000 });
   assert.ok([0, 5].includes(r.status), r.stdout + r.stderr);
   assert.match(r.stderr, /done text-agent-vanilla \/ word-count \/ #1: success/);
   const [resultFile] = findAll(out, 'result.json');
   const result = JSON.parse(fs.readFileSync(resultFile, 'utf8'));
   assert.equal(result.finalText, 'plain answer\nsecond line\n', 'stdout is the final answer, whole');
   assert.equal(result.costUsd, null, 'not measured, so not 0');
+  assert.ok(result.flags.includes('costNotReported'));
+  assert.equal(result.costUsdCharged, 0.005, 'charged --censored-floor, never 0');
   assert.equal(result.toolCalls, null);
   const cfg = JSON.parse(fs.readFileSync(path.join(out, 'run-config.json'), 'utf8'));
   assert.equal(cfg.outsideArms[0].output, 'text');

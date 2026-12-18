@@ -11,13 +11,17 @@ It needs only Node.js.
 {
   "name": "my-acp-agent",
   "family": "claude",
-  "command": ["node", "/path/to/bench/clients/acp/acp-adapter.js", "--", "my-agent", "acp"],
-  "output": "template-jsonl"
+  "command": ["my-agent", "acp"],
+  "output": "acp"
 }
 ```
 
 Then run it as any outside agent: `--arms mine=agent:<manifest.json>` (see
-[Test your own agent](../../docs/how-to/test-your-own-agent.md)). The bench adds the prompt as the last argument.
+[Test your own agent](../../docs/how-to/test-your-own-agent.md)). With `"output": "acp"` the bench runs the command
+through this adapter and sends the prompt itself, so the command holds no `{prompt}`.
+
+ACP reports no cost. Such a run records its cost as not reported (empty, with the flag `costNotReported`), never as 0.
+With `--budget-usd`, give `--censored-floor X` too: each run is charged X USD, and the run refuses to start without it.
 
 ## What it does
 
@@ -42,8 +46,8 @@ It prints one JSON event per line:
 
 A permission request (`session/request_permission`) is answered with the agent's own allow option (`allow_once`, else
 `allow_always`), since a bench run has no one to ask. Any other request from the agent gets a "method not found" error.
-ACP reports no token use or cost, so the run records cost as 0 and `--budget-usd` cannot see real spend: cap the agent's
-spend on its own side. Exit codes: 0 when the turn ended, 1 on an agent error, the agent's own code when it died first,
+ACP reports no token use or cost, so the adapter prints no `usage` event; the `--censored-floor` charge above is the
+bench's only spend count, so also cap the agent's spend on its own side. Exit codes: 0 when the turn ended, 1 on an agent error, the agent's own code when it died first,
 64 on a bad call.
 
 ## Test

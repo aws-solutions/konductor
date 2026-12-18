@@ -145,7 +145,9 @@ const CREDITS = (r) => ({
   timedOutAt: r.status === 'timeout' && (r.creditMeasured ?? r.creditEstimate) != null
     ? Math.min(r.creditMeasured ?? r.creditEstimate, r.creditLimit ?? Infinity) : null,
 });
-const USD = (r) => ({ observed: r.costUsd || 0, censored: Boolean(r.costCensored), known: r.costUsd != null });
+// A run whose agent reports no cost (flag costNotReported: a text or ACP agent) is censored, so it is charged the arm's
+// median finished run, which such an arm never has, so --censored-floor; never 0.
+const USD = (r) => ({ observed: r.costUsd || 0, censored: Boolean(r.costCensored) || Boolean(r.flags?.includes('costNotReported')), known: r.costUsd != null });
 
 // `costOf(result)` says what a run spent and in which unit: credits for kiro-cli, list-price USD for opencode.
 function makeLedger({ budgetCredits: initialBudget, floor = DEFAULT_CENSORED_FLOOR, runsPerReplicate, costOf = CREDITS }) {
