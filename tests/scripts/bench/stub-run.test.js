@@ -29,9 +29,23 @@ const RUN = 'stub-e2e';
 /**
  * One subject run at a time, so the spend STOP always lands on the same run. The stub reports 1 USD for each subject
  * run (SUBJECT_COST_USD), well above its upper estimate (p90) of about 0.12 USD. With max_usd 4.8 the plan (4.79 USD
- * upper estimate) passes and the ledger refuses the sixth subject run.
+ * upper estimate) passes and the ledger refuses the sixth subject run. The judge widths are pinned too (3 a seat, xai
+ * 12; the per-seat map is replaced whole, not merged), so the recorded steps in stub-run.expected.json do not change
+ * when the example's defaults change (as konductor #705 did on its branch).
  */
-const SETTINGS = helpers.settingsWith({ subject_concurrency: 1 });
+const pinnedSettings = (base) => ({
+  ...helpers.settingsWith({ subject_concurrency: 1, judge_concurrency: 3 }, base),
+  judge_concurrency_by_seat: { xai: 12 },
+});
+const SETTINGS = pinnedSettings(helpers.settingsWith({}));
+
+test('the stub run pins its judge widths per seat, so the recorded steps do not follow the example default', () => {
+  const { judgeConcurrency, seatsOf } = require('../../../scripts/bench/lib/config');
+  const wider = helpers.settingsWith({ judge_concurrency: 8, judge_concurrency_by_seat: { xai: 20, openai: 6 } });
+  const pinned = pinnedSettings(wider);
+  assert.deepEqual(seatsOf(pinned).map((seat) => judgeConcurrency(pinned, seat)), [3, 3, 12]);
+  assert.deepEqual(seatsOf(SETTINGS).map((seat) => judgeConcurrency(SETTINGS, seat)), [3, 3, 12]);
+});
 
 const capture = () => {
   const io = { text: '', errors: '' };
