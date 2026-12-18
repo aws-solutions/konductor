@@ -68,21 +68,6 @@
       "why_skill_matters": "The user supplies numbered threats and an API excerpt and wants each test traceable, so citing threat numbers and endpoints matters (r05). The threats describe both same-level cross-member/cross-store access and staff reaching an admin function (r07). Mapping areas to standards like OWASP API Top 10 adds value for authorization-heavy APIs (r04)."
     },
     {
-      "id": "security-test-generation-rules-5",
-      "title": "HR leave-request service with leaky logs and a wrong status code",
-      "target_section": "Quality Gate",
-      "prompt": "Can you write the security tests for our leave-request service? Internal tool for ~1,800 employees at a logistics company. Employees file leave (vacation, sick, parental), their manager approves, HR admins can see everything and edit balances. Sick leave can include a free-text medical note.\n\nHere's the core of it (Express + Postgres, tests are in Jest/supertest):\n```js\napp.use((req, res, next) => {\n  logger.info({ path: req.path, user: req.user?.id, body: req.body }, 'request');\n  next();\n});\n\nrouter.get('/leave-requests/:id', requireAuth, async (req, res) => {\n  const r = await db.leave.findById(req.params.id);\n  res.json(r); // includes medical_note\n});\n\nrouter.patch('/leave-requests/:id/approve', requireAuth, async (req, res) => {\n  if (req.user.role === 'employee') return res.status(401).end();\n  await db.leave.approve(req.params.id, req.user.id);\n  res.status(204).end();\n});\n\nrouter.put('/balances/:employeeId', requireAuth, requireRole('hr_admin'), updateBalance);\n\napp.use((err, req, res, next) => {\n  res.status(500).json({ message: err.message, stack: err.stack });\n});\n```\nrequireAuth returns 401 if the session cookie is missing or expired. Logs ship to a shared Datadog index that the whole engineering org can read.",
-      "rubric": [
-        "The plan tests that an employee cannot fetch another employee's leave request (including its medical_note) by changing :id on GET /leave-requests/:id.",
-        "The plan tests role escalation paths, such as a manager calling PUT /balances/:employeeId, or a manager approving their own or a non-report's request.",
-        "The plan expects 401 for a missing or expired session and 403 for a logged-in employee hitting the approve route, and flags that the current code returns 401 there.",
-        "The plan tests that the request-logging middleware does not write medical notes or other request body personal data into the shared Datadog logs.",
-        "The plan tests that the 500 error handler does not return err.stack or internal error messages to the client.",
-        "The answer notes that no threat documentation or API definition was supplied and still produces the plan from the pasted code and description."
-      ],
-      "why_skill_matters": "The pasted handlers show an unscoped record fetch and role checks that allow manager overreach (r07), an approve route that returns 401 for an authenticated employee (r06), and logging of bodies containing medical notes plus an error handler that returns stack traces (r10)."
-    },
-    {
       "id": "security-test-generation-rules-6",
       "title": "Overnight shell loop over service READMEs for a firmware updater",
       "target_section": "Unattended and Parallel Callers",
@@ -127,6 +112,17 @@
         "The answer acknowledges there is no threat model or API specification and still builds the plan from SR-1 to SR-5 and the endpoint list."
       ],
       "why_skill_matters": "The board requirements describe both same-level cross-student and cross-section access and role-restricted admin functions (r07). Numbered requirements and an endpoint list let tests be traced (r05). Auditors asking which published standards are used make standard citations matter (r04). A React client, .NET API and AWS storage call for layer separation (r02)."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "security-test-generation-rules-5"
+      ]
     }
   ]
 }

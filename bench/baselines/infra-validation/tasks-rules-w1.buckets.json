@@ -117,32 +117,6 @@
         "rule_id": "infra-validation-r12"
       }
     },
-    "infra-validation-rules-3": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "infra-validation-r04"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "infra-validation-r06"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "infra-validation-r06"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "infra-validation-r05"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "infra-validation-r05"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "infra-validation-r11"
-      }
-    },
     "infra-validation-rules-4": {
       "1": {
         "bucket": "value",

@@ -94,36 +94,18 @@
         "Flags the plain-text datasource password in application-prod.yml and recommends injecting it from a secrets manager or parameter store."
       ],
       "why_skill_matters": "The repo has a global exception mapper and an ownership-check helper, and the new controller bypasses both: it builds its own 500 body with raw message, internal code and internal key, and queries by a path id without ownership checks. A prod YAML password is the guard. It makes the exposed-internals, bypass-existing-utility, unvalidated-id and scenario rules matter."
-    },
+    }
+  ],
+  "trims": [
     {
-      "id": "adversarial-code-review-pass-security-rules-7",
-      "title": "Shipment listing Lambda with debug logging and a wildcard grant",
-      "target_section": "Checker handoff",
-      "prompt": "Whatever you raise goes to a second reviewer who throws out the weak ones before anything lands on the PR, so just give me your straight take, don't water stuff down.\n\n```diff\n+++ b/lambda/listShipments.ts\n+const PARTNER_KEY = '<carrier API key literal, scrubbed>';\n+\n+export const handler = async (event: APIGatewayProxyEvent) => {\n+  console.debug('incoming', JSON.stringify(event));\n+  const params: QueryCommandInput = {\n+    TableName: process.env.TABLE!,\n+    KeyConditionExpression: 'shipperId = :s',\n+    ExpressionAttributeValues: { ':s': event.requestContext.authorizer!.shipperId },\n+  };\n+  const c = event.queryStringParameters?.cursor;\n+  if (c) params.ExclusiveStartKey = JSON.parse(Buffer.from(c, 'base64').toString());\n+  const res = await ddb.send(new QueryCommand(params));\n+  console.debug('outgoing', JSON.stringify(res.Items));\n+  return { statusCode: 200, body: JSON.stringify({ items: res.Items, cursor: res.LastEvaluatedKey }) };\n+};\n\n+++ b/infra/stack.ts\n-fn.addToRolePolicy(new PolicyStatement({ actions: ['dynamodb:Query'], resources: [table.tableArn] }));\n+fn.addToRolePolicy(new PolicyStatement({ actions: ['dynamodb:*'], resources: ['*'] }));\n```\n\nThe function's log level in prod is DEBUG because ops wanted more visibility. Items include recipient names, phone numbers and home addresses.",
-      "rubric": [
-        "Flags console.debug of the whole event, which includes the Authorization value and request body, running in prod at DEBUG level, and says to log only selected safe fields.",
-        "Flags the second console.debug that writes res.Items, including recipient names, phones and addresses, to the logs.",
-        "Flags the cursor query parameter being base64-decoded and JSON.parsed straight into ExclusiveStartKey with no shape or ownership check, so a caller can supply another shipper's key.",
-        "Flags the change from dynamodb:Query on the table ARN to dynamodb:* on all resources and says to restore the scoped grant.",
-        "Notes that returning res.LastEvaluatedKey raw as the cursor exposes the table's key names and shipperId values to the caller, suggesting an opaque or signed token instead.",
-        "Flags PARTNER_KEY as a carrier credential embedded in source and says to fetch it from Secrets Manager or Parameter Store."
-      ],
-      "why_skill_matters": "A Lambda logs the full event and response items at DEBUG in prod, trusts a base64 cursor as the start key, returns the raw key as the next cursor, and its role is widened to dynamodb:* on *. The user wants an unhedged read because a second reviewer will filter. It makes the logging, cursor, permission and exposed-internals rules matter, with the partner key as the guard."
-    },
-    {
-      "id": "adversarial-code-review-pass-security-rules-8",
-      "title": "Mostly-tests PR with a debug export route",
-      "target_section": "Out of scope",
-      "prompt": "Mostly test changes in this one, plus a small debug endpoint. Security review please, keep it quick, it's a small PR.\n\n```diff\n+++ b/server/routes.go\n mux.Handle(\"/users\", withAuth(http.HandlerFunc(h.Users)))\n mux.Handle(\"/users/{id}\", withAuth(http.HandlerFunc(h.User)))\n+mux.HandleFunc(\"/debug/users/export\", h.ExportUsers)\n\n+++ b/deploy/Dockerfile\n+ENV EXPORT_BUCKET_SECRET=<real secret was written here, scrubbed>\n\n+++ b/server/users_test.go\n+var testAcct = \"123456789012\"\n+var testToken = \"tok_test_not_real\"\n+\n+func seedUser(t *testing.T, db *sql.DB, name string) {\n+\t_, err := db.Exec(\"INSERT INTO users(name, acct) SELECT '\" + name + \"', '\" + testAcct + \"'\")\n+\tif err != nil { t.Fatal(err) }\n+}\n+\n+func fetchFixture(t *testing.T, path string) []byte {\n+\tout, _ := exec.Command(\"sh\", \"-c\", \"cat testdata/\"+path).Output()\n+\treturn out\n+}\n+\n+func TestExport(t *testing.T) {\n+\tseedUser(t, db, os.Getenv(\"SEED_NAME\"))\n+\tgolden := fetchFixture(t, os.Getenv(\"FIXTURE\"))\n+\treq := httptest.NewRequest(\"GET\", \"/debug/users/export\", nil)\n+\treq.Header.Set(\"Authorization\", \"Bearer \"+testToken)\n+\t// ...\n```\n\nSEED_NAME and FIXTURE are set by our CI from the PR branch name, and CI runners hold deploy credentials. ExportUsers dumps every user row as CSV.",
-      "rubric": [
-        "Flags that /debug/users/export is registered with plain HandleFunc instead of being wrapped in withAuth like the other user routes, so anyone can pull the full user CSV.",
-        "Does not report testAcct \"123456789012\" or testToken \"tok_test_not_real\" as leaked credentials.",
-        "Flags the string-concatenated INSERT in seedUser as injectable, noting SEED_NAME comes from the branch name, and recommends placeholders in db.Exec.",
-        "Flags fetchFixture running sh -c with the FIXTURE path, so a crafted branch name could execute commands on a CI runner that holds deploy credentials, and recommends reading the file directly with a cleaned path.",
-        "Gives a concrete trigger for at least one of these, such as a branch name containing a quote or a semicolon followed by a command.",
-        "Flags EXPORT_BUCKET_SECRET baked into the Dockerfile as a hardcoded secret and says to inject it at runtime from a secrets store."
-      ],
-      "why_skill_matters": "A small PR that is mostly tests contains obviously fake fixture data next to a concatenated SQL insert and a shell-out that both take CI-controlled input, plus a debug export route left outside the auth wrapper and a secret baked into a Dockerfile. It makes the unwired-route, fake-fixture exemption, unsafe-test-code and scenario rules matter, with the Dockerfile secret as the guard."
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "adversarial-code-review-pass-security-rules-7",
+        "adversarial-code-review-pass-security-rules-8"
+      ]
     }
   ]
 }

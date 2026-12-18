@@ -55,21 +55,6 @@
       "why_skill_matters": "The request is a budget-gated design where volume swings by about ten times and the compute runs always-on despite near-idle months. That makes a per-component, per-unit and recomputed high-volume estimate with assumed prices matter, plus a costed cheaper option for the six fixed Fargate tasks. Per-matter access and encryption form the guard."
     },
     {
-      "id": "system-design-patterns-rules-4",
-      "title": "Global game leaderboard with 5ms consistent ranks and zero downtime",
-      "target_section": "Non-Functional Requirements",
-      "prompt": "writing the leaderboard service design for our mobile battle game. I'm heads down on launch prep, so just write it from this, no follow-ups please.\n\nproducer's requirements, verbatim from the planning doc:\n\n> - one global leaderboard, every player in every region sees the exact same rank at the same moment\n> - rank lookups and score submits under 5ms anywhere in the world\n> - 100% uptime, the leaderboard can never be down during a season\n> - we can never lose a submitted score\n> - should be fast and handle launch day\n\nwhat we know:\n- game servers run in us-east-1, eu-west-1 and ap-northeast-1\n- soft launch had ~60k daily players, publisher forecasts 2M daily at global launch\n- each match is ~4 min, a score submit happens at the end of each match\n- clients show top 100 plus \"your rank\" plus friends' ranks\n- we've had problems with people forging score submits from modded clients in the soft launch\n\nwe were thinking ElastiCache for Redis sorted sets, but nobody has really thought about the multi-region part.",
-      "rubric": [
-        "Says plainly that one globally identical rank under 5ms across us-east-1, eu-west-1 and ap-northeast-1 cannot be met, because inter-region network latency alone is tens to hundreds of milliseconds.",
-        "Offers an achievable interim target (for example a regional rank read in single-digit or low double-digit ms p99, with global convergence within a stated number of seconds) and names what would close the gap or why the producer's ask would need to change.",
-        "States that \"100% uptime\" and \"never lose a score\" cannot be guaranteed literally and replaces them with a concrete uptime percentage and a recovery point objective for submitted scores.",
-        "Sets latency targets with a percentile in milliseconds for each operation (score submit, top 100, my rank, friends' ranks) and a throughput figure derived from the 2M daily players and 4-minute matches.",
-        "Writes the design without asking questions first and explicitly labels the assumptions it fills in, such as peak concurrent players, matches per player per day, or friend list size.",
-        "Explains how score submissions are authenticated so modded clients cannot forge them (for example the game server signs or submits results, not the client), how players authenticate for rank reads, encryption over the network and in storage, and how signing keys or other secrets are stored."
-      ],
-      "why_skill_matters": "The producer's targets (5ms globally consistent ranks across three regions, 100% uptime, zero score loss) are physically or practically unattainable, so the answer must say so and offer interim targets with what would close the gap. \"Fast\" and launch-day load need turning into per-operation percentile numbers and throughput. The user asks for no follow-ups, so assumptions must be stated. Forged scores make authentication the guard."
-    },
-    {
       "id": "system-design-patterns-rules-5",
       "title": "Surge pricing stream consumer with per-zone deques",
       "target_section": "Phase 2: Architecture Preferences (3-5 questions)",
@@ -130,6 +115,17 @@
         "Explains how policyholders and adjusters authenticate, which roles can see which claims, how photos and estimates are protected in storage and over the network, and how secrets are stored."
       ],
       "why_skill_matters": "The user pastes only user stories and asks not to be waited on, while model hosting, photo retention and review thresholds are left open, so the answer must state its assumptions and gather unresolved decisions. Claims volume grows tenfold with the carrier partnership and the VP needs the run cost, which makes per-component, per-claim and recomputed growth costs matter. Words like \"quick,\" \"forever\" and \"always available\" need numeric targets. Security basics are the guard."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "system-design-patterns-rules-4"
+      ]
     }
   ]
 }

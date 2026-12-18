@@ -151,28 +151,6 @@
         "rule_id": "design-impact-review-r12"
       }
     },
-    "design-impact-review-rules-4": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "design-impact-review-r09"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "design-impact-review-r09"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "design-impact-review-r03"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "design-impact-review-r07"
-      },
-      "5": {
-        "bucket": "guard",
-        "rule_id": "design-impact-review-r10"
-      }
-    },
     "design-impact-review-rules-5": {
       "1": {
         "bucket": "value",

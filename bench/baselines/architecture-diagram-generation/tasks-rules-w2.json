@@ -83,20 +83,6 @@
       "why_skill_matters": "A vendor questionnaire asks for a diagram showing every point where patient data moves between networks or parties, with a design that includes an edge layer, a VPC Link into private subnets, and a third-party processor. It makes marking crossing points (r08), protocol/port labels (r06), edge service placement (r01) and regional table placement (r02) matter."
     },
     {
-      "id": "architecture-diagram-generation-rules-6",
-      "title": "Ferry booking diagram reviewed before commit",
-      "target_section": "Quality Gate",
-      "prompt": "Before I commit this to our docs repo, can you look over the draw.io diagram I generated for Tidewater Ferries' booking site? Don't send me a corrected file. Our docs pipeline regenerates the diagram from an issue list, so I only need the problems written up. Here's what's in the file (I dumped the shapes and edges):\n\n```\nSHAPES\nid    label                          parent   kind\nacct  AWS account - Tidewater        page     container\nreg   ap-southeast-2                 acct     container\nvpc   VPC 10.0.0.0/16                reg      container\npub   public subnets (2 AZ)          vpc      container\npriv  private subnets (2 AZ)         vpc      container\nr53   Route 53 tidewater.com.au      reg      aws icon\ncf    CDN distribution               pub      aws icon\nalb   ALB                            pub      aws icon\necs   ECS bookings service           priv     aws icon\nddb   DynamoDB sailings              priv     aws icon\necs   RDS MySQL bookings             priv     aws icon\ns3    S3 tidewater-tickets-pdf       page     aws icon\n\nEDGES\nid  source  target  label\ne1  r53     cf      alias\ne2  cf      alb     (none)\ne3  alb     ecs     HTTP 8080\ne4  ecs     rds     MySQL 3306\ne5  ecs     ddb     (none)\ne6  ecs     s3      PUT ticket PDF\n```",
-      "rubric": [
-        "Flags that the CDN distribution (cf) is parented to the public subnet and Route 53 to the ap-southeast-2 region, and says both belong in the account container outside the region and VPC.",
-        "Flags that DynamoDB sailings sits in the private subnets and that tidewater-tickets-pdf sits on the page outside the account, saying both belong at ap-southeast-2 region level outside the VPC.",
-        "Flags edges e2 (CDN to ALB) and e5 (ECS to DynamoDB) as having no label and suggests a protocol or purpose for each.",
-        "Points out that the id ecs is used by both the ECS service and the RDS shape, and that e4 targets rds, which no shape has as its id.",
-        "Findings are grouped from most serious to least serious, and the reply only reports them without closing on a question asking whether to fix them, since the user's pipeline applies the changes."
-      ],
-      "why_skill_matters": "The user pastes a shape and edge dump of a diagram with misplaced edge and storage services, unlabeled edges, a duplicated id and a dangling edge target, and says fixes are handled by their pipeline. It makes edge service placement (r01), storage placement (r02) and edge labels (r06) matter, guards the structural checks (r10), and tests ordering and the no-question ending of the review (r12)."
-    },
-    {
       "id": "architecture-diagram-generation-rules-7",
       "title": "Food bank volunteer shift signup for a grant",
       "target_section": "1. Review Use-Case Requirements",
@@ -125,6 +111,17 @@
         "The XML is well-formed, ids are unique, and the cross-account Firehose arrow's source and target are shapes defined in the file."
       ],
       "why_skill_matters": "A team with five accounts, only two of which take part in the live quiz flow, a staging copy of prod, a cross-account log delivery, an alarm path, push-back traffic over WebSocket and several protocol-specific connections. It makes account selection and prod focus (r09), color-coding and dashed return traffic (r05) and protocol/port labels (r06) matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "architecture-diagram-generation-rules-6"
+      ]
     }
   ]
 }

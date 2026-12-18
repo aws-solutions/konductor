@@ -37,49 +37,6 @@
       "why_skill_matters": "The patch adds a mutating route next to two routes wrapped in an auth helper, but the new one has no wrapper and trusts a header for identity; it also bypasses the existing appointment store with a raw DynamoDB call. This makes the sibling-auth comparison (r07) and the bypassed data-access layer (r02) matter, with a swallowing catch as the error-handling guard."
     },
     {
-      "id": "backend-review-rules-3",
-      "title": "Seat pricing moved from utility functions into a pricing class",
-      "target_section": "Dead Code",
-      "prompt": "Finished the refactor that moves per-seat pricing out of utils into a PricingService. Condensed diff below, does this look done to you?\n\n```\n--- a/src/utils/pricing.ts\n export function getSeatPrice(plan: Plan, seats: number): number { ... }   // unchanged\n-export function applyVolumeDiscount(price: number, seats: number): number { ... }\n\n+++ b/src/services/pricing-service.ts   (new)\n+export class PricingService {\n+  constructor(private plans: PlanStore) {}\n+\n+  async quote(orgId: string, seats: number) {\n+    const res = await this.plans.getForOrg(orgId);   // returns { Item?: PlanRecord }\n+    const plan = res.Item!;\n+    const tier = (plan.tiers as any).find((t: any) => seats <= t.upTo);\n+    return { orgId, seats, unitPrice: tier.price, total: tier.price * seats };\n+  }\n+}\n\n--- a/src/handlers/quote.ts\n-import { getSeatPrice, applyVolumeDiscount } from '../utils/pricing';\n+import { getSeatPrice } from '../utils/pricing';\n+import { PricingService } from '../services/pricing-service';\n ...\n   try {\n-    const price = applyVolumeDiscount(getSeatPrice(plan, seats), seats);\n+    const quote = await pricing.quote(orgId, seats);\n+    return ok(quote);\n   } catch {\n     return { statusCode: 500, body: 'pricing failed' };\n   }\n\nsrc/jobs/renewal-invoices.ts   (not touched)\n  import { getSeatPrice, applyVolumeDiscount } from '../utils/pricing';\n\ndocs/billing.md   (not touched)\n  \"Quotes are computed by `getSeatPrice()` and then `applyVolumeDiscount()` in utils/pricing.ts.\"\n```\n\nContext: orgs on the free plan don't get a plan record until they upgrade, and the top tier's `upTo` is 500 seats.",
-      "rubric": [
-        "Points out that `renewal-invoices.ts` still imports `applyVolumeDiscount`, which this diff deletes, so the renewal job will fail to build or run.",
-        "Notes that `getSeatPrice` is now imported but no longer used in `quote.ts`, and that docs/billing.md still describes the removed `applyVolumeDiscount` step.",
-        "Flags `res.Item!` as a merge blocker because free-plan orgs have no plan record, so `quote` will throw, and asks for an explicit missing-plan check.",
-        "Calls out the `as any` and `(t: any)` casts on `plan.tiers` and asks for a typed tier shape, noting `tier` is undefined for more than 500 seats.",
-        "Notes the bare catch in `quote.ts` turns every failure (missing plan, store error, missing tier) into the same 500 'pricing failed' with nothing logged, such as the org id or a request id."
-      ],
-      "why_skill_matters": "The diff deletes one helper while an untouched job still imports it, leaves an unused import, and a docs page describes the old flow; the new class forces an optional DynamoDB item non-null although free-plan orgs have none, and uses any casts. This makes the leftover-references rule (r03) and the unchecked non-null assertion and any rule (r04) matter, with a blanket catch as the error-handling guard."
-    },
-    {
-      "id": "backend-review-rules-4",
-      "title": "New tests for gym class check-in",
-      "target_section": "Testing",
-      "prompt": "wrote tests for the class booking feature, all green on my machine. good enough to merge along with the check-in code?\n\n```ts\n// services/booking-service.ts\nexport async function checkIn(classId: string, memberId: string) {\n  await bookingStore.update(classId, memberId, {\n    status: 'CHECKED_IN',\n    checkedInAt: Date.now(),\n  });\n  const booking = await bookingStore.get(classId, memberId);\n  return booking;\n}\n\n// handlers/check-in.ts\nexport const checkInHandler = async (e: APIGatewayProxyEvent) =>\n  ok(await checkIn(e.pathParameters!.classId, JSON.parse(e.body!).memberId));\n```\n\n`bookingStore.update` wraps an UpdateCommand and passes extra options straight through. Bookings are keyed `pk = CLASS#<classId>`, `sk = BOOKING#<uuid>`.\n\n```ts\n// booking-service.test.ts\ndescribe('booking service', () => {\n  const classId = 'yoga-0700';\n\n  it('books a member', async () => {\n    await bookClass({ classId, memberId: 'm1', name: 'Ana', tier: 'gold', email: 'ana@example.com' });\n    await bookClass({ classId, memberId: 'm2', name: 'Ben', tier: 'basic', email: 'ben@example.com' });\n  });\n\n  it('lists bookings for a class', async () => {\n    const list = await listBookings(classId);\n    expect(list[0].memberId).toBe('m1');\n    expect(list[1].memberId).toBe('m2');\n  });\n\n  it('checks a member in', async () => {\n    const b = await checkIn(classId, 'm2');\n    expect(b).toBeDefined();\n  });\n});\n```\n\nWe already have `makeBooking()` and `makeMember()` in test/builders, I just didn't bother here.",
-      "rubric": [
-        "Flags that 'lists bookings for a class' and 'checks a member in' rely on rows created by the earlier 'books a member' test and will fail when run alone or in another order, treating this as merge-blocking.",
-        "Points out that the `list[0]` / `list[1]` assertions depend on result order although the sort key is a random uuid, recommends order-insensitive matching, and recommends `makeBooking()`/`makeMember()` over the inline member objects.",
-        "Notes that `checkIn` reads the booking back with `bookingStore.get` right after the update and suggests asking the update itself for the new attributes (for example `ReturnValues: 'ALL_NEW'`, which the store already passes through).",
-        "Flags that `checkInHandler` hands the path parameter and parsed body to the service without validation, so a missing body, malformed JSON or missing memberId is not rejected cleanly.",
-        "Findings are ordered from most to least severe, with merge blockers kept apart from lesser fixes and optional remarks."
-      ],
-      "why_skill_matters": "The test file shares state across tests and asserts on array positions of a query whose sort key is a uuid, while builders already exist; the service re-reads an item right after updating it. This makes the order-dependent-tests rule (r08) and the extra-read-after-write rule (r06) matter, with an unvalidated handler as the input guard."
-    },
-    {
-      "id": "backend-review-rules-5",
-      "title": "Parking garage occupancy write-up for an audit ticket",
-      "target_section": "Quality Gate",
-      "prompt": "Need a written review of this for an audit ticket. Please don't rewrite the code and don't ask me follow-ups, I'll paste whatever you give me straight into Jira and the owning team will handle it.\n\nFrom the ops runbook:\n> A level is FULL when occupied spaces are at or above 95% of its capacity. The entry sign for that level must switch to FULL at that point.\n\n```ts\n// garage/occupancy.ts\nexport async function vehicleEntered(levelId: string, spaceId: string, plate: string) {\n  await ddb.send(new UpdateCommand({\n    TableName: T,\n    Key: { pk: `LEVEL#${levelId}`, sk: `SPACE#${spaceId}` },\n    UpdateExpression: 'SET plate = :p, occupiedAt = :t',\n    ExpressionAttributeValues: { ':p': plate, ':t': Date.now() },\n  }));\n\n  await ddb.send(new UpdateCommand({\n    TableName: T,\n    Key: { pk: `LEVEL#${levelId}`, sk: 'META' },\n    UpdateExpression: 'ADD occupied :one',\n    ExpressionAttributeValues: { ':one': 1 },\n  }));\n\n  const meta = await ddb.send(new GetCommand({\n    TableName: T,\n    Key: { pk: `LEVEL#${levelId}`, sk: 'META' },\n  }));\n  const { occupied, capacity } = meta.Item as LevelMeta;\n\n  if (occupied / capacity > 0.95) await signs.setFull(levelId);\n}\n\n// garage/entry-consumer.ts  (SQS, fed by the plate cameras)\nexport const handler = async (e: SQSEvent) => {\n  for (const r of e.Records) {\n    try {\n      const m = JSON.parse(r.body);\n      await vehicleEntered(m.level, m.space, m.plate);\n    } catch (err) {\n      // ignore bad messages\n    }\n  }\n};\n```\n\nThe cameras do sometimes send the same entry event twice, a few hundred ms apart.",
-      "rubric": [
-        "Reports that `occupied / capacity > 0.95` leaves a level at exactly 95% not marked full, contradicting the runbook's \"at or above 95%\" rule, and refers to that runbook line.",
-        "Treats the space update and the level `occupied` counter update as two separate writes that can leave the counter out of step if one fails, marks it blocking, and recommends one TransactWriteItems.",
-        "Notes the space write has no condition that the space is free, so duplicate camera events can both succeed and double-count, and recommends a condition such as `attribute_not_exists(plate)`.",
-        "Points out that the GetCommand on the META item right after the ADD is unnecessary, since the counter update can return `occupied` and `capacity` through ReturnValues.",
-        "Calls out the empty catch in the SQS consumer that silently drops every failure (bad JSON and DynamoDB errors alike) with no logging of plate, level or message id.",
-        "Gives the complete set of findings as a write-up and does not close by offering to fix them or asking whether to proceed."
-      ],
-      "why_skill_matters": "The runbook states an inclusive \"at or above 95%\" threshold while the code uses a strict comparison; a space write and a counter write are separate calls with duplicate events arriving; the counter is re-read right after it was updated; and the user wants a report only. This makes the documented-rule check (r01), the atomicity and conditional write rule (r05), the extra-read rule (r06) and the report-only ending matter, with a swallowing catch as the guard."
-    },
-    {
       "id": "backend-review-rules-6",
       "title": "Device ownership transfer and firmware search for an IoT registry",
       "target_section": "Type Safety",
@@ -120,6 +77,19 @@
         "Calls out the per-creator catch that logs only 'skip' and moves on, hiding which creator and period failed and why, and recommends specific handling and logging with creator id and period."
       ],
       "why_skill_matters": "The PR deletes a module while an index re-export, an untouched job import and a docs page still point at it; the test suite passes state between tests and asserts on positions that only line up because of the sort key, with inline data despite an existing builder. This makes the leftover-references rule (r03) and the order-dependent-tests rule (r08) matter, with a log-and-skip catch as the error-handling guard."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "backend-review-rules-3",
+        "backend-review-rules-4",
+        "backend-review-rules-5"
+      ]
     }
   ]
 }

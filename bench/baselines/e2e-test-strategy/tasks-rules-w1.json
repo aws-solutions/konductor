@@ -83,21 +83,6 @@
       "why_skill_matters": "The app is serverless on managed functions, queues and a document database, and the shared dev stack is unreliable, so a dedicated test stack and its configuration are what matter. The user describes their existing GitHub Actions stages and asks how to hook the tests in, which brings in pipeline timing with a post-deploy check limited to the top-priority flows. The API-only stack and the team's Python and pytest background make the tool choice and its justification a test point."
     },
     {
-      "id": "e2e-test-strategy-rules-6",
-      "title": "Wiring a small booking suite into GitLab CI",
-      "target_section": "Execution Strategy",
-      "prompt": "Hey, quick one (hopefully). Our clinic booking site has 7 WebdriverIO tests now:\n\n1. patient signs up\n2. patient logs in\n3. patient searches for a slot and books it\n4. patient reschedules the booking from test 3\n5. patient cancels the booking\n6. receptionist confirms a walk-in\n7. admin changes clinic opening hours\n\nThey run against our staging site (Rails monolith + Postgres on a single VM). Tests 3 to 5 create and change real booking rows; test 7 changes opening hours, and that once broke slot search for everyone for a day because nobody put it back.\n\nGitLab pipeline today:\n- merge request pipeline: lint + rspec\n- main branch pipeline: build image, deploy to staging\n- manual \"deploy production\" job\n- no schedules\n\nManagement wants these browser tests \"in CI\" by next sprint. Where exactly should they run, should we parallelize, and anything else we're likely to mess up?",
-      "rubric": [
-        "Places the browser tests at specific points in this pipeline: in the merge request pipeline, after deploying main to staging, before the manual production deploy, and in a new scheduled full run.",
-        "Says the check run after the production deploy should be only a quick pass over the most important tests (for example login and book a slot), not all 7 and not ones that change opening hours.",
-        "Recommends running the 7 tests one after another rather than in parallel, and ties that to the small count and to the chain of tests 3, 4 and 5 that share one booking.",
-        "Says each run should create its own patient and booking data, and remove or reset it afterwards, including putting the opening hours changed by test 7 back.",
-        "Explains how the test data is kept from affecting other users of staging, for example with a test-only clinic or uniquely named patients.",
-        "Does not ask again how many tests there are or what the pipeline stages are, since both are listed in the request."
-      ],
-      "why_skill_matters": "The suite has only 7 tests with a dependent chain, so sequential execution should be recommended and tied to that size. The user lists GitLab stages and asks where the tests go, which brings in pipeline timing and a limited post-production check. The tests write booking rows and change shared configuration (opening hours) with a past incident, which needs data creation, cleanup and isolation."
-    },
-    {
       "id": "e2e-test-strategy-rules-7",
       "title": "Ranking a dozen banking app journeys",
       "target_section": "Stage 7: Prioritization Matrix Generation",
@@ -112,21 +97,18 @@
         "Shows the candidates in one table sorted from highest to lowest score, with columns for tier, id, journey, each scoring factor, the combined score and estimated effort."
       ],
       "why_skill_matters": "The user needs a defensible ranking of twelve candidates, which calls for a weighted, stated scoring model mapped to tiers. The list mixes real journeys with items that do not belong at end-to-end level: a cache refresh, a nightly batch, an internal service event and a trivial rename. These should be sent to integration or component tests. The release type and the candidates are all given."
-    },
+    }
+  ],
+  "trims": [
     {
-      "id": "e2e-test-strategy-rules-8",
-      "title": "Review of a draft plan for a session revocation fix",
-      "target_section": "Quality Gate",
-      "prompt": "Can you sanity-check this draft E2E plan a junior on my team wrote? Be blunt. Context first:\n\n- App: React SPA + Express REST API (TypeScript), Postgres. Hosted on two EC2 VMs behind an ALB; we have one long-lived staging environment that mirrors prod.\n- Team: 5 devs, everyone writes Jest unit tests, nobody has done browser automation.\n- Release 2.4.0 (minor) includes a security fix: JWTs stayed valid after logout and after a password change, so a stolen token kept working for up to 7 days. Fix adds a token denylist in Redis and checks it in auth middleware.\n\nDraft plan:\n\n```\nE2E plan v0.1\nTool: Selenium + Java (I used it at my last job)\nTests:\n  - Signup and onboarding wizard (high)\n  - Dashboard charts render (high)\n  - Export to CSV (medium)\n  - Logout button works (medium)\n  - Profile picture upload (low)\nWhere: run on my laptop against staging before release\n```\n\nWhat's wrong with it and what would you change?",
-      "rubric": [
-        "Moves to the top priority tier a test showing that a token used after logout is rejected by both the UI and the REST API, replacing the medium-priority \"logout button works\" test.",
-        "Adds a top-tier test showing that after a password change, existing sessions and tokens on other devices or browsers stop working.",
-        "Recommends a browser automation tool for the React front end and API-level tests for the Express REST endpoints, instead of Selenium with Java.",
-        "Justifies the tool choice by the team's Jest and TypeScript experience and their lack of browser automation background, for example because the syntax is familiar and the tests stay in the same language.",
-        "Recommends running the tests against the shared staging environment on the VMs rather than a laptop, and lists what it needs, such as a base URL, seeded test accounts, secrets for test users and access to the Redis denylist.",
-        "Does not ask the user again for the tech stack, the hosting setup or the release details, since all are given in the request."
-      ],
-      "why_skill_matters": "The draft plan rates the security fix (token revocation on logout and password change) as medium priority, so the answer should raise the authorization tests to the top tier. The junior chose Java Selenium from personal habit while the team only knows Jest and TypeScript, which tests whether the tool choice fits the stack and the team. The app runs on traditional VMs with one staging environment, and the draft runs tests from a laptop, which brings in the environment recommendation and its configuration."
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "e2e-test-strategy-rules-6",
+        "e2e-test-strategy-rules-8"
+      ]
     }
   ]
 }

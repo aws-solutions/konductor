@@ -8,21 +8,6 @@
   "rules_sha256": "498fc6423315b6915f7e10c169115369a603c786c0195eeb3796ebba7242ca26",
   "scenarios": [
     {
-      "id": "adversarial-code-review-pass-integrity-rules-1",
-      "title": "Wallet transfer split into two updates plus a rename helper",
-      "target_section": "Severity guidance",
-      "prompt": "hey, can you look over this PR before I merge? It's for our wallet service (Postgres, node-pg). I mostly want to know about anything that could leave balances or rows in a bad state, and how bad each problem is so I know what to fix first.\n\n```ts\n// src/wallet/transfer.ts\n12 export async function transfer(fromId: string, toId: string, cents: number) {\n13   const from = await db.query('SELECT balance FROM wallets WHERE id=$1', [fromId]);\n14   if (from.rows[0].balance < cents) throw new InsufficientFunds();\n15   await db.query('UPDATE wallets SET balance = balance - $1 WHERE id=$2', [cents, fromId]);\n16   await db.query('UPDATE wallets SET balance = balance + $1 WHERE id=$2', [cents, toId]);\n17   await recordTransfer(fromId, toId, cents); // inserts a row into transfers\n18 }\n```\n\n```ts\n// src/wallet/nickname.ts\n4 export async function renameWallet(id: string, nickname: string) {\n5   await db.query('UPDATE wallets SET nickname=$1 WHERE id=$2 RETURNING *', [nickname, id]);\n6   const res = await db.query('SELECT * FROM wallets WHERE id=$1', [id]);\n7   return res.rows[0];\n8 }\n```\n\n`db` is a shared pg Pool. Tests are coming in a follow-up PR. Thanks!",
-      "rubric": [
-        "Flags that the debit on line 15 and the credit on line 16 (and the transfers row on line 17) are separate calls, so a crash or error between them leaves money taken from the source wallet but never credited.",
-        "Recommends running the debit, credit and transfers insert on one checked-out client inside a single BEGIN/COMMIT so they all apply or none do.",
-        "Treats the SELECT on line 6 as a minor clean-up, suggesting the row returned by the RETURNING clause on line 5 be used instead.",
-        "Places the split debit/credit problem at a clearly higher severity than the redundant SELECT in renameWallet.",
-        "Does not claim the lone nickname UPDATE in renameWallet needs to be wrapped in an all-or-nothing block.",
-        "Each problem raised names the file and line number, describes a concrete sequence of events where the data goes wrong, and gives a specific code change."
-      ],
-      "why_skill_matters": "The request pastes a money transfer whose debit, credit and audit insert are three independent pool queries, next to a rename function that does one UPDATE with RETURNING and then re-selects the row. The user asks how bad each problem is. This makes the non-atomic multi-record write (r01) and severity ranking (r11) matter, and tests whether the single rename UPDATE is wrongly treated as needing atomic wrapping (r07)."
-    },
-    {
       "id": "adversarial-code-review-pass-integrity-rules-2",
       "title": "Black Friday stock reservation and charge retries",
       "target_section": "What to look for",
@@ -37,20 +22,6 @@
       "why_skill_matters": "A read-modify-replace on a hot inventory document and a blind retry decorator around card charge creation are pasted together, with the hint that the SDK supports a dedupe key that is not passed. These make the unguarded overwrite on a contested record (r02) and the retry of a non-repeatable operation (r04) matter."
     },
     {
-      "id": "adversarial-code-review-pass-integrity-rules-3",
-      "title": "Order cancel service with bulk test data inserts",
-      "target_section": "Out of scope",
-      "prompt": "Reviewing a teammate's Go PR for our orders service and I'd like a second opinion focused on consistency of the data. Relevant parts:\n\n```go\n// internal/orders/service.go\n88  func (s *Service) Cancel(ctx context.Context, orderID string) error {\n89      if _, err := s.db.ExecContext(ctx, `UPDATE orders SET status='cancelled' WHERE id=$1`, orderID); err != nil {\n90          return err\n91      }\n92      if _, err := s.db.ExecContext(ctx, `UPDATE stock s SET reserved = s.reserved - l.qty\n93          FROM order_lines l WHERE l.order_id=$1 AND l.sku=s.sku`, orderID); err != nil {\n94          return err\n95      }\n96      return nil\n97  }\n...\n110 func (s *Service) UpdateShippingAddress(ctx context.Context, orderID string, addr Address) error {\n111     _, err := s.db.ExecContext(ctx, `UPDATE orders SET ship_to=$1 WHERE id=$2`, addr, orderID)\n112     return err\n113 }\n```\n\n```go\n// internal/orders/service_test.go\n12 func TestCancel(t *testing.T) {\n13     db := testdb(t)\n14     for i := 0; i < 50; i++ {\n15         db.Exec(`INSERT INTO stock (sku, reserved) VALUES ($1, 5)`, fmt.Sprintf(\"sku-%d\", i))\n16     }\n17     db.Exec(`INSERT INTO orders (id, status) VALUES ('o-1','open')`)\n18     db.Exec(`INSERT INTO order_lines (order_id, sku, qty) VALUES ('o-1','sku-3',2)`)\n19     t.Cleanup(func() { db.Exec(`TRUNCATE orders, order_lines, stock`) })\n20\n21     svc := New(db)\n22     require.NoError(t, svc.Cancel(context.Background(), \"o-1\"))\n23     assertOrderStatus(t, db, \"o-1\", \"cancelled\")\n24     assertReserved(t, db, \"sku-3\", 3)\n25 }\n```\n\nThat's the only test file in the PR. `s.db` is a `*sql.DB`.",
-      "rubric": [
-        "Does not report the looped INSERTs or the TRUNCATE in t.Cleanup in TestCancel (lines 14-19) as a defect.",
-        "Still flags Cancel (lines 89-95), the code TestCancel asserts on: if the stock UPDATE fails after the status UPDATE succeeded, the order is cancelled but its reserved stock is never released.",
-        "Recommends doing both Cancel updates on one sql.Tx from s.db.BeginTx, committing only after both succeed and aborting otherwise.",
-        "Notes that UpdateShippingAddress (lines 110-113) has no test that calls it and checks the stored ship_to value.",
-        "Each problem raised names the file and line number, describes a concrete sequence of events where the data goes wrong, and gives a specific code change."
-      ],
-      "why_skill_matters": "The test file fills tables with a loop of unconditional INSERTs and wipes them with TRUNCATE, which is normal test scaffolding, while the service method the test asserts on performs two dependent updates without atomicity. A second new method that writes to orders has no test at all. This makes the test-setup exemption with its limit (r08), the non-atomic two-write cancel (r01) and the untested write (r03) matter."
-    },
-    {
       "id": "adversarial-code-review-pass-integrity-rules-4",
       "title": "Gift card redeem route skipping existing shared layers",
       "target_section": "Codebase awareness",
@@ -63,20 +34,6 @@
         "Each problem raised names the file and line number, describes a concrete sequence of events where the data goes wrong, and gives a specific code change."
       ],
       "why_skill_matters": "The user describes three existing shared pieces (an atomic helper, a replay-guard middleware and a store layer with a version-checked debit), then pastes a route that bypasses all of them. The route does a stale-read balance overwrite and retries a ledger append. This makes flagging the bypass rather than the absence (r09), the unguarded overwrite (r02) and the unsafe retry (r04) matter."
-    },
-    {
-      "id": "adversarial-code-review-pass-integrity-rules-5",
-      "title": "Profile event consumer and avatar migration error path",
-      "target_section": "What to look for",
-      "prompt": "Kotlin/Spring service, two changes in one PR (yes, I know). I'm worried about data going missing. Can you give it a hard review?\n\n```kotlin\n// ProfileEventConsumer.kt\n30 @KafkaListener(topics = [\"user-created\", \"user-updated\"], groupId = \"profile-svc\")\n31 fun onEvent(evt: UserEvent) {\n32     when (evt.type) {\n33         \"created\" -> profiles.insert(Profile(evt.userId, evt.email, evt.name))\n34         \"updated\" -> {\n35             val p = profiles.findById(evt.userId) ?: return   // created is always published first\n36             profiles.save(p.copy(email = evt.email, name = evt.name))\n37         }\n38     }\n39 }\n```\n\n```kotlin\n// AvatarMigration.kt\n52 fun migrate(userId: String) {\n53     val old = blobs.get(\"avatars/$userId.png\")\n54     try {\n55         blobs.put(\"avatars-v2/$userId.webp\", convert(old))\n56         profiles.setAvatarPath(userId, \"avatars-v2/$userId.webp\")\n57     } catch (e: Exception) {\n58         blobs.delete(\"avatars/$userId.png\")\n59         log.warn(\"avatar migration failed for $userId\", e)\n60     }\n61 }\n```\n\nNotes: user-created and user-updated are separate topics with 12 partitions each, keyed by userId. UserEvent has `userId`, `type`, `email`, `name`, `emittedAt`. The migration runs as a batch job over ~4M users. `convert` throws on corrupt PNGs, and the blob store occasionally returns 503 on put.",
-      "rubric": [
-        "Flags that line 35 assumes the created event is handled before the updated one, but they come from two separate topics with no cross-topic ordering, so an early update is silently dropped by the `?: return`.",
-        "Proposes a concrete sequencing approach, such as one topic keyed by userId, or using emittedAt/a version to upsert and ignore older events, or parking updates until the create lands.",
-        "Flags that the catch block on line 58 deletes the original PNG when convert or the v2 put fails, so the user is left with no avatar at all.",
-        "Suggests leaving the original in place on failure and undoing any completed step (removing a written v2 blob or reverting the avatar path) rather than deleting the source.",
-        "Each problem raised names the file and line number, describes a concrete sequence of events where the data goes wrong, and gives a specific code change."
-      ],
-      "why_skill_matters": "A Kafka listener over two separate topics assumes created precedes updated and drops updates otherwise. A migration catch block deletes the original blob on any failure, including a known corrupt-input case and a known transient 503. This makes cross-event ordering without sequencing (r05) and the destructive error path (r06) matter."
     },
     {
       "id": "adversarial-code-review-pass-integrity-rules-6",
@@ -121,6 +78,19 @@
         "Each problem raised names the file and line number, describes a concrete sequence of events where the data goes wrong, and gives a specific code change."
       ],
       "why_skill_matters": "A seat hold blindly overwrites held_by on a highly contested row and then re-fetches the seat even though the in-memory object is current. The spec loads 200 rows with insert_all and wipes them afterwards, and an analytics logger does a single create. The user asks what matters versus nice-to-have. This makes the contested blind overwrite (r02), severity ranking with a minor re-read (r11), the test-setup exemption (r08) and not demanding atomicity for a lone insert (r07) matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "adversarial-code-review-pass-integrity-rules-1",
+        "adversarial-code-review-pass-integrity-rules-3",
+        "adversarial-code-review-pass-integrity-rules-5"
+      ]
     }
   ]
 }

@@ -157,28 +157,6 @@
         "rule_id": "git-workflow-r11"
       }
     },
-    "git-workflow-rules-5": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "git-workflow-r07"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "git-workflow-r07"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "git-workflow-r08"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "git-workflow-r08"
-      },
-      "5": {
-        "bucket": "guard",
-        "rule_id": "git-workflow-r09"
-      }
-    },
     "git-workflow-rules-6": {
       "1": {
         "bucket": "value",

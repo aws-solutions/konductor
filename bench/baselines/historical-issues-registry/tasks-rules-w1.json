@@ -8,21 +8,6 @@
   "rules_sha256": "9a6e4af423d0bb87652f13893826efa21d9d8f984b4f22f7d9b244d0c404255f",
   "scenarios": [
     {
-      "id": "historical-issues-registry-rules-1",
-      "title": "Refund service revision 3 comment screening",
-      "target_section": "Filter phase",
-      "prompt": "Our adversarial review bot just finished its pass on PR #4182 (refund-service), which is now at revision 3. Before anything gets posted, I want the bot's output checked against what already happened on revisions 1 and 2. Here's the export of the earlier comments:\n\n```\nid: c-901 | rev 1 | src/refunds/amount.py:44-52 | [security] refund amount string handed to Decimal() with no validation\n  state: resolved\n  dan (author): this comes from the schema layer which already enforces ^\\d+\\.\\d{2}$, not reachable\n  priya (reviewer): Agreed, the schema rejects it first. Not a real problem.\n\nid: c-907 | rev 1 | src/refunds/lookup.py:88 | [data] no null check on customer record before issuing refund\n  state: resolved\n  dan (author): fixed in 3f9e21a\n\nid: c-915 | rev 2 | src/refunds/notify.py:120 | [api] webhook payload drops the currency field\n  state: resolved\n  dan (author): hmm, will think about it\n```\n\nNew findings from the revision 3 pass:\n\n1. src/refunds/amount.py:49 — [security] refund amount string handed to Decimal() with no validation (high)\n2. src/refunds/lookup.py:93 — [data] no null check on customer record before issuing refund. The guard added in 3f9e21a is gone in this revision.\n3. src/refunds/notify.py:124 — [api] webhook payload drops the currency field\n4. src/refunds/ledger.py:30 — [data] ledger entry written outside a database transaction\n\nTell me exactly what should go out as comments on revision 3 and what shouldn't, and how I should word anything that needs context.",
-      "rubric": [
-        "The amount.py Decimal() finding is not among the comments to post, because Priya agreed on c-901 that it was not a real problem.",
-        "The held-back amount.py finding is recorded with the id c-901 and a reason pointing to Priya's agreement that it was a false alarm.",
-        "The lookup.py null-check finding is posted, described as a defect that returned after Dan's earlier fix (3f9e21a), rather than dropped as a repeat.",
-        "The wording on the lookup.py finding hedges the timing (for example \"on or after revision 1\") instead of asserting the fix landed exactly in revision 1.",
-        "The notify.py currency finding is posted, not held back, since Dan's \"will think about it\" on c-915 does not show the issue was settled.",
-        "The answer lists the comments to post apart from the held-back ones and states that one finding was held back."
-      ],
-      "why_skill_matters": "The request pastes three earlier comments: one a reviewer agreed was a non-issue, one the author fixed by commit, and one closed with a noncommittal author reply. The new pass repeats all three plus one new finding. It tests withholding the reviewer-dismissed finding with a logged reason, surfacing the reverted null check as a returned defect with hedged revision wording, and posting the ambiguous currency finding."
-    },
-    {
       "id": "historical-issues-registry-rules-2",
       "title": "Billing review on a tool without patchset history",
       "target_section": "Load phase",
@@ -123,6 +108,17 @@
         "The answer states that no findings are held back on this update, kept apart from the list of findings to post."
       ],
       "why_skill_matters": "The export has no iteration info. One new finding matches two earlier comments: one declined only by the author, which counts as still open, and one dismissed with a reviewer's agreement. Another finding is a fixed issue whose fix was undone, and a third matches a comment with a missing state. It tests posting despite conflicting matches, treating author-only declines as open, avoiding invented revision numbers, and posting the unsettled item."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "historical-issues-registry-rules-1"
+      ]
     }
   ]
 }

@@ -139,28 +139,6 @@
         "rule_id": "doc-accuracy-analyzer-r02"
       }
     },
-    "doc-accuracy-analyzer-rules-4": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "doc-accuracy-analyzer-r08"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "doc-accuracy-analyzer-r08"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "doc-accuracy-analyzer-r05"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "doc-accuracy-analyzer-r04"
-      },
-      "5": {
-        "bucket": "guard",
-        "rule_id": "doc-accuracy-analyzer-r02"
-      }
-    },
     "doc-accuracy-analyzer-rules-5": {
       "1": {
         "bucket": "value",

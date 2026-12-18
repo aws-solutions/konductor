@@ -217,32 +217,6 @@
         "rule_id": "program-decision-docs-r08"
       }
     },
-    "program-decision-docs-rules-7": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "program-decision-docs-r06"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "program-decision-docs-r06"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "program-decision-docs-r07"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "program-decision-docs-r04"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "program-decision-docs-r04"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "program-decision-docs-r08"
-      }
-    },
     "program-decision-docs-rules-8": {
       "1": {
         "bucket": "value",

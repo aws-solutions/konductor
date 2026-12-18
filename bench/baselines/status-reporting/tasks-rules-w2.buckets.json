@@ -165,32 +165,6 @@
         "rule_id": "status-reporting-r10"
       }
     },
-    "status-reporting-rules-5": {
-      "1": {
-        "bucket": "format",
-        "rule_id": "status-reporting-r12"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "status-reporting-r01"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "status-reporting-r01"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "status-reporting-r05"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "status-reporting-r03"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "status-reporting-r10"
-      }
-    },
     "status-reporting-rules-6": {
       "1": {
         "bucket": "value",
@@ -235,32 +209,6 @@
         "rule_id": "status-reporting-r03"
       },
       "5": {
-        "bucket": "guard",
-        "rule_id": "status-reporting-r10"
-      }
-    },
-    "status-reporting-rules-8": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "status-reporting-r01"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "status-reporting-r01"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "status-reporting-r03"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "status-reporting-r05"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "status-reporting-r05"
-      },
-      "6": {
         "bucket": "guard",
         "rule_id": "status-reporting-r10"
       }

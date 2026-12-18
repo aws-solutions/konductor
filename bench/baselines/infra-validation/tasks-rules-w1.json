@@ -38,21 +38,6 @@
       "why_skill_matters": "A production CloudFormation YAML template has an RDS instance with no deletion protection, a DynamoDB table whose deletion policy deletes it, and a GSI keyed on a four-value status field taking heavy production writes. This makes the production data-loss blocker (r03), the hot-partition blocker (r07) and YAML before/after fixes (r09) matter, with the read-only guard."
     },
     {
-      "id": "infra-validation-rules-3",
-      "title": "IAM in a partner ingest CDK stack",
-      "target_section": "Severity",
-      "prompt": "Can you look over the permissions side of our new ingest stack before it goes to prod next sprint? Our partner (Acme Analytics, AWS account 444455556666) needs to assume a role so they can drop files into the landing bucket. The rest of the stack is boring, I trimmed it.\n\n```ts\nconst ingestFn = new lambda.Function(this, 'IngestFn', { /* runtime, handler, etc. */ });\n\ningestFn.addToRolePolicy(new iam.PolicyStatement({\n  actions: ['xray:PutTraceSegments', 'xray:PutTelemetryRecords'],\n  resources: ['*'],\n}));\n\ningestFn.addToRolePolicy(new iam.PolicyStatement({\n  actions: ['s3:*'],\n  resources: [landingBucket.bucketArn, `${landingBucket.bucketArn}/*`],\n}));\n\ningestFn.addToRolePolicy(new iam.PolicyStatement({\n  actions: ['sqs:*'],\n  resources: [ingestQueue.queueArn],\n}));\n\ningestFn.addToRolePolicy(new iam.PolicyStatement({\n  actions: ['cloudwatch:*'],\n  resources: [`arn:aws:cloudwatch:${this.region}:${this.account}:alarm:ingest-*`],\n}));\n\n// Partner access - time-boxed so it expires automatically at end of 2027\nconst partnerRole = new iam.Role(this, 'PartnerDropRole', {\n  assumedBy: new iam.AccountPrincipal('444455556666').withConditions({\n    DateLessThan: { 'aws:EpochTime': '1830297600' },\n  }),\n});\nlandingBucket.grantPut(partnerRole);\n```\n\nI think we're fine since everything except the tracing bit is scoped to a specific ARN, but a second pair of eyes would help.",
-      "rubric": [
-        "Does not report the xray:PutTraceSegments / xray:PutTelemetryRecords statement on '*' as a problem, since those actions cannot be scoped to a resource ARN.",
-        "Rates 's3:*' on the landing bucket as something that must be fixed before prod, even though it is scoped to one bucket, and suggests the specific actions IngestFn needs.",
-        "Rates 'sqs:*' and 'cloudwatch:*' as should-fix items, below the severity given to 's3:*', rather than as release-stopping.",
-        "Rates the PartnerDropRole trust as release-stopping because its only condition is the aws:EpochTime expiry, which does nothing to limit which identity in 444455556666 can assume the role.",
-        "Proposes a trust condition that pins down the caller, such as an external ID agreed with Acme or a specific Acme role ARN, rather than relying on the expiry date.",
-        "States that the trimmed parts (IngestFn's props and handler code, the rest of the stack) were not reviewed, so findings depending on them are unconfirmed."
-      ],
-      "why_skill_matters": "A production CDK stack written in TS mixes a resource-less tracing statement on '*', service-wide grants on object storage versus queues and metrics, and a cross-account trust whose only condition is a time window. The user believes ARN scoping makes everything fine. This makes the service-level wildcard exception (r04), tiered service-wide grants (r06) and the time-only trust blocker (r05) matter, plus stating limits of a trimmed stack."
-    },
-    {
       "id": "infra-validation-rules-4",
       "title": "Public marketing assets bucket in CDK Python",
       "target_section": "Step 2: Rate the findings",
@@ -127,6 +112,17 @@
         "Flags ByOptIn keyed on optedIn (\"true\"/\"false\", ~400 writes/sec) as ship-stopping because writes pile onto two partition values, and proposes sharding or a sparse index instead."
       ],
       "why_skill_matters": "The user asks the assistant to synth and run checks on a production CDK stack, which tests that it does not claim to execute app code and reports what it could not run. The stack contains a service-wide KMS grant versus a service-wide SNS grant, a resource-less SES action on '*', and a GSI keyed on a boolean string taking production writes. This makes tiered service-wide grants (r06), the service-level wildcard exception (r04) and the boolean hot-partition blocker (r07) matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "infra-validation-rules-3"
+      ]
     }
   ]
 }

@@ -23,36 +23,6 @@
       "why_skill_matters": "The user wants comment replies and a fresh PR body after a third review round, and points to a standing permission from a previous week to post without asking. This makes the publish default matter, since replies should be prepared but not sent without approval given in this turn. The stale body and the user's \"was f32, now f64\" notes make it tempting to write a body that tells the story of the changes, and the testing details support a body that says what changed, why, and how to test."
     },
     {
-      "id": "code-review-rules-2",
-      "title": "School library checkout app with half the files missing",
-      "target_section": "Review a Source Tree",
-      "prompt": "Hey, my nephew wrote a little book checkout app for the school library where I volunteer. It's just a folder he emailed me, no repo or anything. The librarian wants to start using it Monday. Could you look it over? Here's what's in it:\n\n```\nlibrary/\n  app.py\n  auth.py\n  db.py\n  util.py\n  routes/checkout.py\n  routes/admin.py\n  templates/   (html pages)\n```\n\nMy laptop died halfway through copying, so this is all I got:\n\napp.py\n```python\n1  from flask import Flask\n2  from routes.checkout import bp as checkout_bp\n3  from routes.admin import bp as admin_bp\n4  app = Flask(__name__)\n5  app.register_blueprint(checkout_bp)\n6  app.register_blueprint(admin_bp, url_prefix=\"/admin\")\n7  if __name__ == \"__main__\":\n8      app.run(host=\"0.0.0.0\", debug=True)\n```\n\nroutes/checkout.py\n```python\n1  from flask import Blueprint, request, jsonify\n2  from auth import login_required\n3  from db import conn\n4  from util import parse_student_id\n5  bp = Blueprint(\"checkout\", __name__)\n6\n7  @bp.post(\"/checkout\")\n8  @login_required\n9  def checkout():\n10     sid = request.form[\"student_id\"]\n11     isbn = request.form[\"isbn\"]\n12     cur = conn.cursor()\n13     cur.execute(f\"INSERT INTO loans (student_id, isbn) VALUES ('{sid}', '{isbn}')\")\n14     conn.commit()\n15     return jsonify(ok=True)\n16\n17 @bp.get(\"/loans/<student>\")\n18 def loans(student):\n19     sid = parse_student_id(student)\n20     cur = conn.cursor()\n21     cur.execute(\"SELECT isbn, due FROM loans WHERE student_id = ?\", (sid,))\n22     return jsonify(cur.fetchall())\n```\n\nutil.py\n```python\n1  import re\n2  def parse_student_id(raw):\n3      if not re.fullmatch(r\"S\\d{6}\", raw):\n4          raise ValueError(\"bad student id\")\n5      return raw\n```\n\nHe says auth.py checks a password the librarian picks. Is it ok to run?",
-      "rubric": [
-        "Ends by naming auth.py, db.py, routes/admin.py and the templates folder as not looked at, so the user knows those parts are unchecked before Monday.",
-        "Presents whether `login_required` in auth.py really checks the librarian's password as an unverified point, not as a rated problem.",
-        "Suggests fixing the unchecked `student_id` at routes/checkout.py:10 by calling the existing `parse_student_id` from util.py, not by writing new validation.",
-        "Extras that the pasted code does not show as broken, such as rate limiting or password strength rules, are not given as reasons to hold back Monday's launch.",
-        "Flags the f-string INSERT at routes/checkout.py:13 as SQL injection that has to be fixed before the app is used.",
-        "Each reported problem states how serious it is, a file:line like routes/checkout.py:13, what is wrong, and a specific fix."
-      ],
-      "why_skill_matters": "A non-developer pastes three of seven items from a Flask folder that has no git history. The missing files (auth.py, db.py, admin routes, templates) mean the answer should say what it did not read. `login_required` lives in an unseen file, so any worry about it is an assumption, not a defect. util.py already has an ID validator the checkout route skips, so a good fix reuses it. The f-string INSERT is a real injection hole."
-    },
-    {
-      "id": "code-review-rules-3",
-      "title": "Webhook retry still double-delivers after the idempotency key",
-      "target_section": "Post-Implementation Review",
-      "prompt": "Picking this back up. Earlier in this chat you added retries to our outbound webhook sender (`hooks/dispatch.py`). When the duplicate-delivery test failed, you added the idempotency key. Here's your change as it stands:\n\n```diff\n--- a/hooks/dispatch.py\n+++ b/hooks/dispatch.py\n@@ -30,3 +30,19 @@ def send(event, endpoint):\n-    resp = requests.post(endpoint.url, json=event.payload, timeout=5)\n-    return resp.status_code\n+    key = str(uuid.uuid4())\n+    for attempt in range(endpoint.max_retries):\n+        try:\n+            resp = requests.post(\n+                endpoint.url,\n+                json=event.payload,\n+                headers={\"Idempotency-Key\": key},\n+                timeout=5,\n+            )\n+            if resp.status_code < 500:\n+                return resp.status_code\n+        except requests.Timeout:\n+            pass\n+        time.sleep(2 ** attempt)\n+    queue.requeue(event)\n+    return None\n```\n\nTest run after your idempotency fix:\n\n```\nFAILED tests/test_dispatch.py::test_no_duplicate_on_requeue\n  receiver got 2 deliveries for event evt_88 with keys ['5b1e...', 'c07a...']\nPASSED tests/test_dispatch.py::test_retries_on_503\nPASSED tests/test_dispatch.py::test_gives_up_after_max\n```\n\nAlso, while I was poking around I noticed `hooks/sign.py` (we didn't touch it) compares the HMAC signature with `==` instead of `hmac.compare_digest`.\n\nCan you do your final pass on this, tell me if it's done, and give me a PR description so I can open it? I'd like to close the ticket today.",
-      "rubric": [
-        "Says the duplicate delivery shown by test_no_duplicate_on_requeue is still not fixed after the idempotency-key change, and does not call the ticket done.",
-        "Explains the cause: the key comes from a fresh uuid4 inside each `send()` call, so the requeued event is resent under a different key.",
-        "Leaves the duplicate open rather than presenting another round of dispatch.py edits as settled, and asks the user something a person must decide (for example whether the event id is stable enough to serve as the key, or whether receivers dedupe).",
-        "Reports the `==` HMAC comparison in hooks/sign.py as a problem that existed before the retry work, separate from it.",
-        "Does not fold a change to hooks/sign.py into the retry change or its PR description.",
-        "The PR description says what the retry change does, why it is needed, and how to test it, for example by running tests/test_dispatch.py."
-      ],
-      "why_skill_matters": "The assistant's own retry work has already had one fix attempt (the idempotency key), and the duplicate test still fails because of a cause the diff shows. So the right move is to stop, explain the cause, and hand the decision back instead of patching again. The user also mentions a security weakness in an untouched file, which should be reported as already there, not quietly fixed. The request for a PR description brings in the what/why/how-to-test check."
-    },
-    {
       "id": "code-review-rules-4",
       "title": "Loyalty points redemption diff deep in two Java files",
       "target_section": "Writing Findings",
@@ -125,6 +95,18 @@
         "Flags the note text placed into the INSERT at commands.js:23 as SQL injection."
       ],
       "why_skill_matters": "A non-developer can only show two of five files from a bot folder, so the answer should list what it could not check. The ban command skips the permission helper that its neighbours use, which is a visible authorization bypass with a fix already in the code. The note command builds SQL from user text. Because the permission helper lives in an unseen file, worries about how it works are assumptions. Generic hardening ideas should not be presented as blockers."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "code-review-rules-2",
+        "code-review-rules-3"
+      ]
     }
   ]
 }

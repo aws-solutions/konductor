@@ -65,28 +65,6 @@
     }
   },
   "scenarios": {
-    "adversarial-code-review-pass-integrity-rules-1": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "adversarial-code-review-pass-integrity-r01"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "adversarial-code-review-pass-integrity-r02"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "adversarial-code-review-pass-integrity-r02"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "adversarial-code-review-pass-integrity-r07"
-      },
-      "5": {
-        "bucket": "guard",
-        "rule_id": "adversarial-code-review-pass-integrity-r10"
-      }
-    },
     "adversarial-code-review-pass-integrity-rules-2": {
       "1": {
         "bucket": "value",
@@ -185,50 +163,6 @@
       "5": {
         "bucket": "format",
         "rule_id": "adversarial-code-review-pass-integrity-r12"
-      }
-    },
-    "adversarial-code-review-pass-integrity-rules-6": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "adversarial-code-review-pass-integrity-r06"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "adversarial-code-review-pass-integrity-r06"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "adversarial-code-review-pass-integrity-r04"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "adversarial-code-review-pass-integrity-r03"
-      },
-      "5": {
-        "bucket": "guard",
-        "rule_id": "adversarial-code-review-pass-integrity-r10"
-      }
-    },
-    "adversarial-code-review-pass-integrity-rules-7": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "adversarial-code-review-pass-integrity-r05"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "adversarial-code-review-pass-integrity-r02"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "adversarial-code-review-pass-integrity-r08"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "adversarial-code-review-pass-integrity-r08"
-      },
-      "5": {
-        "bucket": "guard",
-        "rule_id": "adversarial-code-review-pass-integrity-r10"
       }
     },
     "adversarial-code-review-pass-integrity-rules-8": {

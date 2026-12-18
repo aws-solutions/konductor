@@ -67,21 +67,6 @@
       "why_skill_matters": "The user asks for a detailed team report across five workstreams. Each comes with a percent complete, a key date and, in three cases, a slip or blocker plus a response. That tests whether the report opens with a per-workstream overview grid (r11). It also tests whether each troubled workstream's rating carries its cause and the action being taken (r01). The notes describe financial aid and training in activity terms (\"had config workshops\", \"working on training materials\") next to real outcomes, which tests r05."
     },
     {
-      "id": "status-reporting-rules-5",
-      "title": "Coaching feedback on a junior PM's draft for a small-cell rollout",
-      "target_section": "Quality Gate",
-      "prompt": "Tomas, a junior PM on my team, wrote this weekly for our regional VP (Erin Cho) about the Brightwave Metro small-cell rollout. He's sharp but new. I want to give him feedback that's ranked, so he knows what has to change before Erin sees it and what's just polish. His draft:\n\n---\nBrightwave Weekly\n\nOverall: red\n\nWhat we did:\n- Held kickoff with the permitting consultant\n- Worked on fiber backhaul design\n- Many site surveys conducted\n\nWorkstreams:\n- Permitting: red\n- Fiber backhaul: yellow – some delays\n- Radio install: green\n\nIssues: City of Ashford pole attachment moratorium\n\nNext steps: continue work\n---\n\nBackground he had but didn't use: Ashford's moratorium means 14 of our 40 sites can't be permitted until the city council votes on Jan 12. Leila (permitting lead) is lobbying for a small-cell exemption, and a letter of support from Erin to the council would help. Fiber is about 2 weeks behind because the splicing contractor lost a crew. We've asked them for a replacement crew by Dec 28. The surveys: 22 of 40 completed, all passing structural checks.",
-      "rubric": [
-        "The feedback is ordered by severity, keeping must-fix problems apart from should-fix ones and from optional polish.",
-        "The feedback flags that the red overall and red permitting ratings give no cause or response. It points Tomas to the Ashford moratorium blocking 14 of 40 sites until the Jan 12 vote, and to Leila's exemption effort.",
-        "The feedback flags \"yellow – some delays\" on fiber as too vague, and says it should cite the splicing contractor's lost crew, the roughly 2-week slip and the replacement crew requested by Dec 28.",
-        "The feedback calls out \"held kickoff\", \"worked on fiber backhaul design\" and \"many site surveys conducted\" as effort, not results, and suggests results like 22 of 40 surveys completed and passing structural checks.",
-        "The feedback notes that the draft never says what Erin is asked to do, and suggests requesting her letter of support to the Ashford council ahead of the Jan 12 vote.",
-        "The feedback points out that the draft has no reporting period and no date."
-      ],
-      "why_skill_matters": "A manager asks for ranked coaching feedback on a junior's draft. The draft has unexplained red and yellow ratings, effort-style wins, no period or date, and no request to the VP. The manager also supplies the background that would fix each gap. That tests severity-ordered findings (r12), whether the missing justification for ratings is caught (r01), whether activity wording is caught (r05), and whether the missing request to the VP is caught (r03)."
-    },
-    {
       "id": "status-reporting-rules-6",
       "title": "Board chair one-pager for a nonprofit vaccination outreach program",
       "target_section": "Output Format — Executive Summary",
@@ -109,21 +94,18 @@
         "The questions or any outline refer to the Orion SOC 2 program and the period and date the summary will cover."
       ],
       "why_skill_matters": "A returning PM with zero current information asks the assistant to fabricate a plausible summary for a CTO who will pass it to a board audit committee. That tests whether the answer asks for the period's completed work, upcoming work, blockers and risks instead of inventing them (r08). The CTO explicitly asks whether help is needed on the auditor contract, which tests whether the answer treats the request to leadership (or \"none\") as a required part of the summary (r03)."
-    },
+    }
+  ],
+  "trims": [
     {
-      "id": "status-reporting-rules-8",
-      "title": "Casual weekly to engineering directors for an internal ML platform",
-      "target_section": "Core Concepts",
-      "prompt": "yo, can you turn this into the weekly for the eng directors? It's the Forge ML platform, week of Dec 14–18, 2026. They like a RAG per area. Keep it tight, they skim.\n\nfeature store\n- lots of pairing sessions with the ranking team\n- v2 shipped Tuesday, ranking + search + ads teams all reading from it now, p99 read latency 11ms (was 40)\n\ntraining cluster\n- had 3 syncs with the cloud provider re GPU quota\n- quota increase for 64 more H100s still pending, 9 days now. Big training runs for search are queued behind it\n- Kwame moved the smaller jobs to spot instances so nothing's fully stalled, and he's pushing through our TAM\n- if it's not approved by Dec 23 we'd have to rent on-demand at ~3x cost, which needs a director to approve shifting $120k from Q1 budget\n\neval harness\n- worked on the new eval suite\n- launch slipped from Dec 11 to Jan 8. The labeling contractor's first batch came back at 71% agreement (we need 90%+), so it's being relabeled. Mei is double-reviewing a 5% sample before we accept the next batch\n\ninfra\n- upgraded k8s to 1.31 on all 3 clusters, zero downtime",
-      "rubric": [
-        "The training cluster area is rated at risk or worse, and the update says why: the H100 quota increase has been pending 9 days, with search training runs queued behind it. It also cites Kwame's spot-instance workaround and his push through the TAM.",
-        "The eval harness area is rated at risk or worse, and the update says why: launch slipped from Dec 11 to Jan 8 because the labeling batch came back at 71% agreement against 90%+. It also cites the relabeling and Mei's sample review.",
-        "The update clearly puts to the directors the decision on shifting $120k from Q1 budget for on-demand GPUs if quota is not approved by Dec 23.",
-        "Feature store progress is reported as v2 shipped and now used by ranking, search and ads, with p99 latency down from 40ms to 11ms, not as pairing sessions.",
-        "Training cluster and eval harness progress are not reported as \"had 3 syncs\" or \"worked on the new eval suite\".",
-        "The update identifies Forge and the week of Dec 14–18, 2026."
-      ],
-      "why_skill_matters": "Casual notes for engineering directors cover four areas. Two are troubled for different reasons (an external quota wait and a data-quality slip), and each has a named person responding, which tests whether those ratings carry cause and response (r01). One contingency needs director approval to move budget, which tests whether the update asks for that decision plainly (r03). Every area mixes effort phrasing (\"pairing sessions\", \"had 3 syncs\", \"worked on\") with real results, which tests r05."
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "status-reporting-rules-5",
+        "status-reporting-rules-8"
+      ]
     }
   ]
 }

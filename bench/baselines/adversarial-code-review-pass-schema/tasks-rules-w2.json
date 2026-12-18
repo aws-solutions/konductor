@@ -23,20 +23,6 @@
       "why_skill_matters": "The request pastes an intake route that newly rejects submissions lacking consentVersion while a large share of traffic comes from an app version that cannot send it, and that dereferences a nested insurance object that self-pay patients lack before acting on it. It makes the newly mandatory input rule (r01) and the unguarded nested read rule (r06) matter, alongside location/scenario/fix discipline."
     },
     {
-      "id": "adversarial-code-review-pass-schema-rules-2",
-      "title": "Device telemetry dataclass renamed and retyped with new field",
-      "target_section": "Severity guidance",
-      "prompt": "is this safe to ship tomorrow? readings table in DynamoDB has ~3 years of items written by the old class. /readings API returns asdict() of these and the partner integration (Hollis Energy) plus our Grafana dashboards read it. firmware values today look like \"2.4.1\".\n\n```python\n# telemetry/models.py\n @dataclass\n class DeviceReading:            # line 12\n     device_id: str\n-    temp: float\n+    temperature_c: float        # line 15\n-    firmware: str\n+    firmware: int               # line 17\n     recorded_at: str\n+    calibration_id: str         # line 19\n\n# telemetry/store.py\n def load_reading(item: dict) -> DeviceReading:   # line 31\n     return DeviceReading(**item)\n\n# telemetry/api.py\n @app.get(\"/readings/{device_id}\")\n def readings(device_id: str):\n     return [asdict(load_reading(i)) for i in table.query_device(device_id)]\n```\n\nnew ingest writes calibration_id on every reading. no backfill planned, figured new readings just have the new shape and old ones are old.",
-      "rubric": [
-        "Flags the temp to temperature_c rename as breaking both for stored items (DeviceReading(**item) fails on the unexpected temp key) and for Hollis Energy and Grafana reading the /readings response, and rates it at the top level / release-blocking.",
-        "Flags the firmware str to int change as breaking because existing values like \"2.4.1\" cannot be integers and consumers expect a string, rated top level since no conversion plan is included.",
-        "Identifies that calibration_id has no default, so loading any of the ~3 years of existing readings through load_reading fails, and rates this as the most severe class of problem.",
-        "Gives a concrete fix for old readings, such as making calibration_id Optional with a None default, filling it in load_reading, or backfilling before deploy.",
-        "Each concern cites telemetry/models.py or store.py with a line, names who breaks (old DynamoDB items, Hollis Energy, Grafana), and gives a specific remedy."
-      ],
-      "why_skill_matters": "The request shows a persisted dataclass whose field is renamed, another retyped from a version string to int, and a new non-defaulted field, all loaded via splat from years of stored items and exposed to an outside partner. It makes the breaking rename/retype rule (r02) and the new-field-no-read-default rule (r03) matter, and tests whether they are rated as top severity."
-    },
-    {
       "id": "adversarial-code-review-pass-schema-rules-3",
       "title": "Library holds save before validating and purge endpoint left open",
       "target_section": "What to look for",
@@ -97,21 +83,6 @@
       "why_skill_matters": "The request pastes a shipped GraphQL schema where two fields are removed/renamed or retyped and a query gains a mandatory argument, while old mobile clients can't be updated for a quarter; the user wants output ready to drop into a PR thread. It makes the newly mandatory parameter rule (r01) and the shipped-field rename/retype rule (r02) matter, plus the finding layout."
     },
     {
-      "id": "adversarial-code-review-pass-schema-rules-7",
-      "title": "Ticket seat tier field with boot-time backfill and charge-first purchase",
-      "target_section": "Codebase awareness",
-      "prompt": "Ticketing backend: Ktor + kotlinx.serialization, tickets stored as JSON in a Postgres jsonb column, about 2.1M rows. This PR adds seat tiers. For context, the repo has db/migrations/SchemaMigrations.kt and every past shape change went through `SchemaMigrations.register(n) { json -> ... }` (latest is 7). Every field added to Ticket since launch has had a default value in the data class.\n\n```kotlin\n// model/Ticket.kt\n @Serializable\n data class Ticket(\n     val id: String,\n     val eventId: String,\n     val holder: String,\n+    val seatTier: SeatTier,                        // line 9\n )\n\n// Application.kt\n+// one-time: stamp tier on old tickets at boot\n+launch {                                          // line 41\n+    ticketRepo.all().forEach { t ->               // decodes rows into Ticket\n+        if (t.seatTier == null) ticketRepo.save(t.copy(seatTier = SeatTier.GENERAL))\n+    }\n+}\n\n// routes/Purchase.kt\n post(\"/events/{id}/tickets\") {\n     val req = call.receive<PurchaseRequest>()\n+    val charge = payments.charge(req.cardToken, req.quantity * tierPrice(req.tier))  // line 18\n+    ticketRepo.insertAll(req.toTickets(charge.id))                                      // line 19\n+    require(req.quantity in 1..8) { \"quantity must be 1-8\" }                           // line 20\n+    require(req.tier in event.availableTiers) { \"tier not offered\" }                   // line 21\n     call.respond(HttpStatusCode.Created)\n }\n```\n\nDeploying Friday evening ahead of the on-sale. What would you push back on?",
-      "rubric": [
-        "Identifies that seatTier at Ticket.kt line 9 has no default, so decoding any of the ~2.1M existing ticket rows throws a missing-field error, and rates this as the most severe kind of issue.",
-        "Notes the boot backfill cannot work because ticketRepo.all() decodes old rows into Ticket and fails before it can stamp them, and recommends a default such as = SeatTier.GENERAL.",
-        "Says the boot-time loop in Application.kt should instead be a migration registered through the existing SchemaMigrations.register (as number 8), rather than ad hoc startup code.",
-        "Points out that leaving seatTier without a default departs from the project's convention of defaulting every field added to Ticket.",
-        "Flags that payments.charge and insertAll at lines 18-19 run before the quantity and tier checks at lines 20-21, so a request for 0 or 50 tickets or an unoffered tier is charged and stored before being rejected; fix is to move the checks first.",
-        "Each concern cites the Kotlin file and line, the concrete failure (old tickets fail to load, customers charged on rejected requests), and a specific fix."
-      ],
-      "why_skill_matters": "The request shows a persisted Kotlin model gaining a non-defaulted field over millions of stored rows, an ad hoc startup backfill in a repo that has a dedicated migration registry and a defaulting convention, and a purchase route that charges cards before validating. It makes the read-default rule (r03), the existing-mechanism rule (r10), and the side-effect-before-validation rule (r04) matter."
-    },
-    {
       "id": "adversarial-code-review-pass-schema-rules-8",
       "title": "Warehouse bulk stock adjustments with reason codes in Rails",
       "target_section": "Overview",
@@ -126,6 +97,18 @@
         "Each finding opens with a line stating priority, review area and file:line, followed by a separate problem line and a separate fix line."
       ],
       "why_skill_matters": "The request pastes a Rails change with a new controller that is neither routed nor inheriting the authenticated base class, a bulk path that skips model validation enforced on the single path, an incomplete fixture, and production code that requires a constant from spec/, which is excluded from the image. It makes the unwired-handler rule (r05), the per-entry-point validation rule (r07), and the fixture-versus-production-code-in-tests rule (r09) matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "adversarial-code-review-pass-schema-rules-2",
+        "adversarial-code-review-pass-schema-rules-7"
+      ]
     }
   ]
 }

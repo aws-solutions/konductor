@@ -24,22 +24,6 @@
       "why_skill_matters": "The pasted strings file contains an error that leaks a Java exception, a source line and a handler ID, plus two bare failure messages with no cause or next step, while the context gives the real reasons and remedies. That makes the leak-as-must-fix rule and the what/why/next-step rule matter, and since the user never says whether to apply changes, the ask-before-fixing rule matters too."
     },
     {
-      "id": "ui-text-validation-rules-2",
-      "title": "Network step of a database cluster wizard",
-      "target_section": "2. Capitalization and Punctuation",
-      "prompt": "Can you review the copy in step 2 of our \"create database cluster\" wizard? Design review is Thursday. Strings in render order:\n\nPage title: Configure Network Settings\nPage description: Choose where your cluster runs and who can reach it.\nSection heading: Virtual Private Cloud (VPC)\nField label: Select A VPC\nField label: Subnet Group Name.\nField label: Public Access\nRadio option: Allow Public Access\nRadio option: Block public access\nSection heading: Security Groups\nField label: Existing Security Groups\nFooter buttons: Cancel | Previous | Save Changes. | Submit\n\nFor reference: \"Submit\" on this step actually creates the cluster and starts billing. \"Save Changes.\" stores the wizard draft so the user can come back later without creating anything.",
-      "rubric": [
-        "Flags \"Configure Network Settings\", \"Select A VPC\", \"Security Groups\", \"Existing Security Groups\" and \"Allow Public Access\" as title case and gives sentence-case versions such as \"Configure network settings\".",
-        "Flags the trailing periods on \"Subnet Group Name.\" and \"Save Changes.\" and gives versions without the period.",
-        "Leaves \"Virtual Private Cloud (VPC)\" and \"VPC\" capitalized as a proper name rather than lowercasing them.",
-        "Flags \"Submit\" as not telling users it creates a billed cluster and proposes a specific verb-first label such as \"Create cluster\".",
-        "Proposes a clearer label for the draft button, such as \"Save draft\", since \"Save Changes.\" does not say nothing gets created.",
-        "Gives the review of this wizard step in the answer itself, without proposing to produce a separate audit document first.",
-        "Every flagged string is identified by where it appears (title, label, button), quoted as it is now, and paired with corrected text."
-      ],
-      "why_skill_matters": "The wizard step mixes title-case headings and labels, periods on a label and a button, a correctly capitalized proper name that should not be flagged, and a vague \"Submit\" whose real effect is described. It is a single feature with no request for a saved document, so the inline-report rule matters alongside capitalization and action-label rules."
-    },
-    {
       "id": "ui-text-validation-rules-3",
       "title": "Empty states for an IoT fleet console going to 14 languages",
       "target_section": "8. Localization Readiness",
@@ -54,22 +38,6 @@
         "Findings are ordered from most to least serious, start with a count per group, and include a brief note on something the strings do well."
       ],
       "why_skill_matters": "The strings are full of idioms and include a long button label with a stated fixed width, while the product ships to many languages, so the localization rule matters. They also carry an exclamation mark, an ellipsis, \"just\", \"simply\", \"e.g.\", \"etc.\" and an ampersand, and one string tells users to click a colored button on the right."
-    },
-    {
-      "id": "ui-text-validation-rules-4",
-      "title": "Billing console toast and hint messages",
-      "target_section": "1. Voice and Tone (CRITICAL)",
-      "prompt": "hi! I own the billing console's notifications. These are the toast and hint strings that are live right now, and our new content designer said they \"sound like a 2009 app.\" Could you go through them and tell me what's wrong?\n\n- Payment save failure toast: \"Sorry! Something went wrong... Please try again.\"\n- Payment save success toast: \"Thank you! Your payment method has been saved!\"\n- Invoices page hint: \"Simply select a region, e.g. us-east-1, and you'll see your invoices.\"\n- Invoice export failure toast: \"Export failed.\"\n- Tax settings error: \"Oops, we couldn't process that. Please contact support etc.\"\n\nWhat actually happens behind them:\n- The payment save fails mostly when the card issuer declines the verification charge. Users can try a different card or contact their bank.\n- Export fails when the selected date range is longer than 13 months. Shorter ranges export fine.\n- The tax settings error fires when the tax ID format doesn't match the selected country.",
-      "rubric": [
-        "Flags \"Sorry!\", the ellipsis and \"Please\" in the payment failure toast and gives a rewrite with none of them.",
-        "Flags \"Thank you!\" and the exclamation marks in the success toast and gives a plain rewrite such as \"Payment method saved.\"",
-        "Flags \"Simply\", \"e.g.\" and \"you'll\" in the invoices hint and \"Oops\", \"Please\" and \"etc.\" in the tax error, with rewrites that drop them.",
-        "Rewrites \"Export failed.\" to say the export didn't complete because the date range exceeds 13 months and to tell the user to pick a shorter range.",
-        "Rewrites the payment failure and tax messages so they give the real cause (card declined, tax ID format not matching the country) and a next step.",
-        "Closes by asking whether the user wants these rewrites applied, instead of treating the strings as already changed.",
-        "Every flagged toast or hint is named, its current wording quoted, and a concrete replacement given."
-      ],
-      "why_skill_matters": "The live toasts are loaded with apologies, thanks, \"please\", exclamation marks, ellipses, \"simply\", \"e.g.\" and \"etc.\", and two failure messages give no cause or next step even though the user explains the real causes. The user asks what is wrong without saying whether to change anything, so asking before fixing matters."
     },
     {
       "id": "ui-text-validation-rules-5",
@@ -118,20 +86,19 @@
         "Findings are ordered from most to least serious with a count per group at the start and a short note on what already works."
       ],
       "why_skill_matters": "The alerts expose an error class, shard detail, an internal project name and an engineer's email address, and two failure messages give no cause or remedy although the user explains them. Dialog buttons such as \"Do it\" and \"Proceed\" hide what they do, so the leak, the what/why/next-step and the specific action-label rules all matter."
-    },
+    }
+  ],
+  "trims": [
     {
-      "id": "ui-text-validation-rules-8",
-      "title": "Quick look at a delete project dialog",
-      "target_section": "Report Output",
-      "prompt": "can you give this delete dialog a quick once-over? It's in our CI/CD console and we're localizing to Japanese and German next quarter.\n\nTitle: Delete Project Permanently?\nBody: Heads up, this is a one-way street. Once you pull the plug, all pipelines, build logs and artifacts for this project are toast.\nInput label: Type The Project Name To Confirm.\nInput placeholder: my-project\nButtons: Cancel | Delete project",
-      "rubric": [
-        "Gives the review of the dialog right in the answer and does not propose creating a separate audit file for it.",
-        "Flags \"Delete Project Permanently?\" and \"Type The Project Name To Confirm.\" as title case, gives sentence-case versions, and drops the period from the input label.",
-        "Flags \"heads up\", \"one-way street\", \"pull the plug\" and \"toast\" as idioms that won't carry into Japanese or German and replaces them with literal text, such as saying the deletion can't be undone.",
-        "After the findings, asks the user whether they want the dialog text updated, rather than presenting the new text as applied.",
-        "Each flagged element of the dialog (title, body, input label) is named, quoted as it is now, and given full replacement text."
-      ],
-      "why_skill_matters": "A short pasted dialog with no request for a saved document makes the inline-report rule matter. It mixes title case and a trailing period on a label with idioms in a dialog headed for Japanese and German, and the user never says whether to apply changes, so asking before fixing matters too."
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "ui-text-validation-rules-2",
+        "ui-text-validation-rules-4",
+        "ui-text-validation-rules-8"
+      ]
     }
   ]
 }

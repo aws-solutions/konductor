@@ -55,20 +55,6 @@
       "why_skill_matters": "An OpenAPI diff removes a field the web frontend reads, introduces an object the database cannot store, and adds an endpoint with weak authorization. All four angles of an API change matter (r03), and since a consumer breaks while the user plans to merge soon, raising it first matters (r07)."
     },
     {
-      "id": "design-impact-review-rules-4",
-      "title": "Library catalog push with rename, holds fix and dropped due date",
-      "target_section": "When to skip",
-      "prompt": "Three commits on the branch for the city library catalog service (Kotlin/Ktor). Team lead keeps telling us to \"do the impact writeup\" for API stuff. Do I need that for each of these or can I just push?\n\n1. `refactor: rename bkCnt -> bookCount, ktlint format`\n   Local variable inside `ShelfReportService`, plus formatting. No behaviour change.\n\n2. `fix: GET /patrons/{id}/holds returned 500 for patrons with no holds`\n   The API design doc (section 3.4) says: \"Returns 200 with an empty `holds` array when the patron has no active holds.\" We were throwing on an empty result. Now we return `{\"holds\": []}` with 200.\n\n3. `chore: drop dueDate from LoanSummary`\n   ```kotlin\n   data class LoanSummary(\n       val itemId: String,\n       val title: String,\n   -   val dueDate: LocalDate,\n       val renewals: Int,\n   )\n   ```\n   Nobody on the backend reads it anymore since we moved overdue checks into a nightly job. LoanSummary is what `GET /patrons/{id}/loans` returns. The patron portal (separate Vue repo) has a \"My loans\" page, not sure exactly what fields it shows.\n\nWant to push before end of day.",
-      "rubric": [
-        "Says the bkCnt to bookCount rename and ktlint formatting need no cross-artifact impact writeup because they are cosmetic.",
-        "Says the holds 500-to-200 fix brings the code back in line with section 3.4 of the design doc and so does not need a full impact writeup.",
-        "For dropping dueDate, considers the patron portal \"My loans\" page as a likely consumer of GET /patrons/{id}/loans that may display due dates.",
-        "Treats removing dueDate as something to raise with the user before pushing at end of day, not to push silently, and suggests the API doc owner or architect weigh in.",
-        "Frames its answer as advice and leaves the push decision with the user, without claiming to block it."
-      ],
-      "why_skill_matters": "The user bundles a cosmetic rename, a fix that conforms to a documented behaviour, and a field removal from an API response consumed by a separate frontend. The first two should be waved through without the full analysis (r09), while the third needs consumer tracing (r03) and should be raised before pushing (r07)."
-    },
-    {
       "id": "design-impact-review-rules-5",
       "title": "Optional transcript link on museum audio-guide stops",
       "target_section": "Recommendation",
@@ -128,6 +114,17 @@
         "Leaves the go/no-go on releasing battery_v with the user rather than approving or halting it on its own authority."
       ],
       "why_skill_matters": "An optional field is added end to end through ingest, storage and a public API, with consumers that ignore unknown keys, so the result is drift without breakage and the user should be informed, offered follow-ups and asked (r08). API consumers and storage need checking (r03), the firmware team's test plan is an unknown that must not be declared safe (r05), and the user asks for the overall damage per piece (r04)."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "design-impact-review-rules-4"
+      ]
     }
   ]
 }

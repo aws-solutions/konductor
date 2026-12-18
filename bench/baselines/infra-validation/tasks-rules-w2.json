@@ -101,21 +101,6 @@
       "why_skill_matters": "A production IoT stack keys a high-write telemetry table on a calendar day, which creates a hot partition. Its firmware bucket is publicly readable and listable, has every block flag off, and has no TLS enforcement. That is one root cause with several settings to fix. The Lambda role puts the metrics-publish action on all resources, which is legitimate and should not be flagged."
     },
     {
-      "id": "infra-validation-rules-7",
-      "title": "Observability vendor role with expiry window",
-      "target_section": "Severity",
-      "prompt": "Slack paste from my lead, who wants a second opinion before this goes to prod tomorrow:\n\n> vendor role is fine imo, we put an expiry on it so it dies in Feb. they need to decrypt the audit exports and kick off/inspect the reconcile state machine. CDK TS below\n\n```ts\nconst vendorRole = new iam.Role(this, 'ObservaVendorRole', {\n  assumedBy: new iam.AccountPrincipal('444455556666').withConditions({\n    NumericLessThan: { 'aws:EpochTime': 1801958400 },\n  }),\n});\nvendorRole.addToPolicy(new iam.PolicyStatement({\n  actions: ['kms:*'],\n  resources: [auditKey.keyArn],\n}));\nvendorRole.addToPolicy(new iam.PolicyStatement({\n  actions: ['states:*'],\n  resources: [reconcileMachine.stateMachineArn],\n}));\nvendorRole.addToPolicy(new iam.PolicyStatement({\n  actions: ['s3:ListBucket'],\n  resources: [auditExports.bucketArn],\n}));\n```\n\nWhat do you think?",
-      "rubric": [
-        "Rates the trust of account 444455556666 as deploy-blocking despite the aws:EpochTime expiry, explaining that a time limit does not narrow which identity in the vendor account can assume the role.",
-        "Proposes adding a caller-limiting condition, such as an external ID or the ARN of the vendor's specific role.",
-        "Treats kms:* on the audit key as an issue that blocks tomorrow's deploy, and narrows it to kms:Decrypt (plus any read-only key actions actually needed).",
-        "Rates states:* on the reconcile state machine as should-fix, a lower tier than the KMS grant, and narrows it to actions such as states:StartExecution and states:DescribeExecution.",
-        "Gives current and corrected TS code for the trust condition and for the KMS statement.",
-        "Notes what was not reviewed, such as the audit key's own key policy, the vendor's side of the setup or the rest of the stack, and marks findings that depend on it as unverified."
-      ],
-      "why_skill_matters": "A CDK TS cross-account role trusts a vendor account, and its only condition is an epoch-time expiry. The lead believes that is sufficient. The role grants every KMS action on a key, which is a blocker, and every Step Functions action on a state machine, which is should-fix. The S3 listing statement is properly scoped. The answer should tier these correctly and give TS fixes."
-    },
-    {
       "id": "infra-validation-rules-8",
       "title": "CMS database opened for a contractor in a PR diff",
       "target_section": "CRITICAL (Must Fix)",
@@ -130,6 +115,17 @@
         "Does not claim to have approved or merged the PR, deployed, or created a change set."
       ],
       "why_skill_matters": "A PR diff against a production CloudFormation YAML template does two things. It removes the deletion safeguards on an RDS instance, which is a blocker. It also exposes the database to the internet through three related settings, which are one root cause and belong in one finding. Both groups need Before/After fixes in YAML. Because merging auto-deploys, the answer must not claim to have taken action."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "infra-validation-rules-7"
+      ]
     }
   ]
 }

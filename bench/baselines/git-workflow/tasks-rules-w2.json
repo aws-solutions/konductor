@@ -106,21 +106,17 @@
         "Says not to commit the modified .npmrc because it contains the private registry auth token, and suggests restoring it or keeping the token in a user-level or ignored config."
       ],
       "why_skill_matters": "The request asks where an option first appeared in a file that was moved and reformatted, so blame is useless and a content search is needed. It also has a visual regression between a release tag and HEAD with a few hundred commits and a slow test. The fix commit is a one-line logic change buried in a formatter rewrite, and a config file holds a registry token. It tests content history search, halving search, separating formatting, and the secret guard."
-    },
+    }
+  ],
+  "trims": [
     {
-      "id": "git-workflow-rules-8",
-      "title": "Django events site slug collisions plus a pagination bug, Django-style messages",
-      "target_section": "Commit Standards",
-      "prompt": "Django project (community events site). We follow Django-core-style commit messages. From our docs:\n\n> Subject: `Fixed #<ticket> -- <Summary in past tense>.` for the commit that closes a ticket, `Refs #<ticket> -- <Summary>.` for commits that only progress it. Wrap the body at 72.\n\nI have a day of work for ticket #4460 (slugs collide when two events share a title), and I also stumbled on #4471 along the way. Here's the uncommitted set:\n\n- `core/utils/slugs.py` (new): `unique_slug(model, title)` that appends -2, -3, ...\n- `events/models.py`: `Event.save()` now calls `unique_slug`\n- `articles/models.py`: same for `Article.save()`\n- `events/migrations/0030_dedupe_event_slugs.py`: data migration that renames existing duplicates using `unique_slug`\n- `events/migrations/0031_event_slug_unique.py`: adds `unique=True` on `Event.slug`; it fails on existing duplicates unless 0030 has run\n- `core/pagination.py`: page links dropped the `?category=` filter (#4471)\n- `config/settings_local.py`: I uncommented the SendGrid API key line to test emails. This file is tracked, sadly.\n\nCan you propose the commits (order, contents, messages)? The reviewer wants to walk through it commit by commit, and our CI runs the test suite on each commit.",
-      "rubric": [
-        "Messages use the project's `Fixed #<ticket> -- ...` and `Refs #<ticket> -- ...` forms, with `Fixed #4471 --` for the pagination fix and `Refs #4460 --` for intermediate slug commits ending in a `Fixed #4460 --` commit.",
-        "Commits core/utils/slugs.py before, or together with, the first commit in which Event.save(), Article.save() or migration 0030 calls unique_slug.",
-        "Places the 0030 dedupe data migration no later than the 0031 unique constraint migration, so the suite passes at every commit of the sequence.",
-        "Gives the core/pagination.py category filter fix for #4471 its own commit, separate from all #4460 slug work.",
-        "Warns that config/settings_local.py now has the SendGrid API key uncommented and keeps that change out of the commits, suggesting an environment variable and untracking or ignoring the file.",
-        "Each message begins with one summary line under 72 characters, with any explanation in a body after it."
-      ],
-      "why_skill_matters": "The project uses Django-core style ticket messages rather than type prefixes, so generic formatting would break its convention. The slug work has internal dependencies: a new utility used by two models and a data migration, and a constraint migration that only works after the dedupe migration. An unrelated pagination bug from another ticket is mixed in, and a tracked settings file now exposes an API key. It tests the house message format, dependency-safe ordering, splitting by purpose, and the secret guard."
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "git-workflow-rules-8"
+      ]
     }
   ]
 }

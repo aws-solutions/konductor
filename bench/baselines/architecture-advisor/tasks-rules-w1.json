@@ -37,20 +37,6 @@
       "why_skill_matters": "The request pastes a slow aggregation query, low usage, tolerance for hour-old data, and a ban on new paid services, while a coworker proposes Redis. It makes choosing the simplest fix, extending the existing Postgres or Rails cache rather than adding a component, committing to one path, and sizing the work matter."
     },
     {
-      "id": "architecture-advisor-rules-3",
-      "title": "State handling choice for a tiny signup form",
-      "target_section": "Simple Question (Essential only)",
-      "prompt": "quick one — building a newsletter signup component in React. Three inputs: first name, email, and a \"send me product updates\" checkbox. Submit button posts to our existing `/api/subscribe`. Only validation is \"email looks like an email\". No multi-step, no fields that depend on each other.\n\nShould I just keep a separate state hook per field, or set up a reducer with actions for the whole form? Our team lead doesn't allow new npm dependencies without a review that takes like a week, so Formik / React Hook Form etc. are out for this.",
-      "rubric": [
-        "Picks one approach for this three-input signup form (separate per-field state hooks or a reducer) rather than saying both are fine.",
-        "Keeps the reply short: the choice, a handful of implementation steps and a rough effort size, without long sections on scaling, risk lists, or an extended comparison of state management approaches for a three-input form.",
-        "Says the work is small using a rough effort band with a time range (for example under an hour).",
-        "Does not suggest Formik, React Hook Form, or any other new npm package.",
-        "Opens with two or three sentences stating which state approach to use before any supporting detail."
-      ],
-      "why_skill_matters": "A casual, tiny React question with a clear answer and a no-new-dependencies constraint. It makes a short, committed reply with a size of work matter, and tests that the answer does not pad itself with risk and scaling sections or suggest form libraries."
-    },
-    {
       "id": "architecture-advisor-rules-4",
       "title": "New CTO proposes microservices on EKS for an internal tool",
       "target_section": "Edge cases (include for scalability or architecture decisions)",
@@ -122,6 +108,17 @@
         "Opens with two or three sentences giving the verdict on the region-keyed design before the supporting detail."
       ],
       "why_skill_matters": "The request pastes a DynamoDB key design keyed on a four-value region with 65% skew, at about 2,000 writes/sec heading to three times that, from a two-person, pre-revenue team that refuses new pipelines. It makes spotting the uneven key and recommending a spread or a different key matter, along with keeping the fix simple, naming signs to move to a heavier time-series design, and naming pitfalls with fixes."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "architecture-advisor-rules-3"
+      ]
     }
   ]
 }

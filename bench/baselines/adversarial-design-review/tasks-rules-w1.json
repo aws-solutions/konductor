@@ -8,38 +8,6 @@
   "rules_sha256": "b9bc4d5ac91792d9f50079bdc22507c6a3eda3db70440f0068d5537f93646d1e",
   "scenarios": [
     {
-      "id": "adversarial-design-review-rules-1",
-      "title": "Checkout notifications chained synchronously despite async requirement",
-      "target_section": "Calibrating Severity",
-      "prompt": "Can you play devil's advocate on this design before I send it to the architecture group? Don't be gentle; I'd rather hear it from you than from them.\n\n---\n**Order Fulfilment Notifications — Design v0.3**\n\n**1. Context**\nWhen a customer places an order, three internal systems need to hear about it: Warehouse (pick/pack), Email (confirmation), and Loyalty (points).\n\n**2. Requirements**\n- R1: The checkout call must return to the customer within 300 ms at p99.\n- R2: Notifying Warehouse, Email and Loyalty must happen asynchronously, so that an outage in any of them never blocks or fails checkout.\n- R3: Every order must eventually reach all three systems.\n\n**3. Architecture**\nOn `POST /orders`, the Checkout API writes the order to its Postgres table, then calls `Warehouse /reserve`, then `Email /send-confirmation`, then `Loyalty /accrue` over HTTP in that order. Once all three return 2xx, Checkout returns 201 to the client. If any call fails, Checkout retries it up to 3 times with a 500 ms backoff and then returns 502.\n\n**4. Decision: HTTP over a message broker**\nWe chose direct HTTP because the team already knows it and we don't want to run a broker.\n\n**5. Open items**\n- The diagram uses \"fulfilment svc\" and \"warehouse svc\" for the same box.\n- \"Loyalty\" is not defined anywhere for new readers.\n---\n\nThanks.",
-      "rubric": [
-        "Treats the sequential Checkout → Warehouse → Email → Loyalty HTTP chain in section 3 as a blocking flaw and explicitly names R2 as the requirement it breaks.",
-        "Points out that the retry policy (3 retries at 500 ms) and waiting on all three services makes the 300 ms target unreachable, and names R1 when doing so.",
-        "For the minor open items (the \"fulfilment svc\"/\"warehouse svc\" naming clash and the undefined \"Loyalty\"), states a specific fix the author should make rather than only noting them.",
-        "For the synchronous chain, states a specific design change or evidence that would answer the objection, such as writing an outbox record or event and letting the three consumers pick it up.",
-        "Does not introduce compliance regimes (e.g. PCI, GDPR) or traffic volumes that the document never mentions as the basis for any objection.",
-        "Each objection identifies which numbered section of the document it targets and quotes or closely paraphrases the passage being challenged.",
-        "Closes with a tally of objections per severity level, with blocking architectural issues counted separately from blocking factual issues."
-      ],
-      "why_skill_matters": "The design states an explicit async requirement (R2) and a latency target (R1) and then describes a blocking HTTP chain with retries, so a good review must tie its blocking findings to those numbered requirements. It also contains small clarity items that still need a concrete fix, and it says nothing about compliance or traffic, which tempts a reviewer to pad with invented concerns."
-    },
-    {
-      "id": "adversarial-design-review-rules-2",
-      "title": "Datastore decision justified by either-or and the team lead's taste",
-      "target_section": "Fallacy Checking",
-      "prompt": "Challenge my design, specifically the decisions section. My manager says the reasoning \"feels thin\" but can't say why. Here it is:\n\n---\n**Recipe Sharing App — Backend Decisions**\n\n**D1. Primary datastore: PostgreSQL**\nWe either use a relational store or we cannot scale. Our team lead has used PostgreSQL for ten years and strongly prefers it, and big companies like Instagram run on it, so this decision is settled. Alternatives considered: none needed.\n\n**D2. Cache: Redis**\nWe will use Redis for caching because Redis is the caching layer we have selected for this system.\n\n**D3. Image storage: S3 vs. local disk**\n| | S3 | Local disk |\n|---|---|---|\n| Read latency | ~50 ms | ~5 ms |\nWe'll go with S3.\n\n**D4. API style: REST**\nMobile clients already speak REST and our API gateway supports it. GraphQL was considered but would require a new client library on iOS and Android and a schema review process we don't have; REST costs us some over-fetching on the recipe feed, which we accept.\n---\n\nBe specific about what's wrong with the reasoning, not just the choices.",
-      "rubric": [
-        "Identifies \"we either use a relational store or we cannot scale\" in D1 as a false dichotomy, noting that other options exist (e.g. document or key-value stores, or a relational store that also fails to scale).",
-        "Identifies the reliance on the team lead's ten years of preference and on Instagram in D1 as an appeal to authority unsupported by evidence about this app's needs.",
-        "Identifies D2's justification (\"because Redis is the caching layer we have selected\") as circular reasoning that restates the conclusion.",
-        "Notes that D1 and D2 weigh no alternatives at all, and that D3 compares S3 and local disk only on read latency, missing dimensions such as cost, durability/operability or scalability.",
-        "Does not raise a missing-alternatives or missing-dimensions objection against D4, or acknowledges that D4 does weigh an alternative and a trade-off.",
-        "Each objection names the decision (D1, D2, D3) it targets and quotes or closely paraphrases the line being challenged.",
-        "Presents the objections from most to least severe, with any blocking issues before should-fix reasoning gaps and those before minor polish items."
-      ],
-      "why_skill_matters": "The decisions contain textbook reasoning errors (an either-or, deference to a senior person and a famous company, a circular justification) plus a one-dimension comparison table and decisions with no alternatives. D4 is a control that is reasonably justified. The reviewer must name the errors per decision and check alternatives and trade-off dimensions."
-    },
-    {
       "id": "adversarial-design-review-rules-3",
       "title": "Turbine telemetry pushed through a single stream shard",
       "target_section": "Assumptions",
@@ -132,6 +100,18 @@
         "Each objection identifies the part of the draft it targets (\"Architecture choice: compute\", \"Misc\", etc.) and quotes or closely paraphrases the passage."
       ],
       "why_skill_matters": "The draft picks Lambda to transcode files up to three hours, which conflicts with Lambda's execution time cap. That cap is outside knowledge the reviewer should flag as such, and the conflict breaks a numbered requirement. The compute comparison has one dimension and omits obvious alternatives, and the minor naming and legend issues need concrete fixes alongside the major one."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "adversarial-design-review-rules-1",
+        "adversarial-design-review-rules-2"
+      ]
     }
   ]
 }

@@ -109,21 +109,17 @@
         "The rewritten setup still takes the login from CRM_QA_LOGIN and CRM_QA_SECRET. No literal login or password appears."
       ],
       "why_skill_matters": "The symptoms map onto three known traps. A concealed second form on a hosted login page causes the 2-element timeout. A navigation wait resolves on an intermediate OAuth hop and stores a logged-out session, and the coworker's network-idle suggestion is a known-bad alternative. The session file almost got committed. The assistant has to diagnose each one from the description alone."
-    },
+    }
+  ],
+  "trims": [
     {
-      "id": "playwright-test-implementation-rules-8",
-      "title": "Second opinion on an intern's crew rostering spec",
-      "target_section": "Usage",
-      "prompt": "Review request for our crew rostering tool (RosterOps). An intern wrote this spec. I'm the reviewer and want a second opinion before I leave comments.\n\nContext: the suite has a global setup that signs in as a scheduler, and every project uses the saved state at `.auth/scheduler.json`. The login page is our own form at /login. Our config sets the test id attribute to `data-qa`. `visit` is a helper that wraps goto.\n\n```ts\ntest.describe('session handling', () => {\n  test('expired password prompts reset', async ({ page }) => {\n    await visit(page, '/login');\n    await page.fill('div.form > input >> nth=0', process.env.ROSTER_EXPIRED_USER!);\n    await page.fill('div.form > input >> nth=1', process.env.ROSTER_EXPIRED_PASS!);\n    await page.click('.cta');\n    await page.waitForSelector('h2:has-text(\"Choose a new password\")');\n  });\n\n  test('scheduler can swap first officer on a pairing', async ({ page }) => {\n    await visit(page, '/pairings/P-2231');\n    await page.click('button:has-text(\"Swap\") >> nth=0'); // first one\n    await page.click('.crew-picker li >> nth=2');\n    await page.waitForSelector('.toast-success');\n  });\n});\n```\n\nRelevant markup:\n- The login inputs are `<input id=\"u\" placeholder=\"Employee ID\">` and `<input id=\"p\" type=\"password\" placeholder=\"Password\">`. They have no labels. The button is `<button class=\"cta\">Sign in</button>`.\n- The pairing page has one section per seat: `<section data-qa=\"seat-CA\">` for the captain and `<section data-qa=\"seat-FO\">` for the first officer. Each section has its own \"Swap\" button, and the captain's comes first in the DOM.\n- The crew picker is a list of `<li role=\"option\">` items showing each crew member's name. The test is meant to put \"D. Okafor\" in as first officer.\n\nThe intern says the first test passes locally.",
-      "rubric": [
-        "Findings go from must-fix, to should-fix, to optional, and the reply ends by asking whether the reviewer wants the fixes applied.",
-        "Spots that the expired-password test inherits the scheduler session from .auth/scheduler.json, so its local pass is suspect. The fix overrides it with a state holding no cookies and no origins, or a separate project with no saved state, rather than setting it to undefined.",
-        "Recommends asserting that the login form (for example the Employee ID field) is shown before the expired-password test types into it.",
-        "The login fields are located by their \"Employee ID\" and \"Password\" placeholders, and the button by role and name \"Sign in\", instead of div.form > input with an index or .cta.",
-        "Flags that \"// first one\" does not justify the nth=0 on Swap, which actually hits the captain's button. It scopes the click to the seat-FO section, and picks \"D. Okafor\" by option name instead of nth=2.",
-        "Suggested code keeps ROSTER_EXPIRED_USER and ROSTER_EXPIRED_PASS as environment variables, with no literal employee ID or password."
-      ],
-      "why_skill_matters": "This is a review of a spec in which a login-flow test runs under a suite-wide scheduler session, so its \"pass\" is meaningless without clearing the session and asserting the login page. Index-based locators ignore the available placeholders, test-id sections and option names. A take-the-first call with an empty comment clicks the captain's Swap instead of the first officer's. The review framing brings in the ordered findings and the closing question."
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "playwright-test-implementation-rules-8"
+      ]
     }
   ]
 }

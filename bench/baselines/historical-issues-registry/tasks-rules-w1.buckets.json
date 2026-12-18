@@ -65,32 +65,6 @@
     }
   },
   "scenarios": {
-    "historical-issues-registry-rules-1": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "historical-issues-registry-r01"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "historical-issues-registry-r02"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "historical-issues-registry-r03"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "historical-issues-registry-r03"
-      },
-      "5": {
-        "bucket": "guard",
-        "rule_id": "historical-issues-registry-r11"
-      },
-      "6": {
-        "bucket": "format",
-        "rule_id": "historical-issues-registry-r12"
-      }
-    },
     "historical-issues-registry-rules-2": {
       "1": {
         "bucket": "value",

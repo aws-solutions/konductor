@@ -38,21 +38,6 @@
       "why_skill_matters": "The request shows that the codebase consistently uses a data-access class and then a new handler that bypasses it with a raw DocumentClient, which should be blocking without inventing extra layers. The same handler forces a possibly-missing Get result with `!`, declares the body as `any`, writes an unvalidated field, and swallows all errors into a generic 500."
     },
     {
-      "id": "backend-review-rules-3",
-      "title": "Carrier-quoted shipping replaces weight-band fees",
-      "target_section": "Dead Code",
-      "prompt": "PR #482 — \"Replace calcShippingFee with carrier-quoted shipping\". Checkout now calls the new `quoteShipping` instead of the old weight-band function. Author says it's done; I'd like a review before I approve.\n\nGrep after the PR:\n\n```\n$ git grep -n calcShippingFee\nsrc/lib/shipping.ts:12:export function calcShippingFee(weightGrams: number, zone: Zone): number {\nsrc/handlers/checkout.ts:3:import { calcShippingFee } from '../lib/shipping';\nsrc/handlers/cartPreview.ts:27:  const fee = calcShippingFee(cart.totalWeight, cart.zone);\ndocs/pricing.md:41:Shipping is computed by `calcShippingFee()` from weight bands per zone (see table below).\n```\n\nNew file:\n\n```ts\n// src/lib/shippingQuote.ts\nexport async function quoteShipping(cart: Cart): Promise<number> {\n  try {\n    const quote = await carrierClient.getRate({\n      weightGrams: cart.totalWeight,\n      destPostcode: cart.postcode,\n    });\n    return quote.amountCents;\n  } catch {\n    return 0;\n  }\n}\n\nexport async function saveQuote(cartId: string, amountCents: number): Promise<ShippingQuote> {\n  const key = { pk: `CART#${cartId}`, sk: 'QUOTE' };\n  await ddb.send(new UpdateCommand({\n    TableName: TABLE,\n    Key: key,\n    UpdateExpression: 'SET amountCents = :a, quotedAt = :t',\n    ExpressionAttributeValues: { ':a': amountCents, ':t': Date.now() },\n  }));\n  const { Item } = await ddb.send(new GetCommand({ TableName: TABLE, Key: key }));\n  return Item as ShippingQuote;\n}\n```\n\ncheckout.ts change (abridged):\n\n```diff\n-  const fee = calcShippingFee(cart.totalWeight, cart.zone);\n+  const fee = await quoteShipping(cart);\n+  await saveQuote(cart.id, fee);\n```\n\nWhat did they miss?",
-      "rubric": [
-        "Points out that cartPreview.ts line 27 still calls calcShippingFee, so the cart preview keeps showing weight-band prices while checkout charges carrier quotes.",
-        "Notes that checkout.ts still imports calcShippingFee even though it no longer uses it.",
-        "Notes that docs/pricing.md line 41 still describes shipping as computed by calcShippingFee from weight bands and needs updating, and that the old export in shipping.ts should go once nothing calls it.",
-        "Points out that saveQuote does a GetCommand on the same key straight after the UpdateCommand, and suggests returning the updated attributes from the update instead.",
-        "Flags the bare catch in quoteShipping that returns 0 on any carrier failure, silently giving customers free shipping, and recommends handling or propagating specific errors and logging them with context such as the cart id.",
-        "Orders the remarks from most to least severe, with the must-fix problems kept apart from the optional ones."
-      ],
-      "why_skill_matters": "The request pastes a grep showing the replaced function still exported, still imported where it is no longer used, still called from another handler, and still described in a doc page. The new save function writes and then re-reads the same item, and the carrier call has a blanket catch that turns failures into a zero fee."
-    },
-    {
       "id": "backend-review-rules-4",
       "title": "Sneaker drop order placement before launch",
       "target_section": "DynamoDB Operations",
@@ -66,21 +51,6 @@
         "Gives the concurrency and atomicity problems as the top, merge-blocking findings ahead of the per-order limit fix and any minor remarks."
       ],
       "why_skill_matters": "The request has a stock decrement and an order write done as independent calls after an unconditioned read-then-write, under explicit high concurrency, so atomicity and condition-expression recommendations matter. The pasted doc states a never-negative invariant that this code can break and an inclusive per-order maximum the code gets wrong. The handler spreads the unvalidated body into the service call."
-    },
-    {
-      "id": "backend-review-rules-5",
-      "title": "Delete route added to the notes API",
-      "target_section": "Input and Access",
-      "prompt": "Teammate's PR on our notes service (Express on Lambda via serverless-http, DynamoDB behind it). The diff is small so I almost rubber-stamped it. What would you block on?\n\n```ts\n// src/routes.ts\nrouter.post('/notes', withAuth(createNote));\nrouter.get('/notes/:id', withAuth(getNote));\nrouter.put('/notes/:id', withAuth(updateNote));\nrouter.delete('/notes/:id', deleteNote);        // added in this PR\n```\n\nExisting update handler for reference:\n\n```ts\n// src/handlers/updateNote.ts\nexport async function updateNote(req: AuthedRequest) {\n  const note = await noteStore.get(req.params.id);\n  if (!note) return notFound();\n  if (note.ownerId !== req.user.sub) return forbidden();\n  const saved = await noteStore.update(req.params.id, parseNoteUpdate(req.body));\n  return ok(saved);\n}\n```\n\nNew handler:\n\n```ts\n// src/handlers/deleteNote.ts\nimport { ExecuteStatementCommand } from '@aws-sdk/client-dynamodb';\nimport { ddb, TABLE } from '../aws';\n\nexport async function deleteNote(req: Request) {\n  await ddb.send(new ExecuteStatementCommand({\n    Statement: `DELETE FROM \"${TABLE}\" WHERE pk = 'NOTE#${req.params.id}' AND sk = 'META'`,\n  }));\n  return { status: 204 };\n}\n```\n\n`noteStore` is the NoteStore class in src/data/, used by create/get/update. Tests for delete: a single happy-path test that deletes a note it created.",
-      "rubric": [
-        "Flags as blocking that DELETE /notes/:id is registered without withAuth while POST, GET and PUT all use it, so anyone without a token can delete notes.",
-        "Notes that deleteNote also lacks the ownership comparison (note.ownerId vs req.user.sub) that updateNote performs, so even with auth added one user could delete another's note.",
-        "Flags as blocking that deleteNote sends a statement through the raw ddb client instead of going through NoteStore, which the other note handlers use.",
-        "Recommends adding a delete method to NoteStore and calling it from the handler, without proposing extra layers the service doesn't have.",
-        "Flags the PartiQL DELETE built by interpolating req.params.id into the string as an injection risk and recommends parameters plus validating the id.",
-        "Lists the unauthenticated delete, the injection and the store bypass as blocking items ahead of anything less serious such as the thin test coverage."
-      ],
-      "why_skill_matters": "The request shows sibling mutating routes wrapped in an auth middleware and a new delete route without it, plus an update handler with an ownership check the delete lacks. The new handler also bypasses the data-access class used everywhere else and builds a PartiQL statement from a path parameter."
     },
     {
       "id": "backend-review-rules-6",
@@ -128,6 +98,18 @@
         "Delivers the full set of comments and stops there, without offering to apply the fixes or asking whether to make changes."
       ],
       "why_skill_matters": "The request asks only for written review comments and says the author will fix things, so the answer should give every finding without asking to make changes. It contains a two-step debit/credit with no atomicity or balance condition, a deleted function still called from a handler outside the diff, and tests where the second depends on data created by the first and ignore an existing builder. Body fields reach the service unvalidated."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "backend-review-rules-3",
+        "backend-review-rules-5"
+      ]
     }
   ]
 }

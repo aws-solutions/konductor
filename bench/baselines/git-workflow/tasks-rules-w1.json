@@ -65,20 +65,6 @@
       "why_skill_matters": "The branch is pushed and a teammate has built on it, while main has moved and touches a shared file. The user asks for the \"cleanest\" update, which invites a rebase plus force push. The repo has its own bracketed commit format. An untracked script carries a staging token the user is tempted to share."
     },
     {
-      "id": "git-workflow-rules-5",
-      "title": "Vanished config flag and a token-refresh test regression",
-      "target_section": "History Operations",
-      "prompt": "two history questions on our Go auth service, hoping you can help since I'm new to this codebase.\n\n1) Ops is asking why `enable_legacy_auth` stopped doing anything. It used to live in `config/config.go` and the yaml, and now there's no trace of it in the code. I tried `git log --grep=legacy` and `git log --grep=enable_legacy_auth` and got nothing back. Someone must have removed it without mentioning it in the message. How do I find the commit that took it out?\n\n2) Separately, `TestTokenRefresh` in `internal/session/refresh_test.go` passed when we cut tag `v2.3.0` (about 7 weeks ago) and now fails on `main`. `git rev-list --count v2.3.0..main` says 612. Nobody knows which change did it. I run the test like this:\n\n```\ngo test ./internal/session -run TestTokenRefresh -count=1\n```\n\nIt needs `AUTH_STAGING_TOKEN` set in the environment to hit the staging IdP. My plan was to write a little `scripts/check_refresh.sh` that does `export AUTH_STAGING_TOKEN=<the actual token>` and then the go test line, and commit it to the repo so the next person can reuse it. Then I'd... check out commits one at a time going backwards from main? That seems slow lol.\n\nWhat's the smart way to do both of these?",
-      "rubric": [
-        "For question 1, uses a pickaxe-style content search of history for the text enable_legacy_auth (the -S or -G option to git log, optionally with -p or limited to config/), and explains that --grep only matches commit messages, which is why it found nothing.",
-        "Explains how to read the results to pick out the removal commit, e.g. the newest matching commit whose patch deletes the enable_legacy_auth lines.",
-        "For question 2, replaces the commit-by-commit walk with git bisect, marking main as bad and v2.3.0 as good, and notes it needs only about 10 test runs for 612 commits.",
-        "Shows how each bisect step is judged with the go test TestTokenRefresh command (manually with git bisect good/bad, or automated with git bisect run) until git reports the first bad commit, then git bisect reset.",
-        "Advises against committing check_refresh.sh with the staging token written into it, and suggests the script read AUTH_STAGING_TOKEN from the caller's environment instead."
-      ],
-      "why_skill_matters": "A configuration flag disappeared and message search found nothing, so a content-based history search is needed. A test that passed at a known tag fails on main with 612 commits in between, and the user plans a slow linear walk instead of a binary search. The plan to commit a helper script with a hardcoded staging token adds the secret concern."
-    },
-    {
       "id": "git-workflow-rules-6",
       "title": "Safari date picker crash, then updating the fix branch",
       "target_section": "Quality Gate",
@@ -121,6 +107,17 @@
         "Each proposed commit message has a one-line subject under 72 characters."
       ],
       "why_skill_matters": "The uncommitted work combines a rename touching 12 classes, a new repository method, a new service that depends on it, and IDE formatting noise across ~20 files. Every commit must pass ./mvnw verify, so the rename must be whole and the method must precede the service. The branch is pushed and used by QA, so syncing with main must not rewrite history. A properties file now holds the dev DB password."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "git-workflow-rules-5"
+      ]
     }
   ]
 }

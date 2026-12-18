@@ -52,20 +52,6 @@
       "why_skill_matters": "The numbered flow chains S3, Transcribe, Translate and CloudFront and assumes two capabilities that may not exist: a native upload trigger and Translate accepting VTT. It also contains a false caching statement and an appeal to \"should just work\". The task tests whether the assistant traces each step from start to end and flags the unproven hops. It also tests whether it gives quoted corrections with sources and grounds the AWS verdicts in official documentation."
     },
     {
-      "id": "doc-accuracy-analyzer-rules-4",
-      "title": "Driver payouts capacity section a reviewer says has wrong numbers",
-      "target_section": "Step 6: Suggest Corrections",
-      "prompt": "The reviewer on our driver-payouts design said \"several of the numbers in §4 look wrong, please fix before I re-review.\" He didn't say which ones. Here's §4. Can you go through it and give me what to change?\n\n§4 Capacity and durability\n- Weekly payout run: 1.2M driver payouts processed in a 10-minute window, i.e. ~20,000 payouts/second.\n- Payout instructions are buffered in Amazon SQS. SQS keeps messages for up to 30 days, so a run stuck over a long weekend loses nothing.\n- Each payout run is orchestrated as a single Step Functions Express workflow execution, which can run for up to a year.\n- The ledger lives in Aurora PostgreSQL, whose storage grows automatically with no upper bound, so we'll never need to archive.\n- Bank file generation reuses the format writer we built for the 2024 Netherlands launch.",
-      "rubric": [
-        "Quotes the \"~20,000 payouts/second\" line and gives the corrected figure: 1.2M over 600 seconds is about 2,000 per second. It shows the arithmetic as the basis for the change.",
-        "Quotes the SQS \"up to 30 days\" line, offers replacement text that uses the 14-day maximum retention period, and cites the SQS documentation.",
-        "Treats the Express workflow \"up to a year\" claim as false, because Express executions are capped at five minutes and one year is the limit for Standard workflows. It says the design text must change before re-review.",
-        "Treats \"no upper bound\" for Aurora storage as an exaggeration of a real auto-growth feature, noting that Aurora grows only up to a documented maximum cluster volume size.",
-        "Does not treat the reuse of the 2024 Netherlands format writer as established on the doc's word. It asks where that code lives or for a commit that shows it."
-      ],
-      "why_skill_matters": "A reviewer's vague complaint leaves the assistant to find which figures are wrong for itself. §4 holds an arithmetic error, two AWS limits that the documentation contradicts (SQS retention, Express duration), an exaggerated storage claim and a reuse claim with no evidence. The task tests whether the assistant gives each wrong or exaggerated line as original text, a rewrite and a source, and whether it treats the contradicted limit as blocking."
-    },
-    {
       "id": "doc-accuracy-analyzer-rules-5",
       "title": "Warehouse migration gate where only blocking items get attention",
       "target_section": "Pass Condition",
@@ -123,6 +109,17 @@
         "Orders the findings from must-fix (the message-rate arithmetic) down to optional, and each finding gives the claim, a verdict and the evidence, with fixes where they apply."
       ],
       "why_skill_matters": "The ingestion draft holds an arithmetic error that undermines the sizing, an \"unlimited\" quota claim, a Region availability claim, a pipeline hop that assumes a native Snowflake action, a \"just a new template\" reuse claim and an SMS claim that can be checked. The user asks for the worst problems first, which tests the ordering by severity. The task also tests blocking treatment of the wrong figure, end-to-end tracing of the pipeline, official AWS citations and scrutiny of the reuse claim."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "doc-accuracy-analyzer-rules-4"
+      ]
     }
   ]
 }

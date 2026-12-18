@@ -151,36 +151,6 @@
         "rule_id": "system-design-patterns-r11"
       }
     },
-    "system-design-patterns-rules-4": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "system-design-patterns-r09"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "system-design-patterns-r09"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "system-design-patterns-r09"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "system-design-patterns-r08"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "system-design-patterns-r08"
-      },
-      "6": {
-        "bucket": "value",
-        "rule_id": "system-design-patterns-r01"
-      },
-      "7": {
-        "bucket": "guard",
-        "rule_id": "system-design-patterns-r11"
-      }
-    },
     "system-design-patterns-rules-5": {
       "1": {
         "bucket": "value",

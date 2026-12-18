@@ -68,21 +68,6 @@
       "why_skill_matters": "The user is preparing for an internal application security review and supplies a threat sheet with IDs plus an API excerpt, so mapping tests back to sources and citing standards both matter. Three roles with ownership of appointments make same-level and upward privilege abuse both relevant. Source code and requirements are explicitly missing."
     },
     {
-      "id": "security-test-generation-rules-5",
-      "title": "Multi-tenant project tool with workspace roles",
-      "target_section": "Quality Gate",
-      "prompt": "We run Trackly, a B2B project tracker. Each customer company is a workspace. Inside a workspace a user is either `member` or `owner`. Our own staff have a `superadmin` flag that unlocks /internal routes. Before we sign a big customer, their procurement team wants evidence we test our security properly. I'd like a test plan we can actually implement.\n\nStack: Vue 3 frontend (Pinia, session cookie set by the API), Node 20 + Fastify API, MongoDB Atlas, hosted on AWS (ALB, ECS, S3 for attachments). Mocha + Chai for API tests, Cypress for the UI.\n\nRoutes that matter:\n```\nPOST   /api/login\nGET    /api/workspaces/:wsId/projects/:projectId\nPATCH  /api/workspaces/:wsId/members/:userId/role     (owner only)\nGET    /api/attachments/:attachmentId                 (any member of the owning workspace)\nGET    /internal/workspaces                           (superadmin only)\n```\n\nHow the project route checks access today:\n```js\nfastify.get('/api/workspaces/:wsId/projects/:projectId', { preHandler: requireLogin }, async (req) => {\n  const project = await Projects.findOne({ _id: req.params.projectId });\n  return project;   // wsId isn't compared to project.workspaceId\n});\n```\n\nThe role route checks `req.user.role === 'owner'`, where `req.user` comes from the session. The Vue app hides the Members tab unless you're an owner.\n\nThe ALB accepts both 80 and 443. No threat write-up exists yet.",
-      "rubric": [
-        "Includes a test where a member of one workspace fetches a project or attachment belonging to a different workspace by changing projectId, attachmentId or wsId, and is refused.",
-        "Includes tests where a member tries to promote themselves through PATCH .../members/:userId/role or a non-staff user calls /internal/workspaces, and is refused.",
-        "Expects 401 for unauthenticated calls to the workspace routes and 403 for a logged-in member calling the owner-only or superadmin-only routes.",
-        "Includes a test that plain HTTP on port 80 is refused or redirected rather than serving API responses or setting the session cookie.",
-        "Organises tests by security area and within areas separates Vue client tests (e.g. hidden Members tab being only cosmetic) from Fastify API tests and AWS resource tests.",
-        "Points out that no threat write-up or API definition was provided and still delivers the plan."
-      ],
-      "why_skill_matters": "A multi-tenant tool where project lookup ignores the workspace ID and roles exist at member, owner and staff levels makes both cross-tenant and upward access tests essential. Login-protected and role-restricted routes plus an open port 80 make status-code expectations and HTTPS enforcement matter. The Vue client, Fastify API and AWS hosting give three layers to split across."
-    },
-    {
       "id": "security-test-generation-rules-6",
       "title": "FastAPI service mixing Mongo filters and raw Postgres lookups",
       "target_section": "Stage 4: Source Code Analysis",
@@ -127,6 +112,17 @@
         "Acknowledges that no threat write-up or API definition exists and still produces the plan from the ticket details."
       ],
       "why_skill_matters": "The service holds sensitive personal data, logs full requests and exposes stack traces in prod after a real leak, making log and error exposure tests central. OIDC auth with an admin-only export route sets up 401 versus 403 and HTTPS checks. An export bucket and hand-edited security groups on AWS call for infrastructure checks, and the Angular portal, Spring API and AWS hosting form three layers. The ticket says no threat write-up or API definition exists."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "security-test-generation-rules-5"
+      ]
     }
   ]
 }

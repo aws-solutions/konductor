@@ -97,21 +97,6 @@
       "why_skill_matters": "A pasted draft with planted defects: weights summing to 105%, the current FileMaker system described but not treated as an option, a record naming the approver but no date, and no reconsideration plan. A generic review comments on prose; a reviewer who knows what such a doc needs catches these specific gaps."
     },
     {
-      "id": "program-decision-docs-rules-7",
-      "title": "City fleet EV charger vendor where the favorite isn't the top scorer",
-      "target_section": "Core Concepts",
-      "prompt": "I'm running the city's fleet electrification program (goal: 40 light-duty vehicles electric by end of 2028, the first 15 funded by a state grant that requires chargers to be energized by Sept 30, 2027). We need to pick the depot charger vendor. Decision maker is Sam Okafor, Deputy Director of Public Works, at the Feb 3 council committee.\n\nMy rough scoring so far, weights are what the committee agreed last month:\n\n- Upfront cost 35%: VoltBox 5, ChargeWorks 3\n- Uptime / service 25%: VoltBox 3, ChargeWorks 4\n- Fleet software integration 20%: VoltBox 3, ChargeWorks 4\n- Grant eligibility 20%: VoltBox 4, ChargeWorks 4\n\nOther facts:\n- VoltBox: $186k for 15 ports. Nearest certified service tech is in Sacramento (~3 hrs). We'd have to contract our own electrician for install and the panel upgrade.\n- ChargeWorks: $241k for 15 ports. Has a tech based 20 minutes away, does install + panel upgrade turnkey. Our water department has used them since 2021 with no major problems.\n- Third path someone raised: wait a year, extend leases on the gas vehicles, and re-bid when prices drop. That would forfeit the grant.\n\nHonestly our fleet manager Rosa really wants ChargeWorks because of the service situation — public works trucks run 24/7 during storms. I'd like a proper doc for Sam that we can stand behind.",
-      "rubric": [
-        "Scores the wait-a-year option on all four factors on the same 1–5 scale, not just VoltBox and ChargeWorks.",
-        "Shows weighted totals for all three paths, with VoltBox at about 3.90 and ChargeWorks at about 3.65 under the committee's weights.",
-        "Either recommends VoltBox as the top scorer, or recommends ChargeWorks and explicitly states why it overrides the scores (e.g. 24/7 storm operations, 3-hour service distance, turnkey install against the Sept 30, 2027 energization deadline).",
-        "Gives each path a relative size of work, reflecting that VoltBox requires the city to contract its own electrician and panel upgrade while ChargeWorks is turnkey.",
-        "Rates each path's risk on a coarse scale and notes its fit with the 40-vehicle 2028 goal and the grant deadline, including that waiting a year forfeits the grant.",
-        "Names Sam Okafor as the decider and the Feb 3 council committee as when the choice is made, without presenting it as already decided."
-      ],
-      "why_skill_matters": "User-supplied weights and partial scores where the cheaper vendor wins on the math, while the fleet manager prefers the second-scoring vendor for operational reasons, plus an unscored wait-a-year path. It makes complete scoring with totals, a recommendation that either follows the scores or justifies overriding them, and per-option effort/risk/goal fit matter."
-    },
-    {
       "id": "program-decision-docs-rules-8",
       "title": "Claims portal offline uploads vs date slip ahead of regulator deadline",
       "target_section": "Usage",
@@ -125,6 +110,17 @@
         "Names Grace Liu as the one choosing and gives a target decision date (by Jan 5) or a blank to fill, without inventing a decision already made."
       ],
       "why_skill_matters": "A casual \"help?\" about a timeline trade with a regulatory deadline, a drifting team that is effectively choosing by default, three named paths and a business-case goal. It makes spelling out the default outcome and urgency, treating the current drift as an option, and sizing each path's effort, risk and goal fit matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "program-decision-docs-rules-7"
+      ]
     }
   ]
 }

@@ -69,22 +69,6 @@
       "why_skill_matters": "The user explicitly wants to think the problem through together, has been burned by unilateral decisions, and faces real forks (offline scope, conflict handling, photo sync). This makes it matter to recognize the collaborative nature of the work (r01), to offer options and checkpoints instead of deciding alone (r06), and to ask targeted questions about the conflict and photo unknowns (r08)."
     },
     {
-      "id": "pre-planning-analysis-rules-5",
-      "title": "Checkout complaints that could be a bug, a feature or a redesign",
-      "target_section": "Phase 0: Intent Classification",
-      "prompt": "Can you get the team on \"the checkout thing\"? Sales keeps pinging me. I pasted the Slack bits below, sorry it's messy.\n\n> **Dana (sales):** checkout's busted for EU cards again, lost two deals this week\n> **Marco (sales):** also clients keep asking for Apple Pay, competitor has it\n> **Priya (eng):** honestly the whole payment flow is a mess. payments-service calls orders-service synchronously and retries are weird. should we rethink how those two talk?\n> **Dana (sales):** can we just fix it by end of month\n\nThe agents we have set up in our workspace are: `product-owner`, `system-designer`, `coder`, `tester`. That's all of them.\n\nI don't really know what \"it\" is anymore. Just tell me how to get this moving.",
-      "rubric": [
-        "Recognizes that \"the checkout thing\" could be a bug fix (EU cards), a new feature (Apple Pay) or a design question (payments-service and orders-service), and states a classification with a non-high confidence and the reason.",
-        "Asks the user which of the three threads is the actual priority for end of month, and explains that the answer changes who works on it and in what order.",
-        "Asks for specifics about the EU card failure, such as the error, the card types or since when, and says why that is needed.",
-        "Recommends an ordered sequence of roles, each with a stated purpose, drawn from product-owner, system-designer, coder and tester.",
-        "Does not introduce any role or agent beyond the four listed, such as a payments specialist or security reviewer.",
-        "Openly states assumptions it relies on, such as treating the EU card bug as the most urgent item, for the user to confirm.",
-        "The answer has separately headed parts in this order: kind of work with confidence and reasoning, open uncertainties, questions for the user, ordered roles, then included, excluded and postponed items."
-      ],
-      "why_skill_matters": "The request is a vague \"checkout thing\" pointing at three different kinds of work, with a fixed list of available agents. This makes it matter to classify the work with honest confidence (r01) and to ask targeted questions before committing (r08). It also makes it matter to recommend an ordered chain that uses only the four existing agents (r09)."
-    },
-    {
       "id": "pre-planning-analysis-rules-6",
       "title": "Volunteer hours dashboard with scalability wishes",
       "target_section": "Phase 2: Anti-Pattern Detection",
@@ -128,6 +112,17 @@
         "Openly states assumptions, such as whether the vendored forks need to move with the split, so the user can confirm or correct them."
       ],
       "why_skill_matters": "A widely imported auth package with uncertain callers and fragile behaviors is to be split, and the user wants to fold in new MFA work at the same time. This makes it matter to find callers, pin down preserved behavior, check after each step and plan how to undo changes (r03). It also makes it matter to separate the feature from the restructure (r02) and to order only the three listed agents (r09)."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "pre-planning-analysis-rules-5"
+      ]
     }
   ]
 }

@@ -65,66 +65,6 @@
     }
   },
   "scenarios": {
-    "adversarial-design-review-rules-1": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "adversarial-design-review-r04"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "adversarial-design-review-r04"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "adversarial-design-review-r09"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "adversarial-design-review-r09"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "adversarial-design-review-r02"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "adversarial-design-review-r01"
-      },
-      "7": {
-        "bucket": "format",
-        "rule_id": "adversarial-design-review-r12"
-      }
-    },
-    "adversarial-design-review-rules-2": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "adversarial-design-review-r06"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "adversarial-design-review-r06"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "adversarial-design-review-r06"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "adversarial-design-review-r07"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "adversarial-design-review-r07"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "adversarial-design-review-r01"
-      },
-      "7": {
-        "bucket": "format",
-        "rule_id": "adversarial-design-review-r11"
-      }
-    },
     "adversarial-design-review-rules-3": {
       "1": {
         "bucket": "value",

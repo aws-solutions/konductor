@@ -8,21 +8,6 @@
   "rules_sha256": "21c0cd5013ffbb07e8257c326cbb73fa849c0d7fcdc604bc29d389d3172ed7e4",
   "scenarios": [
     {
-      "id": "trade-off-evaluator-rules-1",
-      "title": "Picking a runtime for an overnight reconciliation job",
-      "target_section": "Scoring Rubric",
-      "prompt": "We run a nightly reconciliation job. It pulls about 40 GB of transaction CSVs from S3, joins them against a Postgres ledger snapshot, and writes mismatch reports back to S3. It starts at 1am and the reports have to be there by 6am, when finance opens them. Nobody waits on it interactively.\n\nRight now it's a single Python script on one m5.2xlarge cron box. That box keeps running out of memory, and data volume grows roughly 15% per quarter. The team is 4 backend devs. Everyone is strong in Python, nobody has touched Spark, and we have a couple of basic alarms on the cron box and nothing else.\n\nOptions on the table:\n1. AWS Glue (PySpark) jobs\n2. EMR cluster on spot instances, spun up nightly\n3. Step Functions fanning out one Lambda per CSV file (files are 200 MB to 1.5 GB each)\n4. Move the script to an r6i.8xlarge and add chunked processing\n\nGive me a side-by-side of these four and tell me which one we should go with. My manager wants the reasoning, not just a name.",
-      "rubric": [
-        "Treats speed or response time in light of the overnight 1am–6am window. Either it rates it in terms of finishing before 6am, or it explains that per-request latency is irrelevant because nobody waits on the job. It does not silently drop it.",
-        "Addresses running cost, ease of operating, growth handling (the 15%/quarter increase), and build complexity for the four options, not just one or two of these.",
-        "Ties the complexity rating for Glue and EMR to the team having no Spark experience, and the rating for the bigger cron box to its being the existing Python setup.",
-        "Flags as unverified any figures it relies on for Glue DPU pricing, EMR spot pricing, or Lambda runtime and memory limits (for example, whether a 1.5 GB file fits in one invocation).",
-        "Names a single option as the pick and justifies it by citing that option's ratings on at least two criteria, linked to the Python-only team or to the volume growth.",
-        "Gives a rating for each of the four options on every criterion it treats as relevant, with no option missing a rating that the others have."
-      ],
-      "why_skill_matters": "The request is a nightly batch decision, so latency looks irrelevant and could be dropped silently. The team facts (Python only, no Spark) and the growth rate give concrete anchors for the reasons behind each rating and for the final pick. The Glue, EMR, and Lambda options depend on pricing and limits that the answer cannot verify, so it should flag them as assumptions."
-    },
-    {
       "id": "trade-off-evaluator-rules-2",
       "title": "Upload path choice plus a lone session-store proposal",
       "target_section": "Step 1: Identify Decision and Options",
@@ -126,6 +111,17 @@
         "Rates WebSockets, push, and SSE on every criterion it uses for Sam's decision."
       ],
       "why_skill_matters": "Sam's ask is a complete decision with three options, clear context, and a stated bias toward WebSockets. That tests fair rating of push and SSE, reasons for each rating, and a grounded pick. Dana's ask names options but gives no problem at all, so the answer should ask for that context rather than invent a use case to rank against."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "trade-off-evaluator-rules-1"
+      ]
     }
   ]
 }

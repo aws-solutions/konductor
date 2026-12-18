@@ -50,20 +50,6 @@
       "why_skill_matters": "The capacity section says \"unlimited\" for services that document default quotas, includes one claim that holds up (S3 object count), and adds a sweeping serverless assertion. It makes the reporting of exaggerated claims, the need for official AWS doc citations, and the corrections with sources matter."
     },
     {
-      "id": "doc-accuracy-analyzer-rules-4",
-      "title": "Order event pipeline with assumed native hops",
-      "target_section": "Step 5: Assess Approach Feasibility",
-      "prompt": "Fact-check please. This is the architecture section of the order-events design. Review is Thursday.\n\n```\nArchitecture\n\n1. Checkout writes each order to the `orders` DynamoDB table.\n2. DynamoDB Streams natively delivers every change record directly into\n   the SQS FIFO queue `order-events.fifo`. No glue code needed.\n3. A Step Functions Standard workflow natively polls `order-events.fifo`\n   and starts one execution per message.\n4. The workflow enriches the order (calls the pricing service) and writes\n   the result to an OpenSearch Serverless collection through a direct\n   SDK service integration.\n5. Failed executions go to a DLQ.\n\nWhy this works: every component is a managed AWS service, so the\nintegrations between them should just work. We avoid writing any Lambda\nfunctions.\n```\n\nShort answer is fine, I mostly need to know whether the design holds together.",
-      "rubric": [
-        "Walks the pipeline in order (orders table, DynamoDB Streams, order-events.fifo, Step Functions, OpenSearch Serverless) and flags the Streams-to-SQS hop as relying on a direct integration that does not exist, needing a Lambda trigger or EventBridge Pipes.",
-        "Flags the claim that Step Functions polls order-events.fifo on its own as an unsupported capability, and calls out \"managed services, so the integrations should just work\" as reasoning without evidence.",
-        "States that the contradicted integration claims block the design until the architecture text is rewritten before Thursday, not just annotated.",
-        "Cites docs.aws.amazon.com pages, such as DynamoDB Streams or EventBridge Pipes sources and targets, for the integration verdicts.",
-        "Does not accept \"no glue code needed\" or \"we avoid writing any Lambda functions\" as true on the doc's word."
-      ],
-      "why_skill_matters": "The pipeline chains managed services and assumes two native hops that are not real (Streams straight to SQS, Step Functions polling SQS), justified only by \"it should just work\". It makes the step-by-step walk of the design, the blocking nature of contradicted claims, and AWS doc citations matter."
-    },
-    {
       "id": "doc-accuracy-analyzer-rules-5",
       "title": "Clickstream doc with a shard throughput figure a reviewer questioned",
       "target_section": "Step 6: Suggest Corrections",
@@ -92,20 +78,6 @@
       "why_skill_matters": "The user plans to annotate rather than fix. The doc mixes a durability claim that AWS documentation contradicts, a Region claim that needs the official Regional list, and a latency number for a new internal service with no public source. It makes the difference between a blocking claim that needs a rewrite and an unproven claim that a note clears, plus AWS doc citations, matter."
     },
     {
-      "id": "doc-accuracy-analyzer-rules-7",
-      "title": "Bulk import doc that claims CSV is a config change",
-      "target_section": "Guidelines",
-      "prompt": "Can you sanity-check the accuracy of this bulk-import design before I share it with the team? I've pasted the relevant code below so you can compare.\n\n**Design excerpt**\n> The new bulk-import endpoint reuses the existing `SchemaValidator` from `common/validation`, which is already used by single-record import. Supporting CSV uploads only requires adding `\"csv\"` to the `ALLOWED_FORMATS` config list. Flow: client uploads the file to S3 → S3 event triggers the import worker → the worker picks the parser based on format → `SchemaValidator` checks each row → rows are written to Postgres.\n\n**Code (current main)**\n```python\n# common/validation/__init__.py\nfrom .json_schema import JsonSchemaValidator\n__all__ = [\"JsonSchemaValidator\"]\n```\n```python\n# importer/dispatch.py\nfrom importer.parsers import parse_json\n\nPARSERS = {\n    \"json\": parse_json,\n}\n\ndef parse(fmt, body):\n    return PARSERS[fmt](body)\n```\n```yaml\n# config/importer.yaml\nALLOWED_FORMATS: [\"json\"]\n```",
-      "rubric": [
-        "Singles out \"supporting CSV only requires adding csv to ALLOWED_FORMATS\" as the riskiest claim and tests it against the pasted importer code instead of passing over it.",
-        "Uses importer/dispatch.py as the pointer showing that PARSERS holds only \"json\", so adding \"csv\" to the config would raise a KeyError rather than parse the CSV file.",
-        "Notes that common/validation exports JsonSchemaValidator, not SchemaValidator, so the reuse claim is not verified until the author points to the file or commit where SchemaValidator lives.",
-        "Walks the flow from the S3 upload through the import worker, parser selection and validation to Postgres, and flags the parser-selection step as depending on a CSV parser that the pasted code does not have.",
-        "Does not accept \"already used by single-record import\" as proof that SchemaValidator exists or handles rows from a CSV file."
-      ],
-      "why_skill_matters": "The design says CSV is a config change and that it reuses a named validator. The pasted code shows only a JSON parser and a differently named validator. It makes the riskiest claim type, the need for code pointers, and the step-by-step walk of the import flow matter."
-    },
-    {
       "id": "doc-accuracy-analyzer-rules-8",
       "title": "Accuracy report for a feature store proposal before the review thread",
       "target_section": "Step 7: Produce Report",
@@ -119,6 +91,18 @@
         "Groups findings from blocking (such as the 30-day retention and the no-product claim) down to optional, and each finding gives the claim, the verdict and the evidence, with corrections where they apply."
       ],
       "why_skill_matters": "The proposal mixes a disproven AWS limit (SQS retention), an \"unlimited\" claim that needs a qualifier, a \"no product exists\" claim that concrete tools disprove, an internal \"no team tried\" claim nobody can name a counterexample for, and an internal traffic number. The user wants a report to attach. It makes the no-prior-art handling, the exaggeration handling, notes on unproven claims, and the grouping of findings by severity matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "doc-accuracy-analyzer-rules-4",
+        "doc-accuracy-analyzer-rules-7"
+      ]
     }
   ]
 }

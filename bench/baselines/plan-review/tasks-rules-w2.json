@@ -8,22 +8,6 @@
   "rules_sha256": "c6d0becdebf75ff0199d0be64061df610a1d599eb6564f1838158a18ba65c473",
   "scenarios": [
     {
-      "id": "plan-review-rules-1",
-      "title": "Ingress-nginx to Gateway API plan before sprint approval",
-      "target_section": "1. CLARITY",
-      "prompt": "yo, platform team wants to start on this next sprint. can you tear it apart before I approve? I'm the EM, not super deep on k8s networking.\n\n---\nPlan: Move internal services from ingress-nginx to Gateway API\n\nWhy: ingress-nginx annotations are a mess, and we want traffic splitting for canaries. We're standardizing on Envoy Gateway (already installed in staging-east by Priya last quarter).\n\nTasks\n1. Install the Gateway API CRDs v1.1 on all clusters. Done when: the CRDs show up.\n2. Update the helm values to enable the gateway controller.\n3. Create a Gateway resource per cluster using the standard pattern.\n4. Convert each Ingress to an HTTPRoute. Start with payments-api, then the rest (search, notifications, etc.).\n5. Port the rate-limit and auth annotations to the appropriate Envoy Gateway policies.\n6. Cut DNS over to the new gateway load balancer. Done when: traffic looks normal.\n7. Remove ingress-nginx. Done when: nothing breaks for a week.\n\nRollback: revert DNS.\n---\n\nhonestly I just need to know if they can go or not, and what they need to fix if not.",
-      "rubric": [
-        "Flags task 2 for not saying which helm chart, values file or repo path is meant by \"the helm values\".",
-        "Flags \"the standard pattern\" in task 3 and \"the rest ... etc.\" in task 4 as undefined, asking for an example Gateway manifest to copy and an explicit list of services to convert.",
-        "Flags task 5's \"appropriate Envoy Gateway policies\" for not saying which policy types replace which rate-limit and auth annotations.",
-        "Says \"the CRDs show up\", \"traffic looks normal\" and \"nothing breaks for a week\" cannot be judged objectively and asks for concrete commands (for example a kubectl or curl check) or metrics with thresholds.",
-        "Notes that tasks 2 through 5 have no done condition at all.",
-        "For each gap that stops the sprint from starting, says the specific thing the platform team must add, such as the values file path, the named service list, or an error-rate limit for the DNS cutover.",
-        "Makes clear which fixes must happen before the sprint starts and which are optional improvements."
-      ],
-      "why_skill_matters": "A short, readable migration plan where most tasks lack pointers to real files or examples (\"the helm values\", \"the standard pattern\", \"etc.\", \"appropriate policies\") and the few done conditions are impressionistic. The EM wants a go/no-go plus the fixes, so flagging vague tasks (r02), untestable done conditions (r03) and stating precise fixes for each gating gap (r08) all decide the quality of the answer."
-    },
-    {
       "id": "plan-review-rules-2",
       "title": "Postgres 12 to 16 upgrade plan with soft done conditions",
       "target_section": "2. VERIFICATION",
@@ -134,6 +118,17 @@
         "Any rating and the start-or-escalate conclusion agree with the per-area findings in the same answer."
       ],
       "why_skill_matters": "A revised plan where only task 2 was properly fixed; the author's inline replies to the other comments (\"as needed\", \"similar to the other modals\", \"figure out during implementation\", \"devs can pick whatever\") leave the original gaps open. The user is making the final call after the one allowed revision, so the answer must say plainly it is still not ready and list each open item with its fix (r09), catch the vague tasks (r02) and the missing ordering and link to the 23 findings (r05)."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "plan-review-rules-1"
+      ]
     }
   ]
 }

@@ -238,32 +238,6 @@
         "bucket": "guard",
         "rule_id": "playwright-test-implementation-r07"
       }
-    },
-    "playwright-test-implementation-rules-8": {
-      "1": {
-        "bucket": "format",
-        "rule_id": "playwright-test-implementation-r12"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "playwright-test-implementation-r11"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "playwright-test-implementation-r11"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "playwright-test-implementation-r08"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "playwright-test-implementation-r09"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "playwright-test-implementation-r07"
-      }
     }
   }
 }

@@ -113,21 +113,17 @@
         "Each problem names the form element, quotes the current text, and gives concrete suggested wording."
       ],
       "why_skill_matters": "A short form with dense voice problems (please, simply, ampersand, ASAP, exclamation marks, e.g., etc., thank you, sorry, ellipsis) and a generic \"Submit\" button. The user explicitly settles the scope: findings only, edits handled by a writer. This tests the filler-word and action-label rules, the exception to asking before fixing, and inline delivery."
-    },
+    }
+  ],
+  "trims": [
     {
-      "id": "ui-text-validation-rules-8",
-      "title": "Analytics dashboard share dialog in nine languages",
-      "target_section": "Common Patterns to Check",
-      "prompt": "Our BI console has a share dialog for dashboards that's going out in 9 languages (including German, Polish and Japanese). A customer just sent us a screenshot of an ugly error from it, which made me realize nobody has looked at the copy at all. Here's everything in the dialog:\n\nHeading: Share Dashboard\nSubheading: Who Can See This?\nRadio option 1: Only Me\nRadio option 2: Anyone In My Organization\nRadio option 3: Anyone With The Link\nHelper text under option 3: \"Heads up: once you share a public link, the cat's out of the bag and anyone can view it until you turn it off.\"\nToggle label: Allow Downloads\nPrimary button: Generate Link\nSecondary button: Cancel\n\nError (this is the one from the screenshot):\n\"java.lang.NullPointerException at ShareLinkService.resolveTenant(ShareLinkService.java:212) tenant=t-0x4f9a\"\n\nThe error actually happens when an org admin has disabled public links for the organization. Users can't fix it themselves; they need their admin to enable public sharing in organization settings.\n\nThoughts?",
-      "rubric": [
-        "Treats the NullPointerException text, with its Java file, line number and tenant ID, as a must-fix problem that customers should never see.",
-        "Rewrites the share error so it says public links are turned off for the organization and that the user can ask an org admin to enable public sharing in organization settings.",
-        "Flags \"Share Dashboard\", \"Who Can See This?\", \"Anyone In My Organization\", \"Anyone With The Link\", \"Allow Downloads\" and \"Generate Link\" for capitalizing every word, and gives first-word-only versions.",
-        "Flags \"the cat's out of the bag\" and \"Heads up\" as idioms that won't carry into German, Polish or Japanese, and gives a literal rewrite of the helper text.",
-        "After the findings, asks the user whether they want the corrections applied, instead of only returning a silently revised dialog.",
-        "Each problem names the dialog element, quotes the existing text, and offers concrete replacement text."
-      ],
-      "why_skill_matters": "A share dialog going out in nine languages, written entirely in title case, with an idiom-heavy helper text and an error that dumps a Java stack frame and a tenant ID. The user explains the real cause so a customer-facing rewrite is possible, and ends with an open \"Thoughts?\" that doesn't say whether to apply changes. This tests the internal-details, what/why/next, sentence-case, idiom and ask-before-fixing rules."
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "ui-text-validation-rules-8"
+      ]
     }
   ]
 }

@@ -195,32 +195,6 @@
         "rule_id": "e2e-test-strategy-r11"
       }
     },
-    "e2e-test-strategy-rules-6": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "e2e-test-strategy-r09"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "e2e-test-strategy-r09"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "e2e-test-strategy-r06"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "e2e-test-strategy-r07"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "e2e-test-strategy-r07"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "e2e-test-strategy-r11"
-      }
-    },
     "e2e-test-strategy-rules-7": {
       "1": {
         "bucket": "value",
@@ -249,32 +223,6 @@
       "7": {
         "bucket": "format",
         "rule_id": "e2e-test-strategy-r12"
-      }
-    },
-    "e2e-test-strategy-rules-8": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "e2e-test-strategy-r04"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "e2e-test-strategy-r04"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "e2e-test-strategy-r10"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "e2e-test-strategy-r10"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "e2e-test-strategy-r08"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "e2e-test-strategy-r11"
       }
     }
   }

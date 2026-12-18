@@ -100,22 +100,6 @@
       "why_skill_matters": "A pasted DynamoDB inventory design that worked for small venues meets a stadium on-sale with all traffic on one partition key and one counter item. A senior proposes Aurora instead. The request makes noticing the hot key and counter and spreading the load matter, along with a single committed decision, the reason the alternative loses, thresholds for a heavier setup with a sketch, and a sized estimate. The deadline and budget are the guard."
     },
     {
-      "id": "architecture-advisor-rules-7",
-      "title": "Audit trail for employee records: CDC pipeline or Postgres",
-      "target_section": "Quality Gate",
-      "prompt": "HR SaaS here, Postgres 15 on RDS, Django monolith. An enterprise prospect requires an audit trail before they sign: who changed which field on an employee record, old value, new value, when. Retained 7 years, and viewable by their admins in our UI (filter by employee and date range).\n\nOne of our engineers wrote this proposal:\n\n> Stream changes with Debezium into Amazon MSK (Kafka), consume into ClickHouse Cloud for the audit store, build a small Go service to query ClickHouse for the admin UI. Gives us a scalable event backbone for the future.\n\nFacts:\n- ~20,000 employee-record changes per day across all customers today\n- 4 backend engineers, none have run Kafka or ClickHouse\n- Our SOC 2 Type II observation window starts in 6 weeks, and the audit trail needs to be live and stable before then\n- Changes come from the Django admin, our REST API, and a nightly HRIS sync job that runs as a DB user\n\nIs this proposal reasonable or is it overkill? If overkill, what instead?",
-      "rubric": [
-        "Judges the Debezium/MSK/ClickHouse pipeline as more than ~20,000 changes a day requires and recommends a lighter design.",
-        "The recommended design builds the audit trail inside the existing Postgres/Django setup (e.g. an audit table filled by triggers or by application code) rather than adding Kafka, ClickHouse or a new Go service.",
-        "Names the risk that changes made by the nightly HRIS sync job or direct DB writes lose the acting user's identity, and gives a concrete way to capture it (e.g. setting a session variable the trigger reads, or a dedicated actor value for the sync).",
-        "Names a second concrete risk such as the audit table growing large over 7 years or audit rows being editable, with a specific mitigation (e.g. time-based partitioning, revoking UPDATE/DELETE).",
-        "Gives a single recommended design for the audit trail, not several options left for the team to choose between.",
-        "Sizes the recommended approach with a coarse time band.",
-        "The recommendation can realistically be live within the 6 weeks before the SOC 2 window and does not depend on the team learning to operate Kafka or ClickHouse."
-      ],
-      "why_skill_matters": "A compliance-driven audit-log need with modest volume, an existing Postgres/Django stack, a heavy streaming proposal, and three different write paths, including a sync job running as a DB user. It makes the lighter design, reuse of the existing database, specific risks with mitigations, a committed answer and a sized estimate all matter. The 6-week deadline and the team's experience are the guard."
-    },
-    {
       "id": "architecture-advisor-rules-8",
       "title": "Adding Node 20 to an existing GitHub Actions test job",
       "target_section": "Section Selection Guide",
@@ -128,6 +112,17 @@
         "The suggested setup still runs the tests on Node 18 alongside Node 20."
       ],
       "why_skill_matters": "A small CI question with the existing workflow pasted and a coworker's duplicate-file PR. It checks whether the answer commits to one approach, prefers extending the existing job over adding a new file, stays short for a simple question and sizes the work. Keeping Node 18 is the guard."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "architecture-advisor-rules-7"
+      ]
     }
   ]
 }

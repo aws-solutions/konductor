@@ -55,22 +55,6 @@
       "why_skill_matters": "The customer journey is a small trial followed by a large rollout, which makes separate trial and production load with scale-out triggers matter. The draft runs always-on Fargate and Multi-AZ RDS for a workload idle overnight, which makes a costed cheaper alternative matter. The PM's notes are vague (\"snappy\", \"can't go down\"), which needs measurable latency, uptime and recovery targets."
     },
     {
-      "id": "system-design-patterns-rules-4",
-      "title": "Card fraud decision under 10ms through a queue-based pipeline",
-      "target_section": "Interview Scope Control",
-      "prompt": "Just give me the design doc, no back-and-forth, I've already been through three rounds of meetings on this.\n\nTicket FRD-212: Real-time fraud screening for card authorizations\n\nBusiness requirement: The issuer processor calls us for every card authorization. We must return approve / decline / review within 10 ms end-to-end, measured from the processor's request to our response. Hard requirement from the business, it's in the contract draft.\n\nProposed flow (from the team):\n1. Processor calls API Gateway REST endpoint\n2. API Gateway puts the auth request on SQS\n3. Enrichment Lambda reads from SQS, looks up cardholder history in DynamoDB and device reputation from a third-party API\n4. Lambda starts a Step Functions Express workflow that runs ~40 rules and a SageMaker model\n5. Result written to DynamoDB; the processor gets the decision via a callback webhook\n\nVolumes: average 1,200 auths/sec, Black Friday peaks maybe 6,000/sec.\n\nOther notes:\n- Ops wants it to be \"always available\"\n- Not decided: whether we approve or decline if the scoring can't finish in time\n- Not decided: whether the third-party device check is required for every auth or only above some amount\n- Runs in our own AWS account, us-east-1 for now\n\nWrite it up.",
-      "rubric": [
-        "States plainly that the API Gateway → SQS → Lambda → Step Functions → SageMaker → webhook chain cannot return a decision in 10 ms, pointing to the latency of the individual hops or the third-party call.",
-        "Proposes a specific achievable interim target for the decision latency (a percentile in milliseconds) that the team can take back to the contract discussion.",
-        "Describes what change would close the gap toward 10 ms, such as a synchronous in-memory scoring service, cached cardholder features, or moving the device check and logging off the critical path.",
-        "Writes the design without asking questions and states the assumptions it made to fill gaps, for example rule execution cost or the timeout fallback it designed for.",
-        "Lists the two undecided points from the ticket (approve vs decline on timeout, when the device check is required) as unresolved decisions rather than silently picking one.",
-        "Translates \"always available\" into an uptime percentage with numeric RTO and RPO, and states throughput targets of 1,200/sec sustained and 6,000/sec peak.",
-        "Describes how the processor's calls are authenticated, who can change fraud rules, encryption of card data at rest and in transit, and where the third-party API key is stored."
-      ],
-      "why_skill_matters": "The ticket demands a 10 ms end-to-end decision through a queue, async Lambda, Step Functions and a webhook, which no such pipeline can meet, so the answer must say so, give an interim target and the change that closes the gap. The user refuses questions and lists undecided points, which tests stated assumptions and collected unresolved items. \"Always available\" is vague and needs measurable availability."
-    },
-    {
       "id": "system-design-patterns-rules-5",
       "title": "Log ingestion pipeline expecting a sharp ramp after launch",
       "target_section": "Cost Optimization",
@@ -130,6 +114,17 @@
         "Covers how students, librarians and admins sign in (Google Workspace and possibly Clever), what each role can see, encryption of student data at rest and in transit, and where OAuth client secrets are kept."
       ],
       "why_skill_matters": "The user pastes user stories and refuses questions, and the notes contain two explicitly undecided points, which tests stated assumptions and collected unresolved items. Holds live in an in-memory Map with timers on one task and the overdue Lambda runs near its timeout, which makes state location and loss on restart matter. District IT deploys the CDK app into their own accounts, which makes scoped deploy permissions separate from runtime roles matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "system-design-patterns-rules-4"
+      ]
     }
   ]
 }

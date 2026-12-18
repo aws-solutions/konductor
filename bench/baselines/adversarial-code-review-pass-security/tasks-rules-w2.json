@@ -50,34 +50,6 @@
       "why_skill_matters": "The Terraform widens a scoped PutObject grant to s3:* on all resources and adds an account-root principal to the trust policy; the handler logs the full event including the bearer header at info; the token is committed in the .tf. It exercises r06 twice, r02, r09 and the r05 guard."
     },
     {
-      "id": "adversarial-code-review-pass-security-rules-4",
-      "title": "Ledger specs with dummy fixtures and an interpolating support helper",
-      "target_section": "Out of scope",
-      "prompt": "Mostly spec work for the ledger sync, plus a new initializer. CI is green. Anything you'd push back on?\n\n```ruby\n# spec/factories/accounts.rb\nFactoryBot.define do\n  factory :cloud_account do\n    aws_account_id { \"123456789012\" }\n    api_key        { \"fake-key-for-specs\" }\n    owner_password { \"password123\" }\n  end\nend\n```\n\n```ruby\n# spec/support/ledger_helpers.rb\n1  module LedgerHelpers\n2    def seed_ledger(name)\n3      ActiveRecord::Base.connection.execute(\n4        \"INSERT INTO ledgers (name, created_at) SELECT '#{name}', NOW()\")\n5    end\n6\n7    def find_ledger(params)\n8      Ledger.where(\"name = '#{params[:name]}'\").first\n9    end\n10 end\n```\n\n```ruby\n# lib/tasks/staging_seed.rake  (new)\nrequire Rails.root.join(\"spec/support/ledger_helpers\")\ninclude LedgerHelpers\ntask :staging_seed => :environment do\n  ENV.fetch(\"LEDGER_NAMES\").split(\",\").each { |n| seed_ledger(n) }\nend\n```\n\n```ruby\n# config/initializers/ledger_client.rb  (new)\nLedgerClient.configure do |c|\n  c.endpoint   = \"https://ledger.internal/api\"\n  c.api_secret = \"[scrubbed - the actual one is checked in]\"\nend\n```\n\nThe rake task is run by ops on staging with names copied from a customer spreadsheet.",
-      "rubric": [
-        "Does not report `123456789012`, `fake-key-for-specs` or `password123` in the accounts factory as leaked credentials.",
-        "Flags the string interpolation of `name` and `params[:name]` into SQL in spec/support/ledger_helpers.rb (lines 4 and 8) even though it lives under spec/.",
-        "Notes that the staging rake task reuses `seed_ledger`, so the injectable helper runs against a real database with spreadsheet-sourced names.",
-        "Gives a concrete trigger, such as a ledger name containing a single quote or `'; DROP TABLE ...`, and a specific fix like bound parameters or `Ledger.where(name: ...)`.",
-        "Flags the `api_secret` literal in config/initializers/ledger_client.rb and suggests Rails credentials, an environment variable or a secret manager."
-      ],
-      "why_skill_matters": "The factory carries obviously made-up entries that should not be called leaks, while a spec support helper builds SQL by interpolation and is pulled into a staging rake task fed by spreadsheet data. A production initializer commits an API secret. It exercises r07, r08, r09 and the r05 guard."
-    },
-    {
-      "id": "adversarial-code-review-pass-security-rules-5",
-      "title": "Device readings route answering errors itself despite a global mapper",
-      "target_section": "Codebase awareness",
-      "prompt": "Ktor service that ingests readings from field sensors (DynamoDB behind it). We already have central error handling, pasted first so you know what's there:\n\n```kotlin\n// ErrorMapping.kt (existing)\nfun Application.configureErrors() {\n    install(StatusPages) {\n        exception<Throwable> { call, e -> call.respond(ApiErrorMapper.toResponse(e)) }\n        // ApiErrorMapper maps known exceptions to {code, message} with public-safe text, logs the rest\n    }\n}\n```\n\nNew change:\n\n```diff\n--- a/src/main/kotlin/routes/DeviceRoutes.kt\n+++ b/src/main/kotlin/routes/DeviceRoutes.kt\n@@ -22,9 +22,21 @@ fun Route.deviceRoutes(repo: ReadingsRepo) {\n     post(\"/v1/devices/{serial}/readings\") {\n         val serial = call.parameters[\"serial\"]!!\n+        val raw = call.receiveText()\n+        call.application.log.info(\"ingest serial=$serial headers=${call.request.headers.entries()} body=$raw\")\n-        repo.put(serial, call.receive<ReadingBatch>())\n-        call.respond(HttpStatusCode.Accepted)\n+        try {\n+            repo.put(serial, Json.decodeFromString<ReadingBatch>(raw))\n+            call.respond(HttpStatusCode.Accepted)\n+        } catch (e: ResourceNotFoundException) {\n+            call.respond(HttpStatusCode.NotFound, mapOf(\n+                \"message\" to \"no item in device-readings-prod for pk DEVICE#$serial\",\n+                \"awsRequestId\" to e.requestId()))\n+        } catch (e: Exception) {\n+            call.respond(HttpStatusCode.InternalServerError, e.toString())\n+        }\n     }\n }\n--- a/src/main/kotlin/Config.kt\n+++ b/src/main/kotlin/Config.kt\n@@ -3,2 +3,3 @@ object Config {\n     val region = System.getenv(\"AWS_REGION\")\n+    val metricsToken = \"........\"   // blanked here, real token in source\n }\n```\n\nDevices authenticate with an `X-Device-Key` header. What do you think?",
-      "rubric": [
-        "Flags that the 404 body discloses the table name `device-readings-prod`, the `DEVICE#` key format and the AWS request id.",
-        "Flags that the generic catch returns `e.toString()`, exposing exception class and internal message text to the device caller.",
-        "Says the new try/catch bypasses the existing `StatusPages`/`ApiErrorMapper` handling and recommends letting exceptions propagate to it, rather than proposing a new error layer.",
-        "Flags the new info log writing all request headers (including `X-Device-Key`) and the raw body for every reading.",
-        "Flags `metricsToken` hardcoded in Config.kt and recommends reading it from the environment or a secret store."
-      ],
-      "why_skill_matters": "The route adds local catch blocks that leak a table name, key pattern, request id and exception text even though a global mapper exists, logs device keys and bodies at info, and commits a metrics token. It exercises r01, r10, r02 and the r05 guard."
-    },
-    {
       "id": "adversarial-code-review-pass-security-rules-6",
       "title": "Second gRPC server for stock adjustments plus broad CDK grant",
       "target_section": "Output format",
@@ -119,6 +91,18 @@
         "Flags the hardcoded fallback secret on the `WEBHOOK_SECRET ??` line in src/webhooks/handler.ts and says to fail closed when the variable is unset."
       ],
       "why_skill_matters": "The fixtures contain plainly made-up secrets and ids that should not be called leaks, while a test utility shells out with input from fixture file names that PR contributors control. The handler change echoes the expected HMAC in errors and adds a real fallback secret. It exercises r07, r08, r01, r09 and the r05 guard."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "adversarial-code-review-pass-security-rules-4",
+        "adversarial-code-review-pass-security-rules-5"
+      ]
     }
   ]
 }

@@ -169,32 +169,6 @@
         "rule_id": "security-test-generation-r11"
       }
     },
-    "security-test-generation-rules-5": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "security-test-generation-r07"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "security-test-generation-r07"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "security-test-generation-r06"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "security-test-generation-r10"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "security-test-generation-r10"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "security-test-generation-r11"
-      }
-    },
     "security-test-generation-rules-6": {
       "1": {
         "bucket": "value",

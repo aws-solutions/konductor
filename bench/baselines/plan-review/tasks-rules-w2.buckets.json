@@ -65,36 +65,6 @@
     }
   },
   "scenarios": {
-    "plan-review-rules-1": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "plan-review-r02"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "plan-review-r02"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "plan-review-r02"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "plan-review-r03"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "plan-review-r03"
-      },
-      "6": {
-        "bucket": "value",
-        "rule_id": "plan-review-r08"
-      },
-      "7": {
-        "bucket": "guard",
-        "rule_id": "plan-review-r10"
-      }
-    },
     "plan-review-rules-2": {
       "1": {
         "bucket": "value",
