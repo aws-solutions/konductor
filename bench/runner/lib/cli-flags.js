@@ -12,7 +12,7 @@ const FLAGS = {
     'extra-tasks', 'suites-dir', 'run-credit-limit', 'run-credit-limit-mode', 'auth-db', 'arm-prefix', 'arm-agent', 'arm-agent-model', 'arm-config', 'stop-on', 'max-tool-calls', 'profile',
     'oracle-skills', 'oracle-manifest', 'forced-must-load', 'claude-bin', 'claude-tools-dir', 'run-budget-usd', 'aws-region', 'gate-strict', 'max-auth-failures', 'timeout-sec', 'json',
     'plant-release', 'plant-release-sha256', 'plant-python', 'plant-arm-body', 'plant-guardrail-stub', 'python', 'strands-python', 'strands-agent', 'allow-arm-drift', 'allow-claude-change', 'resume', 'resume-errors', 'introspect', 'prereg', 'level', 'level-since',
-    'pair-order', 'fill-skipped',
+    'pair-order', 'fill-skipped', 'grader', 'grader-image',
   ],
   judge: [
     'run', 'judges', 'mode', 'baseline', 'concurrency', 'budget-credits', 'judge-cmd', 'max-file-chars', 'max-bundle-chars', 'redact-file',

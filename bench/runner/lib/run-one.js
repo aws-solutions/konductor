@@ -240,6 +240,7 @@ function postProcess({ acc, task, arm, ctx, outDir, runRoot, home, cwd, iso, tri
     hiddenDir: task.hiddenDir,
     scratchDir: path.join(runRoot, 'check-scratch'),
     real: task.real ? real.testSpec(task) : undefined,
+    grader: ctx.grader ?? null,
   });
   if (task.real) {
     try {

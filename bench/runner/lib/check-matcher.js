@@ -14,6 +14,7 @@ const { runRealTests, scoreReal } = require('./realtests.js');
 const { addSharedHelpers } = require('./hidden-lib.js');
 const { BUILTIN_TYPES, defaultCheckTypes } = require('./check-types.js');
 const { SANDBOX_KILL_SIGNAL, shq } = require('./isolate.js');
+const { containerCmd } = require('./grader.js');
 
 const PATTERN_FLAGS = 'im';
 const CMD_TIMEOUT_MS = 60000;
@@ -228,7 +229,8 @@ function testsResult(root, check, opts) {
     // `timeout` kills the whole process group; a plain kill would leave a runaway test process behind.
     const secs = Math.max(1, Math.ceil(ms / 1000));
     const run = (cmd) => {
-      const w = opts.wrapCmd ? opts.wrapCmd(cmd) : { file: 'sh', args: ['-c', cmd] };
+      // The container grader (grader.js) is the isolation itself; the host wrapper is for the workspace grader.
+      const w = opts.grader ? containerCmd(opts.grader, { dir: scratch, cmd, env: opts.env }) : opts.wrapCmd ? opts.wrapCmd(cmd) : { file: 'sh', args: ['-c', cmd] };
       return spawnSync(w.file, w.args, { cwd: scratch, encoding: 'utf8', timeout: ms + 10000, killSignal: SANDBOX_KILL_SIGNAL, env: opts.env ?? testEnv(), maxBuffer: 32 * 1024 * 1024 });
     };
     const cmd = withPerTestTimeout(check.cmd);
@@ -309,6 +311,7 @@ const READ_TYPES = Object.freeze({
  * opts.pristineDir: pristine fixture copy, needed by fixture_unchanged.
  * opts.env / opts.wrapCmd: environment and command wrapper for `cmd` and `tests` checks; opts.cmdTimeoutMs: limit of a `cmd` check (default CMD_TIMEOUT_MS).
  * opts.hiddenDir / opts.scratchDir / opts.testsTimeoutMs: overlay directory, scratch parent and timeout for `tests` checks.
+ * opts.grader: grader.js graderOf's container grader, or null/absent for the workspace grader.
  * opts.checkTypes: the check-type registry for types that are not built in (default: check-types.js defaultCheckTypes).
  * Returns {passed, detail}; cmd checks add {exit, stderr, signal}.
  * Throws only for paths that escape root, which callers treat as a failed check.
@@ -318,7 +321,10 @@ function evalCheck(root, check, opts = {}) {
   const plugin = CHECK_TYPES.includes(check.type) ? null : (opts.checkTypes ?? defaultCheckTypes()).plugin(check.type);
   if (!CHECK_TYPES.includes(check.type) && !plugin) return { passed: false, detail: `unknown check type ${check.type}` };
   if (check.type === 'cmd') return cmdResult(root, check, opts);
-  if (check.type === 'tests') return testsResult(root, check, opts);
+  if (check.type === 'tests') {
+    const r = testsResult(root, check, opts);
+    return opts.grader && !check.manifest ? { ...r, detail: `${r.detail} (graded in a fresh ${opts.grader.image} container)` } : r;
+  }
 
   const file = resolveInside(root, check.path);
   const link = symlinkOnPath(root, file);

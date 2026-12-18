@@ -632,6 +632,8 @@ function newRunCtx({ opts, tasks, kiro, repo, cacheDir, realCache, cargoTarget, 
     taskInputs: snapshotTaskInputs(tasks),
     kiroBin: kiro?.bin, repo, cacheDir, realCache, cargoTarget, cargoOnline: Boolean(opts['cargo-online']), scratchDir, authDb, config, envKeep,
     envInfo: null,
+    // --grader container: the hidden tests run in a fresh container (grader.js); refused here, before any run, without docker or the image.
+    grader: require('./grader.js').graderOf(opts),
     installsGate: createInstallsGate(),
     ...(opts.introspect ? { introspect: true } : {}),
   };

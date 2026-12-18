@@ -35,6 +35,27 @@ an image without a digest is reported as `unpinned-image`, so give `IMAGE@sha256
 binary is on the host (set `BENCH_HARBOR` for another path) and runs `test.sh` on the fixture (reward 0) and on the
 reference solution (reward 1).
 
+## Grade in a separate container
+
+By default a `tests` check runs the hidden tests on the host, in a scratch copy of the agent's workspace with the hidden
+files laid over it, under the run's check isolation. `run --grader container` runs that same copy in a fresh container
+instead, the way Harbor's separate verifier grades:
+
+```bash
+docker pull node:22.12.0-bookworm-slim
+node bench/runner/bench.js run --suite hard --arms vanilla --tasks hard-quota-service --grader container --budget-credits 20
+```
+
+The container mounts only the graded copy (at `/grade`), runs as your user with `--network none`, `--cap-drop ALL` and
+`no-new-privileges`, and gets no host variable except the two bench input files a hidden test may read
+(`BENCH_CONVERSATION`, `BENCH_FINAL_TEXT`), mounted read-only. `--grader-image IMAGE` picks the image (default
+`node:22.12.0-bookworm-slim`). The bench never pulls it: without docker, or without the image on the host, the run stops
+before any agent starts. Each check's detail then ends `(graded in a fresh IMAGE container)`.
+
+Two kinds of task are unchanged. A real-repository task's tests keep their own runner and isolation. A plant task is
+graded from the gateway's and the simulator's logs, which the gateway writes outside the agent's workspace, so its
+grading was already separate from what the agent ran.
+
 ## Transcripts in ATIF
 
 Each run of a harness that `trace` reads (Kiro CLI, Claude Code) also saves `trajectory.json` beside `stream.jsonl`: the

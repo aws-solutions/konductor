@@ -13,6 +13,7 @@ module.exports = `  node bench/runner/bench.js run --suite lite|full|hard|real|a
        [--arm-agent-model name=AGENT:MODEL[;AGENT:MODEL],...] [--arm-config name=key.path=value[;key.path=value],...] [--oracle-skills [ARM,ARM]] [--oracle-manifest FILE] [--forced-must-load ARM,ARM]
        [--stop-on first-capability|first-load|end_turn] [--max-tool-calls N] [--profile quick|detailed] [--max-auth-failures N] [--timeout-sec N] [--json]
        [--plant-release DIR --plant-release-sha256 HEX] [--plant-python PATH] [--plant-arm-body default|so101] [--plant-guardrail-stub FILE] [--python PATH] [--strands-python PATH] [--strands-agent FILE] [--introspect]
+       [--grader workspace|container [--grader-image IMAGE]]
        (--profile quick runs 1 to 3 replicates (default 2) and labels a result under 3 runs anecdotal. --profile detailed runs at least 5 replicates (default 5),
        adds an A/A arm (the first konductor arm repeated at its exact commit), judges with the graded mode as well, and writes calibration-sample.json and .md
        to the results directory. Without --profile the suite defaults apply and no arm is added. Credits are tracked per run in credit-ledger.jsonl; with no
@@ -34,6 +35,9 @@ module.exports = `  node bench/runner/bench.js run --suite lite|full|hard|real|a
        (--timeout-sec N replaces the timeout of every selected task with N seconds (a positive integer); without it each task keeps the timeoutSec of its task file.
        The plan line, run-config.json (timeoutSecOverride, timeoutSecByTask) and summary.json show it)
        (--agent-engine is the kiro-cli engine, default v2; v3 installs each arm for the kiro-v3 harness)
+       (--grader container runs each task's hidden tests in a fresh container that sees only the graded copy of the workspace: no network, no capabilities,
+       no host variables. --grader-image is its image, default node:22.12.0-bookworm-slim, and must be pulled first; without docker or the image the run
+       stops before any agent starts. The default, workspace, grades on the host as before. Real-repository and plant tasks are unchanged; see bench/docs/harbor.md)
        (--prepare-only builds and trial-installs every arm, prints the preflight table and exits before any agent run. It covers kiro-cli and Claude Code
        arms, one runtime at a time; a Claude Code arm gets the install, model pin and agent checks with --model, and claude itself is not started)
        (--introspect records what each run's agent was sent and did, for diagnosis: Claude Code exports OpenTelemetry, raw API bodies included, to a loopback
