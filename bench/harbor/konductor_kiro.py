@@ -84,6 +84,8 @@ class KonductorKiro(KiroCli):
         try:
             await environment.upload_file(self._auth_copy, steps.AUTH_UPLOAD)
             await self.exec_as_agent(environment, command=steps.place_auth())
-            await self.exec_as_agent(environment, command=steps.chat(instruction, output_path, self._model_arg()))
+            # The konductor arm runs konductor's own orchestrator; installing it alone leaves Kiro on its default agent.
+            agent = "konductor" if self._arm == "konductor" else None
+            await self.exec_as_agent(environment, command=steps.chat(instruction, output_path, self._model_arg(), agent=agent))
         finally:
             await self.exec_as_agent(environment, command=steps.remove_auth())

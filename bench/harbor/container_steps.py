@@ -5,6 +5,7 @@ Pure string builders with no Harbor import, so the bench tests can check them wi
 that reaches a shell is quoted with shlex.quote. Paths are inside the container.
 """
 
+import re
 import shlex
 
 # Where the pinned kiro-cli and the konductor release binary are put inside the container.
@@ -61,11 +62,17 @@ def remove_auth() -> str:
     return f'rm -f "{AUTH_DB}" "{AUTH_DB}-wal" "{AUTH_DB}-shm" {AUTH_UPLOAD} || true'
 
 
-def chat(instruction: str, output_path: str, model: str | None = None) -> str:
-    """Kiro CLI v3 headless chat, as Harbor's KiroCli runs it, with no KIRO_API_KEY (the sign-in copy authenticates)."""
+def chat(instruction: str, output_path: str, model: str | None = None, agent: str | None = None) -> str:
+    """Kiro CLI v3 headless chat, as Harbor's KiroCli runs it, with no KIRO_API_KEY (the sign-in copy authenticates).
+
+    agent: the Kiro agent to run (the konductor arm passes "konductor"); None runs Kiro's default agent.
+    """
+    if agent is not None and not re.fullmatch(r"[a-z][a-z0-9-]*", agent):
+        raise ValueError(f"agent must be a plain agent name, not {agent!r}")
     model_flag = f"--model {shlex.quote(model)} " if model else ""
+    agent_flag = f"--agent {agent} " if agent else ""
     return (
         f"{PATH_EXPORT}; "
         "kiro-cli chat --v3 --no-interactive --trust-all-tools --trust-workspace --output-format stream-json "
-        f"{model_flag}-- {shlex.quote(instruction)} 2>&1 | stdbuf -oL tee {shlex.quote(output_path)}"
+        f"{agent_flag}{model_flag}-- {shlex.quote(instruction)} 2>&1 | stdbuf -oL tee {shlex.quote(output_path)}"
     )

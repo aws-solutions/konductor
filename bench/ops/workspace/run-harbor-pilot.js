@@ -109,6 +109,22 @@ function spendState() {
   return { spent: round(settles.reduce((s, e) => s + e.credits, 0)), largest: Math.max(0, ...settles.map((e) => e.credits)), done: new Set(settles.filter((e) => !e.failed).map((e) => e.id)) };
 }
 
+/**
+ * The agent a trial's Kiro session ran: the last `agentType` (or `agentName`) value in its messages.jsonl files under
+ * `dir`, or null. Row 70 (12-18) read `default-v2` in both arms, so the konductor arm had not run konductor.
+ * shortcut: a text match on Kiro's session lines, not a schema; upgrade when Kiro documents the session format.
+ */
+function sessionAgent(dir) {
+  let agent = null;
+  const walk = (d) => { for (const e of fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }) : []) {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) walk(p);
+    else if (e.name === 'messages.jsonl') for (const m of fs.readFileSync(p, 'utf8').matchAll(/"agent(?:Type|Name)":"([^"]+)"/g)) agent = m[1];
+  } };
+  walk(dir);
+  return agent;
+}
+
 /** Harbor's result.json of each trial under a job folder (one level down), as read. */
 function trialResults(jobDir) {
   const out = [];
@@ -248,12 +264,16 @@ async function paid(cap) {
     const trials = trialResults(jobDir);
     const neverRan = trials.length > 0 && trials.every((r) => r.agent_setup == null && r.agent_execution == null);
     const exc = trials.map((r) => r.exception_info).find(Boolean);
-    const failed = (result.code !== 0 && !result.killed) || Boolean(exc);
+    const agent = sessionAgent(path.join(DIR, 'records', t.id, 'session'));
+    // An arm is only what it claims when its session ran the right agent: konductor in the konductor arm, not in vanilla.
+    const wrongAgent = agent !== null && (t.arm === 'konductor' ? agent !== 'konductor' : /konductor/.test(agent));
+    const failed = (result.code !== 0 && !result.killed) || Boolean(exc) || wrongAgent;
     const credits = round(result.killed ? Math.max(TRIAL_LIMIT, measured ?? 0) : measured ?? (neverRan ? 0 : reserve));
-    book({ type: 'settle', id: t.id, credits, real, split: result.split, killed: result.killed, exit: result.code, ...(failed ? { failed: true } : {}), ...(exc ? { exception: `${exc.exception_type}: ${String(exc.exception_message).slice(0, 200)}` } : {}) });
+    book({ type: 'settle', id: t.id, credits, real, split: result.split, killed: result.killed, exit: result.code, agent, ...(failed ? { failed: true } : {}), ...(exc ? { exception: `${exc.exception_type}: ${String(exc.exception_message).slice(0, 200)}` } : {}) });
     const why = measured == null && neverRan ? ` (the agent never started${exc ? `: ${exc.exception_type}: ${String(exc.exception_message).split('.')[0]}` : ''})`
       : real == null ? ' (no Harbor credit figure; charged the session reading or the reserve)' : '';
     say(`trial ${t.name} ${t.arm}: ${credits} credits${why}`);
+    if (wrongAgent) die(1, `STOP: trial ${t.name} ${t.arm} ran agent ${agent}, not ${t.arm === 'konductor' ? 'konductor' : 'a non-konductor agent'}; later trials do not start`);
     if (failed) die(1, `STOP: trial ${t.name} ${t.arm}: ${exc ? `Harbor recorded ${exc.exception_type}` : `harbor exited ${result.code}`}; later trials do not start. The same command asks it again.`);
   }
   say(`\npilot 1 done: ${spendState().spent} credits of ${cap}. Trials and Harbor's records: ${path.join(DIR, 'jobs')}`);

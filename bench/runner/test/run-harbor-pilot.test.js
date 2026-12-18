@@ -288,6 +288,39 @@ test('a void line takes back an earlier settle: it counts nothing and its trial 
   assert.equal(r.calls().filter(isTrial).length, 4);
 });
 
+// 12-18 row 70: the konductor arm installed konductor, but its chat named no agent, so Kiro ran its default agent
+// (session agentType default-v2, 0 context-file tokens) in both arms: the pair compared vanilla with vanilla.
+test('the konductor arm chats with --agent konductor, the vanilla arm names no agent', () => {
+  const py = `import sys; sys.path.insert(0, ${JSON.stringify(path.dirname(STEPS))}); import container_steps as s
+print(s.chat("hi", "/logs/agent/kiro-cli.txt", "claude-sonnet-5.5", agent="konductor")); print("---"); print(s.chat("hi", "/logs/agent/kiro-cli.txt", "claude-sonnet-5.5"))
+try:
+    s.chat("hi", "/logs/x", agent="bad name; rm")
+except ValueError: print("REFUSED")`;
+  const r = spawnSync('python3', ['-c', py], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  const [kon, van] = r.stdout.split('---\n');
+  assert.match(kon, /kiro-cli chat --v3 .*--agent konductor .*-- hi/);
+  assert.doesNotMatch(van, /--agent/);
+  assert.match(r.stdout, /REFUSED/);
+  const agent = fs.readFileSync(path.join(path.dirname(STEPS), 'konductor_kiro.py'), 'utf8');
+  assert.match(agent, /agent = "konductor" if self\._arm == "konductor" else None/);
+  assert.match(agent, /steps\.chat\(instruction, output_path, self\._model_arg\(\), agent=agent\)/);
+});
+
+test('the launcher records the agent each trial\'s session ran, and stops when the konductor arm did not run konductor', () => {
+  const r = rig();
+  const wrong = FAKE_HARBOR.replace('split(credits);', `split(credits); fs.appendFileSync(path.join(ws, 'messages.jsonl'), JSON.stringify({ agentType: 'default-v2' }) + '\\n');`);
+  const p = r.run(['--cap', '25'], { HP_HARBOR: r.w('wrong-agent', wrong, 0o755) });
+  assert.equal(p.code, 1, p.out);
+  assert.match(p.out, /STOP: trial hello-world konductor ran agent default-v2, not konductor/);
+  const [s] = r.ledger().filter((e) => e.type === 'settle');
+  assert.deepEqual([s.agent, s.failed], ['default-v2', true]);
+  const right = FAKE_HARBOR.replace('split(credits);', `split(credits); fs.appendFileSync(path.join(ws, 'messages.jsonl'), JSON.stringify({ agentType: ak.arm === 'konductor' ? 'konductor' : 'default-v2' }) + '\\n');`);
+  const r2 = rig();
+  assert.equal(r2.run(['--cap', '25'], { HP_HARBOR: r2.w('right-agent', right, 0o755) }).code, 0);
+  assert.deepEqual(r2.ledger().filter((e) => e.type === 'settle').map((e) => e.agent), ['konductor', 'default-v2', 'konductor', 'default-v2']);
+});
+
 test('the container steps quote what they run, check the pinned hashes, and never name KIRO_API_KEY', () => {
   const py = `import sys; sys.path.insert(0, ${JSON.stringify(path.dirname(STEPS))}); import container_steps as s
 print(s.pin_check("a" * 64)); print("---"); print(s.chat("say 'hi'; rm -rf /", "/logs/agent/kiro-cli.txt")); print("---"); print(s.remove_auth())
