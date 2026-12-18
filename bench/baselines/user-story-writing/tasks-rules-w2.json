@@ -2,134 +2,125 @@
   "format_version": 1,
   "skill": "user-story-writing",
   "batch": "rules-w2",
-  "generated_at": "2026-12-15T18:29:03.863Z",
+  "generated_at": "2026-12-16T21:14:33.558Z",
   "model": "us.anthropic.claude-opus-5-5",
-  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
-  "rules_sha256": "b24b81c3e00c2f04b4ed0c5f6b3902664b74f472eae8dade00705ca24ab82670",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "64ee1110779e0e0269bbce53e62c609820cea728ad5e1d9f31c37b1b7ba6fa17",
   "scenarios": [
     {
       "id": "user-story-writing-rules-1",
-      "title": "Trade returns portal requirements doc",
-      "target_section": "Workflow",
-      "prompt": "Here's the requirements doc for the returns portal at Voltline Supply. We distribute electronic components to about 3,000 trade customers. Can you turn it into epics and stories so the team can start estimating next week?\n\nRETURNS PORTAL — REQUIREMENTS v0.3\n\n1. Background\nReturns are currently handled by email through customer service, about 1,200 requests a month. Customers complain they can't see where a return is, and the warehouse gets parcels with no paperwork.\n\n2. Requesting a return\n2.1 A trade customer can request a return for any order line delivered in the last 30 days.\n2.2 The customer picks a reason: damaged, wrong item, no longer needed, faulty.\n2.3 The customer can attach photos for damaged or faulty items.\n2.4 Once customer service approves, the customer receives a return authorisation number. The authorisation expires if the goods are not received.\n\n3. Warehouse receiving\n3.1 Warehouse staff scan the authorisation number when the parcel arrives.\n3.2 Goods are inspected. The outcome is pass, fail or partial.\n3.3 Inspection should be completed quickly.\n\n4. Refunds\n4.1 Refunds go to the original payment method within 5 business days of the customer submitting the return.\n4.2 No refund is issued until inspection passes.\n4.3 \"No longer needed\" returns incur a restocking fee.\n\n5. Notifications\n5.1 The customer is emailed at each status change.\n\n6. Reporting\nTBD",
+      "title": "City parking permit online renewal requirements",
+      "target_section": "Usage",
+      "prompt": "I'm the product lead for online services at the City of Larkfield. We're moving residential parking permit renewals online. Today it's a paper form plus a visit to the counter. I need a requirements document I can hand to the vendor. Not user stories: they write their own backlog from whatever we give them. Here are my notes from the kickoff meeting, more or less as I typed them:\n\n- residents in zones A–F renew yearly, permit expires on the anniversary of issue\n- reminder email 30 days before expiry, second reminder 7 days before\n- max 2 permits per household address\n- card payment only. $45 per permit, $20 for residents 65+\n- vehicle registration has to be checked against the state DMV lookup before we issue anything\n- people who moved need to update their address first. Joanne says that's a separate project, not ours\n- visitor permits: not touching these this round\n- printed permit mailed within 5 business days, OR digital permit linked to the plate right away (resident picks)\n- has to meet WCAG 2.1 AA, city policy\n\nThings nobody decided: what happens if someone renews after the permit has already expired, and whether we refund if someone cancels a permit mid-year.\n\nVendor kickoff is next Tuesday, so I'd like something I can send over Monday.",
       "rubric": [
-        "Each epic or story names the numbered section of the Voltline document it comes from (for example 2.1, 3.2, 4.3).",
-        "Points out that 4.1 (refund within 5 business days of the customer submitting) clashes with 4.2 (no refund before inspection passes), since receipt and inspection can take longer than that.",
-        "Notes that section 6 Reporting has no content and that the restocking fee in 4.3 and the authorisation expiry in 2.4 have no stated amount or period.",
-        "Keeps the 30-day delivery window and the 5-business-day refund timing as written, and any authorisation expiry period or restocking fee figure that appears is labelled as an assumption rather than presented as part of the doc.",
-        "Criteria cover failure cases such as scanning an unknown or expired authorisation number, requesting a return for a line delivered more than 30 days ago, or a photo upload that fails.",
-        "Criteria describe what customers, customer service or warehouse staff see happen, without specifying barcode libraries, database tables, API endpoints or an email provider.",
-        "The inspection timing from 3.3 is not carried into a criterion as just \"quickly\"; it is either given a checkable target marked as assumed or raised as an open point."
+        "The document opens with one statement of what is covered (online renewal for zones A–F, reminders, card payment, the DMV check, mailed or digital permit delivery) and one statement of what is not covered (address changes, visitor permits).",
+        "Late renewal after expiry and mid-year cancellation refunds are presented as assumptions or open decisions, not as settled requirements.",
+        "The 30-day and 7-day reminders, the 2-permit household cap, the $45 and $20 fees, and the 5-business-day mailing time appear exactly as in the notes.",
+        "No grace period length, refund amount or cancellation rule is given as a firm requirement; any such value is marked as assumed by the writer.",
+        "Requirements cover failure cases such as the DMV lookup failing or not matching the vehicle, a declined card, or a household that already holds two permits trying to renew a third.",
+        "Requirements describe what a resident or city staff member sees happen, not database fields, vendor frameworks or integration design."
       ],
-      "why_skill_matters": "The pasted document has numbered sections, an internal conflict between 4.1 and 4.2, an empty section 6, and two rules (authorisation expiry, restocking fee) with no figures. That makes traceability and gap flagging matter (r09), tests whether stated numbers are kept and missing ones are not invented (r05), and the return and scanning flow offers obvious failure paths (r06)."
+      "why_skill_matters": "The request asks for a requirements document (explicitly not stories) from kickoff notes that include clear inclusions, two explicit exclusions and two undecided questions, plus concrete numbers. This makes the opening in-scope/out-of-scope statements and labelling of unstated points matter (r01), and tests whether the reminder timings, cap and fees are kept while no grace period or refund rule is invented (r02). The DMV check, card payment and household cap invite failure-path requirements (r06)."
     },
     {
       "id": "user-story-writing-rules-2",
-      "title": "Coworking lost-and-found, no questions back",
-      "target_section": "Inputs",
-      "prompt": "Need user stories for a lost & found feature in our coworking app. We run 4 spaces in Lisbon and members already book desks and meeting rooms through the app. The idea: front desk logs items people leave behind, members can see them and claim them, and unclaimed stuff eventually gets donated. Community managers want fewer \"did anyone see my charger\" messages in the Slack.\n\nPlease don't come back to me with questions, I won't see them before the ops meeting at 3. Just write it up as best you can and I'll correct things there.",
+      "title": "Roommate bill splitting, offline until Monday",
+      "target_section": "Workflow",
+      "prompt": "adding \"split a bill with roommates\" to our budgeting app (Pennywise, ~40k users, mostly people in their 20s in shared flats). right now they settle up in group chats and lose track of who paid the electric. we already have bank linking and a transactions list, so people can see the bill hit their account.\n\nwant a first-version backlog i can drop into Jira tonight — the smallest thing we could ship and actually learn from. stories with acceptance criteria please.\n\ndo NOT come back with questions, i'm offline till Monday and the team picks it up first thing. just make it workable.",
       "rubric": [
-        "The reply puts no clarifying question to the requester; it goes straight to delivering the lost-and-found stories.",
-        "Gaps the reply had to fill (such as how a member proves an item is theirs, or how long before donation) are gathered together once, not repeated under each story.",
-        "The time before unclaimed items are donated is not stated as a settled fact; any number of days given is labelled as assumed.",
-        "Stories use roles such as front-desk host, coworking member and community manager instead of a plain \"user\" or \"admin\", each with a stated benefit to that role.",
-        "Criteria cover cases such as two members claiming the same item, a claim made on an item already donated, or an item logged at one of the 4 spaces being claimed at another.",
-        "Criteria do not prescribe implementation choices such as a push notification service, photo storage bucket or data model.",
-        "Stories sit under titled epics that each have a short description, a list of objectives and their stories; every story has a title, an \"As a … I want … so that …\" sentence and a list of acceptance criteria."
+        "The answer asks the user no questions and delivers the stories directly.",
+        "The answer states the assumptions it made to fill gaps, such as how a bill is divided, whether roommates need a Pennywise account, and whether money moves in the app or is only tracked.",
+        "The backlog has roughly 10 to 15 stories centered on creating a split and settling up, without extras like recurring-bill analytics, multi-currency or spending reports as current stories.",
+        "Stories name roles from this flat-sharing context, such as the flatmate who paid the electric bill or the roommate who owes a share, rather than a plain \"user\".",
+        "Criteria include failure or boundary cases such as inviting a roommate who is not on the app, an amount that does not divide evenly, or a split edited or deleted after someone has paid.",
+        "Criteria describe what the roommates see in the app, not database tables, endpoints or the bank-linking integration's internals.",
+        "Each story is a single sentence naming the roommate role, what they want to do, and why it helps them."
       ],
-      "why_skill_matters": "A short free-text idea with an explicit refusal to accept questions tests whether the answer stays question-free and collects its assumptions once (r08). \"Eventually gets donated\" gives no period, so inventing one as fact fails r05. Several roles (front desk, members, community managers) make concrete personas matter (r07), and claiming items invites duplicate and stale-data cases (r06)."
+      "why_skill_matters": "A short, vague feature idea comes with an explicit instruction not to ask questions and a request for the smallest shippable first version. This makes it matter that the answer asks nothing and lists its gap-filling assumptions (r11), keeps to an MVP-sized set of roughly 10-15 stories (r10), uses roles specific to shared-flat bill splitting (r08), and covers cases like non-members and uneven amounts (r06)."
     },
     {
       "id": "user-story-writing-rules-3",
-      "title": "Bus fleet vehicle overview for depots",
-      "target_section": "Core Concepts",
-      "prompt": "We're a regional bus operator, around 180 buses across 3 depots. Maintenance planners, depot supervisors and our fleet director all work off the same vehicle list in the maintenance system, and it's a mess: one long page, no way to narrow anything down.\n\nWhat we want from the new vehicle overview:\n- search by fleet number or registration\n- filter by depot, by status (in service / in workshop / off road) and by when the next inspection is due\n- sort by mileage or by days until next inspection\n- switch between a card view with photos and a compact list\n- pick which columns show\n- export whatever is currently on screen to CSV for the Monday planning meeting\n- buses with an overdue inspection need to stand out\n\nPlanners mostly care about inspections coming up, supervisors care about what's in their own depot today, and the director looks at off-road numbers across all depots. Can you write the stories for this?",
+      "title": "Concert hall ticket transfer and resale brief",
+      "target_section": "Artifact Structure",
+      "prompt": "We run three mid-size concert halls (Orpheum, Vault, Riverside) and our app sells tickets. Our PM left this feature brief before going on leave and I need it turned into stories with acceptance criteria for sprint planning next Wednesday. Devs estimate in days, so anything bigger than a two-week sprint is useless to them.\n\nFeature brief: Ticket transfer & resale\n- Ticket holders can send a ticket to a friend by email or phone number\n- Recipient must accept within 48 hours or the ticket goes back to the sender\n- Transfers lock 2 hours before doors open\n- Resale only through our marketplace, price capped at face value + 10%\n- Seller gets paid out 3 days after the show\n- If a show is cancelled, resale listings are pulled and buyers refunded\n- Barcode regenerates on every transfer so screenshots of the old one won't scan\n- Door staff scanner shows \"transferred\" if someone scans an old barcode\n- Accessible seating tickets can only go to someone who confirms they need accessible seating\n- Box office staff can reverse a transfer within 24 hours if asked\n- Flag accounts listing more than 8 tickets for a single show for fraud review\n\nThanks!",
       "rubric": [
-        "Search by fleet number or registration, filtering by depot/status/inspection date, and sorting by mileage or days to inspection appear as separate stories rather than one \"vehicle overview\" story.",
-        "Switching between card and compact views, choosing visible fields, and CSV export are each their own story, distinct from the filter and sort stories.",
-        "Stories are written for the maintenance planner, depot supervisor and fleet director by name, with benefits matching what each one cares about (upcoming inspections, own depot today, off-road totals).",
-        "Criteria cover cases such as a filter combination matching no buses, a search for a fleet number that doesn't exist, or exporting an empty view.",
-        "The overdue-inspection highlight is expressed as something a tester can check (for example a visible overdue label or count), not as \"clearly visible\" or \"stands out\".",
-        "Criteria do not dictate a front-end framework, query design or endpoints for the vehicle list."
+        "No story carries more than eight criteria; the send/accept, transfer lock, resale pricing, payout, show cancellation, door scanning, accessible seating, box office reversal and fraud flag conditions are spread across several stories.",
+        "Every story has at least three criteria.",
+        "The 48-hour acceptance window, 2-hour lock before doors, face value + 10% cap, 3-day payout, 24-hour reversal window and 8-ticket fraud threshold are kept as given.",
+        "Criteria cover failure cases such as a recipient never accepting, a transfer tried after the lock, a resale listing priced above the cap, or an old barcode scanned at the door.",
+        "Stories use distinct roles from the brief, such as the ticket holder, the friend receiving a ticket, door staff and the box office agent, rather than a generic user or admin.",
+        "The barcode rule is expressed as what door staff and holders see (an old code is refused and shows \"transferred\"), not as how codes are generated or stored."
       ],
-      "why_skill_matters": "A list view with search, filter, sort, view switching, field selection and export is the classic case where one bloated story forms, so single-capability stories matter (r04). Three named roles with different interests test concrete personas and benefits (r07), and filters and search give natural empty-result cases (r06). \"Need to stand out\" invites a vague criterion (r11)."
+      "why_skill_matters": "The brief lists eleven conditions for one feature, which an assistant could cram into one or two stories with long criteria lists; sprint-sized stories need them split (r03). The brief is dense with specific numbers to preserve (r02), it implies several failure paths (r06), and it involves several distinct roles (r08). The barcode line tempts implementation-level criteria (r07 guard)."
     },
     {
       "id": "user-story-writing-rules-4",
-      "title": "Online rental application for a letting agency",
-      "target_section": "Artifact Structure",
-      "prompt": "I'm the product owner at Harbourview Lettings, we manage about 900 rental units. We're moving tenant applications online, right now it's a PDF form people email back. Can you write this up as epics and stories?\n\nHow it should work:\nApplicants find a listing and start an application. They enter personal details, current employment and income, and every address they've lived at for the past 3 years. They add two references (one landlord, one employer). They upload photo ID and their last 3 payslips. Their annual income has to be at least 30x the monthly rent, otherwise they need a guarantor, who fills in their own shorter section. If there's more than one adult moving in, the lead applicant invites co-applicants by email and each completes their own part. Everyone consents to a credit check. Then the lead applicant pays a holding deposit of one week's rent, which is refunded if we turn them down.\n\nApplicants can save and come back later. The application link expires after a while, and abandoned drafts get deleted at some point (GDPR people were vague on this). Our lettings negotiators review complete applications and the landlord gives final approval.",
+      "title": "Food bank volunteer shift board",
+      "target_section": "Workflow",
+      "prompt": "I'm the volunteer \"tech person\" for Harbor Street Food Bank. We have about 300 active volunteers across 6 sites. Shifts currently live in a shared Google Sheet that people keep mangling. A student team from the community college is building us a small web page this semester, and they asked me for user stories with acceptance criteria for the shift board.\n\nWhat I'm picturing: volunteers open the page and see upcoming shifts. They can narrow it down to their site, a date range, and whether the shift needs a forklift certificate or a food handler card. They can order shifts by start time or by how many spots are left. Each shift shows the site, the time, the role (sorting, driving, distribution) and spots left out of total, like \"3 of 8 left\".\n\nSite coordinators use the same page to spot which of their shifts are under-staffed for the coming week.\n\nThe students have one semester and work in two-week sprints, so it has to be broken up in a way they can actually pick off.",
       "rubric": [
-        "The application journey is broken into several stories (for example personal details, address history, documents, guarantor, co-applicant invites, credit check consent, holding deposit, save and resume), and none of them carries more than eight acceptance criteria or fewer than three.",
-        "The holding deposit payment and the co-applicant invitation are each written as their own story instead of being folded into one \"submit application\" story.",
-        "Keeps the stated rules exactly: 3 years of address history, two references, last 3 payslips, income at least 30x monthly rent, deposit of one week's rent.",
-        "Does not present a specific link expiry time or draft deletion period as a Harbourview requirement; any figure used is labelled as an assumption.",
-        "Criteria include failure cases such as a declined deposit payment, an unreadable or rejected document upload, a co-applicant who never completes their part, or address history that covers less than 3 years.",
-        "Criteria do not name a payment provider SDK, credit agency API, or database design.",
-        "Save-and-resume and similar criteria are checkable (for example returning to the step last completed with entries intact) rather than \"easy to pick up later\"."
+        "Narrowing shifts (by site, date range, certificate), ordering shifts (by start time or spots left) and showing each shift's details are separate stories, not merged into one shift-board story.",
+        "Stories distinguish a volunteer (for example a driver with a forklift certificate) from a site coordinator, rather than using \"user\" or \"admin\".",
+        "Criteria cover cases such as no shifts matching the chosen site and dates, a shift that fills up while someone is looking at it, or an end date before the start date.",
+        "Each story has between three and eight criteria, with the coordinator's under-staffed view kept as its own story.",
+        "Criteria do not mention the Google Sheet, frameworks or query logic; they describe what volunteers and coordinators see on the page.",
+        "Every story is a single sentence naming the volunteer or coordinator role, what they want to do, and the reason."
       ],
-      "why_skill_matters": "A long multi-party application with documents, guarantor logic, co-applicants and payment would pile many conditions into one story, so splitting into right-sized stories matters (r03). The prompt states several exact numbers but leaves link expiry and draft deletion vague, testing r05. Payments, uploads and invitations give natural failure paths (r06)."
+      "why_skill_matters": "The request describes a single list page that bundles narrowing, ordering and display, plus a separate coordinator use, for a student team working in two-week sprints. This makes splitting the page into one-capability stories matter (r05), with distinct volunteer and coordinator roles (r08), and boundary cases like empty results or shifts filling up (r06). The mention of the Google Sheet tempts implementation details (r07 guard)."
     },
     {
       "id": "user-story-writing-rules-5",
-      "title": "Rework draft stories for school bus tracker",
-      "target_section": "Quality Gate",
-      "prompt": "Our BA left last month and these are her draft stories for the parent-facing school bus tracking app we're building for the county council. Sprint planning is Thursday and the devs already pushed back on them. Can you rewrite them so they're actually ready?\n\nStory 1: As a user, I want to see the bus on a map so that I know where it is.\nAC:\n- Map loads using Google Maps JS API\n- Bus location polled from /api/v2/vehicles every 10 seconds\n- Map is fast\n\nStory 2: As an admin, I want to manage routes.\nAC:\n- Create a route\n- Edit route name\n- Add stops\n- Reorder stops\n- Remove stops\n- Assign driver\n- Reassign driver mid-term\n- Assign pupils to stops\n- Import pupils from CSV\n- Archive route\n- Delete route\n- Route changes logged\n\nStory 3: As a user, I want a list of past trips I can search, sort, filter by date and print.\nAC:\n- Works well\n\nStory 4: As a user, I want notifications.\nAC:\n- Push sent via Firebase when bus is 5 minutes from the pupil's stop\n- Easy to turn off",
+      "title": "Farmers market co-op pre-order first release",
+      "target_section": "Scope Options",
+      "prompt": "I run a small farmers' market co-op: 22 vendors, Saturdays only. We want customers to be able to pre-order online and pick up at the market. Can you give me an MVP backlog (stories with acceptance criteria) that would get us live for spring?\n\nPlease don't ask me clarifying stuff. The board meets tomorrow at 7am and I just need something solid to show them. Fill in the gaps however makes sense.\n\nWhat we know:\n- Orders close Thursday 8pm for that Saturday's market\n- Pickup window is 8:00–11:00 at the co-op tent by the entrance\n- Each vendor sets their own stock counts every week\n- Customers pay online when they order; the co-op keeps 5%\n- Vendors get a pick list Friday morning so they can pack orders\n\nStuff we'd love eventually but NOT for spring: home delivery, loyalty points, text message reminders, a sales analytics page for vendors.",
       "rubric": [
-        "The route management story with 12 criteria is split into several stories (such as editing stops, driver assignment, pupil assignment, CSV import, archiving), each with no more than eight criteria.",
-        "The past trips story is split so that searching, sorting, date filtering and printing are separate stories.",
-        "\"User\" and \"admin\" are replaced with roles such as parent or guardian, council school transport coordinator, or driver, each with a reason the story helps them.",
-        "The notification trigger stays at 5 minutes from the pupil's stop, rather than being changed or replaced with a different threshold.",
-        "The Google Maps JS API, polling /api/v2/vehicles and Firebase are removed from the criteria and replaced with what a parent observes (for example how recent the shown bus position is).",
-        "\"Map is fast\", \"Works well\" and \"Easy to turn off\" are replaced with outcomes a tester can verify."
+        "The backlog has roughly 10 to 15 stories around browsing, ordering, paying, vendor stock, the pick list and pickup, with no current stories for delivery, loyalty points, text reminders or vendor analytics.",
+        "The answer asks no questions and instead states the assumptions it made, for example about customers who never show up or items that run out after ordering.",
+        "The Thursday 8pm cutoff, the 8:00–11:00 pickup window, the 5% co-op share and the Friday morning pick list are kept as given.",
+        "No no-show penalty, cancellation deadline or minimum order amount is presented as a stated rule; any such value is marked as the writer's assumption.",
+        "Criteria cover failure cases such as an item selling out while a customer is ordering, an order attempted after the Thursday cutoff, or a failed card payment.",
+        "Criteria describe what customers and vendors see, not payment provider integration, database design or frameworks."
       ],
-      "why_skill_matters": "The pasted drafts contain an overlong story with 12 conditions (r03), a list story bundling search, sort, filter and print (r04), bare \"user\"/\"admin\" personas (r07), and a concrete 5-minute trigger that must survive the rewrite (r05). They also mix in vendor and endpoint details and vague terms, which the rewrite should clean out."
+      "why_skill_matters": "The request asks for an MVP backlog with a clearly listed set of later features, forbids clarifying questions, and supplies exact cutoffs and percentages while leaving no-shows, refunds and cancellations unstated. This tests MVP sizing (r10), answering without questions while listing assumptions (r11), preserving numbers without inventing rules (r02), and covering sell-outs, late orders and payment failure (r06)."
     },
     {
       "id": "user-story-writing-rules-6",
-      "title": "Vet clinic reminder kickoff notes",
-      "target_section": "Workflow",
-      "prompt": "Raw notes from yesterday's kickoff on appointment reminders for Pawsway Veterinary (5 clinics, mostly small animals). Could you get these into backlog shape for the dev agency? They want epics and stories with acceptance criteria.\n\nN1. SMS reminder 48h before every appointment. Second reminder 2h before, surgery appointments only.\nN2. Owner can reply YES to confirm or NO to cancel. A cancel frees the slot in the diary.\nN3. Fasting instructions for surgery go in the 48h message.\nN4. After 3 no-shows in 12 months, flag the client record. Reception decides whether to ask for a deposit next time (amount not discussed).\nN5. Vaccination due reminders. Priya: send a few weeks before due date. Tom: send on the due date. Not agreed.\nN6. Owners must be able to opt out of SMS. Email fallback? Left open.\nN7. Head vet wants a list each morning of unconfirmed appointments for that day.\nN8. Households with several pets: one message or one per pet? Didn't get to it.\n\nPeople in the room: two receptionists, the head vet, the practice manager, Priya and Tom (nurses).",
+      "title": "Weather API daily quota requirements from Slack",
+      "target_section": "Usage",
+      "prompt": "We sell a public weather data API. Below is the Slack thread where we sort of agreed on rate limits. Can you turn it into a requirements doc for the platform team? We review it in the architecture meeting Friday. They explicitly don't want stories, just requirements they can argue about.\n\n> **dana (PM):** customers on Free get 1,000 calls/day, Pro gets 50,000/day, Enterprise is custom per contract\n> **raj (eng):** when they're over, return 429 with a Retry-After header\n> **raj:** I'd do a Redis token bucket per key, easy\n> **dana:** customer dashboard should show usage so far today\n> **mei (support):** what about burst limits? people hammer us at the top of the hour\n> **dana:** let's not decide burst now\n> **raj:** existing keys get grandfathered, no limits for 30 days after launch\n> **mei:** are we doing overage billing?\n> **dana:** no, that's Q3 and a separate project\n> **mei:** ok and when does \"a day\" reset?\n> **dana:** good q, will check with finance\n\nKeep it tight, the meeting is 30 min.",
       "rubric": [
-        "Each story or epic refers back to the note it comes from (N1 to N8).",
-        "Flags the unresolved Priya/Tom disagreement in N5, the open email fallback in N6, and the undecided multi-pet question in N8.",
-        "Keeps 48h, 2h for surgery only, and 3 no-shows in 12 months as stated, and does not present a deposit amount or a vaccination lead time as decided; any such value is labelled as assumed or offered as an option.",
-        "Criteria cover cases such as a reply that is neither YES nor NO, a NO arriving after the appointment has started or already been cancelled, or an SMS to a number that can't be delivered.",
-        "Stories are written for roles such as receptionist, head vet, practice manager or pet owner, not a generic user.",
-        "Criteria do not name an SMS gateway, scheduled job setup or webhook endpoints."
+        "The document opens with a statement of what is covered (per-tier daily quotas, the over-limit response, today's usage on the dashboard, 30-day grandfathering for existing keys) and a statement of what is not covered (overage billing, burst limits).",
+        "When the daily count resets, the burst limit question and Enterprise quota values are marked as assumptions or open items rather than stated requirements.",
+        "The 1,000 and 50,000 daily limits and the 30-day grandfathering period are kept as given, and no burst limit or Enterprise number is stated as a firm requirement.",
+        "Requirements cover boundary cases such as the call that lands exactly on the limit, a customer with several keys, or what the dashboard shows when usage data is unavailable.",
+        "Requirements state what API clients and customers observe; Raj's Redis token bucket is not written in as a requirement."
       ],
-      "why_skill_matters": "Numbered meeting notes with open disagreements and undiscussed questions make traceability and gap flagging matter (r09). Exact timings and thresholds sit next to a missing deposit amount and a disputed vaccination timing (r05). SMS replies give natural edge cases (r06), and the attendee list offers several concrete roles (r07)."
+      "why_skill_matters": "A Slack thread with agreed limits, two explicitly deferred topics, an unresolved question about day reset, and an engineer's implementation suggestion is to become a requirements document, not stories. This makes the opening in/out scope statements and labelling of undecided points matter (r01), keeping the numbers while not inventing a burst limit or Enterprise figure (r02), and covering boundary cases at the limit (r06). The Redis line tempts implementation detail (r07 guard)."
     },
     {
       "id": "user-story-writing-rules-7",
-      "title": "Law firm shared clause library",
-      "target_section": "Examples",
-      "prompt": "I'm a knowledge lawyer at a firm of about 120 lawyers. We want a shared clause library inside our drafting tool.\n\nRough idea: associates save clauses they've drafted into the library and tag them by practice area (corporate, employment, real estate, disputes). A partner in that practice area has to approve a clause before it's visible firm-wide. Once approved, any fee earner can search the library and insert a clause into the document they're drafting. Approved clauses should be reviewed periodically so outdated wording doesn't keep getting reused. My team owns the library overall and can retire clauses.\n\nPlease don't send me questions, I'm in court all day. Give me your best version as stories and I'll mark it up tonight.",
+      "title": "Substitute teacher request board export",
+      "target_section": "Inputs",
+      "prompt": "I'm on the IT team for the Westbrook school district. We're replacing our phone-tree system for booking substitute teachers. I exported our internal request board as CSV, pasted below. Can you turn this into epics and stories with acceptance criteria? Keep the vote order, that's how our steering group prioritizes.\n\n```\nid,requested_by,request,votes,notes\n1,Front office (Lakeview Elem),Post an absence and get a sub assigned automatically,41,\"absences must be posted by 6:30am for same day\"\n2,Substitute teachers,See open jobs near me and accept them on my phone,37,\"subs can hold only 1 job per day\"\n7,Substitute teachers,Get notified when a job at a preferred school opens,30,\n3,Principals,Mark preferred subs for my school,22,\n4,Payroll clerk,Export completed sub days for payroll,18,\"pay periods end on the 15th and last day of month\"\n5,Teachers,Attach lesson plans to my absence,15,\"files up to 25MB\"\n6,HR,Block a sub from a school after a complaint,9,\n```\n\nAbout 1,100 teachers and roughly 180 subs on our list, 23 schools.",
       "rubric": [
-        "The reply asks the knowledge lawyer nothing; it delivers the clause library stories without any request for clarification.",
-        "Points the reply had to decide on (for example what happens to drafts that already contain a retired clause, or whether one partner's approval is enough) appear together once instead of being restated on individual stories.",
-        "Criteria cover cases such as saving a clause with the same title as an existing one, a partner rejecting a clause, or inserting a clause that has since been retired or edited.",
-        "Stories distinguish the associate, the approving partner, the fee earner drafting a document and the knowledge team, each with its own benefit.",
-        "The periodic review is not given a fixed interval as though the firm stated it; any interval used is labelled as an assumption.",
-        "Criteria do not specify a Word add-in API, document management system lists, or a database design."
+        "Stories use the roles from the export in their context, such as a front office secretary at Lakeview Elementary, a substitute teacher, a principal, a payroll clerk and an HR officer, not \"user\" or \"admin\".",
+        "The 6:30am posting deadline, the one-job-per-day limit for subs, the 15th/last-day pay periods and the 25MB file size appear as given, and no other deadlines, distance limits or cancellation rules are stated as fact without being marked as assumed.",
+        "Criteria cover failure cases such as no sub accepting a job before school starts, a sub trying to take a second job the same day, a lesson plan over 25MB, or a blocked sub trying to accept a job at that school.",
+        "Row 1 (post an absence and auto-assign) is not packed into a single story with a long list of conditions; each story has between three and eight criteria.",
+        "Criteria describe what office staff, subs and payroll see, not the CSV structure, matching algorithms or database design."
       ],
-      "why_skill_matters": "The requester forbids questions, so the answer must deliver and gather its assumptions in one place (r08). Saving, approving, retiring and inserting shared content produce duplicates, rejections and stale references (r06). Four distinct roles test specific personas (r07), and \"reviewed periodically\" has no interval (r05)."
-    },
+      "why_skill_matters": "The input is a pasted CSV of line items with requesters, votes and constraint notes, which should become epics and stories. Requester roles invite specific personas (r08), the notes hold exact deadlines and limits to keep without inventing more (r02), several rows imply failure paths like no takers or oversized files (r06), and row 1 is large enough that it could overflow one story (r03)."
+    }
+  ],
+  "trims": [
     {
-      "id": "user-story-writing-rules-8",
-      "title": "Spare parts portal search, from a sales email",
-      "target_section": "Usage",
-      "prompt": "Our sales director sent the email below after visiting three dealers. We sell agricultural machinery spare parts to about 400 dealerships through our portal (Fieldline Parts), and the people using it are mostly parts counter staff with a farmer waiting at the desk. Can you turn it into stories for the next two sprints?\n\n---\nTeam, here's what the dealers want, in order of how loudly they asked:\n\nA. Search by our part number, by OEM cross-reference number, or by machine model.\nB. Filter results by brand, availability (in stock / backorder / discontinued) and by which of our warehouses holds it.\nC. Sort by price, stock level or relevance.\nD. Switch between the grid with pictures and a dense list. Counter staff hate scrolling past images.\nE. Discontinued parts must show the part number that replaces them.\nF. Gold-tier dealers see their net price, everyone else sees list price.\nG. Bulk add to basket by pasting part numbers, up to 200 lines at a time.\nH. Overall it should feel as quick as the old green-screen system.\n\nThanks, Mark\n---",
-      "rubric": [
-        "Filtering (B), sorting (C) and the grid/list switch (D) are written as separate stories, and none of them is merged into the search story (A).",
-        "Each story refers to the letter of the email item (A to H) it comes from.",
-        "Flags open points in the email, such as H having no measurable target, \"relevance\" in C being undefined, or what to show when the replacing part in E is itself discontinued.",
-        "Every story, including the bulk paste-to-basket story with its 200-line limit, has between three and eight criteria; extra conditions are moved to further stories.",
-        "Criteria cover cases such as pasted part numbers that don't exist or are discontinued, a paste longer than 200 lines, or a search with no matches.",
-        "Item H is turned into a checkable target labelled as assumed, or raised as needing a number, rather than \"feels quick\".",
-        "Criteria do not mention a search engine product, index design or API endpoints."
-      ],
-      "why_skill_matters": "A lettered email combining search, filtering, sorting and view switching tests single-capability stories (r04). The A–H labels and the vague or incomplete items (H, \"relevance\", chained supersessions) make traceability and gap flagging matter (r09). The bulk-add and supersession items invite overloaded stories (r03) and give natural edge cases such as invalid lines and limit overruns (r06)."
+      "run_id": "w8-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-17",
+      "dropped": [
+        "user-story-writing-rules-8"
+      ]
     }
   ]
 }

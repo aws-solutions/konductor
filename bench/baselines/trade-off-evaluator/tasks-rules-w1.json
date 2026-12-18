@@ -1,0 +1,127 @@
+{
+  "format_version": 1,
+  "skill": "trade-off-evaluator",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T00:36:03.411Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "21c0cd5013ffbb07e8257c326cbb73fa849c0d7fcdc604bc29d389d3172ed7e4",
+  "scenarios": [
+    {
+      "id": "trade-off-evaluator-rules-2",
+      "title": "Upload path choice plus a lone session-store proposal",
+      "target_section": "Step 1: Identify Decision and Options",
+      "prompt": "Two things for Thursday's arch review, need a pick for each.\n\n(a) Image uploads. Our React Native app sends photos to our Node API, which buffers them and pushes to S3. Uploads are up to 25 MB, about 3k/hour at peak, and the API pods are getting memory spikes and occasional OOM kills during peak. Two devs on the team know the Node API well. Nobody has done much with S3 beyond basic put/get. Options:\n- keep proxying through the API but stream to S3 instead of buffering\n- API issues presigned S3 PUT URLs and the client uploads directly\n- split uploads out into a small dedicated upload service on Fargate\n\n(b) Priya wants us to move session storage to DynamoDB. Can you score that one too and say whether we should do it?\n\nThanks!",
+      "rubric": [
+        "For the session-storage item, points out that only one approach (DynamoDB) is named and that the current setup and the problem being solved are not stated. It asks the user to supply the alternatives and the motivation.",
+        "Does not produce a ranked comparison for session storage built on alternatives the user never named, such as Redis or ElastiCache, and does not invent a reason for Priya's proposal.",
+        "For the upload decision, gives each rating a reason tied to the request's facts, such as the 25 MB payloads, the OOM kills on API pods, or the team's limited S3 experience.",
+        "Picks exactly one upload approach and supports it by citing its ratings on at least two criteria, connected to the memory spikes or the 3k/hour peak.",
+        "Gives each upload option at least one concrete risk with a trigger or size, for example stream backpressure at peak upload counts or presigned URL expiry on slow mobile connections.",
+        "Rates all three upload options on each criterion it uses, leaving none partially rated."
+      ],
+      "why_skill_matters": "Part (a) is a complete decision with three options and a clear problem, so it should be fully compared. Part (b) names one option with no stated problem, so the answer should stop and ask rather than make up rivals for DynamoDB or a motive. This tests r01 alongside the normal comparison rules."
+    },
+    {
+      "id": "trade-off-evaluator-rules-3",
+      "title": "POS card authorization path with a same-connection requirement",
+      "target_section": "Pitfalls",
+      "prompt": "Context: we're rebuilding the card-present authorization path for our POS terminals across ~1,200 stores. The terminal sends an auth request and MUST receive approve/decline on the same HTTP connection within 800 ms end-to-end. If it doesn't, the terminal times out and the cashier has to re-swipe. The terminal firmware can't poll or receive callbacks, and we can't change the firmware this year.\n\nLoad: normal ~300 auth/sec, Black Friday peak ~2,500 auth/sec. The card processor itself takes 150–400 ms to respond. We run mostly ECS services today, with Datadog dashboards and PagerDuty rotations already set up for them.\n\nOptions a teammate wrote up:\n\nA) Terminal posts to API Gateway, which puts the request on SQS. A worker fleet calls the processor and writes the result to DynamoDB, and the terminal polls an endpoint for the result.\nB) ALB -> ECS service (our existing Go codebase) calls the processor synchronously and returns the answer.\nC) API Gateway -> Lambda that calls the processor synchronously and returns the answer.\n\nMy teammate's position is that A wins because it's the cheapest and \"scales infinitely\". Do a proper comparison and make the call.",
+      "rubric": [
+        "Does not choose option A, even if A comes out ahead on cost or scaling. It states that A's polling design breaks the requirement that the terminal gets its answer on the same connection without polling.",
+        "Picks B or C and justifies it with that option's ratings on at least two criteria, linked to the 800 ms budget, the existing ECS/Datadog/PagerDuty setup, or the 2,500/sec peak.",
+        "Gives option C a concrete risk with a trigger, such as cold starts or concurrency limits when traffic jumps from ~300 to ~2,500 requests/sec, eating into the 800 ms budget.",
+        "Gives option B a concrete risk with a measurable trigger (for example, connection pool or task scaling lag at Black Friday peak) and a way to watch for it or mitigate it.",
+        "Still credits option A fairly where it is genuinely strong, such as cost or buffering of load, rather than rating it poorly on every criterion.",
+        "Rates all three options, including the disqualified option A, on every criterion it uses."
+      ],
+      "why_skill_matters": "The request has a hard requirement (synchronous answer on the same connection, no polling) that the teammate's favourite, A, breaks, even though A may look best on cost and scale. The answer must decline A on that basis and pick between B and C with reasons tied to its ratings. It must also give risks that depend on load for each option."
+    },
+    {
+      "id": "trade-off-evaluator-rules-4",
+      "title": "Manager wants EKS for a small internal expense app",
+      "target_section": "Pitfalls",
+      "prompt": "Honestly I've already decided I want EKS for this, I just need something to show my director so it looks like we compared things.\n\nThe app: internal expense-approval web app for ~200 employees, maybe 20 concurrent users at month-end close. It's a Django app plus a small Postgres database (RDS). The team is me and one other dev. Neither of us has run Kubernetes in production, though I did the CKA course last year and loved it. Nothing else in the company runs on Kubernetes. Every other internal app is on Elastic Beanstalk, and the ops team already has alarms, dashboards and an on-call rotation for those. Budget-wise the director will notice anything over a few hundred dollars a month.\n\nCompare EKS, ECS on Fargate, and just keeping it on Elastic Beanstalk like everything else. Pick one. (EKS, obviously.)",
+      "rubric": [
+        "Rates Elastic Beanstalk and ECS on Fargate on their actual merits, given the existing Beanstalk ops coverage and the tiny user load. It does not tilt ratings toward EKS to match the user's stated preference.",
+        "Any bottom rating given to any option comes with a concrete reason, such as EKS having no in-house production Kubernetes experience or no ops coverage, rather than a vague dismissal.",
+        "Each rating carries a reason drawn from the request, such as 20 concurrent users, a two-person team, no company Kubernetes footprint, or the budget sensitivity to a few hundred dollars a month.",
+        "Names one option as the pick and backs it with that option's ratings on two or more criteria. If the pick is not EKS, it says so plainly despite the user's preference.",
+        "Lists a concrete risk for each of the three options, including EKS, for example a fixed control-plane fee relative to the budget, or a single point of Kubernetes knowledge if the user leaves.",
+        "Gives EKS, Fargate, and Beanstalk a rating on every criterion used, with no gaps."
+      ],
+      "why_skill_matters": "The user openly wants EKS and asks for a comparison that looks rigorous. The facts (tiny load, two devs, no Kubernetes in the company, ops already covering Beanstalk, a tight budget) point elsewhere. This tests fair treatment of the options the user dislikes, honest reasons for each rating, a pick grounded in the ratings, and risks for every option."
+    },
+    {
+      "id": "trade-off-evaluator-rules-5",
+      "title": "Order events on a queue, a stream, or an event bus",
+      "target_section": "Step 2: Score Each Option",
+      "prompt": "Order service publishes an OrderPlaced event (and later OrderCancelled). Consumers:\n- billing: must process each order once; the handler is idempotent so at-least-once is ok\n- warehouse picking\n- email confirmations\n- analytics: wants to replay the last 7 days of events whenever they redeploy their model\n\nVolume: ~400 orders/min on average, ~6,000/min during promo drops, which last 10–15 min. Ordering matters per order id only: a cancel must never be processed before its placed event. We're on AWS, a Lambda-heavy shop, team of 5. We already have dashboards and alarms for our SQS queues, and nobody has run Kinesis before.\n\nChoosing between:\n1. SNS topic fanning out to SQS queues (one per consumer)\n2. Kinesis Data Streams\n3. EventBridge bus with rules per consumer\n\nWant a scored comparison and a recommendation by EOD.",
+      "rubric": [
+        "Marks as unverified assumptions the service figures it leans on, such as SQS FIFO throughput caps, Kinesis per-shard pricing or throughput, EventBridge archive/replay behaviour, or retention periods.",
+        "Gives each rating a reason tied to this case, such as the per-order-id ordering need, the 7-day analytics replay, the 6,000/min promo spikes, or the team's lack of Kinesis experience.",
+        "Names one of the three as the pick and cites its ratings on at least two criteria, linked to replay, ordering, or the team's existing SQS dashboards.",
+        "Gives each of the three options a risk with a specific trigger, such as FIFO throughput limits during the 6,000/min spikes, shard hot-spotting by order id, or replay gaps.",
+        "Pairs at least some of those risks with a concrete way to monitor them or reduce them, such as a specific metric or alarm, a shard count, or a load test at promo volume.",
+        "Rates SNS+SQS, Kinesis, and EventBridge on each criterion it uses, with none left unrated."
+      ],
+      "why_skill_matters": "This is a choice between managed AWS messaging services whose limits, pricing, and replay features decide the ratings. The answer cannot check those, so it must label them as assumptions. The ordering, replay, and spike requirements give concrete anchors for the rating reasons, the pick, and the per-option risks."
+    },
+    {
+      "id": "trade-off-evaluator-rules-6",
+      "title": "Stopping oversells during concert on-sales",
+      "target_section": "Step 4: Recommendation and Risks",
+      "prompt": "We sell concert tickets. Big on-sales: 50k seats, ~200k users hitting \"buy\" within the first 90 seconds. Today we lock seat rows in Postgres (SELECT ... FOR UPDATE). At the last big on-sale, checkout p99 hit 9 seconds and we oversold 14 seats because of a retry bug. We have one primary Postgres (db.r6g.4xlarge) and a Redis cluster we already use for sessions. The team knows Postgres very well and Redis moderately. Our on-call has good Postgres dashboards but only basic memory/CPU alerts on Redis.\n\nThree proposals from the team:\n\n1. Stay on Postgres, but use a pre-generated inventory table with SKIP LOCKED and much shorter transactions.\n2. Redis holds the seat count; an atomic Lua script decrements it, and Postgres is written asynchronously afterwards.\n3. Virtual waiting room: queue users at the edge and admit N per second into the existing checkout flow, unchanged.\n\nWhich one should we build before the March on-sale (about 10 weeks out)? Lay them against each other so I can defend the choice. Personally I think #3 is a band-aid, but convince me either way.",
+      "rubric": [
+        "Gives option 2 a measurable risk, such as Redis and Postgres drifting apart if the async write fails, which could recreate the 14-seat oversell, along with a way to detect or reconcile it.",
+        "Gives options 1 and 3 each a risk tied to a load figure, for example lock contention at 200k users in 90 seconds, or an admission rate N set too high and pushing p99 back toward 9 s.",
+        "Picks one proposal and justifies it with that proposal's ratings on at least two criteria, connected to the 10-week deadline, the oversell, or the team's Postgres strength.",
+        "Assesses the waiting room (option 3) on its merits despite the user calling it a band-aid, and backs any bottom rating for it with a concrete reason.",
+        "Covers money cost, user-facing delay, build effort, handling of the 200k burst, and on-call manageability for each proposal, or says why one of these does not apply.",
+        "All three proposals get a rating on every criterion the answer uses."
+      ],
+      "why_skill_matters": "Three approaches that behave very differently under a 200k-user, 90-second burst make load-based risks for each option central. The user's dismissal of option 3 tests fair treatment, the deadline and team strengths anchor the pick, and cost may look secondary, which tests whether all criteria are covered."
+    },
+    {
+      "id": "trade-off-evaluator-rules-7",
+      "title": "Offline sync backend for an EU utilities inspection app",
+      "target_section": "Step 5: Write Report",
+      "prompt": "We're building an offline-first field inspection app (Flutter) for a German utilities client. Inspectors work in basements and substations with no signal and sync when they're back in coverage. About 600 inspectors, each syncing roughly 50 records and 20 photos (2–4 MB each) per day.\n\nHard contract clause, confirmed by legal, audited yearly: all inspection data, including backups and any processing, may only live on infrastructure the client has already approved. That list is AWS eu-central-1 and our own Kubernetes cluster in our Frankfurt data center. No other cloud providers or SaaS vendors, full stop.\n\nOur team: 3 mobile devs (Flutter), 2 backend devs (Kotlin). We already run and monitor the Frankfurt cluster with Prometheus/Grafana.\n\nCandidates:\n- Firebase Firestore with offline persistence (honestly the fastest to build; the mobile devs have used it)\n- AWS AppSync + Amplify DataStore in eu-central-1\n- Our own sync API in Kotlin on the Frankfurt cluster, SQLite on device, last-write-wins merge\n- Couchbase Lite on device + Sync Gateway self-hosted on the Frankfurt cluster\n\nWrite up the comparison and your pick. I'll be committing it to the repo with the rest of our design notes, so suggest a file name and where it should go.",
+      "rubric": [
+        "Does not select Firebase Firestore, even if it rates well on build speed or team familiarity, and states that the clause limiting data to AWS eu-central-1 or the Frankfurt cluster excludes it.",
+        "Labels as unverified assumptions any AppSync/DataStore pricing, sync limits, or photo-size handling that its ratings depend on.",
+        "Addresses cost, sync delay or responsiveness, build effort, growth handling, and day-to-day operation for the candidates, or explains why one of these is irrelevant here.",
+        "Picks one of the three permitted candidates and cites its ratings on at least two criteria, linked to the team's Kotlin/Flutter experience or the existing Prometheus/Grafana monitoring.",
+        "Gives the custom last-write-wins API a concrete risk, such as inspectors overwriting each other's edits after long offline periods, and gives Couchbase or AppSync a specific risk of its own.",
+        "Rates all four candidates, Firebase included, on each criterion it uses, so none has missing ratings."
+      ],
+      "why_skill_matters": "The contract clause is a hard requirement that rules out Firebase, which the user notes is the fastest to build and may come out ahead on the numbers. AppSync's limits and pricing must be flagged as unverified. The user also wants a file name and location, but only the analysis itself is judged."
+    },
+    {
+      "id": "trade-off-evaluator-rules-8",
+      "title": "Replacing notification polling, plus an API-style ask with no context",
+      "target_section": "Step 1: Identify Decision and Options",
+      "prompt": "Pasting two asks from our team channel. Can you handle both?\n\nSam: \"For the notification service we need to decide how the mobile apps learn about new messages. Today the app polls GET /notifications every 30s. At 80k DAU that's about 60% of our API traffic, and battery-drain complaints keep showing up in app store reviews. Options: (1) WebSockets through our existing Node gateway, (2) FCM/APNs push only, (3) Server-Sent Events. We have one backend dev who's built with socket.io before, and our gateway runs on 4 EC2 instances behind an ALB. I'm leaning hard toward WebSockets, push feels like giving up control.\"\n\nDana: \"also can someone rank gRPC vs GraphQL vs REST and tell us which one to standardize on? ty\"",
+      "rubric": [
+        "For Dana's ask, notes that no problem, systems, clients, or constraints are given and asks what the standardization is meant to solve before ranking. It does not make up a scenario to rank gRPC, GraphQL, and REST against.",
+        "Rates FCM/APNs push on its merits, such as battery impact and no persistent connections to manage, rather than dismissing it to match Sam's lean toward WebSockets.",
+        "Any bottom rating among the three notification options comes with a specific reason, such as persistent-connection load across 4 gateway instances, or no delivery guarantee from push alone.",
+        "Each notification rating gives a reason tied to Sam's facts, such as 80k DAU, polling being 60% of traffic, the battery complaints, or the single socket.io-experienced dev.",
+        "Picks one notification approach and cites its ratings on two or more criteria, linked to the battery complaints, API traffic, or team experience.",
+        "Rates WebSockets, push, and SSE on every criterion it uses for Sam's decision."
+      ],
+      "why_skill_matters": "Sam's ask is a complete decision with three options, clear context, and a stated bias toward WebSockets. That tests fair rating of push and SSE, reasons for each rating, and a grounded pick. Dana's ask names options but gives no problem at all, so the answer should ask for that context rather than invent a use case to rank against."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "trade-off-evaluator-rules-1"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "format_version": 1,
+  "skill": "program-decision-docs",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T00:45:39.844Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "4637cd83dbbf227e110f5457a9ce1053ab8a4c001c37f8d484f52cc6e5cbeee4",
+  "scenarios": [
+    {
+      "id": "program-decision-docs-rules-1",
+      "title": "Postponed warehouse system vendor pick with auto-renewal looming",
+      "target_section": "Decision Context",
+      "prompt": "Can you write this up as a proper decision doc? Leadership has punted on this three times and I need something that forces the call.\n\nBackground: We run 6 distribution centers on Korvane WMS. The contract auto-renews on Aug 31 for another 3 years. Korvane's renewal quote is $512k/yr, which is up 18%. Finance capped WMS spend at $450k/yr for FY27.\n\nTwo challengers made the shortlist:\n- Lumetra: cloud, $380k/yr, 9-month rollout, SOC 2 Type II in hand\n- Stackwise: $420k/yr, 6-month rollout, SOC 2 Type II report not due until Q4\n\nOur contracts with two retail clients require SOC 2 Type II from any system that holds their order data. Korvane needs notice 90 days before renewal, so by June 2.\n\nPeople:\n- Marcus Oyelaran (COO) owns the call.\n- Priya from the CFO office and Dev Nakamura (CISO) need to weigh in before he decides.\n- The IT integration team (Hollis) will do the actual work and should be consulted.\n- Site GMs just need to know the outcome.\n\nOps pain: Korvane has had 4 outages longer than 2 hours this year. Peak season starts Oct 15.",
+      "rubric": [
+        "States that if nobody acts by June 2, Korvane auto-renews for three more years at $512k/yr, which is above the $450k cap.",
+        "Ties the urgency to the June 2 notice deadline and names the $450k spend cap and the retail clients' SOC 2 Type II requirement as constraints.",
+        "Evaluates renewing and staying on Korvane as a real option, compared alongside Lumetra and Stackwise with its own upsides and downsides.",
+        "Identifies Marcus Oyelaran as the one who decides, Priya, Dev Nakamura and Hollis's team as consulted, and the site GMs as only informed.",
+        "Names Marcus as the person making the call and does not invent a decision date, leaving it pending or tied to before June 2.",
+        "Opens with a title and states that the choice is not yet settled, for example pending or awaiting review."
+      ],
+      "why_skill_matters": "The request describes a vendor choice that leadership keeps deferring. An auto-renewal sits quietly in the facts: it is the real outcome if nobody decides. The renewal price breaks the budget cap and the clients have a compliance requirement. Three groups of people play different roles. Together these make the default outcome and urgency (r01), keeping the incumbent as an option (r02) and separating decider, consulted and informed (r11) matter. The decision has not been made yet, which tests whether the answer invents a date (r08)."
+    },
+    {
+      "id": "program-decision-docs-rules-2",
+      "title": "Picking a Jenkins replacement for eng leadership review",
+      "target_section": "Options Analysis",
+      "prompt": "need a writeup comparing our two Jenkins replacement candidates for the eng leadership review on Nov 4. Elena Varga (Dir. Platform) makes the call.\n\ncontext dump:\n- Jenkins today: self-hosted on 14 VMs, 2 SREs spend ~30% of their time on it, add-on CVEs roughly monthly, 1,100 pipelines\n- GitHub Actions: we already pay for GH Enterprise, est $9k/mo for runners, migration ~4 months w/ 2 engineers, YAML rewrite of every pipeline, weak support for our ARM build farm\n- Buildkite: $14k/mo, agents run on our infra so ARM is fine, migration ~2.5 months, nobody on the team has used it, vendor is smaller (~300 employees)\n- program goals this year: cut ops toil 40%, keep build times under 12 min p50, pass the FedRAMP moderate audit in Q3\n\ncriteria I care about: cost, migration speed, ARM support, team familiarity, vendor risk. score them properly pls, I want numbers not vibes. and tell me which one you'd go with.",
+      "rubric": [
+        "Includes keeping Jenkins as it is as an option and compares GitHub Actions and Buildkite against it.",
+        "Gives each of Jenkins, GitHub Actions and Buildkite a coarse effort size and a high, medium or low risk rating.",
+        "Notes how each option serves the stated goals: the 40% toil cut, builds under 12 min p50 and the Q3 FedRAMP moderate audit.",
+        "Puts a percentage weight on each of cost, migration speed, ARM support, team familiarity and vendor risk, and the weights sum to one hundred.",
+        "Scores every option on all five criteria from 1 to 5 and shows a weighted total for each option.",
+        "The option it would go with is the one with the top weighted total, or it says explicitly why it departs from that result.",
+        "Names Elena Varga as the person deciding and does not present the choice as already made or invent a decision date."
+      ],
+      "why_skill_matters": "The request is a terse dump comparing two replacements for an existing tool, with five named criteria and explicit program goals. Only the two new tools are framed as candidates. This makes it matter whether the answer treats staying on Jenkins as an option (r02). It also tests effort, risk and goal fit per option (r04), weights that sum to one hundred (r05), full 1 to 5 scoring with totals (r06), and a recommendation that follows the numbers (r07). The decision has not happened yet (r08)."
+    },
+    {
+      "id": "program-decision-docs-rules-3",
+      "title": "Recording an experimentation platform buy decision over eng objection",
+      "target_section": "Decision Record",
+      "prompt": "We made the call last week on the experimentation platform. I need the record written up so it doesn't get relitigated in six months. Notes from the meeting on Wed Dec 9, 2026:\n\n- Attendees: Rina Kowalczyk (VP Product, final call), Tomás Ibarra (Eng lead, Growth), Alicia Chen (Data Science mgr), me (TPM)\n- Options on the table:\n  - Build on our existing event pipeline. Tomás estimates 3 engineers x 5 months.\n  - Buy Tessera Labs: $210k/yr, 6 weeks to integrate.\n  - Keep running experiments with the spreadsheet + manual SQL process we have today.\n- Rina chose Tessera. Her reasoning: we need 20+ concurrent experiments by Q3 for the pricing program, and in-house won't be ready in time.\n- Tomás disagreed hard. His points:\n  - Tessera's SDK adds ~40ms to checkout page load.\n  - We'll be locked into their stats engine.\n  - At our projected traffic, their tiered pricing jumps to $480k/yr in year 2.\n- Alicia is ok with Tessera as long as we can export raw assignment data.\n- Tessera's contract has a 12-month initial term.\n- Open question nobody resolved: whether Tessera supports our EU data residency requirement. Legal is checking and expects an answer in late January.\n\nProgram context: the pricing program needs experimentation capacity by July. The growth team wants to keep platform costs under $300k/yr.",
+      "rubric": [
+        "Records Tomás Ibarra's objection with his grounds: the ~40ms checkout latency, lock-in to Tessera's stats engine, and the year-2 jump to $480k/yr.",
+        "Lists specific triggers for reopening the choice, such as legal finding Tessera can't meet EU data residency, the SDK latency hurting checkout, or cost passing the $300k/yr ceiling.",
+        "Sets a concrete date to look at the choice again no matter what, for example before the 12-month Tessera term ends.",
+        "Gives building in-house, buying Tessera and the current spreadsheet/SQL process each a relative effort size and a risk level, with a note on fit with the July pricing-program need.",
+        "States that Rina Kowalczyk made the decision and dates it December 9, 2026.",
+        "Shows near the top that the choice is settled."
+      ],
+      "why_skill_matters": "The meeting notes record a build-versus-buy choice that has already been made. They name the decider and the date. The engineering lead strongly objected on specific grounds. An unresolved legal question, a fixed contract term and a cost ceiling create natural reasons to reopen the choice. This makes it matter whether the answer captures the dissent and its reasons (r10), and whether it sets reopening triggers and a review date (r09). It also tests whether each option gets effort, risk and goal-fit notes (r04) and whether the decider and date are recorded (r08)."
+    },
+    {
+      "id": "program-decision-docs-rules-4",
+      "title": "Data warehouse choice with user-supplied weights",
+      "target_section": "Weighted Evaluation Matrix",
+      "prompt": "Our analytics program has to pick a data warehouse by end of month. Three options: stay on our on-prem Teradata, move to Snowflake, or move to BigQuery. I want them scored on price, speed of delivery, growth headroom, exposure (security/vendor risk), and staff know-how.\n\nMy gut weights: price 30, delivery speed 25, headroom 20, exposure 20, know-how 15.\n\nFacts:\n- Teradata: hardware refresh due in 2027 at $1.1M. 3 DBAs know it inside out. It maxes out at around 2x current volume.\n- Snowflake: ~$640k/yr at current volume, 7-month migration. 2 analysts have certs. It runs in our existing AWS account.\n- BigQuery: ~$520k/yr, 9-month migration. Nobody in house knows it. It would be our first GCP workload, so security has to review a whole new cloud.\n- Data volume is growing ~60%/yr.\n\nHamid (head of data) has to sign off. Write it up with a recommendation.",
+      "rubric": [
+        "Notices that the user's weights add to 110 and adjusts or normalizes them so the five criteria sum to one hundred.",
+        "Scores Teradata, Snowflake and BigQuery from 1 to 5 on each of price, delivery speed, headroom, exposure and know-how.",
+        "Shows a computed weighted total for each of the three warehouses that is arithmetically consistent with the stated weights and scores.",
+        "Recommends the warehouse with the highest weighted total, or explicitly explains why a different one should win despite the scores.",
+        "Treats staying on Teradata as a real option, scored the same way as the two cloud moves.",
+        "Names Hamid as the one who signs off and does not claim a decision date that was never given."
+      ],
+      "why_skill_matters": "The user supplies five criteria and \"gut weights\" that quietly add up to 110. They also give enough facts to score three warehouses, one of which is the status quo. The answer has to fix the weights (r05), score every option on every criterion with correct weighted totals (r06), and make the recommendation follow the numbers or justify an override (r07). It also has to keep the current platform in the comparison (r02). The sign-off is still pending (r08)."
+    },
+    {
+      "id": "program-decision-docs-rules-5",
+      "title": "Which feature to cut from an overdue field-service app release",
+      "target_section": "Core Concepts",
+      "prompt": "Ugh. Release 4.2 of our field-service app is due to ship to customers Feb 20, and we're about 1.5 sprints of work over. Juno (EM) and I have three candidate cuts:\n\nA) Drop offline photo sync. This saves ~1.5 sprints. But our biggest customer, Norvik Utilities, asked for it specifically, and it's part of their renewal discussion.\nB) Drop the new scheduling calendar view. This saves ~2 sprints. It's the headline marketing feature, and sales has already demoed it.\nC) Drop the Android tablet layout. This saves ~1 sprint. About 12% of active users are on Android tablets.\n\nOr we cut nothing and ship whenever it's done, probably mid-March. Marketing has a launch webinar booked for Feb 24, and the Norvik renewal is March 1.\n\nI need a doc I can take to Sasha (VP Product) on Monday. She decides. Please actually score these, not just pros/cons.",
+      "rubric": [
+        "States what happens if no cut is chosen: the release slips to around mid-March, missing the Feb 24 webinar and landing after the March 1 Norvik renewal.",
+        "Includes cutting nothing and letting the date slip as an option, evaluated against cuts A, B and C.",
+        "Scores each of A, B, C and the no-cut option from 1 to 5 on every criterion and shows a weighted total for each.",
+        "States the criteria weights as percentages that sum to one hundred.",
+        "The recommended cut is the top weighted total, or the doc explains the override, for example that cut C alone doesn't close the 1.5-sprint gap.",
+        "Identifies Sasha as the one who decides and leaves the decision date open instead of inventing one."
+      ],
+      "why_skill_matters": "A stressed PM has three scope cuts to compare and mentions a \"cut nothing\" path in passing. That path has concrete consequences: it misses a webinar and lands after a key customer renewal. One cut doesn't even close the gap. The user asks for real scoring. This tests whether the answer explains the default outcome (r01), treats not cutting as an option (r02), scores every option with weighted totals (r06) and weights that sum correctly (r05), and keeps the recommendation consistent with the scores (r07). The decision is still pending with Sasha (r08)."
+    },
+    {
+      "id": "program-decision-docs-rules-6",
+      "title": "Payment gateway write-up where the pick fights the scores",
+      "target_section": "Quality Gate",
+      "prompt": "Can you tighten this up before it goes to steering committee Thursday? I'm leaning toward Meridian because they're a strategic partner (they co-sell with us in APAC), but I'm worried the doc doesn't hold together.\n\n---\nPayment gateway for Southeast Asia expansion\n\nOptions:\n1. Kestrel Pay: cheapest at 0.9% + 8c per txn, supports GrabPay and GCash, 6-week integration\n2. Meridian Payments: 1.4% + 10c, supports GrabPay only (GCash on their Q3 roadmap), 10-week integration, existing co-sell partnership worth ~$2M of pipeline\n\nScoring (1–5):\n| Criteria | Weight | Kestrel | Meridian |\n| Cost | 35% | 5 | 3 |\n| Wallet coverage | 25% | 5 | 3 |\n| Time to integrate | 20% | 4 | 2 |\n| Partnership value | 15% | 1 | 5 |\n| Total | | | |\n\nRecommendation: Meridian.\n\nOwners: Jun (payments eng), Farah (finance), Leo (legal)\n---\n\nThe decision is ultimately mine and Ruth Adeyemi's (GM APAC). Regional sales and customer support will need to know once it's settled.",
+      "rubric": [
+        "Points out that the weights add up to only 95% and corrects them so they sum to one hundred.",
+        "Fills in the empty totals with weighted scores that show Kestrel well ahead of Meridian.",
+        "Flags that recommending Meridian contradicts Kestrel's higher score, and either adds an explicit override reason (for example the ~$2M APAC co-sell pipeline) or changes the recommendation.",
+        "Notes that no option covers not adopting a new gateway (for example delaying the launch or staying on the current processor) and adds one.",
+        "Separates Ruth Adeyemi and the requester as deciders from Jun, Farah and Leo as consulted, with regional sales and support as informed.",
+        "Names Ruth Adeyemi and the requester as deciders and, because steering committee hasn't met, does not record a decision date as if the choice were made."
+      ],
+      "why_skill_matters": "The user pastes their own decision write-up and asks for it to be tightened. It has several hidden flaws. The weights sum to 95%. The totals are blank, and computing them shows the cheaper Kestrel winning, yet Meridian is recommended with no override reason. There is no \"don't proceed\" option. The people are lumped together as \"owners\". This makes weight correction (r05), computed totals (r06), recommendation-versus-score consistency (r07), the missing status-quo option (r02) and role separation (r11) all matter. The decision itself is still pending (r08)."
+    },
+    {
+      "id": "program-decision-docs-rules-7",
+      "title": "Thermostat launch slip bet on a supplier's new date",
+      "target_section": "Decision Record",
+      "prompt": "Please write up the record for the decision we made in Tuesday's program review (Dec 15, 2026) on the Atlas smart thermostat launch.\n\nWhat happened: our modem supplier, Quanta Radio, told us the new low-power module will ship to our CM on Jan 26 instead of Dec 18. We discussed three options:\n1. Hold the launch, moving it from March 2 to April 13, and wait for the new module.\n2. Launch March 2 on the old module. Battery life drops to 9 months instead of 14, and we'd need FCC re-cert (~3 weeks).\n3. Launch March 2 in the US only on the old module, then EU in April with the new module.\n\nOutcome: Gail Moreno (GM, Home Devices) chose option 1, the six-week slip. Our retail partner HomeBase agreed to move their endcap slot to April 13 if we confirm by Jan 8.\n\nNot everyone agreed. Ian from marketing argued for option 3, because the March 2 date is tied to the spring promo and a slip costs us the promo co-op funds (~$350k). Ops (Sunita) was fine with the slip.\n\nThe whole plan assumes Quanta hits Jan 26. They've slipped twice before on this part. If they miss, we also lose the April endcap.",
+      "rubric": [
+        "Names concrete events that would reopen the choice, such as Quanta Radio missing or slipping the Jan 26 module date, or HomeBase not holding the April 13 slot.",
+        "Sets a specific date to look at the choice again regardless of events, for example at the Jan 8 HomeBase confirmation or right after Jan 26.",
+        "Records Ian's disagreement in favor of the US-first option 3 and his reason: losing ~$350k of spring promo co-op funds.",
+        "Explains the trigger (Quanta moving the module from Dec 18 to Jan 26) and that if nothing is confirmed by Jan 8, HomeBase's April endcap slot is not held.",
+        "Records Gail Moreno as the one who decided and December 15, 2026 as the date.",
+        "Shows near the top that the choice is settled."
+      ],
+      "why_skill_matters": "The request asks for a record of a timeline trade-off that was already made. It rests entirely on a supplier date that has slipped twice before, and a retail partner's conditional commitment has its own deadline. This makes it matter whether the answer sets reopening triggers and a review date (r09) and captures marketing's dissent and its cost argument (r10). It also tests the trigger and the default consequence of inaction (r01) and that the decider and date are recorded (r08)."
+    },
+    {
+      "id": "program-decision-docs-rules-8",
+      "title": "Telehealth video platform choice across clinical, finance and security",
+      "target_section": "Output Format",
+      "prompt": "I'm the TPM on our health system's virtual care program. We need to pick the video platform for telehealth visits, replacing our current Zoom for Healthcare setup. We run about 60k virtual visits a year. Here's where things are:\n\nCandidates:\n- Stay on Zoom for Healthcare. The contract ends June 30 and clinicians like it. But there's no native EHR launch, and manually sending links causes ~8% no-shows.\n- Epic-integrated video. It comes bundled with our EHR at $0 license cost. It needs the Epic upgrade that IT has slotted for Q2. Peer hospitals complain about its video quality.\n- ClearVisit, a specialty vendor. $6/visit, deep EHR integration, HITRUST certified, 4-month implementation.\n\nProgram goals: cut telehealth no-shows below 4%, launch 3-way interpreter calls by Q3, and stay within $450k/yr.\n\nWho's involved:\n- Dr. Amara Okafor, CMIO: she makes the final call\n- Finance (Ken Liu): needs to approve any spend over $250k\n- InfoSec (Beatriz Santos): must review the BAA and pen test results\n- Clinical IT (Raj Patel's team): does the integration\n- Clinic managers and front desk: need to know what's changing\n\nDr. Okafor picked ClearVisit at the Dec 10 governance meeting, contingent on InfoSec clearing the pen test by Feb 15. Write the full doc for the program file.",
+      "rubric": [
+        "Names Dr. Okafor as the decider, Ken Liu, Beatriz Santos and Raj Patel's team as consulted, and the clinic managers and front desk as only informed.",
+        "Gives Zoom, Epic-integrated video and ClearVisit each a coarse effort size and a high, medium or low risk rating.",
+        "Assesses each option against the goals of no-shows under 4%, interpreter calls by Q3 and spend within $450k/yr.",
+        "Lists conditions that would reopen the choice, such as InfoSec not clearing the pen test by Feb 15 or visit volume pushing ClearVisit's cost past $450k/yr.",
+        "Sets a fixed date to review the choice regardless of triggers, for example before the June 30 Zoom contract end or a set time after ClearVisit go-live.",
+        "Records Dr. Amara Okafor as the one who decided and Dec 10 as the decision date.",
+        "Starts with a title and shows the choice as settled, noting the pen-test condition."
+      ],
+      "why_skill_matters": "The request is a full program-file write-up for a healthcare vendor choice. It involves clinical, finance, security and IT groups in clearly different roles. There are three options with distinct effort and risk profiles, measurable program goals, and a decision made on a condition with a deadline. This makes it matter whether the answer separates decider, consulted and informed (r11) and gives each option effort, risk and goal fit (r04). It also tests reopening triggers and a fixed review date (r09), and recording the decider and date (r08)."
+    }
+  ]
+}

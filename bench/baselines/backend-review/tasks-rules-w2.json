@@ -1,0 +1,95 @@
+{
+  "format_version": 1,
+  "skill": "backend-review",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-16T23:37:23.644Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "cbb383ef02a09c87a801a5535c3084f6efa6187a68131425ab4e7e0cc441863e",
+  "scenarios": [
+    {
+      "id": "backend-review-rules-1",
+      "title": "Course section enrollment with instructor overrides",
+      "target_section": "Stated Rules",
+      "prompt": "Pre-PR sanity check on the enrollment service. Here's the relevant part of docs/enrollment-rules.md:\n\n> Section capacity is hard. An enrollment is accepted only while the enrolled count stays at or below `capacity`. Department admins can grant overrides; a section may carry up to and including 3 override seats beyond capacity, never more.\n\nNew code:\n\n```ts\nexport const enroll = async (event: APIGatewayProxyEvent) => {\n  const { sectionId, studentId, override } = JSON.parse(event.body ?? '{}');\n  const section = await sections.get(sectionId);\n  const limit = override ? section.capacity + 3 : section.capacity;\n\n  if (section.enrolled + 1 >= limit) {\n    return { statusCode: 409, body: 'Section full' };\n  }\n\n  await sections.update(sectionId, { enrolled: section.enrolled + 1 });\n  await enrollments.put({\n    pk: `SECTION#${sectionId}`,\n    sk: `STUDENT#${studentId}`,\n    override: !!override,\n  });\n  return { statusCode: 201, body: 'ok' };\n};\n\nexport const listBySemester = async (event: APIGatewayProxyEvent) => {\n  const term = event.queryStringParameters?.term;\n  return enrollments.scan({ FilterExpression: `semester = '${term}'` });\n};\n```\n\n`sections` and `enrollments` are our thin wrappers over the DocumentClient, same as every other handler uses. Registration opens Monday and we usually get a few thousand requests in the first minute. Anything I should fix before I open it?",
+      "rubric": [
+        "Identifies that `section.enrolled + 1 >= limit` rejects the enrollment that would bring the count exactly to capacity, contradicting the documented \"at or below `capacity`\" wording, and refers to that line of enrollment-rules.md.",
+        "Notes that the override path has the same off-by-one, so only 2 of the 3 override seats the docs allow (\"up to and including 3\") can actually be used.",
+        "Treats incrementing `enrolled` and writing the enrollment row as two independent calls as merge-blocking, and recommends a single TransactWriteItems (or equivalent atomic write) covering both.",
+        "Points out that reading `enrolled` and then writing `enrolled + 1` lets concurrent requests at registration open overbook the section, and recommends a conditional update on the counter (for example a condition that enrolled is below the limit).",
+        "Flags the `semester = '${term}'` filter built from the query string as an injection risk that blocks merging, and notes that sectionId, studentId and override from the body are used without validation.",
+        "Findings are ordered from most to least severe, with merge blockers kept apart from lesser fixes and optional remarks."
+      ],
+      "why_skill_matters": "The request pastes a documented capacity rule with inclusive wording plus a handler whose comparison excludes the boundary, and a counter-plus-record write done as two calls on a read-then-write path under heavy concurrent load. This makes the documented-rule check (r01) and the atomic multi-item write and conditional write rule (r05) matter, while the string-built filter tests the injection guard."
+    },
+    {
+      "id": "backend-review-rules-2",
+      "title": "Contractor patch adding appointment cancellation to a patient portal",
+      "target_section": "Input and Access",
+      "prompt": "A contractor sent this patch for our patient portal API. I'm the tech lead and I'd like your honest take before I merge it.\n\nExisting handlers (unchanged):\n\n```ts\nexport const create = withPatientAuth(async (event, ctx) => {\n  const body = parseCreate(event.body);\n  return ok(await appointmentStore.create(ctx.patientId, body));\n});\n\nexport const reschedule = withPatientAuth(async (event, ctx) => {\n  const body = parseReschedule(event.body);\n  return ok(await appointmentStore.reschedule(ctx.patientId, event.pathParameters!.id, body));\n});\n```\n\nNew in the patch:\n\n```ts\nimport { ddb } from '../lib/ddb';\nimport { UpdateCommand } from '@aws-sdk/lib-dynamodb';\n\nexport const cancel = async (event: APIGatewayProxyEvent) => {\n  try {\n    const id = event.pathParameters?.id;\n    const patientId = event.headers['x-patient-id'];\n    await ddb.send(new UpdateCommand({\n      TableName: process.env.TABLE,\n      Key: { pk: `PATIENT#${patientId}`, sk: `APPT#${id}` },\n      UpdateExpression: 'SET #s = :c',\n      ExpressionAttributeNames: { '#s': 'status' },\n      ExpressionAttributeValues: { ':c': 'CANCELLED' },\n    }));\n    return ok({ cancelled: id });\n  } catch (e) {\n    console.log('error');\n    return ok({ cancelled: false });\n  }\n};\n```\n\nserverless.yml adds `DELETE /appointments/{id}` pointing at `cancel`. The contractor says it's tested and works.",
+      "rubric": [
+        "Flags that `cancel` is not wrapped in `withPatientAuth` like `create` and `reschedule`, so anyone can hit the DELETE route and cancel appointments, and treats this as merge-blocking.",
+        "Points out that taking the patient id from the `x-patient-id` header lets a caller cancel another patient's appointments, and says it must come from the authenticated context (`ctx.patientId`).",
+        "Treats the direct `ddb.send(new UpdateCommand(...))` as blocking because the sibling handlers go through `appointmentStore`, and recommends adding a cancel method on that store instead.",
+        "Calls out that the catch block swallows every failure, logs only 'error' without the appointment id or a request id, and still returns a success response, and recommends handling specific errors and returning a real error status.",
+        "Findings are ordered from most to least severe, with merge blockers kept apart from lesser fixes and optional remarks."
+      ],
+      "why_skill_matters": "The patch adds a mutating route next to two routes wrapped in an auth helper, but the new one has no wrapper and trusts a header for identity; it also bypasses the existing appointment store with a raw DynamoDB call. This makes the sibling-auth comparison (r07) and the bypassed data-access layer (r02) matter, with a swallowing catch as the error-handling guard."
+    },
+    {
+      "id": "backend-review-rules-6",
+      "title": "Device ownership transfer and firmware search for an IoT registry",
+      "target_section": "Type Safety",
+      "prompt": "quick look? want to merge after lunch. Two new endpoints on the device registry.\n\nFor context, everything else in the registry goes through `deviceStore` (`getById`, `listByOwner`, `setOwner`, `listByFirmware`).\n\n```ts\nimport { ddb } from '../lib/ddb';\nimport { GetCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';\nimport { deviceStore } from '../stores/device-store';\n\nexport const transferDevice = async (event: APIGatewayProxyEvent) => {\n  const { deviceId } = event.pathParameters!;\n  const { newOwnerId } = JSON.parse(event.body!);\n  const caller = event.requestContext.authorizer!.claims.sub;\n\n  const res = await ddb.send(new GetCommand({\n    TableName: DEVICES,\n    Key: { pk: `DEVICE#${deviceId}` },\n  }));\n  if (res.Item!.ownerId !== caller) return forbidden();\n\n  await deviceStore.setOwner(deviceId, newOwnerId);\n  return ok();\n};\n\nexport const searchDevices = async (event: any) => {\n  const fw = event.queryStringParameters?.firmware ?? '';\n  const res = await ddb.send(new ScanCommand({\n    TableName: DEVICES,\n    FilterExpression: 'firmwareVersion = ' + fw,\n  }));\n  return ok(res.Items);\n};\n```\n\nDecommissioned devices get deleted from the table, but people still paste old device ids from support emails all the time.",
+      "rubric": [
+        "Flags `res.Item!.ownerId` as merge-blocking: an unknown or decommissioned deviceId returns no Item, so the handler throws instead of returning a 404.",
+        "Calls out `event: any` in `searchDevices` and asks for the proper API Gateway event type.",
+        "Treats the direct GetCommand and ScanCommand calls as blocking because the registry already goes through `deviceStore`, and points to `getById` / `listByFirmware` as the existing replacements.",
+        "Flags the firmware filter built by concatenating the query string as an injection risk that blocks merging, recommends expression attribute values, and notes `newOwnerId` is not validated.",
+        "Findings are ordered from most to least severe, with merge blockers kept apart from lesser fixes and optional remarks."
+      ],
+      "why_skill_matters": "The new handlers dereference an optional GetCommand result with a non-null assertion although deleted device ids are common, type the event as any, and call DynamoDB directly while the registry already has a store with matching methods. This makes the null-check and any rule (r04) and the bypassed data-access layer rule (r02) matter, with a string-concatenated filter as the injection guard."
+    },
+    {
+      "id": "backend-review-rules-7",
+      "title": "Releasing unsold rooms from a hotel group block",
+      "target_section": "DynamoDB Operations",
+      "prompt": "Ticket HTL-311: \"Front desk needs to release unsold rooms from a group block back to general inventory. Only sales and front desk roles may do this.\"\n\nOur booking service is small: every handler talks to the DocumentClient directly, there's no data layer in between and we're not planning to add one.\n\nRoutes before / after:\n\n```ts\napi.post('/blocks', requireRole('sales'), createBlock);\napi.put('/blocks/:id', requireRole('sales'), updateBlock);\n+api.patch('/blocks/:id/release', releaseRooms);\n```\n\nNew handler:\n\n```ts\nexport async function releaseRooms(req: Request, res: Response) {\n  const count = Number(req.body.count);\n  const key = { pk: `BLOCK#${req.params.id}`, sk: 'META' };\n\n  await doc.update({\n    TableName: T,\n    Key: key,\n    UpdateExpression: 'SET heldRooms = heldRooms - :n, availableRooms = availableRooms + :n',\n    ExpressionAttributeValues: { ':n': count },\n  }).promise();\n\n  const { Item } = await doc.get({ TableName: T, Key: key }).promise();\n  res.json(Item);\n}\n```\n\nCan you review this? It's my first change in this service.",
+      "rubric": [
+        "Flags that the new release route has no `requireRole(...)` check while the create and update block routes do, so a caller with no credentials can change room counts, and treats it as merge-blocking (noting the ticket allows sales and front desk).",
+        "Points out that the `doc.get` after `doc.update` on the same key is an extra round trip and recommends `ReturnValues: 'ALL_NEW'` on the update instead.",
+        "Does not call the direct DocumentClient usage a layering violation or demand a new data layer, given the service uses the DocumentClient directly in every handler.",
+        "Flags that `count` comes from the body unvalidated (NaN, negative, larger than heldRooms) and recommends validating it and guarding the update with a condition such as `heldRooms >= :n`.",
+        "Findings are ordered from most to least severe, with merge blockers kept apart from lesser fixes and optional remarks."
+      ],
+      "why_skill_matters": "A new mutating route is added next to two role-guarded ones without any role check, and the handler re-reads the item it just updated; the user also states the service has no data layer by design. This makes the sibling-auth comparison (r07), the extra-read rule (r06) and the \"don't demand a missing layer\" side of r02 matter, with an unvalidated numeric input as the guard."
+    },
+    {
+      "id": "backend-review-rules-8",
+      "title": "Creator payout record builder consolidation",
+      "target_section": "Review Checklist",
+      "prompt": "I'm the author of this cleanup PR and my reviewer is out this week. What would you block on?\n\nPR \"Consolidate payout record building\":\n\n```\ndeleted   src/payouts/legacy.ts            (buildPayoutRecord, formatPayoutMemo)\nadded     src/payouts/payout-builder.ts    (class PayoutBuilder: forCreator, withPeriod, build)\n\nsrc/payouts/index.ts\n  export { PayoutBuilder } from './payout-builder';\n  export { buildPayoutRecord } from './legacy';   // kept so nothing breaks\n\nsrc/jobs/monthly-close.ts   (untouched)\n  import { formatPayoutMemo } from '../payouts/legacy';\n\ndocs/payouts.md   (untouched)\n  \"Use buildPayoutRecord(creator, period) to create a payout row.\"\n```\n\ncloseMonth after the change:\n\n```ts\nexport async function closeMonth(period: string) {\n  const out: Payout[] = [];\n  for (const c of await creatorStore.listActive()) {\n    try {\n      const p = new PayoutBuilder().forCreator(c).withPeriod(period).build();\n      await payoutStore.put(p);\n      out.push(p);\n    } catch (e) {\n      logger.warn('skip');\n    }\n  }\n  return out;\n}\n```\n\nTests:\n\n```ts\nlet created: Payout[] = [];\n\nbeforeAll(async () => {\n  await seedCreators([\n    { id: 'c-ana', handle: 'ana', country: 'PT', payoutMethod: 'sepa' },\n    { id: 'c-max', handle: 'max', country: 'DE', payoutMethod: 'sepa' },\n    { id: 'c-zed', handle: 'zed', country: 'US', payoutMethod: 'ach' },\n  ]);\n});\n\ntest('closes the month', async () => {\n  created = await closeMonth('2026-11');\n  expect(created).toHaveLength(3);\n});\n\ntest('payouts are sorted by amount', async () => {\n  const rows = await payoutStore.listByPeriod('2026-11');\n  expect(rows[0].creatorId).toBe('c-ana');\n  expect(rows[2].creatorId).toBe('c-zed');\n});\n\ntest('memo format', () => {\n  expect(created[0].memo).toBe('Nov 2026 payout — c-ana');\n});\n```\n\n`listByPeriod` queries `pk = PERIOD#<period>`, sort key `CREATOR#<creatorId>`. There's a `buildCreator()` helper in test/builders that the rest of the suite uses.",
+      "rubric": [
+        "Notes that `index.ts` still re-exports `buildPayoutRecord` from the deleted `legacy.ts`, so the build breaks rather than \"nothing breaks\".",
+        "Points out that `monthly-close.ts` still imports `formatPayoutMemo` from the deleted module and that docs/payouts.md still tells readers to use `buildPayoutRecord`.",
+        "Flags 'memo format' as merge-blocking because it reads `created`, which is only filled by the earlier 'closes the month' test, so it fails when run alone or reordered.",
+        "Notes that the `rows[0]` / `rows[2]` assertions pass only because the sort key is the creator id (not amount, as the test name claims), recommends order-independent checks, and recommends `buildCreator()` over the inline creator objects.",
+        "Calls out the per-creator catch that logs only 'skip' and moves on, hiding which creator and period failed and why, and recommends specific handling and logging with creator id and period."
+      ],
+      "why_skill_matters": "The PR deletes a module while an index re-export, an untouched job import and a docs page still point at it; the test suite passes state between tests and asserts on positions that only line up because of the sort key, with inline data despite an existing builder. This makes the leftover-references rule (r03) and the order-dependent-tests rule (r08) matter, with a log-and-skip catch as the error-handling guard."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "backend-review-rules-3",
+        "backend-review-rules-4",
+        "backend-review-rules-5"
+      ]
+    }
+  ]
+}

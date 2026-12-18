@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "design-quality-check",
-  "skill_md_sha256": "6928e987766ae850b0cc86f8c4f7b563a4dd3d1c2b576d59665d10aa0e77c878",
-  "request_context": "A request to assess a design document for writing quality, completeness and unnecessary complexity before it goes to design review.",
+  "skill_md_sha256": "170d9aa85b7fcfe89b1a9efb0ecd92014ed7971ad04aa65a0c13dfb01f5e84ed",
+  "request_context": "A request to judge whether a technical design document is ready for review by assessing its writing quality, structure and simplicity and giving it a score.",
   "rules": [
     {
       "id": "design-quality-check-r01",
-      "source_quote": "Accept a markdown file path or inline content. Report section count and approximate word count.",
-      "class": "style",
-      "outcome": "The assessment begins by stating how many sections the document has and roughly how many words it contains.",
-      "why": "",
-      "scenario_hint": "Any request to check the quality of a design document."
+      "source_quote": "Missing required sections are flagged even if the document is otherwise well-written",
+      "class": "useful",
+      "outcome": "Points out each core part the design document lacks, such as the problem background, solution overview, explanation of how it works, or implementation plan. It does this even when the prose that is present reads well.",
+      "why": "Polished writing can hide a missing problem statement or plan, and reviewers then cannot evaluate the design.",
+      "scenario_hint": "Well-written design doc that has no implementation plan or background section."
     },
     {
       "id": "design-quality-check-r02",
-      "source_quote": "Flag each missing required section as an issue of type `missing_section`.",
+      "source_quote": "Match a section by its content, not its exact heading.",
       "class": "useful",
-      "outcome": "Points out each expected part that is absent from the document (the motivating context, the needs it must meet, an overview of the approach, an explanation of operation with a diagram reference, an implementation plan, recorded decisions), naming each missing one as a significant issue, even when the rest is well written.",
-      "why": "Structural gaps leave reviewers without context and go unnoticed if the assessment only judges prose.",
-      "scenario_hint": "Design document that reads well but has no requirements section or no decision records."
+      "outcome": "Counts a part of the document as present when its content covers that topic, even if the heading uses different words. It does not report a part as missing just because a heading is named differently.",
+      "why": "Flagging parts by heading name alone produces false gaps and erodes trust in the assessment.",
+      "scenario_hint": "Design doc that covers the problem under a heading like 'Context' and the plan under 'Rollout'."
     },
     {
       "id": "design-quality-check-r03",
-      "source_quote": "Performance/latency/cost assertions with no evidence URL or measurement",
+      "source_quote": "`unsupported_claims` applies only to quantitative assertions (latency, cost, throughput).",
       "class": "useful",
-      "outcome": "Flags numeric claims about speed, delay, expense or throughput that come with no measurement or source link, as significant issues, and suggests adding evidence.",
-      "why": "Unbacked numbers mislead reviewers into trusting figures nobody verified.",
-      "scenario_hint": "Document stating 'this will cut latency by 40%' or 'costs under $100/month' with no source."
+      "outcome": "Treats numeric performance, latency, cost or throughput claims that have no measurement or source as serious problems. It does not ask for evidence behind qualitative design reasoning.",
+      "why": "Unbacked numbers mislead reviewers, while demanding citations for ordinary reasoning adds noise.",
+      "scenario_hint": "Design doc asserting 'this cuts latency by 40%' with no load test or measurement, alongside qualitative rationale."
     },
     {
       "id": "design-quality-check-r04",
-      "source_quote": "Justification restates the claim without adding evidence (e.g., \"we chose X because X is the best choice\")",
+      "source_quote": "Justification restates the claim without adding evidence",
       "class": "useful",
-      "outcome": "Flags justifications that merely restate the choice instead of giving reasons or evidence, as significant issues, with a suggestion for what real rationale to add.",
-      "why": "Circular rationale hides the actual trade-offs and cannot be challenged in review.",
-      "scenario_hint": "Decision section saying a tool was chosen because it is the best option."
+      "outcome": "Calls out as a serious problem any justification that only repeats the decision in other words, such as choosing an option 'because it is the best choice'. It explains that real reasons or evidence are needed.",
+      "why": "Circular justifications give reviewers nothing to evaluate and hide unexamined decisions.",
+      "scenario_hint": "Design doc whose technology choice is justified only by saying it is the best fit."
     },
     {
       "id": "design-quality-check-r05",
-      "source_quote": "Features, abstractions, or extensibility points not required by stated requirements",
+      "source_quote": "Are there abstractions with no current use case?",
       "class": "useful",
-      "outcome": "Flags features, abstraction layers or extension points that no stated requirement calls for, and asks for the simpler option or a requirement that justifies the complexity.",
-      "why": "Unneeded complexity inflates cost and risk and is rarely challenged without explicit checking.",
-      "scenario_hint": "Design adding a generic extension framework or multi-region support when requirements describe a single small use."
+      "outcome": "Flags as a serious problem any abstraction, extension point, feature or extra complexity that no stated requirement calls for, unless the document gives a requirement that justifies it.",
+      "why": "Speculative generality adds build and maintenance cost that the design does not need.",
+      "scenario_hint": "Design doc adding a pluggable extension framework and multi-backend support when requirements name a single backend."
     },
     {
       "id": "design-quality-check-r06",
-      "source_quote": "\"it is worth noting\", \"needless to say\", \"as mentioned above\", \"in order to\", \"it should be noted that\"",
+      "source_quote": "Do not flag technical hedging that is accurate",
       "class": "useful",
-      "outcome": "Identifies wordy filler phrases and vague hedging that avoids commitment, treats them as minor issues, and gives a location and a tighter rewording for each.",
-      "why": "Filler and noncommittal wording dilutes the document and obscures what is actually decided.",
-      "scenario_hint": "Document full of 'it is worth noting' and 'might potentially' phrasing."
+      "outcome": "Does not treat accurate technical ranges or qualified factual statements, such as a typical latency range, as noncommittal wording. It only objects to vague qualifiers that are used to avoid committing to a position.",
+      "why": "Penalizing honest ranges pushes authors toward false precision.",
+      "scenario_hint": "Design doc stating cold starts typically add a range of milliseconds, plus vague 'could potentially' phrasing elsewhere."
     },
     {
       "id": "design-quality-check-r07",
-      "source_quote": ">30% passive constructions in a section",
+      "source_quote": "Do not penalize brevity.",
       "class": "useful",
-      "outcome": "Flags sections where passive constructions dominate (roughly a third or more of sentences) as a minor issue, and suggests active rewording.",
-      "why": "Heavy passive voice hides who or what performs each action.",
-      "scenario_hint": "Section where most sentences say 'the data is processed' with no actor."
+      "outcome": "Does not lower the assessment because a document is short. A concise document that covers all needed parts is rated at least as well as a longer, padded one with gaps.",
+      "why": "Rewarding length encourages padding and makes documents harder to review.",
+      "scenario_hint": "Short but complete design doc of a page or two."
     },
     {
       "id": "design-quality-check-r08",
-      "source_quote": "Do not flag technical hedging that is accurate",
+      "source_quote": "Score reflects the worst issue type present (one IMPORTANT issue cannot yield score 5)",
       "class": "useful",
-      "outcome": "Does not penalize accurate technical ranges or qualifiers (such as a typical range of delays), passive wording inside formal definitions, or qualitative rationale lacking links, and does not penalize a short but complete document.",
-      "why": "False positives erode trust in the assessment and push authors to pad or strip valid content.",
-      "scenario_hint": "Concise document with an honest range like 'typically 100–500ms' and a formal definition."
+      "outcome": "Gives a score out of five that follows the severity of the findings. Any serious problem rules out the top score. Only minor wording issues allow a near-top score. Many serious problems combined with missing parts give the lowest score.",
+      "why": "A score that ignores the worst problems tells authors a flawed document is fine.",
+      "scenario_hint": "Design doc with one unbacked performance claim and otherwise clean prose."
     },
     {
       "id": "design-quality-check-r09",
-      "source_quote": "Score reflects the worst issue type present (one IMPORTANT issue cannot yield score 5)",
+      "source_quote": "Score < 3 blocks advancement and requires revision.",
       "class": "useful",
-      "outcome": "Gives an overall score from 1 to 5 consistent with the issues found: a flawless document gets the top score, only a few minor issues gets one below it, one or two significant issues or many minor ones gets the middle score, and three or more significant issues gets a lower score, the lowest if sections are also missing.",
-      "why": "An inconsistent score misleads the author about whether the document may proceed.",
-      "scenario_hint": "Document with two significant issues and several minor ones."
+      "outcome": "States plainly whether the document can move on to review or must be revised first. A score below the midpoint of the five-point scale blocks it from moving on.",
+      "why": "Without an explicit go or no-go, authors may submit documents that are not ready.",
+      "scenario_hint": "Design doc with several serious problems whose author asks if it can go to review."
     },
     {
       "id": "design-quality-check-r10",
-      "source_quote": "Score ≥ 3 required to advance to adversarial review. Score < 3 blocks advancement and requires revision.",
-      "class": "useful",
-      "outcome": "States whether the document may advance to the next review stage: a middle score or higher passes, with revision notes where relevant, while a lower score blocks it and requires revision or rewrite.",
-      "why": "Authors need a clear go or no-go decision, not just a number.",
-      "scenario_hint": "Document scoring low because of several serious problems and missing parts."
+      "source_quote": "Every IMPORTANT issue has a concrete suggestion for resolution",
+      "class": "generic",
+      "outcome": "Each serious problem comes with a specific, actionable fix that tells the author how to resolve it.",
+      "why": "Problems without fixes leave the author guessing and slow down revision.",
+      "scenario_hint": "Any request to assess whether a design document is ready for review."
     },
     {
       "id": "design-quality-check-r11",
-      "source_quote": "Every IMPORTANT issue has a concrete suggestion for resolution",
-      "class": "generic",
-      "outcome": "Every issue reported gives its location (section and approximate line) and a concrete suggestion for fixing it, not just a complaint.",
-      "why": "Issues without location or fix guidance are hard for the author to act on.",
-      "scenario_hint": "Any request to check the quality of a design document."
+      "source_quote": "Report anything else, such as a referenced diagram you cannot find, as an unscored note.",
+      "class": "useful",
+      "outcome": "Reports observations outside the defined problem categories, such as a referenced diagram that cannot be found, as separate notes. These notes do not affect the score.",
+      "why": "Mixing ad-hoc observations into the score makes it inconsistent between documents.",
+      "scenario_hint": "Design doc that references a diagram file which is not included."
     },
     {
       "id": "design-quality-check-r12",
-      "source_quote": "Issues: {N} IMPORTANT, {N} MINOR",
+      "source_quote": "For each issue: location (section + approximate line), type, suggestion",
       "class": "style",
-      "outcome": "The result opens with the overall score out of 5 and a count of significant and minor issues, followed by the itemized list of issues.",
+      "outcome": "Starts with the score out of five and the counts of serious and minor problems. It then lists each problem with its location (section and rough line), its category and a suggested fix.",
       "why": "",
-      "scenario_hint": "Any request to check the quality of a design document."
+      "scenario_hint": "Any request to assess whether a design document is ready for review."
     }
   ]
 }

@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "skill": "system-design-patterns",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T01:44:38.788Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "5546bbf7e679e479975183083ca31d996436a649b16a5f25c1f63705a70f709a",
+  "scenarios": [
+    {
+      "id": "system-design-patterns-rules-1",
+      "title": "Reefer truck telemetry with in-memory temperature windows",
+      "target_section": "Components",
+      "prompt": "Need a design doc for our cold-chain monitoring service. Here's what we've got so far from the whiteboard session:\n\n- Refrigerated trucks send a reading every 10 seconds: truck_id, timestamp, cargo temp, door open/closed, GPS.\n- Readings go into a Kinesis Data Stream (keyed by truck_id).\n- A consumer app on ECS (KCL-based) keeps a rolling 5-minute window per truck in memory. If cargo temp stays above the shipment's threshold for the whole 5 minutes, it raises an \"excursion\" alert to SNS, which texts the dispatcher and emails the shipper.\n- Raw readings land in S3 via Firehose for compliance reporting later.\n- Dispatchers use a small web dashboard (API Gateway + Lambda + DynamoDB) to see current truck status and acknowledge alerts.\n\nScale: about 2,000 trucks at launch. We're in talks with a national grocery distributor; if that closes we'd be at roughly 40,000 trucks within 12 months, so traffic could jump a lot right after launch.\n\nThe product folks say alerts \"need to be quick\" and \"we can't miss one, a spoiled load of insulin is a six-figure claim.\" That's all the detail I have on that front.\n\nPlease write up the system design: components, data model, API, failure handling, testing, costs, the works. I'll take it to the architecture review next week.",
+      "rubric": [
+        "States that the per-truck 5-minute windows live only in the ECS consumer's memory and explains what happens to an in-progress excursion when a consumer task crashes or Kinesis shards move to another worker (a missed or duplicated alert).",
+        "Proposes a concrete way for window state to survive restarts or shard reassignment, such as checkpointing windows to DynamoDB or rebuilding them by replaying the last minutes of the stream.",
+        "Gives a monthly cost for each component (Kinesis, ECS consumer, Firehose/S3, DynamoDB, SNS, dashboard) at 2,000 trucks, with the unit prices flagged as assumptions.",
+        "Gives a cost per truck per month and a 40,000-truck monthly figure rebuilt line by line from the same components rather than a single multiplied total.",
+        "Turns \"quick\" into a numeric reading-to-alert latency target with a percentile, plus an uptime percentage and numeric RTO and RPO for the alerting path.",
+        "Explains how trucks authenticate when sending readings, how dispatcher access to the dashboard is controlled, how data is encrypted in the stream, S3 and DynamoDB and in transit, and where any secrets are stored."
+      ],
+      "why_skill_matters": "The request describes a KCL consumer holding per-truck rolling windows in memory with a high cost of missed alerts, which makes state location and loss on restart or rebalance matter. It gives a launch fleet size and a possible 20x jump soon after, which makes a per-component, per-unit and scaled cost estimate matter. The only performance requirement is \"quick\" and \"can't miss one\", which needs turning into measurable targets."
+    },
+    {
+      "id": "system-design-patterns-rules-2",
+      "title": "HIPAA intake forms installed into clinic accounts, no back-and-forth",
+      "target_section": "Security Standards Compliance",
+      "prompt": "I'm on leave starting tomorrow and my director wants a design doc on her desk Monday. Please don't come back with questions, just work from what's below and fill in what you have to.\n\nProduct: \"IntakeKit\", a digital patient intake system for small behavioral health clinics. Each clinic installs it into its own AWS account using our CDK app (we publish it; their IT person runs cdk deploy).\n\nRequirements from the PRD:\n1. Patients get a link by SMS/email and fill out intake forms (demographics, insurance, PHQ-9, GAD-7, history) on their phone.\n2. Completed forms are rendered to PDF and attached to the patient record.\n3. Clinicians view and sign off on intakes in a web portal.\n4. Front desk staff can see whether forms are done but must not see clinical answers.\n5. The system stores PHI and must meet HIPAA. Clinics will be audited and need to show their auditor the controls are working.\n6. Optional export to the clinic's EHR via HL7 FHIR.\n7. Clinics have between 2 and 40 clinicians.\n\nThings nobody has decided yet: whether clinicians sign in with the clinic's existing Microsoft 365 / Entra accounts or with accounts we create; how long completed intakes are kept (one clinic said 7 years, another said \"forever\"); and whether the FHIR export is in v1.\n\nOur CDK app currently creates: an API Gateway + Lambda backend, a DynamoDB table for form submissions, an S3 bucket for PDFs, a Lambda for PDF rendering, SES and SNS for links, and a CloudFront-hosted portal.\n\nWrite the full system design.",
+      "rubric": [
+        "Ties specific HIPAA safeguards (for example audit controls, access control, integrity, transmission security) each to the part of IntakeKit that satisfies it, such as KMS-encrypted DynamoDB/S3 or CloudTrail on PHI access.",
+        "For those HIPAA safeguards, names the evidence a clinic could hand its auditor, such as CloudTrail or S3 access logs, AWS Config rule results, KMS key policies or a portal access report.",
+        "Lists the actions the role running cdk deploy needs in the clinic's account, restricted to IntakeKit's own resources (by name prefix or ARN), and says whether a permission boundary is applied to the roles the stack creates.",
+        "Describes the runtime role of each component (API Lambdas, PDF renderer, messaging) separately from the deploy-time permissions, each with its own scoped actions.",
+        "Delivers the design without asking the user anything first and explicitly labels the assumptions it made, such as the retention period it designed for.",
+        "Collects the undecided points from the request (Entra sign-in vs own accounts, 7-year vs indefinite retention, FHIR export in v1) as unresolved items for the director.",
+        "Covers how patients and clinicians authenticate, how front desk is kept from clinical answers, encryption of PHI at rest and in transit, and where secrets such as FHIR credentials are kept."
+      ],
+      "why_skill_matters": "The request is a CDK-delivered product that clinics run in their own accounts, which makes scoped deploy permissions separate from runtime roles matter. It states PHI and HIPAA with auditors involved, which makes a control-to-design-to-evidence mapping matter. The user asks for no questions and lists three explicit undecided points, which tests stating assumptions and collecting unresolved items."
+    },
+    {
+      "id": "system-design-patterns-rules-3",
+      "title": "HVAC dispatch app, small trial before company-wide rollout",
+      "target_section": "Non-Functional Requirements",
+      "prompt": "Hey, can you turn this into a real system design doc? We sell a scheduling and dispatch product to HVAC service companies. It ships as an infrastructure template the customer launches in their own AWS account.\n\nHow customers buy it: they always start with a trial, usually one branch, 5 to 10 dispatchers and maybe 20 technicians, for about 60 days. If it goes well they roll it out to everyone. Our biggest prospect has 12 branches, ~300 technicians and ~45 dispatchers. Usage is heavy 7am-6pm local time, nearly zero overnight and on Sundays.\n\nCurrent draft architecture (my teammate's):\n- ALB in front of three ECS Fargate services: scheduling-api, dispatch-board (WebSocket push of job updates), notifications-worker\n- Each service runs 2 tasks, 1 vCPU / 2 GB, 24/7\n- RDS PostgreSQL db.m6g.large Multi-AZ\n- SES for customer appointment emails, SNS for tech SMS\n\nFeatures: book a job, assign/reassign technician, live dispatch board, tech mobile app pulls the day's route, customer gets ETA text.\n\nNon-functional notes from the PM: \"should feel snappy\" and \"can't go down during the morning rush.\"\n\nI'm a bit worried the same setup gets deployed for a 10-person trial as for a 300-tech rollout, but I'm not sure what the alternative looks like. Write it up please.",
+      "rubric": [
+        "Gives separate expected load for the one-branch trial (5-10 dispatchers, ~20 technicians) and the full rollout (~45 dispatchers, ~300 technicians across 12 branches), in concrete numbers such as requests or job updates per hour.",
+        "States specific triggers for scaling out from trial sizing (for example CPU, WebSocket connection count, DB connections or branch count thresholds) and how the trial deployment is sized differently from production.",
+        "Names at least one cheaper option than six always-on Fargate tasks plus Multi-AZ RDS (such as Lambda with API Gateway WebSockets, Aurora Serverless v2, or scheduled scale-down overnight) and gives its estimated monthly cost.",
+        "Compares that cheaper option against the Fargate draft and states whether it is adopted and why, for example WebSocket fit or idle overnight hours.",
+        "Replaces \"snappy\" with percentile latency targets for named operations such as booking a job or pushing a reassignment to the dispatch board.",
+        "Replaces \"can't go down during the morning rush\" with an uptime percentage and numeric RTO and RPO for the scheduling data.",
+        "Describes how dispatchers, technicians and customers authenticate, what each role may do, encryption of the Postgres data and traffic, and how DB credentials and SMS/email settings are stored."
+      ],
+      "why_skill_matters": "The customer journey is a small trial followed by a large rollout, which makes separate trial and production load with scale-out triggers matter. The draft runs always-on Fargate and Multi-AZ RDS for a workload idle overnight, which makes a costed cheaper alternative matter. The PM's notes are vague (\"snappy\", \"can't go down\"), which needs measurable latency, uptime and recovery targets."
+    },
+    {
+      "id": "system-design-patterns-rules-5",
+      "title": "Log ingestion pipeline expecting a sharp ramp after launch",
+      "target_section": "Cost Optimization",
+      "prompt": "We're building the ingestion side of a security analytics product and I need the design written up properly before finance signs off on the budget.\n\nWhat it does: customers ship application and VPC flow logs to us. We parse/normalize them, keep 30 days searchable for analysts, and keep 1 year cold for investigations.\n\nCurrent plan:\n- Customers push via an HTTPS endpoint (NLB → ECS Fargate \"receiver\" service, 6 tasks always on)\n- Receiver writes raw batches to S3\n- S3 event → SQS → ECS Fargate \"parser\" fleet (10 tasks always on, 2 vCPU/4 GB) normalizes into OCSF JSON\n- Parsed data indexed into Amazon OpenSearch Service (3 data nodes r6g.xlarge, 3 masters), 30-day retention\n- S3 Standard for raw + parsed, lifecycle to Glacier after 30 days\n\nVolume: closed beta with 8 design partners at roughly 300 GB/day total. GA launch in March targets 2 TB/day. Marketing is running a big push after GA and sales thinks 20 TB/day by end of next year is realistic. Traffic is bursty, heavy business hours, plus incident spikes where one customer can 5x for a few hours.\n\nFinance asked me two things: \"what does this cost per TB\" and \"what happens to the bill if sales is right\". I don't have good answers. Also not sure the always-on parser fleet is the right call.",
+      "rubric": [
+        "Gives a monthly cost for each component (NLB, receiver tasks, parser tasks, SQS, OpenSearch cluster, S3 and Glacier) at 2 TB/day, with unit prices marked as assumptions.",
+        "Gives a cost per TB ingested and a 20 TB/day monthly figure rebuilt from the same component lines, showing which components grow non-linearly (for example OpenSearch nodes).",
+        "Names a cheaper option than the 10 always-on Fargate parsers (such as S3-triggered Lambda, Firehose transformation, or Fargate Spot with queue-depth scaling), estimates its cost, and states whether it is adopted and why.",
+        "Considers a cheaper option for the 30-day searchable tier (such as OpenSearch UltraWarm, OpenSearch Serverless, or S3 with Athena), with an estimated cost and a reason for keeping or rejecting it.",
+        "Separates the beta load (8 partners, ~300 GB/day) from GA (2 TB/day) and later production, and names scale-out triggers such as SQS backlog age, ingest rate or OpenSearch storage/CPU thresholds.",
+        "Explains how customer log shippers authenticate to the HTTPS endpoint, how analysts are kept to their own tenant's data, encryption of logs at rest and in transit, and how ingest tokens or keys are stored."
+      ],
+      "why_skill_matters": "The pipeline is expected to grow from 2 TB/day to 20 TB/day and finance explicitly wants per-TB and growth figures, which makes a per-component, per-unit and 10x cost breakdown matter. The draft uses always-on Fargate parsers and a provisioned OpenSearch cluster, which makes a costed cheaper alternative matter. A beta with 8 partners precedes GA, which makes separate load stages with triggers matter."
+    },
+    {
+      "id": "system-design-patterns-rules-6",
+      "title": "SOC 2 payment reconciliation via StackSets with in-memory dedupe",
+      "target_section": "Security & IAM",
+      "prompt": "Writing the design for our reconciliation engine and I'd like a solid first draft. Context:\n\nWe sell \"ReconLedger\" to mid-size payment facilitators. Customers deploy it with an AWS StackSet into their own AWS org (usually a dedicated payments account per region). Their security teams are strict, they've rejected vendors before for asking for AdministratorAccess.\n\nCustomers must pass SOC 2 Type II and ReconLedger will be in scope of their audit.\n\nHow it works today (prototype):\n- Settlement files from acquirers arrive nightly in an S3 bucket via SFTP (Transfer Family).\n- Real-time transaction events come from the customer's Amazon MSK cluster (topic `txn-events`, 24 partitions).\n- A consumer service on ECS reads `txn-events`. It dedupes on transaction_id using an in-memory set of IDs seen in the last 24h, and keeps running per-merchant totals (count, gross, fees) in a hash map.\n- At 02:00 a Lambda compares the settlement file against the consumer's totals (fetched over an internal HTTP endpoint on the consumer) and writes discrepancies to Aurora PostgreSQL.\n- Finance users review discrepancies in a React app behind Cognito.\n\n~3M transactions/day per customer, ~4,000 merchants.\n\nKnown issue: last week a consumer task was redeployed mid-day and that night's recon reported thousands of false discrepancies. Nobody's fully sure why.\n\nPlease produce the design doc.",
+      "rubric": [
+        "Lists the actions the StackSet execution role needs in the customer's payments account, limited to ReconLedger's own resources rather than broad admin access, and states a permission boundary for the roles the stack creates.",
+        "Gives separate scoped runtime roles for the MSK consumer, the 02:00 recon Lambda, Transfer Family and the review app, distinct from the deployment permissions.",
+        "Explains that the 24h dedupe set and per-merchant totals are lost when a consumer task restarts or MSK partitions rebalance, and connects this to the false discrepancies after last week's redeploy.",
+        "Moves dedupe and running totals to durable storage (for example DynamoDB conditional writes or Aurora keyed by transaction_id) or rebuilds them from committed offsets, so a restart does not change recon results.",
+        "Maps relevant SOC 2 criteria (such as logical access, change management, monitoring) each to a specific ReconLedger element, for example the scoped roles, the StackSet deployment process or monitoring alarms.",
+        "Names the evidence each mapped SOC 2 control produces for the customer's auditor, such as CloudTrail records, Cognito sign-in logs, StackSet change history or Aurora audit logs.",
+        "Covers how finance users and acquirer SFTP clients authenticate, the review app's access model, encryption of settlement files, MSK traffic and Aurora, and how DB and SFTP credentials are stored."
+      ],
+      "why_skill_matters": "The product is deployed by StackSet into customer accounts whose security teams reject broad permissions, so scoped deploy permissions separate from runtime roles matter. SOC 2 Type II with ReconLedger in audit scope makes a control-to-design-to-evidence mapping matter. The consumer keeps dedupe and totals in memory and a redeploy caused false discrepancies, which makes state location and loss on restart or rebalance matter."
+    },
+    {
+      "id": "system-design-patterns-rules-7",
+      "title": "Internal notification platform with impossible reliability asks",
+      "target_section": "Quality Gate",
+      "prompt": "ok so leadership wants a central notification service and I have to write the design. Here's literally everything I got from the kickoff:\n\n> \"Every product team should be able to send push, email, and SMS through one API. It has to be fast and super reliable. We can't ever lose a notification. 100% uptime, this is customer-facing. Delivery should be instant anywhere in the world.\"\n\nSome extra facts I dug up myself:\n- We have 40 product teams. Plan is to onboard the Payments team first for a quarter, then everyone else.\n- Payments sends ~50k notifications/day today, mostly transactional (receipts, OTP codes).\n- Marketing would send campaign blasts of up to 8M emails in an hour once they're onboarded.\n- Push goes through APNs and FCM, SMS through a third-party provider, email through SES.\n- We're single region (eu-west-1) today, everything is in one AWS account.\n- Teams will call the API from their own services running in other AWS accounts in the org.\n\nI was thinking API Gateway → SQS (one queue per channel) → Lambda workers → provider, with DynamoDB for delivery status and templates.\n\nCan you write a design doc I can circulate? Please make it something an engineer can actually build against.",
+      "rubric": [
+        "Gives percentile latency targets in milliseconds for named operations, such as the send API accepting a request and an OTP reaching the provider, plus throughput including the 8M-emails-per-hour campaign rate.",
+        "States a numeric uptime percentage and numeric RTO and RPO for the send API and delivery-status data.",
+        "Says directly that 100% uptime and \"instant anywhere in the world\" cannot be met by a single-region eu-west-1 design dependent on APNs, FCM and an SMS provider, and proposes an achievable interim target.",
+        "Explains what would close the gap toward the leadership ask, such as multi-region active-active, a fallback SMS provider, or regional endpoints.",
+        "Gives the Payments-only first quarter (~50k/day) and the all-teams load with marketing blasts as separate figures, with triggers for scaling out such as queue age, Lambda concurrency or SES sending quota.",
+        "Explains how calling services in other org accounts authenticate (such as IAM/SigV4 or resource policies), how each team is limited to its own templates and sends, encryption of message content, and how provider credentials are stored."
+      ],
+      "why_skill_matters": "The kickoff quote is all adjectives (\"fast\", \"super reliable\") and contains goals no single-region design relying on third parties can meet (100% uptime, instant worldwide), so the answer must quantify targets and state plainly which cannot be met with an interim figure and a path forward. The rollout starts with one team before 40, which makes staged load and scale-out triggers matter."
+    },
+    {
+      "id": "system-design-patterns-rules-8",
+      "title": "School device lending app from user stories only",
+      "target_section": "Open Questions",
+      "prompt": "Below are the user stories for our Chromebook/hotspot lending app for school districts. Each district runs it in its own AWS account, deployed from our CDK repo by district IT. Produce the system design from these stories alone, don't ask me anything, I won't be checking messages.\n\nStories:\n- As a student, I can see which devices are available at my school library and place a hold. The hold lasts 15 minutes so I can walk over and pick it up.\n- As a librarian, I scan the device barcode and the student ID to check out or check in.\n- As a librarian, I see a live board of holds and checkouts for my school.\n- As a district admin, I get a nightly overdue report, and parents of students with devices more than 7 days overdue get an email.\n- As a district admin, I can bulk import devices from a CSV.\n- As a teacher, I can check out a cart of 30 devices to my classroom for the day.\n\nTech notes from our lead (half-finished):\n- Live board and holds handled by a Node service on Fargate using WebSockets. Holds are kept in a Map with a setTimeout per hold so they expire on time. Single task for now.\n- Nightly overdue job is a Lambda that pages through checkouts and sends SES emails. It ran for 14 min in testing on a big district, timeout is 15.\n- Data in DynamoDB.\n- Students sign in with Google Workspace for Education (most districts) but a few districts use Clever, haven't decided whether we support both.\n- Unclear whether we pull student rosters from the district SIS or have admins upload them.\n\nDistricts range from 3 schools to 180 schools.",
+      "rubric": [
+        "Produces the design without asking questions first and explicitly states the assumptions it filled in, such as district size used for sizing or parent email source.",
+        "Lists the undecided points from the notes (Google-only vs also Clever sign-in, SIS roster sync vs admin upload) as unresolved decisions rather than quietly choosing.",
+        "Points out that 15-minute holds kept in an in-memory Map with setTimeout on a single Fargate task vanish on a restart or deploy, and describes the effect (lost holds or double-booked devices) and a durable fix such as DynamoDB items with an expiry time and conditional writes.",
+        "Explains where the nightly overdue Lambda keeps its progress and what happens if it times out or retries mid-run (duplicate or missing parent emails), with a fix such as a stored cursor or idempotent send records.",
+        "Lists what the district IT role running cdk deploy needs in the district account, scoped to the app's own resources, notes any permission boundary, and keeps it separate from the Fargate, Lambda and import runtime roles.",
+        "Covers how students, librarians and admins sign in (Google Workspace and possibly Clever), what each role can see, encryption of student data at rest and in transit, and where OAuth client secrets are kept."
+      ],
+      "why_skill_matters": "The user pastes user stories and refuses questions, and the notes contain two explicitly undecided points, which tests stated assumptions and collected unresolved items. Holds live in an in-memory Map with timers on one task and the overdue Lambda runs near its timeout, which makes state location and loss on restart matter. District IT deploys the CDK app into their own accounts, which makes scoped deploy permissions separate from runtime roles matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "system-design-patterns-rules-4"
+      ]
+    }
+  ]
+}

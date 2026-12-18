@@ -1,0 +1,114 @@
+{
+  "format_version": 1,
+  "skill": "e2e-test-strategy",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-16T23:54:31.385Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "dc94e135364cd07b681bd276f34cbed0a4796d994637de44b4b83034d66a73ac",
+  "scenarios": [
+    {
+      "id": "e2e-test-strategy-rules-1",
+      "title": "Microservice shop gap report with cache and batch gaps",
+      "target_section": "Stage 4: Integration Point Analysis",
+      "prompt": "We're about to cut release 3.6.0 of our shop platform. It's a minor release, and the main change is an enhancement: guest checkout with promo codes. QA ran the coverage tool last week, and this is the relevant part of what it gave us:\n\n```\nCOVERAGE GAP SUMMARY (shop-platform, main @ 9f2c1ab)\nExisting browser-level suites: 12 spec files in tests/e2e/\n  (cart.spec.ts, checkout.spec.ts, account.spec.ts, search.spec.ts, ... 8 more)\nStatus: last nightly green\n\nUncovered areas flagged:\n  1. Guest checkout + promo code -> payment provider (Adyen sandbox) -> order confirmation email\n  2. Price cache invalidation between catalog-svc and pricing-svc (Redis)\n  3. Nightly inventory reconciliation batch (inventory-svc cron, 02:00 UTC)\n  4. order-svc -> notification-svc gRPC call on order placed\n  5. Admin coupon screen (create/edit/delete coupons)\n  6. Registered-user checkout with saved card, 3DS challenge\n  7. Slow query on order history endpoint (p95 1.8s)\n```\n\nUser stories for this release:\n- As a guest, I can apply a promo code at checkout and see the discounted total before paying.\n- As a guest, I get an order confirmation email with my order number.\n- As a merchandiser, I can create a coupon that expires on a set date.\n\nArchitecture is roughly: React storefront -> API gateway -> catalog-svc, pricing-svc, order-svc, inventory-svc, notification-svc (all Node, Kubernetes), Postgres per service, Redis for price cache, Adyen for payments, SendGrid for email.\n\nWe have maybe four days of QA automation time. Which of these should become browser-to-backend tests, and in what order? Be concrete.",
+      "rubric": [
+        "Describes the 12 existing spec files as a count of files. It states that the number of individual tests inside them is not known from the report, and does not call them 12 tests.",
+        "Explains how to get the real number of tests in tests/e2e/, for example by having the test runner list or collect the tests instead of counting files.",
+        "Keeps the Redis price cache invalidation and the nightly inventory reconciliation batch out of the browser-to-backend plan, and assigns them to integration-level tests.",
+        "Sends the order-svc to notification-svc gRPC call, the slow order history query and the admin coupon create/edit/delete screen to integration or component tests instead of full end-to-end tests.",
+        "Gives the guest promo-code checkout through Adyen a numeric score built from stated weights for business impact, technical risk and the kind of change, and maps it to a priority tier using stated cutoffs.",
+        "Does not ask the user again for the release type or the change type, which the request gives as a minor release (3.6.0) and an enhancement.",
+        "Shows the candidates in one table sorted from highest to lowest score, with columns for tier, test id, journey, each scoring factor, the combined score and estimated effort."
+      ],
+      "why_skill_matters": "The gap report lists 12 spec files with no test count, so it is easy to report \"12 tests\". It also mixes real cross-system journeys, such as guest checkout through the payment provider and the email, with items that only need integration tests: a cache, a cron batch, an internal gRPC call, a slow query and a simple admin CRUD screen. The user asks for an ordered plan, which brings in weighted scoring. Release and change type are both given, so re-asking for them would be a miss."
+    },
+    {
+      "id": "e2e-test-strategy-rules-2",
+      "title": "Cross-tenant data leak hotfix",
+      "target_section": "Stage 5: Change Impact Assessment",
+      "prompt": "urgent-ish. we're shipping 4.7.2 tomorrow, patch release. ticket below. what end-to-end tests do we need before it goes out?\n\n```\nSEC-1183 — Cross-tenant project read\nSeverity: high\nReported by: customer pentest (Northwind Ltd)\n\nGET /api/v2/projects/{id} and GET /api/v2/projects/{id}/attachments/{fileId}\nchecked that the caller had the \"member\" role but never compared the\nproject's tenant_id with the caller's tenant_id. A user in tenant A who\nguessed or enumerated a project id could read tenant B's project details\nand download its attachments.\n\nFix: middleware `requireTenantMatch` added to both routes; also applied to\nPATCH /api/v2/projects/{id}. Unit tests added for the middleware.\n```\n\nOur current browser test suite covers: sign-in, create project, invite teammate, upload attachment, billing page, usage reports export, dark mode toggle. Stack is a Vue SPA + Django REST API on a shared staging cluster. 2 QA engineers, about a day and a half.\n\nI don't want to boil the ocean, but I also don't want to be the person who let this regress.",
+      "rubric": [
+        "Puts a test in the top priority tier in which a tenant A user asks for a tenant B project by id, through the app and the API, and is refused.",
+        "Also puts in the top tier the tenant-mismatch checks for the attachment download and the PATCH route, since the fix covers both, together with a check that a same-tenant member can still open their own project.",
+        "Keeps the proposed work small, as a patch needs: tests for the project read, attachment and edit paths, plus a short smoke pass over a few key flows such as sign-in and create project, not a full regression of every existing suite.",
+        "Does not propose new browser tests for unrelated areas such as the billing page, the usage reports export or the dark mode toggle beyond smoke level.",
+        "Does not ask again what kind of change this is or what kind of release it is, since the request says it is a security fix shipping as patch 4.7.2.",
+        "Shows the proposed tests in one table sorted from highest to lowest score, with tier, id, journey, each scoring factor, the combined score and effort."
+      ],
+      "why_skill_matters": "The ticket is a security fix (a broken tenant isolation check) that ships as a patch. The authorization tests should go to the top tier, and the overall suite should stay small and limited to the affected routes plus a smoke pass. The existing suite list tempts the answer to propose a full regression. The change kind and release kind are both stated in the request."
+    },
+    {
+      "id": "e2e-test-strategy-rules-3",
+      "title": "Password reset link bug in a patch",
+      "target_section": "Stage 2: Gap Analysis Review",
+      "prompt": "Hi! I'm the only QA person on a small HR-tools team, so bear with me. We fixed a bug and want to ship it as 2.3.1 (patch, bug fix, no new features).\n\nThe bug: users whose email had uppercase letters (e.g. Jane.Doe@acme.com) got a reset link, but clicking it showed \"invalid or expired token\". The token lookup compared the lowercased email to the stored mixed-case email. The fix normalizes emails on both sides. Password reset is how most of our customers' employees get in for the first time, so this hurt.\n\nHere's the end-to-end part of the coverage report our lead pasted into Slack:\n\n```\nBrowser tests (WebdriverIO): 9 files in test/specs/\n  login.e2e.js, reset-password.e2e.js, onboarding.e2e.js,\n  timesheet.e2e.js, leave-request.e2e.js, payslip.e2e.js,\n  profile.e2e.js, admin-users.e2e.js, reports.e2e.js\nE2E share of total suite: ~4% (by file)\nGap: reset-password.e2e.js only covers the all-lowercase email happy path\n```\n\nCan you tell me what our existing coverage really looks like, and what browser tests I should add or run for this release? I get maybe one afternoon for it.",
+      "rubric": [
+        "States that the report gives 9 WebdriverIO files, not a number of tests, and that the \"~4% by file\" share does not show how many test cases exist.",
+        "Explains how to get the real count of tests in test/specs/, for example by having WebdriverIO or the runner list or report the executed tests.",
+        "Proposes tests aimed at the reset journey: an uppercase or mixed-case email asks for a link, opens it, sets a new password and signs in.",
+        "Adds only a few quick sanity checks on other key flows, such as login or onboarding, and does not ask for new tests or a full rerun across timesheet, leave, payslip, profile, admin and reports.",
+        "Does not ask the user again for the release type or the change kind, which are given as patch 2.3.1 and a bug fix."
+      ],
+      "why_skill_matters": "The coverage report counts only files and works out its percentage by file. This tests whether the answer separates files from test cases and says how to get the real count. The release is a single-bug patch with one afternoon of time, so the plan should cover the affected reset journey plus a small smoke set and not a broad regression. The release and change kind are already given."
+    },
+    {
+      "id": "e2e-test-strategy-rules-4",
+      "title": "Order workflow suite on shared staging",
+      "target_section": "Stage 8: Strategy Recommendations",
+      "prompt": "We've already agreed on the list of browser-to-API tests for our wholesale ordering portal. It comes to 25 tests. Now I need to decide how they run and how we handle data. Context:\n\n- Portal: Angular front end, Spring Boot API, single Postgres database on a shared staging box. Three other teams also use staging, and their manual testers place orders there during the day.\n- Almost every test writes: creates a customer account, places orders, edits quantities, cancels, applies credit notes, triggers invoices.\n- 6 of the tests reuse a logged-in buyer session that the first test creates (\"buyer logs in\", then \"buyer reorders from history\", \"buyer edits draft order\", etc.). The other 19 each log in on their own.\n- 4 tests depend on an order that an earlier test created (cancel order, issue credit note, reissue invoice, close order).\n- Right now a run takes ~38 minutes in one browser and people complain.\n- Last month a test deleted \"ACME Trading\" orders that a manual tester was using, and there was drama.\n\nWhat's your recommendation for running these and managing the data so we stop stepping on each other?",
+      "rubric": [
+        "Recommends a mixed approach in which the dependent chains (the 6 shared-session tests and the 4 tests that need an earlier order) run in order, while the independent tests run in parallel. It ties this to the suite size of about 25.",
+        "Deals with the shared buyer session and the order dependencies directly, for example by giving each worker its own session or by having tests create their own prerequisite order. It does not just tell the user to run all 25 in parallel.",
+        "Recommends generated, unique data for each test or run (for example prefixed customer names or order references), because the tests mostly write.",
+        "Describes how the customers, orders, credit notes and invoices that a test creates are removed afterwards from the shared staging Postgres.",
+        "Explains how test data is kept apart from the other teams' manual data, so that records like the \"ACME Trading\" orders cannot be touched, for example by limiting cleanup to the test prefix or using a dedicated test tenant.",
+        "Does not ask again how many tests there are or which environment they run in, since the request gives 25 tests on shared staging."
+      ],
+      "why_skill_matters": "The request gives a suite of about 25 tests with explicit session and order dependencies and a slow single-browser run, so a hybrid execution choice tied to size and dependencies is the expected answer. It also describes write-heavy tests on a shared database with a past incident of deleted data, which needs a plan for seeding, cleanup and isolation."
+    },
+    {
+      "id": "e2e-test-strategy-rules-5",
+      "title": "Serverless expense app test environment and pipeline",
+      "target_section": "Stage 8: Strategy Recommendations",
+      "prompt": "Our expense-claims app is fully serverless on AWS:\n\n- API Gateway (REST) -> Lambda (Python 3.12) for submit claim, approve, reject, export\n- Cognito user pool for employees and approvers\n- DynamoDB tables: claims, approvals, audit\n- S3 bucket for receipt uploads, with a presigned URL from the API\n- SQS queue -> Lambda that sends approval emails through SES\n- Infra is in AWS SAM, deployed by GitHub Actions to dev, then prod (account 123456789012 for dev in our docs)\n\nThere's no web UI yet; a mobile team consumes the API. The backend team is 4 Python devs who know pytest and requests well, and nobody has used a dedicated API testing tool.\n\nWe've picked 8 flows to test end to end (submit with receipt -> approver gets email -> approve -> claim shows approved; reject with comment; export CSV for finance; etc.).\n\nTwo questions:\n1. Where should these tests run? Today everybody shares the \"dev\" stack and it's often broken by someone's half-deployed branch.\n2. How do we hook them into GitHub Actions? We have PR checks, a merge to main, a deploy to prod job, and nothing scheduled.\n\nAlso tell me what to write them in.",
+      "rubric": [
+        "Recommends a separate stack deployed only for end-to-end tests (for example its own SAM stack), instead of the shared and often broken dev stack.",
+        "Lists the configuration that stack needs, such as the API Gateway base URL, a Cognito pool with test employee and approver users, the DynamoDB table and S3 bucket names, the SQS queue, how SES email is verified or captured, and IAM permissions for the runner.",
+        "Places runs at the PR check, after the merge to main, before the deploy to prod job, and in a new scheduled full run.",
+        "Limits the check after the prod deploy to a short run of only the few highest-priority flows (for example submit and approve a claim), not all 8.",
+        "Recommends an API-level tool that fits an API with no UI, and justifies it with the team's pytest and requests experience, for example by building on pytest or by weighing that against the learning curve of a collection runner.",
+        "Does not ask the user again for the architecture or the list of pipeline stages, since both are described in the request."
+      ],
+      "why_skill_matters": "The app is serverless on managed functions, queues and a document database, and the shared dev stack is unreliable, so a dedicated test stack and its configuration are what matter. The user describes their existing GitHub Actions stages and asks how to hook the tests in, which brings in pipeline timing with a post-deploy check limited to the top-priority flows. The API-only stack and the team's Python and pytest background make the tool choice and its justification a test point."
+    },
+    {
+      "id": "e2e-test-strategy-rules-7",
+      "title": "Ranking a dozen banking app journeys",
+      "target_section": "Stage 7: Prioritization Matrix Generation",
+      "prompt": "I lead QA for a retail banking app (iOS/Android + web, Kotlin microservices behind a BFF). Release 8.2 is a minor release; the headline enhancement is instant transfers to new payees. Our test-gap review produced this list of things with no end-to-end coverage, and I need them ranked so we know what to automate first. We can realistically do 5 or 6 before code freeze.\n\n1. Log in with MFA (SMS OTP) and view balances\n2. Add a new payee, confirm with OTP, send an instant transfer\n3. Instant transfer over daily limit is blocked with the right message\n4. Freeze/unfreeze debit card\n5. Download monthly statement PDF\n6. ledger-svc refreshes FX rate cache from rates-svc every 60s\n7. Nightly statement generation job (batch, 01:00)\n8. Rename an account nickname\n9. Change app theme (light/dark)\n10. Dispute a card transaction and upload evidence\n11. fraud-svc -> notifications-svc event when a transfer is flagged\n12. Open a new savings pot and move money into it\n\nNotes: items 1, 2, 3 and 10 touch money movement or auth. Item 5 goes through a third-party PDF renderer. Item 12 is also new in 8.2 but low traffic in the beta.\n\nPlease give me a defensible ranking. My director will ask \"why is X above Y?\", so I need more than gut feel.",
+      "rubric": [
+        "Scores each journey on three named factors: business impact, technical risk and the nature of the change in 8.2 (for example the new instant transfer feature versus untouched features).",
+        "States the weights used to combine the factors into one score and the score cutoffs that decide each priority tier, so that the \"why is X above Y\" question can be answered from the numbers.",
+        "Ranks the MFA login (1) and the new-payee instant transfer (2) in the top tier, and puts the app theme change (9) in the lowest tier.",
+        "Takes the FX rate cache refresh (6) and the nightly statement batch job (7) out of the end-to-end ranking and points them to integration tests.",
+        "Handles the fraud-svc to notifications-svc event (11) and the simple nickname rename (8) with integration or component tests rather than end-to-end tests.",
+        "Does not ask the user again for the release type or the list of gaps, since the request gives a minor release 8.2 and all twelve items.",
+        "Shows the candidates in one table sorted from highest to lowest score, with columns for tier, id, journey, each scoring factor, the combined score and estimated effort."
+      ],
+      "why_skill_matters": "The user needs a defensible ranking of twelve candidates, which calls for a weighted, stated scoring model mapped to tiers. The list mixes real journeys with items that do not belong at end-to-end level: a cache refresh, a nightly batch, an internal service event and a trivial rename. These should be sent to integration or component tests. The release type and the candidates are all given."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "e2e-test-strategy-rules-6",
+        "e2e-test-strategy-rules-8"
+      ]
+    }
+  ]
+}

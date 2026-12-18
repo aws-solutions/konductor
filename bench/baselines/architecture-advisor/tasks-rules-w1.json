@@ -1,0 +1,124 @@
+{
+  "format_version": 1,
+  "skill": "architecture-advisor",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-16T23:27:12.232Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "4cdd303f1e4d95e2ffee883a9eb4c29428b85310339d81312b46d0d7b3f33bf3",
+  "scenarios": [
+    {
+      "id": "architecture-advisor-rules-1",
+      "title": "Invoice generation over HTTP timing out between two services",
+      "target_section": "Decision Framework",
+      "prompt": "Need a call on something before sprint planning tomorrow.\n\nWe have two Node services on AWS: checkout-service and invoice-service. Right now when an order completes, checkout makes a synchronous POST to invoice-service `/invoices`, which renders a PDF and stores it in S3. PDF rendering takes 3 to 8 seconds depending on line items. Checkout has a 5s timeout on that call, so on big orders it times out, logs an error, and we just... don't get an invoice. Finance found 212 missing invoices last month and had to regenerate them by hand.\n\nTwo camps on the team:\n- Dana wants to put a queue between them (we already use SQS for our transactional email sender, so we know how to run it).\n- Marcus says just bump the timeout to 15s and add 3 retries with backoff, \"no new moving parts\".\n\nConstraints:\n- Ops team has said flat out they won't support Kafka or anything self-hosted. Managed AWS stuff we already use is fine.\n- This has to be fixed and shipped before the end of the month (about 2.5 weeks).\n- We're 4 devs, nobody is full-time on infra.\n\nCustomers don't need the invoice on the confirmation page, they get it by email a bit later anyway.\n\nQueue or HTTP with retries? What would you do?",
+      "rubric": [
+        "Picks a single approach for the checkout-to-invoice handoff (e.g. SQS between the services, or longer timeout plus retries) as the recommended path, rather than presenting Dana's and Marcus's options as equally good.",
+        "Names the option not chosen (Marcus's longer timeout with retries, or Dana's queue) and gives a reason tied to this case, such as 3–8 s PDF rendering holding the checkout request open, or retries still dropping invoices when invoice-service is down.",
+        "Names at least one concrete pitfall of the recommended path for this flow, such as duplicate invoices from redelivered messages or a message that keeps failing to render, and pairs each with a specific fix such as an idempotency key on the order ID or a dead-letter queue with alerting.",
+        "States the amount of work for the recommended change as a rough effort band with an hours or days range (for example a day or two).",
+        "Does not propose Kafka or any self-hosted broker, and the recommended change is plausible for 4 devs to ship within the roughly 2.5 weeks left.",
+        "The answer opens with a summary of two or three sentences stating whether to use the queue or HTTP retries before any supporting detail."
+      ],
+      "why_skill_matters": "The request describes a real choice between a queue and HTTP retries, with two team members arguing each side, an existing SQS footprint, a ban on Kafka, and a deadline. It makes committing to one option, explaining why the other is rejected, naming specific risks of async processing with fixes, and sizing the work all matter, while the stated constraints test that the answer stays within them."
+    },
+    {
+      "id": "architecture-advisor-rules-2",
+      "title": "Slow monthly revenue report and a proposed Redis cache",
+      "target_section": "Essential (always include)",
+      "prompt": "Our finance dashboard has a monthly revenue report that's painfully slow and I want a second opinion before I go build something.\n\nSetup: Rails 7 app, Postgres 14 on RDS. The endpoint `GET /reports/monthly_revenue` runs this (simplified):\n\n```sql\nSELECT date_trunc('day', o.completed_at) AS day,\n       p.category,\n       SUM(li.quantity * li.unit_price) AS revenue\nFROM orders o\nJOIN line_items li ON li.order_id = o.id\nJOIN products p ON p.id = li.product_id\nWHERE o.completed_at >= date_trunc('month', now())\n  AND o.status = 'completed'\nGROUP BY 1, 2\nORDER BY 1, 2;\n```\n\norders has ~8M rows, line_items ~31M. The query takes 12–15 seconds. About 30 people in finance use this, mostly mornings. They told me numbers up to an hour old are totally fine.\n\nA coworker suggested spinning up a Redis cluster and caching the response. My manager is fine with any fix, but we have zero budget for new managed services this quarter — the AWS bill got flagged and anything new that costs money gets rejected. We already use Rails.cache with the file store on our app servers (2 instances).\n\nShould I add Redis in front of this, or is there something better?",
+      "rubric": [
+        "Commits to one main fix for the 12–15 s report (for example a materialized view or summary table refreshed hourly) instead of listing several fixes as equal choices.",
+        "Prefers working inside the existing Postgres database or the existing Rails cache (materialized view, rollup table, index on completed_at/status) over adding a new Redis cluster.",
+        "Does not introduce a new caching tier, given about 30 finance users and an accepted hour of staleness.",
+        "Gives a rough effort band with an hours or days range for the recommended fix (for example a few hours).",
+        "Does not recommend ElastiCache, a Redis cluster, or any other new paid managed service, respecting the no-new-spend rule for this quarter."
+      ],
+      "why_skill_matters": "The request pastes a slow aggregation query, low usage, tolerance for hour-old data, and a ban on new paid services, while a coworker proposes Redis. It makes choosing the simplest fix, extending the existing Postgres or Rails cache rather than adding a component, committing to one path, and sizing the work matter."
+    },
+    {
+      "id": "architecture-advisor-rules-4",
+      "title": "New CTO proposes microservices on EKS for an internal tool",
+      "target_section": "Edge cases (include for scalability or architecture decisions)",
+      "prompt": "Looking for an honest opinion, because I'm going to have to push back on someone senior and want to make sure I'm not wrong.\n\nWe run an internal ops tool for our warehouse staff: Django monolith, Postgres on RDS, deployed to a single EC2 instance behind an ALB. ~120 internal users, peak maybe 15 requests/sec during shift change. Features: inventory lookups, pick-list generation, a nightly CSV import from our ERP that takes ~20 minutes and sometimes makes the app sluggish while it runs.\n\nOur new CTO wants to split it into 6 microservices (inventory, picking, users, imports, notifications, reporting) and run them on EKS \"so we're ready to scale.\"\n\nFacts:\n- 3 developers total, all Python/Django people. Nobody has run Kubernetes in production.\n- Hosting has to stay under $400/month — that's a hard cap from finance.\n- Deploys today are a GitHub Actions job, ~6 minutes, roughly twice a week. No deploy conflicts so far.\n- The only real complaint from users is the slowdown during the nightly import.\n\nShould we do the microservices + EKS move? If not, what should I propose instead, and what would actually make it worth revisiting?",
+      "rubric": [
+        "Recommends against the six-service EKS split and keeps a single Django deployment, given 120 users, about 15 req/s, and 3 developers.",
+        "Proposes fixing the import slowdown within the current setup (for example moving the ERP CSV import to a background worker or separate process on existing infrastructure) rather than new services or a cluster.",
+        "Names the microservices-on-EKS option (and any other alternative it weighed, such as containers on ECS) and gives a reason for rejecting it tied to this team: no Kubernetes experience, the $400 cap, or no deploy conflicts today.",
+        "Lists concrete observable signs that would justify revisiting (for example several teams colliding on deploys, one component needing independent scaling, sustained load far beyond 15 req/s) and briefly outlines the heavier path, such as extracting one service at a time.",
+        "The proposal stays under $400/month hosting and does not depend on Kubernetes experience the team lacks.",
+        "Opens with two or three sentences giving the verdict on the EKS move before the supporting detail."
+      ],
+      "why_skill_matters": "The request describes a small internal monolith, a proposed microservices-on-Kubernetes rewrite, a hard cost cap, no Kubernetes experience, and one real pain point. It makes choosing the simplest option, extending the existing app, explaining rejected alternatives, and stating concrete conditions for revisiting with a sketch of the heavier path all matter."
+    },
+    {
+      "id": "architecture-advisor-rules-5",
+      "title": "Elasticsearch suggested for three product filters",
+      "target_section": "Expanded (include when trade-offs are involved)",
+      "prompt": "PM wants filtering on our product catalog page by Friday: filter by category (dropdown, ~25 categories), price range (min/max), and an \"in stock only\" toggle. Results paginated, 24 per page.\n\nCatalog lives in Postgres (Node + Express API, Knex for queries). The `products` table has ~40,000 rows, grows maybe 1–2k a month. Columns include `category_id`, `price_cents`, `stock_qty`. No free-text search is in scope — the PM was clear that's a separate project next year, maybe.\n\nOne of the other devs said we should \"just stand up Elasticsearch now so we don't have to redo it later.\" I'm the only backend dev on this and I've never run Elasticsearch.\n\nDo we need a search engine for this or no?",
+      "rubric": [
+        "Recommends building the three filters as queries on the existing Postgres products table (WHERE clauses on category_id, price_cents, stock_qty with suitable indexes) instead of adding Elasticsearch.",
+        "Rejects a search cluster as unnecessary for 40k rows, three structured filters, and no free-text search in scope.",
+        "Keeps the answer brief, with the call, a handful of implementation steps and a rough effort size, without long scaling discussion or an extended multi-engine comparison.",
+        "Gives a rough effort band with an hours or days range for the Postgres filter work (for example a few hours).",
+        "The proposed approach is realistic for one backend dev with no Elasticsearch experience to finish by Friday."
+      ],
+      "why_skill_matters": "A small catalog with three structured filters, an existing Postgres table, no free-text search, a Friday deadline, and a colleague pushing Elasticsearch. The clear answer is to use the existing database, which makes preferring the existing system, choosing the simplest option, keeping the reply short, and sizing the work matter."
+    },
+    {
+      "id": "architecture-advisor-rules-6",
+      "title": "Investor says to shard Postgres now",
+      "target_section": "Section Selection Guide",
+      "prompt": "Hi — I'm the tech lead at a B2B scheduling SaaS. During a board meeting an investor said, roughly, \"you should shard your database now before it's too late.\" Now my CEO is asking me whether we need to start on that this quarter. I'd like to give him a clear answer.\n\nCurrent state:\n- Single Postgres 15 primary on RDS, db.r6g.xlarge, plus one read replica we use for analytics.\n- 60 GB data, growing ~2 GB/month.\n- Peak ~400 writes/sec, ~2,500 reads/sec. Primary CPU peaks around 35%, p95 query latency ~18 ms.\n- ~900 customer accounts, every table has a `tenant_id`. Biggest tenant is ~4% of data.\n- Sales expects 3x customers over the next 12–18 months.\n- 6 engineers, no dedicated DBA.\n\nHard constraint: we have to stay on Postgres. Our SOC 2 controls and our customer contracts reference the specific RDS Postgres setup, and changing database engines would mean re-auditing, which is not happening this year.\n\nDo we shard now or not? And if not now, how will I know when?",
+      "rubric": [
+        "Gives a single clear answer to the CEO's question (for example: do not shard this quarter, stay on the single primary), not a balanced list of options.",
+        "States concrete observable thresholds for revisiting tied to this system (for example sustained primary CPU well above today's 35%, write volume or storage approaching instance limits, replica lag, p95 rising well above 18 ms) and briefly sketches the sharded path, such as splitting by tenant_id or a Postgres-compatible sharding extension.",
+        "Names the alternatives weighed (sharding now, and options such as a larger instance or more read replicas) and gives a reason each was or was not chosen based on the current 35% CPU, 60 GB size, or 6-person team.",
+        "Gives a rough effort band with an hours or days range for the recommended near-term work, or says no estimate applies if it recommends doing nothing now.",
+        "Keeps the data on RDS Postgres and does not suggest moving to another database engine such as DynamoDB, Cassandra, MySQL or a different managed service.",
+        "Opens with two or three sentences answering whether to shard now before the supporting detail."
+      ],
+      "why_skill_matters": "The request supplies concrete load and growth numbers, a tenant_id on every table, a no-DBA team, and a hard requirement to stay on RDS Postgres, in response to pressure to shard. It is a scaling decision, so committing to one answer, naming alternatives with reasons, giving concrete revisit thresholds with a sketch of the sharded design, and sizing the near-term work all matter."
+    },
+    {
+      "id": "architecture-advisor-rules-7",
+      "title": "Order status as a DynamoDB key for a busy orders table",
+      "target_section": "Usage",
+      "prompt": "We're designing the orders table for our new fulfillment platform on DynamoDB and I'm torn on one decision.\n\nVolume: ~2M orders/day, peaks around 1,500 writes/sec during flash sales. Each order moves through statuses: PENDING → PAID → PICKING → SHIPPED → DELIVERED, or CANCELLED. At any given time roughly 70% of the \"live\" orders are PENDING or PAID.\n\nAccess patterns:\n1. Get order by orderId (by far the most common)\n2. Ops dashboard: \"all orders in PENDING for more than 15 minutes\", polled every 30s\n3. Customer order history by customerId, newest first\n\nMy two ideas:\n- (a) Make `status` the partition key of the base table and `createdAt#orderId` the sort key, so the dashboard query is a straight Query.\n- (b) Keep `orderId` as the base table partition key, and add a GSI with `status` as the partition key and `createdAt` as the sort key.\n\nThe platform team mandates DynamoDB for this service — no RDS, no OpenSearch. Which one should I go with?",
+      "rubric": [
+        "Points out that status has only about six values with most live orders in PENDING or PAID, so using it as a partition key (base table or index) would funnel up to 1,500 writes/sec onto very few partitions, and recommends adding a suffix to the status key value (e.g. PENDING#0..N) or a similar scheme to distribute those writes.",
+        "Commits to one design for the orders table (for example orderId as the base key plus an index on a suffixed status) rather than leaving (a) and (b) as equal.",
+        "Explains why the rejected option was not chosen, for example that (a) breaks the most common get-by-orderId lookup and forces items to be deleted and rewritten on each status change.",
+        "Names specific pitfalls of the chosen design, such as the dashboard needing to query and merge every suffix, index throttling slowing base table writes during flash sales, or the customerId history pattern needing its own index, and gives a fix for each.",
+        "Keeps the design entirely in DynamoDB and does not suggest RDS, OpenSearch, or another datastore."
+      ],
+      "why_skill_matters": "The request presents a high-volume DynamoDB orders table where a key with very few values and a skewed distribution is being considered for a partition key in two forms. It makes detecting the uneven key and recommending a suffix-based spread matter, along with committing to one design, explaining the rejected option, and naming pitfalls with fixes, all under a mandate to stay on DynamoDB."
+    },
+    {
+      "id": "architecture-advisor-rules-8",
+      "title": "Region as partition key for IoT sensor readings",
+      "target_section": "Quality Gate",
+      "prompt": "Can you sanity check our key design before we load real devices onto it?\n\nTwo-person startup, we make soil moisture sensors for farms. Backend is Lambda + DynamoDB (on-demand). Each device sends one reading every 10 seconds. We have ~20,000 devices in the field and expect about 60,000 by next year.\n\nDevices are spread across 4 regions, but unevenly — about 65% are in `us`, the rest split between `eu`, `apac`, `latam`.\n\nProposed table:\n\n```\nPK: region        (us | eu | apac | latam)\nSK: timestamp#deviceId\nattributes: deviceId, moisture, temp, battery\n```\n\nQueries we need:\n1. Last 24h of readings for a single device (farmer's app, most common)\n2. All readings in a region for the last hour (our internal map view, refreshed every 5 min)\n\nWe looked at Kinesis + Timestream but honestly we don't have the time to learn and run another pipeline right now, and we want to stay on what we have. Keeping the AWS bill low matters a lot — we're pre-revenue.\n\nIs this design OK?",
+      "rubric": [
+        "Flags that region has only four values with about 65% of traffic on us, so roughly 1,300 of the ~2,000 writes/sec would land on one partition key value, and recommends either deviceId as the partition key or appending a suffix to the region key (e.g. us#0..N) to distribute writes.",
+        "Keeps the fix within a single DynamoDB table and index changes rather than introducing Kinesis, Timestream, or another pipeline at this stage.",
+        "Gives concrete signs to reconsider (for example throttling on the regional map query, the move toward 60,000 devices, or needing aggregations DynamoDB cannot serve cheaply) and briefly outlines the heavier alternative, such as streaming readings into a time-series store or S3 for analysis.",
+        "Names specific pitfalls of the revised design, such as storage cost growing without a TTL on old readings or the map view having to query every suffix and merge results, and gives a fix for each.",
+        "Stays on Lambda and DynamoDB without proposing Kinesis, Timestream, or other new services for now, and keeps cost in view for a pre-revenue team.",
+        "Opens with two or three sentences giving the verdict on the region-keyed design before the supporting detail."
+      ],
+      "why_skill_matters": "The request pastes a DynamoDB key design keyed on a four-value region with 65% skew, at about 2,000 writes/sec heading to three times that, from a two-person, pre-revenue team that refuses new pipelines. It makes spotting the uneven key and recommending a spread or a different key matter, along with keeping the fix simple, naming signs to move to a heavier time-series design, and naming pitfalls with fixes."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "architecture-advisor-rules-3"
+      ]
+    }
+  ]
+}

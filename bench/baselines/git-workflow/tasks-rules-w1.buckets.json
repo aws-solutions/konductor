@@ -1,0 +1,235 @@
+{
+  "format_version": 1,
+  "skill": "git-workflow",
+  "batch": "rules-w1",
+  "rules": {
+    "git-workflow-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "git-workflow-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "git-workflow-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "git-workflow-r04": {
+      "class": "useful",
+      "kept": false,
+      "bucket": "value"
+    },
+    "git-workflow-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "git-workflow-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "git-workflow-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "git-workflow-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "git-workflow-r09": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "git-workflow-r10": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "git-workflow-r11": {
+      "class": "style",
+      "kept": true,
+      "bucket": "format"
+    },
+    "git-workflow-r12": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "git-workflow-rules-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r02"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "git-workflow-r09"
+      },
+      "5": {
+        "bucket": "format",
+        "rule_id": "git-workflow-r11"
+      }
+    },
+    "git-workflow-rules-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r01"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "git-workflow-r09"
+      },
+      "5": {
+        "bucket": "format",
+        "rule_id": "git-workflow-r11"
+      }
+    },
+    "git-workflow-rules-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r01"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "git-workflow-r09"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "git-workflow-r11"
+      }
+    },
+    "git-workflow-rules-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r03"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "git-workflow-r09"
+      },
+      "5": {
+        "bucket": "format",
+        "rule_id": "git-workflow-r11"
+      }
+    },
+    "git-workflow-rules-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r06"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "git-workflow-r09"
+      }
+    },
+    "git-workflow-rules-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r02"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "git-workflow-r09"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "git-workflow-r11"
+      }
+    },
+    "git-workflow-rules-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "git-workflow-r06"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "git-workflow-r09"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "git-workflow-r11"
+      }
+    }
+  }
+}

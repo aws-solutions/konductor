@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "plan-review",
-  "skill_md_sha256": "989e60e15d617d6c4f7008428b80023e5e26622724bfbacbd64b9f0936c25aea",
-  "request_context": "A request to critically evaluate a work plan or task breakdown before execution, judging whether it is clear and complete enough for someone to carry out.",
+  "skill_md_sha256": "70904925bf953a3fcda1d314d28f3ca806ee4d4e0c74f49a0e18368323c01eb3",
+  "request_context": "A request to critically assess a written implementation plan or task breakdown before the team starts executing it, and to say whether it is ready to go.",
   "rules": [
     {
       "id": "plan-review-r01",
-      "source_quote": "The implementation direction in the plan is NOT NEGOTIABLE.",
+      "source_quote": "The implementation direction in the plan is NOT NEGOTIABLE",
       "class": "useful",
-      "outcome": "The review judges whether the plan documents its chosen approach well enough to execute, and does not criticize or propose replacing the chosen technical approach itself.",
-      "why": "A reviewer who redesigns the plan oversteps the role and derails a review that should assess documentation quality.",
-      "scenario_hint": "Plan that picks a technical approach the reviewer might personally disagree with."
+      "outcome": "The assessment treats the plan's chosen technical approach as decided. It may name a risk that approach carries, but it judges only whether the plan is clear enough to carry out and does not recommend replacing the approach.",
+      "why": "Reopening decisions the author has already made stalls work and turns a readiness check into a redesign debate.",
+      "scenario_hint": "Plan that picks a technology or approach the assessor might personally disagree with."
     },
     {
       "id": "plan-review-r02",
-      "source_quote": "**Fail**: Task says \"implement X\" without pointing to reference code",
+      "source_quote": "Does each task specify WHERE to find implementation details?",
       "class": "useful",
-      "outcome": "Flags tasks that say what to build but do not point to specific files, functions, patterns or examples to follow, naming the affected tasks.",
-      "why": "Implementers cannot start without knowing where to look and end up guessing.",
-      "scenario_hint": "Plan with tasks like 'implement the export feature' and no pointers to existing code."
+      "outcome": "Flags each task that says what to build but does not point to concrete files, functions or existing examples to follow. It also flags vague wording such as references to an unnamed standard pattern or an open-ended list.",
+      "why": "Implementers left without reference points guess, and they produce inconsistent code.",
+      "scenario_hint": "Task list where several items read like 'implement the feature' or 'update the config' with no paths."
     },
     {
       "id": "plan-review-r03",
-      "source_quote": "No vague words like \"appropriate\", \"similar\", \"etc.\"",
+      "source_quote": "Are acceptance criteria concrete and measurable?",
       "class": "useful",
-      "outcome": "Calls out vague or undefined wording in tasks (such as 'appropriate', 'similar', 'standard pattern', 'handle edge cases') and asks for concrete specifics in its place.",
-      "why": "Vague phrasing hides scope and lets different implementers build different things.",
-      "scenario_hint": "Plan that says 'use the standard pattern' and 'handle edge cases'."
+      "outcome": "Flags tasks whose completion criteria are not objectively checkable. It asks for exact commands to run, the expected results, and checks for the specific edge cases.",
+      "why": "Without measurable done-criteria nobody can tell whether a task is finished or correct.",
+      "scenario_hint": "Plan whose tasks end with phrases like 'should work correctly' or 'run tests'."
     },
     {
       "id": "plan-review-r04",
-      "source_quote": "Commands to verify are specified (not \"run tests\")",
+      "source_quote": "Potential conflicts or side effects are noted",
       "class": "useful",
-      "outcome": "Checks that each task has measurable pass/fail criteria with exact commands and expected results, and flags criteria like 'should work correctly' or 'run tests' as insufficient.",
-      "why": "Without concrete acceptance checks nobody can tell when a task is actually done.",
-      "scenario_hint": "Plan whose acceptance criteria are 'make sure authentication works'."
+      "outcome": "Points out where the implementer would have to guess or do their own research. Examples are unlisted dependencies or constraints, other files likely to need changes, and possible conflicts or side effects.",
+      "why": "Hidden assumptions surface mid-implementation as rework or breakages in untouched areas.",
+      "scenario_hint": "Plan that changes a shared module without mentioning its other callers or constraints."
     },
     {
       "id": "plan-review-r05",
-      "source_quote": "Edge cases have verification steps",
+      "source_quote": "Parallel execution opportunities are identified",
       "class": "useful",
-      "outcome": "Notes whether edge cases and failure scenarios have their own verification steps, not only the happy path.",
-      "why": "Unverified edge cases ship as bugs.",
-      "scenario_hint": "Plan with tests only for the main success flow."
+      "outcome": "Checks that the plan states its purpose up front and that its tasks connect in a logical order. It notes whether tasks that could run in parallel and the critical path are made clear.",
+      "why": "Isolated steps without a stated goal or ordering lead to wasted effort and blocked handoffs.",
+      "scenario_hint": "Bare numbered task list with no background section and no stated dependencies between tasks."
     },
     {
       "id": "plan-review-r06",
-      "source_quote": "Potential conflicts or side effects are noted",
+      "source_quote": "References to files that don't exist",
       "class": "useful",
-      "outcome": "Assesses whether the plan lists dependencies, constraints, other files that may need changes and possible side effects, and points out where the implementer would have to guess or research.",
-      "why": "Missing context forces assumptions that cause rework.",
-      "scenario_hint": "Plan that changes a shared module without mentioning dependents."
+      "outcome": "Reports whether the files, functions and classes the plan names actually exist where stated. It calls out missing, renamed or moved items as discrepancies.",
+      "why": "A plan pointing at nonexistent code sends implementers down dead ends.",
+      "scenario_hint": "Plan referencing specific source paths and function names in a repository the assessor can inspect."
     },
     {
       "id": "plan-review-r07",
-      "source_quote": "VERIFY they exist",
+      "source_quote": "Any Fail caps the rating at ⭐⭐ (BLOCKED), or ⭐ if no criterion passes.",
       "class": "useful",
-      "outcome": "Actually checks that files, functions and paths cited in the plan exist, and reports any that are missing, renamed or not found in the referenced file.",
-      "why": "Plans citing nonexistent code mislead implementers and waste time.",
-      "scenario_hint": "Plan referencing a file path or function that has been renamed or never existed."
+      "outcome": "If any assessed dimension fails outright, the overall result is at most two out of five stars and marked not ready to proceed. It drops to one star when no dimension fully passes.",
+      "why": "Letting a failed dimension still earn a passing grade lets unexecutable plans through the gate.",
+      "scenario_hint": "Plan that is strong overall but has no acceptance criteria at all."
     },
     {
       "id": "plan-review-r08",
-      "source_quote": "Purpose/objective is stated upfront",
+      "source_quote": "Blocking issues lack specific fix instructions",
       "class": "useful",
-      "outcome": "Evaluates whether the plan states its purpose and background, shows how tasks connect in a logical order, and identifies parallelizable work and the critical path.",
-      "why": "Isolated steps without a narrative leave readers unable to prioritize or sequence work.",
-      "scenario_hint": "Plan that is a bare list of tasks with no background."
+      "outcome": "Each issue that stops the plan from proceeding states what is wrong and exactly what the author must add or change to resolve it.",
+      "why": "A rejection without concrete fixes leaves the author guessing and causes repeated failed revisions.",
+      "scenario_hint": "Plan with several serious gaps that will be rejected."
     },
     {
       "id": "plan-review-r09",
-      "source_quote": "Verdict contradicts the criteria scores (e.g., all Pass but rated ⭐⭐)",
+      "source_quote": "If the plan is still BLOCKED after the re-review, say so",
       "class": "useful",
-      "outcome": "The overall rating is consistent with the per-aspect results: all aspects fully met gives the top rating, one partial gives one below, and fewer fully met aspects give progressively lower ratings.",
-      "why": "An inconsistent rating undermines trust in the review.",
-      "scenario_hint": "Plan that fully meets three aspects and partially meets one."
+      "outcome": "When assessing a revised plan that still is not ready, the answer says so plainly. It lists each remaining open item together with the fix it needs, and does not invite another open-ended round.",
+      "why": "Without a clear stop and an explicit list of leftovers, review loops drag on indefinitely.",
+      "scenario_hint": "Second look at a plan after one revision that still lacks key acceptance criteria."
     },
     {
       "id": "plan-review-r10",
-      "source_quote": "Blocking issues lack specific fix instructions",
-      "class": "useful",
-      "outcome": "Each serious problem states what is wrong and what specifically is needed to fix it, and must-fix problems are clearly separated from nice-to-have suggestions.",
-      "why": "Authors cannot act on a rejection that does not say how to fix it.",
-      "scenario_hint": "Plan that is rejected for multiple gaps."
+      "source_quote": "No distinction between blocking and non-blocking concerns",
+      "class": "generic",
+      "outcome": "Separates must-fix problems from optional improvements, so the author knows which items gate execution.",
+      "why": "Mixing nice-to-haves with real blockers wastes effort or hides what actually must change.",
+      "scenario_hint": "Any request to assess an implementation plan for readiness."
     },
     {
       "id": "plan-review-r11",
-      "source_quote": "Review skips any of the 4 criteria",
+      "source_quote": "Verdict contradicts the criteria scores",
       "class": "generic",
-      "outcome": "The review covers all four aspects (clarity, verifiability, context completeness, overall purpose and flow) and gives a final star rating with a clear approve/reject verdict.",
-      "why": "A partial review or one without a verdict gives no decision to act on.",
-      "scenario_hint": "Any request to review a work plan."
+      "outcome": "The overall rating and ready-or-not conclusion are consistent with the per-dimension findings stated in the same answer.",
+      "why": "A conclusion that contradicts its own findings makes the assessment untrustworthy.",
+      "scenario_hint": "Any request to assess an implementation plan for readiness."
     },
     {
       "id": "plan-review-r12",
-      "source_quote": "## VERDICT: BLOCKED ⭐⭐",
+      "source_quote": "Produces a 1-5 star rating with actionable feedback.",
       "class": "style",
-      "outcome": "The verdict is stated as a heading with the decision word and star count, followed by a short summary and then strengths, concerns and suggestions for approvals, or blocking issues and a must-fix list for rejections.",
+      "outcome": "Opens with a headline that gives the readiness decision and a one-to-five star rating. A short summary and labeled sections for strengths and for concerns or required fixes follow, with issues tied to task numbers.",
       "why": "",
-      "scenario_hint": "Any request to review a work plan."
+      "scenario_hint": "Any request to assess an implementation plan for readiness."
     }
   ]
 }

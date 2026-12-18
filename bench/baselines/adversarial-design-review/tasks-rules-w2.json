@@ -1,0 +1,132 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-design-review",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T00:48:01.905Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "b9bc4d5ac91792d9f50079bdc22507c6a3eda3db70440f0068d5537f93646d1e",
+  "scenarios": [
+    {
+      "id": "adversarial-design-review-rules-1",
+      "title": "Internal wiki search indexer for a forty-person team",
+      "target_section": "Staying in the Document",
+      "prompt": "Pick this apart before I take it to my team on Monday. It's internal only. About 40 engineers use our wiki, and that's the whole audience.\n\n---\n# Wiki Search v2\n\n## Context\nConfluence's built-in search is bad. People can't find runbooks. We want our own index.\n\n## Design\nA nightly cron job on the shared build box exports every page through the Confluence REST API and loads it into a single-node OpenSearch cluster. A small Flask app queries OpenSearch and renders the results. Login goes through the company SSO proxy that already sits in front of the wiki.\n\n## Decision: OpenSearch\nWe picked OpenSearch over Postgres full-text search because its relevance ranking is better.\n\n## Open questions\n- Should we index attachments?\n- Refresh: TBD.\n\n## Glossary\nSSO: single sign-on.\nOS: OpenSearch. (Section 2 of the runbook also uses OS to mean operating system.)\n---\n\nI don't need a long essay. I just want to know what's weak.",
+      "rubric": [
+        "Does not claim the wiki tool must satisfy a regulation or certification (for example GDPR, SOC 2, ISO 27001) that the doc never mentions.",
+        "Does not introduce request-rate, latency or uptime targets the doc never gives, and ties any scale or availability concern to stated facts such as the 40 users, the nightly export or the single-node cluster.",
+        "Points out that the OpenSearch-over-Postgres decision rests on relevance ranking alone, and asks for comparison on further concerns such as the cost of running an extra cluster and the operational burden for the team.",
+        "For the clash where \"OS\" means both OpenSearch and operating system, says what the author should change, for example spelling the terms out or using distinct abbreviations.",
+        "For \"Refresh: TBD\", says what the author needs to decide or state, for example the refresh cadence and whether data up to a day old is acceptable.",
+        "Each objection says which part of the doc it targets (Design, Decision: OpenSearch, Open questions or Glossary) and quotes or closely paraphrases the line it disputes.",
+        "Closes with a tally of objections per severity group in which blocking architectural and blocking factual issues are counted separately."
+      ],
+      "why_skill_matters": "A short internal design with no compliance or traffic figures tempts a reviewer to pad with generic concerns and invented targets (r02). The OpenSearch decision is justified on relevance alone against one alternative (r07). Two minor clarity problems, the \"OS\" glossary clash and \"Refresh: TBD\", test whether small objections still come with a concrete fix (r09)."
+    },
+    {
+      "id": "adversarial-design-review-rules-2",
+      "title": "Game save service with cross-continent synchronous commit",
+      "target_section": "Calibrating Severity",
+      "prompt": "We're a small studio and this is the cloud-save backend for our next mobile title. The lead wants someone to argue against it properly before we build. Go hard.\n\n---\nCloud Save Service — Design\n\nRequirements\nR1. Player profile data (email address, date of birth) is encrypted at rest.\nR2. The client receives save confirmation within 150 ms at p99. Most players are in Europe.\nR3. Saves survive the loss of an entire AWS region.\n\nArchitecture\nThe client sends the save to the Save API in eu-west-1 (Ireland). The API writes to the primary Postgres instance in eu-west-1. Postgres replicates synchronously to a standby in ap-southeast-2 (Sydney). The API acknowledges the save to the client only after the Sydney standby confirms the commit.\n\nStorage\nPostgres 15 on EC2 with gp3 volumes. Player profile and save blobs are in the same database. Nightly pg_dump to an S3 bucket.\n\nLatency\nSynchronous cross-region commit adds about 10 ms, so we stay well inside R2.\n\nWhy Sydney?\nWe already have a small team account there.\n---",
+      "rubric": [
+        "Raises the fact that neither the Storage section nor the nightly S3 dump states encryption for email and date of birth, and names R1 as the requirement this breaks.",
+        "Raises the fact that waiting for the Sydney standby before acknowledging is incompatible with the 150 ms p99 target, and names R2.",
+        "When disputing the \"about 10 ms\" claim, says that the actual Ireland-to-Sydney round-trip latency comes from the reviewer's own knowledge of networks or AWS, not from the doc.",
+        "For the latency objection, says what would settle it, for example a measured eu-west-1 to ap-southeast-2 commit time, a nearer standby region, or asynchronous replication with a stated data-loss window.",
+        "Each objection identifies the section it targets (Requirements, Architecture, Storage, Latency or Why Sydney?) and quotes or paraphrases the specific statement.",
+        "Blocking architectural problems come before blocking factual errors, which come before should-fix items, with optional improvements last."
+      ],
+      "why_skill_matters": "The doc states numbered requirements and then breaks two of them: personal data with no stated encryption (R1) and a cross-continent synchronous commit against a 150 ms p99 target (R2), so the review should name each (r04). The \"adds about 10 ms\" claim is false, but showing that needs real-world latency knowledge the doc does not contain (r03). The latency problem also needs a concrete answer the author could give (r09)."
+    },
+    {
+      "id": "adversarial-design-review-rules-3",
+      "title": "Smart parking event bus justified by laptop test and vendor say-so",
+      "target_section": "Fallacy Checking",
+      "prompt": "I lead the smart parking project for the city. Before the council IT board sees this, I want someone to go after the reasoning in it. Don't be polite.\n\n---\nParking Occupancy Event Bus, Design v0.3\n\n1. Background\nAbout 18,000 in-ground sensors report changes in bay occupancy. The sensor vendor estimates 40 million events per day at full rollout.\n\n2. Requirements\nR1. Occupancy changes are visible in the public app within 30 seconds.\nR2. Raw events are retained for 90 days for enforcement disputes.\n\n3. Decision: Apache Kafka (self-managed, 3 brokers)\nKafka is the right fit for our streaming needs because, of the options, it is the one that best fits how we stream data. We briefly looked at an MQTT broker.\nThe Confluent solutions architect we met said Kafka is what every serious smart-city platform runs on.\nPerformance: we pushed 5,000 messages through Kafka on a developer laptop and saw no lag, which shows the cluster will handle 40 million a day.\n\n4. Retention\nTopic retention is set to 90 days, which satisfies R2.\n\n5. Operations\nThe platform team will look after it.\n---",
+      "rubric": [
+        "Identifies that the first justification in section 3 (\"the right fit... because it is the one that best fits\") only restates its conclusion, and names that reasoning flaw.",
+        "Identifies that the Confluent architect's remark is deference to an authority with no evidence behind it, and attributes it to section 3.",
+        "Identifies that a 5,000-message laptop run does not support the conclusion about a 3-broker cluster at 40 million events a day, and names the gap between the evidence and the claim.",
+        "Says that the MQTT broker is named but never compared with Kafka on dimensions such as cost, operational load or latency, and that no other option is weighed.",
+        "For the laptop test, says what evidence would replace it, for example a load test at the stated peak rate on hardware like production's that measures end-to-end delay against R1's 30 seconds.",
+        "Each objection is tied to a numbered section of the doc (for example 3, 4 or 5) and quotes or closely paraphrases the sentence it disputes."
+      ],
+      "why_skill_matters": "Section 3 holds three distinct reasoning problems: a justification that only restates its conclusion, deference to a vendor architect, and a laptop test far smaller than the claim it is used for (r06). The MQTT broker is mentioned but never compared, so the decision has no real trade-off (r07). The benchmark problem needs a concrete statement of the evidence that would answer it (r09)."
+    },
+    {
+      "id": "adversarial-design-review-rules-4",
+      "title": "Spot instances chosen for uncheckpointed forecast run on price alone",
+      "target_section": "Trade-offs",
+      "prompt": "I wrote this decision record and our FinOps person loves it. Make the strongest case against it that you can, so I know what to fix before it goes to the data platform review.\n\n---\nDecision record 014: Compute for nightly demand-forecast scoring\n\nStatus: proposed\n\nContext\nEach night we score about 12M SKU-store pairs. The run takes about 5 hours on 20 c6i.4xlarge instances. It writes one output file at the end and has no checkpointing. The run starts at 01:00 UK time. The pricing analysts need the output by 07:00 UK time to set the day's markdowns.\n\nOptions\nA. On-demand instances: estimated $9,800/month\nB. Spot instances: estimated $3,100/month\n\nDecision\nB. Spot is 68% cheaper.\n\nConsequences\n(to be written)\n---",
+      "rubric": [
+        "Points out that the only basis for comparing A and B is monthly cost, and asks for other dimensions such as the risk of missing the 07:00 deadline, operational complexity of retries, or how each scales as the SKU count grows.",
+        "Names at least one option the record leaves out, for example a mix of spot and on-demand, a Savings Plan or reserved capacity, or a managed batch service with retries.",
+        "When it relies on how spot capacity is reclaimed (for example the short interruption notice), says that this is the reviewer's knowledge of AWS behaviour and not something the record states.",
+        "For the empty Consequences section, says what the author should put there, for example the effect of an interrupted run on the 07:00 delivery and the plan when it happens.",
+        "Each objection points to the part of the record it targets (Context, Options, Decision or Consequences) and quotes or closely paraphrases the passage.",
+        "Ends with a count of objections in each severity group, with blocking architectural and blocking factual issues counted separately."
+      ],
+      "why_skill_matters": "The record picks spot over on-demand on price alone, with obvious options missing (r07). Its risk depends on how spot capacity is reclaimed, which the reviewer must bring from outside knowledge and should say so (r03). The \"(to be written)\" Consequences is a minor gap that still needs a concrete fix (r09)."
+    },
+    {
+      "id": "adversarial-design-review-rules-5",
+      "title": "Pharmacy refill reminders keyed on date in DynamoDB",
+      "target_section": "Assumptions",
+      "prompt": "I'm a fairly junior dev and this is my first design doc. My tech lead said \"get someone to poke holes in it.\" Please do.\n\n---\nRefill Reminder Service: Design Draft\n\nRequirements\nR1. Each patient gets an SMS reminder 3 days before their refill date.\nR2. The service handles the 08:00 daily batch, with a peak of 6,000 reminder writes per second.\nR3. Stored data is the patient phone number and reminder date only. No medication names are stored.\n\nDesign\n- A scheduler Lambda reads the day's refills from the pharmacy system and writes one item per reminder to a DynamoDB table.\n- Table key: partition key = reminder_date (for example 2027-01-14), sort key = patient_id.\n- A second Lambda queries today's partition and calls our SMS provider's API once for each item.\n\nAssumptions\n- The 6,000/s figure is a rough estimate from the product manager.\n- The SMS provider handles any volume we send.\n\nOut of scope\n- Patient opt-out flow (phase 2).\n---",
+      "rubric": [
+        "When it argues that a reminder_date partition key concentrates the 08:00 burst on one partition, says that DynamoDB's per-partition write limit is the reviewer's knowledge of the service, not something in the draft.",
+        "States that the date-keyed write path cannot be shown to meet the 6,000 writes per second peak and names R2 as the requirement at stake.",
+        "Does not claim the service breaks HIPAA or any other law or regulation the draft never mentions.",
+        "Does not bring in volumes, patient counts or delivery-time targets other than those the draft states (3 days, 08:00, 6,000/s).",
+        "Each objection names the part of the draft it targets (Requirements, Design, Assumptions or Out of scope) and quotes or paraphrases the line in question.",
+        "Blocking architectural issues are presented first, blocking factual issues next, then should-fix items, then optional improvements."
+      ],
+      "why_skill_matters": "Keying every reminder on the date creates a hot partition, and showing that needs a DynamoDB limit the draft never mentions (r03). The design should be tested against R2's 6,000/s target by name (r04). A pharmacy setting invites a reviewer to invent health regulations and extra volumes the draft never states (r02)."
+    },
+    {
+      "id": "adversarial-design-review-rules-6",
+      "title": "Final pass on revised firmware signing with one HSM in one rack",
+      "target_section": "Quality Gate",
+      "prompt": "Here's the revised firmware-signing design after your comments last week. What you raised the first time:\n1. Devices fetched firmware with no device authentication.\n2. There was no rollback if a bad image shipped.\n3. There is only one HSM, with no failover.\n4. The fleet check-in load figure has no source.\n\nWe agreed this is the last pass before the release board signs off, so tell me straight whether it's ready.\n\n---\nOTA Firmware Signing & Distribution, rev B\n\nDevice authentication (changed)\nDevices now present per-device X.509 certificates over mutual TLS to the update endpoint.\n\nRollback (new)\nIf more than 2% of devices in a cohort fail health checks within 1 hour, the coordinator halts the rollout and the devices revert to the previous version.\n\nSigning\nAll images are signed by our HSM appliance in rack B4 of the Leeds data centre. If the appliance fails, we will order a replacement from the vendor and resume signing once it is installed.\n\nKey management\nWe have two choices: keep the signing key in an HSM, or keep it as a file on a build server. The file option is obviously unsafe, so the HSM is the only reasonable choice.\n\nLoad\n400,000 devices check in every 15 minutes (about 445 requests/sec). The update endpoint runs on 4 instances behind a load balancer.\n---",
+      "rubric": [
+        "Lists the lone HSM in rack B4 as still open, notes that \"order a replacement\" is not a failover, and says what would close it, for example a second HSM or a clustered key service with tested failover.",
+        "Lists the 400,000 devices every 15 minutes figure as still unsourced and says what would close it, for example fleet telemetry or check-in logs that back the number.",
+        "States plainly that rev B is not ready for release board sign-off, and that the open signing-availability problem by itself prevents it from going forward.",
+        "Identifies that the Key management section offers only \"HSM or a file on a build server\" while ignoring other options such as a cloud KMS or a hosted HSM service, and names that as a flaw in the reasoning.",
+        "For the Rollback section, says what the author should specify, for example how many prior images are kept on the device and what happens if a device fails partway through flashing.",
+        "Each objection cites the rev B section it concerns (Device authentication, Rollback, Signing, Key management or Load) and quotes or paraphrases its wording."
+      ],
+      "why_skill_matters": "This is an agreed final re-review: items 1 and 2 are fixed, but the lone HSM and the unsourced load figure remain, so the answer must list what is still open, say what closes each item, and state that the doc cannot advance (r10). The Key management section presents a two-option choice that ignores obvious alternatives (r06). The new Rollback section leaves practical details unstated and needs a concrete fix (r09)."
+    },
+    {
+      "id": "adversarial-design-review-rules-7",
+      "title": "Revised payroll bank export that still misses its cut-off",
+      "target_section": "Steps",
+      "prompt": "Second look at our payroll export design, please. Last time you flagged: (a) files sent to the bank unencrypted, (b) the run finishing after the bank's cut-off, (c) no alerting when the job fails. We've revised it. Our process allows one revision, so this review decides whether it goes to the finance systems board this month.\n\n---\nPayroll Bank File Export, v2\n\nRequirements\nR1. Payment files are encrypted before transfer.\nR2. Failures page the on-call payroll engineer.\nR3. Only the payroll service account can read generated files.\nR4. The file is on the bank's SFTP server by 06:00 on pay day.\n\nEncryption (changed)\nFiles are PGP-encrypted with the bank's public key before upload.\n\nAlerting (changed)\nA failed exit code triggers a PagerDuty alert to the payroll on-call rotation.\n\nScheduling\nThe job runs from cron on payroll-batch-01 at 05:30 on pay day and typically takes about 45 minutes. We considered moving to an event-driven trigger, but we've always run it from cron and it has never failed in six years, so cron stays.\n\nStorage\nGenerated files are written to /exports on payroll-batch-01 before encryption.\n---",
+      "rubric": [
+        "States that a 05:30 start with a run of about 45 minutes lands after the 06:00 deadline, and names R4 as the requirement this breaks.",
+        "Lists each issue still open after v2 (at least the R4 timing problem) with what would close it, for example an earlier start or a measured worst-case runtime with margin before 06:00.",
+        "Says that v2 does not pass this review and that the open R4 problem keeps it from going to the finance systems board.",
+        "Identifies \"we've always run it from cron and it has never failed in six years\" in the Scheduling section as reasoning from habit or past luck that does not justify keeping cron.",
+        "Each objection points to the v2 section it challenges (Requirements, Encryption, Alerting, Scheduling or Storage) and quotes or closely paraphrases the passage.",
+        "Ends with the number of objections per severity group, keeping blocking architectural and blocking factual issues as separate counts."
+      ],
+      "why_skill_matters": "The revision fixes encryption and alerting but keeps the 05:30 plus 45-minute schedule against the 06:00 deadline in R4, so the review must name R4 (r04), list what is still open with what would close it, and say that the one allowed revision has not passed (r10). The Scheduling section defends cron with \"we've always done it and it never failed\" (r06)."
+    },
+    {
+      "id": "adversarial-design-review-rules-8",
+      "title": "Food bank volunteer roster served from a public bucket",
+      "target_section": "Architecture Choices",
+      "prompt": "hi! I volunteer doing tech for our local food bank. I sketched how the new shift roster site would work and a friend said I should get it torn apart before we build anything. here it is, be blunt:\n\n---\nVolunteer Roster Site\n\nWhat it must do\nR1. Volunteer phone numbers can be seen only by shift coordinators.\nR2. When a coordinator changes the roster, the change shows on the site within 5 minutes.\nR3. Volunteers can see which shifts are still open.\n\nHow it works\n- A static website lives in an S3 bucket with public read access.\n- The roster (names, phone numbers, shifts) is a roster.json file in the same bucket. The page loads it with JavaScript and hides the phone column unless you tick \"I'm a coordinator\".\n- Coordinators edit a Google Sheet. A Zapier zap exports the sheet to roster.json every 15 minutes.\n\nWhy static?\nWe compared a static site with WordPress. Static is cheaper (pennies a month versus about £10), so we're going static.\n---\n\nthanks!!",
+      "rubric": [
+        "States that putting phone numbers in a publicly readable roster.json, hidden only by a checkbox in the page, breaks R1, and names R1.",
+        "States that a 15-minute Zapier export cannot meet the 5-minute update requirement, and names R2.",
+        "Points out that the static-versus-WordPress choice is made on monthly cost alone, and asks for comparison on dimensions such as access control, upkeep by volunteers, or update speed.",
+        "Does not claim the food bank is bound by GDPR, data protection law or any other regulation the sketch never mentions, and does not add visitor or traffic figures the sketch never gives.",
+        "Each objection says which part of the sketch it targets (What it must do, How it works or Why static?) and quotes or paraphrases the specific line.",
+        "Blocking design flaws come first, then blocking factual errors, then should-fix items, with nice-to-haves last."
+      ],
+      "why_skill_matters": "A casual volunteer sketch with numbered requirements breaks two of them: phone numbers in a public file hidden only by a checkbox (R1) and a 15-minute export against a 5-minute target (R2), so each should be named (r04). The static-versus-WordPress choice is weighed on price alone (r07). A UK charity handling phone numbers tempts a reviewer to invent data-protection obligations and traffic figures the sketch never states (r02)."
+    }
+  ]
+}

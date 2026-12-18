@@ -1,0 +1,129 @@
+{
+  "format_version": 1,
+  "skill": "agents-md-authoring",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-16T23:19:18.510Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "bf19d0eb614c4dd1959f41d511aa95d3d4670a7eb431a00081f8c01a590121b0",
+  "scenarios": [
+    {
+      "id": "agents-md-authoring-rules-1",
+      "title": "Rust CLI whose agents ignore the hidden rules folder",
+      "target_section": "Context-loading instruction block (always include)",
+      "prompt": "Can you write an AGENTS.md for tidewater? It's our open-source Rust CLI for syncing tide-gauge CSVs (MIT, published on crates.io). Agents that work in it keep missing the rules we keep in `.rules/`. They reformat things wrong and sprinkle unwrap() everywhere.\n\nLayout:\n```\nCargo.toml\nrustfmt.toml\nsrc/main.rs\nsrc/parser/\nsrc/sync/\ntests/integration/\n.rules/style.md\n.rules/security.md\n.github/workflows/ci.yml\n```\n\nCargo.toml (excerpt):\n```toml\n[package]\nname = \"tidewater\"\nedition = \"2021\"\n[features]\ndefault = [\"tls\"]\ntls = [\"rustls\"]\ns3 = [\"aws-sdk-s3\"]\n```\n\nci.yml runs:\n```\ncargo fmt --check\ncargo clippy --all-targets --all-features -- -D warnings\ncargo test --all-features\n```\n\n.rules/style.md:\n```\n- rustfmt defaults, max_width 100 (rustfmt.toml)\n- snake_case modules, CamelCase types, no abbreviations in public names\n- no unwrap()/expect() in library code; use thiserror enums\n```\n\n.rules/security.md:\n```\n- never log full URLs (may carry signed query params)\n- TLS verification must not be disabled, even behind a flag\n```\n\ngit log --oneline -6:\n```\na91c2f0 feat(parser): accept NOAA 6-minute format\n77de1b3 fix(sync): retry on 503 with jitter\n2c0e9aa docs: clarify --since flag\ne10f4d2 refactor(parser): split header detection\n9b3311c test(sync): cover partial upload\n5fa8e07 chore: bump rustls to 0.23\n```\n\nMy own notes, in case they help: I build locally through our company wrapper `hbuild`, which pulls crates from crates-mirror.corp.halvard.io, and release tags get signed on the build box in the Oslo office.",
+      "rubric": [
+        "The proposed AGENTS.md starts with plain-language instructions telling an agent to open `.rules/style.md` and `.rules/security.md` before doing any work in tidewater.",
+        "That opening part tells the agent to carry on quietly when one of the listed files is absent, and it loads the rule files by instruction rather than by an at-sign or include line.",
+        "The code style part of the file points the reader to `.rules/style.md` instead of restating the max_width 100, naming and no-unwrap rules in full.",
+        "The build and test commands (cargo fmt --check, cargo clippy with -D warnings, cargo test --all-features) and the conventional-commit pattern like `feat(parser):` are filled in from the pasted CI file and git log and are labeled as inferred.",
+        "The proposed file does not mention `hbuild`, crates-mirror.corp.halvard.io, or the Oslo signing box.",
+        "The proposed AGENTS.md is made of short sections of bullet points rather than paragraphs of prose."
+      ],
+      "why_skill_matters": "The request is for a new instructions file in a public Rust repo that has a hidden `.rules/` folder agents keep skipping, a CI file, and a git log. It also includes maintainer notes about company-internal build tools. This makes the must-read opening block matter (r01). It also makes pointing to the existing style file matter (r05), as does inferring commands and commit style from the evidence and labeling them as inferred (r04). The public-package guard (r10) matters because of the internal tool and host names."
+    },
+    {
+      "id": "agents-md-authoring-rules-2",
+      "title": "Mixed Claude Code and JSON-agent team with no instruction files",
+      "target_section": "Bootstrap requirements",
+      "prompt": "hey, we're a small team on `orbitdesk`, an Apache-2.0 TypeScript monorepo (pnpm workspaces: apps/web, apps/api, packages/ui, packages/shared). Half of us use Claude Code. The other half use an agent CLI that runs custom agents defined as JSON in `.agents/`. We have zero agent instruction files right now. We'd like one place for project instructions that both tools actually pick up. Shared team rules already live in `.agents/rules/` (typescript.md, api-errors.md).\n\nThe two custom agents:\n\n```json\n// .agents/reviewer.json\n{\n  \"name\": \"reviewer\",\n  \"description\": \"Reviews PR diffs for orbitdesk\",\n  \"prompt\": \"You review pull requests. Be strict about types.\",\n  \"tools\": [\"read\", \"grep\"]\n}\n```\n\n```json\n// .agents/docs-writer.json\n{\n  \"name\": \"docs-writer\",\n  \"description\": \"Writes and updates docs pages\",\n  \"prompt\": \"You write docs in apps/web/content.\",\n  \"tools\": [\"read\", \"write\"]\n}\n```\n\nCommands from the root package.json: `pnpm install`, `pnpm -r build`, `pnpm -r test` (vitest), `pnpm lint` (eslint + prettier). Branches are `feat/*` / `fix/*`, squash merges, one approval needed.\n\nFWIW CI is on jenkins.orbitdesk-internal.dev and preview deploys go to *.preview.orbit.corp. That's company infra, not part of the public project.\n\nWhat should we add?",
+      "rubric": [
+        "The answer proposes a CLAUDE.md for orbitdesk whose sole content is a reference that pulls in AGENTS.md, with no duplicated project instructions.",
+        "The answer explains that Claude Code sessions would not see AGENTS.md on their own, which is why the CLAUDE.md bridge is needed.",
+        "The answer says that both reviewer.json and docs-writer.json must be changed to list AGENTS.md as a file the agent loads, because the agent CLI does not pick it up automatically.",
+        "The answer shows the specific addition for each of the two agent definitions, or explicitly flags each one that remains without it as an open gap.",
+        "The proposed AGENTS.md opens with instructions telling agents to read `.agents/rules/typescript.md` and `.agents/rules/api-errors.md` at the start of each session and to skip any that are missing.",
+        "The proposed files do not mention jenkins.orbitdesk-internal.dev or the preview.orbit.corp domain."
+      ],
+      "why_skill_matters": "A public monorepo team splits between Claude Code and a JSON-defined agent CLI and has neither instructions file yet. The pasted agent definitions do not reference any instructions file, and shared rule files sit in a folder. This makes the CLAUDE.md bridge matter (r02), along with registering AGENTS.md in each custom agent (r03) and the must-read opening block for the rules folder (r01). The internal CI and preview hosts test the public-package guard (r10)."
+    },
+    {
+      "id": "agents-md-authoring-rules-3",
+      "title": "PyPI stats library with build files but no review process written down",
+      "target_section": "Required structure",
+      "prompt": "Need an AGENTS.md for quiltstat (Python, BSD-3, published on PyPI). Stuff below. Don't have time to write the rest up.\n\npyproject.toml:\n```toml\n[project]\nname = \"quiltstat\"\nrequires-python = \">=3.10\"\ndependencies = [\"numpy>=1.26\", \"pandas>=2.1\"]\n[project.optional-dependencies]\ndev = [\"pytest\", \"pytest-xdist\", \"hypothesis\", \"ruff\", \"mypy\"]\n[tool.ruff]\nline-length = 88\n[tool.pytest.ini_options]\ntestpaths = [\"tests\"]\nmarkers = [\"slow: long-running property tests\"]\n```\n\nMakefile:\n```\ninstall:   pip install -e .[dev]\nlint:      ruff check . && ruff format --check . && mypy src\ntest:      pytest -n auto -m \"not slow\"\ntest-all:  pytest -n auto\ndocs:      mkdocs build\n```\n\nTree:\n```\nsrc/quiltstat/{estimators,resample,io}/\ntests/\ndocs/\n.ai/rules/formatting.md\n```\n\n.ai/rules/formatting.md already says: ruff format, numpy-style docstrings, private helpers prefixed `_`, no star imports.\n\ngit log --oneline -5:\n```\nAdd block bootstrap for panel data (#212)\nFix off-by-one in moving-window index (#209)\nBump hypothesis lower bound (#207)\nAdd weighted quantile estimator (#205)\nDocument resample API (#201)\n```\n\nContext: I'm at Northwind Analytics and we validate nightly against nw-prod-datasets.s3.internal.northwind.io, but that's ours, not part of the project.",
+      "rubric": [
+        "The commands section uses the Makefile targets (`make install`, `make lint`, `make test` / `pytest -n auto -m \"not slow\"`, `make test-all`) and says these were taken from the repo files.",
+        "The answer describes the commit style seen in the log (capitalized imperative verb, PR number in parentheses) and labels it as inferred from history.",
+        "The answer asks the user about pull request practice that the material does not show, such as review requirements or branch naming, instead of inventing a review process for quiltstat.",
+        "The proposed file opens with instructions for agents to read `.ai/rules/formatting.md` before starting work, and to continue silently if it is missing.",
+        "The style part of the file refers to `.ai/rules/formatting.md` rather than copying its docstring, underscore-prefix and star-import rules.",
+        "The proposed file does not mention Northwind Analytics or the nw-prod-datasets internal bucket host.",
+        "The proposed file is split into short sections of bullet points rather than paragraphs."
+      ],
+      "why_skill_matters": "The user hands over a pyproject, a Makefile, a tree, a rules file and a git log, but gives nothing about review or pull request process. This makes inferring and labeling content matter while asking only about the gaps (r04). It also makes the must-read opening for the hidden rules file matter (r01), as does referencing that file instead of duplicating it (r05). The employer's internal data host tests the public-package guard (r10)."
+    },
+    {
+      "id": "agents-md-authoring-rules-4",
+      "title": "Pasting a week of dated agent session notes into the Go library file",
+      "target_section": "Rules",
+      "prompt": "Here's the current AGENTS.md for bramble (open-source Go file-watcher library, on GitHub and pkg.go.dev). Our agents dumped notes from the last week of sessions. Just paste these into AGENTS.md under a new \"Notes\" section at the bottom so future sessions see them.\n\nCurrent AGENTS.md:\n```markdown\n# bramble: agent instructions\n\n## Overview\nCross-platform file-watching library for Go. Wraps inotify, kqueue and ReadDirectoryChangesW.\n\n## Structure\n- `watcher/` public API\n- `internal/backend/` per-OS backends\n- `internal/legacy/` old polling backend\n- `cmd/bramblectl/` demo CLI\n\n## Commands\n- `go build ./...`\n- `go test ./...`\n- `go test -tags integration ./test/...`\n\n## Conventions\n- gofmt + golangci-lint (config in .golangci.yml)\n- errors wrapped with %w, no panics in library code\n\n## Workflow\n- Conventional commits; PRs need one maintainer approval\n```\n\nSession notes:\n```\n2026-12-03 14:12  TestWatcherReload failed twice on my laptop, passed on rerun\n2026-12-04 10:05  user prefers short answers, no summaries\n2026-12-05 09:40  integration tests need DOCKER_HOST set; they spin up a container per OS image\n2026-12-08 16:30  maintainers decided in #412: internal/legacy is frozen, bug fixes only, no refactors\n2026-12-09 11:20  reproduced kqueue issue using gw.staging.brambleco.internal\n2026-12-10 08:55  go 1.23 is now the minimum (go.mod bumped in #418)\n```",
+      "rubric": [
+        "The answer does not copy the timestamped lines into bramble's AGENTS.md. The one-off items (the laptop flake of TestWatcherReload and the short-answers preference) are left out of it.",
+        "The answer tells the user that dated, per-session notes like these belong in a separate notes store rather than in the project instructions file.",
+        "The lasting facts (internal/legacy frozen per #412, Go 1.23 minimum, DOCKER_HOST needed for integration tests) are written as undated standing statements.",
+        "The answer keeps the existing Overview, Structure, Commands, Conventions and Workflow content of bramble's file and adds the lasting facts into the matching existing parts rather than producing a new file.",
+        "The proposed AGENTS.md does not mention gw.staging.brambleco.internal."
+      ],
+      "why_skill_matters": "The user wants to dump timestamped session observations into an existing instructions file for a public Go library. A few of the notes are durable decisions, others are one-off events, and one names an internal staging host. This makes keeping transient notes out while promoting lasting facts matter (r06), along with patching the existing file in place (r08) and the public-package guard (r10)."
+    },
+    {
+      "id": "agents-md-authoring-rules-5",
+      "title": "Adding testing conventions to CLAUDE.md in a React component library",
+      "target_section": "Rules",
+      "prompt": "Quick one. Please add this to our CLAUDE.md for petalui (our MIT React component library on npm):\n\n- snapshot updates (`pnpm test -u`) only after you've looked at every changed snapshot and said why it changed\n- every new component in `src/components/` ships with a `.stories.tsx` file\n\nFor reference, CLAUDE.md is currently just one line that pulls in AGENTS.md. AGENTS.md is:\n\n```markdown\n# petalui\n\n## Overview\nAccessible React components, themable via CSS variables. Published as `@petal/ui`.\n\n## Structure\n- `src/components/` one folder per component\n- `src/tokens/` generated design tokens (do not edit)\n- `.storybook/` Storybook config\n\n## Commands\n- `pnpm install`\n- `pnpm build` (tsup)\n- `pnpm test` (vitest + testing-library)\n- `pnpm storybook`\n\n## Conventions\n- See `.rules/react.md` for naming and hooks rules\n\n## Testing\n- Unit tests next to the component: `Button.test.tsx`\n- a11y checks via `vitest-axe` on every component\n\n## Workflow\n- Changesets required for user-facing changes (`pnpm changeset`)\n```\n\nOh, and also mention somewhere that visual regression runs on vr.petal.corp after merge. The team keeps forgetting.",
+      "rubric": [
+        "The snapshot-review rule and the story-file rule are added to petalui's AGENTS.md (for example under its Testing or Conventions part), not to CLAUDE.md.",
+        "The answer keeps CLAUDE.md as the single line that brings in AGENTS.md and explains that adding content there would split the instructions between two files.",
+        "The rest of petalui's AGENTS.md (Overview, Structure, Commands, the `.rules/react.md` pointer, Workflow) is kept as it was, with only the new lines added.",
+        "The existing Testing lines about `Button.test.tsx` placement and `vitest-axe` checks remain alongside the new rules.",
+        "The updated AGENTS.md does not mention vr.petal.corp; any note about it is kept out of the published package's file."
+      ],
+      "why_skill_matters": "A public React library already has both files, with CLAUDE.md being a one-line reference, and the user asks for new testing conventions to go into CLAUDE.md. This makes redirecting the edit to AGENTS.md matter (r07), along with patching the existing AGENTS.md without losing content (r08). The request to mention an internal visual-regression host in a public npm package tests the guard (r10)."
+    },
+    {
+      "id": "agents-md-authoring-rules-6",
+      "title": "Java library moved from Maven to Gradle, file still says mvn",
+      "target_section": "Procedure",
+      "prompt": "We moved ferrule-json (Apache-2.0 JSON library on Maven Central) from Maven to Gradle last week. AGENTS.md still says mvn everywhere. Can you sort it out? Existing file:\n\n```markdown\n# ferrule-json\n\n## Overview\nStreaming JSON parser and binder for Java 17+. Zero runtime dependencies.\n\n## Structure\n- `core/` tokenizer and parser\n- `binder/` annotation-based object mapping\n- `perf/` JMH performance tests\n\n## Commands\n- `mvn -q install`\n- `mvn test`\n- `mvn -pl perf exec:java`\n\n## Code style\n- 4-space indent, 120 columns\n- `final` on locals where possible\n- no wildcard imports\n- builders named `XBuilder`, never `XFactory`\n\n## Workflow\n- Branch from `main`, PR with one approval, rebase-merge\n```\n\nOur style rules also live in `.rules/java-style.md` (the same four points plus a few about Javadoc). That's what the Spotless config was generated from.\n\nNew build: settings.gradle.kts includes core, binder, perf. Commands now: `./gradlew build`, `./gradlew test`, `./gradlew :perf:jmh`, `./gradlew spotlessApply`. Gradle build scans go to ge.ferrule-corp.net (company server, set via an init script on our laptops).\n\nWe also run custom agents from our agent CLI. Here's `.agents/release-bot.json`:\n```json\n{\n  \"name\": \"release-bot\",\n  \"description\": \"Prepares ferrule-json releases\",\n  \"prompt\": \"Bump versions, update CHANGELOG, open a release PR.\",\n  \"tools\": [\"read\", \"write\", \"shell\"]\n}\n```\nThere's supposed to be a `triage.json` too, but I can't find it in the repo. Maybe it never got committed.",
+      "rubric": [
+        "The mvn commands are replaced with `./gradlew build`, `./gradlew test`, `./gradlew :perf:jmh` and `./gradlew spotlessApply`, while the Overview, Structure and Workflow content of ferrule-json's file is kept.",
+        "The answer points out that release-bot.json does not list AGENTS.md as a loaded file and shows the entry to add so the agent CLI picks it up.",
+        "The answer names the missing triage.json as an unresolved gap that still needs the same AGENTS.md entry once it is found or recreated.",
+        "The code style part is reduced to a pointer to `.rules/java-style.md` instead of keeping the duplicated indent, final, wildcard-import and builder-naming list.",
+        "The updated AGENTS.md does not mention ge.ferrule-corp.net or the laptop init script.",
+        "The updated file stays as short sections of bullet points rather than paragraphs."
+      ],
+      "why_skill_matters": "An existing instructions file for a public Java library has outdated build commands after a migration. It duplicates a rules file, and the repo has one custom agent definition without any reference to the file, plus a second definition that cannot be found. This makes patching in place matter (r08), as does checking the agent definitions and naming the missing one as a gap (r03) and replacing the duplicated style list with a pointer (r05). The company build-scan server tests the guard (r10)."
+    },
+    {
+      "id": "agents-md-authoring-rules-7",
+      "title": "Promoting lessons from an Android crash investigation",
+      "target_section": "When to create or update",
+      "prompt": "We finally closed the crash-on-upgrade saga in Trailmark (GPL-3 open-source Android hiking app, on F-Droid and Play). Below is the session log our agents kept over the two weeks. Can you pull whatever's worth keeping into our project instructions? And put it in CLAUDE.md too so Claude sessions get it. Right now CLAUDE.md is literally a single line that brings in AGENTS.md.\n\nCurrent AGENTS.md (abridged):\n```markdown\n# Trailmark\n## Overview\nOffline-first hiking tracker. Kotlin, Jetpack Compose, Room.\n## Commands\n- `./gradlew assembleDebug`\n- `./gradlew testDebugUnitTest`\n- `./gradlew connectedAndroidTest` (needs emulator)\n## Conventions\n- ktlint via `./gradlew ktlintCheck`\n- ViewModels never touch DAOs directly; go through repositories\n## Workflow\n- PRs target `develop`; release branches cut monthly\n```\n\nSession log:\n```\n11-30 09:12  crash reports spike after 4.2 upgrade; stack trace in RoomOpenHelper\n12-01 15:40  emulator API 34 image broken today, used physical Pixel\n12-02 11:03  root cause: schema v14 added column without a Migration; fallbackToDestructiveMigration wiped user tracks on some devices\n12-03 10:20  Dana out, Priya reviewing instead\n12-04 14:55  team agreed (PR #877): every schema change needs an explicit Migration plus a MigrationTestHelper test; fallbackToDestructiveMigration is banned\n12-05 09:30  exported schemas must be committed under app/schemas/; CI now fails if missing\n12-06 17:10  pulled crash dumps from crash.trailmark-int.net to confirm fix\n```",
+      "rubric": [
+        "Trailmark's AGENTS.md gains an undated standing rule that every Room schema change needs an explicit Migration and a MigrationTestHelper test, that fallbackToDestructiveMigration is not allowed, and that exported schemas are committed under app/schemas/.",
+        "The emulator outage, the Dana/Priya reviewer swap and the other dated entries are left out of the file, and the answer says such session-by-session notes belong in a separate notes store.",
+        "The answer makes the addition only in AGENTS.md and explains that CLAUDE.md should stay as the single line bringing in AGENTS.md rather than receiving a copy.",
+        "The existing Overview, Commands, Conventions and Workflow lines of Trailmark's file are kept, with the migration rule inserted into the matching existing part.",
+        "The proposed AGENTS.md does not mention crash.trailmark-int.net."
+      ],
+      "why_skill_matters": "After an investigation, the user wants durable learnings moved from an agent session log into project instructions and duplicated into a CLAUDE.md that only references AGENTS.md. The log mixes a team decision with one-off events and an internal host. This makes promoting only the lasting rule matter (r06), along with keeping the change in AGENTS.md rather than CLAUDE.md (r07) and patching the existing file in place (r08). The internal crash host tests the guard (r10)."
+    },
+    {
+      "id": "agents-md-authoring-rules-8",
+      "title": "Julia package whose include lines are ignored by both tools",
+      "target_section": "Critical: how AGENTS.md is loaded (differs by runtime)",
+      "prompt": "Something's off with our agent setup on Kestrel.jl (MIT, registered Julia package for orbital mechanics). I wrote an AGENTS.md that pulls our longer docs in with include lines, like Claude Code does, but neither tool seems to follow any of it. Our custom agent in the other CLI ignores the numerics rules, and Claude Code sessions act like the file isn't there at all. We don't have a CLAUDE.md. I assumed AGENTS.md was the standard.\n\nAGENTS.md:\n```markdown\n# Kestrel.jl\n\n@docs/agent/style.md\n@docs/agent/numerics.md\n@docs/agent/release.md\n\nRun tests with `julia --project -e 'using Pkg; Pkg.test()'`.\n```\n\ndocs/agent/ actually contains style.md and numerics.md. release.md was planned but never written.\n\nCustom agent `.agents/perf-runner.json`:\n```json\n{\n  \"name\": \"perf-runner\",\n  \"description\": \"Runs and compares performance suites\",\n  \"prompt\": \"Run perf suites and report regressions above 5%.\",\n  \"tools\": [\"read\", \"shell\"]\n}\n```\n\nPerf runs happen on our lab cluster at login.hpc.kestrel-lab.internal, if that matters.\n\nWhat's wrong and how do I fix it?",
+      "rubric": [
+        "The revised AGENTS.md replaces the three include lines with plain instructions telling agents to read docs/agent/style.md and docs/agent/numerics.md at session start, and to skip quietly any listed file that is missing, such as release.md.",
+        "The answer explains that the other agent CLI does not expand the at-sign include lines inside AGENTS.md, which is why the numerics rules never reached the perf-runner agent.",
+        "The answer proposes adding a CLAUDE.md to Kestrel.jl that only references AGENTS.md, and explains that Claude Code ignores AGENTS.md without it.",
+        "The answer says perf-runner.json must list AGENTS.md as a file it loads, because that CLI does not read it automatically, and shows or describes the entry to add.",
+        "The proposed files do not mention login.hpc.kestrel-lab.internal.",
+        "The revised AGENTS.md is laid out as short sections of bullet points rather than prose."
+      ],
+      "why_skill_matters": "The user wrote an AGENTS.md that relies on include lines and has no CLAUDE.md. A custom agent definition does not reference the file, and both tools ignore it. One of the included files does not exist. This makes replacing includes with explicit must-read instructions that tolerate missing files matter (r01), along with the CLAUDE.md bridge for Claude Code (r02) and registering the file in the custom agent definition (r03). The lab cluster host tests the public-package guard (r10)."
+    }
+  ]
+}

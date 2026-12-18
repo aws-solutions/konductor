@@ -1,0 +1,97 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-integrity",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-16T23:15:57.065Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "498fc6423315b6915f7e10c169115369a603c786c0195eeb3796ebba7242ca26",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-pass-integrity-rules-2",
+      "title": "Nurse shift swap with retried writes and seeded test table",
+      "target_section": "Out of scope",
+      "prompt": "Hospital rostering app, TypeScript + DynamoDB. This PR adds shift swapping between two nurses. `withRetry` retries up to 3 times on any thrown error, including timeouts. Thoughts before I approve?\n\n```ts\n// src/swap.ts\n12 export async function swapShifts(a: string, b: string, shiftA: string, shiftB: string) {\n13   await withRetry(() => ddb.update({ TableName: \"Shifts\", Key: { shiftId: shiftA },\n14     UpdateExpression: \"SET nurseId = :b\", ExpressionAttributeValues: { \":b\": b } }));\n15   await withRetry(() => ddb.update({ TableName: \"Shifts\", Key: { shiftId: shiftB },\n16     UpdateExpression: \"SET nurseId = :a\", ExpressionAttributeValues: { \":a\": a } }));\n17   await withRetry(() => ddb.put({ TableName: \"SwapHistory\",\n18     Item: { swapId: uuid(), a, b, shiftA, shiftB, at: Date.now() } }));\n19   await withRetry(() => pager.sendSms(b, `You now cover ${shiftA}`));\n20 }\n```\n\n```ts\n// test/swap.test.ts\nbeforeAll(async () => {\n  await ddb.batchWrite({ RequestItems: { Shifts: seedShifts.map(s => ({ PutRequest: { Item: s } })) } });\n});\nafterAll(async () => {\n  await ddb.batchWrite({ RequestItems: { Shifts: seedShifts.map(s => ({ DeleteRequest: { Key: { shiftId: s.shiftId } } })) } });\n});\ntest(\"swaps nurses\", async () => {\n  await swapShifts(\"n1\", \"n2\", \"s1\", \"s2\");\n  expect((await getShift(\"s1\")).nurseId).toBe(\"n2\");\n  expect((await getShift(\"s2\")).nurseId).toBe(\"n1\");\n});\n```",
+      "rubric": [
+        "Flags that the two Shifts updates (lines 13–16) are independent, so if the second fails after the first succeeds one nurse ends up holding both shifts or the swap is half done, and proposes a DynamoDB transactional write for both items.",
+        "Flags that retrying the SwapHistory put while uuid() is generated inside the retried closure can store duplicate history entries after a timeout, and proposes generating the id once outside the retry and/or a conditional put on that id.",
+        "Flags that retrying pager.sendSms on a timeout can text nurse b more than once, and proposes a dedupe key or not retrying when the outcome is unknown.",
+        "Does not report the batchWrite seeding in beforeAll or the batchWrite deletes in afterAll as defects.",
+        "Does not treat the existence of the \"swaps nurses\" test as making swapShifts safe; the split update in swapShifts is still reported as a problem.",
+        "Each concern names src/swap.ts with a line number, a concrete way the rostering data goes wrong, and a specific change."
+      ],
+      "why_skill_matters": "The swap does two dependent item updates without a transaction, retries a put whose key is regenerated on each attempt and retries an SMS send. The test file seeds and tears down with bulk writes, which are legitimate scaffolding, while its assertions target the non-atomic production function. This exercises multi-item atomicity, retries of non-idempotent work, and the setup/teardown exemption that does not extend to the code under test."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-rules-3",
+      "title": "Loyalty redeem controller bypassing ledger repository",
+      "target_section": "Codebase awareness",
+      "prompt": "New endpoint for our loyalty program (Spring Boot). Some context the diff doesn't show: all points writes in this service go through `PointsLedgerRepository`, which wraps its methods in our `TransactionTemplate`. Every POST under `/api/rewards` is annotated `@IdempotentEndpoint`, which dedupes on the `X-Request-Token` header the mobile app sends. The mobile app retries POSTs on network failure.\n\n```java\n// rewards/RedeemController.java\n22 @RestController\n23 @RequestMapping(\"/api/rewards\")\n24 public class RedeemController {\n25   private final JdbcTemplate jdbc;\n   ...\n31   @PostMapping(\"/redeem\")\n32   public ResponseEntity<?> redeem(@RequestBody RedeemReq r) throws Exception {\n33     Connection c = jdbc.getDataSource().getConnection();\n34     c.setAutoCommit(false);\n35     try {\n36       jdbc.update(\"UPDATE member_points SET balance = balance - ? WHERE member_id = ?\",\n37                   r.points(), r.memberId());\n38       jdbc.update(\"INSERT INTO voucher (member_id, reward_id, code) VALUES (?,?,?)\",\n39                   r.memberId(), r.rewardId(), newCode());\n40       c.commit();\n41     } catch (Exception e) { c.rollback(); throw e; }\n42     return ResponseEntity.ok().build();\n43   }\n44 }\n```\n\n```java\n// rewards/RedeemControllerTest.java\n@Test void rejectsMissingMember() {\n  mvc.perform(post(\"/api/rewards/redeem\").content(\"{\\\"points\\\":100}\"))\n     .andExpect(status().isBadRequest());\n}\n```\n\nAuthor says it's ready. Is it?",
+      "rubric": [
+        "Points out that redeem calls JdbcTemplate directly and hand-rolls commit/rollback instead of using PointsLedgerRepository and its TransactionTemplate wrapping, and proposes routing the write through the repository.",
+        "Notes that /redeem lacks the @IdempotentEndpoint annotation used by the other /api/rewards POSTs, so a mobile retry can deduct points and issue a voucher twice, and proposes adding it.",
+        "Explains that the balance deduction (lines 36–37) and voucher insert (lines 38–39) can end up with one committed and not the other (for example because jdbc.update does not run on connection c), leaving points taken with no voucher.",
+        "Flags that RedeemControllerTest only checks the missing-member 400 case and no test performs a successful redeem that changes the balance and creates a voucher.",
+        "Each concern names RedeemController.java or its test with a line or method, a concrete bad outcome for member points or vouchers, and a specific change."
+      ],
+      "why_skill_matters": "The repo already has a transactional repository and a request-dedup annotation; the new route skips both and reimplements a transaction that does not actually bind the JdbcTemplate calls. Its only test covers a validation error. This exercises flagging bypass of existing shared layers, multi-row atomicity of deduct-and-issue, and untested write paths."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-rules-4",
+      "title": "Grade recording triage before term-end import",
+      "target_section": "Severity guidance",
+      "prompt": "I only have time to fix the worst stuff before Friday's term-end grade import (around 40k grades in one night, several import workers in parallel). Please go through this module and tell me what blocks the import vs what can wait until next sprint. DynamoDB via boto3.\n\n```python\n# grades/service.py\n18 def record_grade(student_id, course_id, score):\n19     table.put_item(Item={\"pk\": f\"GRADE#{student_id}#{course_id}\", \"score\": score})\n20     summary = table.get_item(Key={\"pk\": f\"SUMMARY#{student_id}\"})[\"Item\"]\n21     summary[\"credits\"] += COURSE_CREDITS[course_id]\n22     summary[\"points\"] += score * COURSE_CREDITS[course_id]\n23     table.put_item(Item=summary)\n24\n25 def submit_assignment(student_id, assignment_id, body):\n26     item = {\"pk\": f\"SUB#{assignment_id}#{student_id}\", \"body\": body}\n27     table.put_item(Item=item)\n28     saved = table.get_item(Key={\"pk\": f\"SUB#{assignment_id}#{student_id}\"})[\"Item\"]\n29     return saved\n30\n31 def regrade(student_id, course_id, new_score, expected_version):\n32     table.update_item(Key={\"pk\": f\"GRADE#{student_id}#{course_id}\"},\n33         UpdateExpression=\"SET score = :s, version = version + :one\",\n34         ConditionExpression=Attr(\"pk\").exists(),\n35         ExpressionAttributeValues={\":s\": new_score, \":one\": 1})\n36\n37 def add_teacher_comment(student_id, text):\n38     table.put_item(Item={\"pk\": f\"COMMENT#{student_id}#{uuid4()}\", \"text\": text})\n```",
+      "rubric": [
+        "Puts record_grade's grade put (line 19) and summary put (line 23) in the must-fix-before-import group because a failure between them records a grade whose credits never reach the student's summary, and proposes a transactional write.",
+        "Puts the summary read-modify-put (lines 20–23) in the must-fix group because parallel import workers writing grades for the same student overwrite each other's credit totals, and proposes an atomic ADD or a version condition.",
+        "Places the get_item at line 28 in the can-wait group as a minor cleanup, proposing to return the item already built at line 26.",
+        "Treats regrade's existence-only condition at line 34, while expected_version goes unused, as a lower-priority tightening toward a version match rather than a top blocker.",
+        "Does not ask for add_teacher_comment's single put to be wrapped in a transaction.",
+        "Each concern cites grades/service.py with a line number, a concrete way grade or summary data ends up wrong, and a specific change.",
+        "Each finding opens with a line stating its priority level, the concern area and the file:line, then a line describing the problem and its risk, then a line with the fix."
+      ],
+      "why_skill_matters": "The module mixes a two-item grade/summary write with no atomicity and a blind summary overwrite under parallel workers (top priority), a redundant re-read and a weak existence-only condition (minor), and a single comment insert (should not be flagged). The user asks for a split between blockers and later work, which makes correct priority placement matter."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-rules-5",
+      "title": "Parcel tracking consumer with deleting catch block",
+      "target_section": "Output format",
+      "prompt": "small PR, carrier tracking consumer. queue is at-least-once with no ordering, we run 8 consumer instances. carrier payloads include `seq` and `eventTime` btw. support agents also edit `address` and `notes` on the same shipment doc from the admin tool. what do you see?\n\n```js\n// consumers/tracking.js\n 8 queue.on(\"message\", async (msg) => {\n 9   try {\n10     const evt = JSON.parse(msg.body);\n11     const shipment = await db.get(\"shipments\", evt.trackingNo);\n12     shipment.status = evt.type;   // label_created -> in_transit -> delivered\n13     shipment.lastLocation = evt.location;\n14     shipment.updatedAt = Date.now();\n15     await db.put(\"shipments\", shipment);\n16     await msg.ack();\n17   } catch (err) {\n18     await db.delete(\"shipments\", JSON.parse(msg.body).trackingNo);\n19     await msg.ack();\n20   }\n21 });\n```",
+      "rubric": [
+        "Flags that line 12 applies whatever event arrives last, so an in_transit event processed after delivered moves a delivered parcel back to in_transit, and proposes comparing the payload's seq or eventTime with the stored value before applying.",
+        "Flags that the full-document db.put at line 15 can wipe address or notes changes that support agents made between the get at line 11 and the put, and proposes a versioned conditional write or updating only the tracking fields.",
+        "Flags that the catch block at line 18 deletes the shipment for any error, including a transient db.get failure, destroying a valid shipment with no way to recover it, and proposes dead-lettering or retrying instead of deleting.",
+        "Each concern cites consumers/tracking.js with a line number, a concrete scenario for how shipment data goes wrong, and a specific fix.",
+        "Each finding starts with a line giving its severity level, the concern area and file:line, followed by a problem line explaining the risk and a fix line."
+      ],
+      "why_skill_matters": "The consumer applies status from unordered at-least-once messages without using the provided seq/eventTime, writes the whole document back while support agents edit other fields, and deletes the shipment on any exception. This exercises async ordering races, lost updates on a contested document, and destructive error handling."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-rules-8",
+      "title": "Insurance payout service skipping unit of work",
+      "target_section": "Overview",
+      "prompt": "Claims team PR, C# / EF Core. FYI the rest of Claims.Api goes through `IClaimRepository`, and there's already `IClaimRepository.SaveClaimWithPayout(claim, payment)` which uses our `IUnitOfWork` so claim + payment commit together. Adjuster notes are the only record of the adjuster's reasoning and we're legally required to keep them.\n\n```csharp\n// Claims.Api/Services/PayoutService.cs\n40 public async Task<Claim> ApproveAndPay(Guid claimId, decimal amount)\n41 {\n42     var claim = await _db.Claims.Include(c => c.Notes).FirstAsync(c => c.Id == claimId);\n43     claim.Status = ClaimStatus.Approved;\n44     await _db.SaveChangesAsync();\n45     try\n46     {\n47         var payment = new Payment { ClaimId = claimId, Amount = amount };\n48         _db.Payments.Add(payment);\n49         await _db.SaveChangesAsync();\n50         await _bank.SendAsync(payment);\n51     }\n52     catch (BankException)\n53     {\n54         claim.Status = ClaimStatus.Rejected;\n55         _db.ClaimNotes.RemoveRange(claim.Notes);\n56         await _db.SaveChangesAsync();\n57         throw;\n58     }\n59     return await _db.Claims.AsNoTracking().FirstAsync(c => c.Id == claimId);\n60 }\n```\n\nClaims arrive here in `PendingPayout` status. Mind taking a look?",
+      "rubric": [
+        "Says ApproveAndPay should use the existing IClaimRepository.SaveClaimWithPayout / IUnitOfWork instead of calling _db directly with separate SaveChangesAsync calls at lines 44 and 49.",
+        "Flags that the BankException handler sets the claim to Rejected rather than putting it back to PendingPayout, and deletes the adjuster notes (line 55), losing legally required records, and proposes restoring the earlier status and keeping the notes.",
+        "Flags that the Payment row saved at line 49 is left in place when the bank call fails, so a rejected claim still has a payment recorded, and proposes voiding or removing it as part of the compensation.",
+        "Treats the re-query at line 59 as a minor cleanup (the tracked claim from line 42 could be returned) and does not rank it alongside the catch-block or bypass problems.",
+        "Each concern cites PayoutService.cs with a line number, a concrete bad outcome for the claim, payment or notes, and a specific change."
+      ],
+      "why_skill_matters": "The service bypasses an existing repository method and unit of work that already commits claim and payment together, its error handler overwrites status and deletes legally required notes while leaving an orphan payment, and it re-reads a claim it already has in memory. This exercises flagging bypass of shared helpers, destructive error paths without compensation, and placing a redundant re-read at low priority."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "adversarial-code-review-pass-integrity-rules-1",
+        "adversarial-code-review-pass-integrity-rules-6",
+        "adversarial-code-review-pass-integrity-rules-7"
+      ]
+    }
+  ]
+}

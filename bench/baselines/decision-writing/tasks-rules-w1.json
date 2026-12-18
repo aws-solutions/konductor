@@ -1,0 +1,141 @@
+{
+  "format_version": 1,
+  "skill": "decision-writing",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-16T23:38:10.755Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "dc08f68c54537383c0c0cea7ee4c3236ee2d55ff43a803e3af236b31feeb17be",
+  "scenarios": [
+    {
+      "id": "decision-writing-rules-1",
+      "title": "Redis cache in front of a slow checkout API",
+      "target_section": "Context Section",
+      "prompt": "Need an ADR written up for this, I'm presenting it at arch review Thursday. Short version: checkout API is slow, we picked Redis to cache product catalog lookups. Honestly Redis is amazing, it's the obvious choice, everybody uses it, so this should be easy to write.\n\nMy notes from the last two weeks, unedited:\n\n- checkout API p99 is 780ms over the last 30 days (Grafana, prod). SLA with the storefront team is 300ms p99.\n- most of the time goes to catalog lookups. Catalog lives in Postgres on RDS db.r5.large, CPU sits at 85% during evening peaks.\n- code freeze for holiday season starts Nov 1. After that, no infra changes until mid-January.\n- 4 engineers on the team. Finance capped new infra spend at $1,500/month for this.\n- we also talked about adding 2 RDS read replicas (~$700/mo, but replica lag of 1-3s showed up in a test and pricing changes would show stale for a few seconds) and putting CloudFront in front of the catalog endpoint (cheap, but catalog responses are personalized per customer tier so cache hit rate in our test was only 18%).\n- staging load test with Redis (ElastiCache, cache.r6g.large, 2 nodes, ~$420/mo): checkout p99 went from 780ms to 210ms at 1,150 req/s replayed traffic.\n- implementation plan: TTL 300s, key format catalog:{sku}:{tier}, cluster mode off, invalidate on price-change events from the pricing topic.\n- only 1 of the 4 of us has run Redis in production before. Last time we picked up new infra (Kafka) it took about 3 weeks for people to be comfortable on-call.\n\nWrite it so someone who wasn't in our meetings gets it.",
+      "rubric": [
+        "The background identifies the checkout API and its catalog lookups as the affected system and gives the 780ms p99 measured against the 300ms SLA.",
+        "The background explains the timing pressure from the November 1 code freeze and names the constraints of four engineers and the $1,500/month spending cap.",
+        "The background contains none of the author's praise for Redis (such as \"amazing\", \"obvious choice\", \"everybody uses it\") and does not argue that Redis is the better option.",
+        "The background leaves out the setup details (300s TTL, catalog:{sku}:{tier} key format, cluster mode off, invalidation on price events) rather than mixing them into the problem description.",
+        "The expected latency effect is given as the staging load-test result of 780ms to 210ms p99 at 1,150 req/s, not as a general \"faster checkout\".",
+        "The team cost is expressed concretely, e.g. 3 of 4 engineers without Redis production experience and roughly 3 weeks to on-call comfort based on the Kafka precedent.",
+        "One plain active sentence states that the team will use Redis/ElastiCache to cache catalog lookups for the checkout API.",
+        "The record gives the decision a status, such as in effect or pending confirmation at Thursday's review."
+      ],
+      "why_skill_matters": "The engineer gives a loose framing plus enthusiastic opinions about Redis and a pile of notes mixing problem data, constraints, options, and implementation steps. A good record pulls the system, the measured gap, the freeze deadline and the constraints into a neutral background, keeps the hype and the TTL/key details out of it, and expresses effects with the load-test figures and the training cost."
+    },
+    {
+      "id": "decision-writing-rules-2",
+      "title": "Postgres over MongoDB for the order service",
+      "target_section": "Avoid Straw-Manning",
+      "prompt": "Can you draft the ADR for our order service datastore? We're going with PostgreSQL (RDS). For the MongoDB option just say Mongo doesn't do transactions and isn't meant for money stuff, that's what everyone on the team thinks anyway, and nobody's going to read it closely.\n\nBackground facts so you have them:\n- Order service is being split out of the monolith this quarter. Today everything in the monolith runs on DynamoDB; our CI uses DynamoDB Local for integration tests and our dashboards are all built on DynamoDB CloudWatch metrics.\n- Orders come from 14 marketplaces and the payload shapes differ a lot per marketplace (some have 40+ optional fields). Mapping all that into relational tables is real ORM work — Priya estimated 3 sprints of schema/mapping work.\n- Placing an order writes to orders, payments and inventory_reservations atomically. That's the key requirement.\n- Finance runs monthly reconciliation with ad-hoc SQL joins across orders, payments and refunds. Right now they export DynamoDB to S3 and query with Athena, takes them 2 days each month.\n- Team: 6 engineers. 5 have run Postgres in production. 0 have run MongoDB.\n- Options we actually discussed: Postgres on RDS, MongoDB Atlas, staying on DynamoDB with a new table design.\n- Mongo has had multi-document transactions since 4.0, Daniel pointed that out, but he also said our pattern would put all three writes in one transaction on every order and he hasn't seen it run at our volume (~220 orders/sec at peak).\n- DynamoDB transactions work fine for the atomic write, it's the finance queries that kill it.\n\nTarget is to have the service on its own datastore by end of Q3.",
+      "rubric": [
+        "The MongoDB Atlas option is credited with a real strength, such as its document model suiting the 14 differing marketplace payloads and avoiding the estimated 3 sprints of mapping work.",
+        "The record does not claim MongoDB lacks transactions; it acknowledges multi-document transaction support since 4.0 rather than following the requested dismissal.",
+        "The reason MongoDB was not chosen names concrete factors from the notes, such as 0 of 6 engineers having operated it and the unproven three-collection transaction at ~220 orders/sec.",
+        "The reason for not staying on DynamoDB names the lack of ad-hoc joins for finance reconciliation (the 2-day S3/Athena export), not a vague claim.",
+        "The record lists process or tooling side effects of leaving DynamoDB, such as replacing DynamoDB Local in CI with a Postgres test stage, rebuilding the DynamoDB-based dashboards, or updating on-call procedures for RDS.",
+        "One plain active sentence states that the team will use PostgreSQL on RDS as the datastore for the order service.",
+        "The record gives the decision a status, such as in effect or awaiting team confirmation."
+      ],
+      "why_skill_matters": "The requester explicitly pushes for a dismissive, inaccurate treatment of MongoDB while the pasted facts show it has genuine strengths and transaction support. The facts also contain concrete rejection reasons for both non-chosen options, and mention current DynamoDB-based CI and dashboards that will need to change, which a thorough record surfaces as tooling side effects."
+    },
+    {
+      "id": "decision-writing-rules-3",
+      "title": "Telemetry ingestion store for a high-write IoT fleet",
+      "target_section": "ADR Format",
+      "prompt": "hey, need an architecture decision record for the device telemetry store. we picked DynamoDB (on-demand). writeup for the platform guild.\n\ncontext dump:\n- ~180k thermostats, each reports every 5s. projected peak by next summer: 40k writes/s. today's peak is ~14k writes/s.\n- the mobile app reads \"current device state\" per device, needs <50ms p99 on that read.\n- current store is a single Aurora PostgreSQL cluster that also hosts billing. it's already throwing replication lag alerts at 14k writes/s.\n- ran load tests last month, same synthetic workload (1KB items, uniform device ids), 2 hour runs:\n  - DynamoDB on-demand: sustained 45k writes/s, p99 write 7ms, p99 point read 4ms\n  - Aurora PostgreSQL db.r6g.4xlarge, 1 writer 2 readers: topped out around 12k writes/s, replica lag went past 5s above that\n  - MSK (Kafka) -> S3 parquet -> Athena: ingest was fine at 45k/s but device-state lookup took 2-6 seconds through Athena\n- cost estimates at 40k writes/s sustained: DynamoDB ~$9,800/mo, Aurora (sharded across 4 clusters to hit the number) ~$6,200/mo, MSK+S3 ~$3,100/mo\n- the Aurora option does have the advantage that analysts can just SQL it, and ops already knows it.\n\nso basically dynamo was like 4x faster on writes and costs roughly 60% more, but it's worth it. make sure that comes across.",
+      "rubric": [
+        "The reason Aurora was not chosen cites its measured ceiling of about 12k writes/s on db.r6g.4xlarge with replica lag over 5s, against the 40k writes/s projected peak.",
+        "The reason the MSK-to-S3-to-Athena option was not chosen cites the 2–6 second device-state lookups against the <50ms p99 requirement.",
+        "Aurora is credited with genuine strengths from the notes, such as lower cost (~$6,200/mo) or SQL access for analysts and existing ops familiarity, and MSK+S3 is credited with its lowest cost or adequate ingest.",
+        "The \"4x faster\" claim is expressed as 45k versus about 12k writes/s, with the load-test conditions (same synthetic 1KB workload, 2-hour runs) rather than a bare multiplier.",
+        "The \"roughly 60% more\" cost claim is shown as about $9,800 versus $6,200 per month at 40k writes/s sustained.",
+        "One plain active sentence states that the team will use DynamoDB on-demand as the device telemetry store.",
+        "The record gives the decision a status, such as in effect or pending guild confirmation."
+      ],
+      "why_skill_matters": "The request is a data-store choice for a high-write workload with concrete load-test and cost numbers for three options, plus an author summary using relative figures (\"4x\", \"60% more\"). A strong record rejects each option with the specific limit that disqualified it, credits the losers' real advantages, and turns the relative claims into baseline-and-result figures with test conditions."
+    },
+    {
+      "id": "decision-writing-rules-4",
+      "title": "Rewriting the search endpoint from Flask to Go",
+      "target_section": "Always Include Baselines",
+      "prompt": "I'm writing the decision record for moving our product search endpoint out of the Python/Flask monolith into a standalone Go service. Can you produce the full record? Here's what I have:\n\nWhy: search is our most-hit endpoint (about 60% of API traffic). It's the main reason the monolith needs 24 instances at peak.\n\nPrototype result: our Go prototype cut latency by about a third — please include that, it's the headline.\n\n(For reference, the raw numbers from Marcus's perf test doc: current Flask endpoint p95 is 600ms, measured over 14 days in prod. Go prototype p95 was 410ms in staging, replaying one full day of prod traffic through k6. Same Postgres instance behind both.)\n\nOther options we looked at:\n1. Keep Python but move search to FastAPI with async DB driver — prototype got p95 to 530ms, zero retraining.\n2. Push search to OpenSearch and keep it in the monolith — would also help relevance, but adds a whole new cluster to run and a sync pipeline from Postgres; ballpark $2,400/month.\n\nTeam: 7 backend engineers, 2 have written Go professionally. When we adopted Kotlin for the Android BFF it took about 3 weeks before people were shipping on their own.\n\nInfra notes: all our CI pipelines are Python-only today (pytest, ruff, a Python base image). Everyone shares one on-call rotation for the monolith. Our Grafana boards are organized per Flask blueprint.\n\nDeadline: we want it live before the spring sale on March 20.",
+      "rubric": [
+        "The latency improvement is stated as p95 600ms (14 days in prod) to 410ms (staging k6 replay of one day of traffic), not only as \"about a third\".",
+        "Any comparison with the FastAPI option uses its 530ms p95 figure alongside the 600ms baseline rather than a bare relative claim.",
+        "The team impact is stated concretely: roughly 5 of 7 engineers need to learn Go, with about 3 weeks of ramp-up based on the Kotlin adoption.",
+        "The effects avoid unquantified claims such as \"better performance\" or \"more scalable\"; benefits are tied to figures from the notes.",
+        "The record lists process or tooling side effects such as adding a Go build/lint/test stage to the Python-only CI, deciding on-call ownership for the new service, and adding Grafana boards for it outside the per-blueprint layout.",
+        "One plain active sentence states that the team will move product search into a standalone Go service.",
+        "The record gives the decision a status, such as in effect or awaiting confirmation."
+      ],
+      "why_skill_matters": "The author asks for a headline relative claim (\"cut latency by about a third\") while the raw baseline and conditions are tucked in a parenthetical, so the record should state both values and measurement setup. The notes also give data for training cost and mention Python-only CI, a shared on-call rotation, and per-blueprint dashboards, which a careful record turns into concrete effects and tooling side effects."
+    },
+    {
+      "id": "decision-writing-rules-5",
+      "title": "Reviewing a draft record on moving services to gRPC",
+      "target_section": "Avoid Vague Quantifiers",
+      "prompt": "Our staff eng asked me to tighten this up before it goes into the platform wiki. Can you review it and give me a revised version? Draft below, plus a few numbers I dug up afterwards.\n\n---\n**ADR-7: Internal service communication**\n\n**Context**\nMany teams have recently moved to gRPC and seen significant improvement. Our REST/JSON services often see timeouts between the cart and pricing services. gRPC is clearly the superior protocol here and will fix this. We will generate stubs with buf, store protos in a shared `proto/` repo, and enable reflection on all servers.\n\n**Decision**\nIt was decided after much discussion that gRPC would be adopted for internal service-to-service calls.\n\n**Alternatives**\n- Stay on REST/JSON: slower and outdated.\n- GraphQL federation: not really for internal calls.\n\n**Consequences**\n- Cut latency 41% in testing.\n- Some concerns from the mobile team.\n- Will be much faster overall.\n---\n\nNumbers I found:\n- 9 of our 23 internal services moved to gRPC between April and June 2026 (platform migration tracker).\n- Cart→pricing calls timed out in 412 of 50,000 sampled requests last week (0.8%), timeout is set at 1s.\n- The 41% was a 3-day shadow test: cart→pricing p99 went from 320ms to 190ms.\n- Mobile team's concerns: (1) their BFF would need a gRPC-Web proxy, (2) debugging without curl, (3) protobuf versioning across app releases.\n- REST/JSON's advantage for us: every team already knows it and our API gateway logging parses JSON natively.",
+      "rubric": [
+        "The review flags \"many teams\" and \"recently\" and replaces them with 9 of 23 internal services migrating between April and June 2026.",
+        "The review flags \"significant\", \"often\", \"some concerns\" and \"much faster\" as imprecise and replaces them with figures (e.g. 412 of 50,000 timeouts, the three mobile concerns) or removes them.",
+        "The 41% latency claim is rewritten to include 320ms to 190ms p99 from the 3-day cart→pricing shadow test.",
+        "The review points out that \"gRPC is clearly the superior protocol here and will fix this\" argues for the choice inside the background and removes it from there.",
+        "The review points out that the buf stub generation, shared proto repo and server reflection lines are implementation detail that does not belong in the background.",
+        "The revised version replaces the passive \"It was decided after much discussion\" with a single direct sentence such as \"We will use gRPC for internal service-to-service calls.\"",
+        "The review notes the draft has no status and supplies one or asks which applies."
+      ],
+      "why_skill_matters": "The pasted draft is full of imprecise words, has a bare percentage, an opinionated and implementation-laden Context, a passive decision, and no status. The follow-up numbers let a careful reviewer replace each fuzzy term and the 41% with specifics, and move advocacy and setup steps out of the background."
+    },
+    {
+      "id": "decision-writing-rules-6",
+      "title": "Step Functions for the document pipeline, no other options on record",
+      "target_section": "ADR Mode",
+      "prompt": "Please write the ADR for this, I need to drop it into the design doc today.\n\nWe're going with AWS Step Functions (standard workflows) to orchestrate the document-processing pipeline. It replaces the current setup, which is a cron job on an EC2 box that kicks off a chain of 5 SQS queues and Lambda consumers (OCR → classify → extract → validate → publish).\n\nWhat's wrong today:\n- About 1,100 of the ~37,000 jobs we run per day stall somewhere in the chain and nobody notices until a customer emails. We only find them by grepping logs across 5 Lambdas.\n- On-call got paged 14 times last month for the pipeline, mostly to manually re-drive stuck jobs.\n- Our SOC 2 audit is in March and the auditors want per-document processing history (which step, when, who/what touched it). We can't produce that today.\n- The team is 3 people and we can't take on running new servers.\n- Budget isn't a big issue at this volume; rough estimate from the pricing calculator is ~$1,700/month for Step Functions at 37k executions/day with 6 transitions each.\n\nStatus: my manager signed off on Step Functions yesterday.\n\nPlan is to start the migration next sprint, OCR step first.",
+      "rubric": [
+        "The answer notes that no other options were discussed in the request and suggests a couple of credible candidates (e.g. keeping SQS with dead-letter queues and tracing, Temporal, or Amazon MWAA) for the engineer to weigh.",
+        "The answer asks the engineer to confirm or discuss those candidates before the record is finalized, and does not present them as options the team already evaluated and rejected.",
+        "The background names the cron + 5-queue SQS/Lambda document pipeline and quantifies the problem with ~1,100 of ~37,000 daily jobs stalling and 14 pages last month.",
+        "The background explains why now (the March SOC 2 audit needing per-document history) and lists constraints such as a 3-person team unable to run new servers.",
+        "One plain active sentence states that the team will use AWS Step Functions standard workflows to orchestrate the document-processing pipeline.",
+        "The record gives the decision a status consistent with the manager's sign-off yesterday (in effect), or explains why it is pending."
+      ],
+      "why_skill_matters": "The engineer gives rich context but mentions no alternatives, while asking for the record \"today\", tempting an assistant to fabricate evaluated options. The right response proposes plausible alternatives and asks to discuss them before finalizing, while building a specific background from the stall counts, page counts, audit deadline and team constraints."
+    },
+    {
+      "id": "decision-writing-rules-7",
+      "title": "Bringing ClickHouse in for product analytics",
+      "target_section": "Don't Forget Neutral Consequences",
+      "prompt": "Writing up why the data team is adopting ClickHouse (self-managed on EC2) for product analytics. Can you turn this into a proper decision record? Pasting the thread summary from our PM plus my own numbers.\n\nPM summary (Slack):\n> lots of teams want faster dashboards. the funnel dashboards often time out and it's a significant drag on everyone. ClickHouse will make everything way faster. we've recently seen big wins in the POC.\n\nMy numbers:\n- Today funnel/retention queries run on a Postgres read replica. 30-day funnel takes 40–90s; Metabase times out at 60s. Over the last 2 weeks, 31 of 200 dashboard loads timed out.\n- Teams asking: growth, marketing, and pricing (3 teams, 22 dashboard users total).\n- POC (Oct 2026): same 30-day dataset, 2.1B events, ClickHouse on 3× m6i.2xlarge: same funnel queries 1.2–3s.\n- Other options looked at: Redshift Serverless (POC: 4–9s on the same queries, est. $3,800/mo vs ~$1,900/mo for ClickHouse on EC2, but fully managed), and partitioning + materialized views in Postgres (got 30-day funnel to ~25s, no new tech).\n- We are AWS-only, so BigQuery wasn't considered.\n- Data team is 5 engineers, none of us have operated ClickHouse. Altinity's training course is 2 weeks.\n- Events land via our existing Kinesis → S3 pipeline today; we'd add a ClickHouse sink.\n\nWe're aiming to switch dashboards over by end of January.",
+      "rubric": [
+        "The record lists process or tooling side effects of running ClickHouse, such as backup/restore jobs, a runbook for ClickHouse failures, monitoring and alerting for the new cluster, or schema-change tooling for it.",
+        "The record mentions pipeline or reporting changes such as adding the ClickHouse sink to the Kinesis → S3 flow or repointing Metabase dashboards, presented as neither benefit nor cost.",
+        "The query-speed effect is expressed as 40–90s on the Postgres replica down to 1.2–3s in the October 2026 POC on 2.1B events, not as \"way faster\".",
+        "The team cost is expressed as all 5 data engineers lacking ClickHouse experience with about 2 weeks of training.",
+        "The PM's \"lots of teams\" is replaced by the three named teams (growth, marketing, pricing; 22 users) or dropped.",
+        "\"often time out\", \"significant drag\" and \"recently\" are replaced with specifics such as 31 of 200 dashboard loads timing out over 2 weeks and the October 2026 POC date, or dropped.",
+        "One plain active sentence states that the data team will use self-managed ClickHouse on EC2 for product analytics queries.",
+        "The record gives the decision a status, such as in effect or pending confirmation."
+      ],
+      "why_skill_matters": "The team is adopting a database it has never operated, which creates process and tooling changes nobody listed. The PM's summary is full of imprecise words while the engineer's numbers contain the specifics to replace them and to state measurable effects on query time and training."
+    },
+    {
+      "id": "decision-writing-rules-8",
+      "title": "Frontend monorepo move from an excited meeting transcript",
+      "target_section": "The One-Sentence Test",
+      "prompt": "ok so we had the frontend sync this morning and I volunteered to write the decision doc. here's my cleaned-up transcript, can you turn it into the record?\n\nJess: Nx is a total game changer, honestly a no-brainer. We should've done this a year ago.\nOmar: Agreed. The CI thing is killing us — average PR build is 38 minutes because every repo rebuilds the shared component library from scratch.\nJess: And we have six different versions of @acme/ui in production right now across the four apps. Design keeps filing bugs that are really version drift.\nLena: The design system rollout has to be done by Feb 15, marketing already announced the rebrand date. We can't ship it into four repos with six versions.\nOmar: There are 11 of us on frontend, nobody's going to get extra headcount for this.\nJess: So Nx monorepo, all four apps plus the ui lib in one repo. Nx caching alone will fix CI, it's incredible.\nLena: Plan: week 1 move repos in with git subtree to keep history, week 2 set up Nx Cloud remote cache, week 3 delete the old repos and their pipelines.\nOmar: I'm in. Let's do it.\nJess: Done, everybody's on board.\n\nThat's it. Everyone agreed, it was a quick meeting.",
+      "rubric": [
+        "The answer observes that the meeting discussed no other options and suggests a couple of credible ones (e.g. Turborepo, pnpm workspaces without Nx, or keeping separate repos with automated @acme/ui version bumps).",
+        "The answer asks the author to check those candidates with the team before finalizing, rather than writing them up as options the frontend sync weighed and rejected.",
+        "The background drops the meeting's enthusiasm (\"game changer\", \"no-brainer\", \"incredible\") and does not argue that Nx is the right pick.",
+        "The background leaves out the week-by-week migration plan (git subtree, Nx Cloud cache setup, deleting old repos).",
+        "The background quantifies the problem with the 38-minute average PR build and six @acme/ui versions across four apps.",
+        "The background gives the timing driver (design system rollout by Feb 15 for the announced rebrand) and the constraint of 11 frontend engineers with no added headcount.",
+        "One plain active sentence states that the frontend team will consolidate the four apps and the @acme/ui library into a single Nx monorepo.",
+        "The record gives the decision a status, such as in effect given everyone agreed, or pending until alternatives are checked."
+      ],
+      "why_skill_matters": "The transcript is enthusiastic, mixes the problem with a migration plan, and contains no other options at all. A good record keeps the background neutral and data-driven (38-minute builds, six versions, Feb 15, 11 engineers), keeps the plan out of it, and raises plausible alternatives for discussion instead of inventing an evaluation that never happened."
+    }
+  ]
+}

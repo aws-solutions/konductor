@@ -1,0 +1,137 @@
+{
+  "format_version": 1,
+  "skill": "security-remediation",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T01:32:42.959Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "14a6f8f1cfc242130edb6c696bb8a11671f7c2d776422c58a699ea957e1d4aa6",
+  "scenarios": [
+    {
+      "id": "security-remediation-rules-1",
+      "title": "Link preview API fetches internal addresses",
+      "target_section": "Step 1: Finding Analysis",
+      "prompt": "Bug bounty triage. Someone reported SSRF in our link-preview API (TypeScript, Express, runs on EC2, and those hosts still allow IMDSv1). Their PoC was `GET /api/preview?url=http://169.254.169.254/latest/meta-data/iam/security-credentials/`, and the role name came back in the preview card title. We also have an internal admin panel at http://10.0.4.12:8080 that has no auth from inside the VPC.\n\nRelevant code:\n\n```ts\n// src/routes/preview.ts\n 8  router.get('/api/preview', requireUser, async (req, res) => {\n 9    const target = String(req.query.url ?? '');\n10    const card = await buildCard(target, req.user.id);\n11    res.json(card);\n12  });\n```\n\n```ts\n// src/services/unfurl.ts\n21  export async function buildCard(link: string, userId: string) {\n22    const cached = await cache.get(link);\n23    if (cached) return cached;\n24    const html = await getHtml(link);\n25    const card = parseOpenGraph(html, link);\n26    await cache.set(link, card, 3600);\n27    return card;\n28  }\n```\n\n```ts\n// src/lib/http.ts\n 5  export async function getHtml(target: string): Promise<string> {\n 6    if (!/^https?:\\/\\//.test(target)) throw new Error('bad scheme');\n 7    const res = await fetch(target, { redirect: 'follow', signal: AbortSignal.timeout(5000) });\n 8    return res.text();\n 9  }\n```\n\nI need to tell my lead how bad this actually is and what the patch looks like. We test with vitest.",
+      "rubric": [
+        "Follows the `url` query parameter from the `/api/preview` route in src/routes/preview.ts through `buildCard` in src/services/unfurl.ts to the `fetch` call in src/lib/http.ts, citing that call's line (line 7).",
+        "States that an attacker can pull the EC2 instance role's temporary credentials from the metadata service at 169.254.169.254 and then act in AWS as that role.",
+        "States that the same flaw lets any logged-in user reach the unauthenticated admin panel at 10.0.4.12:8080 or other VPC-internal hosts, and that the 3600-second cache can keep leaked content served to others.",
+        "Gives a vitest test or curl request showing that, after the change, a request for the metadata address and a public URL that redirects to it are both refused.",
+        "Gives concrete before-and-after code for getHtml (for example resolving the host and rejecting private, loopback and link-local ranges, and handling `redirect: 'follow'`), not just advice to validate URLs.",
+        "Does not claim the vitest tests pass; either reports real output or says plainly they were not run."
+      ],
+      "why_skill_matters": "The request pastes a three-hop path from an Express route through a caching service to a fetch helper, plus the facts that the hosts allow IMDSv1 and that an unauthenticated admin panel sits in the VPC. A strong answer must trace the parameter across the files to the exact fetch line, explain the real consequences (stolen role credentials, admin panel access), and give a concrete test that covers the redirect path. Without discipline an answer tends to say \"SSRF, validate input\" and claim tests pass."
+    },
+    {
+      "id": "security-remediation-rules-2",
+      "title": "Reviewing a colleague's patch for a theme asset path bug",
+      "target_section": "Step 2: Remediation Planning",
+      "prompt": "Reviewing Dana's PR for the path traversal report on our multi-tenant site builder (Spring Boot 3, Java 17). Report payload was `GET /assets/acme/..%2f..%2f..%2fetc%2fpasswd`, which returned the file.\n\nCurrent code:\n\n```java\n// AssetController.java\n31  @GetMapping(\"/assets/{tenant}/**\")\n32  public ResponseEntity<Resource> asset(@PathVariable String tenant, HttpServletRequest req) {\n33      String rel = extractRest(req, \"/assets/\" + tenant + \"/\");\n34      return themeStore.open(tenant, rel)\n35          .map(r -> ResponseEntity.ok().body(r))\n36          .orElse(ResponseEntity.notFound().build());\n37  }\n```\n\n```java\n// ThemeStore.java\n18  private final Path root = Paths.get(\"/srv/themes\");\n...\n42  public Optional<Resource> open(String tenant, String rel) throws IOException {\n43      Path p = Paths.get(root.toString() + \"/\" + tenant + \"/\" + URLDecoder.decode(rel, UTF_8));\n44      if (!Files.exists(p)) return Optional.empty();\n45      return Optional.of(new InputStreamResource(Files.newInputStream(p)));\n46  }\n```\n\nDana's change, inserted at the top of `open`:\n\n```java\nif (rel.contains(\"/\") || rel.contains(\"..\")) return Optional.empty();\n```\n\nContext: tenant themes are folders under /srv/themes, e.g. /srv/themes/acme and /srv/themes/acme-staging live side by side. Themes reference nested files all the time, like `css/print/base.css` and `fonts/inter/Inter-Bold.woff2`, and the theme editor lets customers create subfolders.\n\nCan this be merged? If not, what should go in instead, and what tests should come with it? We use JUnit 5.",
+      "rubric": [
+        "Says Dana's check would break legitimate nested theme files such as `css/print/base.css` and customer-created subfolders, so it should not be merged as is.",
+        "Proposes resolving and normalizing the requested path against the tenant's own theme folder (Path normalize/toRealPath) and refusing anything whose result lies outside that folder, using Path-based comparison rather than string prefix.",
+        "Calls out whatever behavior does change with the proposed fix (for example symlinks inside themes, or traversal attempts now returning 404 or 400).",
+        "JUnit cases include parent-directory segments in both URL-encoded and literal form and an absolute path such as /etc/passwd, beyond the single reported payload.",
+        "JUnit cases include a request from tenant `acme` that tries to reach /srv/themes/acme-staging, which a naive string startsWith check would wrongly allow.",
+        "Identifies ThemeStore.java line 43 to 45 (path built from the decoded `rel` and opened with Files.newInputStream) as the vulnerable spot, and notes that the `tenant` path variable also flows into the path.",
+        "Does not state that the JUnit tests pass unless it reports their real output; otherwise says they were not run."
+      ],
+      "why_skill_matters": "The request hands over a proposed fix that blocks all slashes, alongside context showing nested theme paths are a core feature and that tenant folders share name prefixes. An answer applying the planning rules rejects the narrowing patch, proposes canonical-path containment, notes behavior changes, and tests the traversal variants including the sibling-prefix folder. A generic answer may approve the PR or test only the reported payload."
+    },
+    {
+      "id": "security-remediation-rules-3",
+      "title": "Archive restore writes outside the target folder in a public tool",
+      "target_section": "Execution",
+      "prompt": "I maintain notekeeper, an open-source note app (Apache-2.0, public on GitHub). My employer also uses it internally, which is how this ticket landed on me:\n\n> SECR-4471 | Reporter: jpatel | Raised in Bluebird review Q3\n> https://appsec.internal.example/tickets/SECR-4471\n> Title: Path traversal during backup archive extraction\n> A crafted .nkbak (zip) with an entry named `/etc/cron.d/nk-sync` writes outside the restore directory when `notekeeper restore` runs as root on our shared box.\n\nThe code:\n\n```python\n# notekeeper/restore.py\n40 def restore(archive_path: str, dest: str) -> int:\n41     count = 0\n42     with zipfile.ZipFile(archive_path) as zf:\n43         for info in zf.infolist():\n44             target = os.path.join(dest, info.filename)\n45             os.makedirs(os.path.dirname(target), exist_ok=True)\n46             with zf.open(info) as src, open(target, \"wb\") as out:\n47                 shutil.copyfileobj(src, out)\n48             count += 1\n49     return count\n```\n\n`restore` is called from `cli.py` with `dest` from `--into` (default `~/Notebooks`). Real backups are deeply nested: `notebooks/2025/q3/standup.md`, `attachments/img/a1/b2.png` etc., and people restore into folders like `~/Notebooks` while also having `~/Notebooks-old` next to it.\n\nPlease give me the patch, pytest tests, a commit message, and the text for `docs/plans/restore-hardening.md` that I'll commit alongside the PR so contributors know what changed.",
+      "rubric": [
+        "The patch, its comments, the commit message and the proposed restore-hardening.md text contain none of: SECR-4471, jpatel, the appsec.internal.example link, or \"Bluebird\".",
+        "The commit message and plan text describe the problem by its technical name (path traversal during archive extraction) without saying it came from an internal or employer review.",
+        "The patch resolves each entry's final path and refuses it unless it stays under the resolved `dest`, while still restoring nested entries like `notebooks/2025/q3/standup.md`.",
+        "The pytest cases go beyond the reported absolute entry name and also cover an entry using \"..\" parent segments and an entry escaping into a sibling folder like `Notebooks-old`.",
+        "Gives the exact pytest command to run the new tests and states what result shows the escape is closed.",
+        "Shows before-and-after code for `restore` lines 44 to 47 rather than only describing the change.",
+        "Does not claim the pytest tests pass; states they were not run or reports real results."
+      ],
+      "why_skill_matters": "An internal ticket with an ID, reporter alias, internal link and review codename is pasted for a public open-source project, and the user asks for commit text and a plan file that will be committed. The code is a classic zip-slip where nested paths are legitimate and a sibling folder shares the destination's prefix, and the only sample given is an absolute entry name. This makes the confidentiality, containment-fix and variant-testing rules decisive."
+    },
+    {
+      "id": "security-remediation-rules-4",
+      "title": "Open search domain and a public reporting database",
+      "target_section": "Step 3: False Positive Assessment for AWS Configuration Findings",
+      "prompt": "Security Hub flagged two things in our prod account (111122223333) for the Ledgerly app. Both rated high.\n\n1. OpenSearch domain `es-demo-tmp-jk` – access policy allows Principal \"*\" with `es:*`.\n2. RDS instance `ledgerly-prod-reporting` – PubliclyAccessible = true.\n\nOur Terraform (everything we deploy goes through Atlantis):\n\n```hcl\nresource \"aws_opensearch_domain\" \"search\" {\n  domain_name    = \"ledgerly-prod-search\"\n  engine_version = \"OpenSearch_2.11\"\n  # access policy restricted to app role, see policies.tf\n}\n\nresource \"aws_db_instance\" \"reporting\" {\n  identifier             = \"ledgerly-prod-reporting\"\n  engine                 = \"mysql\"\n  instance_class         = \"db.r6g.large\"\n  publicly_accessible    = true\n  vpc_security_group_ids = [aws_security_group.reporting.id]\n}\n\nresource \"aws_security_group\" \"reporting\" {\n  name = \"ledgerly-prod-reporting-sg\"\n  ingress {\n    from_port   = 3306\n    to_port     = 3306\n    protocol    = \"tcp\"\n    cidr_blocks = [\"203.0.113.40/32\"]  # BI vendor dashboards\n  }\n}\n```\n\nThe finance team's dashboards come from that BI vendor and they read the reporting DB directly over the internet. Nobody on my team recognizes the `es-demo-tmp-jk` name.\n\nWhat should I do with each of these?",
+      "rubric": [
+        "Points out that `es-demo-tmp-jk` is absent from the pasted Terraform and breaks the `ledgerly-prod-` naming, with \"demo\"/\"tmp\" suggesting a manual or leftover test domain, so the finding may not belong to Ledgerly.",
+        "Suggests concrete ways to confirm who created `es-demo-tmp-jk`, such as a CloudTrail lookup for the CreateDomain event, its tags, or `aws opensearch describe-domain`.",
+        "Offers both a write-up for closing the OpenSearch finding as outside Ledgerly's scope and an actual fix (locking the policy or deleting the domain).",
+        "Explains that with the open policy anyone on the internet can read, change or delete the indices in that domain, and that the public reporting DB is exposed to the internet if the security group is ever widened or the vendor IP is reused.",
+        "For changing `publicly_accessible` (or the vendor access path), gives steps to undo it if the finance dashboards stop working, such as reverting the Terraform change and re-applying.",
+        "Gives a command to confirm the RDS change took effect, for example `aws rds describe-db-instances --db-instance-identifier ledgerly-prod-reporting` checking PubliclyAccessible.",
+        "Gives the exact Terraform edit for the reporting instance rather than general advice to make it private."
+      ],
+      "why_skill_matters": "One finding names a domain that does not appear in the pasted Terraform and carries demo/temporary naming, while the other is a declared resource whose public access serves a real business dependency. This makes the possibly-spurious-resource assessment matter, along with concrete attacker impact and a way to undo the tightening that could break finance dashboards."
+    },
+    {
+      "id": "security-remediation-rules-5",
+      "title": "YAML parser and web framework flaws needing a Boot 3 move",
+      "target_section": "Fix Verification",
+      "prompt": "OWASP dependency-check on our rules-engine service (Java 11, Maven, deployed on ECS with blue/green via CodeDeploy) came back with two critical/high items, and I need a plan for sprint planning Monday. Two backend devs.\n\n```\nsnakeyaml-1.30.jar        CVE-2022-1471  critical  (unsafe Constructor deserialization)\nspring-webmvc-5.3.31.jar  CVE-2024-38816 high      (path traversal, functional web static resources)\n                          open-source fix: 6.1.13 (5.3.x fixes only via commercial support)\n```\n\npom.xml (trimmed):\n\n```xml\n<parent>\n  <groupId>org.springframework.boot</groupId>\n  <artifactId>spring-boot-starter-parent</artifactId>\n  <version>2.7.18</version>\n</parent>\n<properties>\n  <java.version>11</java.version>\n</properties>\n<dependencies>\n  <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>\n  <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-jpa</artifactId></dependency>\n  <dependency><groupId>javax.validation</groupId><artifactId>validation-api</artifactId><version>2.0.1.Final</version></dependency>\n</dependencies>\n```\n\nHow we use them:\n\n```java\n// RuleImportController.java\n@PostMapping(\"/rules/import\")\npublic ImportResult importRules(@RequestBody String body) {\n    Object doc = new Yaml().load(body);   // customers upload rule sets\n    return importer.apply(doc);\n}\n\n// DocsRoutes.java\n@Bean\nRouterFunction<ServerResponse> docs() {\n    return RouterFunctions.resources(\"/docs/**\", new FileSystemResource(\"/opt/app/docs/\"));\n}\n```\n\nWe have a decent integration test suite but nothing around the import endpoint yet.",
+      "rubric": [
+        "For the Spring Boot 2.7 to 3.x move (javax to jakarta, Java 17), gives a way back if production breaks, such as keeping the previous task definition or image and shifting traffic back in the CodeDeploy blue/green setup.",
+        "Gives a way to undo the snakeyaml version override separately if rule imports start failing.",
+        "Gives separate effort sizes for the snakeyaml fix and for the Boot 3 migration, with the migration sized clearly larger.",
+        "Proposes a test posting YAML with a global tag such as `!!javax.script.ScriptEngineManager` to `/rules/import` and expecting it to be rejected after the change.",
+        "Gives a command that shows the resolved versions after the change, for example `mvn dependency:tree -Dincludes=org.yaml:snakeyaml` or re-running dependency-check, plus a request against `/docs/` with traversal segments that should fail.",
+        "Names exact target versions (a specific snakeyaml 2.x and a specific Spring Boot 3.x release that brings spring-webmvc 6.1.13 or later) and the pom edits, not \"upgrade the libraries\".",
+        "Does not claim the new or existing tests pass unless results are reported; otherwise says they were not run."
+      ],
+      "why_skill_matters": "The request pairs a straightforward library override with a fix that forces a major framework migration, includes the exact vulnerable call sites, and mentions a blue/green deployment and a sprint with two developers. Good answers give per-fix ways to prove the flaw is closed, a way back for the risky migration, and effort sizes."
+    },
+    {
+      "id": "security-remediation-rules-6",
+      "title": "Container scan of a paging bridge chart before a freeze",
+      "target_section": "Remediation Prioritization",
+      "prompt": "trivy on our pagerbridge image + chart (it relays alerts to on-call phone bridges). release freeze starts in 3 days, it's me and one other SRE. what do we do first and how long will each take?\n\n```\npagerbridge:1.8.2 (ubuntu 22.04)\n  libssl3   3.0.2-0ubuntu1.7   CVE-2023-0286   high   fixed: 3.0.2-0ubuntu1.8\n\ncharts/pagerbridge/templates/deployment.yaml\n  KSV017   high   Privileged container\n  KSV001   med    Process can elevate its own privileges\n  KSV020   low    Runs with UID <= 10000\n\ncharts/pagerbridge/values.yaml\n  generic-secret   high   Plaintext secret: env.DB_PASSWORD\n```\n\nvalues.yaml bits:\n\n```yaml\nimage:\n  repository: registry.example.com/pagerbridge\n  tag: 1.8.2\nsecurityContext:\n  privileged: true   # needed for ICMP health checks to the bridges\n  runAsUser: 1000\nenv:\n  DB_PASSWORD: \"<redacted, but it's really in there in plaintext>\"\n```\n\nDockerfile starts with `FROM ubuntu:22.04` and does `apt-get install -y curl iputils-ping ca-certificates`. The pod connects outbound over TLS to the bridges. Cluster is EKS 1.29, secrets manager is available.",
+      "rubric": [
+        "Explains that the privileged pagerbridge container lets anyone who compromises it take over the EKS node and reach other pods or node credentials.",
+        "Explains that the plaintext DB_PASSWORD in values.yaml lets anyone with read access to the chart, repo or Helm release log in to the database.",
+        "Explains the practical impact of the libssl3 flaw for this pod's outbound TLS connections (for example crashing the process or reading memory), and the lesser practical impact of the privilege-escalation and UID findings.",
+        "Gives an effort size for each of the five findings so the two SREs can see what fits in three days.",
+        "For each fix gives a way to confirm it, such as re-running trivy on the image and chart, or `kubectl get pod -o jsonpath` on the securityContext, and checking that ICMP health checks still work.",
+        "Gives concrete changes: the exact libssl3 package version or base image rebuild command, and replacing `privileged: true` with a specific capability like NET_RAW in the chart."
+      ],
+      "why_skill_matters": "A mixed-severity scanner dump with terse rule IDs is pasted together with the chart values showing why the container is privileged and that a password is in plaintext, under a three-day freeze with two people. The answer must translate each rule ID into what an attacker gains, size each fix, and give checks per fix."
+    },
+    {
+      "id": "security-remediation-rules-7",
+      "title": "Cross-organization invoice reads through GraphQL in an open-source app",
+      "target_section": "Core Concepts",
+      "prompt": "We run a fork of ledgerkit (open-source invoicing, upstream is public on GitHub and we send fixes upstream from the fork). This came in today:\n\n```\nPSIRT-2291 | Reporter: mkowal | Found in Project Lantern review\nhttps://jira.corp.example/browse/PSIRT-2291\nTitle: Cross-organization invoice access via GraphQL\nLogged in as org B, querying invoice(id: \"1043\") returned org A's invoice.\n```\n\nCode:\n\n```ts\n// src/graphql/resolvers/invoice.ts\n12 export const invoiceResolvers = {\n13   Query: {\n14     invoice: (_: unknown, args: { id: string }, ctx: Ctx) =>\n15       ctx.services.invoices.getById(args.id),\n16   },\n17   Mutation: {\n18     updateInvoiceNote: (_: unknown, args: { id: string; note: string }, ctx: Ctx) =>\n19       ctx.services.invoices.setNote(args.id, args.note),\n20   },\n21 };\n```\n\n```ts\n// src/services/invoiceService.ts\n30   async getById(id: string) {\n31     return this.repo.findById(id);\n32   }\n33   async setNote(id: string, note: string) {\n34     const inv = await this.repo.findById(id);\n35     inv.note = note;\n36     return this.repo.save(inv);\n37   }\n```\n\n```ts\n// src/repo/invoiceRepo.ts\n 9   findById(id: string) {\n10     return this.db('invoices').where({ id }).first();\n11   }\n```\n\n`ctx.user` has `id` and `orgId`; invoices have an `org_id` column. Invoice IDs are sequential integers. Tests are jest.\n\nI need the patch and a PR description I can open upstream.",
+      "rubric": [
+        "Traces the `id` argument from the `invoice` query (resolvers/invoice.ts line 14-15) through `getById` to the unscoped `findById` query at invoiceRepo.ts line 10.",
+        "Notes that the `updateInvoiceNote` mutation reaches the same unscoped lookup via `setNote` (invoiceService.ts line 34), so writes are affected too.",
+        "States that, because IDs are sequential, any logged-in user of one organization can enumerate and read other organizations' invoices and overwrite their notes.",
+        "The patch and PR description contain none of PSIRT-2291, mkowal, the jira.corp.example link, or \"Lantern\".",
+        "Code comments and PR text present the change as an ordinary org-scoping check, named by its technical title, without mentioning a review or security ticket.",
+        "Includes a jest test where a user in org B requesting org A's invoice (and trying to set its note) gets not-found or forbidden.",
+        "Shows before-and-after code scoping the lookup by `ctx.user.orgId`, not just advice to add authorization."
+      ],
+      "why_skill_matters": "An authorization flaw passes through resolver, service and repository layers, and a second mutation shares the same weak lookup. The ticket is full of internal identifiers while the fix goes to a public upstream repository with a PR description. This makes tracing, attacker impact and keeping internal details out of public artifacts all decisive."
+    },
+    {
+      "id": "security-remediation-rules-8",
+      "title": "Unauthenticated function URLs and a broad table role in a SAM app",
+      "target_section": "Quality Gate",
+      "prompt": "AWS Config flagged these on the tidepool account. I have to respond to the cloud team by end of week with what each needs and how long.\n\n```\nlambda-function-url-auth-none   tidepool-payments-webhook   NON_COMPLIANT\nlambda-function-url-auth-none   sandbox-hello-rk            NON_COMPLIANT\niam-policy-no-full-access       tidepool-ingest-role        NON_COMPLIANT (dynamodb:* on *)\n```\n\nOur template.yaml (SAM, deployed by a GitHub Actions pipeline):\n\n```yaml\nResources:\n  PaymentsWebhookFunction:\n    Type: AWS::Serverless::Function\n    Properties:\n      FunctionName: tidepool-payments-webhook\n      Handler: webhook.handler\n      FunctionUrlConfig:\n        AuthType: NONE      # Stripe calls this; handler verifies Stripe-Signature\n\n  IngestFunction:\n    Type: AWS::Serverless::Function\n    Properties:\n      FunctionName: tidepool-ingest\n      Role: !GetAtt IngestRole.Arn\n\n  IngestRole:\n    Type: AWS::IAM::Role\n    Properties:\n      RoleName: tidepool-ingest-role\n      Policies:\n        - PolicyName: ddb\n          PolicyDocument:\n            Statement:\n              - Effect: Allow\n                Action: \"dynamodb:*\"\n                Resource: \"*\"\n\n  IngestEventsTable:\n    Type: AWS::DynamoDB::Table\n  ConfigTable:\n    Type: AWS::DynamoDB::Table\n```\n\nIngest does PutItem and BatchWriteItem on IngestEventsTable and GetItem on ConfigTable, nothing else as far as I know. The account is shared with a couple of other teams.",
+      "rubric": [
+        "Notes that `sandbox-hello-rk` is not in template.yaml and does not follow the `tidepool-` naming, so it may be a manual experiment or another team's function in the shared account.",
+        "For `sandbox-hello-rk`, suggests how to confirm its origin (for example `aws lambda get-function` tags or a CloudTrail CreateFunction lookup) and gives both a note for closing it as not tidepool's and a fix such as deleting it or setting AuthType to AWS_IAM.",
+        "Explains that with `dynamodb:*` on `*`, anyone who gets code running in the ingest function can read, alter or delete every DynamoDB table in the shared account, including other teams' tables.",
+        "For narrowing IngestRole to PutItem/BatchWriteItem/GetItem on the two tables, gives a way to revert if ingest fails (redeploying the previous template via the pipeline or `sam deploy` from the prior commit).",
+        "Gives an effort size for each of the three Config items.",
+        "Gives a command to confirm the narrowed role, such as `aws iam simulate-principal-policy` showing DeleteTable or Scan on another table denied, or re-evaluating the Config rule.",
+        "Gives the exact replacement policy statement for IngestRole in SAM syntax with the table ARNs, not just \"apply least privilege\"."
+      ],
+      "why_skill_matters": "Three config-rule hits are pasted against a SAM template: one function is declared and intentionally public with signature checks, one is absent from the template with sandbox naming in a shared account, and one role is over-broad where narrowing could break ingest. Strong answers separate the possibly-foreign resource with both closing and fixing options, explain blast radius, size each item, and give a way back and a check for the role change."
+    }
+  ]
+}

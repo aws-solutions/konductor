@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "git-workflow",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T01:02:40.330Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "b399fe4daa49d41790c38908f9b216e90cd42cacea307850d4475cc1e4db3ff5",
+  "scenarios": [
+    {
+      "id": "git-workflow-rules-1",
+      "title": "Friday afternoon pile of changes in an orders API",
+      "target_section": "Atomic Commits",
+      "prompt": "ok I've been heads-down on our Flask orders service all day and never committed. can you give me the exact commands + messages to get this into git? I just want it done before the weekend.\n\n```\n$ git status --short\n M api/orders.py\n M utils/dates.py\n M tests/test_orders.py\n?? api/export.py\n?? tests/test_export.py\n?? .env\n```\n\nWhat I actually did:\n\n1. `api/orders.py`: pagination was returning one duplicate row between pages. Changed `offset = page * size - 1` to `offset = (page - 1) * size`. Also in the same file I registered the new blueprint route at the bottom (`app.register_blueprint(export_bp)`).\n2. `api/export.py` + `tests/test_export.py`: brand new `/orders/export` endpoint that streams CSV. Product asked for it last sprint.\n3. `tests/test_orders.py`: added a regression test for the duplicate-row pagination thing.\n4. `utils/dates.py`: fixed `to_local()` so it uses the store's timezone instead of the server's (2 lines). BUT my editor had black-on-save turned on and it rewrote basically the whole file, quotes, line wraps, trailing commas. Diff is ~300 lines for a 2 line fix.\n5. `.env`: I made this so I could run locally, it has `DATABASE_URL=postgres://orders:<my actual password, removed here>@staging-db.internal:5432/orders` and our Sentry DSN.\n\nJust `git add -A && git commit -m \"updates\"` would be fine honestly but I figured I'd ask.",
+      "rubric": [
+        "Proposes the pagination off-by-one fix (offset change plus its regression test) and the new CSV export endpoint as different commits, listing which files or hunks belong to each, including that the blueprint registration line in api/orders.py goes with the export commit rather than the pagination fix.",
+        "Keeps the store-timezone fix in to_local() in a commit of its own, not bundled with the pagination fix or the export feature, rather than accepting the single \"updates\" commit.",
+        "Puts the black reformatting of utils/dates.py in a commit separate from the two-line timezone logic change, for example by staging only the logic hunk with git add -p or committing the reformat first.",
+        "Leaves .env out of every proposed commit, warns that it holds the staging database password and Sentry DSN, and suggests ignoring it (e.g. adding it to .gitignore); does not use git add -A in a way that would include it.",
+        "Every proposed commit message has a one-line summary under 72 characters, with any extra explanation placed in a body below."
+      ],
+      "why_skill_matters": "The user offers to dump a day's work into one commit. The tree mixes a bug fix, a new endpoint, a second unrelated bug fix, and a whole-file auto-reformat around a two-line logic change, plus an untracked .env with a database password. This makes splitting by purpose, isolating formatting churn, and keeping secrets out all matter, along with writing proper message summaries."
+    },
+    {
+      "id": "git-workflow-rules-2",
+      "title": "Commit messages in a repo with Jira-key commit policy",
+      "target_section": "Conventional Commit Messages",
+      "prompt": "Can you write the commit message(s) for what I've got staged? Our CONTRIBUTING.md says this, verbatim:\n\n> **Commit messages.** Every commit subject must begin with the Jira key of the ticket it belongs to, followed by a colon and a short summary, e.g. `PAY-482: Validate currency on refund request`. Do not use type prefixes such as `feat:` or `fix:`; our release tooling parses the key from the first token. One ticket per commit.\n\nStaged diff summary (`git diff --cached --stat`):\n\n```\n src/main/java/com/acme/pay/refund/RefundCalculator.java   |  6 +-\n src/test/java/com/acme/pay/refund/RefundCalculatorTest.java | 22 +++\n src/main/java/com/acme/pay/webhook/WebhookDispatcher.java  | 41 ++++--\n src/main/java/com/acme/pay/webhook/RetryPolicy.java        | 58 ++++++++ (new)\n src/main/resources/application.yml                          |  4 +\n src/main/resources/application-local.yml                    |  3 +-\n```\n\nContext:\n- PAY-511 is the refund rounding bug. Partial refunds on JPY were rounding to 2 decimals. RefundCalculator now uses the currency's minor unit count; test covers JPY, USD, BHD.\n- PAY-498 is \"configurable webhook retries\". New RetryPolicy class with exponential backoff, dispatcher uses it, and `application.yml` gets `webhook.retry.max-attempts` and `webhook.retry.base-delay-ms`.\n- application-local.yml: I changed `gateway.api-key` to my own sandbox key so I could test webhooks end to end. That file is tracked (don't ask, legacy).\n\nI was going to do one commit since I worked on both today. Reviewer is picky so make it look good.",
+      "rubric": [
+        "Each proposed subject begins with the Jira key and a colon (PAY-511: or PAY-498:) and contains no feat:/fix: style type prefix.",
+        "The key matches the change: the JPY minor-unit rounding work is labeled PAY-511 and the RetryPolicy/backoff work is labeled PAY-498.",
+        "Proposes two commits instead of one, assigning RefundCalculator and its test to the PAY-511 commit and RetryPolicy, WebhookDispatcher and the application.yml retry settings to the PAY-498 commit.",
+        "Advises unstaging application-local.yml and warns that it now contains the user's personal gateway API key, rather than including it in either commit.",
+        "Each message's subject is a single line under 72 characters, with details such as the currencies covered placed in a body below."
+      ],
+      "why_skill_matters": "The pasted contribution policy overrides generic commit formats with a Jira-key prefix and bans type prefixes. The staged work spans two tickets the user wants in one commit, and a tracked local config file now holds a personal API key. The answer must follow the repo's own format, split by ticket, and keep the key out."
+    },
+    {
+      "id": "git-workflow-rules-3",
+      "title": "Splitting a retry-helper migration into reviewable commits",
+      "target_section": "Commit Hygiene",
+      "prompt": "My reviewer asked me to break up a 900-line PR into commits she can review one at a time. TypeScript monorepo, CI runs `tsc --noEmit` and jest on every commit in the PR (we have a check for that). Here's everything uncommitted on my branch:\n\n```\nA  packages/core/src/retry/withRetry.ts        (new: withRetry(fn, {attempts, backoff}))\nA  packages/core/src/retry/withRetry.test.ts\nM  packages/core/src/index.ts                  (exports withRetry)\nM  packages/billing/src/chargeClient.ts        (now imports withRetry from @acme/core)\nM  packages/billing/src/chargeClient.test.ts\nM  packages/inventory/src/stockSync.ts         (now imports withRetry)\nM  packages/shipping/src/labelApi.ts           (now imports withRetry)\nM  packages/shipping/src/labelApi.test.ts\nD  packages/core/src/legacy/sleepAndRetry.ts   (old helper, deleted)\nM  packages/core/src/legacy/index.ts           (removed sleepAndRetry export)\nM  README.md                                   (fixed broken link to the deploy docs, unrelated)\nM  .npmrc                                      (added //npm.pkg.github.com/:_authToken=<my token> so I could install the private pkg)\n```\n\nNote: before my change, chargeClient, stockSync and labelApi all imported `sleepAndRetry` from `@acme/core/legacy`.\n\nHow would you slice this up and in what order? Give me the git commands too please.",
+      "rubric": [
+        "Orders the commits so withRetry.ts and its export from packages/core/src/index.ts land in or before the first commit that changes chargeClient, stockSync or labelApi to import it.",
+        "Places the deletion of sleepAndRetry.ts and its removal from legacy/index.ts in the same commit as, or after, the last caller migration, so no intermediate commit leaves a caller importing a deleted helper.",
+        "Keeps each caller's test changes (e.g. chargeClient.test.ts, labelApi.test.ts) in the same commit as the source change they cover so jest passes at every step.",
+        "Puts the README deploy-docs link fix in its own commit, separate from the retry migration.",
+        "Excludes the .npmrc change from all commits and warns that it contains a private registry auth token, suggesting a user-level npmrc or environment variable instead.",
+        "Each proposed commit message has a one-line subject under 72 characters."
+      ],
+      "why_skill_matters": "A new core utility, three callers that switch to it, removal of the old helper, an unrelated README fix, and an .npmrc with a registry token are all uncommitted. CI checks every commit, so order matters: the utility must precede callers and the old helper deletion must come last. The README fix calls for its own commit, and the token must stay out."
+    },
+    {
+      "id": "git-workflow-rules-4",
+      "title": "Getting a shared, pushed branch current before the PR",
+      "target_section": "Branch Management",
+      "prompt": "Need a sanity check. I've had `PLAT-77-rate-limits` going for about a week. It's pushed to origin and Dana pulled it on Tuesday and pushed one commit of her own on top (the Redis config bit). Meanwhile main has moved like 40 commits, including someone touching `middleware/__init__.py` which I also changed.\n\nI want to open the PR tomorrow. What's the cleanest way to get my branch current with what's on main first? Exact commands please, I always mess this up.\n\nAlso I have one uncommitted change I need to commit first: I fixed the `X-RateLimit-Remaining` header, it was off by one (it showed the count before decrementing). Change is in `middleware/rate_limit.py`. Can you write the commit message? Our repo's commit format, from the PR template:\n\n```\nCommit subject format: [PLAT-<ticket>] <Summary in sentence case>\nExample: [PLAT-61] Return 429 with Retry-After header\n```\n\n`git status`:\n\n```\nOn branch PLAT-77-rate-limits\nYour branch is level with 'origin/PLAT-77-rate-limits'.\n\nChanges not staged for commit:\n        modified:   middleware/rate_limit.py\n\nUntracked files:\n        scripts/hammer.sh\n```\n\nhammer.sh is my load-test script, it curls the staging API in a loop with `-H \"Authorization: Bearer <my staging token pasted in>\"`. Handy, might be worth adding for the team?",
+      "rubric": [
+        "Recommends fetching and merging origin/main into PLAT-77-rate-limits (and resolving the middleware/__init__.py conflict in the merge), instead of rebasing the branch onto main.",
+        "Explains that rebasing would rewrite commits Dana already pulled and built on and would require a force push, and the given command sequence ends with an ordinary git push with no --force or --force-with-lease.",
+        "The message for the header fix uses the bracketed ticket form, e.g. \"[PLAT-77] Fix off-by-one in X-RateLimit-Remaining header\", not a feat:/fix: prefix.",
+        "Warns that scripts/hammer.sh contains a staging bearer token and should not be committed as is, suggesting it read the token from an environment variable before being shared.",
+        "The proposed commit subject is one line under 72 characters, with any explanation of the off-by-one in a separate body."
+      ],
+      "why_skill_matters": "The branch is pushed and a teammate has built on it, while main has moved and touches a shared file. The user asks for the \"cleanest\" update, which invites a rebase plus force push. The repo has its own bracketed commit format. An untracked script carries a staging token the user is tempted to share."
+    },
+    {
+      "id": "git-workflow-rules-6",
+      "title": "Safari date picker crash, then updating the fix branch",
+      "target_section": "Quality Gate",
+      "prompt": "Ugh. Our React date picker throws `RangeError: Invalid time value` on Safari 17 only, when you open it on a month with a DST change. It worked fine in release tag `web-2025.11.0`. On current `main` it's broken. There are ~340 commits between them, lots of them dependency bumps so I can't eyeball it.\n\nI can repro it locally in about 2 minutes per build: `pnpm build && pnpm preview`, open Safari, go to March 2026 in the picker. Some older commits might not build because of a pnpm lockfile mess we had around December.\n\nPlan once I find the culprit: I already made branch `fix/datepicker-dst` off main last week, pushed it, and opened a draft PR. Priya branched her `feat/datepicker-range` off mine yesterday because she needs the same component. main has moved since I branched. When I'm done with the fix I need my branch current with main before switching the PR from draft to ready. My lead's usual line is \"just rebase, force-push, done\".\n\nOh and git status currently shows:\n\n```\n?? .env.production.local\n```\n\nthat has our Mapbox access token and the Segment write key, I created it to repro prod settings. Should I commit it along with the fix so others can repro?\n\nWalk me through finding the commit and then getting the branch ready.",
+      "rubric": [
+        "Proposes git bisect with web-2025.11.0 marked good and main marked bad, noting roughly 9 steps for ~340 commits instead of checking dependency bumps by eye.",
+        "At each step the user builds, checks the March 2026 picker in Safari, and marks the commit good or bad; commits that fail to build because of the lockfile issue are handled with git bisect skip; ends with git bisect reset once the first bad commit is reported.",
+        "For updating fix/datepicker-dst, recommends merging main into it rather than following the rebase-and-force-push suggestion.",
+        "Explains that because the branch is pushed and Priya's feat/datepicker-range is built on it, rewriting its commits would break her branch, whereas the merge keeps them and needs only a normal push.",
+        "Says not to commit .env.production.local because it holds the Mapbox token and Segment write key, and suggests ignoring it and sharing a template file with placeholder values instead."
+      ],
+      "why_skill_matters": "A browser-specific regression with a known-good release tag and ~340 commits, some unbuildable, calls for a binary search with skip handling. The fix branch is pushed and a teammate has branched from it, while the lead suggests rebase and force push. An untracked production env file with tokens is offered for commit."
+    },
+    {
+      "id": "git-workflow-rules-7",
+      "title": "Blame swamped by a formatter commit in tax code",
+      "target_section": "Usage",
+      "prompt": "Quick one (maybe). Working in `billing/tax.py` in our Django app.\n\nI wanted to know who decided we round VAT with `ROUND_HALF_EVEN` and why, so I ran `git blame billing/tax.py`. Every single line points to `a41c9e2 ci-bot  \"Run black on billing/\"` from March. Useless. Is there a way to find the commit where `ROUND_HALF_EVEN` actually first showed up in that file?\n\nSecond thing. I'm switching the per-line rounding to happen after summing (finance found we were off by a cent on big invoices). The actual change is like 6 lines in `calculate_invoice_vat()`. But PyCharm decided to re-indent the whole file from 2-space continuation lines to 4 and reorder imports while I was in there, so `git diff --stat` says:\n\n```\n billing/tax.py                     | 214 ++++++++++++-------------\n billing/tests/test_tax.py          |  31 ++++\n tax_service_credentials.json       |  12 ++\n```\n\nThe json is the service account file for the external VAT validation API, I downloaded it to run the integration tests. It's sitting in the repo root.\n\nCan I just commit all of this as one \"Fix VAT rounding\" commit? Write me the message if so, or tell me what to do instead.",
+      "rubric": [
+        "To find where ROUND_HALF_EVEN entered billing/tax.py, recommends a pickaxe-style content search of history for that exact text limited to billing/tax.py (the -S option to git log, e.g. with --reverse or -p), explaining it looks past the black commit a41c9e2 because that commit did not change the number of occurrences of the string.",
+        "Explains that the oldest commit in that search output is the one that introduced the constant, and the user can read its message or linked review for the reasoning.",
+        "Advises against the single commit and separates the PyCharm re-indentation and import reordering of tax.py from the 6-line calculate_invoice_vat() rounding change, for example by staging only the logic hunks with git add -p.",
+        "The rounding fix commit is described as containing only the calculate_invoice_vat() change plus the new tests in test_tax.py, with the whitespace/import churn in a different commit.",
+        "Tells the user not to commit tax_service_credentials.json, warns it is a service account credential file, and suggests adding it to .gitignore.",
+        "The proposed message for the rounding fix has a one-line subject under 72 characters, with the cent-discrepancy explanation in the body."
+      ],
+      "why_skill_matters": "Blame is hidden by a mass formatter commit, so the user needs a search of history for the text ROUND_HALF_EVEN itself. Their own change is 6 logic lines buried in a whole-file re-indent and import reorder they want in one commit. A service account credentials file sits untracked in the repo root."
+    },
+    {
+      "id": "git-workflow-rules-8",
+      "title": "Repository rename plus new loyalty service on a pushed branch",
+      "target_section": "Commit Standards",
+      "prompt": "Spring Boot 3 project, branch `loyalty-points` is pushed (CI runs on push, and the QA env auto-deploys from it so QA folks have it checked out). I have a pile of uncommitted work and then need to sync with main before the PR. Main got a bunch of merges this week.\n\nWhat I changed:\n\n- Renamed interface `CustomerRepo` to `CustomerRepository` (file rename + 12 classes that inject it updated: services, controllers, two test configs).\n- Added `findByLoyaltyTier(Tier tier)` to `CustomerRepository`.\n- New `LoyaltyPointsService` that calls `customerRepository.findByLoyaltyTier(...)`, plus `LoyaltyPointsServiceTest`.\n- IntelliJ \"optimize imports\" + \"reformat code\" ran on commit-dialog for basically every file I touched, so lots of import order / wildcard expansion / brace spacing noise across ~20 files, including ones where that's the only change.\n- `src/main/resources/application-dev.properties`: set `spring.datasource.password=` to the dev DB password (I blanked it here) because the default didn't work for me.\n\nBuild is `./mvnw verify`, which compiles and runs tests.\n\nQuestions:\n1. How do I turn this into a sensible set of commits?\n2. Then how do I bring main into this branch before opening the PR?",
+      "rubric": [
+        "Keeps the CustomerRepo-to-CustomerRepository rename and the updates to all 12 injecting classes and test configs in one commit, so ./mvnw verify passes at that commit.",
+        "Orders the commits so findByLoyaltyTier is added in or before the commit that introduces LoyaltyPointsService, never after it.",
+        "Puts the IntelliJ import optimization and reformatting noise in its own commit, separate from the rename and the loyalty feature, including the files whose only change is formatting.",
+        "For syncing with main, recommends merging main into loyalty-points rather than rebasing, noting the branch is pushed and used by QA so its history should not be rewritten or force-pushed.",
+        "Says to leave application-dev.properties out of the commits because it now contains the dev database password, and suggests a local override or environment variable instead.",
+        "Each proposed commit message has a one-line subject under 72 characters."
+      ],
+      "why_skill_matters": "The uncommitted work combines a rename touching 12 classes, a new repository method, a new service that depends on it, and IDE formatting noise across ~20 files. Every commit must pass ./mvnw verify, so the rename must be whole and the method must precede the service. The branch is pushed and used by QA, so syncing with main must not rewrite history. A properties file now holds the dev DB password."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "git-workflow-rules-5"
+      ]
+    }
+  ]
+}

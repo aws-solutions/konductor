@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "status-reporting",
-  "skill_md_sha256": "e6d8b9333989c757b450da4fef1761fa87b4ab3f7d02bc3fedf6ad9b39d7e326",
-  "request_context": "A request to write this week's status report on a program with several workstreams, for the people who sponsor it.",
+  "skill_md_sha256": "dd9ff433958de775f2690f16601dbf14bd518401699d9e7e7806c22074d7c67c",
+  "request_context": "A request to turn a program's completed, late and blocked work into a stakeholder status update, such as a weekly team report or a short summary for leadership.",
   "rules": [
     {
       "id": "status-reporting-r01",
       "source_quote": "RAG must be justified — include the specific reason for Amber/Red and the mitigation or escalation action.",
       "class": "useful",
-      "outcome": "Each workstream's health rating comes with a specific reason, and any workstream that is at risk or off track also says what is being done about it or what escalation is needed.",
-      "why": "A bare colour tells the reader nothing about cause or next step.",
-      "scenario_hint": "The user lists three workstreams, one of which is slipping because a vendor delivery is late."
+      "outcome": "Every workstream rated at risk or off track states the specific reason for that rating, plus the mitigation under way or the step being raised to leadership.",
+      "why": "A bare colour rating tells readers nothing about what is wrong or what is being done, so they cannot act or judge severity.",
+      "scenario_hint": "Weekly update where one workstream slipped a date and another is waiting on a vendor."
     },
     {
       "id": "status-reporting-r02",
-      "source_quote": "Blockers listed without owner or mitigation",
+      "source_quote": "No detail — decisions only.",
       "class": "useful",
-      "outcome": "Every blocker names who owns it and what is being done to clear it.",
-      "why": "Blockers without owners or plans do not get resolved.",
-      "scenario_hint": "The user mentions two blockers in passing, such as a pending security review and a missing test environment."
+      "outcome": "A summary meant for leadership fits on a single page and leaves out task-level detail, keeping only an overall rating, a few headline results, near-term dates, top problems and decisions needed.",
+      "why": "Executives skim; burying the decisions under task detail means the real asks get missed.",
+      "scenario_hint": "Request for an executive summary ahead of a leadership review, with a long list of task updates pasted in."
     },
     {
       "id": "status-reporting-r03",
-      "source_quote": "Report period or date missing",
-      "class": "generic",
-      "outcome": "The report states the period it covers and the date it was produced.",
-      "why": "Reports get forwarded and filed; readers must know how current they are.",
-      "scenario_hint": "Any request for a periodic status report."
+      "source_quote": "what you need from leadership",
+      "class": "useful",
+      "outcome": "The leadership summary states explicitly what help or decision is requested from leadership, or says plainly that nothing is requested.",
+      "why": "Without an explicit ask, leadership does not know a decision is pending and blocked work stays blocked.",
+      "scenario_hint": "Summary for leadership where a team is stuck waiting on budget approval or a cross-team priority call."
     },
     {
       "id": "status-reporting-r04",
-      "source_quote": "action items with owners and due dates",
+      "source_quote": "Blockers listed without owner or mitigation",
       "class": "useful",
-      "outcome": "Each follow-up action has an owner and a due date.",
-      "why": "Actions without both slip silently.",
-      "scenario_hint": "The user's notes include several follow-ups from the weekly meeting, some without a named person."
+      "outcome": "Each blocking issue or risk in the report names a person responsible for it and the mitigation being taken.",
+      "why": "Ownerless blockers get read, nodded at and left unresolved week after week.",
+      "scenario_hint": "Status notes listing several blocked items with no indication of who is handling them."
     },
     {
       "id": "status-reporting-r05",
       "source_quote": "Accomplishments describe activities not outcomes",
       "class": "useful",
-      "outcome": "Accomplishments are written as results achieved (what was delivered or what changed), not as lists of activities carried out.",
-      "why": "Sponsors care about what moved, not how busy the team was.",
-      "scenario_hint": "The user's notes read like an activity log: 'held meetings, reviewed designs, worked on the migration'."
+      "outcome": "Completed work is described as results delivered (what now works, shipped or was decided) rather than as effort spent such as meetings held or work started.",
+      "why": "Activity lists make a report look busy while hiding whether anything of value was actually delivered.",
+      "scenario_hint": "Input notes phrased as activities, like 'had three syncs on the API' or 'worked on migration'."
     },
     {
       "id": "status-reporting-r06",
-      "source_quote": "Ask / Escalation** — what you need from leadership (or \"None\")",
+      "source_quote": "next 2 weeks, with dates and owners",
       "class": "useful",
-      "outcome": "The report says plainly what, if anything, is needed from leadership, and says that nothing is needed when that is the case.",
-      "why": "Busy sponsors look for the decision they are asked to make.",
-      "scenario_hint": "One workstream needs a budget approval before next week, and the user wants a version for senior leaders."
+      "outcome": "Upcoming key deliverables cover roughly the next two weeks, and each has a target date and a named owner.",
+      "why": "Forward-looking items without dates or owners cannot be tracked and no one is accountable when they slip.",
+      "scenario_hint": "Request for a weekly summary where planned next-period work is listed without dates."
     },
     {
       "id": "status-reporting-r07",
-      "source_quote": "Upcoming Milestones** — next 2 weeks, with dates and owners",
+      "source_quote": "action items with owners and due dates",
       "class": "useful",
-      "outcome": "Upcoming milestones are listed with a date and an owner for each.",
-      "why": "Readers can hold people to dates and plan around them.",
-      "scenario_hint": "The user mentions a launch and a security sign-off planned in the next two weeks."
+      "outcome": "In the detailed team report, every follow-up task has a named owner and a due date.",
+      "why": "Follow-ups without due dates drift indefinitely and cannot be checked at the next report.",
+      "scenario_hint": "Detailed program report built from meeting notes that mention follow-ups only loosely."
     },
     {
       "id": "status-reporting-r08",
       "source_quote": "If unavailable, prompt user for: completed items this period, planned items next period, blockers, and risks.",
       "class": "useful",
-      "outcome": "When the request does not include the actual progress information, the answer asks for it or clearly marks placeholders, and does not invent progress, dates or percentages.",
-      "why": "A fabricated status report is worse than none because people act on it.",
-      "scenario_hint": "The user asks for a status report but supplies no details about what happened this week."
+      "outcome": "When the request gives no project data to work from, the answer asks for work completed this period, work planned for next period, blocking issues and risks instead of inventing status.",
+      "why": "A report filled with invented progress misleads stakeholders and damages trust in the author.",
+      "scenario_hint": "Bare request like 'write this week's status report for Project Atlas' with no data supplied."
     },
     {
       "id": "status-reporting-r09",
-      "source_quote": "No metrics or progress indicators",
+      "source_quote": "Fix these issues? [y/n]",
       "class": "useful",
-      "outcome": "Progress claims are backed by indicators the user supplied, such as percent complete, delivery pace or the number of overdue items, and the report does not make up figures where none were given.",
-      "why": "Indicators let readers judge progress without taking the author's word.",
-      "scenario_hint": "The user provides sprint numbers and counts of finished and overdue tickets."
+      "outcome": "When reviewing a draft report, the answer ends by asking whether the author wants the problems fixed, except when the requester has said the scope is already agreed and fixing is handled by them, in which case all findings are listed without asking.",
+      "why": "Rewriting someone's report unasked overrides their choices, while asking when the caller has said not to stalls an automated flow.",
+      "scenario_hint": "User pastes a draft status report and asks for it to be checked before sending."
     },
     {
       "id": "status-reporting-r10",
-      "source_quote": "Overall RAG** — single status with one-line justification",
+      "source_quote": "Report period or date missing",
       "class": "generic",
-      "outcome": "The report opens with one overall health judgement for the program and a one-line reason for it.",
-      "why": "Readers get the headline before the detail.",
-      "scenario_hint": "Any request for a periodic status report."
+      "outcome": "The report names the program and states the period it covers and the date it was produced.",
+      "why": "Reports get forwarded and archived, and readers must know which period and how current the information is.",
+      "scenario_hint": "Any request to write a stakeholder status update for a program."
     },
     {
       "id": "status-reporting-r11",
-      "source_quote": "Executive Summary (1-page)",
+      "source_quote": "columns: Workstream, RAG, % Complete, Key Update, Next Milestone, Blocker",
       "class": "style",
-      "outcome": "A version for leadership fits on about one page and leaves out task-level detail.",
+      "outcome": "The detailed report opens with a table having one row per workstream and columns for its status rating, percent complete, main update, next key date and current blocking issue.",
       "why": "",
-      "scenario_hint": "The user asks for a summary for the executive review."
+      "scenario_hint": "Request for a detailed report consolidating status across several workstreams."
     },
     {
       "id": "status-reporting-r12",
-      "source_quote": "Workstream Status Table** — columns: Workstream, RAG, % Complete, Key Update, Next Milestone, Blocker",
+      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
       "class": "style",
-      "outcome": "Workstream status is laid out as a table with one row per workstream and columns for health, progress, latest update, next milestone and blocker.",
+      "outcome": "Review findings on a draft report are grouped from most to least severe, with must-fix problems separated from should-fix ones and optional improvements.",
       "why": "",
-      "scenario_hint": "The user wants a detailed report for the program team covering four workstreams."
+      "scenario_hint": "User asks for feedback on a draft weekly status update before it goes to stakeholders."
     }
   ]
 }

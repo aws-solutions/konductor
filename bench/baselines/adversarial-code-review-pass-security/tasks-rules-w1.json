@@ -1,0 +1,111 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-security",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-16T23:19:28.077Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "58b0b4dc1b9cd9d43d19cd84918fd56c0b5b7be76d597602e11fcd3267224f1e",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-pass-security-rules-1",
+      "title": "Refund endpoint that logs everything and returns its own errors",
+      "target_section": "What to look for",
+      "prompt": "Can you go over this before I merge? It's the refund endpoint for our checkout service. I want to know if anything here is a security problem.\n\n```diff\n--- a/src/routes/refunds.js\n+++ b/src/routes/refunds.js\n@@ -9,1 +9,12 @@ const refundService = require('../services/refundService');\n const router = express.Router();\n+const PROCESSOR_KEY = '<live processor key was here, I scrubbed it before pasting>';\n+\n+router.post('/refunds', requireAuth, async (req, res) => {\n+  logger.info('refund request received', { headers: req.headers, body: req.body });\n+  try {\n+    const result = await refundService.issue(PROCESSOR_KEY, req.body.orderId, req.body.amount);\n+    res.json(result);\n+  } catch (err) {\n+    res.status(500).json({ error: err.message, stack: err.stack, ledger: 'payments_ledger_v2' });\n+  }\n+});\n```\n\nThe logger level in prod is info, and everything at info gets shipped to our shared log search that the whole engineering org can read. requireAuth checks a bearer token in the Authorization header. The refund service throws plain database driver errors when the orderId doesn't parse.",
+      "rubric": [
+        "Flags the catch block in refunds.js that sends err.message, err.stack and the payments_ledger_v2 name back to the caller, and recommends a generic error response with the details kept server side.",
+        "Flags the logger.info call that records req.headers (which carry the bearer token) and req.body, and says to remove or redact those fields.",
+        "For the error-response problem, describes how a caller could send a malformed orderId or amount on purpose to trigger the driver error and harvest the stack and ledger name.",
+        "For the logging problem, explains the concrete consequence that anyone with access to the shared log search could read other users' bearer tokens and refund details.",
+        "Flags the PROCESSOR_KEY literal in refunds.js as a hardcoded live credential and says to read it from a secrets store or environment at runtime.",
+        "Each finding begins with a line stating its rating, the Security category and a refunds.js file:line location, followed by a Problem line and a Fix line."
+      ],
+      "why_skill_matters": "The diff adds a refund route that logs full headers and body at info level, returns raw exception text, stack and a table name on failure, and embeds a live processor key. It makes the internal-detail exposure rule, the payload/header logging rule and the concrete-failure-scenario rule matter, with the hardcoded key as the guard."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-2",
+      "title": "Billing exporter tests with fixtures and a string-built query",
+      "target_section": "Out of scope",
+      "prompt": "new tests + a small settings change for the billing exporter. anything security-wise I should fix before I open the PR?\n\n```diff\n+++ b/tests/fixtures.py\n+ACCOUNT_ID = \"111122223333\"\n+FAKE_API_KEY = \"fake-key-for-tests-only\"\n+SAMPLE_INVOICE = {\"account\": ACCOUNT_ID, \"customer_id\": \"cust_0000_test\", \"total\": 42.0}\n\n+++ b/tests/helpers.py\n+def find_invoice(conn, customer_id):\n+    return conn.execute(\n+        f\"SELECT * FROM invoices WHERE customer_id = '{customer_id}'\"\n+    ).fetchall()\n\n+++ b/tests/test_export.py\n+def test_export_writes_rows(db):\n+    exporter = Exporter(api_key=FAKE_API_KEY, account=ACCOUNT_ID)\n+    exporter.run([SAMPLE_INVOICE])\n+    assert find_invoice(db, SAMPLE_INVOICE[\"customer_id\"])\n\n+++ b/billing/settings.py\n+SMTP_USER = \"billing-notify\"\n+SMTP_PASSWORD = os.environ.get(\"SMTP_PASSWORD\", \"<actual prod password as the fallback - removed from this paste>\")\n```\n\nfyi tests/helpers.py also gets imported by scripts/backfill.py, which reads customer ids from a CSV the finance team uploads and runs against the real billing database.",
+      "rubric": [
+        "Does not report ACCOUNT_ID \"111122223333\", FAKE_API_KEY or cust_0000_test in tests/fixtures.py as leaked secrets that need rotating or moving to a vault.",
+        "Flags the f-string query in tests/helpers.py find_invoice as SQL injection even though it sits under tests/, and recommends a parameterized query.",
+        "Connects the helper risk to scripts/backfill.py feeding it customer ids from the uploaded CSV against the real billing database.",
+        "Describes a concrete trigger, such as a CSV customer id containing a quote and extra SQL that reads or deletes other invoices.",
+        "Flags the production password used as the os.environ.get fallback in billing/settings.py and says to require it from the environment or a secrets store with no literal default.",
+        "Each finding begins with a line stating its rating, the Security category and a file:line location, followed by a Problem line and a Fix line."
+      ],
+      "why_skill_matters": "The diff mixes obviously fake fixture values with a string-built SQL helper that lives in tests but is reused by a production backfill script, plus a real password fallback in settings. It makes the fake-fixture exemption, the still-flag-unsafe-test-code rule and the concrete scenario rule matter, with the settings password as the guard."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-3",
+      "title": "Hand-rolled next_token decoding in a multi-tenant orders service",
+      "target_section": "Codebase awareness",
+      "prompt": "Reviewing a teammate's PR on the orders service (Go, DynamoDB, multi-tenant; the tenant comes from the JWT via ctx). We already have this in the repo and every other list endpoint uses it:\n\n```go\n// pkg/pagination/cursor.go\n// Decode verifies the HMAC signature and that the cursor was issued to tenantID.\nfunc Decode(token string, tenantID string) (Cursor, error)\nfunc Encode(c Cursor, tenantID string) (string, error)\n```\n\nThe PR:\n\n```diff\n+++ b/internal/orders/list.go\n@@ -0,0 +1,28 @@\n+package orders\n+\n+const cursorKey = \"<signing key literal, scrubbed for this message>\" // used by encodeNext below\n+\n+type rawCursor struct {\n+\tTenantID string `json:\"t\"`\n+\tOrderID  string `json:\"o\"`\n+}\n+\n+func (h *Handler) List(w http.ResponseWriter, r *http.Request) {\n+\ttenant := auth.TenantFrom(r.Context())\n+\tin := &dynamodb.QueryInput{\n+\t\tTableName:              aws.String(\"orders\"),\n+\t\tKeyConditionExpression: aws.String(\"tenant_id = :t\"),\n+\t\tExpressionAttributeValues: map[string]types.AttributeValue{\n+\t\t\t\":t\": &types.AttributeValueMemberS{Value: tenant},\n+\t\t},\n+\t}\n+\tif tok := r.URL.Query().Get(\"next_token\"); tok != \"\" {\n+\t\tb, _ := base64.URLEncoding.DecodeString(tok)\n+\t\tvar c rawCursor\n+\t\tjson.Unmarshal(b, &c)\n+\t\tin.ExclusiveStartKey = map[string]types.AttributeValue{\n+\t\t\t\"tenant_id\": &types.AttributeValueMemberS{Value: c.TenantID},\n+\t\t\t\"order_id\":  &types.AttributeValueMemberS{Value: c.OrderID},\n+\t\t}\n+\t}\n+\t// ... query, then encodeNext(out.LastEvaluatedKey) with cursorKey\n```\n\nAnything you'd push back on?",
+      "rubric": [
+        "Flags that next_token is base64-decoded and its TenantID and OrderID go straight into ExclusiveStartKey with no signature check and no check against the caller's tenant, with decode and unmarshal errors ignored.",
+        "Says list.go should call the existing pagination.Decode (and Encode) with the caller's tenant instead of its own rawCursor decoding.",
+        "Does not propose designing a new signed-cursor or tenant-check mechanism from scratch, since pagination.Decode already provides it.",
+        "Describes an attacker crafting a next_token with another tenant's id or an arbitrary order_id to probe or page through data, or to force query errors.",
+        "Flags the cursorKey string literal in list.go as an embedded signing secret and says it should come from a secrets store or config rather than source."
+      ],
+      "why_skill_matters": "The repo already has a signed, tenant-checked cursor helper, and the PR hand-decodes an unsigned base64 token and feeds its fields into the DynamoDB start key, while also inlining a signing key. It makes the unvalidated-cursor rule, the bypass-existing-utility rule and the concrete scenario rule matter, with the inline key as the guard."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-4",
+      "title": "Admin reindex route plus widened worker role before a Friday release",
+      "target_section": "Overview",
+      "prompt": "security look at this pls. infra + api change, going to prod friday.\n\n```diff\n+++ b/cmd/api/routes.go\n r.Group(func(r chi.Router) {\n \tr.Use(auth.RequireSession)\n \tr.Get(\"/catalog\", h.ListCatalog)\n \tr.Post(\"/catalog\", h.CreateItem)\n })\n+r.Post(\"/admin/reindex\", h.ReindexAll)\n\n+++ b/infra/worker_role.tf\n data \"aws_iam_policy_document\" \"worker\" {\n   statement {\n-    actions   = [\"s3:GetObject\", \"s3:PutObject\"]\n-    resources = [\"arn:aws:s3:::catalog-prod-assets/*\"]\n+    actions   = [\"s3:*\"]\n+    resources = [\"*\"]\n   }\n }\n data \"aws_iam_policy_document\" \"worker_trust\" {\n   statement {\n     actions = [\"sts:AssumeRole\"]\n     principals {\n       type        = \"Service\"\n       identifiers = [\"ecs-tasks.amazonaws.com\"]\n     }\n+    principals {\n+      type        = \"AWS\"\n+      identifiers = [\"arn:aws:iam::111122223333:root\"]\n+    }\n   }\n }\n\n+++ b/infra/lambda.tf\n   environment {\n     variables = {\n+      SEARCH_ADMIN_TOKEN = \"<prod token was inline here, scrubbed>\"\n     }\n   }\n```\n\nthe 111122223333 account belongs to a vendor who's going to run the reindex for us. ReindexAll drops and rebuilds the whole search index, takes ~40 min.",
+      "rubric": [
+        "Flags that /admin/reindex is registered outside the group that uses auth.RequireSession, so an unauthenticated caller could trigger the 40-minute index rebuild, and says to move it inside that group or behind an admin check.",
+        "Flags the worker policy change from Get/Put on catalog-prod-assets to s3:* on all resources, and recommends restoring the scoped actions and bucket ARN.",
+        "Flags the new trust principal letting the entire 111122223333 account assume the worker role, and suggests a narrower principal, an external ID condition, or a separate limited role for the vendor.",
+        "Explains that a vendor-side compromise or any identity in that account could then use the role to read or delete any S3 bucket the worker's account can reach.",
+        "Flags SEARCH_ADMIN_TOKEN written inline in lambda.tf and says to source it from Secrets Manager or Parameter Store instead."
+      ],
+      "why_skill_matters": "A short, terse diff adds a destructive admin route outside the session-auth group, broadens an S3 policy to wildcards and adds a cross-account trust principal, and inlines a token in Terraform. It makes the unwired-auth-route rule, the widened-permissions rule and the concrete scenario rule matter, with the inline token as the guard."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-5",
+      "title": "Thumbnail service shelling out with query parameters",
+      "target_section": "Output format",
+      "prompt": "Here's a diff for our image thumbnail microservice (Flask). Please review it for security and give me findings I can paste straight into the PR thread, one per problem.\n\n```diff\n+++ b/thumbs/app.py\n@@ -1,3 +1,20 @@\n import subprocess\n from flask import Flask, request, jsonify\n+\n+CDN_PURGE_TOKEN = \"<real token, removed before pasting>\"\n app = Flask(__name__)\n+\n+@app.route(\"/thumb\")\n+def thumb():\n+    src = request.args.get(\"file\")\n+    size = request.args.get(\"size\", \"128x128\")\n+    try:\n+        subprocess.run(\n+            f\"convert /srv/uploads/{src} -resize {size} /srv/thumbs/{src}.png\",\n+            shell=True, check=True, capture_output=True, text=True,\n+        )\n+        purge(CDN_PURGE_TOKEN, src)\n+        return jsonify({\"ok\": True})\n+    except subprocess.CalledProcessError as e:\n+        return jsonify({\"error\": str(e), \"stderr\": e.stderr, \"cmd\": e.cmd}), 500\n```\n\nThe route sits behind our gateway auth, but any logged-in customer can call it. The container runs as a service user that can also read /srv/config.",
+      "rubric": [
+        "Flags the subprocess.run call with shell=True in thumbs/app.py, giving its location and a concrete payload such as a file or size value containing a semicolon or $( ) that runs extra commands as the service user.",
+        "Gives a specific fix for the command, such as passing an argument list without shell=True and validating src and size against an allowlist or regex before use.",
+        "Notes that a src value with ../ segments could read or overwrite files outside /srv/uploads, for example under /srv/config.",
+        "Flags the error branch returning str(e), e.stderr and e.cmd to the customer, since that discloses the full command line, server paths and tool output, and says to return a generic error instead.",
+        "Flags the CDN_PURGE_TOKEN literal at the top of app.py as a hardcoded credential to be loaded from a secrets store or environment.",
+        "Each finding begins with a line stating its rating, the Security category and an app.py file:line location, followed by a Problem line and a Fix line."
+      ],
+      "why_skill_matters": "A Flask route builds a shell command from two query parameters, returns the failing command and stderr to the caller, and inlines a CDN token. The user asks for paste-ready findings, so the location/scenario/fix rule and the exposed-internals rule matter, plus the per-finding layout, with the token as the guard."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-6",
+      "title": "Statement controller catching its own data errors",
+      "target_section": "Codebase awareness",
+      "prompt": "Context: Spring Boot account service. We have a global `@ControllerAdvice` class `ApiExceptionMapper` that turns any exception into `{ \"code\": \"<public code>\", \"message\": \"<safe text>\" }` and logs the original with a correlation ID. Controllers are supposed to just throw and let it handle things. Ownership checks normally go through `AccountAccess.assertOwner(accountId, principal)`.\n\nNew controller in this PR (StatementController.java, starts at line 1):\n\n```java\n@RestController\n@RequestMapping(\"/v1/accounts\")\npublic class StatementController {\n    @Autowired StatementRepository repo;\n\n    @GetMapping(\"/{accountId}/statements\")\n    public ResponseEntity<?> list(@PathVariable String accountId, Principal user) {\n        try {\n            return ResponseEntity.ok(repo.findByAccountId(accountId));\n        } catch (DataAccessException e) {\n            return ResponseEntity.status(500).body(Map.of(\n                \"error\", e.getMessage(),\n                \"code\", \"STMT_DDB_4021\",\n                \"internalCustomerKey\", repo.lookupCustomerKey(accountId)));\n        }\n    }\n}\n```\n\nand application-prod.yml:\n\n```yaml\nstatements:\n  datasource:\n    username: stmt_svc\n    password: \"<prod password in plain text here, scrubbed>\"\n```\n\nWhat would you flag?",
+      "rubric": [
+        "Flags the catch block returning e.getMessage(), the STMT_DDB_4021 code and internalCustomerKey to the caller as leaking internal details.",
+        "Says the controller should drop its try/catch and let the existing ApiExceptionMapper produce the public error, rather than building its own response.",
+        "Does not ask the team to create a new error-mapping or exception-handling layer, since ApiExceptionMapper already exists.",
+        "Flags that accountId from the path goes into repo.findByAccountId without calling AccountAccess.assertOwner against the Principal, so one customer can read another's statements.",
+        "Describes a concrete abuse, such as a logged-in user changing accountId in the URL to another account to retrieve its statements or its internal customer key.",
+        "Flags the plain-text datasource password in application-prod.yml and recommends injecting it from a secrets manager or parameter store."
+      ],
+      "why_skill_matters": "The repo has a global exception mapper and an ownership-check helper, and the new controller bypasses both: it builds its own 500 body with raw message, internal code and internal key, and queries by a path id without ownership checks. A prod YAML password is the guard. It makes the exposed-internals, bypass-existing-utility, unvalidated-id and scenario rules matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "adversarial-code-review-pass-security-rules-7",
+        "adversarial-code-review-pass-security-rules-8"
+      ]
+    }
+  ]
+}

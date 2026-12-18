@@ -1,0 +1,297 @@
+{
+  "format_version": 1,
+  "skill": "git-merge",
+  "batch": "rules-w2",
+  "rules": {
+    "git-merge-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "git-merge-r02": {
+      "class": "useful",
+      "kept": false,
+      "bucket": "value"
+    },
+    "git-merge-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "git-merge-r04": {
+      "class": "useful",
+      "kept": false,
+      "bucket": "value"
+    },
+    "git-merge-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "git-merge-r06": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "git-merge-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "git-merge-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "git-merge-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "git-merge-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "git-merge-r11": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "git-merge-r12": {
+      "class": "style",
+      "kept": true,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "git-merge-rules-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "git-merge-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "git-merge-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "git-merge-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "git-merge-r10"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "git-merge-r06"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "git-merge-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "git-merge-r12"
+      }
+    },
+    "git-merge-rules-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "git-merge-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "git-merge-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "git-merge-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "git-merge-r05"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "git-merge-r06"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "git-merge-r11"
+      }
+    },
+    "git-merge-rules-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "git-merge-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "git-merge-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "git-merge-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "git-merge-r01"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "git-merge-r06"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "git-merge-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "git-merge-r12"
+      }
+    },
+    "git-merge-rules-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "git-merge-r09"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "git-merge-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "git-merge-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "git-merge-r05"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "git-merge-r06"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "git-merge-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "git-merge-r12"
+      }
+    },
+    "git-merge-rules-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "git-merge-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "git-merge-r10"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "git-merge-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "git-merge-r01"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "git-merge-r06"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "git-merge-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "git-merge-r12"
+      }
+    },
+    "git-merge-rules-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "git-merge-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "git-merge-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "git-merge-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "git-merge-r05"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "git-merge-r06"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "git-merge-r11"
+      }
+    },
+    "git-merge-rules-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "git-merge-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "git-merge-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "git-merge-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "git-merge-r10"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "git-merge-r11"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "git-merge-r12"
+      }
+    },
+    "git-merge-rules-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "git-merge-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "git-merge-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "git-merge-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "git-merge-r03"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "git-merge-r06"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "git-merge-r11"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "git-merge-r12"
+      }
+    }
+  }
+}

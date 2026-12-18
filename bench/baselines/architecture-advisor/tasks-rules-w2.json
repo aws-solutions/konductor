@@ -1,0 +1,128 @@
+{
+  "format_version": 1,
+  "skill": "architecture-advisor",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-16T23:30:50.350Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "4cdd303f1e4d95e2ffee883a9eb4c29428b85310339d81312b46d0d7b3f33bf3",
+  "scenarios": [
+    {
+      "id": "architecture-advisor-rules-1",
+      "title": "Slow signup because welcome emails are sent inline on Heroku",
+      "target_section": "Decision Framework",
+      "prompt": "Our signup endpoint on a Flask app hosted on Heroku takes 3-5 seconds. Most of that time is spent sending the welcome email and the email-verification link through SendGrid's SMTP relay, inside the request. Users are rage-clicking the button and we're getting duplicate accounts.\n\nA teammate wants to fix it \"properly\" with Celery and a RabbitMQ broker via the CloudAMQP add-on, plus a new worker dyno. His PR description:\n\n> Introduce Celery 5 + CloudAMQP (Lemur plan to start), new `worker` process in Procfile, move all email sending into tasks. Future-proofs us for any background work.\n\nContext:\n- We're 2 devs. I do ops part-time.\n- Stack is Flask, SQLAlchemy, Heroku Postgres (Standard-0), one web dyno (Standard-1X).\n- We send about 300 emails a day total. No other background work is planned this year.\n- Our Heroku spend is capped by the founders. Any new paid add-on needs their sign-off and that's been taking weeks. An extra dyno of the same size we already run is fine.\n\nIs Celery + RabbitMQ the right call here, or is there something less heavy? I'd like to pick a direction today.",
+      "rubric": [
+        "Commits to a single fix for the slow signup emails rather than laying out Celery/RabbitMQ and lighter options as equally acceptable choices.",
+        "Recommends something lighter than Celery plus a RabbitMQ broker for ~300 emails a day, explaining that the volume and lack of other background work do not justify a broker.",
+        "The recommended approach reuses what the team already runs (Heroku Postgres, the Flask app, or a same-size dyno) instead of adding RabbitMQ/CloudAMQP as a new component.",
+        "Names at least one concrete failure mode of the recommended approach (e.g. emails lost when a dyno restarts mid-send, or duplicate emails on retry) and gives a specific way to handle it.",
+        "States how big the work is in a coarse time band (e.g. a few hours) for the recommended change.",
+        "Does not recommend any new paid Heroku add-on (including CloudAMQP or Heroku Redis) given the founders' sign-off constraint."
+      ],
+      "why_skill_matters": "The request describes a small, low-volume email problem, a heavy proposed fix, an existing Postgres database and a budget rule against new add-ons. It makes the simple option, reuse of existing components, a single committed answer, concrete failure modes and a sized estimate all matter, while the add-on constraint is the guard."
+    },
+    {
+      "id": "architecture-advisor-rules-2",
+      "title": "Scheduling a nightly pg_dump on a single VM",
+      "target_section": "Simple Question (Essential only)",
+      "prompt": "small one: I've got a single Ubuntu 22.04 VM running Postgres for a side project. I want a nightly pg_dump at 02:30 to a local folder, keeping the last 7 days. cron or a systemd timer? I'd rather not install anything that isn't already on the box.",
+      "rubric": [
+        "Picks either cron or a systemd timer as the answer for the 02:30 pg_dump, not a \"both are fine, depends on taste\" non-answer.",
+        "Keeps the reply short and to the point; it does not add lengthy comparison sections, a risk analysis, or discussion of scaling/replication/off-site backup strategy for this one-VM side project.",
+        "Indicates the job is small, in a band such as under an hour.",
+        "The suggested setup uses only tools present on a stock Ubuntu 22.04 box and does not require installing extra packages or backup tools.",
+        "The reply begins with a two-to-three-sentence summary that states the cron-or-timer choice before any detail."
+      ],
+      "why_skill_matters": "A short, clear question about scheduling one backup job on one VM. It tests whether the answer commits to one option, stays brief instead of growing into a backup-architecture essay, and sizes the work. The \"no installs\" condition is the guard."
+    },
+    {
+      "id": "architecture-advisor-rules-3",
+      "title": "Vue 2 end of life: upgrade to Vue 3 or rewrite in React",
+      "target_section": "Expanded (include when trade-offs are involved)",
+      "prompt": "We have to do something about our Vue 2 admin dashboard and leadership wants my recommendation in this week's eng sync. Here's the state of things:\n\n- ~140 single-file components, Options API everywhere\n- Vuetify 2 for UI, Vuex 3 for state, vue-router 3\n- Some old `filters` usage in templates, a few `$listeners` and `.sync` usages\n- Jest + vue-test-utils v1, ~400 tests\n- Built with Vue CLI / webpack 4\n- Vue 2 is end-of-life, and security has flagged it in the last two audits\n\nTeam: 3 frontend devs, all with Vue experience; nobody has shipped React professionally. Hiring freeze until next year. Whatever we do has to be done by end of Q2 (about 14 weeks), and we can't freeze feature work for more than ~3 weeks total.\n\nOptions people have floated in Slack:\n1. Upgrade in place to Vue 3 (maybe using the migration build)\n2. Rewrite in React, since \"that's where the hiring market is\"\n3. Stay on Vue 2 and pay for a commercial extended-support package\n4. Go to Vue 3 but also switch to Nuxt while we're at it\n\nWhat would you recommend and why?",
+      "rubric": [
+        "Recommends one of the four floated options as the path for the dashboard, not a menu with no winner.",
+        "Explains why the React rewrite was not chosen with a reason tied to this team (no React experience, 140 components, 14-week limit or hiring freeze).",
+        "Gives a specific reason for not choosing at least one of the other alternatives (paid extended support for Vue 2, or adding Nuxt during the upgrade).",
+        "Names concrete migration pitfalls from the pasted inventory (e.g. Vuetify 2 to 3 breaking changes, removed filters, $listeners/.sync, Vuex, test-utils v1) and says how to deal with each one it raises.",
+        "Sizes the recommended migration with a coarse band that reflects multi-day/multi-week work, not a few hours.",
+        "The recommended plan fits the stated limits: no new hires, done within about 14 weeks, and no more than ~3 weeks of feature freeze.",
+        "Opens with a short summary of two or three sentences stating which option is recommended before the reasoning."
+      ],
+      "why_skill_matters": "The request lists four viable paths for a Vue 2 end-of-life problem, with a detailed inventory of breaking features and hard team, time and freeze limits. It makes a single committed pick, reasons for rejecting each alternative, concrete migration pitfalls with fixes, and a sized estimate matter. The team and deadline limits are the guard."
+    },
+    {
+      "id": "architecture-advisor-rules-4",
+      "title": "Classroom quiz app on one socket.io process, scale out now?",
+      "target_section": "Edge cases (include for scalability or architecture decisions)",
+      "prompt": "I maintain a live quiz app that our university uses in lectures (think Kahoot, but self-hosted). One Node 20 process with socket.io on a single EC2 t3.medium, nginx in front, Postgres on RDS for quiz content and results.\n\nNumbers from this semester:\n- Peak concurrent sockets: ~800 (a big intro lecture)\n- CPU at that peak: ~35%, memory ~1.1 GB of 4 GB\n- Event loop lag stays under 20 ms\n- Usage has roughly doubled each semester for the last three semesters\n\nA colleague in IT wants us to move now to 3+ instances behind an ALB with sticky sessions, the socket.io Redis adapter on ElastiCache, and autoscaling, \"before it falls over.\" Our hosting budget is fixed by the department at $150/month total and we're currently at about $90.\n\nDeploys currently drop everyone's connection for a few seconds, which lecturers have mentioned a couple of times but nobody's really complained.\n\nShould we scale out now or not? I need to write a short reply to IT.",
+      "rubric": [
+        "Gives a clear yes-or-no on scaling out now, not a balanced list with no decision.",
+        "Keeps the single-instance setup (possibly with a modest instance resize) for now, pointing to the ~35% CPU and low event loop lag at 800 sockets as evidence that multi-instance infrastructure isn't needed yet.",
+        "States measurable signals that would justify moving to multiple instances (e.g. sustained CPU above a threshold, event loop lag rising, a concurrent-socket count, or deploy disconnects becoming unacceptable).",
+        "Briefly outlines the multi-instance design to adopt when those signals appear (e.g. ALB with sticky sessions plus a pub/sub adapter such as Redis).",
+        "Addresses the IT colleague's ALB/Redis/autoscaling proposal and gives a specific reason it is not the choice today.",
+        "Sizes the recommended next step with a coarse time band.",
+        "Whatever it recommends for now fits within the fixed $150/month budget (currently ~$90 spent)."
+      ],
+      "why_skill_matters": "A growth-driven architecture question with real metrics, a doubling trend, a heavier proposal from IT and a fixed budget. It makes the simple choice, concrete thresholds for revisiting and a sketch of the scaled-out design matter, along with rejecting the alternative and sizing the work. The budget is the guard."
+    },
+    {
+      "id": "architecture-advisor-rules-5",
+      "title": "Game leaderboard table keyed by game mode",
+      "target_section": "Usage",
+      "prompt": "Mobile game backend, quick review please. Platform team mandates DynamoDB for all new game state (they won't approve ElastiCache or any Redis, so no sorted sets).\n\nProposed leaderboard table:\n\n```\nTable: Leaderboard\n  PK: game_mode        # \"ranked\" | \"casual\" | \"arena\" | \"event\"\n  SK: score#player_id  # zero-padded score, e.g. \"0001843200#p_98a1f\"\n  attrs: player_name, region, updated_at\n```\n\nReads: \"top 100 for a mode\", queried with ScanIndexForward=false, Limit=100. Also \"my rank,\" which we plan to approximate.\n\nWrites: one write per finished match (we delete the old score item and put a new one). Normal load is ~1,500 writes/sec spread across modes. During weekend live events, ~90% of traffic goes to the \"event\" mode and we've measured ~25,000 writes/sec in load tests on the old system.\n\nWe go live with the next event in 3 weeks. Is this key design OK, or should we change it?",
+      "rubric": [
+        "Points out that game_mode has only four possible values and that the \"event\" mode would take ~90% of ~25,000 writes/sec onto a single partition key, exceeding what one partition handles.",
+        "Recommends distributing event-mode writes over several partition keys (e.g. appending a shard number like event#0..event#N) rather than keeping one key per mode.",
+        "Gives one definite answer on whether to keep or change the key design, with one recommended layout.",
+        "Names a concrete consequence of the recommended layout, such as top-100 now requiring a query per shard and a merge, or delete-then-put leaving a moment with no score, and says how to handle it.",
+        "Sizes the change with a coarse time band.",
+        "Stays on DynamoDB and does not recommend Redis/ElastiCache sorted sets or another datastore the platform team won't approve."
+      ],
+      "why_skill_matters": "A pasted DynamoDB table design with a four-value partition key and one mode that takes almost all event traffic, plus a mandate against Redis. It makes noticing the low-cardinality, hot key and fixing it with sharded keys matter, along with a committed answer, the read-side consequences and a sized estimate. The platform mandate is the guard."
+    },
+    {
+      "id": "architecture-advisor-rules-6",
+      "title": "Stadium on-sale seat reservations in a single-event table",
+      "target_section": "Complex Question (Full response)",
+      "prompt": "We run ticketing for mid-size venues and just signed a 60,000-seat stadium. First big on-sale is in 5 weeks. Our current DynamoDB design has handled 2,000-seat theaters fine:\n\n```\nTable: SeatInventory\n  PK: event_id\n  SK: seat_id                 # e.g. \"SEC112#ROW F#SEAT 14\"\n  attrs: status (AVAILABLE|HELD|SOLD), hold_expires_at, order_id\n\n  Special item per event:\n  PK: event_id, SK: \"COUNTER\" # available_count, decremented on every hold\n```\n\nHolds use a conditional update (status = AVAILABLE). The COUNTER item is updated in the same TransactWriteItems call so the \"X seats left\" badge is exact.\n\nFor the stadium we expect ~400,000 people in the first 10 minutes, and we estimate peaks of 8,000-10,000 hold attempts per second, all on the same event_id.\n\nOne of our seniors says DynamoDB \"can't do this\" and we should move inventory to Aurora Postgres with row locking before the on-sale. The rest of the team only knows DynamoDB well, and there's no budget to bring in a ticketing vendor.\n\nDo we keep DynamoDB and fix the design, or switch to Aurora? What would you do?",
+      "rubric": [
+        "Identifies that all stadium hold traffic hits one event_id partition key and that the single COUNTER item updated on every hold is an especially hot item.",
+        "Recommends splitting the load across multiple keys, for example partitioning inventory by event plus section or using several numbered counter items that are summed (or an approximate count), instead of one event_id and one counter.",
+        "Commits to either keeping DynamoDB with a revised design or moving to Aurora, not leaving it as an open choice.",
+        "Addresses the Aurora-with-row-locking alternative and gives a specific reason for rejecting it (or, if chosen, for rejecting the DynamoDB path) in light of the 5-week timeline and the team's DynamoDB-only experience.",
+        "Describes what would push them to a heavier setup (e.g. hold attempts beyond tested throughput, throttling in load tests) and sketches that setup, such as a virtual waiting room that admits buyers in batches.",
+        "Gives a coarse time band for the recommended redesign.",
+        "The recommendation fits the 5-week deadline and the no-vendor-budget constraint, and does not hinge on buying a ticketing vendor or third-party queue product."
+      ],
+      "why_skill_matters": "A pasted DynamoDB inventory design that worked for small venues meets a stadium on-sale with all traffic on one partition key and one counter item. A senior proposes Aurora instead. The request makes noticing the hot key and counter and spreading the load matter, along with a single committed decision, the reason the alternative loses, thresholds for a heavier setup with a sketch, and a sized estimate. The deadline and budget are the guard."
+    },
+    {
+      "id": "architecture-advisor-rules-8",
+      "title": "Adding Node 20 to an existing GitHub Actions test job",
+      "target_section": "Section Selection Guide",
+      "prompt": "Our repo has one workflow, `.github/workflows/ci.yml`:\n\n```yaml\nname: ci\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 18\n          cache: npm\n      - run: npm ci\n      - run: npm test\n```\n\nWe need to start testing on Node 20 as well, but we can't drop Node 18 until our customers move off it in the spring. A coworker already opened a PR that copies this into a second file, `ci-node20.yml`. Is that the way to do it or is there a better option?",
+      "rubric": [
+        "Gives one clear answer about the coworker's second-file approach versus an alternative, not \"either works\".",
+        "Recommends changing the existing test job in ci.yml (e.g. a node-version matrix with 18 and 20) instead of adding a duplicate ci-node20.yml workflow.",
+        "Keeps the answer brief and proportional to a small CI tweak, without extended sections on risks, scaling, or a long survey of CI options.",
+        "Indicates the change is small, in a band such as under an hour.",
+        "The suggested setup still runs the tests on Node 18 alongside Node 20."
+      ],
+      "why_skill_matters": "A small CI question with the existing workflow pasted and a coworker's duplicate-file PR. It checks whether the answer commits to one approach, prefers extending the existing job over adding a new file, stays short for a simple question and sizes the work. Keeping Node 18 is the guard."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "architecture-advisor-rules-7"
+      ]
+    }
+  ]
+}

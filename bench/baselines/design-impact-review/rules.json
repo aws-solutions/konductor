@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "design-impact-review",
-  "skill_md_sha256": "aa4bb9f442981af9fd8c8ab95905aa4c1f9cfd28a7931e85b9501d61ba0c966c",
-  "request_context": "A request to assess what a proposed change to a data model, API contract, system interface or design decision will affect downstream before the change is carried out.",
+  "skill_md_sha256": "3fff6cb96a5cce9815d0d9fb498e8ef6261bd2682bd243706a9a359bcb2c2180",
+  "request_context": "A request to work out which other design documents, interfaces, screens and tests are affected before altering a database schema, an API contract, a system interface or a design decision.",
   "rules": [
     {
       "id": "design-impact-review-r01",
-      "source_quote": "Agents tend to make a local change — add a database column, alter a response shape — and continue without re-evaluating the artifacts that depend on it.",
+      "source_quote": "use the layer closest to Requirement in the dependency map as the origin and list the other layers in Reason",
       "class": "useful",
-      "outcome": "Before or alongside making the change, the answer examines the related documents and components that depend on the changed item (such as API, UI, tests, security analysis) instead of treating the change as purely local.",
-      "why": "A local change made without re-checking dependents leaves other artifacts inconsistent or broken.",
-      "scenario_hint": "Request to add a database column or alter a response shape in a system with an API and front end."
+      "outcome": "When the change touches several levels at once, the answer names the most upstream level, the one nearest the requirements, as the starting point. It also notes the other levels that are touched.",
+      "why": "Tracing from a downstream level misses the upstream documents that the change also invalidates.",
+      "scenario_hint": "A change that alters both an acceptance criterion and the database table that backs it."
     },
     {
       "id": "design-impact-review-r02",
-      "source_quote": "| Data Model     | API (exposure), threat model (data sensitivity), tests            |",
+      "source_quote": "API (exposure), threat model (data sensitivity), tests",
       "class": "useful",
-      "outcome": "For a data-model change, the answer considers whether the API now exposes the new or changed data, whether the data's sensitivity changes the security/threat analysis, and what test coverage is needed.",
-      "why": "Data changes silently widen API surface and sensitive-data exposure if these are not reassessed.",
-      "scenario_hint": "Adding a field, such as personal data, to a stored entity."
+      "outcome": "For a change to stored data, the answer checks three things: whether the new or changed field leaks out through the API, whether its sensitivity changes the security analysis, and which tests must change.",
+      "why": "A new column often ends up exposed through serializers, or it holds sensitive data that nobody re-reviewed for security.",
+      "scenario_hint": "Adding a new column, such as a date of birth or an internal score, to a user table."
     },
     {
       "id": "design-impact-review-r03",
-      "source_quote": "| API / Contract | UX (consumer), data model, tests, threat model (new surface)      |",
+      "source_quote": "UX (consumer), data model, tests, threat model (new surface)",
       "class": "useful",
-      "outcome": "For an API contract change, the answer assesses the effect on consuming front-end or client screens, the underlying data model, tests, and any new attack surface.",
-      "why": "Consumers and security posture break or drift when contract changes are not traced to them.",
-      "scenario_hint": "Modifying a request or response shape of an existing endpoint."
+      "outcome": "For a change to an endpoint or a response shape, the answer considers four things: the frontend or client code that consumes it, the underlying storage, the tests, and any new attack surface the change opens.",
+      "why": "Contract changes silently break clients and widen the attack surface when only the server code is reviewed.",
+      "scenario_hint": "Renaming a field or adding a new endpoint in a REST API that a web frontend consumes."
     },
     {
       "id": "design-impact-review-r04",
-      "source_quote": "| Requirement    | System design, UX, threat model, API, data model, tests — all     |",
+      "source_quote": "Classifies each affected artifact BREAKING / STALE / UNAFFECTED.",
       "class": "useful",
-      "outcome": "When a requirement or scope changes, the answer re-examines all downstream artifacts: system design, UX, security analysis, API, data model and tests, not just the code.",
-      "why": "Requirement changes cascade everywhere; reviewing only part leaves hidden inconsistencies.",
-      "scenario_hint": "Acceptance criteria of a user story are changed mid-project."
+      "outcome": "Each affected document or component gets one of three verdicts: it must be updated because its assumptions no longer hold, it is out of sync but still works, or it is not affected at all.",
+      "why": "Without a graded verdict per artifact, the reader cannot tell what blocks the work and what can wait.",
+      "scenario_hint": "Any request to assess the downstream effects of a design-level change."
     },
     {
       "id": "design-impact-review-r05",
-      "source_quote": "| UX / FE        | Requirements (still aligned?), API (new endpoints needed?)        |",
+      "source_quote": "Never mark it UNAFFECTED.",
       "class": "useful",
-      "outcome": "For a UI flow change, the answer checks whether the change is still aligned with the requirements and whether the API supports it or needs new endpoints.",
-      "why": "A UX flow the backend cannot support results in unworkable designs.",
-      "scenario_hint": "Request to change a screen flow that relies on existing endpoints."
+      "outcome": "When it is unclear whether a given document or component is touched by the change, the answer does not declare it safe. It treats it as possibly out of date, states the open question, and says so if it might actually be broken.",
+      "why": "Defaulting uncertain items to safe hides exactly the risks the review is meant to catch.",
+      "scenario_hint": "A change whose effect on the security analysis or on a test plan is unclear from the available information."
     },
     {
       "id": "design-impact-review-r06",
-      "source_quote": "| BREAKING   | Assumptions are invalidated; the artifact must be updated |",
+      "source_quote": "marks it STALE with `not checked: <path tried>`",
       "class": "useful",
-      "outcome": "Each affected artifact is judged individually as either invalidated and requiring update, inconsistent but still working, or not affected, with a reason given for each rather than a blanket verdict.",
-      "why": "Without per-artifact grading, readers cannot tell what must be fixed now versus later.",
-      "scenario_hint": "Change touching several artifacts with different degrees of impact."
+      "outcome": "An artifact that could not be read or found is reported as unverified and possibly out of date, and the answer names the location it tried, rather than leaving the artifact out.",
+      "why": "Dropping unreadable documents silently gives a falsely complete picture of the impact.",
+      "scenario_hint": "A project where some referenced design document or schema file is missing or inaccessible."
     },
     {
       "id": "design-impact-review-r07",
       "source_quote": "Do not silently proceed past a breaking impact.",
       "class": "useful",
-      "outcome": "When some artifact is invalidated by the change, the answer tells the user about it and pauses for their decision, suggesting that design owners be involved for design changes and the business-side owner for changes to requirements, rather than carrying on.",
-      "why": "Proceeding silently builds on invalidated assumptions and hides costly rework.",
-      "scenario_hint": "A change that invalidates an existing design document or API contract."
+      "outcome": "When any artifact is invalidated, the answer stops and raises those items with the user before continuing implementation. It suggests bringing the architect in on design document revisions, and the product owner when requirements must change.",
+      "why": "Continuing past an invalidated contract or design leaves teams building against assumptions that are no longer true.",
+      "scenario_hint": "A change that removes a response field that the frontend currently relies on."
     },
     {
       "id": "design-impact-review-r08",
-      "source_quote": "inform the user, propose tracking the updates as follow-ups, and ask whether to proceed.",
+      "source_quote": "propose tracking the updates as follow-ups",
       "class": "useful",
-      "outcome": "When artifacts are only drifting out of sync and none is invalidated, the answer informs the user, proposes tracking the updates as follow-up items, and asks whether to go ahead.",
-      "why": "Drift accumulates unnoticed unless it is recorded and the user decides.",
-      "scenario_hint": "Change that leaves docs or tests out of date but nothing broken."
+      "outcome": "When the affected artifacts are only out of sync and nothing is broken, the answer tells the user, proposes recording the needed document updates as follow-up items, and asks whether to go ahead.",
+      "why": "Unrecorded drift accumulates until the documents no longer describe the system.",
+      "scenario_hint": "An additive optional field that leaves the design docs and test plan slightly outdated."
     },
     {
       "id": "design-impact-review-r09",
-      "source_quote": "impact is limited to the implementation layer; record the rationale and continue.",
+      "source_quote": "Bug fixes that restore the original design intent",
       "class": "useful",
-      "outcome": "When the change affects only internal code, the answer says the impact is contained, gives the rationale, and continues without raising needless alarms.",
-      "why": "Over-escalating contained changes wastes the user's time.",
-      "scenario_hint": "Internal refactor that does not alter any interface or schema."
+      "outcome": "For purely cosmetic edits, or for fixes that bring the code back in line with its intended design, the answer does not run a full cross-document impact analysis and may say briefly why it is not needed.",
+      "why": "Running heavy reviews on conforming fixes wastes effort and trains people to ignore the review.",
+      "scenario_hint": "A fix that makes an endpoint return the status code already specified in the design document."
     },
     {
       "id": "design-impact-review-r10",
-      "source_quote": "Bug fixes that restore the original design intent (conforming, not deviating).",
+      "source_quote": "This skill reports and recommends; it does not enforce.",
       "class": "generic",
-      "outcome": "For purely cosmetic edits or bug fixes that restore the documented design intent, the answer does not run a heavy cross-artifact analysis and simply proceeds.",
-      "why": "Needless analysis on trivial or conforming changes is wasteful.",
-      "scenario_hint": "Request to rename a variable or fix a bug that returns behavior to what the spec says."
+      "outcome": "The answer presents its findings and a recommendation but leaves the decision to halt, update documents or continue with the user. It does not claim to block the work or decide on its own.",
+      "why": "Overstepping into unilateral decisions removes the user's control over scope and trade-offs.",
+      "scenario_hint": "Any request to assess the downstream effects of a design-level change."
     },
     {
       "id": "design-impact-review-r11",
-      "source_quote": "This skill reports and recommends; it does not enforce.",
-      "class": "generic",
-      "outcome": "The answer presents findings and recommendations but leaves the choice of whether to stop, update artifacts or go ahead to the user.",
-      "why": "Taking the decision away from the user oversteps the assistant's role.",
-      "scenario_hint": "Any request to assess the impact of a design-level change."
+      "source_quote": "**Change:** <one line: what is changing>",
+      "class": "style",
+      "outcome": "The report opens with a one-line statement of what is changing, followed by the level where the change starts and the reason for it.",
+      "why": "",
+      "scenario_hint": "Any request to assess the downstream effects of a design-level change."
     },
     {
       "id": "design-impact-review-r12",
-      "source_quote": "**Change:** <one line: what is changing>",
+      "source_quote": "### Impact Assessment",
       "class": "style",
-      "outcome": "The report opens with a one-line statement of the change, its originating level (requirement, design, API, data, UI, security or code) and the reason, followed by a table listing each artifact with its status, impact and action.",
+      "outcome": "Affected artifacts are shown in a table with one row per artifact and columns for its verdict, what is affected, and the action to take. A closing recommendation section follows the table.",
       "why": "",
-      "scenario_hint": "Any request to assess the downstream impact of a change."
+      "scenario_hint": "Any request to assess the downstream effects of a design-level change."
     }
   ]
 }

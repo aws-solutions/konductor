@@ -2,131 +2,130 @@
   "format_version": 1,
   "skill": "smithy-modeling",
   "batch": "rules-w1",
-  "generated_at": "2026-12-15T18:14:53.878Z",
+  "generated_at": "2026-12-16T21:03:12.449Z",
   "model": "us.anthropic.claude-opus-5-5",
-  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
-  "rules_sha256": "76a3e0bea6c94392a24aff53323c781c62d66e8d01d9d31b059a188dd61096b0",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "6e14a4a73d4e6d4430723a3662717ddfb3757eb2e748b50286572359d57ab750",
   "scenarios": [
     {
-      "id": "smithy-modeling-rules-1",
-      "title": "Coffee chain mobile ordering API from a feature list",
-      "target_section": "2. Operation Modeling",
-      "prompt": "hey, need an API definition for our mobile ordering backend. we're writing it in AWS's open-source interface definition language (the one the AWS SDKs get generated from), IDL version 2, one file is fine. we'll generate a TypeScript client for the app and an OpenAPI doc for the store tablets from it.\n\nwhat product gave me:\n\n- customer creates an order: store id, list of line items (product code + quantity + optional milk/syrup modifiers), requested pickup time\n- customer checks out an order. this charges the card on file through our payment provider. heads up: phones in our stores sit on terrible wifi, and calls to the provider sometimes take 20+ seconds and the app gives up waiting\n- fetch a single order by its order id, which is in the URL path\n- change the pickup note on an existing order, also addressed by order id in the path\n- list orders for a store for the barista screen. busy downtown stores do 3-4k orders a day\n- order status is one of: PENDING, PAID, PREPARING, READY, PICKED_UP, CANCELLED\n- priority is an integer the baristas already know from the old system: 1 = standard, 2 = rush, 3 = staff/VIP. don't invent new numbers, the tablets key off these\n\nerrors we know about: order not found, store closed, payment declined, invalid item.\n\njust give me the model plus a short note on any design calls you made.",
-      "rubric": [
-        "The create-order operation's input carries a client-generated token member that lets the server recognize and discard a repeated submission of the same order (or its docs explain why a repeat is unsafe).",
-        "The checkout operation that charges the card has its own client-supplied deduplication token, so a phone that gave up waiting can resend without a double charge.",
-        "The six order statuses (PENDING, PAID, PREPARING, READY, PICKED_UP, CANCELLED) are a standalone enumeration type rather than a plain string with a deprecated allowed-values annotation.",
-        "Priority is an integer enumeration whose three entries each carry an explicit numeric value of 1, 2 and 3 respectively.",
-        "The order id member bound into the URL path on the fetch and change-pickup-note operations is marked mandatory in both inputs.",
-        "The list-orders-for-a-store operation declares paging that names its continuation token, page-size parameter and the orders collection, with neither the incoming token nor the page size mandatory.",
-        "Every service, operation and type name in the model capitalizes each word, and every field name (e.g. storeId, pickupTime) starts lowercase with no underscores anywhere."
-      ],
-      "why_skill_matters": "A casual feature list for a coffee ordering API that contains two state-changing POSTs (create order, checkout that charges a card) on unreliable networks, path-addressed get/update operations, a fixed string status set and fixed integer priority codes, and a high-volume list. It makes the retry-token rule, the path-label-required rule, the enumeration rules and the paging rules matter without naming any of them."
-    },
-    {
       "id": "smithy-modeling-rules-2",
-      "title": "Fitness app sign-up and profile API with login tokens",
+      "title": "Fitness app account service with sign-up and login",
       "target_section": "4. Validation and Constraints",
-      "prompt": "Need the interface definition for the account part of our fitness app. Same IDL we use elsewhere (AWS's IDL, v2). Requirements below, copied from the ticket:\n\nFIT-412 Account service v1\n- SignUp: email, password (8-64 chars), mobile phone number in E.164 format, date of birth, display name (2-30 chars). Returns the new account id.\n- Login: email + password. Returns an access token (expires in 1h) and a refresh token.\n- GetProfile: returns email, phone, date of birth, display name for the account id in the path.\n- UpdateProfile: change phone and/or display name for the account id in the path.\n- Security: every endpoint except SignUp and Login requires the bearer access token returned by Login in the Authorization header.\n- Duplicate email on sign-up must return 409.\n- Product note: Android users frequently double-tap the sign-up button and our current backend creates two accounts.\n\nOutput: the full model, then 3-5 lines on anything you think we missed.",
+      "prompt": "hey, need a Smithy model for the account service of our fitness tracking app. We generate AWS SDK-style clients (Java for Android, JS for web) from it, REST + JSON protocol from AWS.\n\nOperations:\n1. SignUp: email, password, display name, date of birth (we need it for age-gating, must be 13+), optional height in cm and weight in kg\n2. LogIn: email + password, returns an access token (15 min) and a refresh token (30 days)\n3. RefreshSession: send refresh token, get a new access token\n4. GetMyProfile: returns email, display name, date of birth, height, weight\n5. UpdateMyProfile: change display name, height, weight\n\nSecurity team's requirement: every endpoint except SignUp and LogIn must require a bearer token (JWT) in the Authorization header.\n\nLast incident review flagged that our old gateway was writing passwords and refresh tokens into the request logs in plain text, so whatever you do here, don't make that possible again.\n\nI'd like whatever files I need to run validation and codegen locally, not just the .smithy file.",
       "rubric": [
-        "The password is declared as its own named string type that is flagged as secret data, and the flag sits on that type rather than on the SignUp or Login input fields.",
-        "The access token, refresh token, phone number, email and date of birth are each given a dedicated type flagged as secret or personal data, with no field-level flag used instead.",
-        "Bearer authentication is declared a single time on the account service so GetProfile and UpdateProfile pick it up without repeating it per operation.",
-        "SignUp and Login are explicitly exempted so they can be called without credentials, and no other authentication scheme beyond bearer is added.",
-        "The SignUp input carries a client-generated token so a double-tapped request is recognized and does not create a second account.",
-        "The account id bound into the path of GetProfile and UpdateProfile is marked mandatory in both inputs.",
-        "Operations keep the ticket's capitalized names (SignUp, Login, GetProfile, UpdateProfile) and fields such as dateOfBirth and phoneNumber start lowercase without underscores."
+        "The password is marked confidential on a named string type (such as a Password shape) that the SignUp and LogIn members target, not by putting the marker on the member itself.",
+        "The access token and refresh token, as well as personal data such as email and date of birth, point to named types that carry the confidential marker.",
+        "Bearer-token authentication is declared once on the service rather than repeated on each of the five operations.",
+        "SignUp and LogIn are marked as callable without credentials, while the other three operations inherit the service's bearer requirement.",
+        "The answer includes a build configuration file that lists the AWS traits Maven package as a dependency, since the model uses the AWS REST JSON protocol.",
+        "Every operation and shape is documented, including units for height (cm) and weight (kg) and the 13+ age rule."
       ],
-      "why_skill_matters": "A ticket for a sign-up/login/profile service that carries passwords, tokens and personal data, an explicit bearer-token requirement with two unauthenticated endpoints, path-addressed profile operations, and a double-submit sign-up problem. It tests where secret-data markings go, how authentication is declared and inherited, required path members, and whether the account-creating POST gets a retry token."
+      "why_skill_matters": "The request is a sign-up/login service carrying passwords, tokens, email and date of birth, with an explicit bearer-token requirement and two endpoints exempt from it, targeting AWS-style client generation with the AWS REST JSON protocol. It exercises marking secrets on target types, declaring the requested auth once at the service with exemptions, and supplying the build configuration with the AWS traits dependency."
     },
     {
       "id": "smithy-modeling-rules-3",
-      "title": "Internal product catalog API on the AWS REST-JSON protocol",
-      "target_section": "6. Pagination Support",
-      "prompt": "Could you write up an API model for our internal product catalog? It's only called by other teams' services inside our VPC. We want it in AWS's interface definition language (version 2) and it has to use the AWS REST-JSON protocol, because our API gateway tooling only understands that one. I'd like something I can run the validator and code generators against today.\n\nWhat it needs to do:\n\n1. Get one product by SKU (SKU goes in the path, e.g. /products/AB-1234). Returns name, description, price in cents, currency code, category id, and whether it is discontinued.\n2. List all products. We have roughly 200,000 SKUs, so callers can't get them all at once.\n3. List the products in one category (category id in the path). Some categories hold 15k+ items.\n4. Set the price of a product by SKU (full replace of price + currency). Path uses the SKU.\n\nSKU format: two uppercase letters, a dash, four digits. Currency is a three-letter ISO code. Price must be zero or more.\n\nErrors: product not found, category not found, invalid price.\n\nNamespace should be under com.northwind.catalog. Thanks!",
+      "title": "Public weather station API with rate limits",
+      "target_section": "5. Error Handling",
+      "prompt": "I run a hobby project that's turning into a real thing: a public API for amateur weather station data. I want a proper Smithy definition so we can generate SDKs with the AWS tooling (restJson-style protocol) and publish an OpenAPI doc.\n\nWhat it does:\n- List all registered stations. About 11,000 right now and growing.\n- Get one station's details: name, lat/long, elevation in metres, owner handle, date registered.\n- List observations for a station within a time range: temperature (°C), humidity (%), pressure (hPa), wind speed (m/s). A station reporting every minute for a year is over half a million rows.\n\nOperational facts:\n- Free tier is limited to 60 requests per minute per API key; over that, the gateway returns 429 and knows how many seconds until the window resets.\n- Ingestion sometimes falls over and then every endpoint returns 503 for a few minutes. We know roughly when it'll come back.\n- Station not found should be a 404.\n\nPeople write scrapers against this, and right now their scripts just hammer us after a 429. I'd like the generated SDKs to behave better out of the box.\n\nPlease write the model and anything else needed to build it.",
       "rubric": [
-        "The catalog model declares no authentication scheme on the service or any operation; if authentication is raised at all, it appears only as a recommendation for the team to decide.",
-        "The list-all-products operation declares paging naming a continuation token, a page-size parameter and the products collection, and neither the token nor the page size is mandatory.",
-        "The list-products-in-category operation is paged the same way, naming its token, page size and result collection, with those inputs optional.",
-        "The SKU on get-product and set-price, and the category id on the category listing, are all marked mandatory where they bind into the path.",
-        "The answer supplies a build configuration file that declares the AWS-specific annotations library from Maven as a dependency so the REST-JSON protocol resolves.",
-        "Shape and operation names such as GetProduct or ListCategoryProducts capitalize each word, and members like priceCents and categoryId begin lowercase with no underscores."
+        "The 429 rate-limit error is declared safe to retry and identified specifically as a throttle-type retry, so generated SDKs back off instead of hammering.",
+        "Both the 429 and the 503 errors expose a response header carrying the number of seconds the client should wait.",
+        "The 429 and 503 errors, which any endpoint can return, are attached once at the service level rather than repeated on each operation (station-not-found stays on the operations that can raise it).",
+        "Both the station list and the observation list are paged, naming input and output continuation tokens, a page-size field and the returned collection.",
+        "The continuation token and page-size inputs on the station and observation lists are optional, not mandatory.",
+        "A build configuration file is provided that declares the AWS traits Maven package as a dependency for the AWS protocol trait.",
+        "Observation fields are documented with their units (°C, %, hPa, m/s) and elevation with metres, and every operation and error has a doc comment."
       ],
-      "why_skill_matters": "An internal catalog service that must use the AWS REST-JSON protocol and must be ready to validate, with two large listings and SKU/category path parameters, and no mention of authentication anywhere. It checks that no auth scheme is invented, that both lists are paged correctly, that path members are required, and that the AWS traits dependency is supplied in a build config."
+      "why_skill_matters": "A public API with a stated per-minute rate limit returning 429 with a reset time, service-wide 503 outages, two very large lists, and SDK generation through AWS tooling with the AWS REST JSON protocol. This exercises retry-safe throttling and unavailability errors with a wait header declared at the service level, paged lists with optional tokens, and the build configuration dependency."
+    },
+    {
+      "id": "smithy-modeling-rules-4",
+      "title": "Clean up an underscore-named shipping model used by a mobile app",
+      "target_section": "Reviewing an Existing Model",
+      "prompt": "Can you review and fix this Smithy model? It fails validation and our style linter hates the underscores in the field names. Context: the mobile team generates a TypeScript client from this and their tracking screen reads `tracking_number`, `status` and `estimated_delivery`. The warehouse integration only ever calls CancelShipment and sends `reason`.\n\n```\n$version: \"2\"\nnamespace com.acme.shipping\n\nservice ShippingService {\n    version: \"2023-06-01\"\n    operations: [GetShipment, CancelShipment]\n}\n\n@http(method: \"GET\", uri: \"/shipments/{shipment_id}\")\n@readonly\noperation GetShipment {\n    input: GetShipmentInput\n    output: GetShipmentOutput\n    errors: [ShipmentNotFound]\n}\n\nstructure GetShipmentInput {\n    shipment_id: String\n}\n\nstructure GetShipmentOutput {\n    shipment_id: String\n    tracking_number: String\n    /// One of: CREATED, IN_TRANSIT, DELIVERED, RETURNED\n    status: String\n    estimated_delivery: Timestamp\n}\n\n@http(method: \"POST\", uri: \"/shipments/{shipment_id}/cancel\")\noperation CancelShipment {\n    input: CancelShipmentInput\n    errors: [ShipmentNotFound]\n}\n\nstructure CancelShipmentInput {\n    shipment_id: String\n    reason: String\n}\n\n@error(\"client\")\nstructure ShipmentNotFound {\n    message: String\n}\n```\n\nGive me the corrected model and a summary of what you changed and what might break for anyone.",
+      "rubric": [
+        "The shipment id bound into both the GetShipment and CancelShipment paths is a mandatory input member in the fixed model.",
+        "Shipment status becomes a dedicated enumeration type with CREATED, IN_TRANSIT, DELIVERED and RETURNED instead of a doc-commented plain string.",
+        "The answer warns that renaming the underscored members (e.g. tracking_number to trackingNumber) changes property names in the mobile team's generated TypeScript client.",
+        "The answer explains that a JSON-name override would keep only the old JSON keys on the wire, while the generated TypeScript property names would still change.",
+        "The answer states that the tracking screen reads tracking_number, status and estimated_delivery, so those renames affect an existing consumer, while reason is used by the warehouse integration.",
+        "The fixed model adds no new operations (such as CreateShipment or ListShipments) and no authentication scheme that the original did not have.",
+        "The summary identifies which fixes alter the JSON keys or HTTP binding that clients send or receive.",
+        "Every operation, structure and error in the corrected model carries a doc comment describing its purpose."
+      ],
+      "why_skill_matters": "An existing shipping model with underscore-separated members, path placeholders not bound to required members, a status documented as a free string, and named consumers who depend on particular fields. Fixing it exercises required path members, an enumeration type, flagging renames as breaking with the limits of a JSON-name override, and staying within the original scope while naming wire-format changes."
     },
     {
       "id": "smithy-modeling-rules-5",
-      "title": "Clean up a dental clinic appointments model before release",
-      "target_section": "Reviewing an Existing Model",
-      "prompt": "Our linter is yelling about this model and I'd like it cleaned up before we cut the next release. Our patient mobile app and the reception desk app both use TypeScript clients generated from it today, and reception's app reads the patient fields directly. Please review it, fix it, and tell me what you changed.\n\n```\n$version: \"2\"\nnamespace com.brightsmile.appointments\n\nservice AppointmentService {\n    version: \"2025-03-01\"\n    operations: [BookAppointment, GetPatient, UpdatePatient]\n}\n\n@http(method: \"POST\", uri: \"/appointments\")\noperation BookAppointment {\n    input := {\n        @required\n        patient_id: String\n        @required\n        start_time: Timestamp\n        notes: String\n    }\n    output := {\n        appointment_id: String\n    }\n}\n\n@http(method: \"GET\", uri: \"/patients/{patient_id}\")\noperation GetPatient {\n    input := {\n        patient_id: String\n    }\n    output := {\n        full_name: String\n        phone_number: String\n        insurance_member_no: String\n    }\n    errors: [PatientNotFound]\n}\n\n@http(method: \"PUT\", uri: \"/patients/{patient_id}\")\noperation UpdatePatient {\n    input := {\n        patient_id: String\n        phone_number: String\n        portal_password: String\n    }\n    errors: [PatientNotFound]\n}\n\n@error(\"client\")\nstructure PatientNotFound {\n    message: String\n}\n```\n\nPatientNotFound is supposed to come back as a 404.",
+      "title": "Pre-codegen review of a library loans model",
+      "target_section": "Quality Gate",
+      "prompt": "Before the kiosk team regenerates their clients next sprint, please review our library loans model and fix whatever needs fixing. Keep it to what this service does; product hasn't signed off on anything new.\n\n```\n$version: \"2\"\nnamespace com.citylibrary.loans\n\nservice LoanService {\n    version: \"2025-02-10\"\n    operations: [GetMyAccount, BorrowItem, ReturnItem]\n}\n\n@http(method: \"GET\", uri: \"/account\")\n@readonly\noperation GetMyAccount {\n    output := {\n        member: MemberProfile\n    }\n    errors: [TooManyRequests, ServiceDown]\n}\n\n@http(method: \"POST\", uri: \"/loans\")\noperation BorrowItem {\n    input := {\n        @required\n        itemBarcode: String\n    }\n    output := {\n        loanId: String\n        dueDate: Timestamp\n    }\n    errors: [ItemUnavailable, TooManyRequests, ServiceDown]\n}\n\n@http(method: \"POST\", uri: \"/returns\")\noperation ReturnItem {\n    input := {\n        @required\n        itemBarcode: String\n    }\n    errors: [TooManyRequests, ServiceDown]\n}\n\nstructure MemberProfile {\n    fullName: String\n    email: String\n    phone: String\n    cardPin: String\n    outstandingFinesCents: Integer\n}\n\n// gateway sends this as 409\n@error(\"client\")\nstructure ItemUnavailable {\n    message: String\n}\n\n// gateway sends this as 429\n@error(\"client\")\nstructure TooManyRequests {\n    message: String\n}\n\n// gateway sends this as 503\n@error(\"server\")\nstructure ServiceDown {\n    message: String\n}\n```\n\nThe kiosks currently give up immediately on a 429 or 503 and show patrons an error screen, which the branch staff complain about. The gateway does know how long callers should wait in both cases.",
       "rubric": [
-        "The answer warns that renaming fields like patient_id or phone_number changes the property names in the TypeScript clients used by the patient and reception apps, and that keeping the old JSON key alone does not prevent that break.",
-        "The answer says for each change whether it alters the request or response payload sent between the apps and the server, and notes that the reception app depends on the patient fields.",
-        "The patient id that fills the path placeholder in GetPatient and UpdatePatient is bound to the path and made mandatory in both inputs.",
-        "The portal password is moved to its own named type that is flagged as secret, with the flag on that type and not on the UpdatePatient field.",
-        "Patient personal data such as full name, phone number and insurance member number targets dedicated types flagged as personal data rather than plain strings or member-level flags.",
-        "Every corrected member name (e.g. patientId, startTime, fullName) starts lowercase with later words capitalized, and no underscores are left in the fixed model.",
-        "The findings are reported in three severity groups ordered from must-fix, to should-fix, to optional improvements."
+        "The card PIN, email, phone and full name of the member are marked confidential via named string types those members point to, not via markers on the MemberProfile members.",
+        "TooManyRequests is declared safe to retry and identified as a throttle-type error, and ServiceDown is declared safe to retry.",
+        "Both TooManyRequests and ServiceDown expose a response header with the number of seconds the kiosk should wait.",
+        "TooManyRequests and ServiceDown are moved from each operation's error list to a single service-level error list.",
+        "The fixed model adds no new operations (e.g. listing loans, renewing) and no authentication scheme beyond what the original had.",
+        "The answer points out which changes affect the HTTP responses kiosks receive, such as the explicit 409/429/503 status bindings and the new wait-time header.",
+        "Every operation, structure and error in the revised model has a doc comment, with fines documented as being in cents."
       ],
-      "why_skill_matters": "An existing appointments model with underscore field names that two generated TypeScript clients rely on, path placeholder members that are neither bound nor required, and an unmarked password and patient PII. A fix must explain the client-breaking effect of renames and wire changes, make the path members required, move secret markings to dedicated types, and report findings by severity."
+      "why_skill_matters": "An existing loans model holds a PIN and personal contact data unmarked, defines 429 and 503 errors without status bindings or retry information and repeats them on every operation, and the user asks for a fix limited to what the service already does. This exercises confidential marking on target shapes, retry-safe errors with a wait header at the service level, and keeping a fix in scope while noting wire changes."
     },
     {
       "id": "smithy-modeling-rules-6",
-      "title": "Audit a parcel tracking model before SDK v2",
-      "target_section": "Quality Gate",
-      "prompt": "Quick audit please. We're about to regenerate the Java and TypeScript SDKs that ~40 partner carriers use, and I want this model in good shape first. Two partners read last_scan_at in their dashboards. Fix whatever needs fixing and explain.\n\n```\n$version: \"2\"\nnamespace com.parcelpoint.tracking\n\n/// Parcel tracking for partner carriers\nservice TrackingService {\n    version: \"2024-11-05\"\n    operations: [GetParcel, ListScans, CreateLabel]\n}\n\n@enum([\n    { value: \"IN_TRANSIT\", name: \"IN_TRANSIT\" }\n    { value: \"DELIVERED\", name: \"DELIVERED\" }\n    { value: \"RETURNED\", name: \"RETURNED\" }\n])\nstring ParcelState\n\n@http(method: \"GET\", uri: \"/parcels/{trackingCode}\")\noperation GetParcel {\n    input := {\n        trackingCode: String\n    }\n    output := {\n        state: ParcelState\n        last_scan_at: Timestamp\n    }\n    errors: [ParcelNotFound, TooManyRequests, BackendDown]\n}\n\n@http(method: \"GET\", uri: \"/parcels/{trackingCode}/scans\")\noperation ListScans {\n    input := {\n        trackingCode: String\n    }\n    output := {\n        scans: ScanList\n    }\n    errors: [ParcelNotFound, TooManyRequests, BackendDown]\n}\n\n@http(method: \"POST\", uri: \"/labels\")\noperation CreateLabel {\n    input := {\n        @required\n        destination_postcode: String\n        @required\n        weightGrams: Integer\n    }\n    output := {\n        trackingCode: String\n    }\n    errors: [InvalidAddress, TooManyRequests, BackendDown]\n}\n\nlist ScanList { member: Scan }\nstructure Scan { location: String, scannedAt: Timestamp }\n\n@error(\"client\") structure ParcelNotFound { message: String }\n@error(\"client\") structure InvalidAddress { message: String }\n@error(\"client\") structure TooManyRequests { message: String }\n@error(\"server\") structure BackendDown { message: String }\n```\n\nFYI on the wire ParcelNotFound is a 404, InvalidAddress a 400, TooManyRequests a 429 (it's our per-partner quota and we know the reset time) and BackendDown a 503 (happens when the carrier mainframe is restarting).",
+      "title": "Pharmacy refill service with legacy integer status codes",
+      "target_section": "Type Safety",
+      "prompt": "I'm on the integration team at a regional pharmacy chain. We're replacing a SOAP service for prescription refills and want to start from a Smithy definition. Here's the ticket text:\n\n> REFILL-API v1\n> Patients (via app) submit a refill request: prescription number, pharmacy store id, preferred pickup date, optional note.\n> Pharmacists approve or reject a refill request. Approval decrements remaining refills on the prescription and sends the order to the fill robot. Rejection needs a reason.\n> Anyone can fetch a refill request by id to see its status.\n> Patient summary returned with a refill request: full name, date of birth, insurance member number, phone.\n> Status must stay compatible with the legacy reporting DB, which stores integer codes: 10 = received, 20 = in review, 30 = ready for pickup, 40 = picked up, 90 = rejected.\n> Quantity is in units (tablets/capsules) or millilitres depending on the drug form.\n\nOne more thing from the old system's incident log: when the app retried a submit after a gateway timeout, we sometimes got two refill orders sent to the fill robot for the same prescription.\n\nPlease produce the model and explain your choices.",
       "rubric": [
-        "ParcelState is rewritten as a dedicated enumeration type with IN_TRANSIT, DELIVERED and RETURNED as its entries, replacing the deprecated allowed-values annotation on a string.",
-        "TooManyRequests and BackendDown are moved to the TrackingService's own error list, leaving each operation with only its specific errors (ParcelNotFound, InvalidAddress).",
-        "TooManyRequests is flagged retryable and identified as throttling, and BackendDown is flagged retryable.",
-        "TooManyRequests and BackendDown each gain a member bound to a response header giving the seconds to wait before retrying.",
-        "The trackingCode member that fills the path placeholder in GetParcel and ListScans is bound to the path and marked mandatory in both inputs.",
-        "The answer explains that renaming last_scan_at or destination_postcode breaks the generated Java and TypeScript SDKs for partners even if the old JSON key is kept, notes the two partners reading last_scan_at, and flags each change that alters the wire payload.",
-        "After the fix, member names such as lastScanAt and destinationPostcode are lowercase-first with no underscores, matching trackingCode and weightGrams.",
-        "Findings are presented in three severity groups, from must-fix first, through should-fix, to optional improvements last."
+        "Submitting a refill request and approving one each carry a client-generated request token that the SDK fills in automatically, or their docs explain why repeating them is unsafe, so a retried submit doesn't send two orders to the fill robot.",
+        "Date of birth, insurance member number, full name and phone in the patient summary point to named types that carry the confidential marker rather than the marker being placed on members.",
+        "Refill status is an integer enumeration with an explicit value on every entry: 10, 20, 30, 40 and 90.",
+        "Because the ticket never mentions authentication, the answer does not quietly add an auth scheme to the service and instead recommends one as a proposal.",
+        "Drug form or quantity unit (units versus millilitres), if modeled as a fixed set, uses a dedicated string enumeration type rather than a free-form string.",
+        "Every operation and shape is documented, including what each status code means and the unit the quantity is in."
       ],
-      "why_skill_matters": "An existing parcel tracking model that uses the deprecated enum annotation, leaves the path member unbound and optional, repeats the 429 and 503 errors on every operation without retry markings, and has underscore field names that partner SDKs depend on. It tests converting to an enumeration type, required path members, moving shared errors to the service, retryable markings with wait headers, and explaining client-breaking renames, with a severity-ordered report."
+      "why_skill_matters": "The ticket describes a refill submit POST and an approval that changes state, with a past incident of duplicate orders on retry, a patient summary full of personal health data, and legacy integer status codes, while saying nothing about authentication. This exercises retry-safe creates, confidential marking on target types, integer enumerations with explicit values, and not adding unrequested auth."
     },
     {
       "id": "smithy-modeling-rules-7",
-      "title": "Event ticketing API with seat tiers and OAuth",
-      "target_section": "Type Safety",
-      "prompt": "Good afternoon. Please produce an API definition, in AWS's interface definition language (IDL 2), for the ticketing component described in our design summary below.\n\nDesign summary - Ticketing Service (rev. 3)\n\nPurpose: allow fans to hold seats for an event and then purchase them.\n\nOperations:\n1. Hold seats - POST /events/{eventId}/holds. Input: list of seat ids (1-8 seats). Returns a hold id and expiry time (holds last 10 minutes).\n2. Purchase hold - POST /holds/{holdId}/purchase. Input: payment method id. Charges the fan and issues tickets. Payment processing can take up to 30 seconds and mobile clients on stadium networks frequently lose the response.\n3. Get hold - GET /holds/{holdId}. Returns seats, status, expiry.\n4. Get ticket - GET /tickets/{ticketId}. Returns event id, seat id, tier, status.\n\nTicket status values: HELD, PURCHASED, EXPIRED, REFUNDED.\n\nSeat tier codes (integers shared with the venue systems, must not change): 10 = General Admission, 20 = Premium, 30 = Box.\n\nSecurity: all four operations require an OAuth 2.0 bearer access token issued by our identity provider.\n\nErrors: event not found, seat unavailable (409), hold expired (410), payment declined (402), ticket not found.\n\nPlease include brief commentary on the main design decisions.",
+      "title": "Warehouse inventory API for AWS client generation",
+      "target_section": "Deliverables",
+      "prompt": "Need an API definition in Smithy for our warehouse inventory service. Goal is to generate AWS SDKs (TypeScript and Python) with the standard AWS codegen, using AWS's REST/JSON protocol. Our CI will run validation and the build, so give me everything it needs.\n\nEndpoints we need:\n- GET /skus/{skuCode} : one SKU with description, unit weight in grams, dimensions in mm, reorder threshold\n- GET /skus : all SKUs, about 50,000 of them\n- GET /warehouses/{warehouseId}/bins : bin locations in a warehouse, a big site has ~8,000 bins\n- GET /warehouses/{warehouseId}/bins/{binId} : one bin with its current contents\n\nOps notes:\n- All traffic goes through our API gateway, which applies a per-tenant rate limit and returns 429 with a wait time in seconds.\n- Saturday night maintenance window: every endpoint returns 503 and the gateway includes how long until it's back.\n- SKU / warehouse / bin not found is a 404.\n\nOur handheld scanners are the main callers and they sit on patchy warehouse wifi.",
       "rubric": [
-        "OAuth bearer authentication is placed once on the ticketing service, so all four operations get it by inheritance rather than each one repeating an auth declaration.",
-        "No additional authentication scheme (such as API keys or AWS signatures) is added beyond the bearer scheme the design summary asks for, and no operation is made callable without credentials.",
-        "Ticket status is a named enumeration type listing HELD, PURCHASED, EXPIRED and REFUNDED, not a string carrying the deprecated allowed-values annotation.",
-        "The seat tier is an integer enumeration whose General Admission, Premium and Box entries are explicitly assigned 10, 20 and 30.",
-        "The hold-seats and purchase-hold inputs each include a client-generated token so a lost response can be resent without placing a second hold or charging the fan twice.",
-        "The eventId, holdId and ticketId members that fill the path placeholders are marked mandatory in their operation inputs.",
-        "Names like HoldSeats, PurchaseHold and SeatTier capitalize each word, and members such as holdId and paymentMethodId are lowercase-first without underscores."
+        "The answer supplies a build configuration file that lists the AWS traits Maven package as a dependency so the AWS protocol trait resolves in CI.",
+        "The SKU list and the bin list are paged, each naming input and output continuation tokens, a page-size field and the returned collection, with token and page size optional.",
+        "skuCode, warehouseId and binId are mandatory input members wherever they are bound into a URL path.",
+        "The 429 and 503 errors are declared safe to retry (429 as a throttle-type error) and each exposes a header with the wait time in seconds.",
+        "The 429 and 503 errors are listed once for the whole service rather than on each of the four operations.",
+        "Every operation and shape is documented, with weight described in grams and dimensions in millimetres."
       ],
-      "why_skill_matters": "A formal design summary for a ticketing service with an explicit OAuth bearer requirement on all operations, a fixed string status set, fixed integer tier codes shared with other systems, path placeholders on every operation, and two state-changing POSTs (hold, purchase with payment) on lossy networks. It tests service-level auth without extra schemes, string and integer enumerations, required path members, and retry tokens on the POSTs."
+      "why_skill_matters": "The request is a read-only inventory API with path ids, two very large collections, gateway-wide 429 and 503 responses with known wait times, and AWS client generation run through CI. It exercises the build configuration with the AWS traits dependency, paged lists, required path members, and retry-safe service-level errors with a wait header."
     },
     {
       "id": "smithy-modeling-rules-8",
-      "title": "Library consortium lending service with patron data",
-      "target_section": "Deliverables",
-      "prompt": "I'm the only dev at a regional library consortium and I'm defining the API for our new lending service. I want the whole package so I can hand it to a contractor: model, build setup, and a short explanation. Language: AWS's IDL v2. Protocol: AWS REST-JSON. The contractor will generate a TypeScript client for the member libraries' kiosks and an OpenAPI document for our partner portal, and both have to build cleanly.\n\nOperations (six):\n- RegisterPatron: full name, email, home address, library card number (14 digits), date of birth\n- GetPatron (card number in path)\n- BorrowItem: card number + item barcode\n- ReturnItem: item barcode\n- RenewLoan: loan id in path\n- ListLoans for a patron (card number in path)\n\nConstraints:\n- Each member library's kiosks share a quota of 20 requests/second. When exceeded the backend answers 429 and we can compute when the quota resets.\n- Our ILS backend goes offline for a batch job every night; during that time every call returns 503 and we know the expected end time.\n- Patron records fall under the state library privacy law, so names, addresses, emails, card numbers and birth dates are treated as protected.\n- Other errors: patron not found, item not found, item already on loan, loan limit reached (max 25 items), renewal limit reached.\n\nNamespace: org.valleylibraries.lending.",
+      "title": "Fix underscored field names in a partner-facing refund model",
+      "target_section": "Anti-Patterns",
+      "prompt": "Our style lint started failing on the refund service model because of the underscores in the field names. Can you fix it up, plus anything else that's clearly wrong? Partners call this through SDKs we generate from this model (Python and TypeScript). Every partner's reconciliation scripts use `merchant_ref`. `refund_note` was only added last month and as far as I know nobody sends it yet.\n\n```\n$version: \"2\"\nnamespace com.paysprout.refunds\n\n/// Refunds for card payments\nservice RefundService {\n    version: \"2024-09-01\"\n    operations: [CreateRefund]\n}\n\n@http(method: \"POST\", uri: \"/refunds\")\noperation CreateRefund {\n    input := {\n        @required\n        payment_id: String\n\n        @required\n        amount_cents: Long\n\n        merchant_ref: String\n\n        refund_note: String\n    }\n    output := {\n        refund_id: String\n        refund_state: String\n    }\n    errors: [PaymentNotFound, InvalidAmount]\n}\n\n// should come back as a 404\n@error(\"client\")\nstructure PaymentNotFound {\n    message: String\n}\n\n// should come back as a 400\n@error(\"client\")\nstructure InvalidAmount {\n    message: String\n}\n```\n\nWe've had a partner complain that a refund went out twice when their HTTP client retried after a timeout. Not sure if the model can help with that, but if so, include it.",
       "rubric": [
-        "The answer includes a build configuration that lists the AWS-specific annotations package from Maven as a dependency so the REST-JSON protocol can be resolved by the contractor's builds.",
-        "The 429 quota error and the 503 nightly-batch error are declared once on the lending service, and each of the six operations lists only its own errors such as patron not found or loan limit reached.",
-        "The 429 error is flagged as retryable throttling and the 503 error as retryable, and both expose a response header telling kiosks how many seconds to wait.",
-        "Patron name, home address, email, library card number and date of birth each target a dedicated type flagged as personal data, with the flag on the type rather than on the fields.",
-        "The card number type used in the GetPatron and ListLoans paths and in BorrowItem is that same flagged type, not a plain string in some places.",
-        "Operation names keep the given capitalized forms (RegisterPatron, ListLoans, etc.) and fields such as cardNumber and itemBarcode start lowercase without underscores."
+        "The answer warns that renaming payment_id, amount_cents, merchant_ref and the other underscored members changes member names in the partners' generated Python and TypeScript SDKs.",
+        "The answer explains that a JSON-name override would keep only the old JSON keys on the wire, while SDK member names would still change.",
+        "The answer states that merchant_ref is used by every partner's reconciliation scripts, whereas refund_note probably has no callers yet.",
+        "CreateRefund gains a client-generated request token that the SDK fills in automatically, or its docs explain why repeating it is unsafe, addressing the double-refund complaint.",
+        "The fixed model contains no new operations such as GetRefund or ListRefunds; any such additions are only proposed.",
+        "No authentication scheme is added to the service since the original had none; if auth is raised, it is offered as a recommendation.",
+        "The CreateRefund operation, its input and output members, and both errors have doc comments, with the amount documented as being in cents."
       ],
-      "why_skill_matters": "A request for a complete lending-service deliverable on the AWS REST-JSON protocol with TypeScript and OpenAPI generation, six operations sharing a 429 quota and a 503 batch window, and patron data covered by a privacy law. It tests supplying a build config with the AWS traits dependency, service-level shared errors, retryable errors with wait headers, and secret/PII marking on dedicated types."
+      "why_skill_matters": "An existing single-operation refund model uses underscore-separated members, has a non-repeatable POST that has already caused a duplicate refund on retry, has no auth, and names which members partners rely on. Fixing it exercises flagging renames as breaking and the limits of a JSON-name override, a retry-safe create, staying within the original scope, and not inventing an auth scheme."
     }
   ],
   "trims": [
     {
-      "run_id": "w15-bench-1",
+      "run_id": "w8-bench-1",
       "threshold": 4.8,
       "min_per_batch": 5,
-      "date": "2026-12-16",
+      "date": "2026-12-17",
       "dropped": [
-        "smithy-modeling-rules-4"
+        "smithy-modeling-rules-1"
       ]
     }
   ]

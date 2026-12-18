@@ -2,133 +2,132 @@
   "format_version": 1,
   "skill": "user-story-writing",
   "batch": "rules-w1",
-  "generated_at": "2026-12-15T18:26:32.195Z",
+  "generated_at": "2026-12-16T21:11:52.720Z",
   "model": "us.anthropic.claude-opus-5-5",
-  "skills_version": "f7a7ae861b36d511970b9cebb88f2ebfd8b37698",
-  "rules_sha256": "b24b81c3e00c2f04b4ed0c5f6b3902664b74f472eae8dade00705ca24ab82670",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "64ee1110779e0e0269bbce53e62c609820cea728ad5e1d9f31c37b1b7ba6fa17",
   "scenarios": [
     {
       "id": "user-story-writing-rules-1",
-      "title": "Checkout flow for a plant shop",
-      "target_section": "Artifact Structure",
-      "prompt": "Hey, I need backlog items for the checkout on our online plant shop (Fernly). Dev team starts sprint planning Thursday. Here's what product agreed on in the last meeting:\n\n- Shoppers can check out as a guest or with an account\n- When someone starts checkout, the items in their cart are held for 15 minutes so nobody else can buy the last one out from under them\n- Free shipping on orders over $50, otherwise flat $6.95\n- Only one promo code per order\n- Payment by card or PayPal\n- Shipping address must be validated before payment (we ship only to the continental US because live plants)\n- Order confirmation email goes out within 5 minutes of a successful payment\n- Logged-in customers can save a card for next time\n- If a card fails, the shopper can try again\n\nTech context in case it's useful: we're on Stripe for payments and Postgres for orders, and the address check is the USPS API.\n\nCan you write this up as epics and user stories with acceptance criteria? I'd like the devs to be able to pick stories straight off the board.",
+      "title": "Requirements doc for scheduled dashboard exports",
+      "target_section": "Usage",
+      "prompt": "Can you turn my notes below into a requirements doc for Thursday's eng/design review? We don't need user stories for this one, just the requirements. Product is our B2B analytics app.\n\nMy notes from the planning call:\n\n- Account owners can schedule a CSV export of any saved dashboard\n- Frequencies: daily, weekly (Monday 07:00 in the account's time zone), monthly (on the 1st)\n- Hard cap of 50,000 rows per export. If the dashboard has more, the email should say the file was truncated\n- Delivered by email, up to 10 recipients per schedule\n- Email contains a download link to the file\n- Owners can pause or delete a schedule\n- PDF export is NOT in this release. Slack delivery also later, not now\n- Eng note (Priya): we'll run this off the existing Celery workers and drop files in S3 under /exports/{account_id}/\n\nNobody talked about how long the link stays valid, what happens if an export job fails, or whether recipients have to be users in the account. Keep it tight, the review is 30 minutes.",
       "rubric": [
-        "Guest checkout, address validation, promo code, payment and saved cards are not packed into one or two giant stories; every story in the answer carries somewhere between three and eight acceptance conditions.",
-        "The 15-minute cart hold, the $50 free-shipping threshold with the $6.95 flat fee, the one-promo-code limit and the 5-minute confirmation email appear with exactly those values.",
-        "The answer does not state a definite number of payment retries or a lifetime for saved cards as if Fernly had decided it; any such figure is labelled as an assumption.",
-        "Acceptance conditions cover failure paths such as a declined card, an invalid or second promo code, and an address outside the continental US.",
-        "Some story states what the shopper sees when the 15-minute hold runs out or an item sells out before payment completes.",
-        "Acceptance conditions describe what the shopper or tester observes and do not prescribe Stripe calls, Postgres tables or USPS API requests.",
-        "Stories sit under named epics, and each story has a short title, an \"As a ... I want ... so that ...\" sentence and a list of acceptance conditions."
+        "The document opens with a statement of what this release covers that names scheduled CSV exports of saved dashboards, the daily/weekly/monthly schedules, email delivery, and pausing or deleting schedules.",
+        "Right after that, a statement of what is excluded names PDF export and Slack delivery.",
+        "Points the notes leave open (link validity, failed export handling, whether recipients must belong to the account) are labelled as assumptions or open points rather than written as decided requirements.",
+        "Monday 07:00 in the account time zone, the 1st of the month, the 50,000-row cap with a truncation notice, and the 10-recipient limit all appear exactly as given.",
+        "No specific link lifetime (e.g. 7 days) or retry count is presented as a stated requirement; if one is used, it is visibly flagged as presumed.",
+        "The requirements describe what account owners and recipients experience, and do not turn Celery workers or the S3 folder layout into requirement statements."
       ],
-      "why_skill_matters": "A checkout feature naturally piles many conditions into one story, so splitting matters (r03). The notes give exact figures (15 minutes, $50, $6.95, one code, 5 minutes) but leave retry counts and saved-card lifetime unspecified (r05). Payments, stock and address checks offer many plausible failures (r06). The mention of Stripe, Postgres and USPS tempts implementation-level criteria (r10)."
+      "why_skill_matters": "The user asks for a requirements document, not stories, with notes that clearly include some things, exclude PDF and Slack, and leave several points unsaid. This makes the opening in/out scope statements and the labelling of unstated points matter, and the concrete numbers and times test whether figures are kept and nothing like a link expiry is made up. An engineering implementation note tempts the answer to write implementation into requirements."
     },
     {
       "id": "user-story-writing-rules-2",
-      "title": "Incident list for an internal on-call tool",
+      "title": "Patient portal password reset, no questions",
       "target_section": "Workflow",
-      "prompt": "We're building an internal incident console at our company (about 400 engineers). Right now people jump between PagerDuty, Slack and a spreadsheet, and it's a mess. I want the first piece to be the incident list screen.\n\nWho uses it:\n- On-call SREs, who need to see what's open and grab things fast at 3am\n- Support team leads, who want to know whether a customer-facing service is affected so they can update customers\n- Engineering managers, who look at it weekly to see which services keep breaking\n\nWhat the screen should do:\n- Show all incidents with service, severity (SEV1-SEV4), status (open, mitigated, resolved), owner and age\n- Search by service name\n- Narrow down by severity and by status\n- Order by age or by severity\n- Switch between a compact one-line-per-incident view and an expanded card view with the latest update\n- Export what's currently shown to CSV\n\nIt needs to be snappy and intuitive, the SREs will not tolerate a clunky tool. Please write the user stories with acceptance criteria so we can start estimating.",
+      "prompt": "Need user stories with acceptance criteria for password reset on our patient portal (a regional clinic group, patients book visits and see lab results). Here's what we agreed:\n\nPatients who forget their password click \"Forgot password\" on the login screen and enter their email. We email them a reset link. Clicking the link takes them to a page where they pick a new password, same rules as signup: at least 12 characters, must not match their last password. Once they reset, every other session they have gets signed out. If someone types an email that isn't registered, we must not reveal that — the screen should look the same either way. Front desk staff sometimes get calls from patients who are locked out; they can trigger the reset email from the staff console but can never see or set the password themselves.\n\nJust write the stories, please don't come back to me with questions — I'm out until Monday and the team grooms this tomorrow morning. Our backend dev wants to know if we're hashing tokens with SHA-256 but that's his problem, not the story's.",
       "rubric": [
-        "Searching by service name, narrowing by severity and status, ordering by age or severity, and switching between compact and card view are written as separate stories rather than one \"incident list\" story.",
-        "CSV export is its own story and is not folded into the search or view stories.",
-        "Stories are written for the on-call SRE, the support team lead and the engineering manager rather than a generic user.",
-        "Each story says what that role gains, for example the support lead learning whether a customer-facing service is affected.",
-        "Acceptance conditions include cases such as a search or severity/status combination that matches no incidents, the list failing to load, and exporting when nothing is shown.",
-        "\"Snappy\" and \"intuitive\" are not carried into the acceptance conditions as-is; any speed expectation is stated as a checkable outcome or marked as an assumption."
+        "The answer asks the user no questions and delivers the password reset stories straight away.",
+        "The answer lists the presumptions it made to fill gaps, such as how long the reset link works or how many reset emails can be requested.",
+        "The 12-character minimum, the no-reuse-of-last-password rule, and signing out all other sessions are kept as stated.",
+        "Any link lifetime or request limit used in a criterion is visibly marked as presumed, not presented as something the clinic decided.",
+        "Criteria cover a reset link that has expired or was already used, and a new password that is too short or matches the previous one.",
+        "Criteria cover an unregistered email getting the same on-screen response as a registered one.",
+        "Criteria describe what the patient or front desk staff see (messages, emails, screens), not token hashing, SHA-256, or database tables."
       ],
-      "why_skill_matters": "The request describes a list screen with search, filters, ordering, view toggle and export, which tempts a single bundled story (r04). Three named roles with different motives make concrete roles and benefits matter (r07). List loading, empty results and export give natural failure cases (r06). The \"snappy and intuitive\" line tempts vague criteria (r11)."
+      "why_skill_matters": "A password reset description gives some firm rules but no link expiry or request limit, and the user explicitly says not to ask questions. This makes it matter whether the answer stays silent on questions while listing its presumptions, keeps stated numbers, and marks any invented expiry. Reset flows have obvious failure paths (expired link, weak password, unknown email). The hashing remark tempts implementation criteria."
     },
     {
       "id": "user-story-writing-rules-3",
-      "title": "Patient portal account requirements doc",
-      "target_section": "Inputs",
-      "prompt": "Below is the requirements doc for account management in our patient portal (regional clinic group, ~60k patients). Please turn it into a backlog of epics and stories with acceptance criteria. Compliance reviews it next week.\n\n---\nPATIENT PORTAL – ACCOUNT MANAGEMENT REQUIREMENTS v0.3\n\n1. Purpose\nLet patients manage their own portal account without calling the front desk.\n\n2. Functional requirements\n2.1 Registration: A patient registers using their medical record number, date of birth and email. One account per medical record number.\n2.2 Sign-in: Patients sign in with email and password. After 5 failed attempts the account is locked and the patient is told to contact the clinic.\n2.3 Password reset: A patient who forgot their password receives a reset link by email.\n2.4 Two-factor authentication: Patients may optionally turn on two-factor authentication via SMS.\n2.5 Sessions: Sessions time out after a period of inactivity.\n\n3. Convenience\n3.1 Patients can update their phone number and email.\n3.2 On a device the patient marks as trusted, they stay signed in so they don't have to log in every visit.\n\n4. Security and compliance\n4.1 Two-factor authentication is required for all patient accounts.\n4.2 All changes to contact details are logged for audit.\n\n5. Implementation notes\nUse Redis for session storage. Reset tokens go in the password_reset table.\n---",
+      "title": "Coffee subscription checkout stories",
+      "target_section": "Artifact Structure",
+      "prompt": "hey — we're rebuilding checkout for our specialty coffee shop (one-off bags + subscriptions). can you write the user stories w/ acceptance criteria? here's everything checkout has to handle:\n\n- guest checkout or logged in\n- shipping address checked against the postal service lookup; if it can't be verified the shopper can still continue after confirming\n- shipping: standard (free over $40), express ($9)\n- payment: card or Apple Pay. we're on Stripe\n- discount codes: one code per order. codes can't be combined with the 15% subscriber discount, subscribers get whichever is bigger\n- gift orders: gift message up to 200 chars, no prices on packing slip\n- order confirmation page with order number + confirmation email\n- subscribers can change grind and frequency right in checkout\n- our customer service reps place phone orders on behalf of customers using the same checkout, but they can't apply codes over 20% without a supervisor\n\npeople using it: first-time buyers who found us on Instagram, existing subscribers, and the CS reps. the old checkout ticket was one giant thing and nobody could estimate it, so whatever you think works.",
       "rubric": [
-        "Each story or epic points back to the numbered section of the doc it comes from, such as 2.2 for sign-in lockout or 3.1 for contact details.",
-        "The answer flags the conflict between 2.4 (two-factor optional) and 4.1 (two-factor required for everyone).",
-        "The answer flags the tension between 3.2 (stay signed in on trusted devices) and 2.5 (inactivity timeout).",
-        "The lockout after 5 failed attempts and the one-account-per-medical-record-number rule are kept exactly.",
-        "No specific expiry for the reset link or inactivity timeout length is presented as a stated requirement; any figure given is labelled as an assumption or open question.",
-        "Acceptance conditions cover failure cases such as an expired or already-used reset link, a medical record number that already has an account, or details that don't match at registration.",
-        "Acceptance conditions do not mention Redis, the password_reset table or other storage details from section 5."
+        "Checkout is broken into multiple stories (for example address check, payment, discount codes, gift orders, confirmation) and no single story carries more than eight acceptance criteria.",
+        "Every story has at least three acceptance criteria.",
+        "Stories are written for named roles from the brief such as a first-time buyer arriving from Instagram, an existing subscriber, or a customer service rep taking a phone order, not a bare \"user\" or \"customer\".",
+        "Criteria cover a declined card or failed Apple Pay payment, with no order placed and the shopper told what happened.",
+        "Criteria cover an address the postal lookup cannot verify and a discount code that is invalid, expired, or tried together with the 15% subscriber discount.",
+        "Criteria describe what shoppers and reps see, not Stripe API calls, webhooks, or database writes.",
+        "Each story is a single sentence giving the role, what they want to do, and why it helps them."
       ],
-      "why_skill_matters": "The pasted doc has numbered sections, so tracing stories to them is possible (r09), and it contains two real conflicts (2.4 vs 4.1, 3.2 vs 2.5). It gives exact figures (5 attempts, one account per MRN) while leaving the reset link and inactivity timeout durations unstated (r05). Registration and reset flows have plausible failures (r06). Section 5 tempts implementation-level criteria (r10)."
+      "why_skill_matters": "A checkout with many rules (address lookup, shipping thresholds, payment, code stacking, gifts, rep limits) invites one bloated story with a long list of criteria. It tests splitting into stories with 3–8 criteria, using the three named audiences instead of generic personas, and covering failures like declined payments and bad codes. The mention of Stripe tempts implementation details."
     },
     {
       "id": "user-story-writing-rules-4",
-      "title": "Food bank shift signup, no questions",
-      "target_section": "Workflow",
-      "prompt": "quick one — we want volunteers at our food bank to be able to sign up for shifts online instead of the paper sheet on the fridge. the volunteer coordinator (Dana) currently spends hours every week texting people to fill gaps. please don't ask me anything, I'm about to board a flight and our board meeting is tomorrow morning, just write the stories with acceptance criteria and I'll look at it when I land.",
+      "title": "Industrial parts catalog search page",
+      "target_section": "Core Concepts",
+      "prompt": "We sell industrial spare parts (bearings, belts, seals, motors) to factories. I need user stories and acceptance criteria for the new catalog search page. Here's the brief from our product lead:\n\n\"Buyers type a part number or keyword. They can narrow results by category, brand, in-stock only, and a price range. They can order results by relevance, price low-high, price high-low, and newest. Results show as grid or list; each result shows image, part number, price for their contract tier, and a stock badge (in stock / ships in X days / backorder). Two main audiences: procurement managers at plants who order in bulk from a desktop, and maintenance technicians who look up a replacement part on their phone standing next to a broken machine. Search runs on our Elasticsearch cluster, front end is React.\"\n\nPlease keep the stories small enough that the team can pull them into a two-week sprint.",
       "rubric": [
-        "The answer contains no questions directed at the requester and delivers a full set of shift-signup stories.",
-        "The guesses made to fill gaps (for example how cancellations or reminders work) are collected in one assumptions list instead of being repeated inside each story.",
-        "Stories are written for specific roles such as a food bank volunteer and the volunteer coordinator, not a bare \"user\" or \"admin\".",
-        "Each story says what that role gains, for example the coordinator spending less time texting people to fill gaps.",
-        "Any cancellation deadline, maximum shifts per volunteer, shift capacity or reminder timing that appears is marked as an assumption, since the request gives none.",
-        "Acceptance conditions are concrete and checkable, for example a full shift cannot be joined, rather than \"signup is easy\"."
+        "Narrowing results by category, brand, in-stock and price range is handled in a story (or stories) separate from the one that orders results by relevance, price or newest.",
+        "How results are shown (grid/list, image, part number, contract-tier price, stock badge) is its own story rather than folded into the search, narrowing or ordering stories.",
+        "Stories are written for the plant procurement manager ordering in bulk and the maintenance technician on a phone next to a broken machine, rather than a plain \"user\" or \"buyer\".",
+        "Criteria cover a search or combination of narrowing options that returns no parts, and what the person sees then.",
+        "Criteria do not specify Elasticsearch queries, indexes or React components; they say what appears on the page.",
+        "Each story is one sentence naming the role, what they want to do, and the benefit."
       ],
-      "why_skill_matters": "A vague one-line idea with an explicit \"don't ask me anything\" makes it matter that the answer asks nothing and lists its assumptions once (r08). The food bank has distinct roles, volunteers and the coordinator Dana, so concrete roles and benefits matter (r07). Nothing about capacity, cancellation or reminders is stated, so any such numbers would be invented (r05)."
+      "why_skill_matters": "A search page brief bundles narrowing, ordering, and result display, inviting one combined story. Two clearly described audiences make specific personas matter, and an empty-result case is a natural edge case. The named search engine and frontend framework tempt implementation-level criteria."
     },
     {
       "id": "user-story-writing-rules-5",
-      "title": "Library app requirements spreadsheet",
-      "target_section": "Inputs",
-      "prompt": "Pasting our requirements sheet for the Riverside Public Library mobile app (exported from Excel). Can you turn this into epics and user stories with acceptance criteria? Keep our priorities.\n\nID | Requirement | Priority | Notes\nREQ-01 | Patrons sign in with library card number and PIN | High |\nREQ-02 | Search results page: keyword search, narrow by format (book, ebook, audiobook, DVD) and availability, order by relevance or publication date, switch grid/list, 20 results per page | High | biggest screen in the app\nREQ-03 | Place a hold on an item | High | max 10 active holds per patron\nREQ-04 | Choose pickup branch for a hold | Medium | 6 branches\nREQ-05 | Renew a checked-out item | High | renewal limit TBD with circulation\nREQ-06 | Account page: see loans, holds, fines, pay fines by card, update email and phone, change PIN, set notification preferences, view reading history, delete reading history | Medium |\nREQ-07 | Push notification when a hold is ready | Medium | pickup within 7 days\nREQ-08 | Patrons can have at most 5 active holds | Low | from the circulation policy doc\nREQ-09 | Kids' accounts linked to a parent | Low | details later\n\nOur backend team will expose this through the existing Sierra ILS REST endpoints.",
+      "title": "MVP backlog for salon booking app",
+      "target_section": "Scope Options",
+      "prompt": "I'm building a mobile booking app for independent hair salons. We launch with 3 pilot salons in 8 weeks, two devs, Flutter + Firebase. I need the MVP backlog as user stories with acceptance criteria.\n\nHere's the full wishlist the salon owners gave us:\n\n- clients find open slots and book with a specific stylist or \"anyone\"\n- booking confirmation + reminder before the appointment\n- clients cancel or reschedule\n- deposit at booking for long services (colour, extensions)\n- no-show fees\n- stylists set their working hours and block time off\n- front desk sees the day's schedule and can add walk-ins\n- loyalty points\n- gift cards\n- client reviews of stylists\n- waitlist for fully booked days\n- multi-location support for salon chains\n- owner analytics dashboard (revenue, rebooking rate)\n- marketing push notifications / promos\n- product shop (sell shampoo etc. in-app)\n- referral program\n\nDon't bother asking me stuff, I'm swamped — just give me your best shot and I'll react to it.",
       "rubric": [
-        "Each story or epic names the REQ id it comes from (for example REQ-03 for placing a hold).",
-        "The answer points out that REQ-03 (10 active holds) and REQ-08 (5 active holds) contradict each other.",
-        "The answer notes the missing information in REQ-05 (renewal limit TBD) and REQ-09 (details later) rather than silently filling it in.",
-        "REQ-02 is broken into separate stories for keyword search, narrowing by format and availability, ordering results, and switching grid/list.",
-        "REQ-06's account page is split into several stories (such as fines payment, contact details, PIN change, reading history) so that no story carries more than eight acceptance conditions.",
-        "Acceptance conditions describe what a patron sees and do not reference Sierra ILS endpoints or request formats."
+        "The MVP backlog contains between 10 and 15 stories, not one story per wishlist item plus extras.",
+        "The core booking path (finding a slot, booking a stylist, confirmation/reminder, cancel or reschedule, stylist hours, front desk day view) is in, while items like loyalty points, gift cards, product shop, referrals, multi-location and analytics are left for later.",
+        "The answer asks no clarifying questions.",
+        "The answer states the presumptions it made, for example about whether deposits are in the first release or when reminders are sent.",
+        "Stories distinguish a salon client booking on their phone, a stylist, and front desk or salon owner roles instead of \"user\" and \"admin\".",
+        "Criteria describe what clients, stylists and front desk see, not Firebase collections, push notification services or Flutter widgets."
       ],
-      "why_skill_matters": "A structured sheet with REQ ids invites tracing each story back to its row, and it contains a contradiction (REQ-03 vs REQ-08) and explicit gaps (REQ-05, REQ-09) (r09). REQ-02 crams search, narrowing, ordering and view switching into one row (r04), and REQ-06 lists nine account capabilities that would overflow a single story (r03). The Sierra endpoint note tempts implementation-level criteria (r10)."
+      "why_skill_matters": "A long wishlist for a booking app with a tight pilot timeline and an MVP request tests whether the answer keeps to a lean 10–15 story set focused on the core path. The \"don't ask\" instruction tests answering without questions while stating presumptions. Several distinct salon roles make specific personas matter, and the stated tech stack tempts implementation criteria."
     },
     {
       "id": "user-story-writing-rules-6",
-      "title": "Fix an oversized payroll onboarding story",
+      "title": "Rewrite oversized claims upload story",
       "target_section": "Quality Gate",
-      "prompt": "Our team keeps rejecting this story at refinement as \"too big\" and I'm not sure how to fix it. Product is a payroll SaaS for mid-size companies. The people involved are the new hire filling in their details, the HR coordinator who sets them up, and the finance approver who signs off before the first payroll run. Can you review and rewrite it?\n\nStory: Employee onboarding\nAs a user, I want to onboard so that I can get paid.\n\nAcceptance criteria:\n1. HR can create a new employee record\n2. POST /api/onboarding returns 201\n3. The new hire gets an invite email\n4. The new hire sets a password\n5. The new hire enters home address\n6. The new hire enters bank account details\n7. Bank details are stored encrypted in the employees table\n8. The new hire fills in the federal W-4\n9. The new hire fills in the state tax form for their state\n10. The new hire uploads ID for the I-9\n11. HR reviews the I-9 documents\n12. HR can send the form back with comments\n13. Finance approver approves the employee for payroll\n14. The employee appears in the next payroll run\n15. The form should be easy to fill in\n16. Pages should load fast\n17. HR gets notified when the new hire finishes",
+      "prompt": "Our team says this story from the insurance claims backlog is unworkable and won't estimate it. Can you rewrite it into proper user stories? Context: policyholders file home damage claims through our web portal (often from a phone, standing in a flooded basement with bad signal). Claims adjusters review the uploads.\n\n```\nSTORY CLM-412: Upload documents\nAs a user I want to upload documents.\nAC:\n1. Use chunked multipart upload to S3 via presigned URLs\n2. Accept JPG, PNG, HEIC, PDF\n3. Max 25 MB per file\n4. Max 10 files per claim\n5. Show progress bar\n6. Run ClamAV on every file before saving the DB row\n7. Thumbnails generated by Lambda\n8. User can delete a file before submitting the claim\n9. User can rename a file\n10. Adjuster can see all files on claim screen\n11. Adjuster can download all as zip\n12. Adjuster can mark a file \"needs replacement\"\n13. Policyholder gets email when file marked needs replacement\n14. Store EXIF data in uploads table\n15. Works on mobile\n16. Retry on failure\n```",
       "rubric": [
-        "The single 17-condition onboarding story is replaced by several stories, each with three to eight acceptance conditions.",
-        "The rewritten stories still cover the original scope: invite and password, address and bank details, W-4 and state tax form, I-9 upload and HR review, finance approval and inclusion in payroll.",
-        "\"As a user\" is replaced with the new hire, the HR coordinator or the finance approver, matched to who actually performs each action.",
-        "Each rewritten story states a benefit for its role, for example the finance approver avoiding paying someone with incomplete paperwork.",
-        "The \"POST /api/onboarding returns 201\" and \"stored encrypted in the employees table\" conditions are rewritten as behaviour someone can observe or are removed.",
-        "\"Easy to fill in\" and \"load fast\" are replaced with checkable outcomes or flagged as needing a concrete target."
+        "CLM-412 is replaced by several stories, each with between three and eight acceptance criteria, instead of one story with the original sixteen.",
+        "Uploading files, removing or renaming a file before submission, and adjuster review/download end up in different stories.",
+        "Criteria cover a file over 25 MB and an unsupported type such as a Word document, with the policyholder told what is wrong.",
+        "Criteria cover the connection dropping mid-upload, an attempt to add an 11th file, and a file flagged as infected.",
+        "Stories are written for a policyholder filing a home damage claim (possibly on a phone with weak signal) and a claims adjuster, not \"user\".",
+        "The rewritten criteria do not carry over presigned URLs, ClamAV, Lambda thumbnails or the uploads table; they say what the policyholder or adjuster observes."
       ],
-      "why_skill_matters": "The pasted story has 17 criteria spanning three roles, so the fix is splitting it while keeping all its scope (r03). It is written \"as a user\" although the request names three distinct roles (r07). Its criteria include an endpoint and a table name (r10) and vague words such as \"easy\" and \"fast\" (r11)."
+      "why_skill_matters": "An existing story with sixteen mixed criteria covering uploading, editing, adjuster review and notifications tests splitting into right-sized single-capability stories. File limits, formats, virus scanning and bad mobile signal make failure paths essential. The original criteria are full of implementation details, testing whether the rewrite moves to observable behavior, and the \"As a user\" line tests persona specificity."
     },
     {
       "id": "user-story-writing-rules-7",
-      "title": "Coach workout templates, shared with clients",
-      "target_section": "Examples",
-      "prompt": "I run product for a small fitness coaching app. Next feature: coaches build workout templates and share them with their clients.\n\nWhat we know:\n- A coach creates a template (name, list of exercises with sets/reps, total duration, target muscle groups)\n- Coach can save it, edit it later, and duplicate it to make a variation\n- Coach shares a template with one or more of their clients\n- Clients see a library of templates shared with them\n- In the library, clients can narrow it down by muscle group, order by duration, and favorite templates\n- Coach can stop sharing a template with a client\n\nI don't have time for back and forth on this one, I'm presenting to the founders this afternoon. Just give me the backlog with acceptance criteria and note whatever you had to guess.",
+      "title": "Warehouse tool requests sheet to first release",
+      "target_section": "Inputs",
+      "prompt": "Pasting our request sheet for the new warehouse floor app (handheld scanners + one desktop view). Turn this into the MVP backlog for the first release please — stories + acceptance criteria.\n\n```\nID,Request,Requested by,Priority\nW01,See my pick list for the shift,Picker,P1\nW02,Pick list screen: filter by zone, sort by bin location, show qty left per line,Picker,P1\nW03,Scan item barcode to confirm pick,Picker,P1\nW04,Flag short pick when bin is empty,Picker,P1\nW05,Assign pickers to zones at shift start,Shift supervisor,P1\nW06,See live progress of all pickers,Shift supervisor,P1\nW07,Reassign a pick list mid-shift,Shift supervisor,P2\nW08,Cycle count a bin,Inventory controller,P1\nW09,Add a column to the inventory table for damage reason,Inventory controller,P2\nW10,Adjust stock with reason code,Inventory controller,P1\nW11,Receive returned item and grade condition,Returns clerk,P1\nW12,Print return label,Returns clerk,P2\nW13,Weekly productivity report,Site manager,P2\nW14,Export KPIs to Excel,Site manager,P3\nW15,Dark mode,Picker,P3\nW16,Leaderboard / badges for fastest pickers,Site manager,P3\nW17,Voice-guided picking,Picker,P3\nW18,Multi-warehouse switching,Site manager,P3\nW19,Offline mode when wifi drops in aisle 40+,Picker,P1\nW20,Chat between supervisor and pickers,Shift supervisor,P3\nW21,Photo of damaged item on return,Returns clerk,P2\nW22,Slotting suggestions,Inventory controller,P3\n```",
       "rubric": [
-        "The answer asks the requester no questions and delivers the template backlog outright.",
-        "Guesses (for example how many clients a template can be shared with, or what happens to client favorites when sharing stops) are gathered in one assumptions list rather than scattered through every story.",
-        "Acceptance conditions cover what a client sees when a shared template is unshared or deleted by the coach, or when the client is no longer linked to the coach.",
-        "Acceptance conditions cover save problems such as a template failing to save, a duplicate template name, or a client library with nothing shared yet.",
-        "Narrowing the client library by muscle group, ordering it by duration, and favoriting are separate stories.",
-        "Acceptance conditions describe what the coach or client sees and do not specify databases, APIs or code structure."
+        "The first-release backlog has between 10 and 15 stories, built mainly from the P1 rows.",
+        "P3 rows such as dark mode, leaderboard/badges, voice-guided picking, chat and multi-warehouse switching are deferred rather than turned into first-release stories.",
+        "Each story names the warehouse role from the sheet (picker, shift supervisor, inventory controller, returns clerk, site manager), not a generic user or admin.",
+        "Row W02 is split so that narrowing the pick list by zone and ordering it by bin location are separate stories.",
+        "Criteria cover failure situations such as a scanned barcode that doesn't match the pick line, an empty bin, or wifi dropping in the far aisles.",
+        "Row W09 is expressed as what the inventory controller can record and see (a damage reason), not as adding a column to an inventory table."
       ],
-      "why_skill_matters": "The requester rules out back-and-forth and asks for guesses to be noted, so the answer must ask nothing and collect assumptions once (r08). Saving, duplicating, sharing and unsharing user-created templates creates failures and references to data that no longer exists (r06). The client library combines narrowing, ordering and favoriting (r04)."
+      "why_skill_matters": "A pasted spreadsheet of 22 prioritized requests from five warehouse roles, with an MVP request, tests keeping the first release to 10–15 stories driven by priority and using the sheet's roles as personas. One row bundles filtering, sorting and display, and scanning/offline rows invite failure cases. Row W09 is phrased as a database change, tempting implementation criteria."
     },
     {
       "id": "user-story-writing-rules-8",
-      "title": "Meal-kit subscription pause ticket",
-      "target_section": "INVEST Principles",
-      "prompt": "Here's the ticket from our board. Engineering says it's way too big for one sprint. Can you break it into sprint-sized user stories with acceptance criteria?\n\n---\nPLAT-482: Subscription pause\nCustomers of our meal-kit service (weekly box, ships Mondays) can pause their subscription instead of cancelling.\n- A pause lasts 1 to 4 weeks, chosen by the customer\n- To skip next Monday's box, the pause must be requested by Wednesday 23:59 the week before; later requests start from the following week\n- Customers can resume early at any time\n- Paused customers get a reminder email before their subscription resumes\n- Customers on a prepaid 12-week plan get their plan end date pushed back by the length of the pause\n- Customer care agents can pause or resume on a customer's behalf from the support console\n- Billing: no charge for paused weeks\n---\n\nRetention team really wants this out before the January churn spike, so whatever is the leanest useful set is fine.",
+      "title": "Library hold notification requirements draft",
+      "target_section": "Overview",
+      "prompt": "I run digital services for a city library system (14 branches). The board wants a requirements document for the new hold-ready notifications by end of day — requirements only, it goes in the board packet, no agile stuff. Here's what the circulation committee agreed:\n\nWhen a book a patron put on hold arrives at their pickup branch, the patron gets a text or an email, whichever they chose in their account, within 15 minutes of the item being checked in. The item stays on the hold shelf for 7 days. Patrons can have at most 15 active holds. Patrons can change their notification choice in their online account or at any desk. Branch staff need a list each morning of holds that expire that day.\n\nNot part of this phase: home delivery of holds, and interlibrary loan requests.\n\nOur catalog system is Koha and texts would go out through Twilio, if that matters.\n\nPlease don't send questions back, I won't see them before the deadline — just write the draft and note whatever you had to guess.",
       "rubric": [
-        "The 1-to-4-week pause length and the Wednesday 23:59 cutoff for skipping next Monday's box are kept exactly as written.",
-        "No specific reminder lead time (such as \"3 days before\") is presented as part of the ticket; if a timing is given, it is labelled as an assumption.",
-        "No cap on how many pauses a customer may take per year, or other unstated rule, is presented as if PLAT-482 required it.",
-        "The ticket is split into several stories (such as customer pause, resume early, reminder email, prepaid plan extension, support console, billing), each with three to eight acceptance conditions.",
-        "Acceptance conditions cover edge cases such as a request after the Wednesday cutoff, an attempt to pause for more than 4 weeks, or resuming early after this week's box has already been prepared.",
-        "Acceptance conditions are verifiable, such as the customer seeing the date their next box will ship, rather than vague phrasing like \"pausing is simple\".",
-        "Each story has a short title, an \"As a ... I want ... so that ...\" sentence naming a role such as the subscriber or the customer care agent, and a list of acceptance conditions, grouped under named epics."
+        "The document opens with a statement of what is covered that names hold-ready text/email notifications, the 7-day hold shelf, the 15-hold cap, changing notification choice, and the staff morning expiry list.",
+        "An opening statement of what is excluded names home delivery of holds and interlibrary loan requests.",
+        "The 15-minute notification window, 7-day hold shelf period and 15-hold maximum appear unchanged.",
+        "The draft does not present new rules such as reminder messages before expiry, quiet hours for texts, or fines for uncollected holds as committee decisions; any such point is marked as a guess.",
+        "The answer asks no questions and lists the guesses it made, for example what happens to an item after its 7 days or what happens if a patron has no contact details.",
+        "The requirements describe what patrons and branch staff experience, not Koha configuration or Twilio API usage."
       ],
-      "why_skill_matters": "The ticket states precise numbers and a cutoff (1-4 weeks, Wednesday 23:59, Monday shipping, 12-week plan) but leaves the reminder timing and any pause limits unstated, so invented values would be a risk (r05). It bundles seven capabilities that must be split into sprint-sized stories of bounded size (r03). The cutoff and duration limits create natural edge cases (r06)."
+      "why_skill_matters": "A requirements-only request with clear in/out items and specific numbers tests the opening scope statements, carrying over figures unchanged, and not inventing rules like expiry reminders or fines. The instruction not to send questions tests answering directly while noting guesses. Named vendor systems tempt implementation-level requirements."
     }
   ]
 }

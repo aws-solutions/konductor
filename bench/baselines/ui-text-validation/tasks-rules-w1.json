@@ -1,0 +1,104 @@
+{
+  "format_version": 1,
+  "skill": "ui-text-validation",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T01:51:28.345Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "509791ddadaec6fc067e6eb9d26d95e6afad435c6b16d4a6454369c40f69308c",
+  "scenarios": [
+    {
+      "id": "ui-text-validation-rules-1",
+      "title": "Alarm creation error strings before a sprint release",
+      "target_section": "6. UI Component-Specific Guidelines",
+      "prompt": "Hey, we're shipping the alarm creation flow in our monitoring console next sprint and QA dumped these strings on me. Can you look over what users see when things go wrong, and on the happy path too? This is what currently renders:\n\n```\n# alarm-create.strings\nalarm.create.success      = \"Alarm created.\"\nalarm.create.error.generic = \"Operation failed.\"\nalarm.create.error.quota  = \"Error: com.northwind.metrics.AlarmQuotaException: limit=500 at AlarmWriter.persist(AlarmWriter.java:212) [handlerId=rh-7731-use1]\"\nalarm.create.error.threshold = \"Threshold invalid.\"\nalarm.delete.confirm      = \"Delete alarm\"\n```\n\nSome context:\n- The generic error fires whenever the backend returns any 5xx while saving the alarm. Retrying usually works after a minute.\n- The quota error fires when the account already has 500 alarms in the current Region. Users can delete alarms they no longer need, or request a higher limit through the Service Quotas console.\n- The threshold error fires when the value entered isn't a number between 0 and 1,000,000.\n\nOur PM wants these to be solid because the quota one already produced a couple of confused support tickets.",
+      "rubric": [
+        "Treats the quota message that shows AlarmQuotaException, the AlarmWriter.java:212 line and the handlerId as a must-fix problem, and gives a customer-facing rewrite that mentions the 500-alarm limit in plain words with none of those internals.",
+        "Rewrites \"Operation failed.\" so it says the alarm was not saved, gives a likely reason (a temporary service problem), and tells the user what to do, such as trying again in a minute.",
+        "The rewritten quota message tells the user what they can do next: delete unused alarms or request a higher limit in Service Quotas.",
+        "Rewrites \"Threshold invalid.\" so it states the allowed range of 0 to 1,000,000 and that a number is needed.",
+        "After the findings, asks the user whether to go ahead and apply the rewrites to the strings file, rather than presenting an edited file as done.",
+        "Each reported problem names the string key or message, quotes its current text, and supplies concrete replacement wording.",
+        "Findings are grouped from most serious to least, with a count per group at the start and a short note on what already works (for example the success or delete strings)."
+      ],
+      "why_skill_matters": "The pasted strings file contains an error that leaks a Java exception, a source line and a handler ID, plus two bare failure messages with no cause or next step, while the context gives the real reasons and remedies. That makes the leak-as-must-fix rule and the what/why/next-step rule matter, and since the user never says whether to apply changes, the ask-before-fixing rule matters too."
+    },
+    {
+      "id": "ui-text-validation-rules-3",
+      "title": "Empty states for an IoT fleet console going to 14 languages",
+      "target_section": "8. Localization Readiness",
+      "prompt": "We're about to send the onboarding and empty-state strings for our IoT fleet console to the translation vendor (14 languages, German and Finnish among them). Before they go, I'd like a second pair of eyes on them. The marketing team wrote the first draft and I have a feeling it's a bit too cute.\n\n1. Welcome banner: \"You're all set to hit the ground running!\"\n2. Devices page, empty state: \"No devices yet. Just click the big orange button on the right to get the ball rolling.\"\n3. Dashboard, empty state: \"Your fleet dashboard is a piece of cake to set up... simply connect a gateway & you're golden.\"\n4. Offline devices panel description: \"Devices that have gone dark in the last 24 hrs show up here, e.g. sensors with dead batteries, etc.\"\n5. Primary button on the devices page: \"Register your very first device now\"\n\nLayout note: the primary button sits in a fixed-width container of about 120px, and the empty-state text box is two lines max on a 1280px screen. The button opens the device registration form.",
+      "rubric": [
+        "Identifies \"hit the ground running\", \"get the ball rolling\", \"piece of cake\", \"you're golden\" and \"gone dark\" as idioms that won't translate well and replaces each with literal wording.",
+        "Points out that \"Register your very first device now\" is too long for the 120px container once translated text grows by around 30 percent, and proposes a short label such as \"Register device\".",
+        "Removes the exclamation mark from the welcome banner, the ellipsis from the dashboard text, and \"Just\" and \"simply\" from strings 2 and 3, giving rewrites without them.",
+        "Flags \"e.g.\" and \"etc.\" in the offline panel text and the ampersand in string 3, and gives replacement wording such as \"for example\" and \"and\".",
+        "Flags \"click the big orange button on the right\" and rewrites it to name the action (for example \"choose Register device\") without relying on mouse, color or position.",
+        "Each of the five strings that has a problem is identified by its number or location, quoted, and given full replacement text.",
+        "Findings are ordered from most to least serious, start with a count per group, and include a brief note on something the strings do well."
+      ],
+      "why_skill_matters": "The strings are full of idioms and include a long button label with a stated fixed width, while the product ships to many languages, so the localization rule matters. They also carry an exclamation mark, an ellipsis, \"just\", \"simply\", \"e.g.\", \"etc.\" and an ampersand, and one string tells users to click a colored button on the right."
+    },
+    {
+      "id": "ui-text-validation-rules-5",
+      "title": "Create pipeline page with mouse-only instructions",
+      "target_section": "3. Content Structure and Clarity",
+      "prompt": "Quick sanity check on the \"Create pipeline\" page of our data integration console before I hand it to the accessibility folks. Here's every piece of instructional text and every button on that one page:\n\nIntro text: \"Click the button below to continue setting up your pipeline.\"\nSource step: \"Drag your CSV file onto the box to the left, or click Browse.\"\nSchedule step: \"Hover over the chart above to see expected run times.\"\nExisting jobs note: \"Right-click a job to rerun it.\"\nTest connection area button: \"Go\"\nPrimary footer button: \"OK\"\nSecondary footer button: \"Cancel\"\n\nThe \"Go\" button runs a test connection against the source database. \"OK\" creates the pipeline and starts the first run. The chart is an SVG with no text alternative right now.",
+      "rubric": [
+        "Flags \"Click the button below to continue\" and rewrites it to name the control (for example \"To continue, choose Next\") without \"click\" or \"below\".",
+        "Flags \"Drag your CSV file onto the box to the left\", \"Hover over the chart above\" and \"Right-click a job\", and gives wording that keyboard, touch and screen-reader users can follow, such as choosing a file or selecting the job and then choosing Rerun.",
+        "Flags \"OK\" as the primary button on a pipeline creation page and proposes a specific label such as \"Create pipeline\".",
+        "Flags \"Go\" and proposes a verb-first label that names the action, such as \"Test connection\".",
+        "Delivers the review of the page in the answer itself, without offering to write a separate report document first.",
+        "Each flagged string is tied to its step or area on the page, quoted as written, and paired with replacement text.",
+        "Findings are presented from most to least serious with a count per group at the start and a short mention of what the page already does well, such as the \"Cancel\" label."
+      ],
+      "why_skill_matters": "One page of instructions relies on clicking, dragging, hovering, right-clicking and on-screen positions, and its buttons are \"Go\" and \"OK\" while the user explains what they really do. The user asks for a quick check on a single page with no saved document requested, so the inline-report rule matters as well."
+    },
+    {
+      "id": "ui-text-validation-rules-6",
+      "title": "Build service notification settings, findings only",
+      "target_section": "Quality Gate",
+      "prompt": "Need a review of the Notification settings page in our game studio's build service console. Our tech writer Dana makes every copy change herself in the codebase, so please only give me the list of problems with your proposed wording for each, which I'll forward to her. Don't ask me whether to apply anything; she owns that step.\n\nPage heading: Notification Preferences\nField label: Email Digest Frequency\nToggle label: Send Me Alerts When Builds Break\nToggle description: Builds that tank will ping you right away, so you can nip problems in the bud.\nSave button: Save Settings.\nError shown when saving fails: \"NullPointerException in PrefsService.save() at line 88, trace id 9f2c-ab11 (BLUEJAY)\"\nSuccess message: Notification settings saved.\n\nBLUEJAY is our internal code name for the new preferences backend. Saving fails mostly when the user's session has expired; signing in again fixes it. The console is used by studios in Korea, Brazil and Poland, and we translate it.",
+      "rubric": [
+        "Ends with the findings for Dana and does not ask the user whether to apply the fixes, consistent with the request.",
+        "Treats the save error showing NullPointerException, PrefsService.save(), the trace id and BLUEJAY as must-fix and rewrites it to say the settings weren't saved because the session expired and the user can sign in again.",
+        "Flags \"Notification Preferences\", \"Email Digest Frequency\", \"Send Me Alerts When Builds Break\" and \"Save Settings.\" and gives sentence-case versions, with no period on the button.",
+        "Flags \"tank\", \"ping\" and \"nip problems in the bud\" as hard to translate for the Korean, Brazilian and Polish audience and offers literal wording.",
+        "Flags the \"Just\"-free success message as acceptable or otherwise avoids inventing a problem with \"Notification settings saved.\" while still giving rewrites for the strings that need them.",
+        "Every problem forwarded for Dana names the element, quotes the current text, and gives the exact proposed replacement.",
+        "Findings are ordered from must-fix to optional with a count per group up front and a short note on what the page does well, such as the success message."
+      ],
+      "why_skill_matters": "The user explicitly wants findings only and says not to be asked about applying them, which tests the exception to asking before fixing. The page also has an error leaking an exception, method, trace id and code name, title-case labels with a trailing period, and idioms in a product translated for several countries."
+    },
+    {
+      "id": "ui-text-validation-rules-7",
+      "title": "Backup console alerts leaking code names",
+      "target_section": "4. Terminology and Naming",
+      "prompt": "Our backup and restore console has gotten a lot of \"what does this mean\" tickets lately. I pulled every alert and dialog button from the restore flow. Can you take a look and tell me what needs to change?\n\nBlue info alert: \"Backup job queued.\"\nRed error alert: \"VaultSyncError: shard 3 rejected write (Halyard pipeline v2). Ping m.okafor@corp.example.com for help.\"\nRed error alert: \"Restore failed.\"\nYellow alert: \"Snapshot older than retention window, may be purged.\"\nRestore dialog buttons: \"Do it\" | \"Nevermind\"\nBackup dialog buttons: \"Proceed\" | \"Cancel\"\n\nWhat's really going on:\n- VaultSyncError means the backup vault has a retention lock that blocks new writes. Users need to pick a different vault or wait until the lock expires.\n- \"Restore failed.\" shows up when the target volume is smaller than the snapshot. Picking a larger target volume fixes it.\n- Halyard is the internal project name for the sync service, and m.okafor is one of our engineers.\n- The restore dialog's \"Do it\" restores the selected snapshot to the chosen volume. The backup dialog's \"Proceed\" starts a backup job.",
+      "rubric": [
+        "Treats the VaultSyncError alert as must-fix and gives a rewrite that drops the error class, \"shard 3\", the Halyard project name and the engineer's email address.",
+        "The rewritten vault alert says the backup couldn't be written because the vault's retention lock blocks writes, and that the user can choose another vault or wait for the lock to expire.",
+        "Rewrites \"Restore failed.\" to say the target volume is smaller than the snapshot and to choose a larger volume.",
+        "Flags \"Do it\" and \"Proceed\" as vague and proposes specific verb-first labels such as \"Restore snapshot\" and \"Start backup\".",
+        "Flags \"Nevermind\" as an unclear dismiss label and proposes \"Cancel\" to match the backup dialog.",
+        "Each flagged alert or button is identified by where it appears, quoted, and given concrete replacement wording.",
+        "Findings are ordered from most to least serious with a count per group at the start and a short note on what already works."
+      ],
+      "why_skill_matters": "The alerts expose an error class, shard detail, an internal project name and an engineer's email address, and two failure messages give no cause or remedy although the user explains them. Dialog buttons such as \"Do it\" and \"Proceed\" hide what they do, so the leak, the what/why/next-step and the specific action-label rules all matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "ui-text-validation-rules-2",
+        "ui-text-validation-rules-4",
+        "ui-text-validation-rules-8"
+      ]
+    }
+  ]
+}

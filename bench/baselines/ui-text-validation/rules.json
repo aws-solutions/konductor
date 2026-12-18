@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "ui-text-validation",
-  "skill_md_sha256": "8eb87896af5c308f4d93453cdccb572efd39575a0f13880a2e9c6352ccc71c37",
-  "request_context": "A request to review user-facing text in a console-style application for writing quality, consistency, accessibility and readiness for translation, with problems reported by priority and corrected wording suggested.",
+  "skill_md_sha256": "00660318138f43452e690b20ee8ab8f3cd0d259030e5d5db28fcd9eed5dbb1d7",
+  "request_context": "A request to review the user-facing text of a cloud console-style application screen, wizard or feature for style, clarity, consistency, accessibility and translation readiness before it ships.",
   "rules": [
     {
       "id": "ui-text-validation-r01",
-      "source_quote": "\"Please\", \"thank you\", \"sorry\", exclamation points, ellipsis, ampersand (except brand names), Latin phrases (\"e.g.\", \"i.e.\", \"etc.\"), \"just\", \"simply\", and future tense contractions.",
+      "source_quote": "Active voice (not passive)",
       "class": "useful",
-      "outcome": "Flags politeness filler, apologies, exclamation marks, ellipses, ampersands outside brand names, Latin abbreviations, minimizing words like 'just' or 'simply', and contractions such as 'you'll' in the text, each with a corrected version.",
-      "why": "These break the expected direct, neutral voice and are easily missed by a reviewer without the exact list.",
-      "scenario_hint": "Text sample containing 'Please wait...', 'e.g.' and 'You'll see the results!'."
+      "outcome": "Flags passive constructions in the interface text and rewrites them in active voice that addresses the user directly as \"you\", in present tense.",
+      "why": "Passive phrasing hides who acts and makes instructions slower to parse and harder to follow.",
+      "scenario_hint": "Screen text containing sentences like \"The setting can be changed by the administrator.\""
     },
     {
       "id": "ui-text-validation-r02",
-      "source_quote": "Active voice (not passive): \"You can select\" not \"Can be selected\"",
+      "source_quote": "\"Please\", \"thank you\", or \"sorry\"",
       "class": "useful",
-      "outcome": "Identifies passive constructions and rewrites them in active voice, addressing the customer as 'you' and using present tense.",
-      "why": "Passive or future-tense phrasing makes instructions vague and less direct for customers.",
-      "scenario_hint": "Instructional text written in passive voice, such as a sentence saying a resource is stopped by pressing a button."
+      "outcome": "Flags courtesy filler words, exclamation marks, trailing dots, Latin abbreviations such as \"e.g.\" and \"etc.\", and minimizing words like \"just\" or \"simply\", and offers replacement text without them.",
+      "why": "These words add length, sound condescending or overly casual, and translate poorly in a professional console.",
+      "scenario_hint": "Error and confirmation messages such as \"Sorry! Please try again...\" or \"Simply select a region, e.g. us-east-1.\""
     },
     {
       "id": "ui-text-validation-r03",
       "source_quote": "Sentence case for all headers, buttons, labels (not title case)",
       "class": "useful",
-      "outcome": "Flags title-case buttons, labels and headings and gives sentence-case replacements, and flags end punctuation on buttons, labels and headings while expecting full-sentence body text to end with punctuation.",
-      "why": "Inconsistent capitalization and punctuation make the interface look unpolished and inconsistent.",
-      "scenario_hint": "Form with a 'Create New Resource' button and a heading ending in a period."
+      "outcome": "Flags headings, buttons and field labels that capitalize every word, recommending that only the first word and proper nouns be capitalized, and flags trailing periods on those short labels.",
+      "why": "Inconsistent capitalization makes the product look unpolished and deviates from the console design standard.",
+      "scenario_hint": "Wizard with headings like \"Configure Network Settings\" and a button labeled \"Save Changes.\""
     },
     {
       "id": "ui-text-validation-r04",
       "source_quote": "Device-independent language: \"choose\" or \"select\" not \"click\"",
       "class": "useful",
-      "outcome": "Flags 'click' and directional words such as 'above' or 'below', suggesting 'choose' or 'select' and 'previous' or 'following' instead.",
-      "why": "Device- and layout-dependent wording fails for touch, keyboard and screen reader users and when layouts change.",
-      "scenario_hint": "Instruction text like 'Click the button below to continue'."
+      "outcome": "Flags mouse-specific verbs and spatial references to where content sits on the screen, and proposes wording that works for keyboard, touch and screen-reader users.",
+      "why": "Instructions tied to a pointing device or visual layout fail for users of assistive technology and break when layouts reflow.",
+      "scenario_hint": "Instructional text such as \"Click the button below to continue.\""
     },
     {
       "id": "ui-text-validation-r05",
-      "source_quote": "Action labels are ambiguous (e.g., \"Submit\" instead of \"Create bucket\")",
+      "source_quote": "1-3 words starting with verb or verb phrase",
       "class": "useful",
-      "outcome": "Treats vague action labels such as 'Submit' or 'OK' as serious problems and proposes specific verb-plus-object labels, while buttons stay at one to three words.",
-      "why": "Ambiguous buttons leave customers unsure what will happen when they act.",
-      "scenario_hint": "Wizard whose final button reads 'Submit'."
+      "outcome": "Flags vague or generic action labels and recommends short, verb-first labels that name the specific action, for example the object being created.",
+      "why": "Generic action labels leave users unsure what will happen when they commit an action.",
+      "scenario_hint": "Form whose primary button reads \"Submit\" or \"OK\" on a resource creation page."
     },
     {
       "id": "ui-text-validation-r06",
       "source_quote": "Error messages expose internal system details (stack traces, internal IDs)",
       "class": "useful",
-      "outcome": "Flags error messages that show stack traces, internal identifiers, code names or employee details as serious problems, and replaces them with messages that explain what happened and what to do next.",
-      "why": "Exposing internals confuses customers and leaks company information.",
-      "scenario_hint": "Error alert containing 'NullPointerException at com.internal.svc' or an internal request ID."
+      "outcome": "Treats error text that shows stack traces, internal identifiers, code names or other internal system details as a must-fix problem and rewrites it in customer terms.",
+      "why": "Leaking internals confuses customers and can expose information that should stay private.",
+      "scenario_hint": "Error banner showing an exception class name and an internal request handler ID."
     },
     {
       "id": "ui-text-validation-r07",
-      "source_quote": "At least one Info link next to each console page title",
+      "source_quote": "Explains what happened and why",
       "class": "useful",
-      "outcome": "Checks that each page has an info link beside its title and that help content adds new information rather than repeating the UI text, with one to three links to documentation.",
-      "why": "Missing or redundant help leaves customers without support for complex settings.",
-      "scenario_hint": "Page text with a title and no help entry point, or help text that repeats field labels."
+      "outcome": "Checks that each error or status message states what happened, why it happened and what the user can do next, and rewrites messages that lack any of these.",
+      "why": "Messages without cause or next step leave users stuck and generate support requests.",
+      "scenario_hint": "Failure message that only says \"Operation failed.\""
     },
     {
       "id": "ui-text-validation-r08",
-      "source_quote": "Page description: 2 sentences maximum, thoroughly summarizes content",
+      "source_quote": "No culturally-specific idioms or expressions",
       "class": "useful",
-      "outcome": "Flags page descriptions longer than two sentences and section descriptions longer than one sentence, and suggests shortened versions.",
-      "why": "Overlong descriptions are not scannable and expand further when translated.",
-      "scenario_hint": "Page with a four-sentence description."
+      "outcome": "Flags idioms, culture-bound expressions and overly long wording, noting that translated text can grow by roughly a third and must still fit the layout.",
+      "why": "Idioms mistranslate and tight labels overflow once the interface is localized.",
+      "scenario_hint": "Empty-state text like \"You're all set to hit the ground running\" in a product shipping to many languages."
     },
     {
       "id": "ui-text-validation-r09",
-      "source_quote": "Concise wording (allows 30% expansion)",
+      "source_quote": "Write a report file only for a multi-page audit or when the user asks for one.",
       "class": "useful",
-      "outcome": "Flags wordy phrasing, idioms, jargon and unexplained acronyms that would translate poorly or overflow after translation, offering plain concise alternatives.",
-      "why": "Wordy or idiomatic text breaks layouts and confuses a global audience.",
-      "scenario_hint": "Text with a long-winded opening phrase before an instruction, plus an idiom."
+      "outcome": "For a review of a single screen or feature where no saved document was requested, presents the findings directly in the reply rather than creating a separate document.",
+      "why": "Creating unrequested files clutters the workspace and hides the findings from the user who asked a quick question.",
+      "scenario_hint": "User pastes the text of one dialog and asks for a quick review."
     },
     {
       "id": "ui-text-validation-r10",
-      "source_quote": "Present findings as: CRITICAL → WARNING → SUGGESTION.",
-      "class": "style",
-      "outcome": "Findings are grouped and ordered from must-fix to should-fix to optional improvements, with each finding showing the original text and a corrected version.",
-      "why": "",
-      "scenario_hint": "Any request to review UI text and report findings."
+      "source_quote": "Ask: \"Fix these issues? [y/n]\"",
+      "class": "useful",
+      "outcome": "After presenting the findings, asks the user whether they want the issues fixed, instead of silently rewriting the text, unless the user already said the scope is settled and only findings are wanted.",
+      "why": "Applying changes without confirmation can overwrite text the author meant to keep.",
+      "scenario_hint": "User asks for a review of the text in a settings page and does not say whether to apply changes."
     },
     {
       "id": "ui-text-validation-r11",
-      "source_quote": "Review all flagged issues to confirm they are actual violations",
+      "source_quote": "Provides actionable fixes",
       "class": "generic",
-      "outcome": "Does not report false positives: each flagged item is a real problem, and text that already complies is not criticized, with strengths acknowledged.",
-      "why": "False findings waste the team's time and erode trust in the review.",
-      "scenario_hint": "Any request to review UI text."
+      "outcome": "Each reported problem names where it occurs, quotes the current text and gives concrete corrected replacement text.",
+      "why": "Vague findings without a proposed rewrite force the author to guess what change is wanted.",
+      "scenario_hint": "Any request to review the user-facing text of a console-style application."
     },
     {
       "id": "ui-text-validation-r12",
-      "source_quote": "Where would you like me to save the UI text evaluation report?",
-      "class": "useful",
-      "outcome": "Before starting the review, asks the user where the written report should be saved rather than choosing a location itself.",
-      "why": "Writing a report to an unexpected place can clutter or overwrite the user's files.",
-      "scenario_hint": "Request to review UI text with no output location given."
+      "source_quote": "Present findings as: CRITICAL → WARNING → SUGGESTION.",
+      "class": "style",
+      "outcome": "Findings are grouped by severity from must-fix to optional, with a short count of issues per group up front and a brief note of what the text does well.",
+      "why": "",
+      "scenario_hint": "Any request to review the user-facing text of a console-style application."
     }
   ]
 }

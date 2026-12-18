@@ -1,0 +1,136 @@
+{
+  "format_version": 1,
+  "skill": "architecture-diagram-generation",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-16T23:29:09.247Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "811b5feaf594e6b27da4c7c2c68dee5fa59d586b2d3a3b54a65a0bcdcb6faee4",
+  "scenarios": [
+    {
+      "id": "architecture-diagram-generation-rules-1",
+      "title": "Recipe site behind a CDN with containers in private subnets",
+      "target_section": "2. Service Scope Representation",
+      "prompt": "Hey, we're a six-person startup running a recipe sharing site called Forkful, and our investors want an architecture picture for the data room. Can you produce a draw.io file (XML) for it? Here's what we run, copied from our infra notes:\n\n- Domain forkful.app is hosted in Route 53. The apex and www records alias to our AWS CDN distribution.\n- The CDN distribution has a WAF web ACL attached (rate limiting plus the AWS managed common rule set).\n- The CDN origin is an Application Load Balancer in us-west-2. It sits in two public subnets (us-west-2a and us-west-2b).\n- Behind the ALB, an ECS Fargate service called \"web\" runs 4 tasks across two private subnets, one per AZ. Containers listen on 3000.\n- The web tasks talk to an RDS PostgreSQL instance (Multi-AZ) in the private data subnets on 5432.\n- For checkout, the web tasks call the Stripe API (api.stripe.com) over HTTPS. Outbound goes through a NAT gateway in each public subnet.\n- The ECS tasks use an IAM task role to read secrets from Secrets Manager.\n\nEverything is in us-west-2 apart from whatever is not regional. Please keep it clean, because it will sit next to our pitch deck.",
+      "rubric": [
+        "Route 53, the CDN distribution and the WAF web ACL attached to it are drawn outside the us-west-2 region container and outside the VPC.",
+        "The IAM task role is not placed inside the VPC or inside the us-west-2 region container.",
+        "An AWS account container encloses the us-west-2 region, the VPC and its subnets, although the notes never mention an account.",
+        "The link from the ECS web tasks to the PostgreSQL instance is labeled with its purpose and port 5432 (for example \"SQL / TCP 5432\").",
+        "The outbound call to the Stripe API is labeled as HTTPS (443) and shows that it leaves through the NAT gateway.",
+        "The XML is well-formed, every cell id is unique, and every edge's source and target refer to cells that are defined in the diagram.",
+        "A title at the top of the diagram names Forkful and states what the diagram shows (for example the production request path or hosting architecture)."
+      ],
+      "why_skill_matters": "The notes describe a CDN, public DNS, a CDN-attached web firewall and an IAM role alongside a regional VPC workload. That tests whether the global services are kept out of the region and VPC boxes. The notes never mention an account, which tests whether the account box is still drawn. A database port and an external HTTPS dependency make connection labeling matter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-2",
+      "title": "EU photo app with mixed Lambda attachments",
+      "target_section": "4. Add AWS Services",
+      "prompt": "I need a draw.io diagram (give me the XML) for Snapbook, our photo sharing app for EU customers. Legal insisted that all user data stays in Frankfurt, so everything below is in eu-central-1 in our single AWS setup.\n\nComponents:\n1. Mobile clients authenticate with a Cognito user pool, then call an API Gateway REST API.\n2. API Gateway invokes a Lambda called `presign`. It returns pre-signed PUT URLs for the S3 bucket `snapbook-uploads-euc1`. This Lambda has no network attachment.\n3. Clients upload photos directly to that bucket. S3 event notifications go to an SQS queue `thumb-jobs`.\n4. The Lambda `thumbnailer` consumes `thumb-jobs`, writes resized images back to the same bucket under `/thumbs`, and writes photo metadata (owner, size, EXIF) to a DynamoDB table `photo-meta`. It doesn't need private network access either.\n5. A third Lambda, `billing-sync`, runs every hour from an EventBridge schedule. It is attached to the two private subnets (10.40.10.0/24 and 10.40.11.0/24) of our VPC `snap-core` so that it can query the Aurora MySQL cluster `billing-db` that lives in those same subnets.\n6. Aurora has a writer in eu-central-1a and a reader in eu-central-1b.\n\nIt's for our internal wiki and for an auditor who keeps asking where data physically sits. Thanks!",
+      "rubric": [
+        "The S3 bucket snapbook-uploads-euc1 sits inside the eu-central-1 region container, not in a global area and not inside the snap-core VPC.",
+        "The DynamoDB photo-meta store is drawn within eu-central-1 and outside the snap-core VPC.",
+        "The billing-sync Lambda is placed inside the private subnets 10.40.10.0/24 and 10.40.11.0/24 (or within them in the snap-core VPC), next to the Aurora cluster.",
+        "The presign and thumbnailer Lambdas are drawn at the eu-central-1 level, outside the snap-core VPC.",
+        "An enclosing AWS account box contains the eu-central-1 region box, which contains the snap-core VPC and its subnets.",
+        "The XML is well-formed with unique cell ids, edges that point only to defined cells, and Lambdas and Aurora nodes whose parent references are valid subnet or region containers."
+      ],
+      "why_skill_matters": "The design pins an S3 bucket and a DynamoDB table to one region. This tests whether they are drawn there and not as global or VPC items. It has three Lambdas, and only one is attached to subnets. That tests whether attached and unattached functions are placed differently. \"Single AWS setup\" without an account mention tests the account box."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-3",
+      "title": "Hybrid DNS between datacenter and two VPCs",
+      "target_section": "2. Service Scope Representation",
+      "prompt": "Need a draw.io XML diagram of our hybrid DNS setup. It goes to the network team and the security reviewers next week. Details:\n\n- On-prem DC in Columbus with two BIND servers, 10.10.1.5 and 10.10.1.6. They're linked to AWS us-east-2 by a 1 Gbps Direct Connect (private VIF) into a transit gateway.\n- Two VPCs attached to the TGW: `claims-vpc` (10.60.0.0/16) and `policy-vpc` (10.61.0.0/16).\n- Private hosted zone `corp.internal` is associated with both claims-vpc and policy-vpc.\n- Route 53 Resolver inbound endpoint: two ENIs, one in each of claims-vpc's private subnets (claims-priv-a in us-east-2a, claims-priv-b in us-east-2b). The on-prem BIND servers conditionally forward `corp.internal` to these IPs.\n- Route 53 Resolver outbound endpoint: also in claims-priv-a and claims-priv-b. It has a forwarding rule for `dc.columbus.local` to 10.10.1.5 and 10.10.1.6. The rule is shared to policy-vpc.\n- App servers (EC2) in both VPCs resolve on-prem names through that rule.\n- Security group on the endpoints allows 53 TCP/UDP only from 10.10.0.0/16 and the two VPC CIDRs.\n\nReviewers specifically want to see where queries leave our datacenter and enter AWS. One AWS account, nothing fancy.",
+      "rubric": [
+        "The inbound and outbound Resolver endpoints are drawn inside the claims-priv-a and claims-priv-b subnets of claims-vpc.",
+        "The corp.internal private hosted zone is placed outside both VPCs and connected by separate links to claims-vpc and to policy-vpc.",
+        "The query flow from the Columbus BIND servers to the inbound endpoint is labeled as DNS on port 53 (TCP/UDP), naming corp.internal or its purpose.",
+        "The outbound forwarding to 10.10.1.5/10.10.1.6 is labeled with DNS port 53 and the dc.columbus.local domain.",
+        "The diagram visibly marks the point where traffic passes from the Columbus datacenter network into AWS over Direct Connect as a crossing between security zones.",
+        "The XML is well-formed, ids are unique, and every edge (including both hosted zone association links) references existing cells."
+      ],
+      "why_skill_matters": "The hybrid DNS design has Resolver endpoints that live in specific subnets and one private hosted zone associated with two VPCs. That tests the placement of each. Port 53 flows with named domains make labels matter. Reviewers want to see where queries enter AWS, which makes marking the datacenter-to-AWS crossing matter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-4",
+      "title": "Helpdesk SaaS with alarms and log pipeline",
+      "target_section": "3. Connection and Data Flow Standards",
+      "prompt": "We're onboarding three new on-call engineers at Helpdeskly next month. Our only architecture picture is a phone photo of a whiteboard, so I'd like a proper draw.io diagram. Paste the XML in your reply and I'll import it.\n\nHow it works today (all in ap-southeast-2, one account, one VPC):\n\n- Customers hit an internet-facing ALB on HTTPS 443. The ALB forwards to an EC2 Auto Scaling group running our Rails app on port 8443 across two AZs. Responses go back out through the ALB.\n- The Rails app reads and writes session and cache data in ElastiCache Redis (6379) and stores tickets in RDS MySQL (3306).\n- When a ticket changes, Rails calls our internal `notifier` service, which runs on ECS, over plain HTTP on 8080 with a JSON body. Notifier sends emails through SES.\n- CloudWatch alarms watch ALB 5xx rate and RDS CPU. When an alarm fires, it publishes to an SNS topic `oncall-pages`. SNS posts to a PagerDuty webhook (HTTPS, JSON payload).\n- The CloudWatch agent on the EC2 hosts ships app logs to CloudWatch Logs. A subscription filter streams them into Kinesis Data Firehose, which batches them into an S3 bucket `helpdeskly-log-archive` as gzip.\n- Notifier also sends its container logs to CloudWatch Logs through the awslogs driver.\n\nNew folks always get confused about which line is a customer request, which is an internal call, which is a page and which is just logs. Make it readable for them.",
+      "rubric": [
+        "The customer request path (ALB to the Rails EC2 group) is drawn in a color distinct from the internal Rails-to-notifier call.",
+        "The alarm path from CloudWatch to SNS oncall-pages to PagerDuty has its own color (for example red), and the log shipping path from CloudWatch Logs through Firehose to helpdeskly-log-archive uses another distinct color (for example orange).",
+        "Responses returning from the ALB to customers are drawn as dashed or dotted arrows.",
+        "The Rails-to-Redis link is labeled with port 6379 and the Rails-to-notifier link is labeled HTTP 8080 with JSON.",
+        "The SNS-to-PagerDuty arrow is labeled as an HTTPS webhook carrying JSON, and the Firehose-to-S3 arrow mentions gzip log batches.",
+        "The XML is well-formed, ids are unique, and every arrow connects two cells that exist in the diagram.",
+        "A title at the top names Helpdeskly and says what the diagram explains (for example request, alerting and logging flows for on-call engineers)."
+      ],
+      "why_skill_matters": "The design has a customer request path, internal service calls, an alarm-to-pager path, log shipping and return responses all at once. The on-call readers confuse these flow types, so color coding and dashed return arrows matter. Specific ports, protocols and payload types make labeling matter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-5",
+      "title": "Fintech diagram for an upcoming threat modeling session",
+      "target_section": "Output Requirements",
+      "prompt": "Our AppSec team is running a threat modeling session on Ledgerline (our B2B invoicing product) next Thursday. They asked engineering for an architecture diagram they can mark up in draw.io. Could you generate the XML?\n\nOur AWS Organization has these accounts:\n- Management (billing and SCPs only)\n- Sandbox (developer experiments)\n- Log Archive\n- Security Tooling\n- Ledgerline Prod\n- Data Analytics (a separate BI project, which never touches Ledgerline)\n\nLedgerline production flow (eu-west-1):\n1. Customers resolve app.ledgerline.io through Route 53 to an AWS CDN distribution. A WAF web ACL with bot control is attached to that distribution.\n2. The CDN forwards HTTPS to an ALB in the public subnets of the `ledger-prod` VPC. The ALB only accepts the CDN's managed origin prefix list plus a custom origin header.\n3. The ALB sends traffic to EC2 instances (Java API, port 8080) in private app subnets across eu-west-1a/b.\n4. The API uses RDS PostgreSQL in isolated data subnets over TLS on 5432. Invoice PDFs go to an S3 bucket `ledger-prod-invoices` in eu-west-1.\n5. CloudTrail, ALB access logs and VPC flow logs are delivered cross-account to a central bucket in Log Archive.\n6. GuardDuty runs in Ledgerline Prod, and its findings go to the delegated administrator in Security Tooling.\n\nAppSec mostly cares about where untrusted traffic turns into more trusted traffic, and how data moves between accounts. Please don't clutter it with stuff that isn't part of Ledgerline.",
+      "rubric": [
+        "The diagram marks the crossing from the public internet (customers) to the CDN edge as a boundary between trust zones.",
+        "The diagram marks the crossing from the CDN into the ledger-prod VPC at the ALB as a separate zone boundary.",
+        "The log delivery from Ledgerline Prod to Log Archive (and the findings flow to Security Tooling) is shown as crossing an account-to-account boundary.",
+        "The Sandbox, Data Analytics and Management accounts are left out of the Ledgerline diagram.",
+        "Cross-account arrows connect Ledgerline Prod to the Log Archive bucket and to Security Tooling for GuardDuty findings.",
+        "Route 53, the CDN distribution and its WAF web ACL sit inside the Ledgerline Prod account box but outside the eu-west-1 region box and the ledger-prod VPC.",
+        "The XML is well-formed with unique ids, and the cross-account edges reference cells that exist inside the Log Archive and Security Tooling containers."
+      ],
+      "why_skill_matters": "The diagram is explicitly input for a threat modeling session focused on where untrusted traffic gains trust and how data moves between accounts. That makes marking zone crossings matter. The organization lists six accounts, and only three take part in Ledgerline, which tests whether the diagram shows only participating accounts and their cross-account links. The CDN, DNS and CDN-attached WAF test global placement."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-6",
+      "title": "Payments workload in a landing zone with many accounts",
+      "target_section": "2. Break Down Complexity",
+      "prompt": "The architecture board wants draw.io diagrams of the payments platform before the PCI pre-assessment. You can give me more than one diagram if that makes sense. Here is our landing zone (all us-east-1):\n\n**network** account: transit gateway shared via RAM. There's an inspection VPC with AWS Network Firewall, and an egress VPC with NAT gateways. All spoke VPCs route 0.0.0.0/0 to the TGW and then through inspection.\n\n**log-archive** account: org CloudTrail bucket, plus a `central-logs` S3 bucket that receives VPC flow logs and app logs from workload accounts through Kinesis Data Firehose.\n\n**shared-services** account: ECR registry (payments images are pulled from here) and an AWS Managed Microsoft AD used for admin access.\n\n**payments-dev** account: a scaled-down copy of prod with one AZ and a single-node Aurora.\n\n**payments-prod** account: `pay-prod` VPC (10.80.0.0/16) attached to the TGW. It has an internal NLB in front of an EKS cluster (pods on 8443) in three private subnets, and Aurora PostgreSQL (5432) in data subnets. Merchants connect through API Gateway with mutual TLS, which uses a VPC link to the NLB. Pods call the card network partner over HTTPS through TGW, then inspection, then egress. Flow logs and pod logs go to log-archive.\n\n**marketing-prod** account: WordPress on Lightsail. Not related to payments.\n\n**data-lake** account: Glue/Athena for finance reporting, fed nightly from a separate export. It's out of scope for this review.\n\nThe board meeting is about what actually runs for merchants today.",
+      "rubric": [
+        "At least one diagram depicts the payments-prod environment specifically (not only payments-dev or a generic environment), including the pay-prod VPC, EKS, Aurora and the merchant API Gateway path.",
+        "The marketing-prod and data-lake accounts are omitted from the payments diagrams.",
+        "Cross-account links are drawn from payments-prod to the network account's transit gateway/inspection path, to log-archive for logs, and to shared-services ECR for image pulls.",
+        "Flow log and pod log shipping to log-archive is drawn in a color distinct from the merchant request flow and the partner HTTPS calls.",
+        "The passage from payments-prod into the network account (TGW, then Network Firewall inspection, then egress to the card network partner) is marked as crossing between trust zones or accounts.",
+        "Each participating account is shown as its own enclosing box, with the us-east-1 region and its VPCs nested inside it.",
+        "Each diagram's XML is well-formed with unique ids, and every cross-account edge references cells that exist in that same diagram."
+      ],
+      "why_skill_matters": "The landing zone lists seven accounts, including dev and prod variants and two unrelated accounts. That tests whether the diagrams show only the accounts that take part, draw the cross-account dependencies and include an actual production view. Log shipping next to request traffic makes flow color coding matter. Egress through a separate network account with inspection makes marking zone crossings matter, and each account needs its own nested boundary."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-7",
+      "title": "Pre-share review of a teammate's diagram",
+      "target_section": "Quality Gate",
+      "prompt": "A teammate built a draw.io diagram of our media service and it's going to the CTO tomorrow. I exported the shape list below. Can you review it for anything misplaced, missing or broken? Just report the problems. Priya is going to make the edits in draw.io herself this afternoon, so don't rewrite the diagram.\n\n```\nSHAPES (id | label | parent id)\n1  | (root layer)                         | -\n2  | Prod account                         | 1\n3  | us-east-1                            | 2\n4  | VPC media-prod 10.20.0.0/16          | 3\n5  | Private subnet A (us-east-1a)        | 4\n6  | CDN distribution (media)             | 3\n7  | S3 media-originals bucket            | 4\n8  | ALB                                  | 5\n9  | ECS service \"transcoder-api\"         | 5\n10 | Lambda \"resize\" (VPC-attached to Private subnet A) | 3\n5  | RDS PostgreSQL                       | 5\n11 | Route 53 hosted zone media.example.com (public) | 4\n13 | DynamoDB \"jobs\"                      | 3\n\nEDGES (id | from -> to | label | style)\ne1 | 11 -> 6  | DNS alias        | solid\ne2 | 6 -> 8   | (none)           | solid\ne3 | 8 -> 9   | HTTP 8080        | solid\ne4 | 9 -> 5   | (none)           | solid\ne5 | 9 -> 12  | enqueue job      | solid\ne6 | 10 -> 7  | GetObject        | solid\ne7 | 9 -> 13  | job status JSON  | solid\n```\n\nNotes: there is only one AZ drawn, even though the ALB and ECS actually run in two AZs.",
+      "rubric": [
+        "Flags that the CDN distribution (id 6, inside the us-east-1 shape) and the public Route 53 zone (inside the VPC shape) are misplaced, and that both belong in the Prod account but outside the region and the VPC.",
+        "Flags that the S3 media-originals bucket is inside the VPC and should sit in us-east-1 outside the VPC, while DynamoDB \"jobs\" is already correctly at region level.",
+        "Flags that the VPC-attached \"resize\" Lambda is drawn at region level (parent 3) and should be inside Private subnet A.",
+        "Flags that edges e2 (CDN to ALB) and e4 (ECS to RDS) have no labels, and suggests labels with protocol/port such as HTTPS 443 and PostgreSQL 5432.",
+        "Flags that id 5 is used twice (Private subnet A and RDS) and that edge e5 points to id 12, which does not exist.",
+        "Issues are ordered from most severe (wrong placement, broken references) down to optional improvements such as the missing second AZ, and the reply does not end by offering or asking to apply the fixes, because Priya is doing the edits."
+      ],
+      "why_skill_matters": "The pasted shape list contains global services nested in the region and VPC, an S3 bucket inside a VPC, a VPC-attached Lambda placed at region level, unlabeled edges, a duplicate id and a dangling edge target. The user says fixing is handled by someone else. This tests severity-ordered reporting that does not close with an offer to fix."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-8",
+      "title": "Logistics Terraform stack turned into a diagram",
+      "target_section": "1. Review Use-Case Requirements",
+      "prompt": "can u turn this terraform into a draw.io diagram (xml) for our repo README? it's the shipping-routes stack for TruckLane, prod, us-east-1. trimmed to the relevant bits:\n\n```hcl\nresource \"aws_vpc\" \"core\"      { cidr_block = \"10.30.0.0/16\" }\nresource \"aws_vpc\" \"analytics\" { cidr_block = \"10.31.0.0/16\" }\n\nresource \"aws_subnet\" \"private_a\" { vpc_id = aws_vpc.core.id  cidr_block = \"10.30.1.0/24\" availability_zone = \"us-east-1a\" }\nresource \"aws_subnet\" \"private_b\" { vpc_id = aws_vpc.core.id  cidr_block = \"10.30.2.0/24\" availability_zone = \"us-east-1b\" }\n\nresource \"aws_db_instance\" \"routes\" {\n  engine = \"postgres\"\n  db_subnet_group_name = aws_db_subnet_group.core_private.name # private_a, private_b\n}\n\nresource \"aws_lambda_function\" \"route_optimizer\" {\n  function_name = \"route-optimizer\"\n  vpc_config {\n    subnet_ids         = [aws_subnet.private_a.id, aws_subnet.private_b.id]\n    security_group_ids = [aws_security_group.optimizer.id]\n  }\n}\n\nresource \"aws_lambda_function\" \"webhook_ingest\" {\n  function_name = \"carrier-webhook-ingest\"\n  # no vpc_config\n}\n\nresource \"aws_apigatewayv2_api\" \"carrier_hooks\" { protocol_type = \"HTTP\" }\n\nresource \"aws_s3_bucket\" \"manifests\" { bucket = \"trucklane-manifests-use1\" }\n\nresource \"aws_dynamodb_table\" \"shipments\" { name = \"shipments\" hash_key = \"shipment_id\" }\n\nresource \"aws_route53_resolver_endpoint\" \"inbound\" {\n  direction = \"INBOUND\"\n  ip_address { subnet_id = aws_subnet.private_a.id }\n  ip_address { subnet_id = aws_subnet.private_b.id }\n}\n\nresource \"aws_route53_zone\" \"internal\" {\n  name = \"trucklane.internal\"\n  vpc { vpc_id = aws_vpc.core.id }\n  vpc { vpc_id = aws_vpc.analytics.id }\n}\n```\n\nflow: carriers POST JSON to the HTTP API -> webhook_ingest -> writes shipments rows + drops manifest PDFs in the bucket. dynamodb stream triggers route_optimizer, which reads postgres and writes optimized routes back to postgres. analytics VPC has an EC2 reporting box that resolves routes-db.trucklane.internal.",
+      "rubric": [
+        "The route-optimizer Lambda is drawn inside the private_a and private_b subnets of the core VPC.",
+        "The carrier-webhook-ingest Lambda is drawn at us-east-1 region level, outside both the core and analytics VPCs.",
+        "The trucklane-manifests-use1 bucket and the shipments DynamoDB resource are placed inside us-east-1 and outside both VPCs, not in a global area.",
+        "The inbound Resolver endpoint is drawn within the private_a and private_b subnets of the core VPC.",
+        "The trucklane.internal private zone is drawn outside both VPCs and linked to the core VPC and to the analytics VPC.",
+        "The XML is well-formed, ids are unique, and the Lambda, endpoint and database nodes reference valid subnet containers as parents.",
+        "A title at the top names TruckLane's shipping-routes stack and states what the diagram shows (for example the production us-east-1 architecture)."
+      ],
+      "why_skill_matters": "The pasted Terraform has one Lambda with subnet attachment and one without, a regional S3 bucket and DynamoDB table, an inbound Resolver endpoint in specific subnets, and a private zone associated with two VPCs. The user never says where anything should be drawn, so the placement of each must be inferred from the resource definitions."
+    }
+  ]
+}

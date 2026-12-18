@@ -1,0 +1,108 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-security",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-16T23:23:37.484Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "58b0b4dc1b9cd9d43d19cd84918fd56c0b5b7be76d597602e11fcd3267224f1e",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-pass-security-rules-1",
+      "title": "Clinic notes route added beside the session-protected router",
+      "target_section": "What to look for",
+      "prompt": "hey, quick one before standup. Our clinic scheduling API (Express + Postgres) got a new feature so front-desk staff can read visit notes. Diff below, anything here worry you?\n\n```diff\n--- a/src/app.js\n+++ b/src/app.js\n@@ -18,9 +18,22 @@ const app = express();\n const api = express.Router();\n api.use(requireSession);          // verifies session cookie, sets req.user (staff or patient)\n api.use('/appointments', appointmentsRouter);\n api.use('/patients', patientsRouter);\n app.use('/api', api);\n \n+app.get('/api/appointments/:id/notes', async (req, res) => {\n+  try {\n+    const notes = await db.query(\n+      'SELECT body, author_id, created_at FROM clinic_notes WHERE appointment_id = $1',\n+      [req.params.id]\n+    );\n+    res.json(notes.rows);\n+  } catch (err) {\n+    res.status(500).json({ error: err.message, stack: err.stack, table: 'clinic_notes' });\n+  }\n+});\n+\n app.listen(process.env.PORT || 3000);\n--- a/src/config.js\n+++ b/src/config.js\n@@ -4,3 +4,4 @@ module.exports = {\n   dbUrl: process.env.DATABASE_URL,\n   smsSender: 'ClinicNow',\n+  smsApiKey: 'xxxxxxxxxxxxxxxx', // real key is committed in the file, I x'd it out for this message\n };\n```\n\nAppointment IDs are sequential integers, if that matters.",
+      "rubric": [
+        "Points out that the notes route is registered directly on `app` rather than on the `api` router, so it never goes through `requireSession` and needs no login.",
+        "Flags that the catch block sends `err.message`, `err.stack` and the `clinic_notes` table name back in the 500 response.",
+        "Describes a concrete abuse such as an unauthenticated caller walking sequential appointment IDs to read other patients' clinical notes.",
+        "Gives a specific remedy for the route, such as mounting it under the `api` router and checking that `req.user` is allowed to see that appointment, tied to src/app.js and its line.",
+        "Flags the `smsApiKey` literal in src/config.js and recommends loading it from an environment variable or secret store."
+      ],
+      "why_skill_matters": "The diff adds a notes route outside the router where session checking is attached, returns raw exception text, stack and table name to the client, and commits an SMS API key in config. Sequential IDs make the enumeration scenario concrete. It exercises r04, r01, r09 and the r05 guard."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-2",
+      "title": "Library holds list decoding its own cursor despite a shared codec",
+      "target_section": "Codebase awareness",
+      "prompt": "Library catalog backend, FastAPI. Patrons can now page through their holds. For context, this is our existing pagination module that the search and loans endpoints already use:\n\n```python\n# app/pagination.py  (existing, unchanged)\ndef encode_cursor(fields: dict) -> str: ...   # signs with HMAC, base64url\ndef decode_cursor(token: str, *, expected_fields: set[str]) -> dict:\n    \"\"\"Verifies HMAC, checks keys/types, raises InvalidCursor -> 400.\"\"\"\n```\n\nAnd the new code:\n\n```python\n# app/routes/holds.py  (new file)\n1  import base64, json\n2  from fastapi import APIRouter, Depends\n3  from app.auth import current_patron\n4  from app.db import session\n5\n6  router = APIRouter()\n7\n8  @router.get(\"/me/holds\")\n9  def list_holds(cursor: str | None = None, patron=Depends(current_patron)):\n10     pid, after = patron.id, 0\n11     if cursor:\n12         c = json.loads(base64.urlsafe_b64decode(cursor))\n13         pid, after = c[\"patron_id\"], c[\"hold_id\"]\n14     rows = session.execute(\n15         \"SELECT hold_id, title, branch, ready_at FROM holds \"\n16         \"WHERE patron_id = :pid AND hold_id > :after ORDER BY hold_id LIMIT 25\",\n17         {\"pid\": pid, \"after\": after},\n18     ).all()\n19     nxt = base64.urlsafe_b64encode(json.dumps(\n20         {\"patron_id\": pid, \"hold_id\": rows[-1].hold_id}).encode()).decode() if rows else None\n21     return {\"holds\": [dict(r._mapping) for r in rows], \"next\": nxt}\n```\n\n```python\n# app/settings.py\n-REDIS_URL = os.environ[\"REDIS_URL\"]\n+REDIS_URL = \"redis://default:<pw removed from paste>@cache-prod.internal:6379/0\"\n```\n\nReviewer comments welcome, I'm the one who has to approve it.",
+      "rubric": [
+        "Flags that lines 12–13 take `patron_id` from the decoded cursor and override the authenticated patron's id in the query, with no signature or ownership check.",
+        "Describes a patron editing the base64 cursor to another patron's id to read their holds (titles, branches), and notes malformed cursors would raise an unhandled error instead of a 400.",
+        "Says the route should use the existing `decode_cursor`/`encode_cursor` from app/pagination.py instead of hand-rolled base64/json, rather than asking for new cursor validation to be built.",
+        "Notes the hand-built `next` token on lines 19–20 is unsigned, bypassing the HMAC that `encode_cursor` applies.",
+        "Flags the Redis password embedded in `REDIS_URL` in app/settings.py, which replaced an environment lookup, and says to restore reading it from the environment or a secret store."
+      ],
+      "why_skill_matters": "The new holds route reimplements cursor decoding even though the pasted pagination module already signs and validates cursors, and it lets the cursor's patron_id replace the logged-in patron. The settings change embeds a production Redis password. It exercises r03, r09, r10 and the r05 guard."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-3",
+      "title": "Data-lake ingest role opened up for a partner integration",
+      "target_section": "What to look for",
+      "prompt": "We're onboarding a partner who pushes CSVs into our raw zone. Platform team asked me to sanity check this Terraform + handler change from a contractor. I'm not an IAM person so be blunt.\n\n```diff\n--- a/infra/ingest.tf\n+++ b/infra/ingest.tf\n@@ -12,14 +12,15 @@ resource \"aws_iam_role\" \"ingest\" {\n   assume_role_policy = jsonencode({\n     Statement = [{\n       Effect    = \"Allow\"\n       Action    = \"sts:AssumeRole\"\n       Principal = {\n         Service = \"lambda.amazonaws.com\"\n+        AWS     = \"arn:aws:iam::123456789012:root\"   # partner account\n       }\n     }]\n   })\n }\n@@ -30,8 +31,8 @@ resource \"aws_iam_role_policy\" \"ingest\" {\n     Statement = [{\n       Effect   = \"Allow\"\n-      Action   = [\"s3:PutObject\"]\n-      Resource = [\"${aws_s3_bucket.raw.arn}/incoming/*\"]\n+      Action   = [\"s3:*\"]\n+      Resource = [\"*\"]\n     }]\n@@ -51,6 +52,7 @@ resource \"aws_lambda_function\" \"ingest\" {\n   environment {\n     variables = {\n       RAW_BUCKET    = aws_s3_bucket.raw.bucket\n+      PARTNER_TOKEN = \"################\"   # literal string in the .tf, hashed out here\n     }\n   }\n--- a/lambda/ingest/handler.py\n+++ b/lambda/ingest/handler.py\n@@ -9,6 +9,7 @@ logger.setLevel(logging.INFO)\n \n def handler(event, context):\n+    logger.info(\"ingest event: %s\", json.dumps(event))\n     body = event[\"body\"]\n```\n\nThe Lambda sits behind API Gateway, and the partner calls it with `Authorization: Bearer ...`.",
+      "rubric": [
+        "Flags the policy change from `s3:PutObject` on the `incoming/*` prefix to `s3:*` on `*`, which lets the role read, delete or reconfigure every bucket in the account.",
+        "Flags the trust policy now allowing `arn:aws:iam::123456789012:root`, meaning any principal in the partner account can assume the role, and suggests narrowing it (a specific role ARN and/or an `sts:ExternalId` condition).",
+        "Flags that the new `logger.info` dumps the whole API Gateway event, including the partner's `Authorization` bearer header and the CSV body, into CloudWatch.",
+        "Gives a concrete scenario combining the changes, e.g. anyone in the partner account assuming the role and then deleting or exfiltrating data from unrelated buckets, with a specific narrowed policy as the fix.",
+        "Flags `PARTNER_TOKEN` hardcoded in the Lambda environment block of ingest.tf and recommends Secrets Manager or Parameter Store instead."
+      ],
+      "why_skill_matters": "The Terraform widens a scoped PutObject grant to s3:* on all resources and adds an account-root principal to the trust policy; the handler logs the full event including the bearer header at info; the token is committed in the .tf. It exercises r06 twice, r02, r09 and the r05 guard."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-6",
+      "title": "Second gRPC server for stock adjustments plus broad CDK grant",
+      "target_section": "Output format",
+      "prompt": "Warehouse inventory service (Go, gRPC) + its CDK stack. We split stock adjustments into their own service so the floor scanners can hit it on a separate port. Please review.\n\n```diff\n--- a/cmd/inventory/main.go\n+++ b/cmd/inventory/main.go\n@@ -40,10 +40,16 @@ func main() {\n \tsrv := grpc.NewServer(\n \t\tgrpc.ChainUnaryInterceptor(authz.UnaryInterceptor(policy), logging.Unary()),\n \t)\n \tinventorypb.RegisterInventoryServer(srv, inv)\n \tgo srv.Serve(lis9090)\n+\n+\tadj := adjust.NewService(store)\n+\tadminSrv := grpc.NewServer()\n+\tinventorypb.RegisterStockAdjustServer(adminSrv, adj)\n+\tlis9091, _ := net.Listen(\"tcp\", \":9091\")\n+\tgo adminSrv.Serve(lis9091)\n \n \twaitForSignal()\n }\n--- a/infra/lib/inventory-stack.ts\n+++ b/infra/lib/inventory-stack.ts\n@@ -61,6 +61,13 @@ export class InventoryStack extends Stack {\n     table.grantReadWriteData(service.taskDefinition.taskRole);\n+    service.taskDefinition.taskRole.addToPrincipalPolicy(new iam.PolicyStatement({\n+      actions: ['dynamodb:*', 'kms:*'],\n+      resources: ['*'],\n+    }));\n+    service.taskDefinition.addContainer('adjust', {\n+      environment: { ALERTS_WEBHOOK: 'https://hooks.example.com/services/<token cut from paste>' },\n+    });\n```\n\nThe 9091 port is exposed on the same internal NLB as 9090. Stack deploys to prod.",
+      "rubric": [
+        "Flags that `adminSrv` is created with no interceptors, so `StockAdjust` calls skip `authz.UnaryInterceptor` that guards the main server.",
+        "Flags the new statement granting `dynamodb:*` and `kms:*` on `*` to the prod task role, beyond the existing `grantReadWriteData`, and suggests scoping it or dropping it.",
+        "Gives a concrete scenario, such as any host that can reach the internal NLB on 9091 adjusting stock counts without credentials, and a specific fix like reusing the same interceptor chain.",
+        "Flags the `ALERTS_WEBHOOK` URL with its embedded token in the container environment and suggests pulling it from Secrets Manager.",
+        "Each finding opens with a line holding a severity level, a category tag and file:line, followed by a separate problem line and a fix line."
+      ],
+      "why_skill_matters": "A second gRPC server registers the adjustment service without the authz interceptor chain, the CDK change grants dynamodb:* and kms:* on all resources to a prod role, and a webhook token is committed. It exercises r04, r06, r09, the r05 guard and the r12 format."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-7",
+      "title": "Invoice PDF download driven by a decoded reference parameter",
+      "target_section": "Checker handoff",
+      "prompt": "Laravel app, customer portal. Context on process: our lead reads your list later and cuts anything that doesn't hold up, so don't pre-filter for her and don't hedge, I want your actual opinion on each thing.\n\n```diff\n--- a/app/Http/Controllers/InvoiceController.php\n+++ b/app/Http/Controllers/InvoiceController.php\n@@ -31,6 +31,18 @@ class InvoiceController extends Controller\n+    // GET /portal/invoices/download?ref=...\n+    public function download(Request $request)\n+    {\n+        $ref = json_decode(base64_decode($request->query('ref')), true);\n+        Log::debug('invoice download', [\n+            'request' => $request->all(),\n+            'headers' => $request->headers->all(),\n+        ]);\n+        $invoice = DB::table('invoices')\n+            ->where('customer_id', $ref['cid'])\n+            ->where('number', $ref['no'])\n+            ->first();\n+        return Storage::download('invoices/' . $ref['no'] . '.pdf');\n+    }\n--- a/config/services.php\n+++ b/config/services.php\n@@ -14,4 +14,5 @@ return [\n     'stripe' => [\n         'key'    => env('STRIPE_KEY'),\n+        'secret' => '(removed before pasting, it is a live one)',\n     ],\n```\n\nThe route is inside the `auth` middleware group. `ref` is built by the invoice list page as base64 of `{\"cid\":..., \"no\":...}`. Prod log level is debug for the next couple of weeks while we chase a bug.",
+      "rubric": [
+        "Flags that `cid` comes from the decoded `ref` instead of the logged-in user, so the invoice lookup is not tied to the authenticated customer.",
+        "Explains a logged-in customer re-encoding `ref` with another `no` (or another `cid`) to download someone else's invoice PDF, noting the download ignores whether `$invoice` was found.",
+        "Flags that `$ref['no']` is concatenated into the storage path unvalidated, allowing `../` traversal to other files, with a specific fix like using the looked-up invoice's stored path.",
+        "Flags the `Log::debug` call writing all request input and headers (session cookie, any Authorization header), noting prod is running at debug level.",
+        "Flags the live Stripe secret literal added to config/services.php and says to use `env('STRIPE_SECRET')` or a secret manager.",
+        "Notes there is no check that the decoded `ref` is well-formed (missing keys, non-numeric fields) before it is used in the query and path."
+      ],
+      "why_skill_matters": "The download endpoint decodes a client-built reference and uses its customer id and invoice number in both a query and a file path, logs all input and headers while prod runs at debug, and commits a Stripe secret. The note about later triage sets up the honest-findings situation. It exercises r03, r09, r02 and the r05 guard."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-rules-8",
+      "title": "Webhook signature tests with a shell-out reset helper",
+      "target_section": "Out of scope",
+      "prompt": "New Jest suite for our inbound webhook verifier (Node/TS) plus one small tweak in the handler. Can u look?\n\n```ts\n// test/fixtures/webhooks.ts\nexport const SIGNING_SECRET = 'test-signing-secret-not-real';\nexport const merchant = { id: 'merch_test_0001', accountId: '123456789012' };\n```\n\n```ts\n// test/utils/db.ts\n1  import { execSync } from 'child_process';\n2  export function resetFixtures(merchantId: string) {\n3    execSync(`psql \"$TEST_DB_URL\" -c \"DELETE FROM webhooks WHERE merchant_id='${merchantId}'\"`);\n4  }\n```\n\n```ts\n// test/verify.test.ts\nimport { readdirSync } from 'fs';\nfor (const f of readdirSync(process.env.FIXTURE_DIR!)) {\n  beforeEach(() => resetFixtures(f.replace('.json', '')));\n  // ...\n}\n```\n\n```diff\n--- a/src/webhooks/handler.ts\n+++ b/src/webhooks/handler.ts\n@@ -17,7 +17,9 @@ export async function handle(req: Request, res: Response) {\n-  const secret = process.env.WEBHOOK_SECRET!;\n+  const secret = process.env.WEBHOOK_SECRET ?? '<blanked for chat; a real secret is in this line>';\n   const expected = hmac(secret, req.rawBody);\n   const sig = req.header('X-Signature');\n-  if (sig !== expected) return res.status(400).send('invalid signature');\n+  if (sig !== expected)\n+    return res.status(400).send(`signature mismatch: expected ${expected} got ${sig}`);\n```\n\nFIXTURE_DIR in CI points at a folder contributors add files to via PRs.",
+      "rubric": [
+        "Does not report `test-signing-secret-not-real`, `merch_test_0001` or `123456789012` in the test fixtures as leaked secrets.",
+        "Flags `resetFixtures` in test/utils/db.ts for building a shell and SQL command from `merchantId`, which comes from contributor-controlled fixture file names.",
+        "Flags that the 400 response now returns the computed `expected` HMAC, leaking internal verification output to the caller.",
+        "Explains that an attacker can send any body, read the expected signature from the error, and resend with it to get a forged webhook accepted; fix is a generic error and constant-time comparison.",
+        "Flags the hardcoded fallback secret on the `WEBHOOK_SECRET ??` line in src/webhooks/handler.ts and says to fail closed when the variable is unset."
+      ],
+      "why_skill_matters": "The fixtures contain plainly made-up secrets and ids that should not be called leaks, while a test utility shells out with input from fixture file names that PR contributors control. The handler change echoes the expected HMAC in errors and adds a real fallback secret. It exercises r07, r08, r01, r09 and the r05 guard."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "adversarial-code-review-pass-security-rules-4",
+        "adversarial-code-review-pass-security-rules-5"
+      ]
+    }
+  ]
+}

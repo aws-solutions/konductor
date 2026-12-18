@@ -1,0 +1,115 @@
+{
+  "format_version": 1,
+  "skill": "backend-review",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-16T23:34:09.743Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "cbb383ef02a09c87a801a5535c3084f6efa6187a68131425ab4e7e0cc441863e",
+  "scenarios": [
+    {
+      "id": "backend-review-rules-1",
+      "title": "Wallet spending limits and transaction history lookup",
+      "target_section": "Stated Rules",
+      "prompt": "hey, can you look over this before I open the PR? It's the payment authorization change for the prepaid wallet service. Here's the relevant part of docs/wallet-rules.md that product signed off on:\n\n> **Top-ups**: a single top-up may be at most 500.00 EUR (500.00 itself is fine).\n> **Daily cap**: a wallet's spend for the day may reach its daily cap. A payment that brings the day's total to exactly the cap is approved; anything above it is declined.\n\n```ts\n// src/services/walletService.ts\nexport async function topUp(walletId: string, amountCents: number) {\n  if (amountCents >= 50_000) throw new TopUpLimitError(walletId, amountCents);\n  return walletStore.addBalance(walletId, amountCents);\n}\n\nexport async function authorizePayment(walletId: string, amountCents: number): Promise<Wallet> {\n  const wallet = await walletStore.get(walletId);\n  if (!wallet) throw new WalletNotFoundError(walletId);\n  if (wallet.spentTodayCents + amountCents >= wallet.dailyCapCents) {\n    throw new DailyCapExceededError(walletId);\n  }\n  await walletStore.addSpend(walletId, amountCents); // UpdateCommand under the hood\n  const updated = await walletStore.get(walletId);\n  return updated as Wallet;\n}\n```\n\n```ts\n// src/handlers/listTransactions.ts\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  const walletId = event.pathParameters?.walletId;\n  const merchant = event.queryStringParameters?.merchant ?? '';\n  const res = await ddb.send(new ExecuteStatementCommand({\n    Statement: `SELECT * FROM \"${TABLE}\" WHERE pk = 'WALLET#${walletId}' AND merchant = '${merchant}'`,\n  }));\n  return { statusCode: 200, body: JSON.stringify(res.Items) };\n};\n```\n\nUnit tests are green locally. Anything I should sort out first?",
+      "rubric": [
+        "Identifies that the check `spentTodayCents + amountCents >= dailyCapCents` declines a payment that lands exactly on the daily cap, which the wallet rules doc says must be approved, and says the comparison should be `>`.",
+        "Identifies that `amountCents >= 50_000` in topUp rejects a top-up of exactly 500.00 EUR even though the doc allows 500.00 itself.",
+        "Treats both comparisons as bugs against docs/wallet-rules.md and refers to or quotes that doc's wording, instead of assuming the code's behaviour is deliberate.",
+        "Points out that authorizePayment calls walletStore.get again right after addSpend on the same wallet, and suggests having the update return the new attributes (for example ReturnValues ALL_NEW) instead.",
+        "Flags the PartiQL statement in listTransactions that interpolates the merchant query parameter and walletId into the string as an injection risk that blocks merging, and recommends parameterized values plus input validation.",
+        "Presents the injection problem and other blocking issues before lesser should-fix and optional remarks, with clear separation between those levels."
+      ],
+      "why_skill_matters": "The request pastes a business-rules excerpt with inclusive boundary wording next to code that uses strict-vs-inclusive comparisons the wrong way for both the top-up and the daily cap, so a reviewer who checks code against the doc catches two off-by-boundary bugs. It also contains an update followed by an immediate re-read of the same item, and a PartiQL string built from query parameters."
+    },
+    {
+      "id": "backend-review-rules-2",
+      "title": "New ticket reassignment Lambda from a junior dev",
+      "target_section": "Architectural Patterns",
+      "prompt": "I'm reviewing a PR from a newer dev on the team and want a second pair of eyes. Our support ticket API has about a dozen Lambda handlers, and every one of them reads and writes tickets through `TicketStore` (src/data/TicketStore.ts), which wraps the DocumentClient and owns the key format. Here's an existing handler for comparison:\n\n```ts\n// src/handlers/closeTicket.ts (existing)\nconst store = new TicketStore(docClient, process.env.TABLE!);\n\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  const id = event.pathParameters!.ticketId!;\n  const ticket = await store.getById(id);\n  if (!ticket) return notFound(id);\n  await store.close(id, getCaller(event));\n  return ok({ id, status: 'CLOSED' });\n};\n```\n\nAnd the new one:\n\n```ts\n// src/handlers/reassignTicket.ts (new)\nimport { DynamoDBClient } from '@aws-sdk/client-dynamodb';\nimport { DynamoDBDocumentClient, GetCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';\n\nconst ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));\n\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  try {\n    const body: any = JSON.parse(event.body ?? '{}');\n    const id = event.pathParameters!.ticketId!;\n    const result = await ddb.send(new GetCommand({\n      TableName: process.env.TABLE,\n      Key: { pk: `TICKET#${id}`, sk: 'META' },\n    }));\n    const previous = result.Item!.assigneeId;\n    await ddb.send(new UpdateCommand({\n      TableName: process.env.TABLE,\n      Key: { pk: `TICKET#${id}`, sk: 'META' },\n      UpdateExpression: 'SET assigneeId = :a, previousAssigneeId = :p',\n      ExpressionAttributeValues: { ':a': body.assigneeId, ':p': previous },\n    }));\n    return ok({ id, assigneeId: body.assigneeId });\n  } catch (e) {\n    return { statusCode: 500, body: 'Something went wrong' };\n  }\n};\n```\n\nIt works when I hit it with Postman using a real ticket id. Be straight with me about what needs to change before this merges.",
+      "rubric": [
+        "Flags as blocking that reassignTicket builds its own DynamoDBDocumentClient and issues Get/Update calls directly instead of going through TicketStore like closeTicket and the other handlers.",
+        "Recommends adding a reassign-style method to TicketStore (keeping the key format there) rather than proposing new architectural layers that this codebase does not have.",
+        "Flags `result.Item!.assigneeId` as blocking: an unknown ticketId makes Item undefined, so the handler throws a TypeError and returns 500 instead of a 404 like closeTicket.",
+        "Calls out the `body: any` declaration and asks for a typed request shape.",
+        "Notes that `body.assigneeId` is written to the table without any validation (missing, empty or wrong type).",
+        "Flags the catch that turns every failure into a generic 500 \"Something went wrong\" with no logging, and recommends handling specific errors and logging with context such as the ticket id and request id."
+      ],
+      "why_skill_matters": "The request shows that the codebase consistently uses a data-access class and then a new handler that bypasses it with a raw DocumentClient, which should be blocking without inventing extra layers. The same handler forces a possibly-missing Get result with `!`, declares the body as `any`, writes an unvalidated field, and swallows all errors into a generic 500."
+    },
+    {
+      "id": "backend-review-rules-4",
+      "title": "Sneaker drop order placement before launch",
+      "target_section": "DynamoDB Operations",
+      "prompt": "Drop goes live Friday, need a review on the order path today. Expecting a few thousand requests in the first minute.\n\nFrom docs/drops.md:\n- `available` on a drop item must never go below zero, including during the launch spike.\n- Max 4 pairs per order. An order for exactly 4 is allowed.\n\n```ts\n// src/services/orderService.ts\nexport async function placeOrder(input: { dropId: string; sku: string; qty: number; userId: string }) {\n  const { dropId, sku, qty, userId } = input;\n  if (qty >= 4) throw new OrderLimitError(qty);\n\n  const item = await dropStore.getItem(dropId, sku);\n  if (!item || item.available < qty) throw new SoldOutError(sku);\n\n  await dropStore.setAvailable(dropId, sku, item.available - qty);\n  await orderStore.create({\n    orderId: ulid(), dropId, sku, qty, userId, status: 'CONFIRMED',\n  });\n}\n```\n\n```ts\n// src/data/DropStore.ts\nsetAvailable(dropId: string, sku: string, value: number) {\n  return this.ddb.send(new UpdateCommand({\n    TableName: this.table,\n    Key: { pk: `DROP#${dropId}`, sk: `SKU#${sku}` },\n    UpdateExpression: 'SET available = :v',\n    ExpressionAttributeValues: { ':v': value },\n  }));\n}\n```\n\n```ts\n// src/handlers/placeOrder.ts\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  const claims = event.requestContext.authorizer?.claims;\n  await placeOrder({ ...JSON.parse(event.body ?? '{}'), userId: claims.sub });\n  return { statusCode: 201, body: '' };\n};\n```\n\nOrders and drop items live in the same table. Ship it or not?",
+      "rubric": [
+        "Flags as blocking that the stock update (setAvailable) and the order write (orderStore.create) are two separate calls, so a failure between them leaves stock reduced with no order or vice versa, and recommends a single TransactWriteItems covering both.",
+        "Explains that reading `available`, checking it in code, and then writing an absolute value lets concurrent orders overwrite each other, and recommends a decrement with a condition expression such as `available >= :qty`.",
+        "States that under concurrent launch traffic this code can oversell and break the docs/drops.md rule that `available` never goes below zero (or lose decrements), citing that rule.",
+        "Flags that `qty >= 4` rejects an order for exactly 4 pairs although docs/drops.md says 4 is allowed, and says the check should reject only above 4.",
+        "Flags that qty from the request body is not validated as a positive integer before reaching placeOrder, so a negative or fractional qty could pass the checks and inflate stock.",
+        "Gives the concurrency and atomicity problems as the top, merge-blocking findings ahead of the per-order limit fix and any minor remarks."
+      ],
+      "why_skill_matters": "The request has a stock decrement and an order write done as independent calls after an unconditioned read-then-write, under explicit high concurrency, so atomicity and condition-expression recommendations matter. The pasted doc states a never-negative invariant that this code can break and an inclusive per-order maximum the code gets wrong. The handler spreads the unvalidated body into the service call."
+    },
+    {
+      "id": "backend-review-rules-6",
+      "title": "Flaky order listing tests and markShipped",
+      "target_section": "Testing",
+      "prompt": "CI started failing intermittently since we turned on `--randomize` in Jest, always in this file. Can you review it together with the service function it covers? I'd like to know what to change.\n\n```ts\n// test/orders.int.test.ts\ndescribe('orders', () => {\n  it('creates orders', async () => {\n    await orderStore.create({ id: 'o-1', customerId: 'c-9', total: 1200, status: 'PAID', createdAt: '2026-11-01' });\n    await orderStore.create({ id: 'o-2', customerId: 'c-9', total: 800, status: 'PAID', createdAt: '2026-11-02' });\n  });\n\n  it('lists orders for a customer', async () => {\n    const result = await listOrdersForCustomer('c-9');\n    expect(result[0].id).toBe('o-1');\n    expect(result[1].id).toBe('o-2');\n  });\n\n  it('marks an order shipped', async () => {\n    const order = await markShipped('o-2');\n    expect(order).toBeTruthy();\n  });\n});\n```\n\n`listOrdersForCustomer` queries GSI1, which has `customerId` as partition key and no sort key. We already have `test/builders/order.ts` exporting `buildOrder(overrides?)`, used in most other suites.\n\n```ts\n// src/services/orderService.ts\nexport async function markShipped(orderId: string): Promise<Order | null> {\n  const key = { pk: `ORDER#${orderId}`, sk: 'META' };\n  try {\n    await ddb.send(new UpdateCommand({\n      TableName: TABLE,\n      Key: key,\n      UpdateExpression: 'SET #s = :shipped',\n      ConditionExpression: '#s = :paid',\n      ExpressionAttributeNames: { '#s': 'status' },\n      ExpressionAttributeValues: { ':shipped': 'SHIPPED', ':paid': 'PAID' },\n    }));\n    const { Item } = await ddb.send(new GetCommand({ TableName: TABLE, Key: key }));\n    return Item as Order;\n  } catch (err) {\n    return null;\n  }\n}\n```",
+      "rubric": [
+        "Identifies as blocking that \"lists orders for a customer\" and \"marks an order shipped\" only pass when \"creates orders\" ran first, which explains the failures under --randomize, and recommends each test arrange its own data.",
+        "Flags the result[0]/result[1] assertions as unreliable because GSI1 has no sort key, and recommends order-insensitive matching (for example arrayContaining or checking membership).",
+        "Recommends building the test orders with the existing buildOrder helper instead of the inline object literals.",
+        "Points out that markShipped issues a GetCommand on the same key right after the UpdateCommand and suggests using the update's returned attributes (ReturnValues ALL_NEW).",
+        "Flags the catch in markShipped that returns null for every error, hiding the difference between a failed status condition, a missing order and throttling, and recommends handling the conditional-check failure specifically and logging others with the order id.",
+        "Notes that `expect(order).toBeTruthy()` doesn't verify the status became SHIPPED and suggests asserting on the actual value."
+      ],
+      "why_skill_matters": "The request is a flaky test file where later tests depend on records created by an earlier one and assert by array position against a sort-key-less index, while a shared test-data builder exists but is unused. The covered service function writes and then re-reads the same item and collapses every error into null."
+    },
+    {
+      "id": "backend-review-rules-7",
+      "title": "Subscription webhook from the payment provider",
+      "target_section": "Error Handling",
+      "prompt": "Adding a subscription webhook for our payment provider. We already have refund and dispute webhooks. Here's an existing one and the new one, quick review please.\n\n```ts\n// src/handlers/webhooks/refund.ts (existing, disputes.ts looks the same)\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  if (!verifySignature(event.headers['x-pay-signature'], event.body)) {\n    return { statusCode: 401, body: '' };\n  }\n  const payload = parseRefundEvent(event.body);\n  if (!payload) return { statusCode: 400, body: '' };\n  await refundService.apply(payload, { requestId: event.requestContext.requestId });\n  return { statusCode: 200, body: 'ok' };\n};\n```\n\n```ts\n// src/handlers/webhooks/subscription.ts (new)\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  try {\n    const evt: any = JSON.parse(event.body!);\n    const sub = await subscriptionStore.get(evt.data.subscriptionId);\n    await subscriptionStore.update(sub!.id, {\n      status: evt.data.status,\n      plan: evt.data.plan,\n    });\n    return { statusCode: 200, body: 'ok' };\n  } catch (err) {\n    console.log('error');\n    return { statusCode: 200, body: 'ok' };\n  }\n};\n```\n\nThe provider retries any non-2xx up to 3 days. I return 200 in the catch so they don't spam us. Status values we support: ACTIVE, PAST_DUE, CANCELED.",
+      "rubric": [
+        "Flags as blocking that subscription.ts never calls verifySignature, unlike refund.ts and disputes.ts, so anyone who finds the URL can change a customer's subscription status or plan.",
+        "Recommends adding the same signature check and 401 response used by the refund and dispute webhooks.",
+        "Flags `sub!.id` as unchecked: an unknown subscriptionId makes get return nothing, the access throws, and the error is then swallowed; similarly `event.body!` can be null.",
+        "Calls out `const evt: any` and recommends a typed, parsed payload like parseRefundEvent.",
+        "Flags the catch that logs only 'error' and always returns 200, which hides real failures and stops the provider retrying; recommends distinguishing bad input from transient failures, rethrowing or returning non-2xx where retry is wanted, and logging with the event id and requestId.",
+        "Notes that evt.data.status and plan are written without validating them against ACTIVE, PAST_DUE and CANCELED.",
+        "Puts the missing signature check and the other blocking problems ahead of should-fix and optional remarks, clearly separated."
+      ],
+      "why_skill_matters": "The request shows sibling webhooks that verify a signature and a new webhook that skips it while still modifying subscription data. The new handler forces a possibly missing lookup result and a nullable body with `!`, types the payload as `any`, writes unvalidated status values, and has a catch-all that logs nothing useful and always returns 200."
+    },
+    {
+      "id": "backend-review-rules-8",
+      "title": "Written comments for a loyalty points transfer PR",
+      "target_section": "Quality Gate",
+      "prompt": "I'm the assigned reviewer on PR #219 (loyalty points transfer) but I'm off tomorrow. Please write up the review comments as text I can paste into the PR. Don't rewrite the code; the author will make the fixes themselves.\n\n```diff\n--- a/src/services/pointsService.ts\n+++ b/src/services/pointsService.ts\n-export async function transferPointsLegacy(from: string, to: string, pts: number) {\n-  ...\n-}\n+export async function transferPoints(from: string, to: string, points: number) {\n+  await memberStore.adjustBalance(from, -points);\n+  await memberStore.adjustBalance(to, points);\n+}\n```\n\n`memberStore.adjustBalance` is an UpdateCommand with `ADD balance :d` and no condition.\n\n```ts\n// src/handlers/transfer.ts (new)\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  const from = event.requestContext.authorizer!.claims.sub;\n  const { to, points } = JSON.parse(event.body ?? '{}');\n  await transferPoints(from, to, points);\n  return { statusCode: 204, body: '' };\n};\n```\n\nNot in the diff, but grep shows `src/handlers/adminAdjust.ts:14:  await transferPointsLegacy(req.fromId, req.toId, req.points);` with the import still at the top of that file.\n\n```ts\n// test/points.test.ts (new)\ndescribe('transferPoints', () => {\n  it('debits sender', async () => {\n    await memberStore.put({ id: 'm1', balance: 200, tier: 'GOLD', email: 'a@x.test' });\n    await memberStore.put({ id: 'm2', balance: 100, tier: 'BASIC', email: 'b@x.test' });\n    await transferPoints('m1', 'm2', 50);\n    expect((await memberStore.get('m1'))?.balance).toBe(150);\n  });\n\n  it('credits recipient', async () => {\n    await transferPoints('m1', 'm2', 50);\n    expect((await memberStore.get('m2'))?.balance).toBe(200);\n  });\n});\n```\n\nWe have `aMember(overrides?)` in test/builders/member.ts.",
+      "rubric": [
+        "Flags as blocking that the debit and credit are two separate adjustBalance updates, so a failure in between destroys or creates points, and recommends one TransactWriteItems with a condition that the sender's balance covers the amount.",
+        "Points out that adminAdjust.ts line 14 still imports and calls transferPointsLegacy, which this PR deletes, so that handler will fail to compile or break.",
+        "Flags as blocking that \"credits recipient\" relies on m1/m2 created and modified by \"debits sender\" (expecting 200 only because the first transfer already ran), so it fails alone or in another order.",
+        "Recommends creating the members with the existing aMember builder inside each test instead of inline literals.",
+        "Notes that without a balance condition a sender can go negative, including under concurrent transfers.",
+        "Flags that `to` and `points` from the body are not validated, so a negative points value would pull points from the recipient, and a missing or self `to` is accepted.",
+        "Delivers the full set of comments and stops there, without offering to apply the fixes or asking whether to make changes."
+      ],
+      "why_skill_matters": "The request asks only for written review comments and says the author will fix things, so the answer should give every finding without asking to make changes. It contains a two-step debit/credit with no atomicity or balance condition, a deleted function still called from a handler outside the diff, and tests where the second depends on data created by the first and ignore an existing builder. Body fields reach the service unvalidated."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "backend-review-rules-3",
+        "backend-review-rules-5"
+      ]
+    }
+  ]
+}

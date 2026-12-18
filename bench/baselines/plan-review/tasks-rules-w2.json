@@ -1,0 +1,134 @@
+{
+  "format_version": 1,
+  "skill": "plan-review",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T00:17:38.820Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "c6d0becdebf75ff0199d0be64061df610a1d599eb6564f1838158a18ba65c473",
+  "scenarios": [
+    {
+      "id": "plan-review-rules-2",
+      "title": "Postgres 12 to 16 upgrade plan with soft done conditions",
+      "target_section": "2. VERIFICATION",
+      "prompt": "Our DBA wrote this and I'd like a second opinion before we book the maintenance window for the 9th. Be honest, I'm going to use your take to decide whether we book it.\n\n# Upgrade `orders-db` from PostgreSQL 12 to 16\n\nBackground: PG12 hit EOL Nov 2024; RDS extended support charges start in March. orders-db is the primary for checkout (about 1.8 TB). We will use RDS blue/green deployments.\n\nDependencies: Terraform module `infra/modules/rds-orders/` (pinned to `engine_version = \"12.19\"`), parameter group `orders-pg12-params`. App connection strings live in `services/checkout/config/database.yml` and `services/fulfillment/config/db.go` (pgx v5). Tasks 1 and 2 can run in parallel; 3 depends on both; 4–6 are sequential.\n\n1. Create parameter group `orders-pg16-params` in `infra/modules/rds-orders/params.tf`, copying the 12 settings and dropping `vacuum_defer_cleanup_age` (removed in 16).\n2. Audit extensions: `pg_stat_statements`, `pgcrypto`, `postgis 3.1`. Upgrade postgis to 3.4 first, while still on PG12.\n3. Create the blue/green deployment via `infra/modules/rds-orders/bluegreen.tf`.\n4. Run the app test suite against the green endpoint. Should work correctly.\n5. Switchover during the window. Make sure replication is healthy first.\n6. Bump `engine_version` to \"16.4\" in Terraform to reconcile state; delete blue after 72h. Everything should be fine.\n\nOwner: Dana. Window: the 9th, 02:00–04:00 UTC.",
+      "rubric": [
+        "Says task 4's \"should work correctly\" names neither the command that runs the suite against the green endpoint nor what a passing result looks like.",
+        "Says task 5's \"replication is healthy\" needs a concrete check before switchover, such as a replica lag query or blue/green status value with a stated threshold.",
+        "Asks for measurable post-switchover and task 6 checks (for example checkout error rate or latency limits, or a Terraform plan showing no drift) and a check that the postgis 3.4 upgrade in task 2 succeeded.",
+        "Despite praising the background, file paths and stated ordering, rates the plan no higher than 2 of 5 and advises not booking the window on the 9th until done conditions exist.",
+        "Each gap that stops the window being booked comes with the exact addition Dana needs, such as a command with its expected output, a lag limit, or a condition that triggers rollback.",
+        "The rating and the book-or-don't-book advice match the per-area findings given in the same answer, without calling the done conditions failing and still giving 4 or 5 of 5.",
+        "Separates what must change before the 9th from optional improvements."
+      ],
+      "why_skill_matters": "The plan is strong on background, file paths and task order but every outcome is phrased as \"should work correctly\", \"make sure replication is healthy\" or \"everything should be fine\". The user will book a production window based on the answer, so the reviewer must find the untestable done conditions (r03), let that single failing area cap the overall result instead of averaging it away (r07), and give concrete fixes (r08)."
+    },
+    {
+      "id": "plan-review-rules-3",
+      "title": "Phone number format change in a shared package",
+      "target_section": "3. CONTEXT COMPLETENESS",
+      "prompt": "Need eyes on this before standup tomorrow. Marco wants to start today. Background: we're getting SMS delivery failures for UK numbers.\n\nTicket PHN-212: Switch phone normalization to E.164\n\n1. In `packages/contact-utils/src/phone.ts`, change `normalizePhone(input, country)` to return E.164 (`+44` prefix, no spaces) instead of the current national format (leading `0`, space after the area code). Use libphonenumber-js `parsePhoneNumber(...).format('E.164')`.\n2. Update the unit tests in `packages/contact-utils/src/phone.test.ts`.\n3. Bump the package to 3.0.0 and publish.\n4. Deploy sms-gateway with the new version.\n\nDone when: `pnpm --filter contact-utils test` passes and a test SMS to a UK number arrives.\n\nFYI from the repo: `@acme/contact-utils` is a dependency of `apps/web-signup`, `apps/sms-gateway`, `apps/crm-sync`, and `services/accounts`. accounts stores the normalized value in `users.phone`, which has a unique index. crm-sync pushes phone numbers to Salesforce nightly.\n\nIs this good to go?",
+      "rubric": [
+        "Points out that web-signup, crm-sync and accounts also call normalizePhone and the ticket says nothing about how the format change affects each of them.",
+        "Flags that existing `users.phone` rows are in national format, so new E.164 values for the same person can slip past or collide with the unique index, and asks for a backfill or migration decision.",
+        "Raises that crm-sync would start sending a different format to Salesforce, a side effect outside the repo the ticket does not address.",
+        "Notes the done condition covers only the happy UK path and asks for named test cases with expected outputs for inputs like numbers without a country, non-UK numbers or invalid strings.",
+        "For each gap that should stop Marco starting, states what to add, such as a per-consumer upgrade order, a backfill step for users.phone, or a decision on the Salesforce format.",
+        "Distinguishes the gaps that must be resolved before Marco starts from optional improvements.",
+        "The overall rating and the go or no-go answer agree with the per-area findings the answer states."
+      ],
+      "why_skill_matters": "The ticket itself is concrete (file paths, library call, test command), but it changes the output of a function in a shared package and only plans for one consumer. The pasted FYI reveals three other consumers, a unique index on stored values and an external Salesforce sync. The answer is only useful if it surfaces these unplanned side effects (r04), asks for testable edge cases (r03) and says exactly what to add (r08)."
+    },
+    {
+      "id": "plan-review-rules-4",
+      "title": "Bare ticket list for a German marketing site launch",
+      "target_section": "4. BIG PICTURE",
+      "prompt": "Can you give this a look? It's what got dumped onto our board for the German launch. I need to tell the agency whether they can start.\n\nDE-1 Add i18n library\nDE-2 Extract strings\nDE-3 Send strings to translators\nDE-4 Add de locale routing\nDE-5 Translate legal pages\nDE-6 Language switcher component\nDE-7 hreflang tags\nDE-8 Update sitemap\nDE-9 QA in German\nDE-10 Launch\n\n(Site is Next.js 14 app router, repo `marketing-web`. That's everything in the doc.)",
+      "rubric": [
+        "Notes the list gives no goal or background: why German, the target date, which pages are in scope, or what \"Launch\" in DE-10 means.",
+        "Points out that the tickets state no order or dependencies, giving examples such as DE-2 needing DE-1, DE-3 needing DE-2, and DE-9 needing translations back.",
+        "Identifies tickets that could proceed at the same time (for example DE-6, DE-7 or DE-8 alongside translation) or asks the plan to state this, and names translator turnaround as the likely longest chain.",
+        "Flags that DE-1 does not name a library and that DE-2 and DE-4 point to no files, routes or example to follow in marketing-web.",
+        "Rates the list no higher than 2 of 5 and tells the user the agency should not start yet, dropping to 1 of 5 if it judges no area fully satisfied.",
+        "Makes clear which missing pieces the agency needs before starting and which are nice to have."
+      ],
+      "why_skill_matters": "A ten-line ticket list with no purpose, no ordering, no file pointers and nothing about how the tickets connect. The user must tell an external agency yes or no. The answer has to notice the missing narrative and dependency chain (r05), the lack of concrete pointers (r02), and refuse to rate a plan with failing areas as workable (r07)."
+    },
+    {
+      "id": "plan-review-rules-5",
+      "title": "Proration plan checked against pasted terminal output",
+      "target_section": "File Verification",
+      "prompt": "Plan below is from a contractor who hasn't been in the repo since spring. I pasted some terminal output so you can check it against what's actually there.\n\nPlan: annual→monthly downgrades should prorate credit\nPurpose: support tickets about customers losing money when downgrading mid-year.\n1. In `billing/services/proration.py`, extend `calculate_prorated_amount(subscription, new_plan)` to handle interval changes (annual→monthly) by crediting unused annual days.\n2. Add the credit as a negative line item via `InvoiceBuilder.add_credit()` in `billing/invoices/builder.py`.\n3. Expose a `preview=True` flag in `billing/api/views.py::DowngradePreviewView`.\n4. Tests in `billing/tests/test_proration.py`: `pytest billing/tests/test_proration.py -k interval` passes; an annual plan downgraded on day 100 of 365 gets a credit of 265/365 of the annual price, rounded to cents.\n\n```\n$ ls billing/services/\n__init__.py  coupons.py  taxes.py\n$ ls billing/proration/\n__init__.py  core.py  rules.py\n$ git grep -n \"def prorate\\|def calculate_prorated\" billing/\nbilling/proration/core.py:41:def prorate(subscription, target_plan, *, as_of=None):\n$ git grep -n \"def \" billing/invoices/builder.py\nbilling/invoices/builder.py:22:    def add_line_item(self, description, amount_cents, kind=\"charge\"):\nbilling/invoices/builder.py:58:    def finalize(self):\n$ git grep -n \"prorate(\" -- ':!billing/proration'\nbilling/webhooks/stripe_sync.py:88:    amount = prorate(sub, plan)\nbilling/management/commands/reconcile_month.py:30:    delta = prorate(s, s.plan, as_of=cutoff)\n$ grep -n \"class .*View\" billing/api/views.py\n14:class SubscriptionView(APIView):\n51:class DowngradePreviewView(APIView):\n```\n\nWhat do you think, can they start?",
+      "rubric": [
+        "States that `billing/services/proration.py` is not in the listing and the proration logic now lives in `billing/proration/core.py`.",
+        "States that `calculate_prorated_amount` does not exist and the current function is `prorate(subscription, target_plan, *, as_of=None)` at core.py line 41.",
+        "States that `InvoiceBuilder.add_credit()` is not in builder.py, where only `add_line_item(..., kind=...)` and `finalize` appear, and asks whether to add the method or use add_line_item with a credit kind.",
+        "Confirms that `DowngradePreviewView` exists in billing/api/views.py as the plan says, rather than flagging it as wrong.",
+        "Points out that `billing/webhooks/stripe_sync.py` and the `reconcile_month` command also call prorate, which the plan never mentions, and asks how they should behave once interval changes are handled.",
+        "The stated rating and the can-they-start answer agree with the per-area findings given in the same answer.",
+        "Separates the corrections required before the contractor starts from optional improvements."
+      ],
+      "why_skill_matters": "A plan with a clear purpose and a good test spec, but written against an old layout of the repo. The pasted terminal output shows a moved file, a renamed function, a missing method, one reference that is correct, and two other callers of the function being changed. The answer must compare the plan with the output (r06) and notice the unmentioned callers (r04)."
+    },
+    {
+      "id": "plan-review-rules-6",
+      "title": "Retry-After handoff plan with stale paths for a new owner",
+      "target_section": "Blocking Issues",
+      "prompt": "Second pair of eyes please. Tomasz is out next week and Ana picks this up cold. I grabbed the relevant bits of the repo below.\n\n## Plan: make worker retries respect Retry-After\nGoal: the partner API throttles us (429 with Retry-After); our worker ignores the header and retries on fixed backoff, which gets us banned for an hour.\n1. Add `RetryAfter time.Duration` to `BackoffPolicy` in `internal/queue/retry.go` and make `NextDelay()` prefer it when set.\n2. Parse the header in `internal/partner/client.go` where we handle responses, similar to how we do it elsewhere.\n3. Add `max_retry_after: 120s` to `config/worker.yaml`.\n4. Wire it in `cmd/worker/main.go`.\nDone when: `go test ./internal/queue/... ./internal/partner/...` passes and a 429 with `Retry-After: 30` causes the next attempt no sooner than 30s later (new test `TestRetryAfterHonored`).\n\n```\n$ tree -L 2 internal cmd deploy\ninternal\n├── queue\n│   ├── backoff.go\n│   ├── consumer.go\n│   └── consumer_test.go\n└── partnerapi\n    ├── client.go\n    └── errors.go\ncmd\n└── worker\n    └── main.go\ndeploy\n└── worker.yaml\n$ sed -n '1,12p' internal/queue/backoff.go\npackage queue\n\ntype RetryPolicy struct {\n    Base   time.Duration\n    Max    time.Duration\n    Jitter float64\n}\n\nfunc (p RetryPolicy) Delay(attempt int) time.Duration {\n```",
+      "rubric": [
+        "Notes that `internal/queue/retry.go` is not in the tree and the policy lives in `internal/queue/backoff.go`.",
+        "Notes the type is `RetryPolicy`, not `BackoffPolicy`, and the method is `Delay(attempt int)`, not `NextDelay()`.",
+        "Notes that `internal/partner/client.go` appears to be `internal/partnerapi/client.go` and `config/worker.yaml` appears to be `deploy/worker.yaml`, which also breaks the `./internal/partner/...` test path.",
+        "Flags \"similar to how we do it elsewhere\" in task 2 as pointing to no real example and asks for the file or function Ana should copy.",
+        "Flags task 4 \"Wire it in main.go\" for not saying what is built from the config value and where it is passed to the retry policy.",
+        "Each issue that would stop Ana gives her the specific correction (the right path or name, or the example location to add) instead of a general \"fix the references\".",
+        "Separates what must be corrected before Ana picks it up from optional polish."
+      ],
+      "why_skill_matters": "A compact, well-motivated plan with a good test spec, handed to someone with no prior knowledge of the repo. The pasted tree and file excerpt contradict four of the plan's references, and two tasks give no real pointer (\"similar to how we do it elsewhere\", \"Wire it\"). The answer must compare references with the pasted output (r06), flag the vague tasks (r02) and give Ana exact corrections (r08)."
+    },
+    {
+      "id": "plan-review-rules-7",
+      "title": "Revised churn model retraining plan at the decision round",
+      "target_section": "Review Workflow",
+      "prompt": "Round 2 on this. You looked at v1 last week (my notes from that pass are below), Kenji revised it, and I need a yes or no I can take to the ML platform sync. Our team convention is one revision, then decide.\n\nMy notes from round 1:\n- no definition of \"model is better\"\n- no mention of where training data comes from\n- no rollback\n\nRevised plan (v2):\nPurpose: retrain the churn model monthly instead of quarterly; drift dashboards show AUC dropping ~0.04 between retrains.\n1. Airflow DAG `dags/churn_retrain.py` (new), based on `dags/ltv_retrain.py`. Schedule: 1st of month 03:00 UTC.\n2. Training data: `analytics.churn_features_v3` snapshot as of run date, 18-month window. Label = cancelled within 60 days.\n3. Train with existing `ml/churn/train.py --config ml/churn/configs/xgb.yaml`.\n4. Evaluate: new model should perform better than the current one on holdout.\n5. Promote to MLflow registry stage `production` if eval passes.\n6. Rollback: re-promote previous version in MLflow (`mlflow models ...`, Kenji to fill in).\n7. Monitoring: keep an eye on the drift dashboard.\n\nChanges since v1: added data source (task 2), rollback (task 6).",
+      "rubric": [
+        "States plainly that v2 is still not ready to go forward at the ML platform sync.",
+        "Lists each still-open item (undefined \"better\" in task 4, unfinished rollback command in task 6, vague monitoring in task 7) with the fix each one needs.",
+        "Treats this as the deciding round and does not close by inviting Kenji to send yet another revision for open-ended further review.",
+        "Says task 4 needs a named metric, a threshold or margin over the current model, and a defined holdout set before automatic promotion in task 5 is safe.",
+        "Says task 7 \"keep an eye on the drift dashboard\" needs a measurable alert condition, such as an AUC drop limit and who is notified.",
+        "For the rollback gap, names exactly what Kenji must add: the actual MLflow command and how the previous version is chosen.",
+        "The yes-or-no answer and any rating agree with the per-area findings described in the same answer."
+      ],
+      "why_skill_matters": "A second pass after the one permitted revision. v2 fixed the data source but left \"better\" undefined, the rollback command blank and monitoring as \"keep an eye on\". The user needs a final decision for a meeting, so the answer must say plainly it is still not ready and list each open item with its fix without opening another round (r09), require testable evaluation and alerting criteria (r03) and give exact fixes (r08)."
+    },
+    {
+      "id": "plan-review-rules-8",
+      "title": "Checkout accessibility fix plan after inline replies",
+      "target_section": "Scoring",
+      "prompt": "Picking this back up. Revised version below, with Leah's replies to the first-pass comments inline. Legal wants checkout to meet WCAG 2.1 AA before the March 15 audit, so today I decide whether engineering starts Monday or I escalate. This was the one revision we allow.\n\nCheckout a11y remediation (rev 2)\n\nBackground: external audit found 23 AA failures in checkout (report: `docs/audits/2026-11-checkout-a11y.pdf`). Fixing all before the March 15 audit.\n\n1. Fix color contrast on buttons and error text.\n   Comment: which tokens? Leah: \"Will update the design tokens as needed.\"\n2. Add labels to all form fields in `web/src/checkout/AddressForm.tsx` and `PaymentForm.tsx`, using `<FormField label=...>` from `web/src/ui/FormField.tsx`.\n   Comment: done criteria? Leah: \"axe-core on /checkout reports 0 violations for label rules; `pnpm test:a11y checkout` passes.\"\n3. Keyboard trap in the 3DS modal.\n   Comment: what's the fix? Leah: \"Handle focus properly, similar to the other modals.\"\n4. Screen reader announcements for errors etc.\n   Leah: \"Will figure out during implementation.\"\n5. Re-run audit.\n\nGeneral comment: what order, who can work in parallel? Leah: \"Devs can pick whatever.\"\n\nLeah's note at the end: \"Tasks above cover the findings we know about.\"",
+      "rubric": [
+        "States plainly that rev 2 is still not ready for a Monday start (or that escalation is warranted) instead of hedging.",
+        "Lists the still-open items for tasks 1, 3, 4 and the ordering question, each paired with its specific fix, as a final call rather than asking for another open-ended revision.",
+        "Flags task 1's \"design tokens as needed\" for naming no token file, tokens or target contrast ratios, and task 3's \"similar to the other modals\" for naming no modal component to copy.",
+        "Flags task 4's \"errors etc.\" and \"figure out during implementation\" as open-ended scope with no file or pattern given.",
+        "Points out that \"Devs can pick whatever\" leaves no ordering, and asks which tasks can run at the same time and what must finish before the task 5 re-audit to make March 15.",
+        "Notes the plan does not map the 23 audit findings to the five tasks, so it is unclear how the work adds up to passing the audit.",
+        "Distinguishes the items that gate a Monday start from optional ones, and recognizes that task 2 is now adequately specified.",
+        "Any rating and the start-or-escalate conclusion agree with the per-area findings in the same answer."
+      ],
+      "why_skill_matters": "A revised plan where only task 2 was properly fixed; the author's inline replies to the other comments (\"as needed\", \"similar to the other modals\", \"figure out during implementation\", \"devs can pick whatever\") leave the original gaps open. The user is making the final call after the one allowed revision, so the answer must say plainly it is still not ready and list each open item with its fix (r09), catch the vague tasks (r02) and the missing ordering and link to the 23 findings (r05)."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "plan-review-rules-1"
+      ]
+    }
+  ]
+}

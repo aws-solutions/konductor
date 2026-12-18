@@ -1,0 +1,127 @@
+{
+  "format_version": 1,
+  "skill": "architecture-diagram-generation",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-16T23:33:55.241Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "811b5feaf594e6b27da4c7c2c68dee5fa59d586b2d3a3b54a65a0bcdcb6faee4",
+  "scenarios": [
+    {
+      "id": "architecture-diagram-generation-rules-1",
+      "title": "Concert ticket resale site moving off Heroku",
+      "target_section": "2. Service Scope Representation",
+      "prompt": "We're moving Gigstub (concert ticket resale) off Heroku next quarter and I need the target architecture as a draw.io diagram. Give me the XML so I can drop it into Confluence. Here's the design from our planning doc:\n\n- gigstub.com DNS hosted in Route 53, alias record to our AWS CDN distribution\n- AWS WAF web ACL attached to that CDN distribution (bot control, rate limit 2000 req / 5 min per IP)\n- CDN origin 1: internet-facing ALB in us-west-2, HTTPS 443\n- ALB forwards to an EC2 Auto Scaling group (Node.js, port 3000) in private subnets across 2 AZs\n- Aurora PostgreSQL (writer + 1 reader) in isolated subnets, port 5432\n- Seat holds (10-minute reservations) live in a DynamoDB table called seat-holds\n- Event poster images in an S3 bucket gigstub-posters-usw2 (us-west-2), served as CDN origin 2 via OAC\n- Outbound calls to the Stripe API go through NAT gateways\n- IAM instance role on the EC2s grants access to seat-holds and the poster bucket\n\nKeep it readable, product folks will look at it too, not just engineers.",
+      "rubric": [
+        "The CDN distribution, the gigstub.com Route 53 zone and the WAF web ACL on the CDN are drawn within the AWS account container but not inside the us-west-2 region container or the VPC.",
+        "The gigstub-posters-usw2 bucket and the seat-holds DynamoDB table are placed in the us-west-2 region container and outside the VPC.",
+        "An AWS account container encloses the us-west-2 region, the VPC and its subnets, even though the planning doc never mentions an account.",
+        "The ALB-to-EC2 link is labeled with port 3000, the EC2-to-Aurora link with 5432 or PostgreSQL, and the call to Stripe is labeled HTTPS.",
+        "The draw.io XML is complete and well-formed, no two shapes share an id, and each arrow's source and target refer to shapes defined in the file (for example the Aurora and seat-holds shapes).",
+        "A title placed at the top of the canvas names Gigstub and says the diagram shows its planned AWS production architecture."
+      ],
+      "why_skill_matters": "The request is a single-region design with a CDN, public DNS and a CDN-attached firewall in front of a load-balanced EC2 tier, plus a regional bucket and NoSQL table, with no mention of accounts. It makes scope placement of edge services (r01), regional placement of storage (r02), the account container (r07) and port/protocol labels (r06) matter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-2",
+      "title": "Soil sensor pipeline from a CDK stack",
+      "target_section": "3. Connection and Data Flow Standards",
+      "prompt": "FieldPulse here (soil moisture sensors for orchards). Our ops runbook needs a draw.io diagram, XML output please. On-call folks mostly care about how data moves and what pages them. Stack is in ca-central-1, relevant CDK bits:\n\n```ts\nconst vpc = new ec2.Vpc(this, 'FarmVpc', { maxAzs: 2, natGateways: 1 });\nconst db = new rds.DatabaseInstance(this, 'ReadingsDb', {\n  engine: rds.DatabaseInstanceEngine.postgres({ version: PG16 }),\n  vpc, vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },\n});\nconst ingestQueue = new sqs.Queue(this, 'IngestQueue', { deadLetterQueue: { queue: dlq, maxReceiveCount: 5 } });\nnew iot.TopicRule(this, 'MoistureRule', {\n  sql: iot.IotSql.fromStringAsVer20160323(\"SELECT * FROM 'fieldpulse/+/moisture'\"),\n  actions: [new actions.SqsQueueAction(ingestQueue)],\n});\nconst rawBucket = new s3.Bucket(this, 'RawReadings');\nconst normalizeFn = new lambda.Function(this, 'NormalizeFn', { runtime: PY312, handler: 'normalize.handler', code });\nnormalizeFn.addEventSource(new SqsEventSource(ingestQueue));\nrawBucket.grantWrite(normalizeFn);   // writes parquet files\nconst writerFn = new lambda.Function(this, 'WriterFn', {\n  runtime: PY312, handler: 'writer.handler', code,\n  vpc, vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },\n});\nrawBucket.addEventNotification(s3.EventType.OBJECT_CREATED, new s3n.LambdaDestination(writerFn));\ndb.connections.allowDefaultPortFrom(writerFn);  // inserts rows\n\n// alarms\nnew cw.Alarm(this, 'DlqNotEmpty', { metric: dlq.metricApproximateNumberOfMessagesVisible(), threshold: 0 })\n  .addAlarmAction(new cwActions.SnsAction(opsAlerts));   // opsAlerts -> PagerDuty HTTPS subscription\nnew cw.Alarm(this, 'DbCpuHigh', { metric: db.metricCPUUtilization(), threshold: 80 })\n  .addAlarmAction(new cwActions.SnsAction(opsAlerts));\n\n// logs: both functions' log groups -> subscription filter -> Firehose 'fp-logs' -> bucket fieldpulse-logs-cac1\n```",
+      "rubric": [
+        "WriterFn is drawn within the private-with-egress subnets of FarmVpc.",
+        "NormalizeFn is drawn at the ca-central-1 region level, outside FarmVpc.",
+        "The DlqNotEmpty/DbCpuHigh alarm path to the opsAlerts topic and PagerDuty uses an arrow color different from the sensor data path (IoT rule, IngestQueue, NormalizeFn, RawReadings, WriterFn, ReadingsDb).",
+        "The log shipping path from the function log groups through Firehose fp-logs to fieldpulse-logs-cac1 has its own color, distinct from both the alarm path and the sensor data path.",
+        "The RawReadings bucket and the fieldpulse-logs-cac1 bucket are placed in the ca-central-1 region and not inside FarmVpc.",
+        "The XML is well-formed with unique ids, the WriterFn shape's parent is a subnet container defined in the file, and the arrows to ReadingsDb point at shapes that exist."
+      ],
+      "why_skill_matters": "A CDK stack with two Lambda functions, one attached to VPC subnets and one not, plus an alarm-to-pager path and a log shipping pipeline alongside the sensor data path. It makes Lambda placement by attachment (r03), color-coding of flow types (r05) and regional placement of buckets (r02) matter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-3",
+      "title": "Law firm internal tools network handover",
+      "target_section": "4. Add AWS Services",
+      "prompt": "hey, need a draw.io xml diagram of the internal tools network at Brightwater Legal for the IT handover doc. notes from the outgoing contractor, pasted as-is:\n\nregion eu-west-2, one AWS account\n- docs-vpc 10.10.0.0/16: ECS Fargate running the document search app, private subnets, 2 AZs\n- billing-vpc 10.20.0.0/16: EC2 running the billing app + RDS MySQL\n- shared-vpc 10.30.0.0/16: Route 53 Resolver inbound endpoint (2 ENIs, one per AZ, private subnets) + Client VPN endpoint associated with shared-vpc\n- transit gateway connecting all three VPCs\n- private hosted zone bwlegal.internal, associated with docs-vpc, billing-vpc and shared-vpc. records: search.bwlegal.internal, billing.bwlegal.internal\n- staff laptops connect via Client VPN, their DNS points at the inbound resolver IPs, which answer from bwlegal.internal\n- lambda \"cert-rotator\": attached to billing-vpc private subnets, rotates internal TLS certs on the billing EC2s\n- lambda \"matter-export\": not attached to any VPC, runs nightly via EventBridge, copies exported matter files from S3 bucket bwl-exports to Glacier Deep Archive\n\nnothing fancy, just accurate. the next person has to debug DNS with this.",
+      "rubric": [
+        "The Route 53 Resolver inbound endpoint is placed in the private subnets of shared-vpc (one ENI per AZ), not floating at region level.",
+        "The bwlegal.internal private hosted zone is drawn outside all three VPCs, with a link to each of docs-vpc, billing-vpc and shared-vpc.",
+        "The cert-rotator function sits within billing-vpc's private subnets.",
+        "The matter-export function sits at the eu-west-2 region level, outside every VPC.",
+        "The bwl-exports bucket is drawn in eu-west-2 and not inside any VPC.",
+        "The XML is well-formed, ids are unique across all three VPCs' shapes, and the zone-association links and transit gateway attachments reference shapes defined in the file."
+      ],
+      "why_skill_matters": "Contractor notes describe three VPCs, a resolver inbound endpoint, a private hosted zone associated with all three, and two Lambda functions with different VPC attachment. It makes resolver/zone placement (r04), Lambda placement by attachment (r03) and regional bucket placement (r02) matter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-4",
+      "title": "University genomics pipeline across an AWS org",
+      "target_section": "2. Break Down Complexity",
+      "prompt": "I run cloud for Hollins University Research Computing. The data governance committee is about to sign off on hosting identifiable patient-derived sequencing data, and they've asked for draw.io diagrams (XML) of the genomics pipeline. They specifically want to see where that data enters and leaves each account and network.\n\nOur AWS org:\n- management: org root, billing only\n- security-audit: GuardDuty delegated admin, Security Hub\n- log-archive: org CloudTrail bucket, VPC flow log bucket\n- network-hub: Transit Gateway, hub VPC with Route 53 Resolver inbound and outbound endpoints, Direct Connect to campus\n- shared-services: private hosted zone research.hollins.internal\n- genomics-dev and genomics-prod: the pipeline\n- climate-sim-prod: HPC cluster for the climate group, unrelated\n- sandbox-01 through sandbox-14: student sandboxes\n\nGenomics pipeline (same in dev and prod, prod is the real one):\n- researchers on campus open portal.research.hollins.internal; campus DNS forwards that zone to the inbound endpoints over Direct Connect\n- outbound endpoints forward hollins.edu queries back to campus DNS\n- research.hollins.internal is associated with the hub VPC, the genomics-prod VPC and the genomics-dev VPC\n- traffic from campus reaches the genomics VPCs via Transit Gateway\n- portal: internal ALB + ECS service in private subnets (HTTPS 443)\n- portal submits jobs to AWS Batch (EC2 compute in private subnets), Batch reads/writes FSx for Lustre and an S3 bucket hollins-genomics-prod-data (us-east-1)\n- CloudTrail and VPC flow logs from both genomics accounts land in log-archive\n\nRegion is us-east-1 for everything.",
+      "rubric": [
+        "The genomics diagrams leave out climate-sim-prod and the sandbox-01 to sandbox-14 accounts, showing only accounts the pipeline touches (such as network-hub, shared-services, log-archive and the genomics accounts).",
+        "A diagram depicts genomics-prod specifically, with its cross-account links drawn to network-hub (Transit Gateway) and to log-archive (CloudTrail and flow logs).",
+        "The inbound and outbound resolver endpoints are placed in subnets of the network-hub hub VPC.",
+        "The research.hollins.internal zone is outside every VPC and linked to the hub VPC and the genomics VPC(s) it is associated with.",
+        "The diagram visibly marks the crossings from campus into AWS over Direct Connect, from network-hub into the genomics-prod account, and from genomics-prod to log-archive.",
+        "Each delivered XML is well-formed, ids are unique even where dev and prod repeat the same services, and cross-account arrows reference shapes that exist in that file."
+      ],
+      "why_skill_matters": "A large org listing with participating and unrelated accounts, dev and prod copies of the same pipeline, resolver endpoints in a hub VPC and a private zone shared across VPCs, requested by a committee who need to see where sensitive data crosses accounts and networks. It makes account selection and production focus (r09), resolver/zone placement (r04) and marked crossing points (r08) matter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-5",
+      "title": "Telehealth vendor security questionnaire diagram",
+      "target_section": "4. Standardized AWS Icons and Formatting",
+      "prompt": "A hospital customer's vendor security team sent us this. Can you produce the diagram as draw.io XML? Their ask, then our setup.\n\n> St. Aldric Health, Vendor Assessment, Section 7.2: Provide a network and data flow diagram of the production environment that will hold St. Aldric patient data. Reviewers must be able to identify every point at which PHI moves between networks or between parties, including third-party processors.\n\nCarely video visits, production, us-east-1:\n- app.carely.health in Route 53, pointing at our AWS CDN distribution\n- AWS WAF web ACL on the CDN distribution\n- the CDN forwards /api/* to API Gateway (REST, regional) for scheduling\n- API Gateway invokes a scheduling Lambda (no VPC) that reads/writes a DynamoDB table appointments\n- Cognito user pool for patient and clinician sign-in\n- Video: browsers join Amazon Chime SDK meetings directly (WebRTC media over UDP 3478, signaling over TLS 443)\n- Visit notes: API Gateway VPC Link to an NLB, then an ECS Fargate notes service on port 8443 in private subnets\n- Notes service stores notes in RDS PostgreSQL (port 5432, encrypted)\n- Notes service sends audio for transcription to ScribeWorks (third-party medical transcription vendor) over HTTPS 443 via NAT gateway, receives JSON transcripts back via webhook to API Gateway",
+      "rubric": [
+        "The diagram marks where patient traffic crosses from the public internet into the CDN/WAF edge, and where it passes from API Gateway into the VPC through the VPC Link.",
+        "The diagram marks the point where audio leaves AWS to ScribeWorks, identifying it as a third party outside Carely's environment.",
+        "The Chime link is labeled with UDP 3478 and/or TLS 443 (WebRTC), the ScribeWorks link with HTTPS 443 and audio or JSON transcripts, and the notes-to-RDS link with 5432.",
+        "The CDN distribution, its WAF web ACL and the app.carely.health Route 53 zone are within the account but not inside the us-east-1 region container or the VPC.",
+        "The appointments DynamoDB table is placed in us-east-1 and outside the VPC.",
+        "The XML is well-formed, every shape id is unique, and the ScribeWorks outbound and webhook arrows point to shapes defined in the file."
+      ],
+      "why_skill_matters": "A vendor questionnaire asks for a diagram showing every point where patient data moves between networks or parties, with a design that includes an edge layer, a VPC Link into private subnets, and a third-party processor. It makes marking crossing points (r08), protocol/port labels (r06), edge service placement (r01) and regional table placement (r02) matter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-7",
+      "title": "Food bank volunteer shift signup for a grant",
+      "target_section": "1. Review Use-Case Requirements",
+      "prompt": "I volunteer for Riverbend Food Bank and set up their volunteer shift signup on AWS last year. The board wants \"a picture of how it works\" for a grant application due Friday. Could you make it as draw.io xml?\n\nSetup:\n- React static site in an S3 bucket in us-east-2\n- the AWS CDN in front of it, domain shifts.riverbendfood.org in Route 53, ACM cert\n- signup form posts to API Gateway (HTTP API) which calls a Node Lambda\n- Lambda reads/writes a DynamoDB table called Shifts\n- Lambda sends confirmation emails with SES\n- coordinators log in through Cognito to see who signed up\n\nThat's it, it's tiny. Board members aren't technical.",
+      "rubric": [
+        "An AWS account container encloses the us-east-2 region and its services, even though the user never mentions an account.",
+        "The CDN distribution and the shifts.riverbendfood.org Route 53 zone are drawn within the account but not inside the us-east-2 region container.",
+        "The React site bucket and the Shifts DynamoDB table are placed in the us-east-2 region container.",
+        "The Node Lambda is drawn at us-east-2 region level, and no VPC or subnet is invented to hold it.",
+        "The XML is complete and well-formed, ids are unique, and the arrows between API Gateway, Lambda, Shifts and SES reference shapes defined in the file.",
+        "A title at the top of the diagram names Riverbend Food Bank's volunteer shift signup and says what the picture shows."
+      ],
+      "why_skill_matters": "A tiny serverless app in one region, with no accounts mentioned and no VPC at all, for a non-technical audience. It makes drawing the account container anyway (r07), keeping the CDN and Route 53 out of the region (r01), regional placement of storage (r02) and a non-VPC Lambda at region level (r03) matter."
+    },
+    {
+      "id": "architecture-diagram-generation-rules-8",
+      "title": "Live quiz platform diagram for an SRE wiki",
+      "target_section": "5. Create Connections",
+      "prompt": "Quizlark (K-12 live quiz platform). We're starting an SRE wiki and the first page needs a diagram of the live quiz flow, draw.io XML.\n\nOur AWS accounts: quizlark-prod, quizlark-staging, quizlark-logs (central log archive), quizlark-billing (finance's Stripe reconciliation jobs, nothing to do with quizzes), quizlark-ml-sandbox.\n\nProd, us-east-1:\n- students' tablets hit an ALB over HTTPS 443, then ECS Fargate quiz-api on port 8080 in private subnets (2 AZs)\n- quiz-api uses ElastiCache Redis (6379) pub/sub for live leaderboards; leaderboard updates are pushed back to the tablets over the open WebSocket\n- quiz-api stores answers in Aurora MySQL (3306)\n- quiz-api drops essay answers on an SQS queue, a grader ECS service consumes them\n- teacher gradebook export: quiz-api calls the Clever API (HTTPS, OAuth 2.0, JSON)\n- CloudWatch alarms on p99 latency and ALB 5xx go to an SNS topic, which pages Opsgenie\n- all container logs go to CloudWatch Logs, then Kinesis Firehose, then an S3 bucket owned by quizlark-logs (cross-account delivery)\n\nStaging mirrors prod but with one AZ and smaller instances.",
+      "rubric": [
+        "The live quiz diagram includes quizlark-prod and quizlark-logs and leaves out quizlark-billing and quizlark-ml-sandbox.",
+        "The diagram depicts the prod environment (2 AZs) rather than staging, and draws the Firehose delivery as a link from the quizlark-prod account container into the bucket inside the quizlark-logs container.",
+        "The p99/5xx alarm path to SNS and Opsgenie uses a different arrow color from both the tablet request path and the log path to quizlark-logs.",
+        "The leaderboard updates pushed back to the tablets over the WebSocket are drawn with a dashed arrow.",
+        "The quiz-api links are labeled with 6379 for Redis, 3306 for Aurora and HTTPS/JSON for the Clever API.",
+        "The XML is well-formed, ids are unique, and the cross-account Firehose arrow's source and target are shapes defined in the file."
+      ],
+      "why_skill_matters": "A team with five accounts, only two of which take part in the live quiz flow, a staging copy of prod, a cross-account log delivery, an alarm path, push-back traffic over WebSocket and several protocol-specific connections. It makes account selection and prod focus (r09), color-coding and dashed return traffic (r05) and protocol/port labels (r06) matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "architecture-diagram-generation-rules-6"
+      ]
+    }
+  ]
+}
