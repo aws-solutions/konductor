@@ -282,20 +282,28 @@ test('a batch write that cannot be read goes back once to the writer; the repair
   assert.equal(r.calls().length, n, 'a rerun reads the repair back');
 });
 
-test('a batch write that fails its repair too drops that batch, the other batch still runs, and a rerun does not ask again', (t) => {
+// 12-19 row 71b: program-decision-docs' b.write and its repair both closed the last task with a stray ']', so batch b
+// had 0 tasks and the replacement round never ran (it ran only after a recheck). An empty batch now gets it too.
+test('a batch write that fails its repair too goes to the replacement round, which writes the batch, and a rerun reads it back', (t) => {
   const r = rig(t);
   const env = { FAKE_KP_LOG: r.log, FAKE_KP_BROKEN_FIRST: 'skill-write:2', FAKE_KP_COUNTER: path.join(r.root, 'count') };
-  // An empty batch fails the baseline format as a thin one does (under 5 tasks), after the record is written.
-  const thin = /tasks-a\.json: scenarios: needs at least 5 entries, got 0/;
-  assert.throws(() => withEnv(env, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid })), thin);
-  const record = JSON.parse(fs.readFileSync(path.join(r.paid.workDir, 'author-record.json'), 'utf8'));
-  assert.deepEqual([...new Set(record.dropped.map((d) => d.batch))], ['a'], 'the record is rewritten with the drop');
-  assert.equal(record.dropped.length, 8);
-  assert.ok(record.dropped.every((d) => /a\.write\.repair1: the reply of glm-5 could not be read/.test(d.note)), JSON.stringify(record.dropped[0]));
-  assert.deepEqual(r.calls().filter((c) => c === 'glm-5 skill-write').length, 3, 'a.write, its repair, b.write: no hand fix, no third try');
+  const res = withEnv(env, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.equal(res.status, 'written', JSON.stringify(res));
+  const steps = path.join(r.paid.workDir, 'steps');
+  assert.ok(['a.write.bad-1.json', 'a.write.repair1.bad-1.json', 'a.replace.json', 'a.rereview.json'].every((f) => fs.existsSync(path.join(steps, f))));
+  assert.deepEqual(r.calls().filter((c) => c === 'glm-5 skill-write').length, 4, 'a.write, its repair, a.replace, b.write: no hand fix');
+  assert.ok(!fs.existsSync(path.join(steps, 'a.fix.json')), 'the replacement round has no fix after it');
   const n = r.calls().length;
-  assert.throws(() => withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid })), thin);
-  assert.equal(r.calls().length, n, 'a dropped write stays dropped until --redo-batch a');
+  withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.equal(r.calls().length, n, 'a rerun reads the replacement back');
+});
+
+test('a batch whose write, repair and replacement all fail to read stops the skill, and nothing is written', (t) => {
+  const r = rig(t);
+  const env = { FAKE_KP_LOG: r.log, FAKE_KP_BROKEN_FIRST: 'skill-write:3', FAKE_KP_COUNTER: path.join(r.root, 'count') };
+  assert.throws(() => withEnv(env, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid })), /a\.replace: the reply of glm-5 could not be read/);
+  assert.deepEqual(r.calls().filter((c) => c === 'glm-5 skill-write').length, 3, 'a.write, its repair, a.replace: no fourth try');
+  assert.ok(!fs.existsSync(path.join(r.out, SKILL)), 'no draft');
 });
 
 // 12-18 row 71: glm-5 wrote "This skill is for ..." as the request_context of 2 skills, which the vote's leak gate

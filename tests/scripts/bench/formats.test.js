@@ -423,6 +423,28 @@ test('rules: source paths and unresolved entries must lie inside the skill of th
   );
 });
 
+// 12-19, row 71b: policy-validation's SKILL.md opens iam-policy-design/references/compliance-checklists.md, so its
+// subject unit (cap/subjectunit.js) lists that file, and the rules file of every author run failed this check.
+test('rules: a source path may be a references/ or scripts/ file of another skill, as the subject unit lists it', () => {
+  for (const listName of ['paths', 'unresolved']) {
+    assert.deepEqual(
+      sourceErrors(`source.subject.${listName}`, [
+        'brew-log/SKILL.md',
+        'iam-policy-design/references/compliance-checklists.md',
+        'other-skill/scripts/score.py',
+      ]),
+      [],
+      listName,
+    );
+    for (const outside of ['other-skill/SKILL.md', 'other-skill/notes.md', 'other-skill/evals/references/x.md'])
+      assert.match(
+        sourceErrors(`source.subject.${listName}`, [outside]).join(),
+        /must be inside the skill folder "brew-log"/,
+        `${listName}: ${outside}`,
+      );
+  }
+});
+
 test('rules: a very long source path is refused quickly, not scanned segment by segment', () => {
   const hostile = `a${'/a'.repeat(40000)}!`;
   const started = Date.now();

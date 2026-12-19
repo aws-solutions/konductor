@@ -425,10 +425,13 @@ const validateRules = makeValidator(
       errors.push(
         `skill: "${rulesFile.skill}" does not match the folder "${context.skill}"`,
       );
+    // The subject unit (cap/subjectunit.js) also lists a references/ or scripts/ file of another skill that SKILL.md
+    // opens by that skill's name (12-19: policy-validation opens iam-policy-design/references/...).
+    const otherSkillFile = /^[a-z0-9][a-z0-9-]*\/(?:references|scripts)\//;
     for (const listName of ['paths', 'unresolved'])
       (rulesFile.source?.subject?.[listName] ?? []).forEach(
         (skillPath, index) => {
-          if (!skillPath.startsWith(`${rulesFile.skill}/`))
+          if (!skillPath.startsWith(`${rulesFile.skill}/`) && !otherSkillFile.test(skillPath))
             errors.push(
               `source.subject.${listName}[${index}]: must be inside the skill folder "${rulesFile.skill}"`,
             );

@@ -237,7 +237,8 @@ function authorBatch({ batch, ctx, call, avoid, prior = [] }) {
   const { skillMd, ruleSet } = ctx;
   const ids = Array.from({ length: TASKS_PER_BATCH }, (_, i) => `${ctx.skill}-${batch}-${i + 1}`);
   const written = writeWithRepair(call, ctx.steps, batch, writePrompt(skillMd, ruleSet.rules, ids, avoid, ctx.skill), (j) => readTasks(j, ids));
-  if (written.unreadable) return { tasks: [], dropped: ids.map((id) => ({ id, note: written.unreadable })), fixed: [] };
+  // A write that could not be read after its repair leaves 0 tasks, so it gets the replacement round too (12-19 row 71b).
+  if (written.unreadable) return replaceBatch({ batch, ctx, call, avoid, prior, tasks: [], still: new Map(ids.map((id) => [id, written.unreadable])), fixed: [] });
   const drafts = written.tasks;
   const reviews = call(`${batch}.review`, REVIEWER, reviewPrompt(skillMd, ruleSet.rules, drafts), (j) => readReviews(j, ids));
   const failed = failedOf(reviews, batchNotes(ctx, drafts, prior));
@@ -378,8 +379,9 @@ const writeSteps = (batch) => [`${batch}.write`, `${batch}.write.repair1`];
 
 /**
  * A batch write with one repair by the same writer (D-474): a reply that cannot be read goes back once with its problems;
- * when the repair cannot be read either, the batch is dropped (no hand fix, no third try) and returns { unreadable }.
- * A saved repair is read back first, and a repair kept as unreadable (`.repair1.bad-*`) stays dropped until --redo-batch.
+ * when the repair cannot be read either, it returns { unreadable } (no hand fix) and authorBatch hands the empty batch to
+ * the replacement round. A saved repair is read back first, and a repair kept as unreadable (`.repair1.bad-*`) is not
+ * asked again until --redo-batch.
  */
 function writeWithRepair(call, steps, batch, prompt, parse) {
   const [first, repair] = writeSteps(batch);
