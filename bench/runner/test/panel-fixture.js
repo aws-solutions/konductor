@@ -11,7 +11,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 
 const CAL_PACK = 'e1daa0ab7c06';
-const JUDGES = ['gpt-5.6-luna', 'deepseek-3.2', 'qwen3-coder-next', 'glm-5', 'minimax-m2.5'];
+// amazon-ergo and grok-4.7: the calibrated kiro-cli seats (judge/calibrated-panel.json), so a routed panel can be drawn too.
+const JUDGES = ['gpt-5.6-luna', 'deepseek-3.2', 'qwen3-coder-next', 'glm-5', 'minimax-m2.5', 'amazon-ergo', 'grok-4.7'];
 const SCORE = path.join(__dirname, '..', '..', 'ops', 'rating-sheet', 'score.js');
 const IDS = ['c1', 'c2', 'c3', 'c4', 'c5'];
 // 47 items of 5 cells: Fable's 235 rated cells.

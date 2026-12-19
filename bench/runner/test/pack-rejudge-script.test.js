@@ -21,12 +21,16 @@ const WSD = path.join(__dirname, '..', '..', 'ops', 'workspace');
 const SH = path.join(WSD, 'run-pack-rejudge.sh');
 const REPO = path.resolve(__dirname, '..', '..', '..');
 const REV = loadPack('quality').revision;
-const PANEL = ['gpt-5.6-luna', 'deepseek-3.2', 'glm-5'];
+// The signed panel of 12-19 (owner): luna on opencode (USD), Ergo and grok on kiro-cli (credits), each on its calibrated backend.
+const PANEL = ['gpt-5.6-luna', 'amazon-ergo', 'grok-4.7'];
+// The panel.js rule tests below draw on glm-5 as the judge they make fail; panel.js itself does not route judges.
+const CAL_PANEL = ['gpt-5.6-luna', 'deepseek-3.2', 'glm-5'];
+const KIRO_PIN = '/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli';
 
 const FAKE_BENCH = `const fs = require('fs'); const path = require('path');
 const [cmd, ...rest] = process.argv.slice(2);
 const opt = (k) => { const i = rest.indexOf('--' + k); return i < 0 ? null : rest[i + 1]; };
-fs.appendFileSync(process.env.CALLS, cmd + ' ' + (opt('run') || '') + ' plan=' + rest.includes('--plan') + ' budget=' + opt('budget-usd') + ' judges=' + opt('judges') + ' out=' + opt('out') + '\\n');
+fs.appendFileSync(process.env.CALLS, cmd + ' ' + (opt('run') || '') + ' plan=' + rest.includes('--plan') + ' budget=' + opt('cap-usd') + ' credits=' + opt('cap-credits') + ' backend=' + opt('judge-backend') + ' kiro=' + opt('kiro-bin') + ' bad=' + (opt('budget-usd') !== null) + ' judges=' + opt('judges') + ' out=' + opt('out') + '\\n');
 if (cmd === 'report') {
   const o = opt('out'); fs.mkdirSync(path.join(o, 'charts'), { recursive: true });
   fs.writeFileSync(path.join(o, 'report.md'), '# report\\n'); fs.writeFileSync(path.join(o, 'report.json'), '{"schemaVersion":1}\\n');
@@ -35,7 +39,10 @@ if (cmd === 'report') {
 }
 if (rest.includes('--plan')) { console.log('judge plan: quality pack quality, revision ' + process.env.REV + '\\narm cues: none (every bundle is blind)\\nalready cached: 0 of 3 (free); live calls: 3'); process.exit(0); }
 const d = path.join(opt('run'), 'judge', 'quality-pack'); fs.mkdirSync(d, { recursive: true });
-fs.appendFileSync(path.join(d, 'credit-ledger.jsonl'), JSON.stringify({ at: new Date().toISOString(), kind: 'judge', unit: 'usd', judge: 'gpt-5.6-luna', usd: Number(process.env.FAKE_USD || 0.02), cached: false, ok: true }) + '\\n');
+const at = new Date().toISOString(); const id = require('crypto').randomUUID();
+fs.appendFileSync(path.join(opt('run'), 'judge', 'panel-ledger.jsonl'), [{ type: 'settle', id: id + 'u', unit: 'usd', judge: 'gpt-5.6-luna', usd: Number(process.env.FAKE_USD || 0.02), at },
+  { type: 'settle', id: id + 'c', unit: 'credits', judge: 'amazon-ergo', credits: Number(process.env.FAKE_CREDITS || 3), at }].map((e) => JSON.stringify(e)).join('\\n') + '\\n');
+if (process.env.FAKE_REFUSE) console.log('judgeError: budget reached (credits): spent 99 plus worst case 15 would pass the cap 100');
 const n = Number(fs.readFileSync(process.env.CALLS, 'utf8').split('\\n').filter((l) => l.startsWith('judge ') && l.includes('plan=false')).length);
 if (process.env.FAKE_FAIL_AT && n === Number(process.env.FAKE_FAIL_AT)) {
   fs.writeFileSync(path.join(opt('run'), 'judgments-quality.json'), '{"half":true}');
@@ -54,7 +61,7 @@ const mkRun = (d) => {
 };
 
 /** A real calibration on Fable's 235 rated cells (score.js --sheet sheet-fable.json --save) and a panel drawn from it, written after it. */
-function writePanel(t, file, { judges = PANEL, signedBy = 'owner', pack = REV, ...fx } = {}) {
+function writePanel(t, file, { judges = CAL_PANEL, signedBy = 'owner', pack = REV, ...fx } = {}) {
   const f = calibrationFixture(t, fx);
   writePanelFile(file, f, { judges, pack, signedBy });
   return f;
@@ -71,8 +78,8 @@ function setup({ panel = true, v5qDone = false } = {}) {
   if (v5qDone) { fs.mkdirSync(path.join(S, 'followup', 'v5q', 'report'), { recursive: true }); fs.writeFileSync(path.join(S, 'followup', 'v5q', 'report', 'report.md'), 'r\n'); }
   fs.writeFileSync(path.join(t, 'bench.js'), FAKE_BENCH);
   const panelFile = path.join(t, 'panel.json');
-  if (panel) writePanel(t, panelFile);
-  const env = { ...process.env, S, R: REPO, BENCH_JS: path.join(t, 'bench.js'), CALLS: path.join(t, 'calls'), REV, PACK_REV: REV, HOST_CHECK: '0', GIT_CHECK: '0', OWN_LOCK: path.join(t, 'lock'), PANEL_FILE: panelFile, POLL_S: '0', QWAIT_MAX: '1', REFS_REFUSED_FILE: path.join(t, 'REFUSED') };
+  if (panel) writePanel(t, panelFile, { judges: PANEL });
+  const env = { ...process.env, S, R: REPO, BENCH_JS: path.join(t, 'bench.js'), CALLS: path.join(t, 'calls'), REV, PACK_REV: REV, HOST_CHECK: '0', GIT_CHECK: '0', OWN_LOCK: path.join(t, 'lock'), PANEL_FILE: panelFile, POLL_S: '0', QWAIT_MAX: '1', REFS_REFUSED_FILE: path.join(t, 'REFUSED'), PACK_CREDITS: '600' };
   delete env.PACK_CAP;
   const snapshot = () => execFileSync('bash', ['-c', `cd "${path.join(S, 'followup')}" && find blind v5q -type f -exec sha256sum {} + | sort`]).toString();
   return { t, S, env, snapshot, out: path.join(S, 'followup', `pack-${REV}`) };
@@ -116,7 +123,7 @@ test('panel check (N3): panel.js re-scores the sheet from the records itself; ty
   assert.match(panelProblems({ ...p, kappa: { ...p.kappa, 'glm-5': 0.39 } }, at).join(), /glm-5: kappa 0\.39 does not match the re-scored 1\.00/);
   const low = writePanel(t, file, { low: ['glm-5'] });
   editCal(low, (c) => ({ ...c, judges: { ...c.judges, 'glm-5': { ...c.judges['glm-5'], kappa: 0.9 } } }));
-  writePanelFile(file, low, { judges: PANEL, pack: REV, kappa: { 'glm-5': 0.9 } });
+  writePanelFile(file, low, { judges: CAL_PANEL, pack: REV, kappa: { 'glm-5': 0.9 } });
   assert.match(problems(file), /glm-5: kappa -1\.00 is under 0\.4/, 'the file\'s own kappa is never trusted');
   writePanel(t, file);
   editCal(fx, (c) => ({ ...c, pack: '7a4704facfda' }));
@@ -125,7 +132,7 @@ test('panel check (N3): panel.js re-scores the sheet from the records itself; ty
   editCal(fx, (c) => ({ ...c, prefill: { from: 'fable' } }));
   assert.match(problems(file), /prefill/);
   writePanel(t, file);
-  fs.writeFileSync(fx.cal, JSON.stringify({ pack: 'e1daa0ab7c06', cells: 30, rated: 30, prefill: null, judges: Object.fromEntries(PANEL.map((j) => [j, { n: 30, agreement: 0.9, kappa: 0.8 }])) }));
+  fs.writeFileSync(fx.cal, JSON.stringify({ pack: 'e1daa0ab7c06', cells: 30, rated: 30, prefill: null, judges: Object.fromEntries(CAL_PANEL.map((j) => [j, { n: 30, agreement: 0.9, kappa: 0.8 }])) }));
   ago(fx.cal, 120);
   assert.match(problems(file), /not a score\.js --save file/, 'a hand-typed summary is refused');
 });
@@ -282,6 +289,53 @@ test('F2: a bench budget exit is a partial end; any other bench failure stays a 
   assert.match(x.stdout, /judge exit 1 on v4\/A\/t1\//);
   assert.doesNotMatch(x.stdout, /partial:/);
   assert.ok(!fs.existsSync(path.join(e.out, 'unjudged-A.txt')));
+});
+
+test('12-19: each judge runs on its own calibrated backend (bench judge --judge-backend panel, pinned kiro-cli), USD and credits each capped', () => {
+  const { env } = setup();
+  const r = run(env, ['A', '--foreground']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const j = judged(env);
+  assert.equal(j.length, 3);
+  assert.ok(j.every((l) => l.includes('backend=panel') && l.includes(`kiro=${KIRO_PIN}`) && l.includes('bad=false')), j.join('\n'));
+  assert.deepEqual(j.map((l) => l.match(/credits=([\d.]+)/)[1]), ['540', '537', '534'], 'PACK_CREDITS 600, less a 60-credit hold, less 3 settled a run');
+  assert.match(r.stdout, /cap USD 4 and 600 credits/);
+});
+
+test('12-19: the plan routes every judge and refuses one with no backend; a paid start needs the credit cap', () => {
+  const { env } = setup();
+  const p = run(env, ['A', '--plan']);
+  assert.equal(p.status, 0, p.stdout + p.stderr);
+  assert.match(p.stdout, /amazon-ergo \(ergo\): calibrated, kiro-cli, credits/);
+  assert.match(p.stdout, /gpt-5\.6-luna \(gpt\): calibrated, opencode \(Bedrock\), usd/);
+  assert.match(p.stdout, /check: every judge resolves on its backend: yes/);
+  assert.match(p.stdout, /credit cap: 600 credits \(PACK_CREDITS\)/);
+  const none = { ...env };
+  delete none.PACK_CREDITS;
+  assert.match(run(none, ['A', '--plan']).stdout, /credit cap: NOT APPROVED/);
+  const r = run(none, ['A', '--foreground']);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /no credit cap: the panel has kiro-cli judges .*PACK_CREDITS/);
+  assert.equal(judged(none).length, 0);
+  const odd = setup({ panel: false });
+  writePanel(odd.t, odd.env.PANEL_FILE, { judges: ['gpt-5.6-luna', 'deepseek-3.2', 'grok-4.7'] });
+  const q = run(odd.env, ['A', '--plan']);
+  assert.notEqual(q.status, 0);
+  assert.match(q.stdout, /deepseek-3\.2 has no backend in judge\/calibrated-panel\.json/);
+  assert.match(run(odd.env, ['A', '--foreground']).stdout, /does not route: .*deepseek-3\.2/);
+  assert.equal(judged(odd.env).length, 0);
+});
+
+test('12-19: a credit cap stop or a refused call (budget reached) is a partial end, never a judged run', () => {
+  const c = setup();
+  const r = run({ ...c.env, PACK_CREDITS: '125' }, ['A', '--foreground']);
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.match(r.stdout, /partial: 2 of 3 judged/);
+  const f = setup();
+  const x = run({ ...f.env, FAKE_REFUSE: '1' }, ['A', '--foreground']);
+  assert.equal(x.status, 3, x.stdout + x.stderr);
+  assert.match(x.stdout, /stopped on its budget on v4\/A\/t1\//);
+  assert.match(x.stdout, /partial: 0 of 3 judged/);
 });
 
 test('N1: a test PACK_CAP can only lower a step cap; a lost started-at never gives a step a fresh cap', () => {
