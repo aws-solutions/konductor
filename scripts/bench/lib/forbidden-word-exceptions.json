@@ -1,0 +1,9 @@
+{
+  "_comment": "Exact word forms a named skill may use although writer-gates.js FORBIDDEN refuses their stem. Each entry needs the owner's ruling. A form not listed (the singular, a verb form) and every other forbidden word stay refused for that skill too.",
+  "skills": {
+    "about-konductor": {
+      "allow": ["skills"],
+      "reason": "owner ruling 2026-12-19 on D-479: the skill explains konductor's agents, skills and SOPs, so 'skills' is its topic word, not a hint of a skill test; 'skill', 'benchmark' and the rest stay refused"
+    }
+  }
+}

@@ -506,15 +506,25 @@ const FORBIDDEN_PATTERNS = Object.freeze(
   }),
 );
 
-/** The forbidden words (see FORBIDDEN_PATTERNS) that `text` uses, as the entries of FORBIDDEN. */
-const forbiddenWordsIn = (text) =>
-  FORBIDDEN_PATTERNS.filter(({ pattern }) => pattern.test(text)).map(
-    ({ word }) => word,
-  );
+/** Per-skill word forms the owner allowed (forbidden-word-exceptions.json, each with its ruling). */
+const WORD_EXCEPTIONS = require('./forbidden-word-exceptions.json').skills;
 
-/** Problems for forbidden words in `text`, each prefixed with `label`. */
-const forbiddenWordProblems = (text, label) =>
-  forbiddenWordsIn(text).map(
+/**
+ * The forbidden words (see FORBIDDEN_PATTERNS) that `text` uses, as the entries of FORBIDDEN. With `skill`, a match
+ * that is exactly a form the skill's exception allows does not count; any other form of the same word still does.
+ */
+function forbiddenWordsIn(text, skill) {
+  const allowed = new Set((WORD_EXCEPTIONS[skill]?.allow ?? []).map((w) => w.toLowerCase()));
+  return FORBIDDEN_PATTERNS.filter(({ pattern }) => {
+    if (!allowed.size) return pattern.test(text);
+    const all = new RegExp(pattern.source, 'gi');
+    return [...text.matchAll(all)].some((m) => !allowed.has(m[0].toLowerCase()));
+  }).map(({ word }) => word);
+}
+
+/** Problems for forbidden words in `text`, each prefixed with `label`; `skill` as forbiddenWordsIn. */
+const forbiddenWordProblems = (text, label, skill) =>
+  forbiddenWordsIn(text, skill).map(
     (word) => `${label}: uses forbidden word "${word}"`,
   );
 
@@ -535,7 +545,7 @@ function textProblems(skill, id, text, { description, body }) {
     problems.push(
       `${id}: copies ${COPY_RUN_WORDS} consecutive words from the skill: "${run}"`,
     );
-  problems.push(...forbiddenWordProblems(text, id));
+  problems.push(...forbiddenWordProblems(text, id, skill));
   return problems;
 }
 

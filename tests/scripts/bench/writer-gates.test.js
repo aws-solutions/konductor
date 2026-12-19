@@ -383,6 +383,22 @@ test('forbiddenWordsIn: plurals, verb forms of benchmark and a phrase wrapped ov
     assert.deepEqual(gates.forbiddenWordsIn(text), [word], text);
 });
 
+// D-479, owner ruling 12-19: about-konductor explains konductor's agents, skills and SOPs, so "skills" is its topic word.
+test('forbiddenWordsIn: about-konductor alone may say "skills"; "skill", "benchmark" and every other skill stay refused', () => {
+  const text = 'Requests to explain how agents, skills, and SOPs differ.';
+  assert.deepEqual(gates.forbiddenWordsIn(text, 'about-konductor'), []);
+  assert.deepEqual(gates.forbiddenWordsIn(text, 'adversarial-code-review'), ['skill']);
+  assert.deepEqual(gates.forbiddenWordsIn(text), ['skill']);
+  assert.deepEqual(gates.forbiddenWordsIn('Which skill fits this request?', 'about-konductor'), ['skill']);
+  assert.deepEqual(gates.forbiddenWordsIn('How do skills compare in a benchmark?', 'about-konductor'), ['benchmark']);
+  assert.deepEqual(gates.forbiddenWordsIn('Skills and the skill list.', 'about-konductor'), ['skill'], 'one refused form is enough');
+  assert.deepEqual(gates.forbiddenWordProblems(text, 'about-konductor-request_context', 'about-konductor'), []);
+  const ex = require('../../../scripts/bench/lib/forbidden-word-exceptions.json');
+  assert.deepEqual(Object.keys(ex.skills), ['about-konductor']);
+  assert.deepEqual(ex.skills['about-konductor'].allow, ['skills']);
+  assert.match(ex.skills['about-konductor'].reason, /owner ruling 2026-12-19.*D-479/);
+});
+
 test('forbiddenWordsIn: ordinary words that only start like a forbidden word, or end like its verb form, are left alone', () => {
   for (const text of [
     'A skilled engineer wrote it.',

@@ -516,7 +516,7 @@ function leakFlags({ skill, tasks, skillMd, rules }) {
         'copiedRun(6)',
         `copies ${gates.COPY_RUN_WORDS} consecutive words from the skill: "${copied}"`,
       );
-    for (const word of gates.forbiddenWordsIn(allText))
+    for (const word of gates.forbiddenWordsIn(allText, skill))
       add('FORBIDDEN', `uses forbidden word "${word}"`);
     // The request must not carry a rule's wording: 5 consecutive words shared with an outcome or its source quote.
     for (const rule of rules) {
