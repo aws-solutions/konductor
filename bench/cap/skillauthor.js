@@ -206,7 +206,7 @@ function formatNotes({ skill, repo, ruleSet, tasks }) {
 }
 
 /** The steps of a skill, in order, with each one's model: what a dry run prints and a cap is set from. */
-const planOf = (batches = BATCHES) => [{ step: 'rules', model: WRITER }, ...batches.flatMap((b) => ['write', 'review', 'fix', 'recheck'].map((s) => ({ step: `${b}.${s}`, model: s === 'write' || s === 'fix' ? WRITER : REVIEWER })))];
+const planOf = (batches = BATCHES) => [{ step: 'rules', model: WRITER }, ...batches.flatMap((b) => ['write', 'review', 'fix', 'recheck', 'replace', 'rereview'].map((s) => ({ step: `${b}.${s}`, model: ['write', 'fix', 'replace'].includes(s) ? WRITER : REVIEWER })))];
 
 const failedOf = (reviews, notes) => reviews.filter((r) => r.verdict === 'fail' || notes.has(r.id)).map((r) => ({ id: r.id, note: [r.verdict === 'fail' ? r.note : '', notes.get(r.id) ?? ''].filter(Boolean).join('; ') }));
 
@@ -246,7 +246,26 @@ function authorBatch({ batch, ctx, call, avoid, prior = [] }) {
   // and names no task (12-15: a 44-word prompt of row 46b's cmux-dispatch passed and the draft write then failed).
   const still = new Map(failedOf(rechecks, batchNotes(ctx, merged, prior)).map((x) => [x.id, x.note]));
   const tasks = merged.filter((t) => !still.has(t.id));
-  return { tasks, dropped: [...still].map(([id, note]) => ({ id, note })), fixed: failedIds.filter((id) => !still.has(id)) };
+  const fixed = failedIds.filter((id) => !still.has(id));
+  if (tasks.length >= MIN_BATCH_TASKS) return { tasks, dropped: [...still].map(([id, note]) => ({ id, note })), fixed };
+  return replaceBatch({ batch, ctx, call, avoid, prior, tasks, still, fixed });
+}
+
+/**
+ * The one replacement round of a batch the recheck left under the floor (12-19, row 71b: batches of 3 and 4 failed two
+ * skills): the writer writes fresh tasks for the dropped ids, told why the old ones failed, and one review keeps what
+ * passes it and the format check. No fix after it, and no hand edit; a batch still under the floor fails as before.
+ */
+function replaceBatch({ batch, ctx, call, avoid, prior, tasks, still, fixed }) {
+  const { skillMd, ruleSet } = ctx;
+  const ids = [...still.keys()];
+  const why = [...still].map(([id, note]) => `${id}: ${note}`);
+  const prompt = `${writePrompt(skillMd, ruleSet.rules, ids, [...avoid, ...tasks.map((t) => t.title)], ctx.skill)}\n\nReplacement tasks: the tasks of these ids failed and are thrown away. Write new ones in other situations, and avoid what failed them:\n${JSON.stringify(why, null, 2)}`;
+  const fresh = call(`${batch}.replace`, WRITER, prompt, (j) => readTasks(j, ids));
+  const reviews = call(`${batch}.rereview`, REVIEWER, reviewPrompt(skillMd, ruleSet.rules, fresh), (j) => readReviews(j, ids));
+  const freshById = new Map(fresh.map((t) => [t.id, t]));
+  const failed = new Map(failedOf(reviews, batchNotes(ctx, [...tasks, ...fresh], prior)).map((x) => [x.id, x.note]));
+  return { tasks: [...tasks, ...fresh.filter((t) => !failed.has(t.id))], dropped: [...failed].filter(([id]) => freshById.has(id)).map(([id, note]) => ({ id, note: `replacement: ${note}` })), fixed, replaced: ids.filter((id) => !failed.has(id)) };
 }
 
 const asSourceTask = (t) => ({ n: Number(t.id.slice(t.id.lastIndexOf('-') + 1)), title: t.title, section: t.section, prompt: t.prompt, rubric: t.rubric, why: t.why });

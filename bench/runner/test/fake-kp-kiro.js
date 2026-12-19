@@ -73,7 +73,9 @@ if (prompt.startsWith('You write benchmark tasks')) {
   const rules = jsonAfter('Rules:\n', '\n\n');
   const ids = kind === 'skill-fix' ? jsonAfter('Failed tasks with notes:\n', '\n\nReply').map((t) => t.id) : jsonAfter('Task ids:\n', '\n\nReply');
   const kept = rules.filter((r) => r.class !== 'style').map((r) => r.n);
-  const fixed = (id) => kind === 'skill-fix' && !list('FAKE_KP_NOFIX').includes(id);
+  // A replacement round (its prompt says "Replacement tasks") writes new tasks the reviewer passes.
+  // FAKE_KP_NOREPLACE=1: the replacements fail too.
+  const fixed = (id) => (kind === 'skill-fix' && !list('FAKE_KP_NOFIX').includes(id)) || (prompt.includes('Replacement tasks') && !process.env.FAKE_KP_NOREPLACE);
   // FAKE_KP_SHORT: task ids written with a prompt under the word floor and a 4-item rubric; the fix mends the rubric only.
   const short = (id) => list('FAKE_KP_SHORT').includes(id);
   // FAKE_KP_HOMEPATH: task ids written with a home-directory path in the prompt; the fix writes it without one.

@@ -18,7 +18,7 @@ const { verifyBaselines } = require('../../cap/baselineverify.js');
 
 const FAKE = path.join(__dirname, 'fake-kp-kiro.js');
 const FAKE_SHA = require('node:crypto').createHash('sha256').update(fs.readFileSync(FAKE)).digest('hex');
-process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'SHORT', 'HOMEPATH', 'REJECT', 'STYLE', 'VOTE_LOG', 'BROKEN', 'BROKEN_FIRST', 'COUNTER', 'COPYA', 'UNAVAILABLE', 'LEAKY_RC'].map((n) => `FAKE_KP_${n}`).join(',');
+process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'SHORT', 'HOMEPATH', 'REJECT', 'STYLE', 'VOTE_LOG', 'BROKEN', 'BROKEN_FIRST', 'COUNTER', 'COPYA', 'UNAVAILABLE', 'LEAKY_RC', 'NOREPLACE'].map((n) => `FAKE_KP_${n}`).join(',');
 const SKILL = 'demo-check';
 const SKILL_MD = [
   '---', `name: ${SKILL}`, 'description: Use when asked to check a demo plan before release.', '---', '', '# Demo Check', '',
@@ -105,12 +105,12 @@ test('with no selection given, the first 5 of each kind that do not name the ski
   assert.throws(() => writeDraft({ source: source({ selection: { load: [6, 0, 1, 2, 3], none: [7, 8, 9] } }), repo: r.repo, out: r.out }), /names "demo-check"/);
 });
 
-test('the paid author plans at most 12 calls (9 steps, 1 rules repair and 1 write repair a batch) and makes none on a dry run', (t) => {
+test('the paid author plans at most 16 calls (13 steps with a replacement round a batch, 1 rules repair and 1 write repair a batch) and makes none on a dry run', (t) => {
   const r = rig(t);
-  assert.equal(planOf(['a', 'b']).length, 9);
+  assert.equal(planOf(['a', 'b']).length, 13);
   const plan = withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid, dryRun: true }));
   assert.equal(plan.status, 'planned');
-  assert.equal(plan.worst, 180, 'each repair try is counted at 15 like any call until a reply of its step is saved');
+  assert.equal(plan.worst, 240, 'each repair try is counted at 15 like any call until a reply of its step is saved');
   assert.equal(plan.plan[1].step, 'rules.repair1');
   assert.deepEqual(plan.plan.filter((p) => /\.write\.repair1$/.test(p.step)).map((p) => p.step), ['a.write.repair1', 'b.write.repair1']);
   assert.deepEqual(r.calls(), []);
@@ -181,8 +181,8 @@ test('format notes name the prompt problems even when another task has a shape e
 test('redo of a failed batch sets its saved replies aside and asks them fresh; a passed batch is never redone (12-15: row 46b)', (t) => {
   const r = rig(t);
   const failing = [1, 2, 3, 4].map((n) => `${SKILL}-a-${n}`).join(',');
-  // Batch a keeps 4 of 8 tasks, under the 5 a batch needs, so the draft write fails after every step ran.
-  assert.throws(() => withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_FAIL: failing, FAKE_KP_NOFIX: failing }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid })), /baseline format/);
+  // Batch a keeps 4 of 8 tasks, under the 5 a batch needs, and its replacements fail too, so the draft write fails.
+  assert.throws(() => withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_FAIL: failing, FAKE_KP_NOFIX: failing, FAKE_KP_NOREPLACE: '1' }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid })), /baseline format/);
   const before = r.calls().length;
   const steps = path.join(r.paid.workDir, 'steps');
   const bFiles = fs.readdirSync(steps).filter((f) => f.startsWith('b.'));
@@ -333,6 +333,20 @@ test('the write and fix prompts name the skill and tell the writer to drop the w
   assert.match(fix, /The skill's name is "adversarial-design-review"/);
   assert.match(fix, /When a note quotes words of the prompt, the fixed prompt no longer contains them/);
   assert.match(fix, /keep every list at or above its floor/);
+});
+
+// 12-19 row 71b: the recheck left batch a of 2 skills with 3 and 4 tasks (under 5), so the whole skill failed. A batch
+// under the floor now gets one replacement round: fresh tasks for the dropped ids, one review, keep what passes.
+test('a batch left under 5 tasks after its recheck asks the writer once for replacements, and the skill is written', (t) => {
+  const r = rig(t);
+  const drop = ['demo-check-a-1', 'demo-check-a-2', 'demo-check-a-3', 'demo-check-a-4'];
+  const res = withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_FAIL: drop.join(','), FAKE_KP_NOFIX: drop.join(',') }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.equal(res.status, 'written', JSON.stringify(res));
+  assert.ok(fs.existsSync(path.join(r.paid.workDir, 'steps', 'a.replace.json')) && fs.existsSync(path.join(r.paid.workDir, 'steps', 'a.rereview.json')));
+  assert.ok(!fs.existsSync(path.join(r.paid.workDir, 'steps', 'b.replace.json')), 'a batch at or over the floor asks no replacement');
+  const n = r.calls().length;
+  withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.equal(r.calls().length, n, 'a rerun reads the replacement back');
 });
 
 test('a rules reply that fails its repair too stops the skill after 2 calls, with the problems named', (t) => {
