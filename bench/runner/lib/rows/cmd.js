@@ -106,12 +106,14 @@ const shown = (c) => `${Object.entries(c.env).filter(([k]) => !k.startsWith('KON
 
 /**
  * The real stage start. With `o.log`, bash runs the stage with its stdout and stderr through tee, so the terminal still
- * shows them live and the log keeps a copy; pipefail keeps the stage's own exit code.
+ * shows them live and the log keeps a copy; the stage's own exit code (PIPESTATUS) is returned.
  */
 function teeSpawn(cmd, args, o) {
   const { log, ...rest } = o;
   if (!log) return spawnSync(cmd, args, rest);
-  return spawnSync('bash', ['-c', 'set -o pipefail; log=$1; shift; "$@" 2>&1 | tee -a "$log"', 'run-row', log, cmd, ...args], rest);
+  // tee keeps writing the log when the terminal cannot be written (12-19: row 71b stopped on exit 1 when the owner's
+  // terminal link failed), and the row takes the stage's own exit code, not tee's.
+  return spawnSync('bash', ['-c', 'log=$1; shift; "$@" 2>&1 | tee -a --output-error=warn "$log"; exit "${PIPESTATUS[0]}"', 'run-row', log, cmd, ...args], rest);
 }
 
 /** Bytes of the log read back for a stop line: a job's STOP line is near its end. */
@@ -160,7 +162,11 @@ function runAll(cmds, ws, deps, continueOn = [], stopped = () => null, seen = {}
     const from = seen.log ? logSize(seen.log) : 0;
     const r = spawn(c.cmd, c.args, { env: { ...process.env, ...c.env }, stdio: 'inherit', cwd: ws, ...(seen.log ? { log: seen.log } : {}) });
     const code = r.status === null || r.status === undefined ? 1 : r.status;
-    if (code !== 0 && seen.log) seen.stop = stopLine(seen.log, from);
+    if (code !== 0 && seen.log) {
+      const line = stopLine(seen.log, from);
+      // A line that is not a STOP line says only where the stage was, not why it ended (12-19: "written e2e-...").
+      seen.stop = line && line.startsWith('STOP (') ? line : `exit ${code} with no STOP line${line ? `; last output: ${line}` : ''}`;
+    }
     if (stopped()) return code;
     if (code === 0) continue;
     if (!continueOn.includes(code)) return code;

@@ -629,7 +629,7 @@ test('run-row records no stop for a row that passes, and the last output line fo
   assert.equal(record(s.ws, '7').stop, undefined);
   s.deps.spawn = (cmd, args, o) => { fs.appendFileSync(o.log, 'starting\nError: bad flag\n\n'); return { status: 64 }; };
   assert.equal(cmdRunRow({ _: ['8'] }, s.deps), 64);
-  assert.equal(record(s.ws, '8').stop, 'Error: bad flag');
+  assert.equal(record(s.ws, '8').stop, 'exit 64 with no STOP line; last output: Error: bad flag');
 });
 
 test('teeSpawn shows a stage on the terminal and copies it to the log, keeping its own exit code', () => {
@@ -642,6 +642,23 @@ test('teeSpawn shows a stage on the terminal and copies it to the log, keeping i
   assert.match(r.stdout, /STOP \(credentials\): x/);
   assert.match(fs.readFileSync(log, 'utf8'), /STOP \(credentials\): x\n[^]*on stderr/);
   assert.equal(teeSpawn(process.execPath, ['-e', 'process.exit(0)'], { env: process.env, stdio: 'pipe', cwd: dir, log }).status, 0);
+});
+
+// 12-19 05:13:59: row 71b's stage ended exit 1 with no error, 2 s after a call started, while the owner's terminal link
+// failed (112 sshd port-forward errors that minute). A tee that cannot write to the terminal exited 1 and took the stage
+// down. tee now keeps writing the log on a terminal write error, and the stage's own exit code is the row's.
+test('teeSpawn: a terminal write error does not stop the stage or change its exit code; the log keeps every line', () => {
+  const { teeSpawn } = require('../lib/rows/cmd.js');
+  const dir = fs.realpathSync(mkScratch('tee-'));
+  const log = path.join(dir, 'row.log');
+  const full = fs.openSync('/dev/full', 'w');
+  const script = 'for (let i = 0; i < 2000; i++) console.log("line " + i); process.exit(0)';
+  const r = teeSpawn(process.execPath, ['-e', script], { env: process.env, stdio: ['ignore', full, 'pipe'], cwd: dir, log });
+  fs.closeSync(full);
+  assert.equal(r.status, 0, String(r.stderr));
+  assert.match(fs.readFileSync(log, 'utf8'), /line 1999\n$/);
+  const r3 = teeSpawn(process.execPath, ['-e', 'process.exit(3)'], { env: process.env, stdio: ['ignore', fs.openSync('/dev/full', 'w'), 'pipe'], cwd: dir, log });
+  assert.equal(r3.status, 3);
 });
 
 test('run-row records the start time of its own pid beside the pid', () => {
