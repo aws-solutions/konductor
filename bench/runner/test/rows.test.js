@@ -108,7 +108,11 @@ test('rows 71 and 71b (D-475) carry the owner\'s 12-18 approval: part 1, then pa
   assert.deepEqual(r.planArgs, ['--set', 'd475-1', '--vote', '--redo-batch', 'adversarial-design-review:b', '--dry-run']);
   assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap-credits', value: 250, unit: 'credits' }]);
   assert.deepEqual(b.needs, ['71']);
-  assert.deepEqual(b.each, [2, 3, 4].map((p, i) => ['--set', `d475-${p}`, '--vote', '--cap-credits', String([2350, 2700, 2750][i])]));
+  // 12-19: part 2's adversarial-code-review and adversarial-code-review-pass-schema kept 4 and 3 tasks in batch a, so a
+  // rerun asks that batch again (a saved short batch would fail the format check again); unreadable replies and calls the
+  // reboot killed are asked again by default.
+  const redo = ['--redo-batch', 'adversarial-code-review:a', '--redo-batch', 'adversarial-code-review-pass-schema:a'];
+  assert.deepEqual(b.each, [2, 3, 4].map((p, i) => ['--set', `d475-${p}`, '--vote', ...(p === 2 ? redo : []), '--cap-credits', String([2350, 2700, 2750][i])]));
   assert.deepEqual(b.caps, [{ via: 'fixed', value: 2750, unit: 'credits' }]);
   assert.match(by('45b').superseded, /rows 71 and 71b/);
   assert.deepEqual(by('56-b3').needs, ['66', '71b']);

@@ -635,11 +635,11 @@
       "needs": ["71"],
       "expected": [{ "value": 1445, "unit": "credits" }], "hours": 12,
       "each": [
-        ["--set", "d475-2", "--vote", "--cap-credits", "2350"],
+        ["--set", "d475-2", "--vote", "--redo-batch", "adversarial-code-review:a", "--redo-batch", "adversarial-code-review-pass-schema:a", "--cap-credits", "2350"],
         ["--set", "d475-3", "--vote", "--cap-credits", "2700"],
         ["--set", "d475-4", "--vote", "--cap-credits", "2750"]
       ],
-      "note": "Each stage's cap is the shared d475 ledger's running total: part 2's share 2,100 on top of part 1's 250, then 350, then 50, so the row stops at 2,750 counted in all, part 1 included. Part 4 is empty: its one skill, dynamodb-validation, no longer ships (no skills/dynamodb-validation/SKILL.md on main), so d475.js leaves its orphan baseline out and that stage does nothing. A stage that stops (a refused reserve, a seat outage) stops the row; a rerun resumes from the work folder."
+      "note": "Each stage's cap is the shared d475 ledger's running total: part 2's share 2,100 on top of part 1's 250, then 350, then 50, so the row stops at 2,750 counted in all, part 1 included. Part 4 is empty: its one skill, dynamodb-validation, no longer ships (no skills/dynamodb-validation/SKILL.md on main), so d475.js leaves its orphan baseline out and that stage does nothing. A stage that stops (a refused reserve, a seat outage) stops the row; a rerun resumes from the work folder. 12-19: part 2 redoes batch a of adversarial-code-review (4 tasks) and adversarial-code-review-pass-schema (3 tasks), which a saved reply would fail again; a passed batch is never redone, so the flags are safe on any rerun."
     },
     {
       "id": "65", "title": "prompt cache check (12-16): 6 grok judge calls on 56-b1 bundles (adversarial-code-review-pass-schema rules-b4 tasks 1 and 8, rules-n1 task 1, both arms) through the fixed opencode path, where every call opens its system prompt with its own nonce; target: 0 cache-read tokens per call", "checkout": "r65-bench", "script": "scripts/bench/job.js", "env": {"AWS_PROFILE": "default"}, "args": ["{each}", "--root", "{CO}"], "planArgs": ["{each}", "--root", "{CO}", "--dry-run"], "caps": [{"via": "fixed", "value": 0.6, "unit": "USD"}], "approved": "owner 12-16: 6-call check, cap $0.20; owner 12-16: 'Raise row 65 cap to $0.60'", "pinSkills": {"checkout": "r56-skills", "ref": "715c8f2d820585523534d5839d36cd46e3194183", "prs": []},
