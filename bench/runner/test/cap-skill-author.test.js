@@ -18,7 +18,7 @@ const { verifyBaselines } = require('../../cap/baselineverify.js');
 
 const FAKE = path.join(__dirname, 'fake-kp-kiro.js');
 const FAKE_SHA = require('node:crypto').createHash('sha256').update(fs.readFileSync(FAKE)).digest('hex');
-process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'SHORT', 'HOMEPATH', 'REJECT', 'STYLE', 'VOTE_LOG', 'BROKEN', 'BROKEN_FIRST', 'COUNTER', 'COPYA', 'UNAVAILABLE', 'LEAKY_RC', 'NOREPLACE'].map((n) => `FAKE_KP_${n}`).join(',');
+process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'SHORT', 'HOMEPATH', 'REJECT', 'STYLE', 'VOTE_LOG', 'BROKEN', 'BROKEN_FIRST', 'COUNTER', 'COPYA', 'UNAVAILABLE', 'LEAKY_RC', 'NOREPLACE', 'STYLECHECK'].map((n) => `FAKE_KP_${n}`).join(',');
 const SKILL = 'demo-check';
 const SKILL_MD = [
   '---', `name: ${SKILL}`, 'description: Use when asked to check a demo plan before release.', '---', '', '# Demo Check', '',
@@ -347,6 +347,21 @@ test('a batch left under 5 tasks after its recheck asks the writer once for repl
   const n = r.calls().length;
   withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
   assert.equal(r.calls().length, n, 'a rerun reads the replacement back');
+});
+
+// 12-19 row 71b: glm-5 kept putting checks on a style rule (r07, r10: "findings with severity, file and line"), so the
+// write, the fix and the replacement round all failed the format check. The writer is no longer shown style rules.
+test('the write, fix and replacement prompts show no style rule, so a writer that checks every rule it sees still passes', (t) => {
+  const r = rig(t);
+  const res = withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_STYLECHECK: '1' }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.equal(res.status, 'written', JSON.stringify(res));
+  const tasks = JSON.parse(fs.readFileSync(path.join(r.out, SKILL, 'tasks-a.json'), 'utf8')).scenarios;
+  assert.ok(tasks.every((s) => s.rubric.every((i) => !/-r02$/.test(i.rule_id))), 'no check on the style rule 2');
+  const rules = [{ q: 'q one long enough', c: 'useful', o: 'o1' }, { q: 'q two long enough', c: 'style', o: 'o2' }, { q: 'q three long enough', c: 'useful', o: 'o3' }];
+  for (const p of [writePromptText('x', rules, ['i'], []), fixPromptText('x', rules, [])]) {
+    assert.doesNotMatch(p, /"class": "style"/);
+    assert.match(p, /"n": 3/, 'the other rules keep their own numbers');
+  }
 });
 
 test('a rules reply that fails its repair too stops the skill after 2 calls, with the problems named', (t) => {
