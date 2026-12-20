@@ -487,7 +487,7 @@ are the stage `running`, the stage `blocked` with `STOPPED`, and `run_finished` 
   no session starts. The entry of a loop repeat is such a stage. That stage's `running` and `blocked` events come
   together.
 - **After the last session.** A stop that arrives once the last session has ended leaves the run `passed` with exit code
-  0. A request is not a result. A failed loop tail with passes left is not a last session
+  0. A request is not a result. A failed loop tail with passes left is not a last session, and a run with an exhausted `continue` tail ends `halted`
   ([Loops](#stop-resume-and-verify-with-repeats)).
 - **Checks and verify.** A `done_when` check that is running is ended the same way, and its stage is blocked with
   `STOPPED`. `flow verify` looks for no stop file, so a request does not end it.
@@ -813,6 +813,8 @@ slice (D13). All three keys carry the tag `4`, because they ship together.
 | `stages[].on_exhausted`   | `halt` or `continue`                   | no, needs `on_fail` | `halt`  | 4     |
 
 ```yaml
+format: konductor/1
+version: 0.1.0
 intent:
   outcome: Write a feature and get it through review.
   accept:
@@ -841,14 +843,17 @@ stages:
 - **`on_exhausted`** says what happens when the tail fails on its last pass. A value that is not a string is
   `WRONG_TYPE`, and a string other than `halt` or `continue` is `INVALID_VALUE`.
 - **A key that needs `on_fail`.** `max_iterations` or `on_exhausted` on a stage with no `on_fail` is `MISSING_KEY`, and
-  the message names `on_fail`. The diagnostic is at the key that needs it, with the suggestion `on_fail: <stage>`.
+  the message names `on_fail`. The diagnostic is at the stage mapping, as for any `MISSING_KEY`, with the suggestion
+  `on_fail: <stage>`.
 - **Other stage kinds.** A loop key on a stage that is not an agent stage, and a stage that is not an agent stage in a
-  body, are `INVALID_VALUE`, reported at the key, or for a body at the `on_fail` of the loop that holds it. The slice
+  body, are `INVALID_VALUE`, reported at the value of the loop key, or for a body at the `on_fail` value of the loop that holds
+  it. The slice
   that adds a stage kind may allow it.
 
 ### Load rules
 
-- **Bodies do not overlap.** Two bodies share no stage (`LOOP_OVERLAP`), so loops do not nest. The diagnostic is at the
+- **Bodies do not overlap.** Two bodies share no stage (`LOOP_OVERLAP`), so loops do not nest. Loops are checked in tail order, and a loop overlaps
+  only an earlier loop that has no diagnostic. The diagnostic is at the
   `on_fail` of the later tail, and the message names the later tail and the first earlier tail it overlaps.
 - **A run has a worst case.** The worst case is the sum, over every stage, of its most passes: the `max_iterations` of
   its loop for a stage in a body, and 1 for any other. A worst case over 100 sessions is `LOOP_TOO_LONG`. Only a loop
@@ -889,7 +894,7 @@ recorded output hashes.
 
 A tail that passes ends the loop, and the run goes on to the stage after the tail.
 
-When the tail fails on its last pass, the loop is **exhausted**. The tail stays `blocked` with the reason
+When the tail fails on its last pass, the loop is **exhausted**. The tail is `blocked` with the reason
 `LOOP_EXHAUSTED`, and its `detail` starts with `Last pass ended with <reason>.` and, when checks failed, `Failed checks:
 <ids>.`
 
@@ -913,7 +918,7 @@ rule for a `blocked` stage in a `running` run.
 
 The shared text of the stage prompt takes one more input, the repeat context, whether the prompt is rendered with
 references or without: the pass number, the tail's `max_iterations`, the entry and the tail, the reason of the last pass
-and the ids of its failed checks. A stage on its first pass, and a stage outside a body, has no context and gets the
+and the ids of its failed checks. A stage on its first pass and a stage outside a body have no context and get the
 preamble byte for byte. On a later pass, the text adds two lines after the last preamble line, which is `Files this
 stage must write: <outputs>.` when the stage declares outputs and `All file paths are relative to the project root.`
 otherwise:
@@ -1052,7 +1057,7 @@ The canvas edits the three keys with controls and shows them in the graph and th
 | Code                  | Kind         | Raised when                                              |
 | --------------------- | ------------ | -------------------------------------------------------- |
 | `LOOP_TARGET_INVALID` | diagnostic   | `on_fail` names no stage of the file, or a later stage   |
-| `LOOP_OVERLAP`        | diagnostic   | Two loop bodies share a stage |
+| `LOOP_OVERLAP`        | diagnostic   | Two loop bodies share a stage                            |
 | `LOOP_TOO_LONG`       | diagnostic   | The worst case is over 100 sessions                      |
 | `LOOP_EXHAUSTED`      | stage reason | The tail fails on its last pass with a repeatable reason |
 
@@ -1246,7 +1251,8 @@ run id), for messages only, and nothing reads them to decide liveness. If a run'
 
 The sweep writes `halted` like this: the stage that was running is `blocked` with the reason `SESSION_FAILED`. With
 none running, a stage that is already `blocked` (a loop tail, see [the loop rules](#what-a-failure-does)) stays as it
-is, and otherwise the next `pending` stage is `blocked`. `exit_code` is 1, and `finished_at` is the time it was found. If every stage had
+is, and otherwise the next `pending` stage is `blocked`. `exit_code` is 1, and `finished_at` is the time it was found.
+If every stage had
 `passed`, there is none to block, and the run reads as `passed` with `exit_code` 0.
 
 **Sessions that outlive a killed owner (D24).** A normal exit of the owner kills its sessions and checks with their

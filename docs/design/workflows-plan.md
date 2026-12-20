@@ -1176,9 +1176,10 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
   `keys.rs`, the three keys in the core crate (types, `flow check` and `flow show` output), the codes
   `LOOP_TARGET_INVALID`, `LOOP_OVERLAP` and `LOOP_TOO_LONG`, the `MISSING_KEY` rule for `max_iterations` and
   `on_exhausted`, and the worst case count. The cases that use a loop key as an unsupported key move to a key that stays
-  unsupported, such as `parallel`: `core/tests/codes.rs`, `core/tests/keys.rs`, `stub-api/core/validator.test.ts` and
-  `cli/konductor-rs/tests/flow_e2e.rs`. The comments that call `on_fail` a later slice in
-  `library/k-adversarial-pull-request-review.yml` and `stub-api/core/library-review.ts` are corrected.
+  unsupported, such as `parallel`: `workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs`,
+  `workflow-canvas/stub-api/core/validator.test.ts` and `cli/konductor-rs/tests/flow_e2e.rs`. The comments that call
+  `on_fail` a later slice in `workflow-engine/library/k-adversarial-pull-request-review.yml` and
+  `workflow-canvas/stub-api/core/library-review.ts` are corrected.
 - **Needs:** 3a.
 - **Tests:** unit: each key's type and range, a target that is later or unknown, an entry that is its own tail, two
   bodies that touch, the position of each diagnostic, a worst case of exactly 100 and of 101, and a build at slice 4
@@ -1207,7 +1208,9 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
   `halt` and with `continue`, two state writes for a repeat, a per-pass prompt built at run time, an output baseline
   before every pass, every `done_when` check of the tail run once the result and outputs pass, the reason precedence for
   mixed check ends, the change to the dead-owner sweep in `end_abandoned` (with no stage running, a `blocked` stage
-  stays as it is), and fake harness scripts that give a stage a different result on each pass. Stop, `resumeRun` and
+  stays as it is), the tail gate that runs every check (`gate_stage` in `core/src/checks.rs` returns the failed check
+  ids and whether a check could not start), the reason `LoopExhausted` with the code `LOOP_EXHAUSTED` in
+  `core/src/result.rs`, and fake harness scripts that give a stage a different result on each pass. Stop, `resumeRun` and
   `flow verify` follow the spec.
 - **Needs:** 4a, 4b.
 - **Tests:** functional, on the fake harness: a loop that passes on its second pass; a loop that is exhausted with
@@ -1246,7 +1249,9 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 ### 4f: Release
 
 - **Adds:** `BUILD_SLICE` moves to 4 in the engine and the stub. The user guide takes loops out of "Not in this build"
-  and has a section and an example file. The `[Unreleased]` line of `CHANGELOG.md` moves under `### Added` and says
+  and has a section and an example file, in the Markdown guide and in `tools/build-user-guide/html_workflow_edits.py`.
+  It removes the `preview-slice-4` feature and the stub setting, and the release-binary test then asserts slice 4. The
+  `[Unreleased]` line of `CHANGELOG.md` moves under `### Added` and says
   loops are supported.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs` are re-checked. Slice 4 covers the
   maker-checker and capped revise loops that `k-design-doc-creation` and `kiro-spec-workflow` wait for, and the fix
