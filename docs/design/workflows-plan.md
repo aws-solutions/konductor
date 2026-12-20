@@ -1227,9 +1227,10 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 ### 4d: Contract, stub and server
 
 - **Adds:** the contract version (with every amended passage listed in the spec's Loop canvas section), the stub
-  validator with the three codes, the reason list of the contract, the stub run model with `iteration`, `passes`, `loop_repeat`, the reason
-  `LOOP_EXHAUSTED` and the `getStageOutput` parameter with its 400 for a bad `iteration`, and the same on the real
-  server. The `diagnostics` example in `openapi.yaml` that uses `on_fail` moves to a key that stays unsupported.
+  validator with the three codes, the reason list of the contract, the stub run model with `iteration`, `passes`,
+  `loop_repeat`, the reason `LOOP_EXHAUSTED` and the `getStageOutput` parameter with its 400 for a bad `iteration`, and
+  the same on the real server. The `diagnostics` example in `openapi.yaml` that uses `on_fail` moves to a key that stays
+  unsupported.
 - **Needs:** 4a for the contract and the stub, and 4b and 4c for the real server.
 - **Tests:** `npm run api:lint`, the drift test, the stub suite against the stub and against the real server, and the
   shared conformance files against both loaders.
@@ -1237,9 +1238,9 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 
 ### 4e: The canvas page
 
-- **Adds:** the controls, the back edge, the pass counter and list, and the pass choice for stage output, and one plain sentence for `LOOP_EXHAUSTED` with a Playwright case. The Designer
-  keeps every other byte of the file when it writes the three keys, and writes no key for a control the user leaves
-  alone.
+- **Adds:** the controls, the back edge, the pass counter and list, and the pass choice for stage output, and one plain
+  sentence for `LOOP_EXHAUSTED` with a Playwright case. The Designer keeps every other byte of the file when it writes
+  the three keys, and writes no key for a control the user leaves alone.
 - **Needs:** 4d.
 - **Tests:** Playwright: set the three keys and see them in the saved file, clear `on_fail` and see the other two keys
   go, see a back edge, a run with two blocked stages, run a looping fake run and read both passes, pick the first pass's
@@ -1251,9 +1252,9 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 
 - **Adds:** `BUILD_SLICE` moves to 4 in the engine and the stub. The user guide takes loops out of "Not in this build"
   and has a section and an example file, in the Markdown guide and in `tools/build-user-guide/html_workflow_edits.py`.
-  It adds the canvas guide screenshots. It removes the `preview-slice-4` feature and the stub setting, and the
-  release-binary test then asserts slice 4. The `[Unreleased]` line of `CHANGELOG.md` moves under `### Added` and says
-  loops are supported.
+  It updates the `flow run` paragraph of `cli/README.md` (the blocked-stage rule and the reason list). It adds the
+  canvas guide screenshots. It removes the `preview-slice-4` feature and the stub setting, and the release-binary test
+  then asserts slice 4. The `[Unreleased]` line of `CHANGELOG.md` moves under `### Added` and says loops are supported.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs` are re-checked. Slice 4 covers the
   maker-checker and capped revise loops that `k-design-doc-creation` and `kiro-spec-workflow` wait for, and the fix
   loops of `k-full-sdlc`. Each row's `waits` text keeps only what is still missing, such as the human gates of slice 5.
