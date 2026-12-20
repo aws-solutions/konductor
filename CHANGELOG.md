@@ -12,6 +12,10 @@ reference.
 
 ## [Unreleased]
 
+### Changed
+
+- The workflow design docs specify loops (`on_fail`, `max_iterations`, `on_exhausted`). Builds before the loop release reject those keys.
+
 ## [2.2.1] - 2026-12-17
 
 ### Changed

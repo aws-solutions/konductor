@@ -1141,82 +1141,88 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 
 ## Slice 4: Loops
 
-Slice 4 sends a run back to an earlier stage when a stage fails, with a limit. The rules are in the
-[spec](workflows-spec.md#loops-slice-4). The slice has six steps, each its own pull request. Steps 4a to 4e leave the build
-slice constant at 3a, so a key of slice 4 reports `NOT_SUPPORTED_BY_THIS_BUILD` in every released build until 4f raises
-the constant in the engine and the stub together (D13). A test sets the constant to 4 to exercise each step.
+A failed stage can send the run back to an earlier stage, with a limit. The rules are in the
+[spec](workflows-spec.md#loops-slice-4). The slice has six steps, each its own pull request. Steps 4a to 4e leave
+`BUILD_SLICE` at 3a, so a loop key reports `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 4f raises the constant in the
+engine (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine
+key and the canvas control reach a user in the same release (D13). A test sets the constant to 4 to exercise each step.
 
-- **Why now:** a review stage that finds problems needs a way to send the work back, and the first ports write each round as
-  its own stage (see 11a). The limit rule keeps a loop from running without end.
+- **Why:** a review stage that finds problems needs a way to send the work back, and a limit that ends the loop.
 - **YAML keys:** `stages[].on_fail`, `stages[].max_iterations` and `stages[].on_exhausted`.
 - **Canvas:** a picker for `on_fail`, a number field for `max_iterations`, a `halt` or `continue` choice for
   `on_exhausted`, a back edge in the graph, a pass counter and pass list in the Execution tab, and a pass choice in the
   output view.
 - **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys and the three diagnostics. `getRun`
-  carries `iteration` and `passes`. `getRunEvents` carries `loop_repeat`. `getStageOutput` takes `iteration`.
-- **Tests:** per step below. The shared conformance corpus gains one file for each diagnostic and one valid loop file.
+  carries `iteration` and `passes`. `getRunEvents` carries `loop_repeat`. `getStageOutput` takes `iteration`. The contract
+  (`workflow-canvas/api/openapi.yaml`) takes the next minor version, 1.40.0 at the time of writing.
+- **Tests:** per step below. The shared set of conformance files has one file for each diagnostic and one valid loop file.
 
 ### 4a: Format and checks in Rust
 
-- **Adds:** the three keys in the core crate: types, `flow check` and `flow show` output, the codes `LOOP_TARGET_INVALID`,
+- **Adds:** the three keys in the core crate (types, `flow check` and `flow show` output), the codes `LOOP_TARGET_INVALID`,
   `LOOP_OVERLAP` and `LOOP_TOO_LONG`, the `MISSING_KEY` rule for `max_iterations` and `on_exhausted`, and the worst case
   count.
 - **Needs:** 3a.
-- **Tests:** unit: each key's type and range, a target that is later or unknown, the same stage as entry and tail, two
-  bodies that touch and nest, and a worst case of exactly 100 and of 101. The key-slice test lists the three keys under
+- **Tests:** unit: each key's type and range, a target that is later or unknown, an entry that is its own tail, two bodies
+  that touch and that nest, and a worst case of exactly 100 and of 101. The key-slice test lists the three keys under
   slice 4.
-- **Demo:** `flow check` on a looping file, with the test build, says ok, and on each broken file prints its code.
+- **Demo:** with the test build, `flow check` on a looping file says ok, and on each broken file prints its code.
 
 ### 4b: Prompt, state and events
 
-- **Adds:** the two repeat lines of `stage_prompt`, `iteration` and `passes` in the run state, `iteration` on
-  `stage_state` events, the `loop_repeat` event, and the stage record names `stages/<index>-<stage>.<k>.jsonl`.
+- **Adds:** the repeat context and its two prompt lines in `stage_prompt`, `iteration` and `passes` in the run state,
+  `iteration` on `stage_state` events, the `loop_repeat` event, and the stage record names
+  `stages/<index>-<stage>.<k>.jsonl`.
 - **Needs:** 4a.
-- **Tests:** golden tests for the preamble with both lines, with the first line only, and with neither, and a test that
-  a stage outside a body gets the old preamble byte for byte. Unit: a state document and a log from before the change
-  still read, with `iteration` 1 and no passes.
-- **Demo:** none for a user. A fixture state with two passes reads back with both.
+- **Tests:** golden tests for a first pass, a later pass with failed checks, a later pass with none and a stage that is its
+  own entry, and a test that a stage outside a body gets a byte for byte identical preamble. Unit: a state document and a
+  log with no `iteration` read as pass 1 with no passes.
+- **Demo:** you can read both passes of a stage from a fixture run state.
 
 ### 4c: The runner repeats
 
 - **Adds:** the run rules: a failed tail with passes left resets its body and starts the entry, `LOOP_EXHAUSTED` with
-  `halt` and with `continue`, one state write for the end of a pass and the reset, an output baseline before every pass,
-  and the fake harness scripts that give a stage a different result on each pass. Stop, the dead-owner sweep, `resumeRun`
-  and `flow verify` behave as the spec says.
+  `halt` and with `continue`, the stop look before a repeat, one state write for a repeat, an output baseline before every
+  pass, every `done_when` check of the tail run on a failure, and fake harness scripts that give a stage a different
+  result on each pass. Stop, the dead-owner sweep, `resumeRun` and `flow verify` follow the spec.
 - **Needs:** 4a, 4b.
 - **Tests:** functional, on the fake harness: a loop that passes on its second pass; a loop that is exhausted with `halt`
   and with `continue`; `SESSION_FAILED`, `TIMEOUT` and `STOPPED` that never repeat; a stop between a failed tail and the
   entry; a run whose owner is killed on each side of the state write; a resume from inside a body; unchanged outputs on a
   repeat; and the one hour of checks across passes. A test fails if any loop runs past its limit.
-- **Demo:** `flow run` on a write and review recipe, with the fake script `fail, pass`, shows two passes of both stages.
+- **Demo:** with the test build, `flow run` on a write and review recipe with the fake script `fail, pass` shows two passes
+  of both stages.
 
 ### 4d: Contract, stub and server
 
-- **Adds:** the contract and its version bump, the stub's validator with the three codes, the stub's run model with
-  `iteration`, `passes`, `loop_repeat` and the `getStageOutput` parameter, and the same on the real server.
+- **Adds:** the contract version, the stub validator with the three codes, the stub run model with `iteration`, `passes`,
+  `loop_repeat` and the `getStageOutput` parameter, and the same on the real server.
 - **Needs:** 4a for the contract and the stub, and 4b and 4c for the real server. The contract and the stub can start
   after 4a.
-- **Tests:** `npm run api:lint`, the drift test, the stub suite against the stub and against the real server, and the shared
-  corpus against both loaders.
+- **Tests:** `npm run api:lint`, the drift test, the stub suite against the stub and against the real server, and the
+  shared conformance files against both loaders.
 - **Demo:** `curl` on a run served by `flow view` shows `iteration`, `passes` and the repeat event.
 
 ### 4e: The canvas page
 
-- **Adds:** the controls, the back edge, the pass counter and list, and the pass choice for stage output. The Designer keeps
-  every other byte of the file when it writes the three keys.
+- **Adds:** the controls, the back edge, the pass counter and list, and the pass choice for stage output. The Designer
+  keeps every other byte of the file when it writes the three keys, and writes no key for a control the user leaves alone.
 - **Needs:** 4d.
-- **Tests:** Playwright: set the three keys and see them in the saved file, clear `on_fail` and see the other two keys
-  go, see a back edge, run a looping fake run and read both passes, pick the first pass's output. Real screenshots of the
-  Designer and the Execution tab go in the pull request and in the canvas guide.
-- **Demo:** you can draw a loop in the canvas, run it, and read each pass.
+- **Tests:** Playwright: set the three keys and see them in the saved file, clear `on_fail` and see the other two keys go,
+  see a back edge, run a looping fake run and read both passes, pick the first pass's output. Real screenshots of the
+  Designer and the Execution tab, light and dark, go in the pull request and in the canvas guide.
+- **Demo:** you can draw a loop in the canvas, run it and read each pass.
 
 ### 4f: Release
 
-- **Adds:** the build slice constant moves to 4 in the engine and the stub, the user guide takes loops out of "Not in this
-  build" and gains a section and an example file, and `CHANGELOG.md` gets a line.
+- **Adds:** `BUILD_SLICE` moves to 4 in the engine and the stub. The user guide takes loops out of "Not in this build" and
+  has a section and an example file. `CHANGELOG.md` has one line under `[Unreleased]`.
+- **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs` are re-checked. Slice 4 covers the
+  maker-checker and capped revise loops that `k-design-doc-creation` and `kiro-spec-workflow` wait for, and the fix loops
+  of `k-full-sdlc`. Each row's `waits` text keeps only what is still missing, such as the human gates of slice 5. A row
+  turns ready only when its text checks clean.
 - **Needs:** 4c, 4e.
-- **Checks:** the one-slice-per-key test passes. Re-check the Library's planned rows: one of them waits on a capability this
-  slice adds. A run by hand on each real harness shows a repeat.
+- **Checks:** the one-slice-per-key test passes. A run by hand on each real harness shows a repeat.
 - **Demo:** you can send a failed stage back to an earlier one, with a limit.
 
 ## Slice 11a: SOP library, first port
