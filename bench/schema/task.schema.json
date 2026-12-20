@@ -74,8 +74,50 @@
               "fixture_unchanged",
               "cmd",
               "labelled_findings",
-              "tests"
+              "tests",
+              "harbor"
             ]
+          },
+          "harbor": {
+            "type": "object",
+            "required": [
+              "workdir",
+              "network"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "image": {
+                "type": "string"
+              },
+              "workdir": {
+                "type": "string"
+              },
+              "network": {
+                "enum": [
+                  "public",
+                  "no-network"
+                ]
+              },
+              "timeoutSec": {
+                "type": "number",
+                "minimum": 0
+              },
+              "buildTimeoutSec": {
+                "type": "number",
+                "minimum": 0
+              },
+              "cpus": {
+                "type": "number",
+                "minimum": 0
+              },
+              "memoryMb": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "env": {
+                "type": "object"
+              }
+            }
           },
           "path": {
             "type": "string"

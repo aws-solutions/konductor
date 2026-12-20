@@ -35,6 +35,43 @@ an image without a digest is reported as `unpinned-image`, so give `IMAGE@sha256
 binary is on the host (set `BENCH_HARBOR` for another path) and runs `test.sh` on the fixture (reward 0) and on the
 reference solution (reward 1).
 
+## Import Harbor tasks
+
+`tasks import` turns Harbor tasks into bench tasks. You need docker and Python 3.11 or later, not Harbor. Give it one
+task directory, or a dataset directory with one task per folder:
+
+```bash
+node bench/runner/bench.js tasks import --format harbor ~/.cache/harbor/tasks/GnJ7H6gHMQoMdLKCfjuPVB/hello-world --out /tmp/hb
+node bench/runner/bench.js run --suite pilot --arms vanilla --tasks hello-world --extra-tasks /tmp/hb --grader container --budget-credits 5
+```
+
+`--out` (default `./harbor-tasks`) gets `<id>.json`, `fixtures/<id>/` and `hidden/<id>/`. A run reads it with
+`--extra-tasks`. How each part maps:
+
+| Harbor | Bench task |
+| --- | --- |
+| `instruction.md` | The prompt. |
+| `[agent] timeout_sec` | `timeoutSec` (1200 when unset). |
+| `[metadata] difficulty` | `class`: `simple` for easy, else `hard`. |
+| `environment/Dockerfile`, or `[environment] docker_image` | The image. The import builds the Dockerfile as `konductor-harbor-<id>:<hash>`, or uses the local `docker_image` (it never pulls). It copies the image's WORKDIR out as the fixture. |
+| `tests/` | `hidden/<id>/tests`, with `environment/` beside it. |
+| The verifier | One `harbor` check. It needs `--grader container`. It builds the image when it is missing, puts a copy of the workspace in WORKDIR, and runs `tests/test.sh` as Harbor does. |
+| `reward.json` or `reward.txt` | The check's `reward`, the score. The check passes when the reward is 1 or more. |
+| `[verifier] timeout_sec`, `env`, `network_mode` | The verifier's limit, variables and network (`no-network` runs it with `--network none`). |
+| `[environment] cpus`, `memory_mb`, `build_timeout_sec` | Docker limits and the build limit. |
+
+A field with no bench form stops the import before it writes anything. The message names each field, and the exit
+code is 2. Refused: multi-step tasks (`steps`), compose environments, `os` other than linux, GPUs and TPUs,
+`mcp_servers`, `skills_dir`, `healthcheck`, `environment.env`, allow-list networks, `agent.user`,
+`agent.network_mode = "no-network"`, `verifier.user`, a separate verifier environment, `verifier.collect`, and any
+field Harbor 0.28.0 does not have. Ignored: `[task]` details, the rest of `[metadata]`, `artifacts`, `storage_mb` and
+`solution/` (a script, not files).
+
+The agent works on the host in a copy of the fixture, not in the container. So only WORKDIR reaches the verifier, and
+the agent lacks tools the image has but the host does not. A task the bench exported comes back whole: its own task
+file, fixture, hidden tests and solution. `harbor-import.test.js` checks the mapping with a fake docker and checks
+hello-world and fix-git against a golden when the Harbor cache is on the host.
+
 ## Grade in a separate container
 
 By default a `tests` check runs the hidden tests on the host, in a scratch copy of the agent's workspace with the hidden

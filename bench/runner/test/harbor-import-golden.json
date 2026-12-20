@@ -1,0 +1,59 @@
+{
+  "hello-world": {
+    "id": "hello-world",
+    "class": "simple",
+    "target": null,
+    "prompt": "339e41663ece9d6f",
+    "fixture": "hello-world",
+    "hidden": "hello-world",
+    "timeoutSec": 120,
+    "checks": [
+      {
+        "type": "harbor",
+        "harbor": {
+          "workdir": "/app",
+          "network": "public",
+          "timeoutSec": 120,
+          "buildTimeoutSec": 600,
+          "cpus": 1,
+          "memoryMb": 2048
+        }
+      }
+    ],
+    "rubric": [],
+    "tiers": [
+      "pilot"
+    ],
+    "hiddenTests": "d4b5d80dbb69324d",
+    "hiddenEnvironment": "5f1540f64b237327"
+  },
+  "fix-git": {
+    "id": "fix-git",
+    "class": "simple",
+    "target": null,
+    "prompt": "96a4e0be07c3093c",
+    "fixture": "fix-git",
+    "hidden": "fix-git",
+    "timeoutSec": 900,
+    "checks": [
+      {
+        "type": "harbor",
+        "harbor": {
+          "image": "alexgshaw/fix-git:20251031",
+          "workdir": "/app/personal-site",
+          "network": "public",
+          "timeoutSec": 900,
+          "buildTimeoutSec": 600,
+          "cpus": 1,
+          "memoryMb": 2048
+        }
+      }
+    ],
+    "rubric": [],
+    "tiers": [
+      "pilot"
+    ],
+    "hiddenTests": "d75311bbf7751eee",
+    "hiddenEnvironment": "bfd7cc1422cf47aa"
+  }
+}

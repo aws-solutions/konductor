@@ -126,7 +126,7 @@ test('no command prints usage and exits 0; an unknown command exits 2', () => {
 test('an unknown flag exits 2 and lists the known flags of that command, for every command', () => {
   const s = sandbox();
   try {
-    const calls = [...COMMAND_NAMES.filter((c) => !['calibrate', 'cap', 'scenarios', 'pack', 'tasks'].includes(c)).map((c) => [c]), ['calibrate', 'export'], ['calibrate', 'score'], ['pack', 'check'], ['pack', 'write'], ['tasks', 'export'], ...CAP_SUBS.map((c) => ['cap', c]), ...SCENARIO_SUBS.map((c) => ['scenarios', c])];
+    const calls = [...COMMAND_NAMES.filter((c) => !['calibrate', 'cap', 'scenarios', 'pack', 'tasks'].includes(c)).map((c) => [c]), ['calibrate', 'export'], ['calibrate', 'score'], ['pack', 'check'], ['pack', 'write'], ['tasks', 'export'], ['tasks', 'import'], ...CAP_SUBS.map((c) => ['cap', c]), ...SCENARIO_SUBS.map((c) => ['scenarios', c])];
     for (const call of calls) {
       const r = s.cli([...call, '--bogus-flag']);
       const label = call.join(' ');

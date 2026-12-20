@@ -321,6 +321,8 @@ function evalCheck(root, check, opts = {}) {
   const plugin = CHECK_TYPES.includes(check.type) ? null : (opts.checkTypes ?? defaultCheckTypes()).plugin(check.type);
   if (!CHECK_TYPES.includes(check.type) && !plugin) return { passed: false, detail: `unknown check type ${check.type}` };
   if (check.type === 'cmd') return cmdResult(root, check, opts);
+  // A Harbor task's own verifier in its image (bench tasks import, harbor-import.js).
+  if (check.type === 'harbor') return require('./harbor-import.js').harborVerify(root, check, opts);
   if (check.type === 'tests') {
     const r = testsResult(root, check, opts);
     return opts.grader && !check.manifest ? { ...r, detail: `${r.detail} (graded in a fresh ${opts.grader.image} container)` } : r;

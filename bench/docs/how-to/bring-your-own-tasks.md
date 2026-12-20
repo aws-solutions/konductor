@@ -182,6 +182,18 @@ Both score with plain checks and no hidden tests. A test loads all three example
 - [`fix-range`](../examples/task-packs/fix-range/fix-range.json): fix an off-by-one bug in `range.js`. One `cmd`
   check calls the function with three inputs.
 
+### Tasks you already have in Harbor format
+
+A Harbor or Terminal-Bench task needs no rewrite. `tasks import` makes the pack folder for you, and the task's own
+verifier becomes its grader:
+
+```bash
+node bench/runner/bench.js tasks import --format harbor path/to/hello-world --out my-pack
+```
+
+Run the pack with `--extra-tasks my-pack --grader container`. What maps and what is refused:
+[Import Harbor tasks](../harbor.md#import-harbor-tasks).
+
 ### More
 
 - Every task field and check type: [Benchmark tasks](../tasks.md).

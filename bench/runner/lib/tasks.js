@@ -78,6 +78,8 @@ function readTaskDir({ dir, tasks, schema, benchDir, fixtureRoots, hiddenRoot, a
     const errors = [...validate(schema, task), ...v3Errors(task), ...(viewError ? [`judgeView: ${viewError}`] : [])];
     if (errors.length) throw new Error(`invalid task file ${file}:\n  ${errors.join('\n  ')}`);
     if (tasks.has(task.id)) throw new Error(`duplicate task id ${task.id} (${file})`);
+    // The file itself, for `tasks export` (harbor-export.js); not enumerable, so the task's own fields stay as they were.
+    Object.defineProperty(task, 'taskFile', { value: path.join(dir, file) });
     // The v3 target fields, mapped from an old `target` when the file has none (N1). Read this, not `target`.
     task.targets = targetsOf(task, catalog());
     // A scripted-user task (schema v3) is played as a conversation: the hidden facts become the autonomy block of the oracle,

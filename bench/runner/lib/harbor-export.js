@@ -11,6 +11,7 @@
 //                           `tests` check lays it), and test.sh: it grades a copy of /app with every `tests` check and
 //                           writes 1 or 0 to /logs/verifier/reward.txt
 //   solution/               solve.sh and files/, the reference solution overlay (when the task has one)
+//   tests/konductor-task.json  the task file itself, so `bench tasks import` (harbor-import.js) brings the task back whole
 // Only tasks with a fixture and a hidden `tests` check export: real-repository tasks need a fetch, and the other checks
 // (contains, cmd, rubric) have no Harbor reward yet.
 // shortcut: reward is all-or-nothing over the `tests` checks; the per-check counts stay in /logs/verifier/tests.log.
@@ -26,6 +27,8 @@ const HARBOR_BIN = process.env.BENCH_HARBOR || '/var/tmp/konductor-bench-tools/h
 // --image names one (IMAGE@sha256:...).
 const DEFAULT_IMAGE = 'node:22.12.0-bookworm-slim';
 const VERIFIER_TIMEOUT_SEC = 600;
+// Where an export keeps the parts the import reads back (harbor-import.js), relative to the task directory.
+const LAYOUT = Object.freeze({ idKey: 'konductor_task_id', taskFile: 'tests/konductor-task.json', app: 'environment/app', overlay: 'tests/overlay', solution: 'solution/files' });
 
 /** The loaded tasks (a Map or a list) that can export: a fixture, a hidden dir and at least one `tests` check, not real. */
 function harborTasks(tasks) {
@@ -44,7 +47,7 @@ function taskToml(task) {
 artifacts = ["/app"]
 
 [metadata]
-konductor_task_id = ${JSON.stringify(task.id)}
+${LAYOUT.idKey} = ${JSON.stringify(task.id)}
 
 [verifier]
 timeout_sec = ${VERIFIER_TIMEOUT_SEC.toFixed(1)}
@@ -117,19 +120,20 @@ function exportHarborTask(task, outDir, { image = DEFAULT_IMAGE } = {}) {
   fs.writeFileSync(path.join(dir, 'task.toml'), taskToml(task));
 
   const env = path.join(dir, 'environment');
-  copyInto(task.fixtureDir, path.join(env, 'app'));
+  copyInto(task.fixtureDir, path.join(dir, LAYOUT.app));
   fs.writeFileSync(path.join(env, 'Dockerfile'), `FROM ${image}\nWORKDIR /app\nCOPY --chown=node:node app/ /app/\nUSER node\n`);
 
   const tests = path.join(dir, 'tests');
-  const overlay = path.join(tests, 'overlay');
+  const overlay = path.join(dir, LAYOUT.overlay);
   copyInto(task.hiddenDir, overlay);
   addSharedHelpers(task.hiddenDir, overlay, undefined, { pristineDir: task.fixtureDir });
   fs.writeFileSync(path.join(tests, 'Dockerfile'), `FROM ${image}\nWORKDIR /app\nCOPY . /tests/\n`);
   writeExec(path.join(tests, 'test.sh'), testSh(task));
+  if (task.taskFile) fs.copyFileSync(task.taskFile, path.join(dir, LAYOUT.taskFile));
 
   const solution = path.join(task.hiddenDir, '..', '..', 'solutions', task.id);
   if (fs.existsSync(solution)) {
-    copyInto(solution, path.join(dir, 'solution', 'files'));
+    copyInto(solution, path.join(dir, LAYOUT.solution));
     writeExec(path.join(dir, 'solution', 'solve.sh'), '#!/bin/bash\n# The reference solution of this task: its files laid over /app.\nset -e\ncp -a /solution/files/. /app/\n');
   }
   return dir;
@@ -138,7 +142,8 @@ function exportHarborTask(task, outDir, { image = DEFAULT_IMAGE } = {}) {
 /** `bench tasks export`: --format harbor --out DIR [--tasks id,id] [--image REF] [--bench-dir DIR]. Exit 2 on a bad call. */
 function cmdTasks(opts) {
   const fail = (msg) => { console.error(`tasks: ${msg}`); process.exitCode = 2; };
-  if (opts._[0] !== 'export') return fail('expected: tasks export --format harbor --out DIR [--tasks id,id] [--image REF]');
+  if (opts._[0] === 'import') return require('./harbor-import.js').cmdImport(opts);
+  if (opts._[0] !== 'export') return fail('expected: tasks export --format harbor --out DIR [--tasks id,id] [--image REF], or tasks import --format harbor DIR [--out DIR]');
   if (opts.format !== 'harbor') return fail('only --format harbor is supported');
   if (!opts.out || opts.out === true) return fail('--out DIR is required');
   const { loadTasks } = require('./tasks.js');
@@ -157,4 +162,4 @@ function cmdTasks(opts) {
   }
 }
 
-module.exports = { harborTasks, exportProblem, exportHarborTask, cmdTasks, HARBOR_BIN, DEFAULT_IMAGE };
+module.exports = { harborTasks, exportProblem, exportHarborTask, cmdTasks, HARBOR_BIN, DEFAULT_IMAGE, LAYOUT };

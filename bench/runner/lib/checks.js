@@ -10,8 +10,8 @@ function runCheck(root, check, opts = {}) {
   const base = { type: check.type };
   for (const k of ['path', 'pattern', 'cmd', 'min', 'labels', 'allowAdditions', 'manifest', 'group', 'weight', 'kind', 'gate']) if (check[k] !== undefined) base[k] = check[k];
   try {
-    const { passed, detail, tests, regression } = evalCheck(root, check, opts);
-    return { ...base, passed, detail, ...(tests ? { tests } : {}), ...(regression ? { regression } : {}) };
+    const { passed, detail, tests, regression, reward } = evalCheck(root, check, opts);
+    return { ...base, passed, detail, ...(tests ? { tests } : {}), ...(regression ? { regression } : {}), ...(reward !== undefined ? { reward } : {}) };
   } catch (err) {
     return { ...base, passed: false, detail: err.message };
   }

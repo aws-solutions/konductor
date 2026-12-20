@@ -169,6 +169,7 @@ Rows marked "other" have a usage text in `node bench/bench.js --help`; their fla
 | `pack write` | Writes the manifest; refuses a version too low for the change |
 | `pack path` | Prints the pack root in use |
 | `tasks export` | Writes tasks as Harbor task directories (`--format harbor`, see [Harbor](harbor.md)) |
+| `tasks import` | Turns Harbor task directories into bench tasks (`--format harbor DIR`, see [Harbor](harbor.md#import-harbor-tasks)) |
 | `cap list` | Lists the skills, agents, SOPs and context files |
 | `cap audit` | Audits the registry and the baselines |
 | `cap variant` | Builds a variant tree with parts dropped or replaced |

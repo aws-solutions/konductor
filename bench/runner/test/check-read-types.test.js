@@ -23,7 +23,7 @@ test('the table holds the five read-only types, frozen, and no core type', () =>
 });
 
 test('CHECK_TYPES keeps its order, which the validator prints', () => {
-  assert.deepEqual(CHECK_TYPES, ['file_exists', 'contains', 'not_contains', 'min_matches', 'fixture_unchanged', 'cmd', 'labelled_findings', 'tests']);
+  assert.deepEqual(CHECK_TYPES, ['file_exists', 'contains', 'not_contains', 'min_matches', 'fixture_unchanged', 'cmd', 'labelled_findings', 'tests', 'harbor']);
 });
 
 test('evalCheck gives each read-only type the same results through the table', () => {

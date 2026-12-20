@@ -20,7 +20,7 @@ The same prompt goes to every arm, so it must make sense without any add-on. Pro
 {"id": "...", "class": "simple|sop|orchestration|review|design|hard", "target": "... or null",
  "prompt": "...", "fixture": "textkit", "timeoutSec": 300,
  "hidden": "<dir under tasks/hidden/, hard tasks only>",
- "checks": [{"type": "file_exists|contains|not_contains|min_matches|labelled_findings|fixture_unchanged|cmd|tests", "path": "", "pattern": "", "min": 1, "cmd": "", "expectExit": 0}],
+ "checks": [{"type": "file_exists|contains|not_contains|min_matches|labelled_findings|fixture_unchanged|cmd|tests|harbor", "path": "", "pattern": "", "min": 1, "cmd": "", "expectExit": 0}],
  "rubric": [{"id": "...", "criterion": "...", "weight": 1}],
  "tiers": ["lite", "full" or "hard"]}
 ```
@@ -55,6 +55,7 @@ Checks run in the scratch directory after the run. They need no model.
 - `min_matches`: `pattern` must match at least `min` times in the file (counts occurrences, not distinct strings).
 - `labelled_findings`: `path` must hold at least `min` distinct severity-labelled findings (optional `labels`, default critical, high, important, major, medium, moderate, minor, low). Severity may sit in a section heading, a `Severity: X` line, a table cell or an inline label; the same finding listed in a table and a heading counts once. Use it instead of counting severity words.
 - `tests`: hidden acceptance tests, see Hard tasks.
+- `harbor`: a Harbor task's own verifier, written by `tasks import` (see [Harbor](harbor.md#import-harbor-tasks)). It needs `--grader container`.
 - `fixture_unchanged`: the file or directory at `path` is byte-identical to the pristine fixture. Used wherever the prompt says not to change tests or source.
 - `cmd`: run with `sh -c`, passes when the exit code equals `expectExit` (default 0). Only `node`, `sh` and POSIX tools (`grep`, `awk`, `sort`, `wc`). `BENCH_FINAL_TEXT` names a file outside the workspace that holds the agent's final message (unset when the run produced none), so a task whose right move is to stop and ask can check that the message asks.
 

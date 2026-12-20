@@ -12,7 +12,7 @@ const { isDeepStrictEqual } = require('node:util');
 const { createRegistry, pluginPathRoots } = require('../../core/registry.js');
 
 // The built-in ids, in the order the validator prints them (check-matcher.js CHECK_TYPES).
-const BUILTIN_TYPES = Object.freeze(['file_exists', 'contains', 'not_contains', 'min_matches', 'fixture_unchanged', 'cmd', 'labelled_findings', 'tests']);
+const BUILTIN_TYPES = Object.freeze(['file_exists', 'contains', 'not_contains', 'min_matches', 'fixture_unchanged', 'cmd', 'labelled_findings', 'tests', 'harbor']);
 const PLUGINS_DIR = path.resolve(__dirname, '..', '..', 'plugins');
 
 /** The plugin part `p` with its entry functions, or a throw naming the one it lacks. */
