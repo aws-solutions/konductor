@@ -1849,8 +1849,9 @@ stages:
   second pass meets again; and ending a run `passed` after an exhausted `continue`, which would read as a success.
   Consequences: a blocked stage does not always halt the run, so the run-state table, the dead-owner sweep, the stop
   rules and the canvas contract carry the exceptions. A run has a worst case of 100 sessions, checked at load. A build
-  skips the slices in a list (3b), so "slices 1 to N" has that exception. Reversible: nested loops and more repeatable
-  reasons can be added without changing a released key (D20).
+  skips the slices in a list (3b), so "slices 1 to N" has that exception. Reversible: nested loops can be added without
+  changing a released key (D20). A new repeatable reason would change what a released `on_fail` does, so it needs a new
+  key or a version bump.
 
 ## How it works
 

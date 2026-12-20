@@ -1179,7 +1179,8 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
   unsupported, such as `parallel`: `workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs`,
   `workflow-canvas/stub-api/core/validator.test.ts` and `cli/konductor-rs/tests/flow_e2e.rs`. The comments that call
   `on_fail` a later slice in `workflow-engine/library/k-adversarial-pull-request-review.yml` and
-  `workflow-canvas/stub-api/core/library-review.ts` are corrected.
+  `workflow-canvas/stub-api/core/library-review.ts`, and the comment in
+  `workflow-engine/library/k-context-gathering.yml` that says the format has no loop, are corrected.
 - **Needs:** 3a.
 - **Tests:** unit: each key's type and range, a target that is later or unknown, an entry that is its own tail, two
   bodies that touch, the position of each diagnostic, a worst case of exactly 100 and of 101, and a build at slice 4
@@ -1210,8 +1211,9 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
   mixed check ends, the change to the dead-owner sweep in `end_abandoned` (with no stage running, a `blocked` stage
   stays as it is), the tail gate that runs every check (`gate_stage` in `core/src/checks.rs` returns the failed check
   ids and whether a check could not start), the reason `LoopExhausted` with the code `LOOP_EXHAUSTED` in
-  `core/src/result.rs`, and fake harness scripts that give a stage a different result on each pass. Stop, `resumeRun` and
-  `flow verify` follow the spec.
+  `core/src/result.rs`, a check that ran and failed set back to `deferred`, and fake harness scripts where a stage entry
+  may be a list of replies, used in pass order with the last one repeating, while a plain entry keeps working. Stop,
+  `resumeRun` and `flow verify` follow the spec.
 - **Needs:** 4a, 4b.
 - **Tests:** functional, on the fake harness: a loop that passes on its second pass; a loop that is exhausted with
   `halt` and with `continue`; `SESSION_FAILED`, `TIMEOUT` and `STOPPED` that never repeat; a stop between a failed tail
@@ -1219,8 +1221,8 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
   the state write; a resume from inside a body, with the kept pass recorded in `passes` when the body repeats; unchanged
   outputs on a repeat; and the one hour of checks across passes. Every functional test asserts that the session count is
   at most the worst case of the file.
-- **Demo:** in a build with `preview-slice-4`, `flow run` on a write and review recipe with the fake script `fail, pass`
-  shows two passes of both stages.
+- **Demo:** in a build with `preview-slice-4`, `flow run` on a write and review recipe with a fake script whose review
+  stage replies `fail`, then `pass`, shows two passes of both stages.
 
 ### 4d: Contract, stub and server
 
@@ -1242,16 +1244,16 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 - **Needs:** 4d.
 - **Tests:** Playwright: set the three keys and see them in the saved file, clear `on_fail` and see the other two keys
   go, see a back edge, a run with two blocked stages, run a looping fake run and read both passes, pick the first pass's
-  output. Real screenshots of the Designer and the Execution tab, light and dark, go in the pull request and in the
-  canvas guide.
+  output. Real screenshots of the Designer and the Execution tab, light and dark, go in the pull request. The canvas
+  guide gets its screenshots in 4f.
 - **Demo:** you can draw a loop in the canvas, run it and read each pass.
 
 ### 4f: Release
 
 - **Adds:** `BUILD_SLICE` moves to 4 in the engine and the stub. The user guide takes loops out of "Not in this build"
   and has a section and an example file, in the Markdown guide and in `tools/build-user-guide/html_workflow_edits.py`.
-  It removes the `preview-slice-4` feature and the stub setting, and the release-binary test then asserts slice 4. The
-  `[Unreleased]` line of `CHANGELOG.md` moves under `### Added` and says
+  It adds the canvas guide screenshots. It removes the `preview-slice-4` feature and the stub setting, and the
+  release-binary test then asserts slice 4. The `[Unreleased]` line of `CHANGELOG.md` moves under `### Added` and says
   loops are supported.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs` are re-checked. Slice 4 covers the
   maker-checker and capped revise loops that `k-design-doc-creation` and `kiro-spec-workflow` wait for, and the fix
