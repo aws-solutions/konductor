@@ -25,6 +25,7 @@ const BLOCKS = [
   ['compare', require('./compare.js')],
   ['pack', require('./pack.js')],
   ['tasks', require('./tasks.js')],
+  ['runs', require('./runs.js')],
   ['skills', require('./skills.js')],
   ['scenarios', require('./scenarios.js')],
   ['cap', require('./cap.js')],

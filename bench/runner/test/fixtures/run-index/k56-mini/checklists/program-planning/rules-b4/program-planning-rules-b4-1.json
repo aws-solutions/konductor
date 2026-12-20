@@ -1,0 +1,25 @@
+{
+  "kind": "request-checklist",
+  "checklist_version": 2,
+  "prompt_sha256": "734d309330f4a50eaa9d74a2966be4a6cd0751e49c97ac05a149657b36988321",
+  "writer_model": "global.openai.gpt-5.6-luna",
+  "request_sha256": "cb18af7b1798076a398e2112e146e4b2d927966646436c1197f25bec443020cf",
+  "items_sha256": "79801ba82ba50bc3209ccfc67cc09cb689f581ebfbb1062c212ff0dd4ff2934f",
+  "skill": "program-planning",
+  "batch": "rules-b4",
+  "task_id": "program-planning-rules-b4-1",
+  "item_count": 6,
+  "request": "I need a plan for moving our checkout from the old payment gateway to Stripe. Kickoff is Monday Nov 16, 2026 and the CFO wants it live by Jan 15, 2027. I'm the TPM; sponsor is Dana Ortiz (VP Eng).\n\nWork items with sizes from the eng leads:\n- Stripe contract + security review (legal/security, vendor-dependent): M\n- API integration in checkout service (Payments team, 4 engineers; they've never used Stripe): L\n- Ledger reconciliation rewrite (Finance Eng, 2 engineers; new design, nobody has done this): XL\n- Admin refund UI changes (Payments team, well-understood React work): S\n- Load test + PCI scope review (SRE + Security): M\n- Staged rollout 5% → 50% → everyone: M\n\nNotes: the company is closed Dec 24 - Jan 1. Two of the four Payments engineers are on the on-call rotation in December and the lead says on-call eats about a third of their time. Reconciliation can't start until the contract is signed. Integration also needs the signed contract. Load test needs integration done. Rollout needs load test and reconciliation both done.\n\nCan you lay out the schedule and tell me whether Jan 15 is realistic?",
+  "items": [
+    "Provides a dated schedule beginning Monday, November 16, 2026, covering every listed work item, naming its accountable team, and explicitly reserving time for the 5% -> 50% -> everyone rollout rather than treating rollout as a single instant.",
+    "Uses the stated dependencies correctly: contract signature precedes both the checkout integration and reconciliation rewrite, load testing follows integration, and rollout follows both load testing and reconciliation; it also identifies which eligible work can run in parallel.",
+    "Accounts for the seven-weekday company closure from December 24 through January 1 and the December capacity loss from two of four Payments engineers spending about one-third of their time on on-call, showing the resulting impact on the integration schedule rather than merely mentioning those constraints.",
+    "Does not invent calendar durations from S/M/L/XL: it states explicit duration or capacity assumptions, distinguishes the vendor-dependent M contract from engineering estimates, and shows enough arithmetic to justify the amount of schedule buffer remaining before Friday, January 15, 2027.",
+    "Gives a clear feasibility verdict on January 15 that reflects the critical path and uncertainty from a new Stripe integration, a novel XL reconciliation design, security/PCI review, and staged rollout; if the date is at risk, it identifies the specific tradeoff or scope/timing decision needed to preserve it.",
+    "Turns the schedule into accountable next actions by assigning the TPM, Dana Ortiz as sponsor, and the named Payments, Finance Eng, SRE, Security, and legal/vendor parties concrete checkpoints or escalation triggers, including a contract-signature date and a go/no-go condition before production rollout."
+  ],
+  "attempt": 1,
+  "usd": 0.002571,
+  "ms": 131150,
+  "created_at": "2026-12-14T16:13:46.800Z"
+}

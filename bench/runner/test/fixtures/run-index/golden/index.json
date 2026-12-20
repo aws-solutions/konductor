@@ -1,0 +1,174 @@
+{
+  "schema": "bench-run-index",
+  "version": 1,
+  "generated_at": "2026-12-20T00:00:00.000Z",
+  "studies": [
+    {
+      "id": "k56",
+      "source": "skill-study",
+      "rows": [
+        "56-b2",
+        "66"
+      ],
+      "title": "Skill study sample",
+      "state": "done",
+      "started": "2026-12-17T21:31:43.352Z",
+      "ended": "2026-12-20T18:22:55.265Z",
+      "exit": 0,
+      "caps": [
+        {
+          "value": 1550,
+          "unit": "credits"
+        },
+        {
+          "value": 60,
+          "unit": "USD"
+        },
+        {
+          "value": 41,
+          "unit": "USD"
+        }
+      ],
+      "approved": "owner 12-14 about 15:00 UTC: 'approved and lets start each one' (56-b2 1550 cr + 60 USD) | owner 12-16 21:15 UTC: 'Approve row 66 at a $41 cap'",
+      "controls": "PASS",
+      "trusted": true,
+      "labels_published": true,
+      "spend": {
+        "usd": 0.083136,
+        "credits": null,
+        "calls": 3,
+        "open_reserves": 1
+      },
+      "panel": [
+        {
+          "seat": "luna",
+          "model": "global.openai.gpt-5.6-luna",
+          "family": "gpt",
+          "calibrated": true
+        },
+        {
+          "seat": "deepseek",
+          "model": "deepseek.v3.2",
+          "family": "deepseek",
+          "calibrated": false
+        },
+        {
+          "seat": "grok",
+          "model": "us.xai.grok-4.7",
+          "family": "grok",
+          "calibrated": true
+        }
+      ],
+      "run_count": 4,
+      "problems": []
+    },
+    {
+      "id": "harbor-pilot",
+      "source": "harbor",
+      "rows": [
+        "70"
+      ],
+      "title": "Harbor pilot 1 (reports/harbor-pilot-plan-2026-12-16.md): Kiro CLI (pinned 3.7.0, claude-sonnet-5.5) with konductor v2.1.0 (installed --no-telemetry) and without, through Harbor 0.28.0's own trial runner in local Docker, on Harbor's hello-world and Terminal-Bench 2.0 fix-git: 4 trials, one at a time",
+      "state": "done",
+      "started": "2026-12-18T20:25:35.495Z",
+      "ended": "2026-12-18T20:35:16.596Z",
+      "exit": 0,
+      "caps": [
+        {
+          "value": 25,
+          "unit": "credits"
+        }
+      ],
+      "approved": "owner 12-18 about 04:15 UTC: 'Approve Harbor pilot 1 at 25 credits'",
+      "controls": null,
+      "trusted": null,
+      "labels_published": null,
+      "spend": null,
+      "panel": [],
+      "run_count": 1,
+      "problems": []
+    }
+  ],
+  "runs": [
+    {
+      "id": "harbor-pilot:fix-git-vanilla/fix-git__rdP6NQB",
+      "file": "runs/harbor-pilot_fix-git-vanilla_fix-git__rdP6NQB-98579a53.json",
+      "study": "harbor-pilot",
+      "task": "fix-git",
+      "arm": "vanilla",
+      "rep": null,
+      "status": "ok",
+      "pass": true,
+      "credits": 0.372942,
+      "usd": null,
+      "turns": null,
+      "time_ms": 42170,
+      "judged": 0,
+      "spread": null
+    },
+    {
+      "id": "k56:code-review/rules-b6/code-review-rules-2/with/r1",
+      "file": "runs/k56_code-review_rules-b6_code-review-rules-2_with_r1-3e4552c0.json",
+      "study": "k56",
+      "task": "code-review-rules-2",
+      "arm": "with",
+      "rep": 1,
+      "status": "ok",
+      "pass": null,
+      "credits": null,
+      "usd": 0.87,
+      "turns": null,
+      "time_ms": 18508,
+      "judged": 3,
+      "spread": 1.6
+    },
+    {
+      "id": "k56:code-review/rules-b6/code-review-rules-2/without/r1",
+      "file": "runs/k56_code-review_rules-b6_code-review-rules-2_without_r1-3b0e5909.json",
+      "study": "k56",
+      "task": "code-review-rules-2",
+      "arm": "without",
+      "rep": 1,
+      "status": "ok",
+      "pass": null,
+      "credits": null,
+      "usd": 0.87,
+      "turns": null,
+      "time_ms": 16161,
+      "judged": 3,
+      "spread": 1.2
+    },
+    {
+      "id": "k56:program-planning/rules-b4/program-planning-rules-b4-1/with/r1",
+      "file": "runs/k56_program-planning_rules-b4_program-planning-rules-b4-1_with_r1-9787dc6b.json",
+      "study": "k56",
+      "task": "program-planning-rules-b4-1",
+      "arm": "with",
+      "rep": 1,
+      "status": "ok",
+      "pass": null,
+      "credits": null,
+      "usd": 0.87,
+      "turns": null,
+      "time_ms": 170911,
+      "judged": 6,
+      "spread": 0.666667
+    },
+    {
+      "id": "k56:program-planning/rules-b4/program-planning-rules-b4-1/without/r1",
+      "file": "runs/k56_program-planning_rules-b4_program-planning-rules-b4-1_without_r1-5e5e8564.json",
+      "study": "k56",
+      "task": "program-planning-rules-b4-1",
+      "arm": "without",
+      "rep": 1,
+      "status": "ok",
+      "pass": null,
+      "credits": null,
+      "usd": 0.87,
+      "turns": null,
+      "time_ms": 83756,
+      "judged": 6,
+      "spread": 1.333333
+    }
+  ]
+}

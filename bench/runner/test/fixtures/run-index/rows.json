@@ -1,0 +1,55 @@
+{
+  "rows": [
+    {
+      "id": "56-b2",
+      "title": "keep-or-prune batch 2 (option C): 18 skills with a baseline, as 56a without the controls (they ran in 56a, same run folders)",
+      "caps": [
+        {
+          "via": "fixed",
+          "value": 1550,
+          "unit": "credits"
+        },
+        {
+          "via": "fixed",
+          "value": 60,
+          "unit": "USD"
+        }
+      ],
+      "approved": "owner 12-14 about 15:00 UTC: 'approved and lets start each one' (56-b2 1550 cr + 60 USD)",
+      "needs": [
+        "56-b1"
+      ]
+    },
+    {
+      "id": "66",
+      "title": "grok rescore (12-16): ask again only the grok judgments that read a provider prompt cache before the nonce fix (da394cfa2): 56-b1 515, 56a 173 (with its controls), 54 240 (with ctl-r54); judge --redo-cached grok sets the old files aside, nothing else is asked",
+      "caps": [
+        {
+          "via": "fixed",
+          "value": 41,
+          "unit": "USD"
+        }
+      ],
+      "approved": "owner 12-16 21:15 UTC: 'Approve row 66 at a $41 cap'",
+      "needs": [
+        "56-b2"
+      ]
+    },
+    {
+      "id": "70",
+      "title": "Harbor pilot 1 (reports/harbor-pilot-plan-2026-12-16.md): Kiro CLI (pinned 3.7.0, claude-sonnet-5.5) with konductor v2.1.0 (installed --no-telemetry) and without, through Harbor 0.28.0's own trial runner in local Docker, on Harbor's hello-world and Terminal-Bench 2.0 fix-git: 4 trials, one at a time",
+      "caps": [
+        {
+          "via": "arg",
+          "flag": "--cap",
+          "value": 25,
+          "unit": "credits"
+        }
+      ],
+      "approved": "owner 12-18 about 04:15 UTC: 'Approve Harbor pilot 1 at 25 credits'",
+      "needs": [
+        "56-b2"
+      ]
+    }
+  ]
+}

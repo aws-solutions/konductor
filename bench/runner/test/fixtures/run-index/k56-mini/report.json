@@ -1,0 +1,22 @@
+{
+  "run_id": "k56-r1",
+  "provider": "live",
+  "controls_status": "PASS",
+  "trusted": true,
+  "labels_published": true,
+  "spend": {
+    "run_spent_usd": 60.68,
+    "run_reserved_usd": 0,
+    "ledger_total_usd": 121.98,
+    "ledger_calls": 10150
+  },
+  "panel": {
+    "bar": 0.4,
+    "seats": [
+      { "seat": "luna", "model": "global.openai.gpt-5.6-luna", "family": "gpt", "calibrated": true, "kappa": 0.44 },
+      { "seat": "deepseek", "model": "deepseek.v3.2", "family": "deepseek", "calibrated": false, "kappa": 0.09 },
+      { "seat": "grok", "model": "us.xai.grok-4.7", "family": "grok", "calibrated": true, "kappa": 0.63 }
+    ],
+    "note": "third seat uncalibrated (DeepSeek 0.09)"
+  }
+}

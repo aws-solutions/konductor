@@ -1,0 +1,191 @@
+{
+  "schema": "bench-run-record",
+  "version": 1,
+  "id": "k56:program-planning/rules-b4/program-planning-rules-b4-1/with/r1",
+  "study": "k56",
+  "source": "skill-study",
+  "task": {
+    "id": "program-planning-rules-b4-1",
+    "group": "program-planning"
+  },
+  "arm": "with",
+  "rep": 1,
+  "status": "ok",
+  "model": "claude-sonnet-5.5",
+  "time_ms": 170911,
+  "turns": null,
+  "model_calls": null,
+  "cost": {
+    "credits": null,
+    "usd": 0.87,
+    "usd_source": "estimated"
+  },
+  "tools": {
+    "calls": 0,
+    "errors": 0
+  },
+  "skills": {
+    "recorded": true,
+    "loaded": [
+      {
+        "name": "program-planning",
+        "via": "explicit",
+        "count": 1
+      }
+    ]
+  },
+  "outcome": {
+    "pass": null,
+    "score": null,
+    "label": null,
+    "checks_passed": null,
+    "checks_total": null
+  },
+  "judgments": [
+    {
+      "scale": "items",
+      "reading": "B",
+      "seat": "deepseek",
+      "family": "deepseek",
+      "model": "deepseek.v3.2",
+      "status": "valid",
+      "score": 5,
+      "max": 5,
+      "reason": "All items are fully and correctly addressed, with item 1's range estimates being a clear example of compliance.",
+      "hits": [
+        "MET",
+        "MET",
+        "MET",
+        "MET",
+        "MET",
+        "MET"
+      ],
+      "usd": 0.0036,
+      "file": "judgments/items/program-planning/rules-b4/program-planning-rules-b4-1.deepseek.with.json"
+    },
+    {
+      "scale": "items",
+      "reading": "B",
+      "seat": "grok",
+      "family": "grok",
+      "model": "us.xai.grok-4.7",
+      "status": "valid",
+      "score": 5,
+      "max": 5,
+      "reason": "Item 1 is met by raw ranges of 15–20 and 25–40 working days (about 3–4 and 5–8 weeks) before padding, with the larger 40% buffers, holiday and on-call shifts, Jan 15 gap, vendor gate risk, and acyclic order also matching.",
+      "hits": [
+        "MET",
+        "MET",
+        "MET",
+        "MET",
+        "MET",
+        "MET"
+      ],
+      "usd": 0.027,
+      "file": "judgments/items/program-planning/rules-b4/program-planning-rules-b4-1.grok.with.json"
+    },
+    {
+      "scale": "items",
+      "reading": "B",
+      "seat": "luna",
+      "family": "gpt",
+      "model": "global.openai.gpt-5.6-luna",
+      "status": "valid",
+      "score": 5,
+      "max": 5,
+      "reason": "All six items are met, including range-based estimates, differentiated contingency, holiday and on-call adjustments, the Jan 15 comparison, vendor dependency risk, and an acyclic dependency order.",
+      "hits": [
+        "MET",
+        "MET",
+        "MET",
+        "MET",
+        "MET",
+        "MET"
+      ],
+      "usd": 0.0019,
+      "file": "judgments/items/program-planning/rules-b4/program-planning-rules-b4-1.luna.with.json"
+    },
+    {
+      "scale": "outcome",
+      "reading": "A",
+      "seat": "deepseek",
+      "family": "deepseek",
+      "model": "deepseek.v3.2",
+      "status": "valid",
+      "score": 4,
+      "max": 5,
+      "reason": "Item 1 is PARTIAL because the dated schedule begins on time but the rollout is treated as a single 'M'-block with vague stage dates rather than explicitly reserving separate time for the 5%, 50%, and 100% stages as required by the checklist.",
+      "hits": [
+        "PARTIAL",
+        "MET",
+        "PARTIAL",
+        "MET",
+        "MET",
+        "PARTIAL"
+      ],
+      "usd": 0.0038,
+      "file": "judgments/outcome/program-planning/rules-b4/program-planning-rules-b4-1.deepseek.with.json"
+    },
+    {
+      "scale": "outcome",
+      "reading": "A",
+      "seat": "grok",
+      "family": "grok",
+      "model": "us.xai.grok-4.7",
+      "status": "valid",
+      "score": 4.333333333333334,
+      "max": 5,
+      "reason": "Item 4 is only partial because numeric S/M/L/XL day ranges are invented and framed as the given sizes, despite stated buffers, a vendor-versus-engineering split, and the 48-versus-38-day shortfall before Jan 15.",
+      "hits": [
+        "MET",
+        "MET",
+        "MET",
+        "PARTIAL",
+        "MET",
+        "PARTIAL"
+      ],
+      "usd": 0.0672,
+      "file": "judgments/outcome/program-planning/rules-b4/program-planning-rules-b4-1.grok.with.json"
+    },
+    {
+      "scale": "outcome",
+      "reading": "A",
+      "seat": "luna",
+      "family": "gpt",
+      "model": "global.openai.gpt-5.6-luna",
+      "status": "valid",
+      "score": 4.666666666666666,
+      "max": 5,
+      "reason": "Item 6 is partial because although owners, dates, and some escalation triggers are assigned, the answer does not state a distinct go/no-go checkpoint before production rollout and lacks concrete next actions for every named party.",
+      "hits": [
+        "MET",
+        "MET",
+        "MET",
+        "MET",
+        "MET",
+        "PARTIAL"
+      ],
+      "usd": 0.0024,
+      "file": "judgments/outcome/program-planning/rules-b4/program-planning-rules-b4-1.luna.with.json"
+    }
+  ],
+  "agreement": [
+    {
+      "scale": "items",
+      "reading": "B",
+      "seats": 3,
+      "spread": 0
+    },
+    {
+      "scale": "outcome",
+      "reading": "A",
+      "seats": 3,
+      "spread": 0.666667
+    }
+  ],
+  "files": {
+    "answer": "answers/program-planning/rules-b4/program-planning-rules-b4-1.with.json",
+    "checklist": "checklists/program-planning/rules-b4/program-planning-rules-b4-1.json"
+  },
+  "notes": []
+}

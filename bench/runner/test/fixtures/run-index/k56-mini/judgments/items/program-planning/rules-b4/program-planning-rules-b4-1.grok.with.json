@@ -1,0 +1,73 @@
+{
+  "kind": "judgment",
+  "status": "valid",
+  "scale": "items",
+  "reading": "B",
+  "skill": "program-planning",
+  "batch": "rules-b4",
+  "task_id": "program-planning-rules-b4-1",
+  "seat": "grok",
+  "arm": "with",
+  "judge_model": "us.xai.grok-4.7",
+  "prompt_version": 1,
+  "prompt_sha256": "0865c8725c86a31ec129e3603d7391b2f74dadc161613a4cb39839d8676c4622",
+  "item_count": 6,
+  "checklist": null,
+  "inputs": {
+    "provenance_version": 1,
+    "kind": "judgment",
+    "arm": "with",
+    "answer_sha256": "e101cc8da533661a626874f44c2cd030cec901d932b9a486bcd78f432e922daa",
+    "checklist_sha256": "4ac69828e90a4ec33cc7340ee546ec05ee689d9fc22cbd9ac0f144ca05634841",
+    "judge_prompt_sha256": "0865c8725c86a31ec129e3603d7391b2f74dadc161613a4cb39839d8676c4622",
+    "judge_model": "us.xai.grok-4.7",
+    "sanitizer_version": 10,
+    "sanitizer_rules_sha256": "80d6c93fc926a45ef095191f5d8c49454f0fed84c62f8ab1ae038c51135ad008",
+    "opencode_version": "1.19.5",
+    "input_sha256": "d8932ee2b7bbadb052af7d6549b492f1e8aa24d205880c81849fca33265846cb"
+  },
+  "answer": {
+    "answer_sha256": "e101cc8da533661a626874f44c2cd030cec901d932b9a486bcd78f432e922daa",
+    "arm_blinding_version": 1,
+    "judge_input": {
+      "eligible": true,
+      "reason": null,
+      "redacted": false,
+      "truncated": false,
+      "chars_in": 8151,
+      "removed_chars": 0,
+      "removed_share": 0,
+      "removed_by_rule": {},
+      "leaks": []
+    }
+  },
+  "labels": [
+    "MET",
+    "MET",
+    "MET",
+    "MET",
+    "MET",
+    "MET"
+  ],
+  "score": 5,
+  "guard": {
+    "items": 1,
+    "met": 1
+  },
+  "reason": "Item 1 is met by raw ranges of 15–20 and 25–40 working days (about 3–4 and 5–8 weeks) before padding, with the larger 40% buffers, holiday and on-call shifts, Jan 15 gap, vendor gate risk, and acyclic order also matching.",
+  "normalized": null,
+  "raw_text": "{\"items\":[\"MET\",\"MET\",\"MET\",\"MET\",\"MET\",\"MET\"],\"reason\":\"Item 1 is met by raw ranges of 15–20 and 25–40 working days (about 3–4 and 5–8 weeks) before padding, with the larger 40% buffers, holiday and on-call shifts, Jan 15 gap, vendor gate risk, and acyclic order also matching.\"}",
+  "attempts": 1,
+  "refusals": 0,
+  "usage": {
+    "input_tokens": 5666,
+    "output_tokens": 2206,
+    "cache_read_tokens": 0,
+    "cache_write_tokens": 0
+  },
+  "usage_source": "stream",
+  "reported_usd": 0.0270248,
+  "usd": 0.027,
+  "ms": 132778,
+  "judged_at": "2026-12-14T17:36:08.278Z"
+}

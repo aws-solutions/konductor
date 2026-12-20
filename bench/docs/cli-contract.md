@@ -141,6 +141,7 @@ Rows marked "other" have a usage text in `node bench/bench.js --help`; their fla
 | `calibrate` | Judge calibration against a person's ratings; subcommands below | free |
 | `pack` | The task pack manifest (`bench-pack.json`); subcommands below | free |
 | `tasks` | Writes tasks in another harness's format; subcommands below | free |
+| `runs` | Builds the run index from the records a study left; subcommands below | free |
 | `list-arms` | Lists the arms and the refs they resolve to | free |
 | `plugins` | Lists the plugins found (`--json` allowed) | free |
 | `quickstart` | Checks the host for the free toy plant and dry runs, names the fix for each miss; `--run` starts the toy walkthrough; exit 1 when a required piece is missing | free |
@@ -170,6 +171,7 @@ Rows marked "other" have a usage text in `node bench/bench.js --help`; their fla
 | `pack path` | Prints the pack root in use |
 | `tasks export` | Writes tasks as Harbor task directories (`--format harbor`, see [Harbor](harbor.md)) |
 | `tasks import` | Turns Harbor task directories into bench tasks (`--format harbor DIR`, see [Harbor](harbor.md#import-harbor-tasks)) |
+| `runs index` | Writes one JSON record per run and an index file from the study files, rows and ledgers (`--studies`, `--ws`, `--rows`, `--out`, `--study`, `--json`, see [Run records](run-record.md)) |
 | `cap list` | Lists the skills, agents, SOPs and context files |
 | `cap audit` | Audits the registry and the baselines |
 | `cap variant` | Builds a variant tree with parts dropped or replaced |

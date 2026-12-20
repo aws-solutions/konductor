@@ -1,0 +1,143 @@
+{
+    "schema_version": 1,
+    "id": "caaf1292-89b3-45b5-b08c-cdb47c7a0847",
+    "task_name": "fix-git",
+    "trial_name": "fix-git__rdP6NQB",
+    "trial_uri": "file:///var/tmp/konductor-harbor-pilot/jobs/fix-git-vanilla/fix-git__rdP6NQB",
+    "task_id": {
+        "git_url": "https://github.com/laude-institute/terminal-bench-2.git",
+        "git_commit_id": "69671fbaac6d67a7ef0dfec016cc38a64ef7a77c",
+        "path": "fix-git"
+    },
+    "source": "terminal-bench",
+    "task_checksum": "7fa0a681f751d73f290d862522a82a5e448fa529834987ee1b80e5665c51aa7e",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": "fix-git",
+            "git_url": "https://github.com/laude-institute/terminal-bench-2.git",
+            "git_commit_id": "69671fbaac6d67a7ef0dfec016cc38a64ef7a77c",
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": "terminal-bench"
+        },
+        "trial_name": "fix-git__rdP6NQB",
+        "trials_dir": "/var/tmp/konductor-harbor-pilot/jobs/fix-git-vanilla",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "bench.harbor.konductor_kiro:KonductorKiro",
+            "import_path": null,
+            "model_name": "claude-sonnet-5.5",
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "kiro_pin_dir": "/var/tmp/k2x2/bin/kiro-cli-3.7.0",
+                "kiro_pin_sha256": "0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab587874",
+                "auth_copy": "/var/tmp/konductor-harbor-pilot/trials/fix-git-vanilla/auth.sqlite3",
+                "arm": "vanilla"
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": [
+                {
+                    "type": "bind",
+                    "source": "/var/tmp/konductor-harbor-pilot/trials/fix-git-vanilla/session",
+                    "target": "/root/.kiro/sessions"
+                }
+            ],
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "5690a01e-5178-4d35-b8a5-ebed05d86f22",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "konductor-kiro",
+        "version": "3.7.0",
+        "model_info": {
+            "name": "claude-sonnet-5.5",
+            "provider": null
+        }
+    },
+    "agent_result": {
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": {
+            "kiro_credits": 0.3729418525207297
+        }
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 1.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-18T20:34:32.833804Z",
+    "finished_at": "2026-12-18T20:35:15.003429Z",
+    "environment_setup": {
+        "started_at": "2026-12-18T20:34:32.851447Z",
+        "finished_at": "2026-12-18T20:34:34.292861Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-18T20:34:34.292927Z",
+        "finished_at": "2026-12-18T20:34:36.855598Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-18T20:34:36.856010Z",
+        "finished_at": "2026-12-18T20:34:54.978138Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-18T20:34:55.273549Z",
+        "finished_at": "2026-12-18T20:35:02.943667Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

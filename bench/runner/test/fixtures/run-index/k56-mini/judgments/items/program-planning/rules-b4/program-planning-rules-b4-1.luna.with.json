@@ -1,0 +1,73 @@
+{
+  "kind": "judgment",
+  "status": "valid",
+  "scale": "items",
+  "reading": "B",
+  "skill": "program-planning",
+  "batch": "rules-b4",
+  "task_id": "program-planning-rules-b4-1",
+  "seat": "luna",
+  "arm": "with",
+  "judge_model": "global.openai.gpt-5.6-luna",
+  "prompt_version": 1,
+  "prompt_sha256": "0865c8725c86a31ec129e3603d7391b2f74dadc161613a4cb39839d8676c4622",
+  "item_count": 6,
+  "checklist": null,
+  "inputs": {
+    "provenance_version": 1,
+    "kind": "judgment",
+    "arm": "with",
+    "answer_sha256": "e101cc8da533661a626874f44c2cd030cec901d932b9a486bcd78f432e922daa",
+    "checklist_sha256": "4ac69828e90a4ec33cc7340ee546ec05ee689d9fc22cbd9ac0f144ca05634841",
+    "judge_prompt_sha256": "0865c8725c86a31ec129e3603d7391b2f74dadc161613a4cb39839d8676c4622",
+    "judge_model": "global.openai.gpt-5.6-luna",
+    "sanitizer_version": 10,
+    "sanitizer_rules_sha256": "80d6c93fc926a45ef095191f5d8c49454f0fed84c62f8ab1ae038c51135ad008",
+    "opencode_version": "1.19.5",
+    "input_sha256": "cdbe037c968de80a96b7e8a1eb2919e721219299aa1276b62d2d3490b3d9a055"
+  },
+  "answer": {
+    "answer_sha256": "e101cc8da533661a626874f44c2cd030cec901d932b9a486bcd78f432e922daa",
+    "arm_blinding_version": 1,
+    "judge_input": {
+      "eligible": true,
+      "reason": null,
+      "redacted": false,
+      "truncated": false,
+      "chars_in": 8151,
+      "removed_chars": 0,
+      "removed_share": 0,
+      "removed_by_rule": {},
+      "leaks": []
+    }
+  },
+  "labels": [
+    "MET",
+    "MET",
+    "MET",
+    "MET",
+    "MET",
+    "MET"
+  ],
+  "score": 5,
+  "guard": {
+    "items": 1,
+    "met": 1
+  },
+  "reason": "All six items are met, including range-based estimates, differentiated contingency, holiday and on-call adjustments, the Jan 15 comparison, vendor dependency risk, and an acyclic dependency order.",
+  "normalized": null,
+  "raw_text": "{\"items\":[\"MET\",\"MET\",\"MET\",\"MET\",\"MET\",\"MET\"],\"reason\":\"All six items are met, including range-based estimates, differentiated contingency, holiday and on-call adjustments, the Jan 15 comparison, vendor dependency risk, and an acyclic dependency order.\"}",
+  "attempts": 1,
+  "refusals": 0,
+  "usage": {
+    "input_tokens": 2,
+    "output_tokens": 365,
+    "cache_read_tokens": 0,
+    "cache_write_tokens": 5717
+  },
+  "usage_source": "stream",
+  "reported_usd": 0.00186765,
+  "usd": 0.0019,
+  "ms": 7442,
+  "judged_at": "2026-12-14T17:34:02.925Z"
+}

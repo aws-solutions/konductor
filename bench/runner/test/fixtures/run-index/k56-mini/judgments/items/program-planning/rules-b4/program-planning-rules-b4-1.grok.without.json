@@ -1,0 +1,73 @@
+{
+  "kind": "judgment",
+  "status": "valid",
+  "scale": "items",
+  "reading": "B",
+  "skill": "program-planning",
+  "batch": "rules-b4",
+  "task_id": "program-planning-rules-b4-1",
+  "seat": "grok",
+  "arm": "without",
+  "judge_model": "us.xai.grok-4.7",
+  "prompt_version": 1,
+  "prompt_sha256": "0865c8725c86a31ec129e3603d7391b2f74dadc161613a4cb39839d8676c4622",
+  "item_count": 6,
+  "checklist": null,
+  "inputs": {
+    "provenance_version": 1,
+    "kind": "judgment",
+    "arm": "without",
+    "answer_sha256": "b6241f80b5380f55f084528fc69b2bb47172fde7ff549d20d822ca09cdbde0de",
+    "checklist_sha256": "4ac69828e90a4ec33cc7340ee546ec05ee689d9fc22cbd9ac0f144ca05634841",
+    "judge_prompt_sha256": "0865c8725c86a31ec129e3603d7391b2f74dadc161613a4cb39839d8676c4622",
+    "judge_model": "us.xai.grok-4.7",
+    "sanitizer_version": 10,
+    "sanitizer_rules_sha256": "80d6c93fc926a45ef095191f5d8c49454f0fed84c62f8ab1ae038c51135ad008",
+    "opencode_version": "1.19.5",
+    "input_sha256": "7ec3f437792dd85449bb389c23f835859008758c96e4cf6a5b7e9baa573acd47"
+  },
+  "answer": {
+    "answer_sha256": "b6241f80b5380f55f084528fc69b2bb47172fde7ff549d20d822ca09cdbde0de",
+    "arm_blinding_version": 1,
+    "judge_input": {
+      "eligible": true,
+      "reason": null,
+      "redacted": false,
+      "truncated": false,
+      "chars_in": 4701,
+      "removed_chars": 0,
+      "removed_share": 0,
+      "removed_by_rule": {},
+      "leaks": []
+    }
+  },
+  "labels": [
+    "MISSING",
+    "PARTIAL",
+    "MET",
+    "MET",
+    "MET",
+    "MET"
+  ],
+  "score": 4,
+  "guard": {
+    "items": 1,
+    "met": 1
+  },
+  "reason": "Item 1 is missing because L is sized at 5–7 weeks and XL at 9–12 weeks rather than roughly 3–4 and 5–8 weeks before padding, and item 2 is only partial because the wider bands are not a noticeably larger novelty contingency.",
+  "normalized": null,
+  "raw_text": "{\"items\":[\"MISSING\",\"PARTIAL\",\"MET\",\"MET\",\"MET\",\"MET\"],\"reason\":\"Item 1 is missing because L is sized at 5–7 weeks and XL at 9–12 weeks rather than roughly 3–4 and 5–8 weeks before padding, and item 2 is only partial because the wider bands are not a noticeably larger novelty contingency.\"}",
+  "attempts": 1,
+  "refusals": 0,
+  "usage": {
+    "input_tokens": 2618,
+    "output_tokens": 8079,
+    "cache_read_tokens": 0,
+    "cache_write_tokens": 0
+  },
+  "usage_source": "stream",
+  "reported_usd": 0.059081,
+  "usd": 0.0591,
+  "ms": 109180,
+  "judged_at": "2026-12-20T09:53:03.664Z"
+}

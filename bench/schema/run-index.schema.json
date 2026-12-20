@@ -1,0 +1,94 @@
+{
+  "$comment": "The index of a set of run records: one entry per study and one slim row per run, each row pointing at its record file. Version 1. A reader refuses a version it does not know. Read docs/run-record.md before changing this file.",
+  "title": "bench run index",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "generated_at", "studies", "runs"],
+  "properties": {
+    "schema": { "const": "bench-run-index" },
+    "version": { "const": 1 },
+    "generated_at": { "type": ["string", "null"] },
+    "studies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "source", "rows", "title", "state", "started", "ended", "exit", "caps", "approved", "controls", "trusted", "labels_published", "spend", "panel", "run_count", "problems"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "source": { "enum": ["skill-study", "runner", "harbor"] },
+          "rows": { "type": "array", "items": { "type": "string" } },
+          "title": { "type": ["string", "null"] },
+          "state": { "enum": ["done", "running", "stopped", "unknown"] },
+          "started": { "type": ["string", "null"] },
+          "ended": { "type": ["string", "null"] },
+          "exit": { "type": ["integer", "null"] },
+          "caps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["value", "unit"],
+              "properties": { "value": { "type": "number" }, "unit": { "type": "string" } }
+            }
+          },
+          "approved": { "type": ["string", "null"] },
+          "controls": { "type": ["string", "null"] },
+          "trusted": { "type": ["boolean", "null"] },
+          "labels_published": { "type": ["boolean", "null"] },
+          "spend": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["usd", "credits", "calls", "open_reserves"],
+            "properties": {
+              "usd": { "type": ["number", "null"], "minimum": 0 },
+              "credits": { "type": ["number", "null"], "minimum": 0 },
+              "calls": { "type": ["integer", "null"], "minimum": 0 },
+              "open_reserves": { "type": ["integer", "null"], "minimum": 0 }
+            }
+          },
+          "panel": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["seat", "model", "family", "calibrated"],
+              "properties": {
+                "seat": { "type": "string" },
+                "model": { "type": ["string", "null"] },
+                "family": { "type": ["string", "null"] },
+                "calibrated": { "type": ["boolean", "null"] }
+              }
+            }
+          },
+          "run_count": { "type": "integer", "minimum": 0 },
+          "problems": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "file", "study", "task", "arm", "rep", "status", "pass", "credits", "usd", "turns", "time_ms", "judged", "spread"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "file": { "type": "string", "minLength": 1 },
+          "study": { "type": "string" },
+          "task": { "type": "string" },
+          "arm": { "type": "string" },
+          "rep": { "type": ["integer", "null"] },
+          "status": { "enum": ["ok", "failed", "invalid", "unknown"] },
+          "pass": { "type": ["boolean", "null"] },
+          "credits": { "type": ["number", "null"] },
+          "usd": { "type": ["number", "null"] },
+          "turns": { "type": ["integer", "null"] },
+          "time_ms": { "type": ["integer", "null"] },
+          "judged": { "type": "integer", "minimum": 0 },
+          "spread": { "type": ["number", "null"] }
+        }
+      }
+    }
+  }
+}

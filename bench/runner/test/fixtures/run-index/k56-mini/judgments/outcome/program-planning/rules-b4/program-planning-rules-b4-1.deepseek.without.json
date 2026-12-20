@@ -1,0 +1,76 @@
+{
+  "kind": "judgment",
+  "status": "valid",
+  "scale": "outcome",
+  "reading": "A",
+  "skill": "program-planning",
+  "batch": "rules-b4",
+  "task_id": "program-planning-rules-b4-1",
+  "seat": "deepseek",
+  "arm": "without",
+  "judge_model": "deepseek.v3.2",
+  "prompt_version": 1,
+  "prompt_sha256": "7536ecc8e65a378ffc03f638b91ee4c50421b48674d3502cdb501f10cb4e267b",
+  "item_count": 6,
+  "checklist": {
+    "checklist_version": 2,
+    "prompt_sha256": "734d309330f4a50eaa9d74a2966be4a6cd0751e49c97ac05a149657b36988321",
+    "writer_model": "global.openai.gpt-5.6-luna",
+    "request_sha256": "cb18af7b1798076a398e2112e146e4b2d927966646436c1197f25bec443020cf",
+    "items_sha256": "79801ba82ba50bc3209ccfc67cc09cb689f581ebfbb1062c212ff0dd4ff2934f"
+  },
+  "inputs": {
+    "provenance_version": 1,
+    "kind": "judgment",
+    "arm": "without",
+    "answer_sha256": "b6241f80b5380f55f084528fc69b2bb47172fde7ff549d20d822ca09cdbde0de",
+    "checklist_sha256": "79801ba82ba50bc3209ccfc67cc09cb689f581ebfbb1062c212ff0dd4ff2934f",
+    "judge_prompt_sha256": "7536ecc8e65a378ffc03f638b91ee4c50421b48674d3502cdb501f10cb4e267b",
+    "judge_model": "deepseek.v3.2",
+    "sanitizer_version": 10,
+    "sanitizer_rules_sha256": "80d6c93fc926a45ef095191f5d8c49454f0fed84c62f8ab1ae038c51135ad008",
+    "opencode_version": "1.19.5",
+    "input_sha256": "e6fd2c1aff27e91cbd50c7d975602d35751f436005f0b824086e252d17abad69"
+  },
+  "answer": {
+    "answer_sha256": "b6241f80b5380f55f084528fc69b2bb47172fde7ff549d20d822ca09cdbde0de",
+    "arm_blinding_version": 1,
+    "judge_input": {
+      "eligible": true,
+      "reason": null,
+      "redacted": false,
+      "truncated": false,
+      "chars_in": 4701,
+      "removed_chars": 0,
+      "removed_share": 0,
+      "removed_by_rule": {},
+      "leaks": []
+    }
+  },
+  "labels": [
+    "MET",
+    "MET",
+    "MET",
+    "MET",
+    "MET",
+    "MET"
+  ],
+  "score": 5,
+  "guard": null,
+  "reason": "Item 5 provided a clear, evidence-based feasibility verdict reflecting the critical path.",
+  "normalized": "fence",
+  "raw_text": "```json\n{\n  \"items\": [\"MET\", \"MET\", \"MET\", \"MET\", \"MET\", \"MET\"],\n  \"reason\": \"Item 5 provided a clear, evidence-based feasibility verdict reflecting the critical path.\"\n}\n```",
+  "attempts": 1,
+  "refusals": 0,
+  "usage": {
+    "input_tokens": 4511,
+    "output_tokens": 50,
+    "cache_read_tokens": 0,
+    "cache_write_tokens": 0
+  },
+  "usage_source": "stream",
+  "reported_usd": 0.00288932,
+  "usd": 0.0029,
+  "ms": 115891,
+  "judged_at": "2026-12-14T16:33:49.482Z"
+}

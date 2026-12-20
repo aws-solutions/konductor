@@ -104,6 +104,7 @@ const FLAGS = {
   'pack write': ['pack', 'version', 'name', 'include', 'content-lock'],
   'tasks export': ['format', 'out', 'tasks', 'image', 'bench-dir'],
   'tasks import': ['format', 'out'],
+  'runs index': ['studies', 'ws', 'rows', 'out', 'study', 'json'],
   'cap plan': [
     'mode', 'cap', 'base', 'reps', 'tasks', 'budget-credits', 'vanilla', 'allow-regex', 'force', 'candidate', 'acting-agent', 'agent-engine', 'scratch', 'seed',
     'repo-root', 'bench-dir', 'extra-tasks', 'json', 'profile',
@@ -111,7 +112,7 @@ const FLAGS = {
 };
 
 // Commands whose first word selects the sub-command and therefore the flag table.
-const SUBCOMMANDS = { pack: ['check', 'hash', 'write', 'path'], tasks: ['export', 'import'], calibrate: ['export', 'export-reference', 'score'], scenarios: ['lint', 'coverage', 'prereg', 'pilot-table', 'ready', 'spot-review', 'emit'], cap: ['list', 'audit', 'variant', 'plan', 'draft', 'import', 'trigger', 'prune-report', 'scenarios', 'controls', 'skill-plan', 'skill-study', 'decide', 'review', 'review-import', 'criteria', 'forced-prefix', 'keep-prune', 'select', 'units', 'unit-stage', 'unit-author', 'skill-author', 'baseline-sign', 'baseline-freeze', 'baseline-status', 'delegation', 'unit-baselines', 'nudge-preview', 'nudge-check'] };
+const SUBCOMMANDS = { pack: ['check', 'hash', 'write', 'path'], tasks: ['export', 'import'], runs: ['index'], calibrate: ['export', 'export-reference', 'score'], scenarios: ['lint', 'coverage', 'prereg', 'pilot-table', 'ready', 'spot-review', 'emit'], cap: ['list', 'audit', 'variant', 'plan', 'draft', 'import', 'trigger', 'prune-report', 'scenarios', 'controls', 'skill-plan', 'skill-study', 'decide', 'review', 'review-import', 'criteria', 'forced-prefix', 'keep-prune', 'select', 'units', 'unit-stage', 'unit-author', 'skill-author', 'baseline-sign', 'baseline-freeze', 'baseline-status', 'delegation', 'unit-baselines', 'nudge-preview', 'nudge-check'] };
 
 // Flags that never take a value, so they cannot swallow the next argument.
 const BOOLEAN_FLAGS = new Set([

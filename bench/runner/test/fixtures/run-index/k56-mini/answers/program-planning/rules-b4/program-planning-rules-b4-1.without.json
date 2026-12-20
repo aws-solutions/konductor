@@ -1,0 +1,77 @@
+{
+  "kind": "answer",
+  "skill": "program-planning",
+  "batch": "rules-b4",
+  "task_id": "program-planning-rules-b4-1",
+  "arm": "without",
+  "status": "ok",
+  "valid": true,
+  "condition": "explicit",
+  "load_mode": "explicit",
+  "runner": {
+    "id": "legacy",
+    "load_mode": "explicit",
+    "tools": [
+      "Skill"
+    ],
+    "allowed_tools": [],
+    "permission_mode": null,
+    "max_budget_usd": 0.75,
+    "profile_sha256": "a88083f9b57eee664f9869e02b3d6c77dee3aaf690df36e4d6258296c310fad7"
+  },
+  "arm_blinding_version": 1,
+  "agent": "k-tpm",
+  "skill_present": false,
+  "load_instruction": false,
+  "inputs": {
+    "provenance_version": 1,
+    "kind": "answer",
+    "skill": "program-planning",
+    "batch": "rules-b4",
+    "task_id": "program-planning-rules-b4-1",
+    "task_sha256": "c9adfb22716a549f36a02c0d380d4bc1d22c5f4ff38ab4682674640a8907b53b",
+    "arm": "without",
+    "arm_blinding_version": 1,
+    "agent": "k-tpm",
+    "agents_json_sha256": "7f01f2dcb16a9edf339a69d588771da8c50134b62def439c66236497874c1a13",
+    "plugin_tree_sha256": "e3ec116917bc72428ede3d02f068605e71bd418ecc512f1d7367dc497b88324e",
+    "subject_model": "claude-sonnet-5.5",
+    "runner_profile_sha256": "a88083f9b57eee664f9869e02b3d6c77dee3aaf690df36e4d6258296c310fad7",
+    "input_sha256": "6e4375593fe89a24050b50e8a114b743cb6dd595b7f10bba8bf0b24e8365788f"
+  },
+  "answer_sha256": "b6241f80b5380f55f084528fc69b2bb47172fde7ff549d20d822ca09cdbde0de",
+  "raw_sha256": "3690528516ae21849bac96b1defa39bc54e0087439335263aa98bda90a1cad17",
+  "text": "# Checkout migration to Stripe: schedule and feasibility\n\n**Date:** Mon Dec 14, 2026 | **Prepared for:** TPM | **Sponsor:** Dana Ortiz (VP Eng) | **Distribution:** Dana Ortiz, CFO, eng leads (Payments, Finance Eng, SRE, Security, Legal)\n\n## Summary\n\n**Overall: RED.** Jan 15, 2027 is not realistic. My estimate is go-live between about Mar 9 and Apr 13, which is 8 to 12 weeks late. The cause is the chain of dependencies, not on-call load. Contract, integration, load test and rollout run one after another and need at least 14 weeks at the small end of my estimates. The window from Nov 16 to Jan 15 has 38 working days, about 7.6 weeks, after the Dec 24 to Jan 1 closure.\n\n**Decision needed from Dana and the CFO:** accept a mid-March to mid-April go-live, or tell us which constraint to change (see Options).\n\n## Assumptions (please confirm)\n\n- The eng leads gave T-shirt sizes only, so I converted them to weeks myself. Please ask the leads for week estimates.\n- Dates assume Nov 16 kickoff, the Dec 24 to Jan 1 closure, and no other public holidays. Any holidays you observe would push dates later.\n- Payments capacity in December is 83% (2 engineers at full time and 2 at two-thirds). It is 100% otherwise. Reconciliation and other teams are at 100%.\n- No ramp-up time is included for Payments learning Stripe, so the dates are on the generous side.\n\n| Size | Optimistic | Planning |\n|---|---|---|\n| S | 1 wk | 2 wks |\n| M | 3 wks | 4 wks |\n| L | 5 wks | 7 wks |\n| XL | 9 wks | 12 wks |\n\n## Schedule\n\n| Work item | Team | Size | Depends on | Optimistic | Planning |\n|---|---|---|---|---|---|\n| Stripe contract + security review | Legal / Security | M | None | Nov 16 to Dec 4 | Nov 16 to Dec 11 |\n| Admin refund UI changes | Payments | S | None | Nov 16 to Nov 20 | Nov 16 to Nov 27 |\n| API integration in checkout service | Payments | L | Signed contract | Dec 7 to Jan 22 | Dec 14 to Feb 11 |\n| Ledger reconciliation rewrite | Finance Eng | XL | Signed contract | Dec 7 to Feb 16 | Dec 14 to Mar 16 |\n| Load test + PCI scope review | SRE + Security | M | Integration | Jan 25 to Feb 12 | Feb 12 to Mar 11 |\n| Staged rollout 5% → 50% → 100% | Payments / SRE | M | Load test and reconciliation | Feb 17 to Mar 9 | Mar 17 to Apr 13 |\n\nThe refund UI sits in the weeks Payments spends waiting on the contract, so it doesn't compete with integration.\n\n| Workstream | RAG | Why |\n|---|---|---|\n| Contract + security review | Amber | Vendor-dependent, and every other workstream waits on it. |\n| API integration | Red | Team new to Stripe, and the work spans the closure and December on-call. |\n| Reconciliation rewrite | Red | This is the critical path in both cases. It is a new design, nobody has built one before, and it has only 2 engineers. |\n| Load test + PCI review | Amber | It can't start until integration finishes. |\n| Refund UI | Green | Well understood and independent. |\n| Rollout | Amber | Starts only after both integration/load test and reconciliation finish. |\n\n## Why Jan 15 doesn't hold\n\n- **Optimistic case:** On Jan 15 the contract is signed. Integration is about 85% done and reconciliation about half done. Load test and rollout haven't started.\n- **Critical path:** The contract→integration→load test→rollout chain needs 3 + 5 + 3 + 3 = 14 weeks even at the small end. It has 7.6 weeks. For Jan 15 to work, the sizes would have to be roughly half of what I assumed.\n- **Reconciliation is the long pole:** It finishes a few days after integration and load test in both cases, so it sets the rollout start. It is also the least certain item.\n- **On-call is minor:** It costs about 2 working days on the integration path.\n- **Reordering doesn't help:** Changing the order of the stated dependencies doesn't reach Jan 15.\n\n## Options for the sponsor\n\n| Option | Effect | Trade-off |\n|---|---|---|\n| Re-baseline to mid-March to mid-April | Realistic, with a firm date set once the contract is signed | The CFO date moves by 8 to 12 weeks. |\n| Compress the chain | Might recover a few weeks | See the levers below. I would not expect it to recover 8 weeks. This is my inference, not something I've verified. |\n| Cut scope | No cut I can identify reaches Jan 15 | Every remaining item is on the path. |\n\nLevers that shorten the chain:\n- Run the legal and security reviews in parallel.\n- Start a Stripe sandbox spike before the contract is signed. Security needs to approve this, and I haven't verified that it's allowed.\n- Add Stripe-experienced contractors or Stripe's solutions engineers to the Payments team.\n- Add engineers to reconciliation, or hold an early design review.\n- Write load test scripts while integration is still in progress.\n- Take the two Payments engineers off December on-call. This saves only about 2 days.\n\n## Open question\n\nYou said kickoff is Nov 16, but my calendar shows today as Dec 14, four weeks after that date. I planned from Nov 16 as you stated. If work has been running since then, send me the actuals, especially the contract status. I'll then re-baseline from today, when 18 working days remain before Jan 15.\n\n## Action items\n\n| Action | Owner | Due date | Status |\n|---|---|---|---|\n| Send actuals since Nov 16 (contract status, work started) | TPM | Dec 15 | Open |\n| Replace T-shirt sizes with week estimates, including Stripe ramp-up and capacity | Payments lead, Finance Eng lead, SRE lead | Dec 16 | Open |\n| Commit to a contract signature date and say whether legal and security can run in parallel | Legal/Security lead | Dec 16 | Open |\n| Decide whether a pre-contract Stripe sandbox spike is permitted | Security lead | Dec 16 | Open |\n| Re-baseline the plan with actuals and the new estimates | TPM | Dec 18 | Open |\n| Take the re-baselined date and the options to the CFO | Dana Ortiz | Dec 18 | Open |\n\nOwners are roles because I don't have names beyond Dana. Please fill them in.",
+  "problems": [],
+  "tries": [
+    {
+      "ok": true,
+      "valid": true,
+      "problems": [],
+      "error": null,
+      "rejected": null
+    }
+  ],
+  "ms": 83756,
+  "expected_model": "claude-sonnet-5.5",
+  "models_used": [
+    "claude-sonnet-5.5"
+  ],
+  "model_ok": true,
+  "tools_reported": [],
+  "skill_load": {
+    "loaded": false,
+    "attempts": [],
+    "otherSkillLoads": []
+  },
+  "usage": null,
+  "est_usd": 0.87,
+  "reported_usd": 0,
+  "tool_call_count": 0,
+  "tool_errors": [],
+  "permission_denials": [],
+  "sweep_warning": null,
+  "error": null,
+  "skills_version": "ca25ce28e8e56b2daff01369843d6129b3548d79",
+  "claude_code_version": "kiro-cli (pinned)"
+}

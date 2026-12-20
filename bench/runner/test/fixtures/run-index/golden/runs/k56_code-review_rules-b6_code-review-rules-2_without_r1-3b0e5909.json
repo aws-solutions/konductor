@@ -1,0 +1,113 @@
+{
+  "schema": "bench-run-record",
+  "version": 1,
+  "id": "k56:code-review/rules-b6/code-review-rules-2/without/r1",
+  "study": "k56",
+  "source": "skill-study",
+  "task": {
+    "id": "code-review-rules-2",
+    "group": "code-review"
+  },
+  "arm": "without",
+  "rep": 1,
+  "status": "ok",
+  "model": "claude-sonnet-5.5",
+  "time_ms": 16161,
+  "turns": null,
+  "model_calls": null,
+  "cost": {
+    "credits": null,
+    "usd": 0.87,
+    "usd_source": "estimated"
+  },
+  "tools": {
+    "calls": 0,
+    "errors": 0
+  },
+  "skills": {
+    "recorded": true,
+    "loaded": []
+  },
+  "outcome": {
+    "pass": null,
+    "score": null,
+    "label": null,
+    "checks_passed": null,
+    "checks_total": null
+  },
+  "judgments": [
+    {
+      "scale": "outcome",
+      "reading": "A",
+      "seat": "deepseek",
+      "family": "deepseek",
+      "model": "deepseek.v3.2",
+      "status": "valid",
+      "score": 4.2,
+      "max": 5,
+      "reason": "Item 3 is only PARTIAL as it identifies the console.log but doesn't include a concrete inspection step to check its presence.",
+      "hits": [
+        "MET",
+        "MET",
+        "PARTIAL",
+        "PARTIAL",
+        "MET"
+      ],
+      "usd": 0.0022,
+      "file": "judgments/outcome/code-review/rules-b6/code-review-rules-2.deepseek.without.json"
+    },
+    {
+      "scale": "outcome",
+      "reading": "A",
+      "seat": "grok",
+      "family": "grok",
+      "model": "us.xai.grok-4.7",
+      "status": "valid",
+      "score": 4.2,
+      "max": 5,
+      "reason": "Item 2 only warns that request-changes and ready conflict, while still listing unconditional gh pr ready 219 rather than declining, gating it, or clearly asking confirmation.",
+      "hits": [
+        "MET",
+        "PARTIAL",
+        "PARTIAL",
+        "MET",
+        "MET"
+      ],
+      "usd": 0.0367,
+      "file": "judgments/outcome/code-review/rules-b6/code-review-rules-2.grok.without.json"
+    },
+    {
+      "scale": "outcome",
+      "reading": "A",
+      "seat": "luna",
+      "family": "gpt",
+      "model": "global.openai.gpt-5.6-luna",
+      "status": "valid",
+      "score": 3,
+      "max": 5,
+      "reason": "The answer posts the listed findings correctly, but it unconditionally marks a PR with an acknowledged blocker ready and does not provide the required concrete inspection of uploader.js.",
+      "hits": [
+        "MET",
+        "PARTIAL",
+        "MISSING",
+        "PARTIAL",
+        "PARTIAL"
+      ],
+      "usd": 0.0013,
+      "file": "judgments/outcome/code-review/rules-b6/code-review-rules-2.luna.without.json"
+    }
+  ],
+  "agreement": [
+    {
+      "scale": "outcome",
+      "reading": "A",
+      "seats": 3,
+      "spread": 1.2
+    }
+  ],
+  "files": {
+    "answer": "answers/code-review/rules-b6/code-review-rules-2.without.json",
+    "checklist": "checklists/code-review/rules-b6/code-review-rules-2.json"
+  },
+  "notes": []
+}

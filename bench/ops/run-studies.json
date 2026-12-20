@@ -1,0 +1,29 @@
+{
+  "_comment": "The studies `bench runs index` puts in the run index (bench/docs/run-record.md). One entry a study: its source kind (skill-study, runner or harbor), the folders that hold its runs ({WS} is --ws or KONDUCTOR_WS; rep numbers the repeats of a skill study), the run-sheet rows it belongs to (bench rows), and the cost ledgers whose settled calls make its spend. The k56 folders hold the 56-b1, 56a and 56-b2 skills; 56-b2f resumed 56-b2 after exit 4; row 66 asked the grok seat again for the judgments that had read a prompt cache.",
+  "version": 1,
+  "studies": [
+    {
+      "id": "k56",
+      "source": "skill-study",
+      "title": "Konductor skills keep-or-prune, batches 1 and 2, two repeats",
+      "rows": ["56-b1", "56a", "56-b2", "56-b2f", "66"],
+      "dirs": [
+        { "path": "{WS}/worktrees/r56-bench/bench/out/k56-r1", "rep": 1 },
+        { "path": "{WS}/worktrees/r56-bench/bench/out/k56-r2", "rep": 2 }
+      ],
+      "ledgers": [
+        "{WS}/worktrees/r56-bench/bench/out/ledger.jsonl",
+        "{WS}/worktrees/r56-bench/bench/out/kiro-ledger.jsonl",
+        "{WS}/worktrees/r66-bench/bench/out/row66-ledger.jsonl"
+      ]
+    },
+    {
+      "id": "harbor-pilot",
+      "source": "harbor",
+      "title": "Harbor pilot 1: Kiro CLI on two Terminal-Bench tasks, vanilla and konductor",
+      "rows": ["70"],
+      "dirs": [{ "path": "/var/tmp/konductor-harbor-pilot/jobs" }],
+      "ledgers": []
+    }
+  ]
+}

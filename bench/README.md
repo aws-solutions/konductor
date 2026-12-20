@@ -92,6 +92,7 @@ Every command that spends takes a budget or a cap and has a free first step. Rea
 | Run Harbor or Terminal-Bench tasks here (`bench tasks import --format harbor`) | [Harbor](docs/harbor.md#import-harbor-tasks) |
 | Pick and check judges | [The judge panel](docs/how-to/judge-panel.md) |
 | See, plan or start a paid step (`bench rows`, `bench run-row`) | [Paid steps](docs/paid-steps.md) |
+| Put each run of a study in one file, with an index a viewer can read (`bench runs index`) | [Run records](docs/run-record.md) |
 | Keep spend safe: caps, the ledger, limits, resume | [Safety and caps](docs/safety-and-caps.md) |
 | Adopt the method without our code | [Method](docs/method.md) |
 

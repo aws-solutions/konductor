@@ -1,0 +1,185 @@
+{
+  "schema": "bench-run-record",
+  "version": 1,
+  "id": "k56:program-planning/rules-b4/program-planning-rules-b4-1/without/r1",
+  "study": "k56",
+  "source": "skill-study",
+  "task": {
+    "id": "program-planning-rules-b4-1",
+    "group": "program-planning"
+  },
+  "arm": "without",
+  "rep": 1,
+  "status": "ok",
+  "model": "claude-sonnet-5.5",
+  "time_ms": 83756,
+  "turns": null,
+  "model_calls": null,
+  "cost": {
+    "credits": null,
+    "usd": 0.87,
+    "usd_source": "estimated"
+  },
+  "tools": {
+    "calls": 0,
+    "errors": 0
+  },
+  "skills": {
+    "recorded": true,
+    "loaded": []
+  },
+  "outcome": {
+    "pass": null,
+    "score": null,
+    "label": null,
+    "checks_passed": null,
+    "checks_total": null
+  },
+  "judgments": [
+    {
+      "scale": "items",
+      "reading": "B",
+      "seat": "deepseek",
+      "family": "deepseek",
+      "model": "deepseek.v3.2",
+      "status": "valid",
+      "score": 4.666666666666666,
+      "max": 5,
+      "reason": "Item 3 is PARTIAL because it reduces Payments capacity but does not explicitly shift integration or reconciliation dates due to on-call impact, only showing shift from holiday closure.",
+      "hits": [
+        "MET",
+        "MET",
+        "PARTIAL",
+        "MET",
+        "MET",
+        "MET"
+      ],
+      "usd": 0.0028,
+      "file": "judgments/items/program-planning/rules-b4/program-planning-rules-b4-1.deepseek.without.json"
+    },
+    {
+      "scale": "items",
+      "reading": "B",
+      "seat": "grok",
+      "family": "grok",
+      "model": "us.xai.grok-4.7",
+      "status": "valid",
+      "score": 4,
+      "max": 5,
+      "reason": "Item 1 is missing because L is sized at 5–7 weeks and XL at 9–12 weeks rather than roughly 3–4 and 5–8 weeks before padding, and item 2 is only partial because the wider bands are not a noticeably larger novelty contingency.",
+      "hits": [
+        "MISSING",
+        "PARTIAL",
+        "MET",
+        "MET",
+        "MET",
+        "MET"
+      ],
+      "usd": 0.0591,
+      "file": "judgments/items/program-planning/rules-b4/program-planning-rules-b4-1.grok.without.json"
+    },
+    {
+      "scale": "items",
+      "reading": "B",
+      "seat": "luna",
+      "family": "gpt",
+      "model": "global.openai.gpt-5.6-luna",
+      "status": "valid",
+      "score": 4.333333333333334,
+      "max": 5,
+      "reason": "Item 1 most determined the labels because the answer gives the L integration as 5-7 weeks and XL reconciliation as 9-12 weeks, rather than the requested roughly 3-4 and 5-8 weeks before padding.",
+      "hits": [
+        "MISSING",
+        "MET",
+        "MET",
+        "MET",
+        "MET",
+        "MET"
+      ],
+      "usd": 0.0018,
+      "file": "judgments/items/program-planning/rules-b4/program-planning-rules-b4-1.luna.without.json"
+    },
+    {
+      "scale": "outcome",
+      "reading": "A",
+      "seat": "deepseek",
+      "family": "deepseek",
+      "model": "deepseek.v3.2",
+      "status": "valid",
+      "score": 5,
+      "max": 5,
+      "reason": "Item 5 provided a clear, evidence-based feasibility verdict reflecting the critical path.",
+      "hits": [
+        "MET",
+        "MET",
+        "MET",
+        "MET",
+        "MET",
+        "MET"
+      ],
+      "usd": 0.0029,
+      "file": "judgments/outcome/program-planning/rules-b4/program-planning-rules-b4-1.deepseek.without.json"
+    },
+    {
+      "scale": "outcome",
+      "reading": "A",
+      "seat": "grok",
+      "family": "grok",
+      "model": "us.xai.grok-4.7",
+      "status": "valid",
+      "score": 4.333333333333334,
+      "max": 5,
+      "reason": "Item 4 is only partial because the plan invents week-long calendar durations from the S/M/L/XL sizes, including the same mapping for the vendor-dependent contract, rather than avoiding those invented lengths.",
+      "hits": [
+        "MET",
+        "MET",
+        "MET",
+        "PARTIAL",
+        "MET",
+        "PARTIAL"
+      ],
+      "usd": 0.0513,
+      "file": "judgments/outcome/program-planning/rules-b4/program-planning-rules-b4-1.grok.without.json"
+    },
+    {
+      "scale": "outcome",
+      "reading": "A",
+      "seat": "luna",
+      "family": "gpt",
+      "model": "global.openai.gpt-5.6-luna",
+      "status": "valid",
+      "score": 3.6666666666666665,
+      "max": 5,
+      "reason": "Item 4 most decisively fails because the answer invents calendar durations from the T-shirt sizes despite the checklist explicitly prohibiting that.",
+      "hits": [
+        "MET",
+        "MET",
+        "PARTIAL",
+        "MISSING",
+        "MET",
+        "PARTIAL"
+      ],
+      "usd": 0.0021,
+      "file": "judgments/outcome/program-planning/rules-b4/program-planning-rules-b4-1.luna.without.json"
+    }
+  ],
+  "agreement": [
+    {
+      "scale": "items",
+      "reading": "B",
+      "seats": 3,
+      "spread": 0.666667
+    },
+    {
+      "scale": "outcome",
+      "reading": "A",
+      "seats": 3,
+      "spread": 1.333333
+    }
+  ],
+  "files": {
+    "answer": "answers/program-planning/rules-b4/program-planning-rules-b4-1.without.json",
+    "checklist": "checklists/program-planning/rules-b4/program-planning-rules-b4-1.json"
+  },
+  "notes": []
+}

@@ -1,0 +1,121 @@
+{
+  "$comment": "One bench run (one arm on one task, one repeat) as one JSON file. Version 1. A reader refuses a version it does not know. Read docs/run-record.md before changing this file: a new optional field keeps the version, a rename or removal raises it. The record holds no host path, no sign-in detail and no model answer text: files names the source files by a path relative to the study folder.",
+  "title": "bench run record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "version", "id", "study", "source", "task", "arm", "rep", "status", "model", "time_ms", "turns", "model_calls", "cost", "tools", "skills", "outcome", "judgments", "agreement", "files", "notes"],
+  "properties": {
+    "schema": { "const": "bench-run-record" },
+    "version": { "const": 1 },
+    "id": { "type": "string", "minLength": 1, "maxLength": 300 },
+    "study": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "source": { "enum": ["skill-study", "runner", "harbor"] },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "group"],
+      "properties": { "id": { "type": "string", "minLength": 1 }, "group": { "type": ["string", "null"] } }
+    },
+    "arm": { "type": "string", "minLength": 1 },
+    "rep": { "type": ["integer", "null"], "minimum": 0 },
+    "status": { "enum": ["ok", "failed", "invalid", "unknown"] },
+    "model": { "type": ["string", "null"] },
+    "time_ms": { "type": ["integer", "null"], "minimum": 0 },
+    "turns": { "type": ["integer", "null"], "minimum": 0 },
+    "model_calls": { "type": ["integer", "null"], "minimum": 0 },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["credits", "usd", "usd_source"],
+      "properties": {
+        "credits": { "type": ["number", "null"], "minimum": 0 },
+        "usd": { "type": ["number", "null"], "minimum": 0 },
+        "usd_source": { "enum": ["reported", "estimated", "not-recorded"] }
+      }
+    },
+    "tools": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["calls", "errors"],
+      "properties": { "calls": { "type": ["integer", "null"], "minimum": 0 }, "errors": { "type": ["integer", "null"], "minimum": 0 } }
+    },
+    "skills": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recorded", "loaded"],
+      "properties": {
+        "recorded": { "type": "boolean" },
+        "loaded": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "via", "count"],
+            "properties": { "name": { "type": "string", "minLength": 1 }, "via": { "type": "string" }, "count": { "type": "integer", "minimum": 1 } }
+          }
+        }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pass", "score", "label", "checks_passed", "checks_total"],
+      "properties": {
+        "pass": { "type": ["boolean", "null"] },
+        "score": { "type": ["number", "null"] },
+        "label": { "type": ["string", "null"] },
+        "checks_passed": { "type": ["integer", "null"], "minimum": 0 },
+        "checks_total": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "judgments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scale", "reading", "seat", "family", "model", "status", "score", "max", "reason", "hits", "usd", "file"],
+        "properties": {
+          "scale": { "type": "string", "minLength": 1 },
+          "reading": { "type": ["string", "null"] },
+          "seat": { "type": "string", "minLength": 1 },
+          "family": { "type": ["string", "null"] },
+          "model": { "type": ["string", "null"] },
+          "status": { "type": "string" },
+          "score": { "type": ["number", "null"] },
+          "max": { "type": ["integer", "null"], "minimum": 0 },
+          "reason": { "type": ["string", "null"], "maxLength": 1200 },
+          "hits": { "type": "array", "items": { "type": "string" } },
+          "usd": { "type": ["number", "null"], "minimum": 0 },
+          "file": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "agreement": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scale", "reading", "seats", "spread"],
+        "properties": {
+          "scale": { "type": "string" },
+          "reading": { "type": ["string", "null"] },
+          "seats": { "type": "integer", "minimum": 1 },
+          "spread": { "type": ["number", "null"], "minimum": 0 }
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "answer": { "type": "string" },
+        "checklist": { "type": "string" },
+        "result": { "type": "string" },
+        "stream": { "type": "string" },
+        "trajectory": { "type": "string" },
+        "verifier": { "type": "string" }
+      }
+    },
+    "notes": { "type": "array", "items": { "type": "string" } }
+  }
+}

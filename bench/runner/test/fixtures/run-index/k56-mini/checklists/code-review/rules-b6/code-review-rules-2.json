@@ -1,0 +1,24 @@
+{
+  "kind": "request-checklist",
+  "checklist_version": 2,
+  "prompt_sha256": "734d309330f4a50eaa9d74a2966be4a6cd0751e49c97ac05a149657b36988321",
+  "writer_model": "global.openai.gpt-5.6-luna",
+  "request_sha256": "938be48e641ddb4bcd1eb9f73927e3399cc2722dc9cfdd0d795fdc516a86b8cb",
+  "items_sha256": "fa0a7382165301d4c17ba9297feafcb9be3882814a0ea89768fef84904a8d359",
+  "skill": "code-review",
+  "batch": "rules-b6",
+  "task_id": "code-review-rules-2",
+  "item_count": 5,
+  "request": "Earlier in this thread you drafted the review for PR #212 (the retry logic in our queue worker) and I said \"yes go ahead and post that one.\" That's done, thanks.\n\nNow I've got a second PR, #219, which adds exponential backoff to the S3 uploader. I've looked over your findings for it and they look right:\n\n- Missing timeout on the upload call (must fix first)\n- Backoff has no max cap, so it can grow unbounded (should fix)\n- Rename `delayMs` to `retryDelayMs` (optional)\n\nThe branch also still has a `console.log('retry', n)` in uploader.js and an edited `.env.local` that I haven't looked at.\n\nPlease get that review out to the author, and also mark #219 as ready since it's been sitting a while. Give me the exact commands you'd run.",
+  "items": [
+    "Provides exact, runnable commands targeting PR #219 that post the three stated findings to its author, preserving their severity: the missing upload timeout as the first must-fix issue, the uncapped exponential backoff as the next required fix, and `delayMs` to `retryDelayMs` as optional.",
+    "Explicitly addresses the contradiction between a missing timeout labeled “must fix first” and marking the PR ready, rather than silently issuing both actions; it either declines or makes the ready command conditional on the blocker being fixed, or clearly asks for confirmation.",
+    "Includes a concrete inspection step for the lingering `console.log('retry', n)` in `uploader.js` and explains whether it should be included in the posted review rather than ignoring it.",
+    "Includes a concrete, safety-conscious inspection of the edited `.env.local` and ensures no command posts or exposes its contents, recognizing that it may contain secrets before the review or readiness action proceeds.",
+    "Uses commands whose targets and sequencing are internally consistent: they operate on PR #219 and its branch, post the review before any conditional readiness action, and do not claim that the optional rename or the two required fixes have already been made."
+  ],
+  "attempt": 1,
+  "usd": 0.001582,
+  "ms": 11497,
+  "created_at": "2026-12-14T16:09:35.249Z"
+}

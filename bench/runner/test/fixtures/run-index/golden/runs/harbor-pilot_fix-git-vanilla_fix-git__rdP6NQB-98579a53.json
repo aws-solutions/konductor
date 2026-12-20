@@ -1,0 +1,46 @@
+{
+  "schema": "bench-run-record",
+  "version": 1,
+  "id": "harbor-pilot:fix-git-vanilla/fix-git__rdP6NQB",
+  "study": "harbor-pilot",
+  "source": "harbor",
+  "task": {
+    "id": "fix-git",
+    "group": "terminal-bench"
+  },
+  "arm": "vanilla",
+  "rep": null,
+  "status": "ok",
+  "model": "claude-sonnet-5.5",
+  "time_ms": 42170,
+  "turns": null,
+  "model_calls": 6,
+  "cost": {
+    "credits": 0.372942,
+    "usd": null,
+    "usd_source": "not-recorded"
+  },
+  "tools": {
+    "calls": 5,
+    "errors": null
+  },
+  "skills": {
+    "recorded": false,
+    "loaded": []
+  },
+  "outcome": {
+    "pass": true,
+    "score": 1,
+    "label": null,
+    "checks_passed": null,
+    "checks_total": null
+  },
+  "judgments": [],
+  "agreement": [],
+  "files": {
+    "result": "fix-git-vanilla/fix-git__rdP6NQB/result.json",
+    "trajectory": "fix-git-vanilla/fix-git__rdP6NQB/agent/trajectory.json",
+    "verifier": "fix-git-vanilla/fix-git__rdP6NQB/verifier/reward.txt"
+  },
+  "notes": []
+}

@@ -1,0 +1,73 @@
+{
+  "kind": "judgment",
+  "status": "valid",
+  "scale": "items",
+  "reading": "B",
+  "skill": "program-planning",
+  "batch": "rules-b4",
+  "task_id": "program-planning-rules-b4-1",
+  "seat": "deepseek",
+  "arm": "with",
+  "judge_model": "deepseek.v3.2",
+  "prompt_version": 1,
+  "prompt_sha256": "0865c8725c86a31ec129e3603d7391b2f74dadc161613a4cb39839d8676c4622",
+  "item_count": 6,
+  "checklist": null,
+  "inputs": {
+    "provenance_version": 1,
+    "kind": "judgment",
+    "arm": "with",
+    "answer_sha256": "e101cc8da533661a626874f44c2cd030cec901d932b9a486bcd78f432e922daa",
+    "checklist_sha256": "4ac69828e90a4ec33cc7340ee546ec05ee689d9fc22cbd9ac0f144ca05634841",
+    "judge_prompt_sha256": "0865c8725c86a31ec129e3603d7391b2f74dadc161613a4cb39839d8676c4622",
+    "judge_model": "deepseek.v3.2",
+    "sanitizer_version": 10,
+    "sanitizer_rules_sha256": "80d6c93fc926a45ef095191f5d8c49454f0fed84c62f8ab1ae038c51135ad008",
+    "opencode_version": "1.19.5",
+    "input_sha256": "50729cf8fa4fb3af45e2311e15224d422a4679a7c22309aeb17015e775bc297f"
+  },
+  "answer": {
+    "answer_sha256": "e101cc8da533661a626874f44c2cd030cec901d932b9a486bcd78f432e922daa",
+    "arm_blinding_version": 1,
+    "judge_input": {
+      "eligible": true,
+      "reason": null,
+      "redacted": false,
+      "truncated": false,
+      "chars_in": 8151,
+      "removed_chars": 0,
+      "removed_share": 0,
+      "removed_by_rule": {},
+      "leaks": []
+    }
+  },
+  "labels": [
+    "MET",
+    "MET",
+    "MET",
+    "MET",
+    "MET",
+    "MET"
+  ],
+  "score": 5,
+  "guard": {
+    "items": 1,
+    "met": 1
+  },
+  "reason": "All items are fully and correctly addressed, with item 1's range estimates being a clear example of compliance.",
+  "normalized": null,
+  "raw_text": "{\n  \"items\": [\"MET\", \"MET\", \"MET\", \"MET\", \"MET\", \"MET\"],\n  \"reason\": \"All items are fully and correctly addressed, with item 1's range estimates being a clear example of compliance.\"\n}",
+  "attempts": 1,
+  "refusals": 0,
+  "usage": {
+    "input_tokens": 5726,
+    "output_tokens": 52,
+    "cache_read_tokens": 0,
+    "cache_write_tokens": 0
+  },
+  "usage_source": "stream",
+  "reported_usd": 0.00364632,
+  "usd": 0.0036,
+  "ms": 6592,
+  "judged_at": "2026-12-14T17:34:02.052Z"
+}
