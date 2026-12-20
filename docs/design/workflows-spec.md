@@ -896,8 +896,8 @@ A reset sets the status of each stage of the body to `pending` and clears its `r
 A tail that passes ends the loop, and the run goes on to the stage after the tail.
 
 When the tail fails on its last pass with a repeatable reason, the loop is **exhausted**. The tail is `blocked` with the
-reason `LOOP_EXHAUSTED`, and its `detail` starts with `Last pass ended with <reason>.` and, when checks failed, `Failed
-checks: <ids>.`
+reason `LOOP_EXHAUSTED`, and its `detail` starts with `Last pass ended with <reason>.` and, when checks failed,
+continues with `Failed checks: <ids>.`
 
 - **`halt`** writes the run as `halted` with exit code 1 at once, as any blocked stage does. Later stages stay
   `pending`.
@@ -987,9 +987,9 @@ run state lives](#run-stage-and-check-states)).
   a kept run stays, and a run of 100 sessions can hold more than a run with no loop.
 - **`getStageOutput`** takes an optional `iteration` (a query parameter, from 1). Without it, it serves the newest pass.
   An `iteration` that is not an integer from 1 to 20 is 400 `bad_request`. A pass with no record answers 404
-  `no_output`. A server that honors the parameter lists `stageOutputIteration` in `capabilities`, and a client that does not find it
-  offers no pass choice. A stage of a run read through `getRun` carries `iteration` and
-  `passes`, and its `output_bytes` is that of the newest pass.
+  `no_output`. A server that honors the parameter lists `stageOutputIteration` in `capabilities`, and a client that does
+  not find it offers no pass choice. A stage of a run read through `getRun` carries `iteration` and `passes`, and its
+  `output_bytes` is that of the newest pass.
 
 ### Stop, resume and verify with repeats
 
@@ -1001,8 +1001,9 @@ run state lives](#run-stage-and-check-states)).
 - **Dead owner.** The sweep follows the rule of [Run, stage and check states](#run-stage-and-check-states). If the owner
   stops while the tail runs, the tail is `blocked` with `SESSION_FAILED`. If it stops after step 1 and before step 2,
   the tail is already `blocked` with its own reason and no stage changes. If it stops after step 2, the entry is the
-  next `pending` stage and is blocked with `SESSION_FAILED`. If it stops while later stages follow an exhausted `continue` tail, the sweep blocks the stage that was running,
-  or else the next `pending` one. A `continue` tail that is the last stage starts nothing, and the run ends `halted` with exit code 1. The run reads `halted` in each case.
+  next `pending` stage and is blocked with `SESSION_FAILED`. If it stops while later stages follow an exhausted
+  `continue` tail, the sweep blocks the stage that was running, or else the next `pending` one. A `continue` tail that
+  is the last stage starts nothing, and the run ends `halted` with exit code 1. The run reads `halted` in each case.
 - **Resume.** `resumeRun` starts a new run at the first stage that did not pass in the old run's last state, or an
   earlier one, as for any run. A kept stage has `iteration` 1 and no `passes` in the new run. If the body then repeats,
   the kept pass is recorded in `passes` as pass 1 with status `passed`, and `getStageOutput` answers 404 `no_output` for
@@ -1028,7 +1029,8 @@ The canvas edits the three keys with controls and shows them in the graph and th
 - The graph draws one back edge from the tail to the entry, labelled with `max_iterations`. When the entry is the tail,
   the edge is a loop on that stage.
 - The Execution tab shows `pass <k> of <n>` on a stage of a body, lists the earlier passes with their reasons, and lets
-  the output view pick a pass. A stage blocked with `LOOP_EXHAUSTED` shows its `detail`, which starts with `Last pass ended with <reason>.`
+  the output view pick a pass. A stage blocked with `LOOP_EXHAUSTED` shows its `detail`, which starts with `Last pass
+  ended with <reason>.`
 - The canvas API contract takes the next minor version. The version carries the three keys on the stage, `iteration` and
   `passes` on a run stage, the `loop_repeat` event, `iteration` on `stage_state` and as a `getStageOutput` parameter,
   the three diagnostic codes, and the stage reason `LOOP_EXHAUSTED` under [Stage result](#stage-result). Every passage
