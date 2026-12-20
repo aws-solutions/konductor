@@ -578,6 +578,23 @@ test('a rule quote that drops only the markdown marks of SKILL.md is kept as the
   for (const x of r.rules) assert.ok(normalizeForMatch(md).includes(normalizeForMatch(x.q)), 'the stored quote is in SKILL.md as written');
 });
 
+// 12-20 row 71b: ui-text-validation's rules reply and its repair joined list items with '; ' in every quote, so 0 rules
+// were usable twice and the repair was told only the count. The prompt now says one line, and the error names the quotes.
+test('the rules prompt says a quote is one line, and a reply with too few usable rules names the quotes not found', () => {
+  assert.match(rulesPromptText('x').replace(/\s+/g, ' '), /copied exactly from one line of the skill: never join list items or lines/);
+  const md = ['# Demo', '', '**Never use:**', '', '- "Please", "thank you", or "sorry"', '- Exclamation points', ''].join('\n');
+  const joined = { q: 'Never use: "Please", "thank you", or "sorry"; Exclamation points', c: 'useful', o: 'o', h: 'h' };
+  assert.throws(() => readRules({ request_context: 'ctx', rules: [joined] }, md), (e) => /0 usable rules/.test(e.message) && e.message.includes('not found in the skill: "Never use: \\"Please\\"'));
+});
+
+// 12-20 row 71b: smithy-modeling's vote kept 1 rule a writer may check, so b.write gave 1 or 2 checks a task, its fix made
+// up rule numbers 2 to 5 (style or not in the list), and the replacement went back to 1. Batch a had put 5 checks on rule 1.
+test('the write and fix prompts say checks may share a rule number and only listed numbers count', () => {
+  for (const p of [writePromptText('x', [], ['i'], []), fixPromptText('x', [], [])]) {
+    assert.match(p.replace(/\s+/g, ' '), /Several checks may use the same rule number, and a number not in the list below is refused/);
+  }
+});
+
 test('review-only checks a hand draft with one other family: 2 calls, a failed task dropped with no fix', (t) => {
   const r = rig(t);
   const file = path.join(r.root, 'source.json');

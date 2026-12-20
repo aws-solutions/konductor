@@ -62,11 +62,14 @@ const numbered = (rules) => rules.map((r, i) => ({ n: i + 1, class: r.c, quote: 
  * fix and replacement), so the write and fix prompts leave it out. The reviewer still sees every rule.
  */
 const scorable = (rules) => numbered(rules).filter((r) => r.class !== 'style');
+// 12-20 row 71b: with 1 rule to check, smithy-modeling's fix made up rule numbers to reach 5 checks.
+const CHECK_LINE = 'Check only the rules below, by their own numbers. Several checks may use the same rule number, and a number not in the list below is refused.';
 
 const rulesPrompt = (skillMd) => [
   'You extract rules from one skill file for a benchmark. A model answers tasks once with the skill loaded and once without.',
   '', 'The skill:', fileBlock(skillMd), '',
-  'Return 8 to 16 rules. Each rule has "q": a quote copied exactly from the skill, at least 12 characters; "c": "useful" (it should',
+  'Return 8 to 16 rules. Each rule has "q": a quote copied exactly from one line of the skill: never join list items or lines,',
+  'at least 12 characters; "c": "useful" (it should',
   'change what a good answer does), "style" (format only), or "generic" (what any good answer does anyway; give exactly one);',
   '"o": what an answer that follows the rule does, in plain words; "w": why it matters; "h": a situation where it applies.',
   'Also return "request_context": one sentence on the kind of request the skill is for. Vote seats read it blind, so it',
@@ -84,7 +87,7 @@ const writePrompt = (skillMd, rules, ids, avoid, skill) => [
   'at least 45 words that pastes any document, diff or log it needs, and never names the skill, a rule id or a rule quote; "rubric":',
   '5 to 8 checks, each [rule number, one checkable sentence], on rules whose class is not style; "why": why the skill matters here.',
   ...(avoid.length ? ['Do not repeat these situations:', JSON.stringify(avoid)] : []),
-  '', 'Check only the rules below, by their own numbers.', 'Rules:', JSON.stringify(scorable(rules), null, 2), '', 'Task ids:', JSON.stringify(ids), '',
+  '', CHECK_LINE, 'Rules:', JSON.stringify(scorable(rules), null, 2), '', 'Task ids:', JSON.stringify(ids), '',
   'Reply only with JSON: {"tasks": [{"id": "...", "title": "...", "section": "...", "prompt": "...", "rubric": [[1, "..."]], "why": "..."}]}',
 ].join('\n');
 
@@ -104,7 +107,7 @@ const fixPrompt = (skillMd, rules, failed, skill) => [
   'Same rules as before: a self-contained prompt of at least 45 words that never names the skill or quotes a rule; 5 to 8 checks,',
   'each [rule number, one checkable sentence], on rules whose class is not style. When you remove a check, replace it with a',
   'check on a rule whose class is not style, so every rubric keeps at least 5.', '', 'The skill:', fileBlock(skillMd), '',
-  'Check only the rules below, by their own numbers.', 'Rules:', JSON.stringify(scorable(rules), null, 2), '', 'Failed tasks with notes:', JSON.stringify(failed, null, 2), '',
+  CHECK_LINE, 'Rules:', JSON.stringify(scorable(rules), null, 2), '', 'Failed tasks with notes:', JSON.stringify(failed, null, 2), '',
   'Reply only with JSON: {"tasks": [{"id": "...", "title": "...", "section": "...", "prompt": "...", "rubric": [[1, "..."]], "why": "..."}]}',
 ].join('\n');
 
@@ -153,7 +156,11 @@ function readRules(j, skillMd) {
   const shaped = (j.rules ?? []).filter((r) => r && CLASSES.includes(r.c) && [r.q, r.o, r.h].every((s) => typeof s === 'string' && s.trim()));
   const quoted = new Map(shaped.filter((r) => normalizeForMatch(r.q).length >= 12).map((r) => [r, verbatimQuote(skillMd, r.q)]).filter(([, q]) => q));
   const kept = shaped.filter((r) => quoted.has(r));
-  if (kept.length < 3 || typeof j.request_context !== 'string') throw new Error(`the rules reply has ${kept.length} usable rules (3 needed) or no request_context`);
+  if (kept.length < 3 || typeof j.request_context !== 'string') {
+    // The repair sees this message, so it names the quotes the skill does not hold (12-20: joined list items, twice).
+    const missing = shaped.filter((r) => !quoted.has(r)).slice(0, 8).map((r) => `not found in the skill: ${JSON.stringify(r.q.slice(0, 80))}`);
+    throw new Error([`the rules reply has ${kept.length} usable rules (3 needed) or no request_context`, ...missing].join('; '));
+  }
   return { request_context: j.request_context, rules: kept.map((r) => ({ q: quoted.get(r), c: r.c, o: r.o, w: r.w ?? '', h: r.h })), dropped: (j.rules ?? []).filter((r) => !kept.includes(r)) };
 }
 
