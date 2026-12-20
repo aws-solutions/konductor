@@ -416,6 +416,26 @@ function leakProblems(scenarios, { description = '', body = '' } = {}) {
 }
 
 /**
+ * The tokens leakProblems would refuse in any text: the candidates of the SKILL.md body that the description does not
+ * hold, in body order. A writer told these up front can avoid them (12-20: "AWS style conventions" in a request
+ * summary). Read line by line, so one long unbroken run does not hide the rest.
+ * @param {string} skillMd the whole SKILL.md text
+ * @returns {string[]}
+ */
+function bodyOnlyTokens(skillMd) {
+  const body = skillBody(skillMd);
+  const description = ungroup(descriptionOf(skillMd));
+  const out = new Map();
+  for (const line of body.split('\n')) {
+    for (const { token } of leakCandidates(line)) {
+      const key = ungroup(token).toLowerCase();
+      if (!out.has(key) && !containsToken(description, ungroup(token))) out.set(key, token);
+    }
+  }
+  return [...out.values()];
+}
+
+/**
  * ALL-CAPS labels of the skill (CRITICAL, IMPORTANT, ...) that a title, a request or a checklist item uses. A label is
  * an all-caps word of six or more letters that is in the body and not in the description. A request that already uses
  * the skill's output vocabulary tells the agent which skill it wants, and a checklist item that names the label
@@ -802,6 +822,7 @@ module.exports = {
   FORBIDDEN,
   MAX_REPLY_CHARS,
   bodyLabelProblems,
+  bodyOnlyTokens,
   bundledItemProblems,
   copiedRun,
   descriptionOf,

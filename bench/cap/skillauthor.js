@@ -19,6 +19,7 @@ const { textFlag: val, repoRootOf } = require('../runner/lib/flag-values.js');
 const { WORST_PER_CALL, ledgerSpent, paidJson, jsonOf, ReplyUnreadable } = require('./paidcall.js');
 const { voteRules, voteSeats, gateProblems, SeatOutage } = require('./rulevote.js');
 const { avoidProblems } = require('./taskavoid.js');
+const { bodyOnlyTokens } = require('../../scripts/bench/lib/writer-gates.js');
 // The most rules the rules prompt asks for ("8 to 16 rules"): a plan counts this many votes before the rules exist.
 const RULES_MAX = 16;
 // Repair tries of the rules step (from konductor #674 by michaelin-96): a reply that cannot be read goes back this
@@ -71,6 +72,15 @@ const checkLines = (rules) => {
   return n < floor ? [CHECK_LINE, `Only ${n} rules are listed and every rubric needs at least ${floor} checks, so give some rules 2 or more checks.`] : [CHECK_LINE];
 };
 
+// The leak gate refuses a request_context with a body-only term of the skill (12-20: ui-text-validation's "AWS style
+// conventions" in 4 replies), so the rules prompt names them, as it names the skill. The gate itself is unchanged.
+// shortcut: at most 40 terms are listed (smithy-modeling has 110); the gate still checks all, list more if a skill trips it.
+const MAX_AVOID_TERMS = 40;
+const avoidTermsLine = (skillMd) => {
+  const terms = bodyOnlyTokens(skillMd).slice(0, MAX_AVOID_TERMS);
+  return terms.length ? [`The request_context never uses these terms from the skill's own text: ${JSON.stringify(terms)}.`] : [];
+};
+
 const rulesPrompt = (skillMd) => [
   'You extract rules from one skill file for a benchmark. A model answers tasks once with the skill loaded and once without.',
   '', 'The skill:', fileBlock(skillMd), '',
@@ -80,6 +90,7 @@ const rulesPrompt = (skillMd) => [
   '"o": what an answer that follows the rule does, in plain words; "w": why it matters; "h": a situation where it applies.',
   'Also return "request_context": one sentence on the kind of request the skill is for. Vote seats read it blind, so it',
   'never uses the words skill or benchmark and never names the skill: write "Requests to ...", not "This skill is for ...".',
+  ...avoidTermsLine(skillMd),
   'Reply only with JSON: {"request_context": "...", "rules": [{"q": "...", "c": "...", "o": "...", "w": "...", "h": "..."}]}',
 ].join('\n');
 

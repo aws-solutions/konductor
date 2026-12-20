@@ -322,6 +322,19 @@ test('a request_context that fails the leak gate goes back to the writer once as
   assert.ok(repair.text.includes('A request to review'));
 });
 
+// 12-20 row 71b: ui-text-validation's request_context said "AWS style conventions", a body-only term the leak gate
+// refuses, in 2 rules replies and their repairs. The gate stays; the rules prompt now lists the skill's own body-only
+// terms as words the request_context never uses, as it does for the skill's name.
+test('the rules prompt lists the skill\'s body-only terms as words the request_context never uses; description words are not listed', () => {
+  const md = ['---', 'name: demo-ui', 'description: Use when checking console text against Cloudscape guidance.', '---', '',
+    'Follow AWS style conventions in every label.', 'Keep `max_label_len` under the limit.', 'Use Cloudscape alerts for errors.', ''].join('\n');
+  const p = rulesPromptText(md).replace(/\s+/g, ' ');
+  assert.match(p, /The request_context never uses these terms from the skill's own text: \[[^\]]*"AWS style conventions"/);
+  assert.match(p, /"max_label_len"/);
+  assert.doesNotMatch(p.slice(p.indexOf('never uses these terms')), /"Cloudscape"/, 'a description word is free to use');
+  assert.doesNotMatch(rulesPromptText('x'), /never uses these terms/, 'no line when the skill has no such term');
+});
+
 test('the rules prompt tells the writer the request_context must not name the skill or the benchmark', () => {
   assert.match(rulesPromptText('x'), /request_context.*never uses the words skill or benchmark/s);
 });
