@@ -802,7 +802,7 @@ the hash when the project sits at or below `$HOME` ([deferred](#deferred-to-a-la
 A loop sends a run back to an earlier stage when a stage fails, and repeats the stages in between, up to a limit. A
 build that does not read slice 4 reports `NOT_SUPPORTED_BY_THIS_BUILD` for each key below. The keys belong to agent
 stages, and a loop adds no stage kind. A key only adds (D20), and the canvas edits each key with a control in the same
-slice (D13). All three keys carry the tag `4`, because they ship together.
+slice (D13). All three keys carry the tag `4`, because they ship together. A build at slice 4 still skips the slice 3b keys.
 
 ### Loop keys
 
@@ -858,7 +858,7 @@ stages:
   its loop for a stage in a body, and 1 for any other. A worst case over 100 sessions is `LOOP_TOO_LONG`. Only a loop
   with no diagnostic has a body, and a stage of a loop with a diagnostic counts 1. Add the stages in file order. The
   stage that takes the total over 100 sets the position, which is the `on_fail` of its own loop, or of the nearest
-  earlier loop by tail position when it is in no body. `flow check` reports it, so no run starts on a file whose worst
+  earlier loop with no diagnostic when it is in no body. `flow check` reports it, so no run starts on a file whose worst
   case is over the cap. The cap bounds sessions, not time: each pass keeps the 30 minute stage limit.
 - **Every loop stops.** A loop has a limit by default, bodies do not nest, and the worst case has a cap. Nothing at run
   time raises a limit: no stage, param or agent output changes `max_iterations`. A resume starts a new run with a new
@@ -933,7 +933,7 @@ The last pass ended at stage <tail> with <reason>. Failed checks: <ids>.
 - The lines carry no message text and no command output, so a check's output never reaches a prompt through them. A
   stage that needs more reads the files it wrote and the record of the pass before ([Output
   files](#output-files-of-a-pass)).
-- A rendered prompt of a stage in a body may be at most 102400 minus 8192, which is 94208 bytes, so a repeat never
+- A rendered prompt of a stage in a body may be at most 102400 minus 8192, which is 94208 bytes (64 check ids of up to 66 bytes, two stage names and fixed text fit in 8192), so a repeat never
   passes the limit of [Limits](#limits). A longer one is refused when the run starts, as the limit is for any prompt
   (exit 64, and 422 `bad_params` on the canvas), and the message names 94208.
 - The golden tests cover five prompts: a first pass, a later pass with failed checks, a later pass with none, a later
@@ -975,8 +975,8 @@ run state lives](#run-stage-and-check-states)).
 
 - **Declared outputs.** A repeat writes the same declared paths, so a pass overwrites the file of the pass before. The
   evidence rule of [Stage result](#stage-result) records each output before every pass, so a pass must write each
-  declared output again, or the stage is `OUTPUT_UNCHANGED`. A rewrite with the same content counts, because its
-  modification time differs. A stage of a body that is not the tail halts the run on `OUTPUT_UNCHANGED`.
+  declared output again, or the stage is `OUTPUT_UNCHANGED`. A rewrite with the same content counts when its
+  modification time differs (D106). A stage of a body that is not the tail halts the run on `OUTPUT_UNCHANGED`.
 - **Stage record.** The run folder keeps what a stage's session gave back as `stages/<index>-<stage>.jsonl` ([engine
   README](../../workflow-engine/README.md)). The first pass keeps that name. Pass `k` from 2 on is
   `stages/<index>-<stage>.<k>.jsonl`. The rule that keeps `stages/` for the newest 20 runs counts runs, so every pass of
@@ -1380,7 +1380,7 @@ needs the changes below.
   `harness_unavailable` (409, with `fix`) then covers `claude` as well as `kiro-cli`: the tool is not installed or not
   signed in. It also covers `fake` on a server that was not started for tests ([deferred](#deferred-to-a-later-slice)).
 - **Run stages.** `RunStage` gains `reason`, present when the stage is `blocked`. It is a stable upper snake case code
-  (D4): the reasons named under [Stage result](#stage-result) and [Limits](#limits), and `STOPPED` (contract 1.17.13,
+  (D4): the reasons named under [Stage result](#stage-result) and [Limits](#limits), `LOOP_EXHAUSTED`, and `STOPPED` (contract 1.17.13,
   see [Stopping a run](#stopping-a-run)). `RunStage` also gains `outputs`, the project-relative paths that a passed
   stage reported, and `[]` for every other stage. A `passed` `stage_state` event carries the same list (contract 1.17.11,
   D131). A run in `listRuns` carries `finished_at` (`null` while it runs) and `harness`, with the values `getRun` gives

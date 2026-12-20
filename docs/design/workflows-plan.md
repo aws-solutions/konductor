@@ -1227,18 +1227,17 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 ### 4d: Contract, stub and server
 
 - **Adds:** the contract version (with every amended passage listed in the spec's Loop canvas section), the stub
-  validator with the three codes, the stub run model with `iteration`, `passes`, `loop_repeat`, the reason
+  validator with the three codes, the reason list of the contract, the stub run model with `iteration`, `passes`, `loop_repeat`, the reason
   `LOOP_EXHAUSTED` and the `getStageOutput` parameter with its 400 for a bad `iteration`, and the same on the real
   server. The `diagnostics` example in `openapi.yaml` that uses `on_fail` moves to a key that stays unsupported.
-- **Needs:** 4a for the contract and the stub, and 4b and 4c for the real server. The contract and the stub can start
-  after 4a.
+- **Needs:** 4a for the contract and the stub, and 4b and 4c for the real server.
 - **Tests:** `npm run api:lint`, the drift test, the stub suite against the stub and against the real server, and the
   shared conformance files against both loaders.
 - **Demo:** in the same build, `curl` on a run served by `flow view` shows `iteration`, `passes` and the repeat event.
 
 ### 4e: The canvas page
 
-- **Adds:** the controls, the back edge, the pass counter and list, and the pass choice for stage output. The Designer
+- **Adds:** the controls, the back edge, the pass counter and list, and the pass choice for stage output, and one plain sentence for `LOOP_EXHAUSTED` with a Playwright case. The Designer
   keeps every other byte of the file when it writes the three keys, and writes no key for a control the user leaves
   alone.
 - **Needs:** 4d.
