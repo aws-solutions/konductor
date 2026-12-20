@@ -13,8 +13,11 @@
 //                                      grader, run under --grader container by harbor-verify.js
 //   /logs/verifier/reward.json or      the check's reward (the score); the check passes at 1 or more
 //     reward.txt
+//   [agent] network_mode,              the task's egress (egress.js): public, or an allow-list of hosts
+//     allowed_hosts
 //   [verifier] timeout_sec, env,       the check's harbor block (no-network is --network none, public docker's default
-//     network_mode, user;              network; cpus and memory become docker limits; the users are the container users)
+//     network_mode, allowed_hosts,     network, allowlist the egress proxy; cpus and memory become docker limits; the
+//     user;                            users are the container users)
 //     [agent] user; [environment]
 //     cpus, memory_mb, build_timeout_sec
 //   [verifier] environment_mode        a separate verifier: its own image (verifier docker_image, tests/Dockerfile, or the
@@ -32,6 +35,7 @@ const { spawnSync } = require('node:child_process');
 const { LAYOUT } = require('./harbor-export.js');
 const { buildImage, DEFAULT_VERIFIER_TIMEOUT_SEC } = require('./harbor-verify.js');
 const { must, dk, tail, dockerOf, uniqueName } = require('./container-box.js');
+const { validHost } = require('./egress.js');
 
 const HARBOR_VERSION = '0.28.0';
 const DEFAULT_AGENT_TIMEOUT_SEC = 1200;
@@ -95,8 +99,7 @@ function harborProblems(cfg, dir) {
   if (given(e.skills_dir)) no('environment.skills_dir', 'skills for the agent come from the arm, not the task');
   if (given(e.healthcheck)) no('environment.healthcheck', 'the bench starts no long-running environment to wait for');
   for (const [table, t] of [['environment', e], ['verifier', v], ['agent', a]]) {
-    if (t.network_mode === 'allowlist') no(`${table}.network_mode`, 'allowlist (the grader has no allow-list)');
-    if (given(t.allowed_hosts)) no(`${table}.allowed_hosts`, 'the grader has no allow-list');
+    for (const host of Array.isArray(t.allowed_hosts) ? t.allowed_hosts : []) if (!validHost(host)) no(`${table}.allowed_hosts`, `${host} is not a host, *.host, IPv4 address or IPv4 range`);
   }
   if (a.network_mode === 'no-network') no('agent.network_mode', 'no-network (the agent needs its model connection)');
   if (v.environment_mode === 'shared' && given(v.environment)) no('verifier.environment', 'set with environment_mode = "shared"');
@@ -141,6 +144,19 @@ function artifactsOf(cfg, workdir) {
   });
 }
 
+/** A phase's network (the agent's or the verifier's table `t`) as Harbor resolves it: its own mode and hosts, else the environment's. */
+function phaseNetwork(cfg, t) {
+  const e = cfg.environment || {};
+  const mode = t.network_mode ?? e.network_mode ?? (e.allow_internet === false ? 'no-network' : 'public');
+  return { mode, hosts: t.allowed_hosts ?? e.allowed_hosts ?? [] };
+}
+
+/** The task's `egress` (egress.js): the agent's network, public or an allow-list. */
+function egressOf(cfg) {
+  const n = phaseNetwork(cfg, cfg.agent || {});
+  return n.mode === 'allowlist' ? { mode: 'allowlist', hosts: n.hosts } : { mode: 'public' };
+}
+
 /** The harbor block of the check: how harbor-verify.js grades and how agent-container.js runs the agent. */
 function harborBlock(cfg, { workdir, buildTimeoutSec }) {
   const e = cfg.environment || {};
@@ -148,10 +164,12 @@ function harborBlock(cfg, { workdir, buildTimeoutSec }) {
   const ve = v.environment || {};
   const memoryMb = e.memory_mb ?? sizeMb(e.memory);
   const separate = isSeparate(v);
+  const network = phaseNetwork(cfg, v);
   return {
     ...(e.docker_image ? { image: e.docker_image } : {}),
     workdir,
-    network: v.network_mode ?? e.network_mode ?? (e.allow_internet === false ? 'no-network' : 'public'),
+    network: network.mode,
+    ...(network.mode === 'allowlist' ? { allowedHosts: network.hosts } : {}),
     timeoutSec: v.timeout_sec ?? DEFAULT_VERIFIER_TIMEOUT_SEC,
     buildTimeoutSec,
     ...(e.cpus ? { cpus: e.cpus } : {}),
@@ -189,6 +207,7 @@ function importGeneric(dir, cfg, outDir, docker) {
     fixture: id,
     hidden: id,
     timeoutSec: Math.ceil(cfg.agent?.timeout_sec ?? DEFAULT_AGENT_TIMEOUT_SEC),
+    egress: egressOf(cfg),
     checks: [{ type: 'harbor', harbor }],
     rubric: [],
     tiers: ['pilot'],

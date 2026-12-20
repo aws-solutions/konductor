@@ -59,12 +59,13 @@ node bench/runner/bench.js run --suite pilot --arms vanilla --tasks hello-world 
 | `reward.json` or `reward.txt` | The check's `reward`, the score. The check passes when the reward is 1 or more. |
 | `[verifier] timeout_sec`, `env`, `network_mode` | The verifier's limit, variables and network (`no-network` runs it with `--network none`). |
 | `[environment] cpus`, `memory_mb`, `build_timeout_sec` | Docker limits and the build limit. |
+| `network_mode`, `allowed_hosts` | The agent's `egress` and the verifier's network, an allow-list included (see Network policy per task). |
 | `[verifier] user`, `[agent] user` | The users that run `test.sh` and the agent. The verifier's setup still runs as root. |
 | `[verifier] environment_mode = "separate"` | A separate verifier. Its image is `[verifier.environment] docker_image`, else `tests/Dockerfile`, else the task image. It gets only the task's `artifacts`, each at its own path. |
 
 A field with no bench form stops the import before it writes anything. The message names each field, and the exit
 code is 2. Refused: multi-step tasks (`steps`), compose environments, `os` other than linux, GPUs and TPUs,
-`mcp_servers`, `skills_dir`, `healthcheck`, `environment.env`, allow-list networks,
+`mcp_servers`, `skills_dir`, `healthcheck`, `environment.env`, an `allowed_hosts` entry that is not a host,
 `agent.network_mode = "no-network"`, `verifier.collect`, an artifact outside WORKDIR or with `service` or `exclude`,
 any `[verifier.environment]` field but `docker_image`, `os`, `cpus`, `memory` and `build_timeout_sec`, and any field
 Harbor 0.28.0 does not have. Ignored: `[task]` details, the rest of `[metadata]`, `storage_mb` and `solution/` (a
@@ -99,6 +100,31 @@ Check commands after the agent run in a fresh container of the agent image, with
 this way; real-repository and plant tasks keep their own isolation. Until a run ends, the session files stay inside
 the container, so a per-run credit limit is read from the stream alone. `agent-container.test.js` checks the wiring
 with a fake docker.
+
+## Network policy per task
+
+Under `run --isolate container`, a task says which hosts its agent may reach, as Harbor's `allowed_hosts` does:
+
+```json
+"egress": { "mode": "allowlist", "hosts": ["pypi.org", "*.pythonhosted.org"] }
+```
+
+| Task says | The trial container gets |
+| --- | --- |
+| nothing, or `none` (a bench task) | The model service only: the six Kiro hosts in `egress.js` `AGENT_HOSTS`. |
+| `allowlist` | The model service plus the listed hosts. |
+| `public` (an imported Harbor task's default) | Docker's default network, as in Harbor. |
+
+An allow-list puts the container on its own internal docker network, which has no route out. Its only way out is a
+small proxy in a second container. The proxy admits the listed hosts and answers 403 for any other. Hosts are written
+as Harbor writes them: a name, `*.name` for subdomains only, an IPv4 address or range. A tool that ignores
+`HTTP_PROXY` and `HTTPS_PROXY` gets no network at all. The Harbor verifier follows its task the same way:
+`no-network`, `public`, or an allow-list behind its own proxy. The default isolation is unchanged, and so is
+`--grader container` for bench tasks (no network).
+
+`egress.test.js` checks it offline: the proxy runs on loopback before a local stub server, an allowed host answers and
+any other host is refused. A free docker check showed the same with real containers, and a direct connection that
+skipped the proxy could not leave the internal network.
 
 ## Regrade saved runs
 

@@ -71,7 +71,7 @@ test('a Harbor task maps to a prompt, a fixture from its image, its verifier as 
   const task = JSON.parse(fs.readFileSync(path.join(out, 'hello.json'), 'utf8'));
   const tag = `konductor-harbor-hello:${hashDir(path.join(src, 'environment')).slice(0, 12)}`;
   assert.deepEqual(task, {
-    id: 'hello', class: 'simple', target: null, prompt: 'Create hello.txt.', fixture: 'hello', hidden: 'hello', timeoutSec: 300,
+    id: 'hello', class: 'simple', target: null, prompt: 'Create hello.txt.', fixture: 'hello', hidden: 'hello', timeoutSec: 300, egress: { mode: 'public' },
     checks: [{ type: 'harbor', harbor: { workdir: '/app', network: 'public', timeoutSec: 120, buildTimeoutSec: 600, cpus: 1, memoryMb: 2048 } }],
     rubric: [], tiers: ['pilot'],
   });
@@ -120,7 +120,6 @@ test('what cannot map is refused before anything is written, naming the field', 
     [tomlWith('os = "windows"'), /environment\.os: windows/],
     [TOML.replace('gpus = 0', 'gpus = 1'), /environment\.gpus: 1/],
     [TOML.replace('mcp_servers = []', 'mcp_servers = [{ name = "m", url = "http://x" }]'), /environment\.mcp_servers/],
-    [TOML.replace('timeout_sec = 120.0', 'timeout_sec = 120.0\nnetwork_mode = "allowlist"'), /verifier\.network_mode: allowlist/],
     [TOML.replace('timeout_sec = 120.0', 'timeout_sec = 120.0\nenvironment_mode = "shared"\n[verifier.environment]\ndocker_image = "v:1"'), /verifier\.environment: set with environment_mode = "shared"/],
     [TOML.replace('timeout_sec = 120.0', 'timeout_sec = 120.0\n[verifier.environment]\nhealthcheck = { command = "true" }'), /verifier\.environment\.healthcheck: a separate verifier takes only/],
     [TOML.replace('schema_version = "1.4"', 'schema_version = "1.4"\nartifacts = [{ source = "/app/a", service = "db" }]'), /artifacts\[0\]: service and exclude/],

@@ -19,7 +19,7 @@ echo "$*" >> "$FAKE_DOCKER_LOG"
 case "$1" in
   image) [ -n "$FAKE_DOCKER_NO_IMAGE" ] && exit 1; exit 0 ;;
   run) echo started; exit 0 ;;
-  exec|cp|rm) exit 0 ;;
+  exec|cp|rm|network) exit 0 ;;
   *) exit 2 ;;
 esac
 `;
@@ -44,6 +44,8 @@ function setup() {
 test.afterEach(() => { delete process.env.FAKE_DOCKER_NO_IMAGE; });
 
 const own = `${process.getuid()}:${process.getgid()}`;
+// The trial's own box; with an allow-list (the bench default) the egress proxy box starts first (egress.test.js).
+const agentRun = (l) => l.startsWith('run -d ') && l.includes('--name konductor-agent-');
 
 test('container is an opt-in isolate mode: never auto, comparable, and refused by the namespace builder', () => {
   assert.ok(ISOLATE_MODES.includes('container'));
@@ -57,7 +59,7 @@ test('a bench task: only the work folder is mounted; HOME and the pinned kiro-cl
   assert.throws(() => iso.wrap('kiro-cli', []), /not open/);
   iso.open({ cwd: s.cwd, home: s.home });
   const log = s.calls();
-  const run = log.find((l) => l.startsWith('run -d '));
+  const run = log.find(agentRun);
   assert.ok(!run.includes('--user') && run.includes('--cap-drop ALL') && run.includes('--security-opt no-new-privileges'), run);
   assert.equal(run.match(/ -v /g).length, 1, 'one mount');
   assert.ok(run.includes(`-v ${s.cwd}:${s.cwd}`) && run.includes(`-w ${s.cwd}`) && run.includes(DEFAULT_IMAGE), run);
@@ -88,7 +90,7 @@ test('close deletes the sign-in copy inside, copies HOME back, removes the conta
   const s = setup();
   const iso = agentContainer({ ctx: s.ctx, task: { id: 't', checks: [] } });
   iso.open({ cwd: s.cwd, home: s.home });
-  const name = s.calls().find((l) => l.startsWith('run -d ')).match(/--name (\S+)/)[1];
+  const name = s.calls().find(agentRun).match(/--name (\S+)/)[1];
   iso.close();
   const log = s.calls();
   const at = (pre) => log.findIndex((l) => l.startsWith(pre));
@@ -104,7 +106,7 @@ test('an imported Harbor task runs in its own image at its WORKDIR, as its agent
   const task = { id: 'hello', hiddenDir: path.join(s.root, 'hidden', 'hello'), checks: [{ type: 'harbor', harbor: { image: 'acme/env:1', workdir: '/app', network: 'public', agentUser: 'agent' } }] };
   const iso = agentContainer({ ctx: s.ctx, task });
   iso.open({ cwd: s.cwd, home: s.home });
-  const run = s.calls().find((l) => l.startsWith('run -d '));
+  const run = s.calls().find(agentRun);
   assert.ok(s.calls().some((l) => l.includes("chown -R 'agent'")) && run.includes(`-v ${s.cwd}:/app`) && run.includes('-w /app') && run.includes('acme/env:1') && !run.includes('--cap-drop'), run);
   assert.match(iso.wrap(s.ctx.kiroBin, []).args.join(' '), /^exec -i -u agent -w \/app /);
   iso.close();

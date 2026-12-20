@@ -8,6 +8,7 @@
 //   separate mode               the verifier's own image (verifier docker_image, else tests/Dockerfile built, else the
 //                               task image); only the task's artifacts are copied in, each to its own path, and tests/
 //                               goes to /tests unless the image bundles it
+// The network is the task's: no-network is --network none, public docker's default, allowlist the proxy of egress.js.
 // The preparation runs as root; tests/test.sh runs as the verifier user (the image's default when unset) and writes
 // /logs/verifier/reward.json or reward.txt. The reward is the score; the check passes at 1 or more.
 
@@ -16,6 +17,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { hashDir } = require('./task-inputs.js');
 const { openBox, must, dk, tail } = require('./container-box.js');
+const { startEgress } = require('./egress.js');
 
 const DEFAULT_VERIFIER_TIMEOUT_SEC = 600;
 const shq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
@@ -101,6 +103,8 @@ function harborVerify(root, check, opts = {}) {
     const separate = h.verifier === 'separate';
     const testsImage = separate && !h.verifierImage && fs.existsSync(path.join(testsDir, 'Dockerfile'));
     const image = separate ? h.verifierImage ?? (testsImage ? ensureImage(docker, testsDir, `${path.basename(opts.hiddenDir)}-verifier`, h.buildTimeoutSec) : taskImage(docker, h, opts.hiddenDir)) : taskImage(docker, h, opts.hiddenDir);
+    // An allow-list (egress.js): the verifier's only way out is a proxy that admits the task's hosts.
+    if (h.network === 'allowlist') egress = startEgress({ docker, hosts: h.allowedHosts || [], waitMs: opts.egressWaitMs });
     box = openBox({ docker, image, what: 'harbor-verify', flags: verifierFlags(h, egress?.flags), workdir: separate ? undefined : h.workdir });
     fillVerifier(box, root, h, { testsDir, bundled: separate && (Boolean(h.verifierImage) || testsImage) });
     const secs = h.timeoutSec ?? DEFAULT_VERIFIER_TIMEOUT_SEC;

@@ -56,6 +56,28 @@
       "type": "integer",
       "minimum": 1
     },
+    "egress": {
+      "type": "object",
+      "required": [
+        "mode"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "none",
+            "public",
+            "allowlist"
+          ]
+        },
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "checks": {
       "type": "array",
       "items": {
@@ -95,8 +117,15 @@
               "network": {
                 "enum": [
                   "public",
-                  "no-network"
+                  "no-network",
+                  "allowlist"
                 ]
+              },
+              "allowedHosts": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               },
               "timeoutSec": {
                 "type": "number",

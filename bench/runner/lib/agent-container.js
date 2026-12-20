@@ -10,6 +10,7 @@
 //                kiro-cli (its SHA-256 checked inside by row 70's pin_check, bench/harbor/container_steps.py) and, for a
 //                konductor arm, its skill-lookup MCP binary (SHA-256 checked against the arm's build record)
 //   env          only what the bench sets for the agent (HOME, the engine switches); no host variable
+//   network      the task's egress policy (egress.js): by default a bench task reaches only the model service
 //   after        the sign-in copy is deleted inside (row 70's remove_auth), HOME is copied back for the transcripts,
 //                the work folder is given back to the caller's user, and the container is removed
 // Bench tasks run as the caller's user with no capabilities; Harbor images keep docker's default capabilities, as in Harbor.
@@ -23,6 +24,7 @@ const { openBox, must, dk, dockerOf } = require('./container-box.js');
 const { containerCmd } = require('./grader.js');
 const { DEFAULT_IMAGE } = require('./harbor-export.js');
 const { taskImage } = require('./harbor-verify.js');
+const { agentEgress, startEgress } = require('./egress.js');
 
 const REPO = path.join(__dirname, '..', '..', '..');
 // The pinned agent binaries of the bench host (row 70 uses the same ones).
@@ -79,6 +81,7 @@ function agentContainer({ ctx, task, prepared = null }) {
   const own = `${process.getuid()}:${process.getgid()}`;
   let box = null;
   let state = null;
+  let egress = null;
   const iso = { mode: 'container', box: () => box };
 
   iso.open = ({ cwd, home }) => {
@@ -88,8 +91,11 @@ function agentContainer({ ctx, task, prepared = null }) {
     const steps = rowSteps(ctx.kiroSha || PINS.kiroSha256);
     const workdir = h ? h.workdir : cwd;
     const user = h ? h.agentUser : own;
+    // The task's network policy (egress.js): an allow-list puts the box behind its own proxy, public keeps docker's network.
+    const policy = agentEgress(task);
+    if (policy.mode === 'allowlist') egress = startEgress({ docker, hosts: policy.hosts, waitMs: ctx.egressWaitMs });
     // The box itself runs as root (docker cp -a looks the container's user up by name); every agent step runs as `user`.
-    const flags = [...(h ? [] : ['--cap-drop', 'ALL']), '--security-opt', 'no-new-privileges', '-v', `${cwd}:${workdir}`, '-e', `HOME=${home}`];
+    const flags = [...(egress?.flags ?? []), ...(h ? [] : ['--cap-drop', 'ALL']), '--security-opt', 'no-new-privileges', '-v', `${cwd}:${workdir}`, '-e', `HOME=${home}`];
     box = openBox({ docker, image, what: 'agent', flags, workdir });
     state = { cwd, home, workdir, user, image, kiro: path.posix.join(steps.pinDir, path.basename(kiroBin)), steps };
     const asRoot = (cmd, what) => must(box.sh(cmd, { user: '0' }), what);
@@ -115,14 +121,16 @@ function agentContainer({ ctx, task, prepared = null }) {
   };
 
   iso.close = () => {
-    if (!box) return;
     try {
+      if (!box) return;
       box.sh(state.steps.removeAuth, { user: '0', env: { HOME: state.home } });
       box.cpOut(`${state.home}/.`, state.home);
       if (state.user !== own) box.sh(`chown -R ${own} ${shq(state.workdir)}`, { user: '0' });
     } finally {
-      box.remove();
+      box?.remove();
       box = null;
+      egress?.stop();
+      egress = null;
     }
   };
   return iso;

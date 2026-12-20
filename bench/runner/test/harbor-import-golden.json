@@ -7,6 +7,9 @@
     "fixture": "hello-world",
     "hidden": "hello-world",
     "timeoutSec": 120,
+    "egress": {
+      "mode": "public"
+    },
     "checks": [
       {
         "type": "harbor",
@@ -35,6 +38,9 @@
     "fixture": "fix-git",
     "hidden": "fix-git",
     "timeoutSec": 900,
+    "egress": {
+      "mode": "public"
+    },
     "checks": [
       {
         "type": "harbor",
