@@ -89,14 +89,17 @@ function waitForRunning(c0, deps, save) {
 
 /** Runs the free step of each needed file that is not ready and names one; returns the first unmet file's reason, or null. */
 function makeFiles(row, c, deps) {
+  const exits = new Map();
   for (const f of row.needsFile || []) {
     if (fileReady(f, row, c) || !f.make) continue;
     deps.out(`run-queue: row ${row.id} needs a file a free step writes; running it`);
-    runAll([makeCommand(f, row, c.ws)], c.ws, deps);
+    exits.set(f, runAll([makeCommand(f, row, c.ws)], c.ws, deps));
   }
   const c2 = context(deps);
   const unmet = (row.needsFile || []).find((f) => !fileReady(f, row, c2));
-  return unmet ? `row ${row.id}: waits for: ${unmet.why}` : null;
+  // 12-20: row 67's step exited 64 (no --config) and the stop line named only the file it waits for.
+  const code = unmet && exits.get(unmet);
+  return unmet ? `row ${row.id}: waits for: ${unmet.why}${code ? ` (its free step exited ${code})` : ''}` : null;
 }
 
 function cmdRunQueue(opts, deps0 = {}) {

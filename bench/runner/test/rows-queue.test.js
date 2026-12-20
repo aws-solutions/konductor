@@ -190,4 +190,15 @@ test('the real queue 71b 66 67 names caps, expected spend and hours for each row
     assert.ok(r.expected?.length && r.hours > 0, `row ${id} names expected and hours`);
   }
   assert.ok(rows.find((x) => x.id === '67').needsFile[0].make, 'row 67 names the free step that writes its controls report');
+  // 12-20 18:22: the step had no --config, so report looked for r56-bench/bench/config.json and exited 64.
+  const args = rows.find((x) => x.id === '67').needsFile[0].make.args;
+  assert.equal(args[args.indexOf('--config') + 1], '{WS}/worktrees/r66-bench/bench/ops/row56/config-66a.json');
+});
+
+test('a free step that exits non-zero stops the queue with its exit code named, not only the file it waits for', () => {
+  const need = [{ path: '{WS}/out/reps.md', contains: 'Controls: PASS', after: 'a', why: 'the controls report shows PASS', make: { checkout: 'co', script: 'job.sh', args: ['--make'] } }];
+  const s = setUp([row('a'), row('b', { needs: ['a'], needsFile: need })], { make: () => 64 });
+  assert.equal(cmdRunQueue({ _: ['a', 'b'] }, s.deps), 1);
+  assert.deepEqual(starts(s), ['a']);
+  assert.match(s.queue().stop, /^row b: waits for: the controls report shows PASS \(its free step exited 64\)/);
 });
