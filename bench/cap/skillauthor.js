@@ -64,6 +64,12 @@ const numbered = (rules) => rules.map((r, i) => ({ n: i + 1, class: r.c, quote: 
 const scorable = (rules) => numbered(rules).filter((r) => r.class !== 'style');
 // 12-20 row 71b: with 1 rule to check, smithy-modeling's fix made up rule numbers to reach 5 checks.
 const CHECK_LINE = 'Check only the rules below, by their own numbers. Several checks may use the same rule number, and a number not in the list below is refused.';
+// 12-20 row 71b: with 4 rules, glm-5 wrote one check per rule (4) in all 8 of program-decision-docs' replacements.
+const checkLines = (rules) => {
+  const n = scorable(rules).length;
+  const floor = LIMITS.minRubricItems;
+  return n < floor ? [CHECK_LINE, `Only ${n} rules are listed and every rubric needs at least ${floor} checks, so give some rules 2 or more checks.`] : [CHECK_LINE];
+};
 
 const rulesPrompt = (skillMd) => [
   'You extract rules from one skill file for a benchmark. A model answers tasks once with the skill loaded and once without.',
@@ -87,7 +93,7 @@ const writePrompt = (skillMd, rules, ids, avoid, skill) => [
   'at least 45 words that pastes any document, diff or log it needs, and never names the skill, a rule id or a rule quote; "rubric":',
   '5 to 8 checks, each [rule number, one checkable sentence], on rules whose class is not style; "why": why the skill matters here.',
   ...(avoid.length ? ['Do not repeat these situations:', JSON.stringify(avoid)] : []),
-  '', CHECK_LINE, 'Rules:', JSON.stringify(scorable(rules), null, 2), '', 'Task ids:', JSON.stringify(ids), '',
+  '', ...checkLines(rules), 'Rules:', JSON.stringify(scorable(rules), null, 2), '', 'Task ids:', JSON.stringify(ids), '',
   'Reply only with JSON: {"tasks": [{"id": "...", "title": "...", "section": "...", "prompt": "...", "rubric": [[1, "..."]], "why": "..."}]}',
 ].join('\n');
 
@@ -107,7 +113,7 @@ const fixPrompt = (skillMd, rules, failed, skill) => [
   'Same rules as before: a self-contained prompt of at least 45 words that never names the skill or quotes a rule; 5 to 8 checks,',
   'each [rule number, one checkable sentence], on rules whose class is not style. When you remove a check, replace it with a',
   'check on a rule whose class is not style, so every rubric keeps at least 5.', '', 'The skill:', fileBlock(skillMd), '',
-  CHECK_LINE, 'Rules:', JSON.stringify(scorable(rules), null, 2), '', 'Failed tasks with notes:', JSON.stringify(failed, null, 2), '',
+  ...checkLines(rules), 'Rules:', JSON.stringify(scorable(rules), null, 2), '', 'Failed tasks with notes:', JSON.stringify(failed, null, 2), '',
   'Reply only with JSON: {"tasks": [{"id": "...", "title": "...", "section": "...", "prompt": "...", "rubric": [[1, "..."]], "why": "..."}]}',
 ].join('\n');
 

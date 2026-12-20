@@ -18,7 +18,7 @@ const { verifyBaselines } = require('../../cap/baselineverify.js');
 
 const FAKE = path.join(__dirname, 'fake-kp-kiro.js');
 const FAKE_SHA = require('node:crypto').createHash('sha256').update(fs.readFileSync(FAKE)).digest('hex');
-process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'SHORT', 'HOMEPATH', 'REJECT', 'STYLE', 'VOTE_LOG', 'BROKEN', 'BROKEN_FIRST', 'COUNTER', 'COPYA', 'UNAVAILABLE', 'LEAKY_RC', 'NOREPLACE', 'STYLECHECK'].map((n) => `FAKE_KP_${n}`).join(',');
+process.env.BENCH_PAID_ENV_KEEP = ['LOG', 'FAIL', 'NOFIX', 'SHORT', 'HOMEPATH', 'REJECT', 'STYLE', 'VOTE_LOG', 'BROKEN', 'BROKEN_FIRST', 'COUNTER', 'COPYA', 'UNAVAILABLE', 'LEAKY_RC', 'NOREPLACE', 'STYLECHECK', 'PROMPT_LOG'].map((n) => `FAKE_KP_${n}`).join(',');
 const SKILL = 'demo-check';
 const SKILL_MD = [
   '---', `name: ${SKILL}`, 'description: Use when asked to check a demo plan before release.', '---', '', '# Demo Check', '',
@@ -593,6 +593,39 @@ test('the write and fix prompts say checks may share a rule number and only list
   for (const p of [writePromptText('x', [], ['i'], []), fixPromptText('x', [], [])]) {
     assert.match(p.replace(/\s+/g, ' '), /Several checks may use the same rule number, and a number not in the list below is refused/);
   }
+});
+
+// 12-20 04:53 row 71b: program-decision-docs (4 rules a writer may check) did reach the replacement round from its saved
+// unreadable b.write and repair, but glm-5 gave every replacement one check per rule, 4, under the floor of 5. With
+// fewer rules than the floor, the write, fix and replacement prompts now say how many there are and to double some up.
+test('with fewer checkable rules than the rubric floor, the prompts say to give some rules 2 or more checks', () => {
+  const rules = [1, 2, 3, 4].map((i) => ({ q: `quote number ${i} long`, c: 'useful', o: `o${i}` }));
+  for (const p of [writePromptText('x', rules, ['i'], []), fixPromptText('x', rules, [])]) {
+    assert.match(p.replace(/\s+/g, ' '), /Only 4 rules are listed and every rubric needs at least 5 checks, so give some rules 2 or more checks/);
+  }
+  const many = [1, 2, 3, 4, 5].map((i) => ({ q: `quote number ${i} long`, c: 'useful', o: `o${i}` }));
+  assert.doesNotMatch(writePromptText('x', many, ['i'], []), /Only \d+ rules are listed/);
+});
+
+test('from program-decision-docs\' saved state (batch b write and repair unreadable, 4 checkable rules), the rerun reaches the replacement round and its prompt names the floor', (t) => {
+  const r = rig(t);
+  const env = { FAKE_KP_LOG: r.log, FAKE_KP_COUNTER: path.join(r.root, 'count') };
+  // A first run writes the rules and batch a; then batch b's files are replaced by what program-decision-docs held before
+  // 04:53: an unreadable b.write and repair (kept as .bad-1, as on 12-19 23:03), no b.replace, and no draft.
+  withEnv(env, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  const steps = path.join(r.paid.workDir, 'steps');
+  for (const f of fs.readdirSync(steps).filter((x) => x.startsWith('b.'))) fs.rmSync(path.join(steps, f));
+  fs.rmSync(r.out, { recursive: true, force: true });
+  fs.writeFileSync(path.join(steps, 'b.write.bad-1.json'), JSON.stringify({ model: 'glm-5', text: '{"tasks": [{"id": 1}]}]}' }));
+  fs.writeFileSync(path.join(steps, 'b.write.repair1.bad-1.json'), JSON.stringify({ model: 'glm-5', text: '{"tasks": [{"id": 1}]}]}' }));
+  const prompts = path.join(r.root, 'prompts.jsonl');
+  const res = withEnv({ ...env, FAKE_KP_PROMPT_LOG: prompts }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.equal(res.status, 'written', JSON.stringify(res));
+  const seen = fs.readFileSync(prompts, 'utf8').trim().split('\n').map((l) => JSON.parse(l).prompt);
+  const replace = seen.filter((p) => p.includes('Replacement tasks'));
+  assert.equal(replace.length, 1, 'one replacement call, for batch b');
+  assert.ok(!seen.some((p) => p.startsWith('You write') && !p.includes('Replacement tasks')), 'no fresh b.write: the saved unreadable repair stands');
+  assert.match(replace[0].replace(/\s+/g, ' '), /Only 4 rules are listed and every rubric needs at least 5 checks/);
 });
 
 test('review-only checks a hand draft with one other family: 2 calls, a failed task dropped with no fix', (t) => {

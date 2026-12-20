@@ -20,6 +20,8 @@ const args = process.argv.slice(2);
 const model = args[args.indexOf('--model') + 1];
 const prompt = args[args.length - 1];
 const list = (name) => (process.env[name] ?? '').split(',').filter(Boolean);
+// FAKE_KP_PROMPT_LOG: a file that gets one JSON line { model, prompt } per call, of any kind.
+if (process.env.FAKE_KP_PROMPT_LOG) fs.appendFileSync(process.env.FAKE_KP_PROMPT_LOG, `${JSON.stringify({ model, prompt })}\n`);
 const jsonAfter = (label, end) => JSON.parse(prompt.slice(prompt.indexOf(label) + label.length, prompt.indexOf(end, prompt.indexOf(label))));
 
 let kind;
