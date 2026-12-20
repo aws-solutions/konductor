@@ -116,6 +116,39 @@
               },
               "env": {
                 "type": "object"
+              },
+              "user": {
+                "type": "string"
+              },
+              "agentUser": {
+                "type": "string"
+              },
+              "verifier": {
+                "enum": [
+                  "separate"
+                ]
+              },
+              "verifierImage": {
+                "type": "string"
+              },
+              "artifacts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "from",
+                    "to"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "from": {
+                      "type": "string"
+                    },
+                    "to": {
+                      "type": "string"
+                    }
+                  }
+                }
               }
             }
           },

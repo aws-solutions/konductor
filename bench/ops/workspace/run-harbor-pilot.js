@@ -47,11 +47,12 @@ const env = process.env;
 const DIR = env.HP_DIR || '/var/tmp/konductor-harbor-pilot';
 const HARBOR = env.HP_HARBOR || '/var/tmp/konductor-bench-tools/harbor-0.28.0/bin/harbor';
 const HARBOR_VERSION = '0.28.0';
-const KBIN = env.KBIN || '/var/tmp/k2x2/bin/kiro-cli-3.7.0/kiro-cli';
-const KSHA = env.KBIN_SHA || '0ce273779a370e22d5ea1809a373d320c64c00dba0409a0ed9e9def2ab587874';
-// konductor v2.1.0 (e2501685f), the release's own x86_64-unknown-linux-musl binary and its published SHA-256.
-const KONDUCTOR_DIR = env.HP_KONDUCTOR_DIR || '/var/tmp/konductor-bench-tools/konductor-v2.1.0';
-const KONDUCTOR_SHA = env.HP_KONDUCTOR_SHA || 'fb86f5be9c1eeb67dcb2ef43c5eccbfce2df8ef9818b0c3eda5e64b56d06d44b';
+// The bench host's pinned kiro-cli and konductor release binary (agent-container.js PINS, shared with run --isolate container).
+const { PINS } = require('../../runner/lib/agent-container.js');
+const KBIN = env.KBIN || PINS.kiroBin;
+const KSHA = env.KBIN_SHA || PINS.kiroSha256;
+const KONDUCTOR_DIR = env.HP_KONDUCTOR_DIR || PINS.konductorDir;
+const KONDUCTOR_SHA = env.HP_KONDUCTOR_SHA || PINS.konductorSha256;
 const AUTH_DB = env.HP_AUTH_DB || defaultAuthDb();
 const DOCKER = env.HP_DOCKER || 'docker';
 // Docker Compose v5.8.1, the release's own docker-compose-linux-x86_64 and its published SHA-256: Harbor builds each task

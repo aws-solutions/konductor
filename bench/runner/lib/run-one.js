@@ -11,6 +11,7 @@ const { harnessFor, runtimeOf } = require('./harness/index.js');
 // The default runtime's harness (kiro-cli): kiroArgs and readTranscripts are re-exported for older callers.
 const kiro = harnessFor({});
 const { makeIsolation, liveStdioDir } = require('./isolate.js');
+const { agentContainer } = require('./agent-container.js');
 const { createTripwire, tripwireFlags } = require('./tripwire.js');
 const procs = require('./procs.js');
 const sandbox = require('./sandbox.js');
@@ -373,7 +374,7 @@ async function runTurns({ harness, arm, task, config, ctx, cwd, env, iso, outDir
       } else {
         fs.appendFileSync(path.join(outDir, 'command.txt'), `--- turn ${turn} (${resume ? 'resumed' : 'fresh session, same workspace'}) ---\n${cmd.display}\n`);
       }
-      const w = iso.wrap(cmd.file, cmd.args);
+      const w = iso.wrap(cmd.file, cmd.args, { env });
       // A harness that takes its prompt on stdin keeps it out of argv; the runner opens the file, so the mask on outDir does not matter.
       const stdinPath = typeof cmd.stdin === 'string' ? path.join(outDir, multi ? `prompt-${turn}.txt` : 'prompt.txt') : null;
       if (stdinPath) fs.writeFileSync(stdinPath, cmd.stdin);
@@ -651,7 +652,8 @@ async function executeRun({ arm, task, replicate, ctx, prepared, outDir, inFligh
     }
 
     if (!result) {
-      const iso = makeIso(ctx, arm, runRoot, task, { frozenDirs: stdioDir ? [stdioDir] : [], writableDirs: probeDirs, plantRun });
+      const iso = ctx.isolation.mode === 'container' ? agentContainer({ ctx, task, prepared })
+        : makeIso(ctx, arm, runRoot, task, { frozenDirs: stdioDir ? [stdioDir] : [], writableDirs: probeDirs, plantRun });
       const tripwire = createTripwire({ markerPath: path.join(runRoot, '.marker'), ...ctx.tripwire });
       let probe = null;
       const homeKept = homeMarkers(home);
@@ -665,12 +667,16 @@ async function executeRun({ arm, task, replicate, ctx, prepared, outDir, inFligh
         tripwire.start();
         if (plantRun?.startError) exec = plantRun.unstartedExec();
         else {
+          iso.open?.({ cwd, home });
           meta.agentStarted = true;
           exec = await runTurns({ harness, arm, task, config, ctx, cwd, env, iso, outDir, stdioDir, conv, startedAt: new Date().toISOString(), plantRun, home });
         }
       } catch (e) {
         meta.infraError = e.message;
         exec = { timedOut: false, exitCode: null, wallClockMs: null, error: e.message };
+      } finally {
+        // The trial container (--isolate container): sign-in copy deleted inside, HOME copied back, container removed.
+        try { iso.close?.(); } catch (e) { meta.infraError = [meta.infraError, `trial container cleanup: ${e.message}`].filter(Boolean).join(' | '); }
       }
       await afterAgentExit({ plantRun, harness, home, probe, meta, exec, homeKept });
 

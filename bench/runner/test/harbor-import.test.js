@@ -18,7 +18,8 @@ const { hashDir } = require('../lib/task-inputs.js');
 const { loadTasks } = require('../lib/tasks.js');
 const { validate, loadSchema } = require('../lib/schema.js');
 const { exportHarborTask } = require('../lib/harbor-export.js');
-const { importHarbor, harborVerify } = require('../lib/harbor-import.js');
+const { importHarbor } = require('../lib/harbor-import.js');
+const { harborVerify } = require('../lib/harbor-verify.js');
 const { evalCheck } = require('../lib/check-matcher.js');
 
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');
@@ -31,13 +32,17 @@ S="$FAKE_DOCKER_STATE"
 case "$1" in
   image) [ -n "$FAKE_DOCKER_NO_IMAGE" ] && exit 1; [ "$3" = --format ] && echo "\${FAKE_WORKDIR-/app}"; exit 0 ;;
   build) exit 0 ;;
-  create)
+  create|run)
     name=; while [ $# -gt 0 ]; do [ "$1" = --name ] && name="$2"; shift; done
     mkdir -p "$S/$name/root\${FAKE_WORKDIR-/app}"; [ -n "$FAKE_IMAGE_ROOT" ] && cp -a "$FAKE_IMAGE_ROOT/." "$S/$name/root/"; echo "$name"; exit 0 ;;
+  exec)
+    shift; while :; do case "$1" in -i) shift ;; -u|-w|-e) shift 2 ;; *) break ;; esac; done
+    n="$1"; cmd="$4"
+    case "$cmd" in *"/tests/test.sh >"*) ROOT="$S/$n/root" bash "$FAKE_VERIFY" ;; *) exit 0 ;; esac ;;
   cp)
-    case "$2" in *:*) n="\${2%%:*}"; src="$S/$n/root\${2#*:}"; dst="$3" ;; *) n="\${3%%:*}"; src="$2"; dst="$S/$n/root\${3#*:}" ;; esac
-    mkdir -p "$dst" && cp -a "$src" "$dst" ;;
-  start) ROOT="$S/$3/root" bash "$FAKE_VERIFY" ;;
+    shift; [ "$1" = -a ] && shift
+    case "$1" in *:*) n="\${1%%:*}"; src="$S/$n/root\${1#*:}"; dst="$2" ;; *) n="\${2%%:*}"; src="$1"; dst="$S/$n/root\${2#*:}" ;; esac
+    if [ -f "$src" ]; then mkdir -p "$(dirname "$dst")" && cp -a "$src" "$dst"; else mkdir -p "$dst" && cp -a "$src" "$dst"; fi ;;
   rm) rm -rf "\${S:?}/$3" ;;
   *) exit 2 ;;
 esac
@@ -148,8 +153,9 @@ test('what cannot map is refused before anything is written, naming the field', 
     [TOML.replace('gpus = 0', 'gpus = 1'), /environment\.gpus: 1/],
     [TOML.replace('mcp_servers = []', 'mcp_servers = [{ name = "m", url = "http://x" }]'), /environment\.mcp_servers/],
     [TOML.replace('timeout_sec = 120.0', 'timeout_sec = 120.0\nnetwork_mode = "allowlist"'), /verifier\.network_mode: allowlist/],
-    [TOML.replace('timeout_sec = 120.0', 'timeout_sec = 120.0\nenvironment_mode = "separate"'), /verifier\.environment_mode: separate/],
-    [TOML.replace('timeout_sec = 300.0', 'timeout_sec = 300.0\nuser = "agent"'), /agent\.user/],
+    [TOML.replace('timeout_sec = 120.0', 'timeout_sec = 120.0\nenvironment_mode = "shared"\n[verifier.environment]\ndocker_image = "v:1"'), /verifier\.environment: set with environment_mode = "shared"/],
+    [TOML.replace('timeout_sec = 120.0', 'timeout_sec = 120.0\n[verifier.environment]\nhealthcheck = { command = "true" }'), /verifier\.environment\.healthcheck: a separate verifier takes only/],
+    [TOML.replace('schema_version = "1.4"', 'schema_version = "1.4"\nartifacts = [{ source = "/app/a", service = "db" }]'), /artifacts\[0\]: service and exclude/],
     [tomlWith('[surprise]\nx = 1'), /surprise: not a Harbor 0\.28\.0 field/],
   ];
   for (const [toml, want] of cases) {
@@ -216,9 +222,10 @@ test('the harbor check runs the verifier on a copy of the workspace and reads th
   assert.equal(pass.passed, true, pass.detail);
   assert.equal(pass.reward, 1);
   const log = s.calls();
-  const creates = log.filter((l) => l.startsWith('create '));
+  const creates = log.filter((l) => l.startsWith('run -d '));
   assert.equal(creates.length, 2);
   assert.ok(creates.every((l) => l.includes('--network none') && l.includes('-w /app')), creates.join('\n'));
+  assert.ok(log.some((l) => /^exec -u 0 .* sh -c set -e; find \. -mindepth 1 -delete/.test(l)), 'WORKDIR is replaced as root');
   for (const c of creates) assert.ok(log.includes(`rm -f ${c.match(/--name (\S+)/)[1]}`));
   assert.deepEqual(fs.readdirSync(path.join(root, 'state')), []);
   assert.ok(!fs.existsSync(path.join(s.ws, 'logs')), 'grading never writes into the workspace');
@@ -229,10 +236,41 @@ test('a fractional reward is the score and not a pass; no reward file, or no con
   const half = verifySetup(root, 'mkdir -p "$ROOT/logs/verifier"; echo 0.5 > "$ROOT/logs/verifier/reward.txt"\n', { workdir: '/app', network: 'public', timeoutSec: 60, buildTimeoutSec: 60 });
   const r = harborVerify(half.ws, half.check, half.opts);
   assert.deepEqual([r.passed, r.reward], [false, 0.5]);
-  assert.ok(half.calls().filter((l) => l.startsWith('create ')).every((l) => !l.includes('--network')), 'public keeps docker\'s default network');
+  assert.ok(half.calls().filter((l) => l.startsWith('run -d ')).every((l) => !l.includes('--network')), 'public keeps docker\'s default network');
   const none = verifySetup(tmp(), 'echo boom; exit 3\n');
   assert.match(harborVerify(none.ws, none.check, none.opts).detail, /^no reward file \(verifier exit 3\); output ends: boom/);
   assert.match(harborVerify(none.ws, none.check, { ...none.opts, grader: null }).detail, /needs --grader container/);
+});
+
+test('non-root users and a separate verifier map: users into the harbor block, artifacts inside WORKDIR only', () => {
+  const root = tmp();
+  const { bin } = fakeDocker(root);
+  const toml = TOML.replace('schema_version = "1.4"', 'schema_version = "1.4"\nartifacts = ["/app/out", { source = "/app/log.txt", destination = "/check/log.txt" }]')
+    .replace('timeout_sec = 120.0', 'timeout_sec = 120.0\nuser = "tester"\nenvironment_mode = "separate"\n[verifier.environment]\ndocker_image = "acme/verify:1"')
+    .replace('timeout_sec = 300.0', 'timeout_sec = 300.0\nuser = "agent"');
+  const src = harborTask(root, 'sep', toml);
+  importHarbor(src, path.join(root, 'out'), { docker: bin });
+  const h = JSON.parse(fs.readFileSync(path.join(root, 'out', 'sep.json'), 'utf8')).checks[0].harbor;
+  assert.deepEqual([h.user, h.agentUser, h.verifier, h.verifierImage], ['tester', 'agent', 'separate', 'acme/verify:1']);
+  assert.deepEqual(h.artifacts, [{ from: 'out', to: '/app/out' }, { from: 'log.txt', to: '/check/log.txt' }]);
+  assert.deepEqual(validate(loadSchema('task'), JSON.parse(fs.readFileSync(path.join(root, 'out', 'sep.json'), 'utf8'))), []);
+  const outside = harborTask(root, 'outside', TOML.replace('schema_version = "1.4"', 'schema_version = "1.4"\nartifacts = ["/etc/x"]').replace('timeout_sec = 120.0', 'timeout_sec = 120.0\nenvironment_mode = "separate"'));
+  assert.throws(() => importHarbor(outside, path.join(root, 'out2'), { docker: bin }), /artifacts\[0\]: \/etc\/x is outside WORKDIR \/app/);
+  assert.ok(!fs.existsSync(path.join(root, 'out2', 'outside.json')));
+});
+
+test('a separate verifier gets only the artifacts, keeps bundled tests, and runs test.sh as the verifier user', () => {
+  const root = tmp();
+  const s = verifySetup(root, 'mkdir -p "$ROOT/logs/verifier"; if [ -f "$ROOT/check/log.txt" ] && [ ! -e "$ROOT/bench-workspace" ]; then echo 1; else echo 0; fi > "$ROOT/logs/verifier/reward.txt"\n',
+    { workdir: '/app', network: 'no-network', timeoutSec: 60, buildTimeoutSec: 60, user: 'tester', verifier: 'separate', verifierImage: 'acme/verify:1', artifacts: [{ from: 'log.txt', to: '/check/log.txt' }] });
+  write(path.join(s.ws, 'log.txt'), 'ok\n');
+  const r = harborVerify(s.ws, s.check, s.opts);
+  assert.equal(r.passed, true, r.detail);
+  assert.match(r.detail, /in acme\/verify:1/);
+  const log = s.calls();
+  assert.ok(log.some((l) => /^exec -u tester .*\/tests\/test\.sh >/.test(l)), log.join('\n'));
+  assert.ok(!log.some((l) => /:\/tests$/.test(l)), 'a docker_image verifier bundles its tests');
+  assert.ok(!log.some((l) => l.startsWith('run -d ') && l.includes(' -w ')), 'the verifier image keeps its own WORKDIR');
 });
 
 test('the image is built when it is not on the host yet, and reused when it is', () => {

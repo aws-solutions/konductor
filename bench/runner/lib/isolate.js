@@ -322,6 +322,8 @@ function buildScript({ scratchRoot, writable = [], homes, systemDirs, hide, mask
  * directories outside the scratch root that stay writable as well (the kiro-cli introspect dumps, a sibling of the run root).
  */
 function makeIsolation({ mode, scratchRoot, writable: writableDirs = [], home, hide: extraHide = [], mask = [], keyRoots = [], keep = [], frozenDirs = [], readOnly = [], exposeOnly = [], socketDirs, sshTmp, offline = false, defaultHide = defaultHideOn() }) {
+  // `container` is built per trial by `bench run` (agent-container.js); anything else asking for it would run uncontained.
+  if (mode === 'container') throw new Error('--isolate container is for bench run only; use unshare, sandbox-exec or auto here');
   if (mode !== 'unshare' && mode !== SANDBOX_BIN) return { mode: 'none', wrap: (file, args) => ({ file, args }) };
   const hide = defaultHide ? uniq([...HIDE_CREDENTIALS_IN_HOME, ...extraHide]) : extraHide;
   const scratch = fs.realpathSync(scratchRoot);
@@ -422,9 +424,10 @@ function probeSandboxExec(home = os.homedir(), makeIso = makeIsolation) {
   }
 }
 
-const ISOLATE_MODES = ['auto', 'unshare', SANDBOX_BIN, 'none'];
+// `container` (agent-container.js) runs each trial's agent in its own container; it is never picked by `auto`.
+const ISOLATE_MODES = ['auto', 'unshare', SANDBOX_BIN, 'container', 'none'];
 // Only an OS-enforced mode makes runs comparable. 'none', 'auto' (not a resolved mode) and anything unrecorded do not.
-const COMPARABLE_MODES = ['unshare', SANDBOX_BIN];
+const COMPARABLE_MODES = ['unshare', SANDBOX_BIN, 'container'];
 const isComparableMode = (mode) => COMPARABLE_MODES.includes(mode);
 
 /** Whether a stored result may be counted in a verdict. A recorded `comparable` can only tighten what the mode says. */
@@ -432,8 +435,8 @@ function resultComparable(r) {
   if (!r || !isComparableMode(r.isolation)) return false;
   return r.comparable !== false;
 }
-const PROBES = { unshare: probeUnshare, [SANDBOX_BIN]: probeSandboxExec };
-const LABELS = { unshare: 'mount namespace', [SANDBOX_BIN]: 'sandbox-exec' };
+const PROBES = { unshare: probeUnshare, [SANDBOX_BIN]: probeSandboxExec, container: (home) => require('./agent-container.js').probeContainer(home) };
+const LABELS = { unshare: 'mount namespace', [SANDBOX_BIN]: 'sandbox-exec', container: 'per-trial container' };
 const autoMode = (platform = process.platform) => (platform === 'darwin' ? SANDBOX_BIN : 'unshare');
 
 /**

@@ -59,18 +59,46 @@ node bench/runner/bench.js run --suite pilot --arms vanilla --tasks hello-world 
 | `reward.json` or `reward.txt` | The check's `reward`, the score. The check passes when the reward is 1 or more. |
 | `[verifier] timeout_sec`, `env`, `network_mode` | The verifier's limit, variables and network (`no-network` runs it with `--network none`). |
 | `[environment] cpus`, `memory_mb`, `build_timeout_sec` | Docker limits and the build limit. |
+| `[verifier] user`, `[agent] user` | The users that run `test.sh` and the agent. The verifier's setup still runs as root. |
+| `[verifier] environment_mode = "separate"` | A separate verifier. Its image is `[verifier.environment] docker_image`, else `tests/Dockerfile`, else the task image. It gets only the task's `artifacts`, each at its own path. |
 
 A field with no bench form stops the import before it writes anything. The message names each field, and the exit
 code is 2. Refused: multi-step tasks (`steps`), compose environments, `os` other than linux, GPUs and TPUs,
-`mcp_servers`, `skills_dir`, `healthcheck`, `environment.env`, allow-list networks, `agent.user`,
-`agent.network_mode = "no-network"`, `verifier.user`, a separate verifier environment, `verifier.collect`, and any
-field Harbor 0.28.0 does not have. Ignored: `[task]` details, the rest of `[metadata]`, `artifacts`, `storage_mb` and
-`solution/` (a script, not files).
+`mcp_servers`, `skills_dir`, `healthcheck`, `environment.env`, allow-list networks,
+`agent.network_mode = "no-network"`, `verifier.collect`, an artifact outside WORKDIR or with `service` or `exclude`,
+any `[verifier.environment]` field but `docker_image`, `os`, `cpus`, `memory` and `build_timeout_sec`, and any field
+Harbor 0.28.0 does not have. Ignored: `[task]` details, the rest of `[metadata]`, `storage_mb` and `solution/` (a
+script, not files).
 
-The agent works on the host in a copy of the fixture, not in the container. So only WORKDIR reaches the verifier, and
-the agent lacks tools the image has but the host does not. A task the bench exported comes back whole: its own task
-file, fixture, hidden tests and solution. `harbor-import.test.js` checks the mapping with a fake docker and checks
-hello-world and fix-git against a golden when the Harbor cache is on the host.
+By default the agent works on the host in a copy of the fixture. Then only WORKDIR reaches the verifier, the agent
+user is not used, and the agent lacks tools the image has. `run --isolate container` (below) runs the agent in the
+task's own image instead. A task the bench exported comes back whole: its own task file, fixture, hidden tests and
+solution. `harbor-import.test.js` checks the mapping with a fake docker and checks hello-world and fix-git against a
+golden when the Harbor cache is on the host.
+
+## Run the agent in its own container
+
+`run --isolate container` gives each trial's agent a fresh container, as Harbor does. It is opt-in: the default
+isolation is unchanged, so no frozen row moves.
+
+```bash
+node bench/runner/bench.js run --suite pilot --arms vanilla --tasks fix-git --extra-tasks /tmp/hb --isolate container --grader container --budget-credits 5
+```
+
+| Part | What happens |
+| --- | --- |
+| Image | A bench task uses `--agent-image` (default `node:22.12.0-bookworm-slim`). An imported Harbor task uses its own image, with the workspace at its WORKDIR. The bench never pulls. |
+| Mounts | Only the trial's work folder. |
+| Copied in | The run's scratch HOME (the arm and the sign-in copy), the pinned kiro-cli, and a konductor arm's MCP binary. |
+| Checks | Row 70's `pin_check` checks kiro-cli's SHA-256 inside (`--kiro-sha`, default the bench pin). The MCP binary is checked against the arm's build record. |
+| Variables | Only the ones the bench sets for the agent, with HOME and TMPDIR. No host variable. |
+| User | A bench task runs as your user with no capabilities. A Harbor task runs as its agent user, or the image's default. |
+| After | The sign-in copy is deleted inside. HOME is copied back for the transcripts. The work folder is given back to your user. The container is removed. |
+
+Check commands after the agent run in a fresh container of the agent image, with no network. Only kiro-cli arms run
+this way; real-repository and plant tasks keep their own isolation. Until a run ends, the session files stay inside
+the container, so a per-run credit limit is read from the stream alone. `agent-container.test.js` checks the wiring
+with a fake docker.
 
 ## Grade in a separate container
 

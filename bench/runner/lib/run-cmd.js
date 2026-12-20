@@ -639,6 +639,8 @@ function newRunCtx({ opts, tasks, kiro, repo, cacheDir, realCache, cargoTarget, 
     envInfo: null,
     // --grader container: the hidden tests run in a fresh container (grader.js); refused here, before any run, without docker or the image.
     grader: require('./grader.js').graderOf(opts),
+    // --isolate container (agent-container.js): the image of a bench task's trial container and the kiro-cli SHA-256 it checks.
+    agentImage: strOpt(opts['agent-image']) ?? undefined, kiroSha: strOpt(opts['kiro-sha']) ?? undefined,
     installsGate: createInstallsGate(),
     ...(opts.introspect ? { introspect: true } : {}),
   };
@@ -668,6 +670,10 @@ async function cmdRun(opts, deps = {}) {
   const ccCreds = harness.runCredentials ? harness.runCredentials({ opts, deps }).creds : null;
   requireRunBudget({ free: isFreeRun({ opts }), budget: budgetCredits, budgetFlag });
   const { maxAuthFailures, maxToolCalls, seed, isolate, envKeep } = runLimitsOpt(opts);
+  if (isolate === 'container') {
+    const problems = require('./agent-container.js').containerProblems({ arms, tasks, harnessId: (a) => harnessFor(a).id });
+    if (problems.length) throw new Error(problems.join('\n'));
+  }
   const { pairOrder, fillBudget } = fillOpts(opts, budgetCredits);
 
   // Console lines as before, and the same lines plus start, cell and end events in <out>/runner.log once the out dir is known.

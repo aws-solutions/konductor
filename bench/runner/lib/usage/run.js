@@ -6,7 +6,7 @@ module.exports = `  node bench/runner/bench.js run --suite lite|full|hard|real|a
        [--replicates N] [--replicate-offset N] [--resume [--resume-errors]] [--parallel N] [--budget-credits X] [--out DIR]
        [--pair-order konductor-first|shuffle] [--fill-skipped X]
        [--model ID] [--effort LEVEL] [--agent-engine v2|v3] [--cache DIR] [--cargo-target DIR] [--cargo-online]
-       [--seed N] [--isolate auto|unshare|sandbox-exec|none] [--allow-unisolated] [--gate-strict] [--allow-partial] [--allow-arm-drift] [--censored-floor X] [--hide DIR,DIR] [--no-default-hide]
+       [--seed N] [--isolate auto|unshare|sandbox-exec|container|none] [--agent-image IMAGE] [--kiro-sha HEX] [--allow-unisolated] [--gate-strict] [--allow-partial] [--allow-arm-drift] [--censored-floor X] [--hide DIR,DIR] [--no-default-hide]
        [--env-keep NAME,NAME] [--tripwire-exclude PATH,PATH] [--tripwire-depth N] [--tripwire-dir DIR,DIR]
        [--kiro-bin PATH] [--bench-dir DIR] [--repo-root DIR] [--real-cache DIR] [--prepare-only]
        [--extra-tasks DIR,DIR] [--prereg FILE] [--level lite|standard|full [--level-since FILE]] [--suites-dir DIR] [--run-credit-limit X [--run-credit-limit-mode hard|soft]] [--auth-db FILE] [--arm-prefix name=FILE,...] [--arm-agent name=AGENT,...]
@@ -38,6 +38,10 @@ module.exports = `  node bench/runner/bench.js run --suite lite|full|hard|real|a
        (--grader container runs each task's hidden tests in a fresh container that sees only the graded copy of the workspace: no network, no capabilities,
        no host variables. --grader-image is its image, default node:22.12.0-bookworm-slim, and must be pulled first; without docker or the image the run
        stops before any agent starts. The default, workspace, grades on the host as before. Real-repository and plant tasks are unchanged; see bench/docs/harbor.md)
+       (--isolate container runs each trial's agent in its own container: kiro-cli arms only, no real or plant tasks. Only the work folder is mounted;
+       the scratch HOME with the sign-in copy, the kiro-cli checked against --kiro-sha (default the bench pin) and a konductor arm's MCP binary are
+       copied in, and the sign-in copy is deleted inside when the agent ends. --agent-image is a bench task's image (default node:22.12.0-bookworm-slim);
+       an imported Harbor task uses its own image. Never picked by auto; see bench/docs/harbor.md)
        (--prepare-only builds and trial-installs every arm, prints the preflight table and exits before any agent run. It covers kiro-cli and Claude Code
        arms, one runtime at a time; a Claude Code arm gets the install, model pin and agent checks with --model, and claude itself is not started)
        (--introspect records what each run's agent was sent and did, for diagnosis: Claude Code exports OpenTelemetry, raw API bodies included, to a loopback
