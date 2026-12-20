@@ -1848,7 +1848,8 @@ stages:
   counts multiply and make the worst case hard to cap; repeating `SESSION_FAILED`, `TIMEOUT` and `STOPPED`, which a
   second pass meets again; and ending a run `passed` after an exhausted `continue`, which would read as a success.
   Consequences: a blocked stage does not always halt the run, so the run-state table, the dead-owner sweep, the stop
-  rules and the canvas contract carry the exceptions. A run has a worst case of 100 sessions, checked at load. Reverse:
+  rules and the canvas contract carry the exceptions. A run has a worst case of 100 sessions, checked at load. A build skips the slices in a list (3b), so "slices 1 to N"
+  has that exception. Reverse:
   nested loops and more repeatable reasons can be added without changing a released key (D20).
 
 ## How it works

@@ -483,9 +483,9 @@ are the stage `running`, the stage `blocked` with `STOPPED`, and `run_finished` 
 - **Order.** When several things end a session at once, the order is that the program exited, then a signal to the
   owner, then the stop, then the deadline. The owner looks at most every 250 milliseconds, so a request that lands
   within one look before the deadline can lose to `TIMEOUT`. That is by design.
-- **Between stages.** A stop that arrives between two stages, or before the first, blocks the stage that was next (a
-  failed loop tail with passes left is the exception, see [Loops](#stop-resume-and-verify-with-repeats)), and
-  no session starts. That stage's `running` and `blocked` events come together.
+- **Between stages.** A stop that arrives between two stages, or before the first, blocks the stage that was next, and
+  no session starts. The entry of a loop repeat is such a stage. That stage's `running` and `blocked` events come
+  together.
 - **After the last session.** A stop that arrives once the last session has ended leaves the run `passed` with exit code
   0. A request is not a result. A failed loop tail with passes left is not a last session
   ([Loops](#stop-resume-and-verify-with-repeats)).
@@ -851,13 +851,11 @@ stages:
 - **Bodies do not overlap.** Two bodies share no stage (`LOOP_OVERLAP`), so loops do not nest. The diagnostic is at the
   `on_fail` of the later tail, and the message names the later tail and the first earlier tail it overlaps.
 - **A run has a worst case.** The worst case is the sum, over every stage, of its most passes: the `max_iterations` of
-  its loop for a stage in a body, and 1 for any other. A worst case over 100 sessions is `LOOP_TOO_LONG`. Add the stages
-  in file order. The stage that takes the total over 100 sets the position: the `on_fail` of the loop whose body holds
-  it, or of the nearest loop before it when it is in no body. A
-  loop with `LOOP_TARGET_INVALID` has no body. A loop with `LOOP_OVERLAP` adds none of its stages to a body. A stage
-  counts the `max_iterations` of a valid body that holds it, and 1 otherwise, and only a loop with no diagnostic can set
-  the position. A loop with any diagnostic adds no body, so its stages count 1. `flow check` reports it, so no run starts on a file whose worst case is over the cap. The cap bounds
-  sessions, not time: each pass keeps the 30 minute stage limit.
+  its loop for a stage in a body, and 1 for any other. A worst case over 100 sessions is `LOOP_TOO_LONG`. Only a loop
+  with no diagnostic has a body, and a stage of a loop with a diagnostic counts 1. Add the stages in file order. The
+  stage that takes the total over 100 sets the position, which is the `on_fail` of its own loop, or of the nearest
+  earlier loop by tail position when it is in no body. `flow check` reports it, so no run starts on a file whose worst
+  case is over the cap. The cap bounds sessions, not time: each pass keeps the 30 minute stage limit.
 - **Every loop stops.** A loop has a limit by default, bodies do not nest, and the worst case has a cap. Nothing at run
   time raises a limit: no stage, param or agent output changes `max_iterations`. A resume starts a new run with a new
   count ([Stop, resume and verify](#stop-resume-and-verify-with-repeats)).
@@ -881,11 +879,10 @@ checks that ran and failed make the pass repeatable. When the checks end in diff
 When a pass of the tail fails and the tail has passes left (its pass number is below `max_iterations`), the runner:
 
 1. writes the tail `blocked` with its reason and leaves the run `running`, then appends the `stage_state` event;
-2. looks for a stop request, the look at this step. A request ends the run here: the tail stays `blocked` with its own
-   reason, the run is `halted` with exit code 1, and no repeat is recorded;
-3. otherwise writes a second state that moves the pass of every stage of the body to its `passes`, sets its `iteration`
-   to the number of the pass that starts, and resets each of them (below), then appends the `loop_repeat` event;
-4. starts the entry, and runs the body in file order until the tail passes or fails again.
+2. writes a second state that moves the pass of every stage of the body to its `passes`, sets its `iteration` to the
+   number of the pass that starts, and resets each of them (below), then appends the `loop_repeat` event;
+3. starts the entry, after the look for a stop request that precedes every stage, and runs the body in file order until
+   the tail passes or fails again.
 
 A reset sets the status of each stage of the body to `pending` and clears its `reported_outputs`, its `detail` and its
 recorded output hashes.
@@ -934,8 +931,8 @@ The last pass ended at stage <tail> with <reason>. Failed checks: <ids>.
   stage that needs more reads the files it wrote and the record of the pass before ([Output
   files](#output-files-of-a-pass)).
 - A rendered prompt of a stage in a body may be at most 102400 minus 8192, which is 94208 bytes, so a repeat never
-  passes the limit of [Limits](#limits). A longer one is refused as the limit is for any prompt (exit 64, and 422
-  `bad_params` on the canvas).
+  passes the limit of [Limits](#limits). A longer one is refused when the run starts, as the limit is for any prompt
+  (exit 64, and 422 `bad_params` on the canvas), and the message names 94208.
 - The golden tests cover five prompts: a first pass, a later pass with failed checks, a later pass with none, a later
   pass of a stage that is its own entry, and a later pass of a stage whose prompt has a param reference.
 
@@ -958,10 +955,10 @@ are those of the pass that passed.
 - `loop_repeat`: `{ entry, tail, iteration, reason }`, with the time and number every event has. `iteration` is the
   number of the pass that starts. It comes after the `stage_state` event that blocked the tail, and before the entry's
   `running` event. The log is appended after the state. A replay compares the log with the state per stage and pass. For
-  each missing repeat of a tail, in order, it adds the tail's `blocked` event, then `loop_repeat`, then the `stage_state`
-  events of the new pass, until the `loop_repeat` count equals the length of the tail's `passes`. A missing `blocked`
-  event is added even when no repeat follows. `entry`, `tail` and `reason` come from the state and the workflow,
-  and a replay never adds a repeat the state lacks.
+  each missing repeat of a tail, in order, it adds the tail's `blocked` event, then `loop_repeat`, then the
+  `stage_state` events of the new pass, until the `loop_repeat` count equals the length of the tail's `passes`. A
+  missing `blocked` event is added even when no repeat follows. `entry`, `tail` and `reason` come from the state and the
+  workflow, and a replay never adds a repeat the state lacks.
 - `iteration` on a `stage_state` event of a stage in a body, from 1.
 
 A reader treats the stages of the body as `pending` from a `loop_repeat` event until each one's next `running` event. No
@@ -972,9 +969,9 @@ run state lives](#run-stage-and-check-states)).
 ### Output files of a pass
 
 - **Declared outputs.** A repeat writes the same declared paths, so a pass overwrites the file of the pass before. The
-  evidence rule of [Stage result](#stage-result) records each output before every pass, so a pass must change an output
-  that the pass before left, or the stage is `OUTPUT_UNCHANGED`. A stage of a body that is not the tail halts the run on
-  `OUTPUT_UNCHANGED`, so such a stage declares no output that can stay identical.
+  evidence rule of [Stage result](#stage-result) records each output before every pass, so a pass must write each
+  declared output again, or the stage is `OUTPUT_UNCHANGED`. A rewrite with the same content counts, because its
+  modification time differs. A stage of a body that is not the tail halts the run on `OUTPUT_UNCHANGED`.
 - **Stage record.** The run folder keeps what a stage's session gave back as `stages/<index>-<stage>.jsonl` ([engine
   README](../../workflow-engine/README.md)). The first pass keeps that name. Pass `k` from 2 on is
   `stages/<index>-<stage>.<k>.jsonl`. The rule that keeps `stages/` for the newest 20 runs covers every pass.
@@ -987,13 +984,13 @@ run state lives](#run-stage-and-check-states)).
 ### Stop, resume and verify with repeats
 
 - **Stop.** A stop acts as in [Stopping a run](#stopping-a-run). A stop that arrives while a pass runs blocks that stage
-  with `STOPPED`, and no repeat follows. A stop found after a tail failed, at step 2 above, leaves the tail as it is and
-  records no repeat. A stop that arrives after step 3 and before the entry starts is the ordinary look between stages:
-  it blocks the entry with `STOPPED`, and the repeat stays recorded. Both looks exist. A stop that arrives after the
-  last session leaves the run as its stages make it: `passed`, or `halted` after an exhausted `continue` tail.
+  with `STOPPED`, and no repeat follows. A stop that arrives after a tail failed and before the entry starts is a stop
+  between stages: the repeat is recorded and the entry is `blocked` with `STOPPED`. A tail that is the last stage and
+  fails with passes left is not a last session, so the same rule holds. A stop that arrives after the last session
+  leaves the run as its stages make it: `passed`, or `halted` after an exhausted `continue` tail.
 - **Dead owner.** The sweep follows the rule of [Run, stage and check states](#run-stage-and-check-states). If the owner
-  stops while the tail runs, the tail is `blocked` with `SESSION_FAILED`. If it stops after step 1 and before step 3,
-  the tail is already `blocked` with its own reason and no stage changes. If it stops after step 3, the entry is the
+  stops while the tail runs, the tail is `blocked` with `SESSION_FAILED`. If it stops after step 1 and before step 2,
+  the tail is already `blocked` with its own reason and no stage changes. If it stops after step 2, the entry is the
   next `pending` stage and is blocked with `SESSION_FAILED`. If it stops after an exhausted `continue` tail, the sweep
   blocks the stage that was running, or changes no stage when none was. A `continue` tail that is the last stage starts
   nothing, and the run ends `halted` with exit code 1. The run reads `halted` in each case.
@@ -1055,7 +1052,7 @@ The canvas edits the three keys with controls and shows them in the graph and th
 | Code                  | Kind         | Raised when                                              |
 | --------------------- | ------------ | -------------------------------------------------------- |
 | `LOOP_TARGET_INVALID` | diagnostic   | `on_fail` names no stage of the file, or a later stage   |
-| `LOOP_OVERLAP`        | diagnostic   | Two loop bodies share a stage, or one contains the other |
+| `LOOP_OVERLAP`        | diagnostic   | Two loop bodies share a stage |
 | `LOOP_TOO_LONG`       | diagnostic   | The worst case is over 100 sessions                      |
 | `LOOP_EXHAUSTED`      | stage reason | The tail fails on its last pass with a repeatable reason |
 

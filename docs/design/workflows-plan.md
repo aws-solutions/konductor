@@ -1149,9 +1149,9 @@ engine (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/st
 engine key and the canvas control reach a user in the same release (D13). 4a adds a cargo feature, `preview-slice-4`, to
 the core crate. The adapters crate and the CLI crate forward it. With the feature on, the build slice is 4 and 3b stays
 skipped. The stub takes the same setting from the environment variable `KONDUCTOR_BUILD_SLICE`, read only by its test
-harness. Tests, demos and CI jobs of 4a to 4e build with the feature, and no release build enables it. A test on the release
-binary, run in CI before 4f, asserts that its build slice is 3a. 4a rewrites the doc comment of `check_text` that says no later slice can be
-checked.
+harness. Tests, demos and CI jobs of 4a to 4e build with the feature, and no release build enables it. A test on the
+release binary, run in CI before 4f, asserts that its build slice is 3a. 4a rewrites the doc comment of `check_text`
+that says no later slice can be checked.
 
 Both files order slice 3b before 4, so raising the constant to 4 would also honor the 3b keys, which no engine or canvas
 control serves. 4a adds a list of slices that a build skips, holding 3b, to both files. A key is honored when its slice
@@ -1197,24 +1197,25 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 - **Tests:** golden tests for a first pass, a later pass with failed checks, a later pass with none, a stage that is its
   own entry and a stage whose prompt has a param reference, and a test that a stage outside a body gets a byte for byte
   identical preamble. A replay test where the log lags the state by one repeat, and one where the state was written at
-  step 3 with no `loop_repeat` logged. Unit: a state document and a log with no `iteration` read as pass 1 with no
+  step 2 with no `loop_repeat` logged. Unit: a state document and a log with no `iteration` read as pass 1 with no
   passes.
 - **Demo:** you can read both passes of a stage from a fixture run state.
 
 ### 4c: The runner repeats
 
 - **Adds:** the run rules: a failed tail with passes left resets its body and starts the entry, `LOOP_EXHAUSTED` with
-  `halt` and with `continue`, the stop look before a repeat, two state writes for a repeat, a per-pass prompt built at
-  run time, an output baseline before every pass, every `done_when` check of the tail run once the result and outputs
-  pass, the reason precedence for mixed check ends, the change to the dead-owner sweep in `end_abandoned` (with no stage
-  running, a `blocked` stage stays as it is), and fake harness scripts that give a stage a different result on each
-  pass. Stop, `resumeRun` and `flow verify` follow the spec.
+  `halt` and with `continue`, two state writes for a repeat, a per-pass prompt built at run time, an output baseline
+  before every pass, every `done_when` check of the tail run once the result and outputs pass, the reason precedence for
+  mixed check ends, the change to the dead-owner sweep in `end_abandoned` (with no stage running, a `blocked` stage
+  stays as it is), and fake harness scripts that give a stage a different result on each pass. Stop, `resumeRun` and
+  `flow verify` follow the spec.
 - **Needs:** 4a, 4b.
 - **Tests:** functional, on the fake harness: a loop that passes on its second pass; a loop that is exhausted with
   `halt` and with `continue`; `SESSION_FAILED`, `TIMEOUT` and `STOPPED` that never repeat; a stop between a failed tail
   and the entry; a tail with one check that fails and one that cannot start; a run whose owner is killed on each side of
   the state write; a resume from inside a body, with the kept pass recorded in `passes` when the body repeats; unchanged
-  outputs on a repeat; and the one hour of checks across passes. A test fails if any loop runs past its limit.
+  outputs on a repeat; and the one hour of checks across passes. Every functional test asserts that the session count is
+  at most the worst case of the file.
 - **Demo:** in a build with `preview-slice-4`, `flow run` on a write and review recipe with the fake script `fail, pass`
   shows two passes of both stages.
 
