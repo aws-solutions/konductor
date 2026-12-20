@@ -16,7 +16,7 @@
   "turns": null,
   "model_calls": null,
   "cost": {
-    "credits": null,
+    "credits": 3.878217,
     "usd": 0.87,
     "usd_source": "estimated"
   },
@@ -60,6 +60,11 @@
         "MET",
         "MET"
       ],
+      "tally": {
+        "met": 6,
+        "partial": 0,
+        "missing": 0
+      },
       "usd": 0.0036,
       "file": "judgments/items/program-planning/rules-b4/program-planning-rules-b4-1.deepseek.with.json"
     },
@@ -81,6 +86,11 @@
         "MET",
         "MET"
       ],
+      "tally": {
+        "met": 6,
+        "partial": 0,
+        "missing": 0
+      },
       "usd": 0.027,
       "file": "judgments/items/program-planning/rules-b4/program-planning-rules-b4-1.grok.with.json"
     },
@@ -102,6 +112,11 @@
         "MET",
         "MET"
       ],
+      "tally": {
+        "met": 6,
+        "partial": 0,
+        "missing": 0
+      },
       "usd": 0.0019,
       "file": "judgments/items/program-planning/rules-b4/program-planning-rules-b4-1.luna.with.json"
     },
@@ -123,6 +138,11 @@
         "MET",
         "PARTIAL"
       ],
+      "tally": {
+        "met": 3,
+        "partial": 3,
+        "missing": 0
+      },
       "usd": 0.0038,
       "file": "judgments/outcome/program-planning/rules-b4/program-planning-rules-b4-1.deepseek.with.json"
     },
@@ -144,6 +164,11 @@
         "MET",
         "PARTIAL"
       ],
+      "tally": {
+        "met": 4,
+        "partial": 2,
+        "missing": 0
+      },
       "usd": 0.0672,
       "file": "judgments/outcome/program-planning/rules-b4/program-planning-rules-b4-1.grok.with.json"
     },
@@ -165,6 +190,11 @@
         "MET",
         "PARTIAL"
       ],
+      "tally": {
+        "met": 5,
+        "partial": 1,
+        "missing": 0
+      },
       "usd": 0.0024,
       "file": "judgments/outcome/program-planning/rules-b4/program-planning-rules-b4-1.luna.with.json"
     }
@@ -187,5 +217,10 @@
     "answer": "answers/program-planning/rules-b4/program-planning-rules-b4-1.with.json",
     "checklist": "checklists/program-planning/rules-b4/program-planning-rules-b4-1.json"
   },
-  "notes": []
+  "notes": [],
+  "pair": {
+    "id": "k56:program-planning/rules-b4/program-planning-rules-b4-1/r1",
+    "arm": "with",
+    "other": "k56:program-planning/rules-b4/program-planning-rules-b4-1/without/r1"
+  }
 }

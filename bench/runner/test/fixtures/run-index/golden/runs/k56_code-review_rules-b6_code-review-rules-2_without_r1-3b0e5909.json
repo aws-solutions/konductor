@@ -16,7 +16,7 @@
   "turns": null,
   "model_calls": null,
   "cost": {
-    "credits": null,
+    "credits": 0.386704,
     "usd": 0.87,
     "usd_source": "estimated"
   },
@@ -53,6 +53,11 @@
         "PARTIAL",
         "MET"
       ],
+      "tally": {
+        "met": 3,
+        "partial": 2,
+        "missing": 0
+      },
       "usd": 0.0022,
       "file": "judgments/outcome/code-review/rules-b6/code-review-rules-2.deepseek.without.json"
     },
@@ -73,6 +78,11 @@
         "MET",
         "MET"
       ],
+      "tally": {
+        "met": 3,
+        "partial": 2,
+        "missing": 0
+      },
       "usd": 0.0367,
       "file": "judgments/outcome/code-review/rules-b6/code-review-rules-2.grok.without.json"
     },
@@ -93,6 +103,11 @@
         "PARTIAL",
         "PARTIAL"
       ],
+      "tally": {
+        "met": 1,
+        "partial": 3,
+        "missing": 1
+      },
       "usd": 0.0013,
       "file": "judgments/outcome/code-review/rules-b6/code-review-rules-2.luna.without.json"
     }
@@ -109,5 +124,10 @@
     "answer": "answers/code-review/rules-b6/code-review-rules-2.without.json",
     "checklist": "checklists/code-review/rules-b6/code-review-rules-2.json"
   },
-  "notes": []
+  "notes": [],
+  "pair": {
+    "id": "k56:code-review/rules-b6/code-review-rules-2/r1",
+    "arm": "without",
+    "other": "k56:code-review/rules-b6/code-review-rules-2/with/r1"
+  }
 }

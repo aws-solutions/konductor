@@ -29,9 +29,16 @@ function readJsonLines(file) {
   return text.split('\n').filter(Boolean).flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
 }
 
+/** The turns of an ATIF trajectory file: its user steps (each prompt the agent was given). Null when the file is missing or has none. */
+function trajectoryTurns(file) {
+  const t = readJson(file);
+  const n = t && Array.isArray(t.steps) ? t.steps.filter((s) => s && s.source === 'user').length : 0;
+  return n || null;
+}
+
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 const exists = (p) => fs.existsSync(p);
 const int = (v) => (Number.isInteger(v) ? v : null);
 const num = (v) => (Number.isFinite(v) ? v : null);
 
-module.exports = { listFiles, readJson, readJsonLines, isDir, exists, int, num };
+module.exports = { listFiles, readJson, readJsonLines, trajectoryTurns, isDir, exists, int, num };

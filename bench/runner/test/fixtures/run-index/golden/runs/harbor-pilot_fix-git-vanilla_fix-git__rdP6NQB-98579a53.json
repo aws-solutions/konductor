@@ -13,7 +13,7 @@
   "status": "ok",
   "model": "claude-sonnet-5.5",
   "time_ms": 42170,
-  "turns": null,
+  "turns": 1,
   "model_calls": 6,
   "cost": {
     "credits": 0.372942,

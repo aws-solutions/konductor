@@ -6,7 +6,7 @@
 // read here yet. shortcut: no judgments for a runner folder; add them when the judge output has a stable place per trial.
 
 const path = require('node:path');
-const { listFiles, readJson, exists, int, num } = require('./read.js');
+const { listFiles, readJson, exists, int, num, trajectoryTurns } = require('./read.js');
 const rec = require('./record.js');
 
 const RESULT_FILE = /^([^/]+)\/([^/]+)\/(\d+)\/result\.json$/;
@@ -40,7 +40,7 @@ function recordOf(r, [, armDir, task, repDir], ctx, file) {
   const usd = num(r.costUsd);
   return rec.newRecord({
     id: `${ctx.study}:${arm}/${r.taskId || task}/${rep}`, study: ctx.study, source: 'runner', task: { id: r.taskId || task, group: null }, arm, rep,
-    status: STATUS[r.status] || 'unknown', model: r.model ?? null, time_ms: int(r.wallClockMs), turns: int(r.turns), model_calls: modelCallsOf(r),
+    status: STATUS[r.status] || 'unknown', model: r.model ?? null, time_ms: int(r.wallClockMs), turns: int(r.turns) ?? trajectoryTurns(path.join(ctx.root, dir, 'trajectory.json')), model_calls: modelCallsOf(r),
     cost: { credits: rec.round(num(r.credits)), usd: rec.round(usd), usd_source: usd === null ? 'not-recorded' : 'reported' },
     tools: { calls: int(r.toolCalls), errors: null }, skills: skillsOf(r), outcome: outcomeOf(r),
     files: { result: file, ...near('stream.jsonl'), ...near('trajectory.json') },

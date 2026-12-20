@@ -40,9 +40,9 @@ telling you. Building again gives the same bytes for the same records, and remov
 
 | Source kind | Folder it reads | What a record gets |
 | --- | --- | --- |
-| `skill-study` | A run folder such as `k56-r1`: `answers/`, `judgments/`, `checklists/`, `report.json` | The answer's time and cost, whether the skill was loaded, and each judge seat's score, reasons and item marks |
+| `skill-study` | A run folder such as `k56-r1`: `answers/`, `judgments/`, `checklists/`, `raw/`, `report.json` | The answer's time, its measured credits (from `raw/<skill>/<batch>/<task>.<arm>/raw.jsonl`, every attempt added up), the study's flat dollar estimate, whether the skill was loaded, and each judge seat's score, reasons, item marks and a tally of them |
 | `runner` | The `--out` folder of `bench run`: `<arm>/<task>/<repeat>/result.json` | Credits, turns, tool calls, skills loaded, check results, the plant safety label, and the paths of `stream.jsonl` and `trajectory.json` |
-| `harbor` | A Harbor jobs folder: `<job>/<trial>/result.json` | The reward, credits, time, model calls, tool calls, and the paths of the trial's trajectory and reward file |
+| `harbor` | A Harbor jobs folder: `<job>/<trial>/result.json` | The reward, credits, time, turns, model calls, tool calls, and the paths of the trial's trajectory and reward file |
 
 Each study also takes facts from the **row record** that `bench run-row` keeps (start, end, exit code) and from
 `bench/ops/rows.json` (title, caps, who approved them). Its **ledgers** give the settled calls, the dollars, and the number of
@@ -73,6 +73,21 @@ dollar figure, so those fields are `null` there.
 The record holds no model answer text and no host path. Judge reasons are scrubbed of paths and key-like strings before they
 are stored, and the writer refuses to write a record that still has one.
 
+## Turns, dollars and credits
+
+`turns` is the number of user steps in the run's `trajectory.json` (each prompt the agent was given), or the `turns` the runner
+wrote in `result.json`, which wins when both exist. A skill study keeps no stream log and no turn count, so its `turns` is
+`null`. `usd` is `null` for a Harbor trial until the trial reports `cost_usd`; its cost is then the credits it reports. A skill
+study answer's `usd` is the study's flat estimate (the same for every answer), marked `estimated`; read `credits` for what it cost.
+
+## With and without pairs
+
+A skill study asks each task twice, once with the skill loaded and once without. The two records of a task carry a `pair`
+(its `id`, the `arm`, and the `other` record, or `null` when the partner is missing). The index lists each complete pair under
+`pairs`, with every seat's gap (the score with the skill minus the score without, in points of the 1 to 5 scale; above 0 means
+the skill helped on that seat) and the mean gap per scale and reading. Each seat's `tally` counts its items marked met, partial
+and missing, and is `null` when the seat used another mark. Records of other sources are not paired.
+
 ## What the index holds
 
 The schema is `bench/schema/run-index.schema.json`. Each study has its rows, title, state, start, end, exit code, caps and who
@@ -102,5 +117,6 @@ The test builds an index from small real files kept in `bench/runner/test/fixtur
 row 66's ledger, and the Harbor job of row 70) and compares the output with the committed `golden/` folder. After a deliberate
 change, rebuild the golden with `BENCH_UPDATE_GOLDEN=1` and read the diff.
 
-Known limits: a `runner` folder has no judgments yet, because `bench judge` keeps its output elsewhere. A study with several
-ledgers adds their dollars, so give only the ledgers of that study.
+Known limits: a `runner` folder has no judgments yet, because `bench judge` writes them to `judgments.json` in a shape (rubric
+criteria) this reader does not read, and no saved sample was at hand to test against. A study with several ledgers adds their
+dollars and credits, so give only the ledgers of that study.

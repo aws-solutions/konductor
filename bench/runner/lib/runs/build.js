@@ -14,6 +14,7 @@ const { readRunnerOut } = require('./runner-out.js');
 const { readHarborJobs } = require('./harbor-jobs.js');
 const { summarizeLedger, sumSpend } = require('./ledger.js');
 const { rowFacts, studyFacts, loadEntries } = require('./rows.js');
+const { pairUp } = require('./pairs.js');
 
 const READERS = {
   'skill-study': (dir, study, d) => readSkillStudy(dir, { study: study.id, rep: d.rep ?? null, skills: study.skills ?? null }),
@@ -78,6 +79,7 @@ function runRow(r) {
   return {
     id: r.id, file: `runs/${rec.fileNameOf(r.id)}`, study: r.study, task: r.task.id, arm: r.arm, rep: r.rep, status: r.status, pass: r.outcome.pass,
     credits: r.cost.credits, usd: r.cost.usd, turns: r.turns, time_ms: r.time_ms, judged: r.judgments.length, spread: spreads.length ? Math.max(...spreads) : null,
+    pair: r.pair ? r.pair.id : null,
   };
 }
 
@@ -100,7 +102,8 @@ function buildIndex(manifest, { ws = null, rowsDir = null, rowsFile = null, only
     records.push(...read.records);
   }
   records.sort(rec.byId);
-  const index = { schema: 'bench-run-index', version: rec.INDEX_VERSION, generated_at: now(), studies, runs: records.map(runRow) };
+  const pairs = pairUp(records);
+  const index = { schema: 'bench-run-index', version: rec.INDEX_VERSION, generated_at: now(), studies, runs: records.map(runRow), pairs };
   return { index, records: records.map((record, i) => ({ file: index.runs[i].file, record })) };
 }
 

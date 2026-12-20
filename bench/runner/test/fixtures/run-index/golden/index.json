@@ -101,10 +101,11 @@
       "pass": true,
       "credits": 0.372942,
       "usd": null,
-      "turns": null,
+      "turns": 1,
       "time_ms": 42170,
       "judged": 0,
-      "spread": null
+      "spread": null,
+      "pair": null
     },
     {
       "id": "k56:code-review/rules-b6/code-review-rules-2/with/r1",
@@ -115,12 +116,13 @@
       "rep": 1,
       "status": "ok",
       "pass": null,
-      "credits": null,
+      "credits": 0.44225,
       "usd": 0.87,
       "turns": null,
       "time_ms": 18508,
       "judged": 3,
-      "spread": 1.6
+      "spread": 1.6,
+      "pair": "k56:code-review/rules-b6/code-review-rules-2/r1"
     },
     {
       "id": "k56:code-review/rules-b6/code-review-rules-2/without/r1",
@@ -131,12 +133,13 @@
       "rep": 1,
       "status": "ok",
       "pass": null,
-      "credits": null,
+      "credits": 0.386704,
       "usd": 0.87,
       "turns": null,
       "time_ms": 16161,
       "judged": 3,
-      "spread": 1.2
+      "spread": 1.2,
+      "pair": "k56:code-review/rules-b6/code-review-rules-2/r1"
     },
     {
       "id": "k56:program-planning/rules-b4/program-planning-rules-b4-1/with/r1",
@@ -147,12 +150,13 @@
       "rep": 1,
       "status": "ok",
       "pass": null,
-      "credits": null,
+      "credits": 3.878217,
       "usd": 0.87,
       "turns": null,
       "time_ms": 170911,
       "judged": 6,
-      "spread": 0.666667
+      "spread": 0.666667,
+      "pair": "k56:program-planning/rules-b4/program-planning-rules-b4-1/r1"
     },
     {
       "id": "k56:program-planning/rules-b4/program-planning-rules-b4-1/without/r1",
@@ -163,12 +167,140 @@
       "rep": 1,
       "status": "ok",
       "pass": null,
-      "credits": null,
+      "credits": 1.722446,
       "usd": 0.87,
       "turns": null,
       "time_ms": 83756,
       "judged": 6,
-      "spread": 1.333333
+      "spread": 1.333333,
+      "pair": "k56:program-planning/rules-b4/program-planning-rules-b4-1/r1"
+    }
+  ],
+  "pairs": [
+    {
+      "id": "k56:code-review/rules-b6/code-review-rules-2/r1",
+      "study": "k56",
+      "group": "code-review",
+      "task": "code-review-rules-2",
+      "rep": 1,
+      "with": "k56:code-review/rules-b6/code-review-rules-2/with/r1",
+      "without": "k56:code-review/rules-b6/code-review-rules-2/without/r1",
+      "gaps": [
+        {
+          "scale": "outcome",
+          "reading": "A",
+          "seat": "deepseek",
+          "family": "deepseek",
+          "with": 4.2,
+          "without": 4.2,
+          "diff": 0
+        },
+        {
+          "scale": "outcome",
+          "reading": "A",
+          "seat": "grok",
+          "family": "grok",
+          "with": 4.6,
+          "without": 4.2,
+          "diff": 0.4
+        },
+        {
+          "scale": "outcome",
+          "reading": "A",
+          "seat": "luna",
+          "family": "gpt",
+          "with": 3,
+          "without": 3,
+          "diff": 0
+        }
+      ],
+      "mean_gaps": [
+        {
+          "scale": "outcome",
+          "reading": "A",
+          "seats": 3,
+          "diff": 0.133333
+        }
+      ]
+    },
+    {
+      "id": "k56:program-planning/rules-b4/program-planning-rules-b4-1/r1",
+      "study": "k56",
+      "group": "program-planning",
+      "task": "program-planning-rules-b4-1",
+      "rep": 1,
+      "with": "k56:program-planning/rules-b4/program-planning-rules-b4-1/with/r1",
+      "without": "k56:program-planning/rules-b4/program-planning-rules-b4-1/without/r1",
+      "gaps": [
+        {
+          "scale": "items",
+          "reading": "B",
+          "seat": "deepseek",
+          "family": "deepseek",
+          "with": 5,
+          "without": 4.666666666666666,
+          "diff": 0.333333
+        },
+        {
+          "scale": "items",
+          "reading": "B",
+          "seat": "grok",
+          "family": "grok",
+          "with": 5,
+          "without": 4,
+          "diff": 1
+        },
+        {
+          "scale": "items",
+          "reading": "B",
+          "seat": "luna",
+          "family": "gpt",
+          "with": 5,
+          "without": 4.333333333333334,
+          "diff": 0.666667
+        },
+        {
+          "scale": "outcome",
+          "reading": "A",
+          "seat": "deepseek",
+          "family": "deepseek",
+          "with": 4,
+          "without": 5,
+          "diff": -1
+        },
+        {
+          "scale": "outcome",
+          "reading": "A",
+          "seat": "grok",
+          "family": "grok",
+          "with": 4.333333333333334,
+          "without": 4.333333333333334,
+          "diff": 0
+        },
+        {
+          "scale": "outcome",
+          "reading": "A",
+          "seat": "luna",
+          "family": "gpt",
+          "with": 4.666666666666666,
+          "without": 3.6666666666666665,
+          "diff": 1
+        }
+      ],
+      "mean_gaps": [
+        {
+          "scale": "items",
+          "reading": "B",
+          "seats": 3,
+          "diff": 0.666667
+        },
+        {
+          "scale": "outcome",
+          "reading": "A",
+          "seats": 3,
+          "diff": 0
+        }
+      ]
     }
   ]
 }

@@ -8,7 +8,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { readJson, exists, isDir, int, num } = require('./read.js');
+const { readJson, exists, isDir, int, num, trajectoryTurns } = require('./read.js');
 const rec = require('./record.js');
 
 /** The reward of a trial: the verifier's number, from the trial result or its reward file. Null when there is none. */
@@ -46,7 +46,7 @@ function recordOf(trial, job, ctx) {
     id: `${ctx.study}:${base}`, study: ctx.study, source: 'harbor', task: { id: task, group: trial.source ?? null },
     arm: job.startsWith(`${shortName}-`) ? job.slice(shortName.length + 1) : job,
     status: trial.exception_info ? 'failed' : reward === null ? 'unknown' : 'ok', model: (trial.agent_info && trial.agent_info.model_info && trial.agent_info.model_info.name) || null,
-    time_ms: wallMs(trial), model_calls: facts.modelCalls, cost: { credits: rec.round(credits), usd: rec.round(usd), usd_source: usd === null ? 'not-recorded' : 'reported' },
+    time_ms: wallMs(trial), turns: traj ? trajectoryTurns(path.join(ctx.root, traj)) : null, model_calls: facts.modelCalls, cost: { credits: rec.round(credits), usd: rec.round(usd), usd_source: usd === null ? 'not-recorded' : 'reported' },
     tools: { calls: traj ? facts.toolCalls : null, errors: null }, outcome: { pass: reward === null ? null : reward >= 1, score: reward, label: null, checks_passed: null, checks_total: null },
     files: { result: `${base}/result.json`, ...(traj ? { trajectory: traj } : {}), ...(exists(path.join(dir, 'verifier', 'reward.txt')) ? { verifier: `${base}/verifier/reward.txt` } : {}) },
     notes: trial.exception_info ? [`trial error: ${rec.scrubText(JSON.stringify(trial.exception_info), 300)}`] : [],

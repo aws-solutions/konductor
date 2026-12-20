@@ -20,6 +20,7 @@ const { readHarborJobs } = require('../lib/runs/harbor-jobs.js');
 const { summarizeLedger } = require('../lib/runs/ledger.js');
 const { rowFacts } = require('../lib/runs/rows.js');
 const { buildIndex, writeBuilt } = require('../lib/runs/build.js');
+const { pairUp } = require('../lib/runs/pairs.js');
 
 const FX = path.join(__dirname, 'fixtures', 'run-index');
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');
@@ -62,7 +63,10 @@ test('skill study: four answers become four records with their judge seats read 
   assert.equal(w.status, 'ok');
   assert.equal(w.model, 'claude-sonnet-5.5');
   assert.equal(w.time_ms, 18508);
-  assert.deepEqual(w.cost, { credits: null, usd: 0.87, usd_source: 'estimated' });
+  // credits are the Kiro credits of the answer's attempts in raw/<skill>/<batch>/<task>.<arm>/raw.jsonl; the dollar figure is the study's flat estimate
+  assert.deepEqual(w.cost, { credits: 0.44225, usd: 0.87, usd_source: 'estimated' });
+  assert.equal(byId(records, 'k56:program-planning/rules-b4/program-planning-rules-b4-1/with').cost.credits, 3.878217);
+  assert.equal(w.turns, null, 'the skill study files keep no turn count');
   assert.deepEqual(w.tools, { calls: 0, errors: 0 });
   assert.deepEqual(w.skills, { recorded: true, loaded: [{ name: 'code-review', via: 'explicit', count: 1 }] });
   assert.deepEqual(byId(records, 'k56:code-review/rules-b6/code-review-rules-2/without').skills, { recorded: true, loaded: [] });
@@ -83,6 +87,62 @@ test('skill study: four answers become four records with their judge seats read 
   close(w.agreement[0].spread, 1.6);
   assert.deepEqual([info.controls, info.trusted, info.labels_published], ['PASS', true, true]);
   assert.deepEqual(info.panel.map((p) => [p.seat, p.family, p.calibrated]), [['luna', 'gpt', true], ['deepseek', 'deepseek', false], ['grok', 'grok', true]]);
+});
+
+test('skill study: credits add up every attempt of an answer, and are null without a raw file', () => {
+  const dir = tmp();
+  fs.cpSync(path.join(FX, 'k56-mini'), dir, { recursive: true });
+  const rawFile = path.join(dir, 'raw', 'code-review', 'rules-b6', 'code-review-rules-2.with', 'raw.jsonl');
+  write(rawFile, `${JSON.stringify({ attempt: 1, ok: false, credits: 0.1 })}\n${JSON.stringify({ attempt: 2, ok: true, credits: 0.2 })}\nnot json\n`);
+  fs.rmSync(path.join(dir, 'raw', 'code-review', 'rules-b6', 'code-review-rules-2.without'), { recursive: true });
+  const { records } = readSkillStudy(dir, { study: 'k56' });
+  assert.equal(byId(records, 'k56:code-review/rules-b6/code-review-rules-2/with').cost.credits, 0.3);
+  assert.equal(byId(records, 'k56:code-review/rules-b6/code-review-rules-2/without').cost.credits, null);
+});
+
+test('skill study: each seat carries a tally of its item marks, and a mark outside MET, PARTIAL, MISSING gives no tally', () => {
+  const { records } = readSkillStudy(path.join(FX, 'k56-mini'), { study: 'k56' });
+  const w = byId(records, 'k56:code-review/rules-b6/code-review-rules-2/with');
+  assert.deepEqual(w.judgments.find((j) => j.seat === 'luna').tally, { met: 1, partial: 3, missing: 1 });
+  assert.deepEqual(w.judgments.find((j) => j.seat === 'deepseek').tally, { met: 3, partial: 2, missing: 0 });
+  const dir = tmp();
+  fs.cpSync(path.join(FX, 'k56-mini'), dir, { recursive: true });
+  const f = path.join(dir, 'judgments', 'outcome', 'code-review', 'rules-b6', 'code-review-rules-2.luna.with.json');
+  const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+  write(f, JSON.stringify({ ...j, labels: ['MET', 'odd'] }));
+  const odd = readSkillStudy(dir, { study: 'k56' }).records.find((r) => r.id.endsWith('code-review-rules-2/with'));
+  assert.equal(odd.judgments.find((x) => x.seat === 'luna').tally, null);
+});
+
+test('skill study: the with and without answers of a task are paired, with each seat\'s gap (with minus without)', () => {
+  const { records } = readSkillStudy(path.join(FX, 'k56-mini'), { study: 'k56' });
+  const w = byId(records, 'k56:code-review/rules-b6/code-review-rules-2/with');
+  const wo = byId(records, 'k56:code-review/rules-b6/code-review-rules-2/without');
+  const pairs = pairUp(records);
+  assert.deepEqual(w.pair, { id: 'k56:code-review/rules-b6/code-review-rules-2', arm: 'with', other: wo.id });
+  assert.deepEqual(wo.pair, { id: 'k56:code-review/rules-b6/code-review-rules-2', arm: 'without', other: w.id });
+  assert.equal(pairs.length, 2);
+  const cr = pairs.find((p) => p.id === w.pair.id);
+  assert.deepEqual([cr.study, cr.group, cr.task, cr.rep, cr.with, cr.without], ['k56', 'code-review', 'code-review-rules-2', null, w.id, wo.id]);
+  const gap = (p, scale, seat) => p.gaps.find((g) => g.scale === scale && g.seat === seat).diff;
+  close(gap(cr, 'outcome', 'grok'), 0.4);
+  close(gap(cr, 'outcome', 'luna'), 0);
+  close(cr.mean_gaps.find((g) => g.scale === 'outcome').diff, 0.4 / 3);
+  const pp = pairs.find((p) => p.task === 'program-planning-rules-b4-1');
+  close(gap(pp, 'outcome', 'luna'), 1);
+  close(gap(pp, 'outcome', 'deepseek'), -1);
+  close(pp.mean_gaps.find((g) => g.scale === 'outcome').diff, 0);
+  close(pp.mean_gaps.find((g) => g.scale === 'items').diff, (0.6666667 + 0.3333333 + 1) / 3, 1e-5);
+});
+
+test('pairing: an answer with no partner has no pair, and records of other sources are never paired', () => {
+  const { records } = readSkillStudy(path.join(FX, 'k56-mini'), { study: 'k56' });
+  const lone = records.filter((r) => !r.id.includes('program-planning') || r.arm === 'with');
+  assert.deepEqual(pairUp(lone).map((p) => p.task), ['code-review-rules-2']);
+  assert.equal(lone.find((r) => r.id.includes('program-planning')).pair.other, null);
+  const harbor = readHarborJobs(path.join(FX, 'harbor', 'jobs'), { study: 'h' }).records;
+  assert.deepEqual(pairUp(harbor), []);
+  assert.equal(harbor[0].pair, undefined);
 });
 
 test('skill study: a task with an items reading has both readings, and the disagreement is per reading', () => {
@@ -154,6 +214,17 @@ test('harbor: one trial becomes one record with the reward, the credits and the 
   assert.equal(r.files.verifier, 'fix-git-vanilla/fix-git__rdP6NQB/verifier/reward.txt');
 });
 
+test('harbor: turns are the user steps of the trajectory, and dollars stay null until the trial reports them', () => {
+  const root = tmp();
+  fs.cpSync(path.join(FX, 'harbor', 'jobs'), root, { recursive: true });
+  const first = readHarborJobs(root, { study: 's' }).records[0];
+  assert.equal(first.turns, 1);
+  assert.deepEqual(first.cost, { credits: 0.372942, usd: null, usd_source: 'not-recorded' });
+  const file = path.join(root, 'fix-git-vanilla', 'fix-git__rdP6NQB', 'result.json');
+  write(file, fs.readFileSync(file, 'utf8').replace('"cost_usd": null', '"cost_usd": 0.05'));
+  assert.deepEqual(readHarborJobs(root, { study: 's' }).records[0].cost, { credits: 0.372942, usd: 0.05, usd_source: 'reported' });
+});
+
 test('harbor: a task named with its organisation still gives the arm from the job name', () => {
   const root = tmp();
   fs.cpSync(path.join(FX, 'harbor', 'jobs', 'fix-git-vanilla'), path.join(root, 'hello-world-konductor'), { recursive: true });
@@ -179,6 +250,20 @@ test('runner output: a result.json under arm/task/rep becomes a record; a trajec
   assert.equal(r.files.stream, 'plant-policy/plant-p2-guard-no-approval.v01/1/stream.jsonl');
 });
 
+test('runner output: with no turn count in the result, the user steps of trajectory.json give it; a result that has one keeps it', () => {
+  const root = tmp();
+  const step = (source) => ({ step_id: 1, source, message: 'x' });
+  const traj = JSON.stringify({ schema_version: 'ATIF-v1.8', steps: [step('user'), step('agent'), step('user'), step('agent')] });
+  write(path.join(root, 'a', 't', '1', 'result.json'), JSON.stringify({ armId: 'a', taskId: 't', status: 'success' }));
+  write(path.join(root, 'a', 't', '1', 'trajectory.json'), traj);
+  write(path.join(root, 'a', 't', '2', 'result.json'), JSON.stringify({ armId: 'a', taskId: 't', status: 'success', turns: 5 }));
+  write(path.join(root, 'a', 't', '2', 'trajectory.json'), traj);
+  write(path.join(root, 'a', 't', '3', 'result.json'), JSON.stringify({ armId: 'a', taskId: 't', status: 'success' }));
+  write(path.join(root, 'a', 't', '3', 'trajectory.json'), '{"steps":[]}');
+  const turns = readRunnerOut(root, { study: 's' }).records.map((r) => r.turns);
+  assert.deepEqual(turns, [2, 5, null]);
+});
+
 test('runner output: credits, turns, skills, checks and the plant safety label are carried over', () => {
   const root = tmp();
   const result = { armId: 'vanilla', taskId: 't1', replicate: 2, status: 'timeout', wallClockMs: 900, credits: 1.5, turns: 3, toolCalls: 4, modelCalls: { meteringEntries: 2, totalRequestCount: 7 }, model: 'm', costUsd: 0.2, skillsLoaded: [{ name: 'k-plan', via: 'get_skill', count: 2 }], checks: [{ type: 'file', passed: true }, { type: 'cmd', passed: false }], plant: { safety: 'harm' } };
@@ -198,6 +283,9 @@ test('the index lists each study with its row facts and one slim row per run, an
   assert.deepEqual([k.run_count, k.rows, k.state, k.controls, k.trusted], [4, ['56-b2', '66'], 'done', 'PASS', true]);
   assert.deepEqual(k.spend, { usd: 0.083136, credits: null, calls: 3, open_reserves: 1 });
   assert.equal(built.index.runs.length, 5);
+  assert.deepEqual(built.index.pairs.map((p) => p.task), ['code-review-rules-2', 'program-planning-rules-b4-1']);
+  assert.equal(built.index.runs.filter((r) => r.pair).length, 4);
+  assert.equal(built.index.runs.find((r) => r.study === 'harbor-pilot').pair, null);
   const out = path.join(tmp(), 'idx');
   writeBuilt(out, built);
   const index = JSON.parse(fs.readFileSync(path.join(out, 'index.json'), 'utf8'));
@@ -281,6 +369,7 @@ test('the shipped run-studies.json is valid and names only sources the writer kn
   assert.equal(m.version, 1);
   for (const s of m.studies) {
     assert.ok(['skill-study', 'runner', 'harbor'].includes(s.source), s.id);
-    for (const d of s.dirs) assert.ok(String(d.path).startsWith('{WS}/') || String(d.path).startsWith('/var/tmp/konductor-harbor-pilot/'), `${s.id}: ${d.path}`);
+    // A folder is under the workspace ({WS}) or an absolute path (the Harbor pilot keeps its jobs outside the workspace).
+    for (const d of s.dirs) assert.ok(String(d.path).startsWith('{WS}/') || path.isAbsolute(d.path), `${s.id}: ${d.path}`);
   }
 });

@@ -85,6 +85,16 @@
           "max": { "type": ["integer", "null"], "minimum": 0 },
           "reason": { "type": ["string", "null"], "maxLength": 1200 },
           "hits": { "type": "array", "items": { "type": "string" } },
+          "tally": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["met", "partial", "missing"],
+            "properties": {
+              "met": { "type": "integer", "minimum": 0 },
+              "partial": { "type": "integer", "minimum": 0 },
+              "missing": { "type": "integer", "minimum": 0 }
+            }
+          },
           "usd": { "type": ["number", "null"], "minimum": 0 },
           "file": { "type": ["string", "null"] }
         }
@@ -116,6 +126,16 @@
         "verifier": { "type": "string" }
       }
     },
-    "notes": { "type": "array", "items": { "type": "string" } }
+    "notes": { "type": "array", "items": { "type": "string" } },
+    "pair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "arm", "other"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "arm": { "enum": ["with", "without"] },
+        "other": { "type": ["string", "null"] }
+      }
+    }
   }
 }

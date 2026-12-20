@@ -8,7 +8,7 @@
 
 const path = require('node:path');
 const { familyOf } = require('../../../judge/family.js');
-const { listFiles, readJson, exists, int, num } = require('./read.js');
+const { listFiles, readJson, readJsonLines, exists, int, num } = require('./read.js');
 const rec = require('./record.js');
 
 const key = (skill, batch, task, arm) => `${skill}/${batch}/${task}/${arm}`;
@@ -16,9 +16,10 @@ const key = (skill, batch, task, arm) => `${skill}/${batch}/${task}/${arm}`;
 /** The judgment record of one judgment file, or null when the file is not a judgment. */
 function judgmentOf(j, file) {
   if (!j || j.kind !== 'judgment' || !j.seat || !j.scale) return null;
+  const hits = Array.isArray(j.labels) ? j.labels.map(String) : [];
   return {
     scale: j.scale, reading: j.reading ?? null, seat: j.seat, family: familyOf(j.judge_model) || null, model: j.judge_model ?? null, status: String(j.status ?? 'unknown'),
-    score: num(j.score), max: rec.SCORE_MAX, reason: rec.scrubText(j.reason), hits: Array.isArray(j.labels) ? j.labels.map(String) : [], usd: num(j.usd), file,
+    score: num(j.score), max: rec.SCORE_MAX, reason: rec.scrubText(j.reason), hits, tally: tallyOf(hits), usd: num(j.usd), file,
   };
 }
 
@@ -37,11 +38,27 @@ function readJudgments(dir) {
   return groups;
 }
 
-/** The cost of an answer: what the runner reported when it reported a dollar figure, else its estimate, else nothing. */
-function costOf(a) {
-  if (num(a.reported_usd) > 0) return { credits: null, usd: rec.round(a.reported_usd), usd_source: 'reported' };
-  if (num(a.est_usd) !== null) return { credits: null, usd: rec.round(a.est_usd), usd_source: 'estimated' };
-  return { credits: null, usd: null, usd_source: 'not-recorded' };
+/** The Kiro credits of every attempt at an answer, from raw/<skill>/<batch>/<task>.<arm>/raw.jsonl. Null when there is no such file or no credit figure. */
+function creditsOf(a, dir) {
+  const lines = readJsonLines(path.join(dir, 'raw', a.skill, a.batch, `${a.task_id}.${a.arm}`, 'raw.jsonl')).filter((l) => num(l.credits) !== null);
+  return lines.length ? rec.round(lines.reduce((n, l) => n + l.credits, 0)) : null;
+}
+
+/** The cost of an answer: its measured credits, and the dollar figure the runner reported, else its estimate, else nothing. */
+function costOf(a, dir) {
+  const credits = creditsOf(a, dir);
+  if (num(a.reported_usd) > 0) return { credits, usd: rec.round(a.reported_usd), usd_source: 'reported' };
+  if (num(a.est_usd) !== null) return { credits, usd: rec.round(a.est_usd), usd_source: 'estimated' };
+  return { credits, usd: null, usd_source: 'not-recorded' };
+}
+
+const MARKS = ['MET', 'PARTIAL', 'MISSING'];
+
+/** How many items a seat marked met, partial and missing; null when the seat used any other mark or marked nothing. */
+function tallyOf(labels) {
+  if (!labels.length || labels.some((l) => !MARKS.includes(l))) return null;
+  const n = (mark) => labels.filter((l) => l === mark).length;
+  return { met: n('MET'), partial: n('PARTIAL'), missing: n('MISSING') };
 }
 
 /** The skills this answer loaded, from its skill_load telemetry. */
@@ -66,7 +83,7 @@ function recordOf(a, ctx, file) {
     id: `${ctx.study}:${key(a.skill, a.batch, a.task_id, a.arm)}${ctx.rep ? `/r${ctx.rep}` : ''}`, study: ctx.study, source: 'skill-study',
     task: { id: a.task_id, group: a.skill }, arm: a.arm, rep: ctx.rep,
     status: a.valid === false ? 'invalid' : a.status === 'ok' ? 'ok' : 'failed', model: (a.models_used && a.models_used[0]) || a.expected_model || null,
-    time_ms: int(a.ms), cost: costOf(a), tools: { calls: int(a.tool_call_count), errors: toolErrors(a) }, skills: skillsOf(a),
+    time_ms: int(a.ms), cost: costOf(a, ctx.dir), tools: { calls: int(a.tool_call_count), errors: toolErrors(a) }, skills: skillsOf(a),
     judgments, agreement: rec.agreementOf(judgments), files: { answer: file, ...(exists(path.join(ctx.dir, checklist)) ? { checklist } : {}) }, notes,
   });
 }

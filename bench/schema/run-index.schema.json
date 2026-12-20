@@ -86,7 +86,56 @@
           "turns": { "type": ["integer", "null"] },
           "time_ms": { "type": ["integer", "null"] },
           "judged": { "type": "integer", "minimum": 0 },
-          "spread": { "type": ["number", "null"] }
+          "spread": { "type": ["number", "null"] },
+          "pair": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "pairs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "study", "group", "task", "rep", "with", "without", "gaps", "mean_gaps"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "study": { "type": "string" },
+          "group": { "type": ["string", "null"] },
+          "task": { "type": "string" },
+          "rep": { "type": ["integer", "null"] },
+          "with": { "type": "string" },
+          "without": { "type": "string" },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["scale", "reading", "seat", "family", "with", "without", "diff"],
+              "properties": {
+                "scale": { "type": "string" },
+                "reading": { "type": ["string", "null"] },
+                "seat": { "type": "string" },
+                "family": { "type": ["string", "null"] },
+                "with": { "type": "number" },
+                "without": { "type": "number" },
+                "diff": { "type": "number" }
+              }
+            }
+          },
+          "mean_gaps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["scale", "reading", "seats", "diff"],
+              "properties": {
+                "scale": { "type": "string" },
+                "reading": { "type": ["string", "null"] },
+                "seats": { "type": "integer", "minimum": 1 },
+                "diff": { "type": "number" }
+              }
+            }
+          }
         }
       }
     }
