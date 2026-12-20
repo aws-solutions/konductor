@@ -136,6 +136,7 @@ Rows marked "other" have a usage text in `node bench/bench.js --help`; their fla
 | `contrast` | One base arm against head arms of one run | free |
 | `pr-plan` | Prints the commands for a PR check; runs nothing | free |
 | `recheck` | Re-reads saved runs with the current checks (`--dry-run` first) | free |
+| `regrade` | Re-scores saved runs with a chosen grader, keeping the old grade and both grader hashes (see [Harbor](harbor.md#regrade-saved-runs)) | free |
 | `backfill` | Adds credits or skill data to old results (`--write` to save) | free |
 | `skills` | The skills actually used in a run (`--json` allowed) | free |
 | `calibrate` | Judge calibration against a person's ratings; subcommands below | free |

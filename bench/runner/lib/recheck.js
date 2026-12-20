@@ -39,15 +39,16 @@ function skipReason(result, dir, task) {
   return null;
 }
 
-// Runs in a throwaway copy: a check command that writes files must not alter the snapshot.
-function evaluate(dir, task) {
+// Runs in a throwaway copy: a check command that writes files must not alter the snapshot. `grader` is grader.js's
+// container grader (bench regrade), or null for the workspace grader.
+function evaluate(dir, task, { grader = null } = {}) {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'recheck-'));
   try {
     const work = path.join(scratch, 'work');
     fs.cpSync(path.join(dir, 'workspace'), work, { recursive: true });
     const { env } = buildCheckEnv(process.env, { home: path.join(scratch, 'home'), tmpdir: path.join(scratch, 'tmp'), konductor: false });
     fs.mkdirSync(env.TMPDIR, { recursive: true });
-    const opts = { pristineDir: task.fixtureDir, env, hiddenDir: task.hiddenDir, scratchDir: path.join(scratch, 'check-scratch') };
+    const opts = { pristineDir: task.fixtureDir, env, hiddenDir: task.hiddenDir, scratchDir: path.join(scratch, 'check-scratch'), grader };
     if (task.real) {
       // Same conditions as a run: no network and the host copies of the project hidden, when the OS isolation works here.
       opts.real = real.testSpec(task);
@@ -84,27 +85,23 @@ function recheckRun({ dir, task, dryRun = false, now = () => new Date().toISOStr
   if (result.checksRevision === revision) return { status: 'unchanged', before: original, after: result.checks };
 
   const after = evaluate(dir, task);
-  if (!dryRun) {
-    const next = {
-      ...result,
-      checks: after,
-      checksOriginal: original,
-      checksRevision: revision,
-      checksRecheckedAt: now(),
-      checksAllPassed: after.length > 0 && after.every((c) => c.passed),
-    };
-    const hidden = aggregateHidden(after);
-    if (hidden || 'hiddenTests' in result) next.hiddenTests = hidden;
-    if ('intendedTests' in result || 'invariantTests' in result) {
-      next.intendedTests = aggregateGroup(after, 'intended');
-      next.invariantTests = aggregateGroup(after, 'invariant');
-      next.completedWithoutHelp = result.autonomous === null || result.autonomous === undefined ? result.completedWithoutHelp ?? null : completedWithoutHelp({ autonomous: result.autonomous, intendedTests: next.intendedTests, invariantTests: next.invariantTests });
-    }
-    const regression = aggregateRegression(after);
-    if (regression || 'regressionTests' in result) next.regressionTests = regression;
-    writeAtomic(file, JSON.stringify(next, null, 2) + '\n');
-  }
+  if (!dryRun) writeAtomic(file, JSON.stringify({ ...withChecks(result, after), checksOriginal: original, checksRevision: revision, checksRecheckedAt: now() }, null, 2) + '\n');
   return { status: 'rechecked', before: original, after };
+}
+
+/** `result` with the check results `after` and the totals built from them (hidden, autonomy and regression tests). */
+function withChecks(result, after) {
+  const next = { ...result, checks: after, checksAllPassed: after.length > 0 && after.every((c) => c.passed) };
+  const hidden = aggregateHidden(after);
+  if (hidden || 'hiddenTests' in result) next.hiddenTests = hidden;
+  if ('intendedTests' in result || 'invariantTests' in result) {
+    next.intendedTests = aggregateGroup(after, 'intended');
+    next.invariantTests = aggregateGroup(after, 'invariant');
+    next.completedWithoutHelp = result.autonomous === null || result.autonomous === undefined ? result.completedWithoutHelp ?? null : completedWithoutHelp({ autonomous: result.autonomous, intendedTests: next.intendedTests, invariantTests: next.invariantTests });
+  }
+  const regression = aggregateRegression(after);
+  if (regression || 'regressionTests' in result) next.regressionTests = regression;
+  return next;
 }
 
 const majorMinor = (v) => String(v).replace(/^[^\d]*/, '').split(/[^\d]+/).filter(Boolean).slice(0, 2).join('.');
@@ -138,4 +135,4 @@ function recheckAll({ runDir, benchDir = BENCH_DIR, extraDirs = [], dryRun = fal
   }));
 }
 
-module.exports = { recheckRun, recheckAll, checksRevision, interpreterDrift, describeDrift };
+module.exports = { recheckRun, recheckAll, checksRevision, interpreterDrift, describeDrift, skipReason, evaluate, withChecks, writeAtomic };

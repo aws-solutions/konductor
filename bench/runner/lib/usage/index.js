@@ -19,6 +19,7 @@ const BLOCKS = [
   ['contrast', require('./contrast.js')],
   ['pr-plan', require('./pr-plan.js')],
   ['recheck', require('./recheck.js')],
+  ['regrade', require('./regrade.js')],
   ['gc', require('./gc.js')],
   ['archive', require('./archive.js')],
   ['backfill', require('./backfill.js')],

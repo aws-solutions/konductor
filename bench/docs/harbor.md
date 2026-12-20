@@ -100,6 +100,26 @@ this way; real-repository and plant tasks keep their own isolation. Until a run 
 the container, so a per-run credit limit is read from the stream alone. `agent-container.test.js` checks the wiring
 with a fake docker.
 
+## Regrade saved runs
+
+`regrade` scores a finished run again with a new or changed grader. The agent does not run again. It reads each
+run's saved workspace, as `recheck` does.
+
+```bash
+node bench/runner/bench.js regrade out/run-1 --grader container --extra-tasks /tmp/hb
+```
+
+Each `result.json` gets the new checks and one more `regrades` entry. The entry keeps the old checks and both
+graders, each with a grader hash. The hash covers the check definitions, the hidden tests and the grader (mode,
+image and image id), never the results. A run records its grader in `run-config.json`; an older run's old grader is
+`unrecorded`.
+
+A run with no saved workspace (or an archived one) refuses the command with exit 2, and nothing is written. A
+budget-skipped or infra-error run is only skipped. The saved workspace leaves out `.git` and `node_modules`. So a
+task whose fixture is a git repository needs `--allow-no-git`, and its entry then says `snapshotOmits: [".git"]`.
+Harbor's own saved jobs (row 70) keep only logs, not the workspace, so they cannot be regraded here.
+`regrade.test.js` covers both graders and an imported Harbor task.
+
 ## Grade in a separate container
 
 By default a `tests` check runs the hidden tests on the host, in a scratch copy of the agent's workspace with the hidden

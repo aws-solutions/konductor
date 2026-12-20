@@ -481,6 +481,8 @@ function buildRunConfig({ flags, built, paths }) {
     timeoutSecByTask: Object.fromEntries(tasks.map((t) => [t.id, t.timeoutSec])),
     level: levelPlan?.record ?? null,
     ...config, ...ctx.envInfo,
+    // The grader of the run, so `bench regrade` can hash the one that graded it (regrade.js graderRecord).
+    grader: require('./regrade.js').graderRecord(ctx.grader),
     isolation: { ...isolation, ...describeHide(isolation.mode, ctx.hide), mask: ctx.mask }, comparable: isComparableMode(isolation.mode), tripwire: { depth: ctx.tripwire.roots[0].depth, excludes: [...DEFAULT_EXCLUDES, ...tripExtra], roots: ctx.tripwire.roots.map((r) => r.dir) },
     arms: rc.armRecords(arms, prepared, errors, ctx.skillListings),
     resume,

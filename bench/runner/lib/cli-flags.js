@@ -41,6 +41,7 @@ const FLAGS = {
   contrast: ['run', 'base', 'head', 'min-rel', 'rule', 'by', 'bench-dir', 'extra-tasks', 'detail', 'format', 'out', 'scoring', 'phases'],
   'pr-plan': ['ref', 'base', 'suite', 'replicates', 'no-vanilla', 'budget-credits', 'budget-usd', 'out', 'seed', 'repo-root', 'bench-dir'],
   recheck: ['run', 'bench-dir', 'dry-run', 'extra-tasks', 'strict-env'],
+  regrade: ['grader', 'grader-image', 'bench-dir', 'extra-tasks', 'allow-no-git'],
   backfill: ['run', 'write', 'credits', 'skills', 'bench-dir', 'repo-root', 'extra-tasks'],
   skills: ['run', 'bench-dir', 'repo-root', 'json', 'extra-tasks'],
   'calibrate export': ['run', 'n', 'seed', 'out', 'bench-dir', 'max-file-chars', 'max-bundle-chars', 'redact-file', 'criteria-pack', 'extra-tasks'],
@@ -122,7 +123,7 @@ const BOOLEAN_FLAGS = new Set([
 ]);
 
 // Positional arguments a command takes after its name (and subcommand): the directory of `scenarios lint DIR`, the second trial of `sim --compare A B`.
-const POSITIONALS = { 'run-row': 1, 'run-queue': Infinity, sim: 1, 'scenarios lint': 1, 'scenarios coverage': 1, 'scenarios prereg': 2, 'scenarios pilot-table': Infinity, 'scenarios ready': 1, 'scenarios spot-review': 1, 'scenarios emit': 1, 'tasks import': 1 };
+const POSITIONALS = { 'run-row': 1, 'run-queue': Infinity, sim: 1, 'scenarios lint': 1, 'scenarios coverage': 1, 'scenarios prereg': 2, 'scenarios pilot-table': Infinity, 'scenarios ready': 1, 'scenarios spot-review': 1, 'scenarios emit': 1, 'tasks import': 1, regrade: 1 };
 
 const COMMANDS = [...new Set(Object.keys(FLAGS).map((k) => k.split(' ')[0]))];
 

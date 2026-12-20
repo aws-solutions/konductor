@@ -114,6 +114,7 @@ const DISPATCH = {
   report: (opts) => evalCommands.cmdReport(opts),
   'report-2x2': (opts) => evalCommands.cmdReport2x2(opts),
   recheck: (opts) => evalCommands.cmdRecheck(opts),
+  regrade: (opts) => require('./lib/regrade.js').cmdRegrade(opts),
   explain: (opts) => evalCommands.cmdExplain(opts),
   trace: (opts) => evalCommands.cmdTrace(opts),
   'plant-policy-test': (opts) => require('./lib/plant/policy-test.js').cmdPlantPolicyTest(opts),

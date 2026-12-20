@@ -21,45 +21,13 @@ const { exportHarborTask } = require('../lib/harbor-export.js');
 const { importHarbor } = require('../lib/harbor-import.js');
 const { harborVerify } = require('../lib/harbor-verify.js');
 const { evalCheck } = require('../lib/check-matcher.js');
+const { fakeDocker, resetFakeDocker } = require('./fake-docker.js');
 
 const BENCH_JS = path.join(__dirname, '..', 'bench.js');
 const GOLDEN = path.join(__dirname, 'harbor-import-golden.json');
 const CACHE = path.join(require('node:os').homedir(), '.cache', 'harbor', 'tasks');
 
-const FAKE_DOCKER = `#!/bin/bash
-echo "$*" >> "$FAKE_DOCKER_LOG"
-S="$FAKE_DOCKER_STATE"
-case "$1" in
-  image) [ -n "$FAKE_DOCKER_NO_IMAGE" ] && exit 1; [ "$3" = --format ] && echo "\${FAKE_WORKDIR-/app}"; exit 0 ;;
-  build) exit 0 ;;
-  create|run)
-    name=; while [ $# -gt 0 ]; do [ "$1" = --name ] && name="$2"; shift; done
-    mkdir -p "$S/$name/root\${FAKE_WORKDIR-/app}"; [ -n "$FAKE_IMAGE_ROOT" ] && cp -a "$FAKE_IMAGE_ROOT/." "$S/$name/root/"; echo "$name"; exit 0 ;;
-  exec)
-    shift; while :; do case "$1" in -i) shift ;; -u|-w|-e) shift 2 ;; *) break ;; esac; done
-    n="$1"; cmd="$4"
-    case "$cmd" in *"/tests/test.sh >"*) ROOT="$S/$n/root" bash "$FAKE_VERIFY" ;; *) exit 0 ;; esac ;;
-  cp)
-    shift; [ "$1" = -a ] && shift
-    case "$1" in *:*) n="\${1%%:*}"; src="$S/$n/root\${1#*:}"; dst="$2" ;; *) n="\${2%%:*}"; src="$1"; dst="$S/$n/root\${2#*:}" ;; esac
-    if [ -f "$src" ]; then mkdir -p "$(dirname "$dst")" && cp -a "$src" "$dst"; else mkdir -p "$dst" && cp -a "$src" "$dst"; fi ;;
-  rm) rm -rf "\${S:?}/$3" ;;
-  *) exit 2 ;;
-esac
-`;
-
-/** A fake docker in `root`; returns its path and its call log. */
-function fakeDocker(root, env = {}) {
-  const bin = path.join(root, 'docker');
-  write(bin, FAKE_DOCKER);
-  fs.chmodSync(bin, 0o755);
-  const log = path.join(root, 'docker.log');
-  fs.mkdirSync(path.join(root, 'state'), { recursive: true });
-  Object.assign(process.env, { FAKE_DOCKER_LOG: log, FAKE_DOCKER_STATE: path.join(root, 'state') }, env);
-  return { bin, log, calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []) };
-}
-
-test.afterEach(() => { for (const k of ['FAKE_DOCKER_NO_IMAGE', 'FAKE_WORKDIR', 'FAKE_IMAGE_ROOT', 'FAKE_VERIFY']) delete process.env[k]; });
+test.afterEach(resetFakeDocker);
 
 const TOML = `schema_version = "1.4"
 
