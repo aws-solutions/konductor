@@ -487,7 +487,8 @@ are the stage `running`, the stage `blocked` with `STOPPED`, and `run_finished` 
   failed loop tail with passes left is the exception, see [Loops](#stop-resume-and-verify-with-repeats)), and
   no session starts. That stage's `running` and `blocked` events come together.
 - **After the last session.** A stop that arrives once the last session has ended leaves the run `passed` with exit code
-  0. A request is not a result. A failed loop tail with passes left is not a last session ([Loops](#stop-resume-and-verify-with-repeats)).
+  0. A request is not a result. A failed loop tail with passes left is not a last session
+  ([Loops](#stop-resume-and-verify-with-repeats)).
 - **Checks and verify.** A `done_when` check that is running is ended the same way, and its stage is blocked with
   `STOPPED`. `flow verify` looks for no stop file, so a request does not end it.
 - **Nobody else signals.** The server and `flow stop` signal no process, and the file holds no data, so it cannot name
@@ -822,7 +823,7 @@ stages:
     agent: k-developer
     outputs: { code: src/feature.py }
   - name: review
-    agent: k-reviewer
+    agent: k-quality-assurance
     prompt: Review src/feature.py. Write REVIEW.md with the problems and one line, Verdict pass or Verdict fail.
     outputs: { review: REVIEW.md }
     done_when: [review-clean]
@@ -840,7 +841,7 @@ stages:
 - **`on_exhausted`** says what happens when the tail fails on its last pass. A value that is not a string is
   `WRONG_TYPE`, and a string other than `halt` or `continue` is `INVALID_VALUE`.
 - **A key that needs `on_fail`.** `max_iterations` or `on_exhausted` on a stage with no `on_fail` is `MISSING_KEY`, and
-  the message names `on_fail`.
+  the message names `on_fail`. The diagnostic is at the key that needs it, with the suggestion `on_fail: <stage>`.
 - **Other stage kinds.** A loop key on a stage that is not an agent stage, and a stage that is not an agent stage in a
   body, are `INVALID_VALUE`, reported at the key, or for a body at the `on_fail` of the loop that holds it. The slice
   that adds a stage kind may allow it.
@@ -852,10 +853,10 @@ stages:
 - **A run has a worst case.** The worst case is the sum, over every stage, of its most passes: the `max_iterations` of
   its loop for a stage in a body, and 1 for any other. A worst case over 100 sessions is `LOOP_TOO_LONG`. Add the stages
   in file order. The stage that takes the total over 100 sets the position: the `on_fail` of the loop whose body holds
-  it, or of the nearest loop before it when it is in no body, or of the first loop of the file when none comes before. A
+  it, or of the nearest loop before it when it is in no body. A
   loop with `LOOP_TARGET_INVALID` has no body. A loop with `LOOP_OVERLAP` adds none of its stages to a body. A stage
   counts the `max_iterations` of a valid body that holds it, and 1 otherwise, and only a loop with no diagnostic can set
-  the position. `flow check` reports it, so no run starts on a file whose worst case is over the cap. The cap bounds
+  the position. A loop with any diagnostic adds no body, so its stages count 1. `flow check` reports it, so no run starts on a file whose worst case is over the cap. The cap bounds
   sessions, not time: each pass keeps the 30 minute stage limit.
 - **Every loop stops.** A loop has a limit by default, bodies do not nest, and the worst case has a cap. Nothing at run
   time raises a limit: no stage, param or agent output changes `max_iterations`. A resume starts a new run with a new
@@ -957,8 +958,9 @@ are those of the pass that passed.
 - `loop_repeat`: `{ entry, tail, iteration, reason }`, with the time and number every event has. `iteration` is the
   number of the pass that starts. It comes after the `stage_state` event that blocked the tail, and before the entry's
   `running` event. The log is appended after the state. A replay compares the log with the state per stage and pass. For
-  each tail it adds `loop_repeat` events until their count equals the length of the tail's `passes`, and then the
-  `stage_state` events of the missing pass in order. `entry`, `tail` and `reason` come from the state and the workflow,
+  each missing repeat of a tail, in order, it adds the tail's `blocked` event, then `loop_repeat`, then the `stage_state`
+  events of the new pass, until the `loop_repeat` count equals the length of the tail's `passes`. A missing `blocked`
+  event is added even when no repeat follows. `entry`, `tail` and `reason` come from the state and the workflow,
   and a replay never adds a repeat the state lacks.
 - `iteration` on a `stage_state` event of a stage in a body, from 1.
 
@@ -1075,9 +1077,13 @@ prompt keys, a missing `prompt_file` and an unknown `done_when` id use `INVALID_
 | `STAGE_KIND_MISSING`          | error    | A stage has no stage-kind key                                                                          |
 | `STAGE_KIND_AMBIGUOUS`        | error    | A stage has more than one stage-kind key                                                               |
 | `NOT_SUPPORTED_BY_THIS_BUILD` | error    | A key, check kind, param type, `intent` string or template reference this build lacks; names the slice |
+| `LOOP_TARGET_INVALID`         | error    | `on_fail` names no stage of the file, or a later stage                                                 |
+| `LOOP_OVERLAP`                | error    | Two loop bodies share a stage                                                                          |
+| `LOOP_TOO_LONG`               | error    | The worst case of a file is over 100 sessions                                                          |
 
-The three loop diagnostics of [Loop codes](#loop-codes) are errors, as is every first-release code. An error stops the command with exit 65. A later slice may add warnings, which are shown
-and do not stop the command, and infos, which need no action. The export codes are in
+Every first-release code is an error and stops the command with exit 65. A later slice may add warnings, which are shown
+and do not stop the command, and infos, which need no action. `LOOP_EXHAUSTED` is a stage reason, listed with the loop
+diagnostics under [Loop codes](#loop-codes). The export codes are in
 [the exports note](workflows-exports.md#codes).
 
 ## Commands and exit codes

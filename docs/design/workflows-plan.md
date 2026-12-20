@@ -182,7 +182,8 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
   `fake-clock.ts` are the model.
 - **The canvas shows only what the engine honors.** A control ships in the same step as the engine feature behind it
   (D13). Until then the canvas reports the key as `NOT_SUPPORTED_BY_THIS_BUILD`.
-- **The subset rule.** A build at slice N validates the keys of slices 1 to N, except a slice in the list of skipped slices (3b, from 4a). A key of a later slice is a named error,
+- **The subset rule.** A build at slice N validates the keys of slices 1 to N, except a slice in the list of skipped
+  slices (3b, from 4a). A key of a later slice is a named error,
   `NOT_SUPPORTED_BY_THIS_BUILD`, that says which slice adds it (D3). The build slice is one constant. A test lists every
   key in the wire types with exactly one slice tag, and fails when a key has none, two, or a tag that no slice has.
 - **Tests per step.** Unit tests for the core, functional tests with the fake harness through the real adapters,
@@ -1148,8 +1149,8 @@ engine (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/st
 engine key and the canvas control reach a user in the same release (D13). 4a adds a cargo feature, `preview-slice-4`, to
 the core crate. The adapters crate and the CLI crate forward it. With the feature on, the build slice is 4 and 3b stays
 skipped. The stub takes the same setting from the environment variable `KONDUCTOR_BUILD_SLICE`, read only by its test
-harness. Tests, demos and CI jobs of 4a to 4e build with the feature, and no release build enables it. A test in 4f
-fails when the release profile turns it on. 4a rewrites the doc comment of `check_text` that says no later slice can be
+harness. Tests, demos and CI jobs of 4a to 4e build with the feature, and no release build enables it. A test on the release
+binary, run in CI before 4f, asserts that its build slice is 3a. 4a rewrites the doc comment of `check_text` that says no later slice can be
 checked.
 
 Both files order slice 3b before 4, so raising the constant to 4 would also honor the 3b keys, which no engine or canvas
@@ -1174,7 +1175,10 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
   the stub's `isBuiltIn`. Also the line about `BUILD_SLICE` in `workflow-engine/README.md` and the module comment in
   `keys.rs`, the three keys in the core crate (types, `flow check` and `flow show` output), the codes
   `LOOP_TARGET_INVALID`, `LOOP_OVERLAP` and `LOOP_TOO_LONG`, the `MISSING_KEY` rule for `max_iterations` and
-  `on_exhausted`, and the worst case count.
+  `on_exhausted`, and the worst case count. The cases that use a loop key as an unsupported key move to a key that stays
+  unsupported, such as `parallel`: `core/tests/codes.rs`, `core/tests/keys.rs`, `stub-api/core/validator.test.ts` and
+  `cli/konductor-rs/tests/flow_e2e.rs`. The comments that call `on_fail` a later slice in
+  `library/k-adversarial-pull-request-review.yml` and `stub-api/core/library-review.ts` are corrected.
 - **Needs:** 3a.
 - **Tests:** unit: each key's type and range, a target that is later or unknown, an entry that is its own tail, two
   bodies that touch, the position of each diagnostic, a worst case of exactly 100 and of 101, and a build at slice 4
@@ -1219,7 +1223,7 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 - **Adds:** the contract version (with every amended passage listed in the spec's Loop canvas section), the stub
   validator with the three codes, the stub run model with `iteration`, `passes`, `loop_repeat`, the reason
   `LOOP_EXHAUSTED` and the `getStageOutput` parameter with its 400 for a bad `iteration`, and the same on the real
-  server.
+  server. The `diagnostics` example in `openapi.yaml` that uses `on_fail` moves to a key that stays unsupported.
 - **Needs:** 4a for the contract and the stub, and 4b and 4c for the real server. The contract and the stub can start
   after 4a.
 - **Tests:** `npm run api:lint`, the drift test, the stub suite against the stub and against the real server, and the
@@ -1554,7 +1558,7 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
   2 to 7. Demo: you can run another SOP as a workflow, and fall back to the SOP on a harness with no workflows. The
   ports written so far are in [slice 11b](#slice-11b-later-sop-ports).
 - **12, runner-only features.** Adds `runner_options`, conditions, per-item stages, a budget and worktrees.
-  Needs 4 and 6. Re-check the Library's planned rows: one of them waits on a capability this slice adds. Demo: you can
+  Needs 4f and 6. Re-check the Library's planned rows: one of them waits on a capability this slice adds. Demo: you can
   cap a run's cost and isolate a stage in a worktree.
 - **13, planned keys.** Adds the [slice 13 keys](workflows-spec.md#planned-keys-slice-13). Needs 2. Demo: you can set a
   stage's `effort` and `model` tier.

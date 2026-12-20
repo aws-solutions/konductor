@@ -14,7 +14,7 @@ reference.
 
 ### Changed
 
-- The workflow design docs describe loops (`on_fail`, `max_iterations`, `on_exhausted`). This build reports those keys as `NOT_SUPPORTED_BY_THIS_BUILD`.
+- Design docs specify workflow loops (`on_fail`, `max_iterations`, `on_exhausted`). This build reports the keys as `NOT_SUPPORTED_BY_THIS_BUILD`.
 
 ## [2.2.1] - 2026-12-17
 
