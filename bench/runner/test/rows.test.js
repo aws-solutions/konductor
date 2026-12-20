@@ -108,10 +108,10 @@ test('rows 71 and 71b (D-475) carry the owner\'s 12-18 approval: part 1, then pa
   assert.deepEqual(r.planArgs, ['--set', 'd475-1', '--vote', '--redo-batch', 'adversarial-design-review:b', '--dry-run']);
   assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap-credits', value: 250, unit: 'credits' }]);
   assert.deepEqual(b.needs, ['71']);
-  // 12-20: the 12-19 redo wrote both adversarial-code-review skills. Part 2's smithy-modeling (batch b: 0, made-up rule
-  // numbers) and test-coverage-analysis (batch a: 4 after its replacement round) would fail again from their saved
-  // replies, so a rerun asks those batches again; unreadable replies are asked again by default.
-  const redo = ['--redo-batch', 'smithy-modeling:b', '--redo-batch', 'test-coverage-analysis:a'];
+  // 12-20 05:09: the 04:42 redo wrote smithy-modeling and test-coverage-analysis. Part 2's program-decision-docs kept a
+  // saved replacement of 8 tasks with 4 checks each, which a rerun would read back and fail again, so its batch b is asked
+  // again; unreadable replies are asked again by default.
+  const redo = ['--redo-batch', 'program-decision-docs:b'];
   assert.deepEqual(b.each, [2, 3, 4].map((p, i) => ['--set', `d475-${p}`, '--vote', ...(p === 2 ? redo : []), '--cap-credits', String([2350, 2700, 2750][i])]));
   assert.deepEqual(b.caps, [{ via: 'fixed', value: 2750, unit: 'credits' }]);
   assert.match(by('45b').superseded, /rows 71 and 71b/);
