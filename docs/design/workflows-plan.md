@@ -34,7 +34,12 @@ Claude native files. Those exports are slice 14.
 | 3a   | `run` checks and `done_when`, `flow verify <run-id>`                               | Make a stage pass only when Konductor has run its checks                                                | 1g                                   |
 | 11a  | First port of the review SOP                                                       | Run the adversarial review as a workflow                                                                | 2, 3a                                |
 | 3b   | `intent.writes` and command stages                                                 | Run a command as a stage, and be warned about stray changes                                             | 3a                                   |
-| 4    | Loops back to an earlier stage                                                     | Repeat a stage until a check passes, with a limit                                                       | 3a                                   |
+| 4a   | The loop keys and their checks in Rust                                             | Run `flow check` on a looping file                                                                      | 3a                                   |
+| 4b   | Repeat lines in the prompt, pass state and events                                  | Read two passes of a stage from a run state                                                             | 4a                                   |
+| 4c   | The runner repeats a body                                                          | Run a loop on the fake harness and see it end or exhaust                                                | 4a, 4b                               |
+| 4d   | Contract, stub and server for loops                                                | Read passes and repeat events from `flow view`                                                          | 4a, 4b, 4c                           |
+| 4e   | Loop controls and pass views in the canvas                                         | Draw a loop, run it and read each pass                                                                  | 4d                                   |
+| 4f   | The slice 4 release                                                                | Send a failed stage back to an earlier one, with a limit                                                | 4c, 4e                               |
 | 5    | Human gates                                                                        | Pause for approval or an answer                                                                         | 1g                                   |
 | 6    | Parallel stages                                                                    | Run review passes at the same time                                                                      | 1g                                   |
 | 7    | Reuse                                                                              | Include or extend another workflow                                                                      | 2                                    |
@@ -70,14 +75,19 @@ flowchart LR
     s1g --> s3a["3a"]
     s2 & s3a --> s11a["11a"]
     s3a --> s3b["3b"]
-    s3a --> s4["4"]
+    s3a --> s4a["4a"]
+    s4a --> s4b["4b"]
+    s4a & s4b --> s4c["4c"]
+    s4a & s4b & s4c --> s4d["4d"]
+    s4d --> s4e["4e"]
+    s4c & s4e --> s4f["4f"]
     s1g --> s5["5"]
     s1g --> s6["6"]
     s2 --> s7["7"]
     s7 --> s8["8"]
     s8 --> s9["9"]
     s8 --> s10["10"]
-    s4 & s6 --> s12["12"]
+    s4f & s6 --> s12["12"]
     s2 --> s13["13"]
     s2 & s3a --> s14["14"]
 ```
@@ -101,6 +111,12 @@ flowchart LR
 | 1j   | 1e                                   | The trust check it changes is the one 1e adds. The install paths it writes through are already in the build.                                               |
 | 2    | 1g                                   | A canvas control and an engine key ship together (D13), so the canvas must already run on the engine.                                                      |
 | 3a   | 1g                                   | A check key is a canvas control and an engine key together (D13), so the canvas must already run on the engine.                                            |
+| 4a   | 3a                                   | The loop keys are an engine key and a canvas control together (D13), so the canvas must already run on the engine.                                         |
+| 4b   | 4a                                   | The prompt and the state it records belong to the keys that 4a loads.                                                                                      |
+| 4c   | 4a, 4b                               | The runner reads the loaded keys and writes the state and events that 4b defines.                                                                          |
+| 4d   | 4a, 4b, 4c                           | The contract and stub need 4a. The real server serves what 4b and 4c write.                                                                                |
+| 4e   | 4d                                   | The page reads the contract and the server of 4d.                                                                                                          |
+| 4f   | 4c, 4e                               | The constant moves once, when the engine and the canvas both honor the keys (D13).                                                                         |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
 | 14   | 2, 3a                                | An export states outputs and param defaults (slice 2) and renders the checks (3a).                                                                         |
 
@@ -1123,6 +1139,86 @@ Slice 3 ships in two steps. 3a is in the first release. 3b is not.
 
 Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 
+## Slice 4: Loops
+
+Slice 4 sends a run back to an earlier stage when a stage fails, with a limit. The rules are in the
+[spec](workflows-spec.md#loops-slice-4). The slice has six steps, each its own pull request. Steps 4a to 4e leave the build
+slice constant at 3a, so a key of slice 4 reports `NOT_SUPPORTED_BY_THIS_BUILD` in every released build until 4f raises
+the constant in the engine and the stub together (D13). A test sets the constant to 4 to exercise each step.
+
+- **Why now:** a review stage that finds problems needs a way to send the work back, and the first ports write each round as
+  its own stage (see 11a). The limit rule keeps a loop from running without end.
+- **YAML keys:** `stages[].on_fail`, `stages[].max_iterations` and `stages[].on_exhausted`.
+- **Canvas:** a picker for `on_fail`, a number field for `max_iterations`, a `halt` or `continue` choice for
+  `on_exhausted`, a back edge in the graph, a pass counter and pass list in the Execution tab, and a pass choice in the
+  output view.
+- **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys and the three diagnostics. `getRun`
+  carries `iteration` and `passes`. `getRunEvents` carries `loop_repeat`. `getStageOutput` takes `iteration`.
+- **Tests:** per step below. The shared conformance corpus gains one file for each diagnostic and one valid loop file.
+
+### 4a: Format and checks in Rust
+
+- **Adds:** the three keys in the core crate: types, `flow check` and `flow show` output, the codes `LOOP_TARGET_INVALID`,
+  `LOOP_OVERLAP` and `LOOP_TOO_LONG`, the `MISSING_KEY` rule for `max_iterations` and `on_exhausted`, and the worst case
+  count.
+- **Needs:** 3a.
+- **Tests:** unit: each key's type and range, a target that is later or unknown, the same stage as entry and tail, two
+  bodies that touch and nest, and a worst case of exactly 100 and of 101. The key-slice test lists the three keys under
+  slice 4.
+- **Demo:** `flow check` on a looping file, with the test build, says ok, and on each broken file prints its code.
+
+### 4b: Prompt, state and events
+
+- **Adds:** the two repeat lines of `stage_prompt`, `iteration` and `passes` in the run state, `iteration` on
+  `stage_state` events, the `loop_repeat` event, and the stage record names `stages/<index>-<stage>.<k>.jsonl`.
+- **Needs:** 4a.
+- **Tests:** golden tests for the preamble with both lines, with the first line only, and with neither, and a test that
+  a stage outside a body gets the old preamble byte for byte. Unit: a state document and a log from before the change
+  still read, with `iteration` 1 and no passes.
+- **Demo:** none for a user. A fixture state with two passes reads back with both.
+
+### 4c: The runner repeats
+
+- **Adds:** the run rules: a failed tail with passes left resets its body and starts the entry, `LOOP_EXHAUSTED` with
+  `halt` and with `continue`, one state write for the end of a pass and the reset, an output baseline before every pass,
+  and the fake harness scripts that give a stage a different result on each pass. Stop, the dead-owner sweep, `resumeRun`
+  and `flow verify` behave as the spec says.
+- **Needs:** 4a, 4b.
+- **Tests:** functional, on the fake harness: a loop that passes on its second pass; a loop that is exhausted with `halt`
+  and with `continue`; `SESSION_FAILED`, `TIMEOUT` and `STOPPED` that never repeat; a stop between a failed tail and the
+  entry; a run whose owner is killed on each side of the state write; a resume from inside a body; unchanged outputs on a
+  repeat; and the one hour of checks across passes. A test fails if any loop runs past its limit.
+- **Demo:** `flow run` on a write and review recipe, with the fake script `fail, pass`, shows two passes of both stages.
+
+### 4d: Contract, stub and server
+
+- **Adds:** the contract and its version bump, the stub's validator with the three codes, the stub's run model with
+  `iteration`, `passes`, `loop_repeat` and the `getStageOutput` parameter, and the same on the real server.
+- **Needs:** 4a for the contract and the stub, and 4b and 4c for the real server. The contract and the stub can start
+  after 4a.
+- **Tests:** `npm run api:lint`, the drift test, the stub suite against the stub and against the real server, and the shared
+  corpus against both loaders.
+- **Demo:** `curl` on a run served by `flow view` shows `iteration`, `passes` and the repeat event.
+
+### 4e: The canvas page
+
+- **Adds:** the controls, the back edge, the pass counter and list, and the pass choice for stage output. The Designer keeps
+  every other byte of the file when it writes the three keys.
+- **Needs:** 4d.
+- **Tests:** Playwright: set the three keys and see them in the saved file, clear `on_fail` and see the other two keys
+  go, see a back edge, run a looping fake run and read both passes, pick the first pass's output. Real screenshots of the
+  Designer and the Execution tab go in the pull request and in the canvas guide.
+- **Demo:** you can draw a loop in the canvas, run it, and read each pass.
+
+### 4f: Release
+
+- **Adds:** the build slice constant moves to 4 in the engine and the stub, the user guide takes loops out of "Not in this
+  build" and gains a section and an example file, and `CHANGELOG.md` gets a line.
+- **Needs:** 4c, 4e.
+- **Checks:** the one-slice-per-key test passes. Re-check the Library's planned rows: one of them waits on a capability this
+  slice adds. A run by hand on each real harness shows a repeat.
+- **Demo:** you can send a failed stage back to an earlier one, with a limit.
+
 ## Slice 11a: SOP library, first port
 
 - **Why now:** it is the first release's proof that the format can carry a real procedure.
@@ -1407,9 +1503,7 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
   warning exits 0 or 6 (`cli/README.md` defines 6 as success with warnings). Re-check the Library's planned rows: one
   of them waits on a capability this slice adds. Demo: you can run a command as a stage and be warned when it changes
   other files.
-- **4, loops.** Adds `on_fail`, `max_iterations` and `on_exhausted`. Needs 3a. Re-check the Library's planned rows:
-  one of them waits on a capability this slice adds. Demo: you can send a failed stage back to an earlier one, with a
-  limit.
+- **4, loops.** Specified in [Slice 4: Loops](#slice-4-loops).
 - **5, human gates.** Adds the stage kinds `human_review` and `human_input`. Needs 1g. Re-check the Library's planned
   rows: one of them waits on a capability this slice adds. Demo: you can pause a run for an approval or an answer in
   the canvas.
