@@ -1208,8 +1208,9 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 - **Adds:** the run rules: a failed tail with passes left resets its body and starts the entry, `LOOP_EXHAUSTED` with
   `halt` and with `continue`, two state writes for a repeat, a per-pass prompt built at run time, an output baseline
   before every pass, every `done_when` check of the tail run once the result and outputs pass, the reason precedence for
-  mixed check ends, the change to the dead-owner sweep in `end_abandoned` (with no stage running, a `blocked` stage
-  stays as it is), the tail gate that runs every check (`gate_stage` in `core/src/checks.rs` returns the failed check
+  mixed check ends, the change to the dead-owner sweep in `end_abandoned` (with no stage running, the next `pending`
+  stage is blocked unless a tail with passes left is `blocked`; a test covers an exhausted `continue` loop followed by a
+  later loop), the tail gate that runs every check (`gate_stage` in `core/src/checks.rs` returns the failed check
   ids and whether a check could not start), the reason `LoopExhausted` with the code `LOOP_EXHAUSTED` in
   `core/src/result.rs`, a check that ran and failed set back to `deferred`, and fake harness scripts where a stage entry
   may be a list of replies, used in pass order with the last one repeating, while a plain entry keeps working. Stop,

@@ -1001,8 +1001,8 @@ run state lives](#run-stage-and-check-states)).
 - **Dead owner.** The sweep follows the rule of [Run, stage and check states](#run-stage-and-check-states). If the owner
   stops while the tail runs, the tail is `blocked` with `SESSION_FAILED`. If it stops after step 1 and before step 2,
   the tail is already `blocked` with its own reason and no stage changes. If it stops after step 2, the entry is the
-  next `pending` stage and is blocked with `SESSION_FAILED`. If it stops after an exhausted `continue` tail, the sweep
-  blocks the stage that was running, or changes no stage when none was. A `continue` tail that is the last stage starts
+  next `pending` stage and is blocked with `SESSION_FAILED`. If it stops while later stages follow an exhausted `continue` tail, the sweep blocks the stage that was running, or
+  else the next `pending` one. A `continue` tail that is the last stage starts
   nothing, and the run ends `halted` with exit code 1. The run reads `halted` in each case.
 - **Resume.** `resumeRun` starts a new run at the first stage that did not pass in the old run's last state, or an
   earlier one, as for any run. A kept stage has `iteration` 1 and no `passes` in the new run. If the body then repeats,
@@ -1255,8 +1255,8 @@ run id), for messages only, and nothing reads them to decide liveness. If a run'
 - `flow verify <run-id>` on a run that is still in progress exits 75.
 
 The sweep writes `halted` like this: the stage that was running is `blocked` with the reason `SESSION_FAILED`. With
-none running, a stage that is already `blocked` (a loop tail, see [the loop rules](#what-a-failure-does)) stays as it
-is, and otherwise the next `pending` stage is `blocked`. `exit_code` is 1, and `finished_at` is the time it was found.
+none running, the next `pending` stage is `blocked`, unless a loop tail is `blocked` with passes left (step 1 of a
+repeat, see [the loop rules](#what-a-failure-does)), in which case no stage changes. `exit_code` is 1, and `finished_at` is the time it was found.
 If every stage had `passed`, there is none to block, and the run reads as `passed` with `exit_code` 0. A run with a
 `blocked` stage never reads as `passed`.
 
