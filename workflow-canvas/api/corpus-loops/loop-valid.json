@@ -1,0 +1,49 @@
+{
+  "diagnostics": [],
+  "errors": 0,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 3
+    },
+    "valid": true
+  },
+  "view": {
+    "format": "konductor/1",
+    "intent": {
+      "outcome": "Write a feature and get it through review."
+    },
+    "name": "loop-valid",
+    "stages": [
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "write",
+        "range": {
+          "end_line": 7,
+          "line": 6
+        }
+      },
+      {
+        "agent": "k-quality-assurance",
+        "kind": "agent",
+        "name": "review",
+        "range": {
+          "end_line": 12,
+          "line": 8
+        }
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "report",
+        "range": {
+          "end_line": 14,
+          "line": 13
+        }
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "warnings": 0
+}

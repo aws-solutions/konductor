@@ -19,8 +19,8 @@
 # declared output, and a `run` check reads that line with `grep`. A stage whose
 # `done_when` check fails is blocked, and a blocked stage halts a sequential
 # run, so a question the context cannot answer stops the run before the
-# synthesis. There is no loop in the format yet, so a run cannot go back and
-# gather more; the questions file names what would answer each open question.
+# synthesis. This port has no loop, so a run cannot go back and gather
+# more; the questions file names what would answer each open question.
 # To go on, start the run again with those answers in the `answers` param: the
 # questions stage reads it as context the caller vouches for, beside what was
 # gathered. The SOP takes the same optional `answers`. Nothing checks that

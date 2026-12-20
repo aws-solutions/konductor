@@ -13,8 +13,13 @@ use crate::keys::{
     display_path, honored_names, is_stage_kind, status, KeyStatus, Slice, BUILD_SLICE,
     INTENT_STRING_FORM,
 };
-use crate::limits::{MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS, MAX_STAGES, MIN_STAGES};
-use crate::model::{Check, CheckKind, Intent, Stage, Workflow};
+use crate::limits::{
+    MAX_LOOP_ITERATIONS, MAX_LOOP_SESSIONS, MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS, MAX_STAGES,
+    MIN_ITERATIONS, MIN_STAGES,
+};
+use crate::model::{
+    Check, CheckKind, Intent, LoopRule, OnExhausted, Stage, Workflow, DEFAULT_MAX_ITERATIONS,
+};
 use crate::report::{quote, to_diagnostics, Problem, Seg, Span};
 use crate::rules::{
     code_points, decode_file, is_name, is_reserved_stage_name, is_semver, path_problem, NAME_RULE,
@@ -22,7 +27,7 @@ use crate::rules::{
 use crate::source::WorkflowSource;
 use crate::source_map::SourceMap;
 use crate::trust::TrustInputs;
-use crate::yaml::{load, Entry, Map, Node};
+use crate::yaml::{load, Entry, Map, Node, ScalarKind};
 
 /// The result of checking one workflow.
 #[derive(Debug)]
@@ -72,8 +77,9 @@ impl Checked {
 /// Checks the text of workflow `name` as a build at [`BUILD_SLICE`]. `name` is the file name without `.yml`, and must
 /// follow the name pattern. Prompt files are read through `source`.
 ///
-/// There is no way to check as a later slice: this engine reads no key beyond [`BUILD_SLICE`], so it would accept a
-/// key it ignores. How a build at another slice treats each key is [`crate::keys::status`].
+/// A build checks only the slice it is: a key beyond [`BUILD_SLICE`] is not read, so a build that took it would accept
+/// a key it ignores. The `preview-slice-4` feature raises [`BUILD_SLICE`] for tests and demos. How a build at another
+/// slice treats each key is [`crate::keys::status`].
 pub fn check_text(name: &str, text: &str, source: &dyn WorkflowSource) -> Checked {
     let build = BUILD_SLICE;
     let map = SourceMap::new(text);
@@ -89,6 +95,7 @@ pub fn check_text(name: &str, text: &str, source: &dyn WorkflowSource) -> Checke
         check_ids: BTreeSet::new(),
         declared_params: BTreeSet::new(),
         stage_infos: Vec::new(),
+        loops: Vec::new(),
         prompt_bytes: BTreeMap::new(),
         prompt_reads: BTreeMap::new(),
     };
@@ -159,6 +166,35 @@ fn stage_names(root: &Map) -> Vec<Option<String>> {
         .collect()
 }
 
+/// An `on_fail` as read, to be checked once every stage is known.
+struct LoopInfo {
+    /// The index of the tail stage.
+    index: usize,
+    /// The path and the span of the `on_fail` value, where the loop's diagnostics are reported.
+    at: Vec<Seg>,
+    span: Span,
+    target: String,
+    /// `None` when `max_iterations` or `on_exhausted` had a diagnostic, so the loop has no body.
+    max_iterations: Option<u32>,
+}
+
+/// The body of a loop that has no diagnostic: the stages from the entry to the tail.
+struct Body {
+    entry: usize,
+    tail: usize,
+    max_iterations: u32,
+    at: Vec<Seg>,
+    span: Span,
+}
+
+/// How a message names the stage at `index`: its name, or its place in the list when it has no usable name.
+fn stage_label(names: &[Option<String>], index: usize) -> String {
+    names
+        .get(index)
+        .and_then(Clone::clone)
+        .unwrap_or_else(|| format!("stage {}", index + 1))
+}
+
 pub(crate) struct Checker<'a> {
     name: &'a str,
     // The workflow text, to find where a match inside a value lies.
@@ -172,6 +208,8 @@ pub(crate) struct Checker<'a> {
     pub(crate) declared_params: BTreeSet<String>,
     // What the references of each stage need, to be checked once every stage is read.
     pub(crate) stage_infos: Vec<StageInfo>,
+    // The loops the stages declare, to be checked once every stage is read.
+    loops: Vec<LoopInfo>,
     // The bytes of each prompt file as read, for the trust hash.
     prompt_bytes: BTreeMap<String, Vec<u8>>,
     // What the source gave for each prompt file, the first time it was asked. Two stages that name one file get the
@@ -588,16 +626,23 @@ impl<'a> Checker<'a> {
                 complete = false;
                 continue;
             };
-            match self.read_stage(map, &item_at, &mut used) {
+            match self.read_stage(map, &item_at, index, &mut used) {
                 Some(stage) => stages.push(stage),
                 None => complete = false,
             }
         }
         self.check_references();
+        self.check_loops();
         complete.then_some(stages)
     }
 
-    fn read_stage(&mut self, map: &Map, at: &[Seg], used: &mut BTreeSet<String>) -> Option<Stage> {
+    fn read_stage(
+        &mut self,
+        map: &Map,
+        at: &[Seg],
+        index: usize,
+        used: &mut BTreeSet<String>,
+    ) -> Option<Stage> {
         let entries = self.entries(map, at, "stages[].");
         let name = match entries.get("name") {
             Some(entry) => self.read_stage_name(entry, &child(at, "name"), used),
@@ -671,6 +716,7 @@ impl<'a> Checker<'a> {
         let typed_input = entries
             .get("typed_input")
             .map(|entry| self.read_typed_input(entry, &child(at, "typed_input")));
+        let on_fail = self.read_loop(&entries, map, at, index);
         let declared: BTreeSet<String> = entries
             .get("outputs")
             .map(|entry| Self::well_formed_output_names(entry))
@@ -708,7 +754,162 @@ impl<'a> Checker<'a> {
             outputs: outputs.flatten().unwrap_or_default(),
             done_when: done_when.flatten().unwrap_or_default(),
             typed_input: typed_input.flatten().unwrap_or(false),
+            on_fail: on_fail.flatten(),
         })
+    }
+
+    /// The loop keys of a stage. `None` when the stage has no `on_fail`, and `Some(None)` after a report on one of the
+    /// three keys.
+    fn read_loop(
+        &mut self,
+        entries: &BTreeMap<&str, &Entry>,
+        map: &Map,
+        at: &[Seg],
+        index: usize,
+    ) -> Option<Option<LoopRule>> {
+        let Some(on_fail) = entries.get("on_fail") else {
+            if entries.contains_key("max_iterations") || entries.contains_key("on_exhausted") {
+                self.missing(map, at, "on_fail", Some("on_fail: <stage>"));
+            }
+            return None;
+        };
+        let fail_at = child(at, "on_fail");
+        let target = self.string_of(on_fail, &fail_at).map(str::to_string);
+        let max = entries
+            .get("max_iterations")
+            .map(|entry| self.read_max_iterations(entry, &child(at, "max_iterations")));
+        let exhausted = entries
+            .get("on_exhausted")
+            .map(|entry| self.read_on_exhausted(entry, &child(at, "on_exhausted")));
+        let target = target?;
+        let max = max.unwrap_or(Some(DEFAULT_MAX_ITERATIONS));
+        let exhausted = exhausted.unwrap_or(Some(OnExhausted::Halt));
+        let rule = match (max, exhausted) {
+            (Some(max_iterations), Some(on_exhausted)) => Some(LoopRule {
+                target: target.clone(),
+                max_iterations,
+                on_exhausted,
+            }),
+            _ => None,
+        };
+        self.loops.push(LoopInfo {
+            index,
+            at: fail_at,
+            span: on_fail.value_span(),
+            target,
+            max_iterations: rule.as_ref().map(|r| r.max_iterations),
+        });
+        Some(rule)
+    }
+
+    fn read_max_iterations(&mut self, entry: &Entry, at: &[Seg]) -> Option<u32> {
+        let Node::Scalar(scalar) = &entry.value else {
+            let message = "`max_iterations` must be a whole number.";
+            self.report(Code::WrongType, at, entry.value_span(), message);
+            return None;
+        };
+        if scalar.kind != ScalarKind::Int {
+            let message = "`max_iterations` must be a whole number.";
+            self.report(Code::WrongType, at, entry.value_span(), message);
+            return None;
+        }
+        match scalar.text.parse::<u32>() {
+            Ok(n) if (MIN_ITERATIONS..=MAX_LOOP_ITERATIONS).contains(&n) => Some(n),
+            _ => {
+                let message = format!(
+                    "`max_iterations` must be from {MIN_ITERATIONS} to {MAX_LOOP_ITERATIONS}."
+                );
+                self.report(Code::InvalidValue, at, entry.value_span(), message);
+                None
+            }
+        }
+    }
+
+    fn read_on_exhausted(&mut self, entry: &Entry, at: &[Seg]) -> Option<OnExhausted> {
+        match self.string_of(entry, at)? {
+            "halt" => Some(OnExhausted::Halt),
+            "continue" => Some(OnExhausted::Continue),
+            _ => {
+                let message = "`on_exhausted` must be `halt` or `continue`.";
+                self.report(Code::InvalidValue, at, entry.value_span(), message);
+                None
+            }
+        }
+    }
+
+    /// The rules that need every stage: the target of each `on_fail`, bodies that share a stage, and the most sessions a
+    /// run can start. A loop that has a diagnostic has no body.
+    fn check_loops(&mut self) {
+        let loops = std::mem::take(&mut self.loops);
+        let names = self.stage_names.clone();
+        let mut accepted: Vec<Body> = Vec::new();
+        for info in &loops {
+            let entry = names
+                .iter()
+                .position(|name| name.as_deref() == Some(info.target.as_str()))
+                .filter(|entry| *entry <= info.index);
+            let Some(entry) = entry else {
+                let message = format!(
+                    "`on_fail` must name this stage or an earlier one, and `{}` is neither.",
+                    info.target
+                );
+                self.report(Code::LoopTargetInvalid, &info.at, info.span, message);
+                continue;
+            };
+            let Some(max_iterations) = info.max_iterations else {
+                continue;
+            };
+            let body = Body {
+                entry,
+                tail: info.index,
+                max_iterations,
+                at: info.at.clone(),
+                span: info.span,
+            };
+            if let Some(earlier) = accepted
+                .iter()
+                .find(|other| other.entry <= body.tail && body.entry <= other.tail)
+            {
+                let message = format!(
+                    "The loop of `{}` shares a stage with the loop of `{}`.",
+                    stage_label(&names, body.tail),
+                    stage_label(&names, earlier.tail)
+                );
+                self.report(Code::LoopOverlap, &body.at, body.span, message);
+                continue;
+            }
+            accepted.push(body);
+        }
+        self.check_loop_sessions(&accepted, names.len().min(MAX_STAGES));
+    }
+
+    /// The most sessions a run can start: each stage counts the passes of the body that holds it, or 1.
+    fn check_loop_sessions(&mut self, bodies: &[Body], stages: usize) {
+        let passes = |stage: usize| {
+            bodies
+                .iter()
+                .find(|b| b.entry <= stage && stage <= b.tail)
+                .map_or(1, |b| b.max_iterations as usize)
+        };
+        let total: usize = (0..stages).map(passes).sum();
+        if total <= MAX_LOOP_SESSIONS {
+            return;
+        }
+        let mut running = 0;
+        let crossing = (0..stages).find(|stage| {
+            running += passes(*stage);
+            running > MAX_LOOP_SESSIONS
+        });
+        let Some(crossing) = crossing else { return };
+        let holder = bodies
+            .iter()
+            .find(|b| b.entry <= crossing && crossing <= b.tail)
+            .or_else(|| bodies.iter().rev().find(|b| b.tail < crossing));
+        let Some(body) = holder else { return };
+        let message = format!(
+            "A run of this workflow can start {total} sessions, and the most is {MAX_LOOP_SESSIONS}."
+        );
+        self.report(Code::LoopTooLong, &body.at, body.span, message);
     }
 
     fn read_typed_input(&mut self, entry: &Entry, at: &[Seg]) -> Option<bool> {

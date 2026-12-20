@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The key table: every key the format names, with the one slice that adds it.
 //!
-//! A build at slice N honors the keys of slices 1 to N. A key of a later slice is reported by name as
-//! `NOT_SUPPORTED_BY_THIS_BUILD`, so a file that needs a missing feature fails instead of running without it (D3).
-//! A key that no slice plans is not in this table and is `UNKNOWN_KEY`.
+//! A build at slice N honors the keys of slices 1 to N, except those of a slice in [`SKIPPED_SLICES`]. A key of a
+//! later slice, or of a skipped one, is reported by name as `NOT_SUPPORTED_BY_THIS_BUILD`, so a file that needs a
+//! missing feature fails instead of running without it (D3). A key that no slice plans is not in this table and is
+//! `UNKNOWN_KEY`.
 
 use std::fmt;
 
@@ -37,7 +38,22 @@ impl fmt::Display for Slice {
 }
 
 /// Which slice this build is. Raising it is how a slice ships.
+#[cfg(not(feature = "preview-slice-4"))]
 pub const BUILD_SLICE: Slice = Slice::step(3, 'a');
+
+/// With the `preview-slice-4` feature the build is slice 4, so the loop keys can be tested before the canvas can edit
+/// them. No release build enables the feature.
+#[cfg(feature = "preview-slice-4")]
+pub const BUILD_SLICE: Slice = Slice::whole(4);
+
+/// The slices that a build skips even when its slice is at or above them, because no engine code or canvas control
+/// serves their keys. A key of a skipped slice is `NOT_SUPPORTED_BY_THIS_BUILD`.
+pub const SKIPPED_SLICES: &[Slice] = &[Slice::step(3, 'b')];
+
+/// Whether a build at slice `build` honors the keys of `slice`: the slice is at or below the build and not skipped.
+pub fn is_honored(slice: Slice, build: Slice) -> bool {
+    slice <= build && !SKIPPED_SLICES.contains(&slice)
+}
 
 const S1: Slice = Slice::whole(1);
 const S2: Slice = Slice::whole(2);
@@ -160,7 +176,7 @@ pub enum KeyStatus {
 pub fn status(prefix: &str, name: &str, build: Slice) -> KeyStatus {
     match find(prefix, name) {
         None => KeyStatus::Unknown,
-        Some(e) if e.slice <= build => KeyStatus::Honored,
+        Some(e) if is_honored(e.slice, build) => KeyStatus::Honored,
         Some(e) => KeyStatus::Later(e.slice),
     }
 }
@@ -198,7 +214,7 @@ pub fn is_stage_kind(name: &str) -> bool {
 pub fn honored_names(prefix: &str, build: Slice) -> Vec<&'static str> {
     KEY_TABLE
         .iter()
-        .filter(|e| e.slice <= build)
+        .filter(|e| is_honored(e.slice, build))
         .filter_map(|e| e.path.strip_prefix(prefix))
         .filter(|rest| {
             !rest.is_empty() && !rest.contains('.') && !rest.contains('[') && !rest.contains('<')

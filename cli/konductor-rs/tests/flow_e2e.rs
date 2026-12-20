@@ -318,7 +318,7 @@ fn check_of_broken_files_exits_65_with_the_expected_codes() {
             "later-slice",
             good.replace(
                 "    agent: k-architect\n",
-                "    agent: k-architect\n    on_fail: stop\n",
+                "    agent: k-architect\n    parallel: stop\n",
             ),
             vec!["NOT_SUPPORTED_BY_THIS_BUILD"],
         ),

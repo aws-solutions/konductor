@@ -69,9 +69,9 @@
 #
 # A pass whose session dies without writing its file halts the run with no
 # verdict. The SOP re-spawns a failed pass once and then records it as MISSING
-# and goes on; this build has no retry key and no way to go on past a blocked
-# stage, since `on_fail` and `max_iterations` are a later slice. A run that
-# halts there writes no report, so its caller has to start it again.
+# and goes on; this port has no retry loop (`on_fail`, `max_iterations`) and no
+# way to go on past a blocked stage. A run that halts there writes no report, so
+# its caller has to start it again.
 #
 # The checker's rejection log goes to `{filter.log}`, its own declared output,
 # and not into the findings file the verdict counts from: a rejected CRITICAL

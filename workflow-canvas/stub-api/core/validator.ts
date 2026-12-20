@@ -27,6 +27,7 @@ import {
 } from './contract.ts';
 import { Reporter, type Segment, type Span } from './diagnostics.ts';
 import {
+  BUILD_SLICE,
   builtInKeys,
   CHECK_KEYS,
   GOAL_KEYS,
@@ -87,6 +88,8 @@ interface Context {
   reporter: Reporter;
   workflowName: string;
   source: SourceMap;
+  // The slice the build reads, which the loop keys of a later step raise.
+  build: Slice;
 }
 
 /**
@@ -96,10 +99,11 @@ interface Context {
 export function checkWorkflowText(
   text: string,
   workflowName: string,
+  build: Slice = BUILD_SLICE,
 ): CheckResult {
   const source = new SourceMap(text);
   const reporter = new Reporter(`${workflowName}.yml`, source);
-  const view = readWorkflow(text, { reporter, workflowName, source });
+  const view = readWorkflow(text, { reporter, workflowName, source, build });
   const diagnostics = reporter.diagnostics();
   const errors = diagnostics.length;
   const checkedView = errors === 0 && view ? view : null;
@@ -249,7 +253,7 @@ function readEntries(
 ): Map<string, MapEntry> {
   const seen = new Set<string>();
   const entries = new Map<string, MapEntry>();
-  const candidates = builtInKeys(table);
+  const candidates = builtInKeys(table, ctx.build);
   for (const entry of entriesOf(map)) {
     const keyPath = [...path, entry.keyText];
     const keySpan = spanOf(entry.key);
@@ -261,7 +265,7 @@ function readEntries(
       const message = `Unknown key ${quoteValue(entry.keyText)}.`;
       const suggestion = suggestKey(entry.keyText, candidates);
       ctx.reporter.report('UNKNOWN_KEY', keyPath, keySpan, message, suggestion);
-    } else if (isBuiltIn(slice)) {
+    } else if (isBuiltIn(slice, ctx.build)) {
       entries.set(entry.keyText, entry);
     } else {
       const message = `The key ${quoteValue(entry.keyText)} is not supported by this build. ${laterSlice(slice)}`;

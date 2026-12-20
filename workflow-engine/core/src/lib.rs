@@ -36,7 +36,7 @@ pub mod yaml;
 
 pub use check::{check_text, Checked};
 pub use diagnostic::{Code, Diagnostic, Severity};
-pub use keys::{Slice, BUILD_SLICE};
+pub use keys::{is_honored, Slice, BUILD_SLICE, SKIPPED_SLICES};
 pub use model::Workflow;
 pub use prompt::{runner_prompt, stage_prompt};
 pub use reference::{parse_reference, Reference, ReferenceError};

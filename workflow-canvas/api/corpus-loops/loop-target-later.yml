@@ -1,0 +1,10 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: Send a stage back to a later one.
+stages:
+  - name: write
+    agent: k-developer
+    on_fail: review
+  - name: review
+    agent: k-quality-assurance

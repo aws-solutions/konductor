@@ -25,11 +25,15 @@ pub enum Code {
     StageKindMissing,
     StageKindAmbiguous,
     NotSupportedByThisBuild,
+    // The loop codes of slice 4.
+    LoopTargetInvalid,
+    LoopOverlap,
+    LoopTooLong,
 }
 
 impl Code {
     /// Every code, in the order the spec lists them.
-    pub const ALL: [Code; 16] = [
+    pub const ALL: [Code; 19] = [
         Code::YamlSyntax,
         Code::YamlUnsupported,
         Code::NotAMapping,
@@ -46,6 +50,9 @@ impl Code {
         Code::StageKindMissing,
         Code::StageKindAmbiguous,
         Code::NotSupportedByThisBuild,
+        Code::LoopTargetInvalid,
+        Code::LoopOverlap,
+        Code::LoopTooLong,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -66,6 +73,9 @@ impl Code {
             Code::StageKindMissing => "STAGE_KIND_MISSING",
             Code::StageKindAmbiguous => "STAGE_KIND_AMBIGUOUS",
             Code::NotSupportedByThisBuild => "NOT_SUPPORTED_BY_THIS_BUILD",
+            Code::LoopTargetInvalid => "LOOP_TARGET_INVALID",
+            Code::LoopOverlap => "LOOP_OVERLAP",
+            Code::LoopTooLong => "LOOP_TOO_LONG",
         }
     }
 

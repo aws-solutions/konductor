@@ -6,6 +6,25 @@ mod common;
 use common::{check, check_with, codes, only, place, MemorySource, VALID};
 use workflow_core::Code;
 
+fn is_loop_code(code: Code) -> bool {
+    matches!(
+        code,
+        Code::LoopTargetInvalid | Code::LoopOverlap | Code::LoopTooLong
+    )
+}
+
+/// A workflow whose worst case is 101 sessions: five stages that loop alone 20 times, and one more stage.
+#[cfg(feature = "preview-slice-4")]
+fn too_long() -> String {
+    let mut text = VALID.to_string();
+    for n in 0..5 {
+        text.push_str(&format!(
+            "  - name: s{n}\n    agent: k-architect\n    on_fail: s{n}\n    max_iterations: 20\n"
+        ));
+    }
+    text
+}
+
 /// `VALID` with one piece of text swapped for another.
 fn edit(from: &str, to: &str) -> String {
     assert!(VALID.contains(from), "{from:?} is not in the base workflow");
@@ -23,7 +42,7 @@ fn a_valid_workflow_has_no_diagnostics_and_a_resolved_workflow() {
 }
 
 #[test]
-fn the_codes_are_the_sixteen_of_the_spec_in_its_order() {
+fn the_codes_are_those_of_the_spec_in_its_order() {
     let all: Vec<&str> = Code::ALL.iter().map(|c| c.as_str()).collect();
     assert_eq!(
         all,
@@ -44,6 +63,9 @@ fn the_codes_are_the_sixteen_of_the_spec_in_its_order() {
             "STAGE_KIND_MISSING",
             "STAGE_KIND_AMBIGUOUS",
             "NOT_SUPPORTED_BY_THIS_BUILD",
+            "LOOP_TARGET_INVALID",
+            "LOOP_OVERLAP",
+            "LOOP_TOO_LONG",
         ]
     );
 }
@@ -85,10 +107,32 @@ fn every_code_is_raised_by_some_case() {
             Code::NotSupportedByThisBuild,
             edit(
                 "    agent: k-architect",
-                "    agent: k-architect\n    on_fail: x",
+                "    agent: k-architect\n    parallel: x",
             ),
         ),
     ];
+    // The loop codes need a build that reads the loop keys.
+    #[cfg(feature = "preview-slice-4")]
+    let cases = {
+        let mut cases = cases;
+        cases.extend([
+            (
+                Code::LoopTargetInvalid,
+                edit(
+                    "    agent: k-architect",
+                    "    agent: k-architect\n    on_fail: nowhere",
+                ),
+            ),
+            (
+                Code::LoopOverlap,
+                format!(
+                    "{VALID}  - name: b\n    agent: k-architect\n    on_fail: b\n  - name: c\n    agent: k-architect\n    on_fail: b\n"
+                ),
+            ),
+            (Code::LoopTooLong, too_long()),
+        ]);
+        cases
+    };
     for (code, text) in &cases {
         assert!(
             check(text).diagnostics.iter().any(|d| d.code == *code),
@@ -97,7 +141,11 @@ fn every_code_is_raised_by_some_case() {
         );
     }
     let raised: Vec<Code> = cases.iter().map(|(code, _)| *code).collect();
-    assert_eq!(raised, Code::ALL);
+    let reachable: Vec<Code> = Code::ALL
+        .into_iter()
+        .filter(|code| cfg!(feature = "preview-slice-4") || !is_loop_code(*code))
+        .collect();
+    assert_eq!(raised, reachable);
 }
 
 #[test]
@@ -273,10 +321,10 @@ fn unknown_key_has_no_suggestion_when_nothing_is_near() {
 
 #[test]
 fn unknown_key_suggests_only_keys_the_build_honors() {
-    // `on_fai` is within 1 edit of `on_fail`, a key of slice 4, which this build does not honor.
+    // `paralle` is within 1 edit of `parallel`, a key of slice 6, which this build does not honor.
     let checked = check(&edit(
         "    agent: k-architect",
-        "    agent: k-architect\n    on_fai: x",
+        "    agent: k-architect\n    paralle: x",
     ));
     let d = only(&checked);
     assert_eq!(d.code, Code::UnknownKey);
@@ -882,15 +930,15 @@ fn a_stage_with_only_a_later_kind_key_is_reported_for_that_key_alone() {
 fn not_supported_by_this_build_carries_the_slice() {
     let checked = check(&edit(
         "    agent: k-architect",
-        "    agent: k-architect\n    on_fail: stop",
+        "    agent: k-architect\n    parallel: stop",
     ));
     let d = only(&checked);
     assert_eq!(d.code, Code::NotSupportedByThisBuild);
-    assert_eq!(d.path, "stages.plan.on_fail");
-    assert_eq!(d.slice.map(|s| s.to_string()).as_deref(), Some("4"));
+    assert_eq!(d.path, "stages.plan.parallel");
+    assert_eq!(d.slice.map(|s| s.to_string()).as_deref(), Some("6"));
     assert_eq!(
         d.message,
-        "`stages[].on_fail` is not supported by this build. Slice 4 adds it."
+        "`stages[].parallel` is not supported by this build. Slice 6 adds it."
     );
     assert_eq!((d.line, d.column), (8, 5));
 }

@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "LOOP_TOO_LONG",
+      "column": 14,
+      "end_column": 16,
+      "end_line": 26,
+      "file": "loop-too-long.yml",
+      "line": 26,
+      "path": "stages.s4.on_fail",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

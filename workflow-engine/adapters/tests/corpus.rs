@@ -191,10 +191,56 @@ fn the_files_of_the_corpus_match_each_other() {
     assert!(listed.is_subset(&cases), "a listed divergence has no .yml");
 }
 
+/// The loop cases: the loop keys are read only by a build with the `preview-slice-4` feature, so they sit in a folder
+/// of their own. Only this loader reads it until the stub reads the loop keys.
+#[cfg(feature = "preview-slice-4")]
+fn loop_corpus_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../workflow-canvas/api/corpus-loops")
+}
+
+#[cfg(feature = "preview-slice-4")]
+#[test]
+fn every_loop_case_gives_its_expected_result() {
+    let update = std::env::var_os("UPDATE_CORPUS").is_some();
+    let mut cases: Vec<PathBuf> = fs::read_dir(loop_corpus_dir())
+        .expect("the loop corpus folder")
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "yml"))
+        .collect();
+    cases.sort();
+    assert!(
+        cases.len() >= 6,
+        "the loop corpus has {} cases",
+        cases.len()
+    );
+    let mut wrong = Vec::new();
+    for path in cases {
+        let name = path.file_stem().unwrap().to_str().unwrap().to_string();
+        let text = fs::read_to_string(&path).unwrap();
+        let actual = rust_answer(&name, &text);
+        let expected_path = path.with_extension("json");
+        if update {
+            fs::write(&expected_path, format!("{}\n", actual.pretty())).unwrap();
+            continue;
+        }
+        let expected =
+            fs::read_to_string(&expected_path).unwrap_or_else(|_| panic!("{name}.json is missing"));
+        if json::parse(&expected).expect("expected JSON") != actual {
+            wrong.push(name);
+        }
+    }
+    assert!(wrong.is_empty(), "these loop cases differ: {wrong:?}");
+}
+
+/// A loop code is raised by a case of the loop folder, and every other code by a case of the main folder.
 #[test]
 fn every_diagnostic_code_is_in_the_corpus() {
+    #[cfg(not(feature = "preview-slice-4"))]
+    let folders = [corpus_dir()];
+    #[cfg(feature = "preview-slice-4")]
+    let folders = [corpus_dir(), loop_corpus_dir()];
     let mut seen = std::collections::BTreeSet::new();
-    for entry in fs::read_dir(corpus_dir()).unwrap() {
+    for entry in folders.iter().flat_map(|dir| fs::read_dir(dir).unwrap()) {
         let path = entry.unwrap().path();
         if path.extension().is_some_and(|e| e == "json")
             && !path.to_string_lossy().ends_with(".rust.json")
@@ -207,6 +253,10 @@ fn every_diagnostic_code_is_in_the_corpus() {
         }
     }
     for code in workflow_core::Code::ALL {
+        let is_loop = code.as_str().starts_with("LOOP_");
+        if is_loop && !cfg!(feature = "preview-slice-4") {
+            continue;
+        }
         assert!(
             seen.contains(code.as_str()),
             "no case has {}",

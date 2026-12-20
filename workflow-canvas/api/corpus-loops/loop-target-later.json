@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "LOOP_TARGET_INVALID",
+      "column": 14,
+      "end_column": 20,
+      "end_line": 8,
+      "file": "loop-target-later.yml",
+      "line": 8,
+      "path": "stages.write.on_fail",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}
