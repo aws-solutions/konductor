@@ -848,12 +848,12 @@ stages:
 ### Load rules
 
 - **Bodies do not overlap.** Two bodies share no stage (`LOOP_OVERLAP`), so loops do not nest. The diagnostic is at the
-  `on_fail` of the later tail, and the message names both tails.
+  `on_fail` of the later tail, and the message names the later tail and the first earlier tail it overlaps.
 - **A run has a worst case.** The worst case is the sum, over every stage, of its most passes: the `max_iterations` of its
   loop for a stage in a body, and 1 for any other. A worst case over 100 sessions is `LOOP_TOO_LONG`. Add the stages in
   file order. The stage that takes the total over 100 sets the position: the `on_fail` of the loop whose body holds it,
   or of the nearest loop before it when it is in no body, or of the first loop of the file when none comes before. A loop with `LOOP_TARGET_INVALID` or `LOOP_OVERLAP` counts
-  1 for each stage. `flow check` reports it, so no run starts on a file whose worst
+  1 for each of its stages, and a stage of such a loop is in no body. `flow check` reports it, so no run starts on a file whose worst
   case is over the cap. The cap bounds sessions, not time: each pass keeps the 30 minute stage limit.
 - **Every loop stops.** A loop has a limit by default, bodies do not nest, and the worst case has a cap. Nothing at run
   time raises a limit: no stage, param or agent output changes `max_iterations`. A resume starts a new run with a new
@@ -870,7 +870,7 @@ blocked, whatever the reason.
 
 When the result and the output evidence of a tail pass, the runner runs every `done_when` check of the tail and does not
 stop at the first failed one, so the failed check ids are all known. Every other stage stops at its first failed check.
-The later checks use the shared hour of [Limits](#limits). A check that cannot start, a stop or a session failure ends
+The later checks use the shared hour of [Limits](#limits). A check that cannot start or hits its limit, a stop or a session failure ends
 the remaining checks and halts the run, whatever the other checks did. Only checks that ran and failed make the pass
 repeatable. When the checks end in different ways, the reason is the first of `STOPPED`, `SESSION_FAILED`, `TIMEOUT`
 and `CHECK_FAILED` that applies.
@@ -878,9 +878,9 @@ and `CHECK_FAILED` that applies.
 When a pass of the tail fails and the tail has passes left (its pass number is below `max_iterations`), the runner:
 
 1. writes the tail `blocked` with its reason and leaves the run `running`, then appends the `stage_state` event;
-2. looks for a stop request, the look before the entry stage starts. A request ends the run here: the tail stays `blocked` with its own reason, the run is `halted` with exit code 1, and no repeat is recorded;
-3. otherwise writes a second state that moves the pass of every stage of the body to its `passes` and resets each of
-   them (below), then appends the `loop_repeat` event;
+2. looks for a stop request, the look at this step. A request ends the run here: the tail stays `blocked` with its own reason, the run is `halted` with exit code 1, and no repeat is recorded;
+3. otherwise writes a second state that moves the pass of every stage of the body to its `passes`, sets its `iteration` to the
+   number of the pass that starts, and resets each of them (below), then appends the `loop_repeat` event;
 4. starts the entry, and runs the body in file order until the tail passes or fails again.
 
 A reset sets the status of each stage of the body to `pending` and clears its `reported_outputs`, its `detail` and its
@@ -950,8 +950,8 @@ are those of the pass that passed.
 
 - `loop_repeat`: `{ entry, tail, iteration, reason }`, with the time and number every event has. `iteration` is the number
   of the pass that starts. It comes after the `stage_state` event that blocked the tail, and before the entry's `running`
-  event. The log is appended after the state. A replay compares the log with the state per stage and pass. It adds one
-  `loop_repeat` for each pass by which the tail's `iteration` exceeds the `loop_repeat` events logged, and then the
+  event. The log is appended after the state. A replay compares the log with the state per stage and pass. For each tail it adds
+  `loop_repeat` events until their count equals the length of the tail's `passes`, and then the
   `stage_state` events of the missing pass in order. `entry`, `tail` and `reason` come from the state and the workflow,
   and a replay never adds a repeat the state lacks.
 - `iteration` on a `stage_state` event of a stage in a body, from 1.
@@ -978,8 +978,8 @@ event is written for the reset. A run that repeats once logs the tail `blocked`,
 
 - **Stop.** A stop acts as in [Stopping a run](#stopping-a-run). A stop that arrives while a pass runs blocks that stage
   with `STOPPED`, and no repeat follows. A stop found after a tail failed, at step 2 above, leaves the tail as it is and
-  records no repeat. A stop that arrives after step 3 and before the entry starts is a stop between stages: it blocks the
-  entry with `STOPPED`, and the repeat stays recorded. A stop that arrives after the last session leaves the run as its
+  records no repeat. A stop that arrives after step 3 and before the entry starts is the ordinary look between stages: it
+  blocks the entry with `STOPPED`, and the repeat stays recorded. Both looks exist. A stop that arrives after the last session leaves the run as its
   stages make it: `passed`, or `halted` after an exhausted `continue` tail.
 - **Dead owner.** The sweep follows the rule of [Run, stage and check states](#run-stage-and-check-states). If the owner
   stops while the tail runs, the tail is `blocked` with `SESSION_FAILED`. If it stops after step 1 and before step 3, the
@@ -1015,7 +1015,9 @@ The canvas edits the three keys with controls and shows them in the graph and th
 - The canvas API contract takes the next minor version. The version carries the three keys on the stage, `iteration` and
   `passes` on a run stage, the `loop_repeat` event, `iteration` on `stage_state` and as a `getStageOutput` parameter,
   the three diagnostic codes, and the stage reason `LOOP_EXHAUSTED` under [Stage result](#stage-result). Every
-  passage of the contract that states the rules below is amended to match: the list of event types, the replay of
+  passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is
+  `running` or `blocked` and `pending` after it (after an exhausted `continue` tail, later stages may be `running`,
+  `passed` or `blocked`), a `halted` run has exactly one `blocked` stage (it has at least one), the list of event types, the replay of
   events into the state of `getRun` (a `loop_repeat` event sets the stages of its body to `pending`), a blocked stage
   ending the run as `halted` (a failed loop tail that repeats, or is exhausted with `continue`, is the exception),
   `halted` meaning a stage was blocked and the run stopped, the dead-owner sweep, and a stop between two stages.

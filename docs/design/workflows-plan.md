@@ -47,7 +47,7 @@ Claude native files. Those exports are slice 14.
 | 9    | Canvas patch editing                                                               | Edit a shipped workflow in the canvas                                                                   | 8                                    |
 | 10   | Customization in chat                                                              | Ask the agent to adapt a workflow                                                                       | 8                                    |
 | 11b  | Later SOP ports and `fallback_sop`                                                 | Run more SOPs as workflows                                                                              | 11a, 2 to 7                          |
-| 12   | Runner-only features                                                               | Use conditions, per-item stages, a budget and worktrees                                                 | 4, 6                                 |
+| 12   | Runner-only features                                                               | Use conditions, per-item stages, a budget and worktrees                                                 | 4f, 6                                |
 | 13   | The [planned keys](workflows-spec.md#planned-keys-slice-13)                        | Set `effort`, per-stage `model` and typed params                                                        | 2                                    |
 | 14   | Exports (14a Kiro, 14b Claude, 14c conformance)                                    | Write native Kiro and Claude files with `flow build`                                                    | 2, 3a                                |
 
@@ -182,7 +182,7 @@ later parts are not in the first release. Slice 14 is cut into 14a Kiro, 14b Cla
   `fake-clock.ts` are the model.
 - **The canvas shows only what the engine honors.** A control ships in the same step as the engine feature behind it
   (D13). Until then the canvas reports the key as `NOT_SUPPORTED_BY_THIS_BUILD`.
-- **The subset rule.** A build at slice N validates the keys of slices 1 to N. A key of a later slice is a named error,
+- **The subset rule.** A build at slice N validates the keys of slices 1 to N, except a slice in the list of skipped slices (3b, from 4a). A key of a later slice is a named error,
   `NOT_SUPPORTED_BY_THIS_BUILD`, that says which slice adds it (D3). The build slice is one constant. A test lists every
   key in the wire types with exactly one slice tag, and fails when a key has none, two, or a tag that no slice has.
 - **Tests per step.** Unit tests for the core, functional tests with the fake harness through the real adapters,
@@ -1146,7 +1146,7 @@ A failed stage can send the run back to an earlier stage, with a limit. The rule
 `BUILD_SLICE` at 3a, so a loop key reports `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 4f raises the constant in the
 engine (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine
 key and the canvas control reach a user in the same release (D13). 4a gives the engine's `check_text` a variant that takes the build slice, with `check_text` passing `BUILD_SLICE`, and
-gives the stub's `isBuiltIn` a build parameter that defaults to `BUILD_SLICE`. A test passes 4 to exercise each step. The variant is private to the crate and the tests, and `flow check`, `flow run` and
+gives the stub's `isBuiltIn` a build parameter that defaults to `BUILD_SLICE`. A test passes 4 to exercise each step, and the stub's `checkWorkflowText` takes the same optional build. The variant is private to the crate and the tests, and `flow check`, `flow run` and
 the canvas never call it. 4a rewrites the doc comment of `check_text` that says no later slice can be checked.
 
 Both files order slice 3b before 4, so raising the constant to 4 would also honor the 3b keys, which no engine or canvas
@@ -1161,13 +1161,14 @@ at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same list i
 - **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys and the three diagnostics. `getRun`
   carries `iteration` and `passes`. `getRunEvents` carries `loop_repeat`. `getStageOutput` takes `iteration`. The contract
   (`workflow-canvas/api/openapi.yaml`) takes the next minor version.
-- **Tests:** per step below. The shared set of conformance files has one file for each diagnostic and one valid loop file.
+- **Tests:** per step below. The loop cases of the shared conformance files sit in their own folder, which both loaders check at slice 4 through the
+  private variant. They hold one file for each diagnostic and one valid loop file.
 
 ### 4a: Format and checks in Rust
 
 - **Adds:** the build-slice parameter on the engine and stub loaders, and the list of skipped slices, used by every
   predicate that compares a slice with the build: `keys::status`, `keys::honored_names`, the key tests in
-  `core/tests/keys.rs` and the stub's `isBuiltIn`. Also the line about `BUILD_SLICE` in `workflow-engine/README.md`, the
+  `core/tests/keys.rs` and the stub's `isBuiltIn`. Also the line about `BUILD_SLICE` in `workflow-engine/README.md` and the module comment in `keys.rs`, the
   three keys in the core crate (types, `flow check` and `flow show` output), the codes `LOOP_TARGET_INVALID`,
   `LOOP_OVERLAP` and `LOOP_TOO_LONG`, the `MISSING_KEY` rule for `max_iterations` and `on_exhausted`, and the worst case
   count.
@@ -1175,7 +1176,7 @@ at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same list i
 - **Tests:** unit: each key's type and range, a target that is later or unknown, an entry that is its own tail, two bodies
   that touch, the position of each diagnostic, a worst case of exactly
   100 and of 101, and a build at slice 4 that still reports `intent.writes` and `stages[].run` as unsupported.
-- **Demo:** with `BUILD_SLICE` at 4 in a test build, `flow check` on a looping file says ok, and on each broken file
+- **Demo:** in a local build with `BUILD_SLICE` edited to 4, `flow check` on a looping file says ok, and on each broken file
   prints its code.
 
 ### 4b: Prompt, state and events
@@ -1187,7 +1188,8 @@ at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same list i
 - **Needs:** 4a.
 - **Tests:** golden tests for a first pass, a later pass with failed checks, a later pass with none, a stage that is its
   own entry and a stage whose prompt has a param reference, and a test that a stage outside a body gets a byte for byte
-  identical preamble. A replay test where the log lags the state by one repeat. Unit: a state document and a
+  identical preamble. A replay test where the log lags the state by one repeat, and one where the state was written at step 3 with no
+  `loop_repeat` logged. Unit: a state document and a
   log with no `iteration` read as pass 1 with no passes.
 - **Demo:** you can read both passes of a stage from a fixture run state.
 
@@ -1204,18 +1206,18 @@ at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same list i
   and with `continue`; `SESSION_FAILED`, `TIMEOUT` and `STOPPED` that never repeat; a stop between a failed tail and the
   entry; a tail with one check that fails and one that cannot start; a run whose owner is killed on each side of the state write; a resume from inside a body, with the kept pass recorded in `passes` when the body repeats; unchanged outputs on a
   repeat; and the one hour of checks across passes. A test fails if any loop runs past its limit.
-- **Demo:** with `BUILD_SLICE` at 4 in a test build, `flow run` on a write and review recipe with the fake script
+- **Demo:** in a local build with `BUILD_SLICE` edited to 4, `flow run` on a write and review recipe with the fake script
   `fail, pass` shows two passes of both stages.
 
 ### 4d: Contract, stub and server
 
-- **Adds:** the contract version (with the three amended sentences: event replay, a blocked stage ends the run, and `halted`), the stub validator with the three codes, the stub run model with `iteration`, `passes`,
-  `loop_repeat` and the `getStageOutput` parameter with its 400 for a bad `iteration`, and the same on the real server.
+- **Adds:** the contract version (with every amended passage listed in the spec's Loop canvas section), the stub validator with the three codes, the stub run model with `iteration`, `passes`,
+  `loop_repeat`, the reason `LOOP_EXHAUSTED` and the `getStageOutput` parameter with its 400 for a bad `iteration`, and the same on the real server.
 - **Needs:** 4a for the contract and the stub, and 4b and 4c for the real server. The contract and the stub can start
   after 4a.
 - **Tests:** `npm run api:lint`, the drift test, the stub suite against the stub and against the real server, and the
   shared conformance files against both loaders.
-- **Demo:** `curl` on a run served by `flow view` shows `iteration`, `passes` and the repeat event.
+- **Demo:** in the same local build, `curl` on a run served by `flow view` shows `iteration`, `passes` and the repeat event.
 
 ### 4e: The canvas page
 
@@ -1223,7 +1225,7 @@ at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same list i
   keeps every other byte of the file when it writes the three keys, and writes no key for a control the user leaves alone.
 - **Needs:** 4d.
 - **Tests:** Playwright: set the three keys and see them in the saved file, clear `on_fail` and see the other two keys go,
-  see a back edge, run a looping fake run and read both passes, pick the first pass's output. Real screenshots of the
+  see a back edge, a run with two blocked stages, run a looping fake run and read both passes, pick the first pass's output. Real screenshots of the
   Designer and the Execution tab, light and dark, go in the pull request and in the canvas guide.
 - **Demo:** you can draw a loop in the canvas, run it and read each pass.
 

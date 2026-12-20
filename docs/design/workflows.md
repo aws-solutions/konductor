@@ -233,7 +233,7 @@ stages:
 
 - **D1. One YAML file per workflow, with an ordered list of stages.** Why: a flat list reads in order, and it maps onto
   Kiro's `sequence` and Claude's `pipeline()`, which keeps exports possible. Rejected: Kiro's node tree, which authors
-  nest; JSON, which has no comments. Consequences: parallel stages (slice 6) need a new stage kind. Loops (slice 4) are stage keys, see [Loops](workflows-spec.md#loops-slice-4).
+  nest; JSON, which has no comments. Consequences: parallel stages (slice 6) need a new stage kind. Loops (slice 4) are stage keys ([Loops](workflows-spec.md#loops-slice-4)).
 - **D2. The workflow name is the file name.** Why: a separate `name` key lets lookup, the canvas and the runner
   disagree, so `flow run a` could run workflow `b`. Rejected: a winning `name` key lets two files claim one name.
   Consequences: a file rename renames the workflow.
@@ -1853,7 +1853,7 @@ sequenceDiagram
         Runner->>Session: start a fresh session with the stage prompt
         Session-->>Runner: final message with the result line, and files written
         Runner->>Runner: check the result, the declared outputs and the done_when checks
-        Runner->>Runner: pass the stage if all hold, else block it and halt the run
+        Runner->>Runner: pass the stage if all hold, else block it and halt the run (a loop tail may repeat instead)
     end
 ```
 
