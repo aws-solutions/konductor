@@ -890,8 +890,8 @@ When a pass of the tail fails and the tail has passes left (its pass number is b
 3. starts the entry, after the look for a stop request that precedes every stage, and runs the body in file order until
    the tail passes or fails again.
 
-A reset sets the status of each stage of the body to `pending` and clears its `reason`, its `detail` and its
-`reported_outputs`. The runner records each output baseline again before the pass.
+A reset sets the status of each stage of the body to `pending` and clears its `reason`, its `detail`, its
+`reported_outputs` and its entry in the output hashes. The runner records each output baseline again before the pass.
 
 A tail that passes ends the loop, and the run goes on to the stage after the tail.
 
@@ -987,8 +987,8 @@ run state lives](#run-stage-and-check-states)).
   a kept run stays, and a run of 100 sessions can hold more than a run with no loop.
 - **`getStageOutput`** takes an optional `iteration` (a query parameter, from 1). Without it, it serves the newest pass.
   An `iteration` that is not an integer from 1 to 20 is 400 `bad_request`. A pass with no record answers 404
-  `no_output`. No capability flag marks the parameter: a client reads the contract version, because a server below it
-  ignores `iteration` and serves the newest pass. A stage of a run read through `getRun` carries `iteration` and
+  `no_output`. A server that honors the parameter lists `stageOutputIteration` in `capabilities`, and a client that does not find it
+  offers no pass choice. A stage of a run read through `getRun` carries `iteration` and
   `passes`, and its `output_bytes` is that of the newest pass.
 
 ### Stop, resume and verify with repeats
@@ -1001,9 +1001,8 @@ run state lives](#run-stage-and-check-states)).
 - **Dead owner.** The sweep follows the rule of [Run, stage and check states](#run-stage-and-check-states). If the owner
   stops while the tail runs, the tail is `blocked` with `SESSION_FAILED`. If it stops after step 1 and before step 2,
   the tail is already `blocked` with its own reason and no stage changes. If it stops after step 2, the entry is the
-  next `pending` stage and is blocked with `SESSION_FAILED`. If it stops while later stages follow an exhausted `continue` tail, the sweep blocks the stage that was running, or
-  else the next `pending` one. A `continue` tail that is the last stage starts
-  nothing, and the run ends `halted` with exit code 1. The run reads `halted` in each case.
+  next `pending` stage and is blocked with `SESSION_FAILED`. If it stops while later stages follow an exhausted `continue` tail, the sweep blocks the stage that was running,
+  or else the next `pending` one. A `continue` tail that is the last stage starts nothing, and the run ends `halted` with exit code 1. The run reads `halted` in each case.
 - **Resume.** `resumeRun` starts a new run at the first stage that did not pass in the old run's last state, or an
   earlier one, as for any run. A kept stage has `iteration` 1 and no `passes` in the new run. If the body then repeats,
   the kept pass is recorded in `passes` as pass 1 with status `passed`, and `getStageOutput` answers 404 `no_output` for
@@ -1029,7 +1028,7 @@ The canvas edits the three keys with controls and shows them in the graph and th
 - The graph draws one back edge from the tail to the entry, labelled with `max_iterations`. When the entry is the tail,
   the edge is a loop on that stage.
 - The Execution tab shows `pass <k> of <n>` on a stage of a body, lists the earlier passes with their reasons, and lets
-  the output view pick a pass. A stage blocked with `LOOP_EXHAUSTED` shows the reason of its last pass.
+  the output view pick a pass. A stage blocked with `LOOP_EXHAUSTED` shows its `detail`, which starts with `Last pass ended with <reason>.`
 - The canvas API contract takes the next minor version. The version carries the three keys on the stage, `iteration` and
   `passes` on a run stage, the `loop_repeat` event, `iteration` on `stage_state` and as a `getStageOutput` parameter,
   the three diagnostic codes, and the stage reason `LOOP_EXHAUSTED` under [Stage result](#stage-result). Every passage
@@ -1255,8 +1254,8 @@ run id), for messages only, and nothing reads them to decide liveness. If a run'
 - `flow verify <run-id>` on a run that is still in progress exits 75.
 
 The sweep writes `halted` like this: the stage that was running is `blocked` with the reason `SESSION_FAILED`. With
-none running, the next `pending` stage is `blocked`, unless a loop tail is `blocked` with passes left (step 1 of a
-repeat, see [the loop rules](#what-a-failure-does)), in which case no stage changes. `exit_code` is 1, and `finished_at` is the time it was found.
+none running, the next `pending` stage is `blocked`, unless a stage is `blocked` with a reason other than `LOOP_EXHAUSTED` (step 1 of a
+loop repeat, see [the loop rules](#what-a-failure-does)), in which case no stage changes. `exit_code` is 1, and `finished_at` is the time it was found.
 If every stage had `passed`, there is none to block, and the run reads as `passed` with `exit_code` 0. A run with a
 `blocked` stage never reads as `passed`.
 

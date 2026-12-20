@@ -1209,7 +1209,7 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
   `halt` and with `continue`, two state writes for a repeat, a per-pass prompt built at run time, an output baseline
   before every pass, every `done_when` check of the tail run once the result and outputs pass, the reason precedence for
   mixed check ends, the change to the dead-owner sweep in `end_abandoned` (with no stage running, the next `pending`
-  stage is blocked unless a tail with passes left is `blocked`; a test covers an exhausted `continue` loop followed by a
+  stage is blocked unless a stage is `blocked` with a reason other than `LOOP_EXHAUSTED`; a test covers an exhausted `continue` loop followed by a
   later loop), the tail gate that runs every check (`gate_stage` in `core/src/checks.rs` returns the failed check
   ids and whether a check could not start), the reason `LoopExhausted` with the code `LOOP_EXHAUSTED` in
   `core/src/result.rs`, a check that ran and failed set back to `deferred`, and fake harness scripts where a stage entry
@@ -1229,7 +1229,7 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 
 - **Adds:** the contract version (with every amended passage listed in the spec's Loop canvas section), the stub
   validator with the three codes, the reason list of the contract, the stub run model with `iteration`, `passes`,
-  `loop_repeat`, the reason `LOOP_EXHAUSTED` and the `getStageOutput` parameter with its 400 for a bad `iteration`, and
+  `loop_repeat`, the reason `LOOP_EXHAUSTED` and the `getStageOutput` parameter with its 400 for a bad `iteration` and the `stageOutputIteration` capability, and
   the same on the real server. The `diagnostics` example in `openapi.yaml` that uses `on_fail` moves to a key that stays
   unsupported.
 - **Needs:** 4a for the contract and the stub, and 4b and 4c for the real server.
@@ -1239,7 +1239,7 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 
 ### 4e: The canvas page
 
-- **Adds:** the controls, the back edge, the pass counter and list, and the pass choice for stage output, and one plain
+- **Adds:** the controls, the back edge, the pass counter and list, and the pass choice for stage output (shown only with the `stageOutputIteration` capability), and one plain
   sentence for `LOOP_EXHAUSTED` with a Playwright case. The Designer keeps every other byte of the file when it writes
   the three keys, and writes no key for a control the user leaves alone.
 - **Needs:** 4d.
