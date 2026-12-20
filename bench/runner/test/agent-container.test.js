@@ -121,9 +121,10 @@ test('an image that is not on the host is refused before anything starts (the be
 });
 
 test('only kiro-cli arms and plain tasks run in the container; the pins are row 70\'s', () => {
-  const problems = containerProblems({ arms: [{ id: 'cc', runtime: 'claude-code' }, { id: 'p', plant: true }], tasks: [{ id: 'r', real: 'x' }], harnessId: (a) => a.runtime || 'kiro-cli' });
+  const { descriptorOf } = require('../lib/harness/runtime.js');
+  const problems = containerProblems({ arms: [{ id: 'cc', runtime: 'claude-code' }, { id: 'k' }, { id: 'p', plant: true }], tasks: [{ id: 'r', real: 'x' }], descriptor: (a) => descriptorOf(a.runtime ?? 'kiro-cli') });
   assert.equal(problems.length, 3);
-  assert.match(problems.join('\n'), /kiro-cli arms only.*\n.*plant arm.*\n.*real-repository task/s);
+  assert.match(problems.join('\n'), /arm cc: .*supports containerIsolation \(this one is Claude Code\).*\n.*plant arm.*\n.*real-repository task/s);
   assert.equal(PINS.kiroSha256.length, 64);
   assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'workspace', 'run-harbor-pilot.js'), 'utf8'), /PINS\.kiroSha256/);
 });

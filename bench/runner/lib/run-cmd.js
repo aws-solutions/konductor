@@ -673,7 +673,7 @@ async function cmdRun(opts, deps = {}) {
   requireRunBudget({ free: isFreeRun({ opts }), budget: budgetCredits, budgetFlag });
   const { maxAuthFailures, maxToolCalls, seed, isolate, envKeep } = runLimitsOpt(opts);
   if (isolate === 'container') {
-    const problems = require('./agent-container.js').containerProblems({ arms, tasks, harnessId: (a) => harnessFor(a).id });
+    const problems = require('./agent-container.js').containerProblems({ arms, tasks, descriptor: (a) => descriptorOf(harnessFor(a).id) });
     if (problems.length) throw new Error(problems.join('\n'));
   }
   const { pairOrder, fillBudget } = fillOpts(opts, budgetCredits);

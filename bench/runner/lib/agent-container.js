@@ -49,10 +49,11 @@ function rowSteps(sha) {
 }
 
 /** Why `--isolate container` cannot run these arms and tasks: a list of reasons, empty when it can. */
-function containerProblems({ arms, tasks, harnessId }) {
+function containerProblems({ arms, tasks, descriptor }) {
   const out = [];
   for (const arm of arms) {
-    if (harnessId(arm) !== 'kiro-cli') out.push(`arm ${arm.id}: --isolate container runs kiro-cli arms only (this one is ${harnessId(arm)})`);
+    const d = descriptor(arm);
+    if (!d.supports?.containerIsolation) out.push(`arm ${arm.id}: --isolate container runs only harnesses whose descriptor supports containerIsolation (this one is ${d.label ?? d.id})`);
     if (arm.plant) out.push(`arm ${arm.id}: a plant arm keeps its own walls; run it without --isolate container`);
   }
   for (const t of tasks) if (t.real !== undefined) out.push(`task ${t.id}: a real-repository task keeps its own isolation; run it without --isolate container`);

@@ -24,10 +24,10 @@ function inSandbox(scratch, script, opts = {}) {
 }
 
 test('sandbox-exec is an --isolate mode beside unshare and none, and auto picks it only on macOS', () => {
-  assert.deepEqual(ISOLATE_MODES, ['auto', 'unshare', 'sandbox-exec', 'none']);
+  assert.deepEqual(ISOLATE_MODES, ['auto', 'unshare', 'sandbox-exec', 'container', 'none']);
   assert.equal(autoMode('darwin'), 'sandbox-exec');
   assert.equal(autoMode('linux'), 'unshare');
-  assert.throws(() => resolveIsolation('chroot'), /--isolate must be one of auto, unshare, sandbox-exec, none/);
+  assert.throws(() => resolveIsolation('chroot'), /--isolate must be one of auto, unshare, sandbox-exec, container, none/);
 });
 
 test('--isolate sandbox-exec aborts when its probe fails', () => {

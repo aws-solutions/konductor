@@ -11,7 +11,7 @@ module.exports = Object.freeze({
   armPrefix: 'tpl-',
   costUnit: 'usd',
   streamFormat: 'template-jsonl',
-  supports: Object.freeze({ trace: false, stopOn: false, effort: false, runCreditLimit: false, multiTurn: false, freshSessions: false, capCommands: false, skillStudy: false, agentEngine: false, prepareOnly: false, armConfig: false }),
+  supports: Object.freeze({ trace: false, stopOn: false, effort: false, runCreditLimit: false, multiTurn: false, freshSessions: false, capCommands: false, skillStudy: false, agentEngine: false, prepareOnly: false, armConfig: false, containerIsolation: false }),
   flags: Object.freeze({
     own: Object.freeze([]),
     refused: Object.freeze({ effort: 'the template agent takes no effort level' }),

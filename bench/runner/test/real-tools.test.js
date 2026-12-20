@@ -130,7 +130,9 @@ test('only fetch.js can reach the network', () => {
   const offenders = [];
   for (const dir of dirs) {
     // contamination.js holds the command patterns it looks for in a finished run; it never runs them.
-    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.js') && n !== 'fetch.js' && n !== 'contamination.js')) {
+    // egress-proxy.js is the allow-list proxy egress.js starts inside a trial's own proxy container (never in the bench
+    // process); it forwards only to allowed hosts, which egress.test.js checks on loopback.
+    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.js') && !['fetch.js', 'contamination.js', 'egress-proxy.js'].includes(n))) {
       const text = fs.readFileSync(path.join(dir, f), 'utf8');
       if (net.test(text)) offenders.push(f);
     }
