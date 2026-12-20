@@ -855,7 +855,8 @@ stages:
   order, and a loop overlaps only an earlier loop that has no diagnostic. The diagnostic is at the `on_fail` of the
   later tail, and the message names the later tail and the first earlier tail it overlaps.
 - **A run has a worst case.** The worst case is the sum, over every stage, of its most passes: the `max_iterations` of
-  its loop for a stage in a body, and 1 for any other. A worst case over 100 sessions is `LOOP_TOO_LONG`. Only a loop
+  its loop for a stage in a body, and 1 for any other. A worst case over 100 sessions is `LOOP_TOO_LONG`. A file has at most 40 stages, so only a loop can take the total
+  over 100. Only a loop
   with no diagnostic has a body, and a stage of a loop with a diagnostic counts 1. Add the stages in file order. The
   stage that takes the total over 100 sets the position, which is the `on_fail` of its own loop, or of the nearest
   earlier loop with no diagnostic when it is in no body. `flow check` reports it, so no run starts on a file whose worst
@@ -893,7 +894,7 @@ A reset sets the status of each stage of the body to `pending` and clears its `r
 
 A tail that passes ends the loop, and the run goes on to the stage after the tail.
 
-When the tail fails on its last pass, the loop is **exhausted**. The tail is `blocked` with the reason `LOOP_EXHAUSTED`,
+When the tail fails on its last pass with a repeatable reason, the loop is **exhausted**. The tail is `blocked` with the reason `LOOP_EXHAUSTED`,
 and its `detail` starts with `Last pass ended with <reason>.` and, when checks failed, `Failed checks: <ids>.`
 
 - **`halt`** writes the run as `halted` with exit code 1 at once, as any blocked stage does. Later stages stay
@@ -933,7 +934,7 @@ The last pass ended at stage <tail> with <reason>. Failed checks: <ids>.
 - The lines carry no message text and no command output, so a check's output never reaches a prompt through them. A
   stage that needs more reads the files it wrote and the record of the pass before ([Output
   files](#output-files-of-a-pass)).
-- A rendered prompt of a stage in a body may be at most 102400 minus 8192, which is 94208 bytes (64 check ids of up to 66 bytes, two stage names and fixed text fit in 8192), so a repeat never
+- A rendered prompt of a stage in a body may be at most 102400 minus 8192, which is 94208 bytes (8192 bytes cover 64 check ids, two stage names and the fixed text), so a repeat never
   passes the limit of [Limits](#limits). A longer one is refused when the run starts, as the limit is for any prompt
   (exit 64, and 422 `bad_params` on the canvas), and the message names 94208.
 - The golden tests cover five prompts: a first pass, a later pass with failed checks, a later pass with none, a later
@@ -949,8 +950,8 @@ and a reader takes `iteration` as 1 and `passes` as `[]`.
   `detail` are `null` for a pass that passed. A stage with no earlier pass has `[]`. The list holds at most 19 entries.
 
 A check keeps the states of [Run, stage and check states](#run-stage-and-check-states), and changes state only when it
-runs. A check that ran and failed is `deferred`, even when an earlier pass made it `verified`, and a later pass that
-passes it makes it `verified`. A reset leaves the check states of the body as they are until each stage runs again. The
+runs. A check state is that of the last time the check ran, which may be an earlier pass: a failed run makes it
+`deferred`, and a later passing run makes it `verified`. A reset leaves the check states of the body as they are until each stage runs again. The
 hashes of a stage's declared outputs are those of the pass that passed. Console lines are numbered per stage, and the
 numbering continues across passes. A typed input window and the ACP request cap are per session, so each pass has its
 own.
@@ -961,7 +962,7 @@ own.
   number of the pass that starts. It comes after the `stage_state` event that blocked the tail, and before the entry's
   `running` event. The log is appended after the state. A replay compares the log with the state per stage and pass. For
   each missing repeat of a tail, in order, it adds the tail's `blocked` event, then `loop_repeat`, then the
-  `stage_state` events of the new pass, until the `loop_repeat` count equals the length of the tail's `passes`. A
+  `stage_state` events that the state shows for the new pass (never `pending` ones), until the `loop_repeat` count equals the length of the tail's `passes`. A
   missing `blocked` event is added even when no repeat follows. `entry`, `tail` and `reason` come from the state and the
   workflow, and a replay never adds a repeat the state lacks.
 - `iteration` on a `stage_state` event of a stage in a body, from 1.
