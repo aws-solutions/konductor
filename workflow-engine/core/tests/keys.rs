@@ -443,6 +443,9 @@ fn with_effective_key(path: &str) -> String {
         "stages[].prompt_file" => stage("    prompt_file: plan.md\n"),
         "stages[].outcome" => stage("    outcome: A plan.\n"),
         "stages[].typed_input" => stage("    typed_input: true\n"),
+        "stages[].on_fail" => stage("    on_fail: plan\n"),
+        "stages[].max_iterations" => stage("    on_fail: plan\n    max_iterations: 5\n"),
+        "stages[].on_exhausted" => stage("    on_fail: plan\n    on_exhausted: continue\n"),
         "stages[].outputs" | "stages[].outputs.<name>" => {
             stage("    outputs:\n      design: DESIGN.md\n")
         }
@@ -475,6 +478,14 @@ fn every_key_this_build_honors_changes_the_resolved_workflow() {
             "stages[].done_when" => check(&with_checks_only())
                 .workflow
                 .expect("a base with a check"),
+            // The two keys of a loop differ from the defaults of a loop that has only `on_fail`.
+            "stages[].max_iterations" | "stages[].on_exhausted" => check(&VALID.replacen(
+                "    agent: k-architect",
+                "    agent: k-architect\n    on_fail: plan",
+                1,
+            ))
+            .workflow
+            .expect("a base with a loop"),
             _ => base.clone(),
         };
         assert_ne!(

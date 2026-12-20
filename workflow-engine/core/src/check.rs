@@ -880,6 +880,7 @@ impl<'a> Checker<'a> {
             }
             accepted.push(body);
         }
+        // Stages past the limit are not read, and `stages` reports their count once.
         self.check_loop_sessions(&accepted, names.len().min(MAX_STAGES));
     }
 

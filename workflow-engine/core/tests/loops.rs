@@ -74,7 +74,7 @@ fn on_fail_that_names_no_stage_or_a_later_stage_is_loop_target_invalid_at_the_va
         let d = only(&checked);
         assert_eq!(d.code, Code::LoopTargetInvalid, "{target}");
         assert_eq!(d.path, "stages.first.on_fail");
-        assert_eq!((d.line, d.column), (8, 15), "{target}");
+        assert_eq!((d.line, d.column), (8, 14), "{target}");
     }
 }
 
@@ -86,7 +86,7 @@ fn on_fail_must_be_a_string() {
 
 #[test]
 fn max_iterations_is_a_whole_number_from_2_to_20() {
-    for value in ["2", "20"] {
+    for value in ["2", "20", "+5"] {
         let checked = check(&workflow(&[(
             "fix",
             &format!("on_fail: fix\nmax_iterations: {value}"),
@@ -160,6 +160,25 @@ fn bodies_that_share_a_stage_are_loop_overlap_at_the_later_tail() {
         ("d", "on_fail: a"),
     ]);
     assert_eq!(codes(&check(&nested)), ["LOOP_OVERLAP"]);
+}
+
+#[test]
+fn the_message_of_an_overlap_names_the_first_earlier_tail_it_shares_a_stage_with() {
+    let text = workflow(&[
+        ("a", ""),
+        ("b", "on_fail: a"),
+        ("c", ""),
+        ("d", "on_fail: c"),
+        ("e", "on_fail: a"),
+    ]);
+    let checked = check(&text);
+    let d = only(&checked);
+    assert_eq!(d.code, Code::LoopOverlap);
+    assert!(
+        d.message.contains("`e`") && d.message.contains("`b`") && !d.message.contains("`d`"),
+        "{}",
+        d.message
+    );
 }
 
 #[test]
@@ -238,4 +257,44 @@ fn the_keys_of_slice_3b_stay_unsupported_in_a_build_at_slice_4() {
     assert_eq!(d.slice.map(|s| s.to_string()).as_deref(), Some("3b"));
     let run = check(&workflow(&[("a", "run: [make]")]));
     assert!(codes(&run).contains(&"NOT_SUPPORTED_BY_THIS_BUILD"));
+}
+
+#[test]
+fn bodies_that_touch_end_to_end_do_not_overlap() {
+    let text = workflow(&[
+        ("a", "on_fail: a"),
+        ("b", "on_fail: b"),
+        ("c", "on_fail: c"),
+    ]);
+    assert_eq!(check(&text).diagnostics, vec![]);
+}
+
+#[test]
+fn a_loop_that_has_a_diagnostic_counts_one_session_per_stage() {
+    // Four loops of 20 passes make 80, and a plain stage makes 81. The loop with a target that is no stage would add 20
+    // if it counted its limit, which is over 100 with the plain stage. It counts 1, so only the target is reported.
+    let mut text = many_passes(0, 4);
+    text.push_str(
+        "  - name: bad\n    agent: k-architect\n    on_fail: nowhere\n    max_iterations: 20\n",
+    );
+    text.push_str("  - name: plain\n    agent: k-architect\n");
+    let checked = check(&text);
+    let d = only(&checked);
+    assert_eq!(d.code, Code::LoopTargetInvalid);
+}
+
+#[test]
+fn the_position_of_loop_too_long_is_the_nearest_earlier_loop_and_not_the_last_one() {
+    // Four loops make 80, 21 plain stages make 101 at the last of them, and one more loop follows.
+    let mut text = many_passes(0, 4);
+    for n in 0..21 {
+        text.push_str(&format!("  - name: plain{n}\n    agent: k-architect\n"));
+    }
+    text.push_str(
+        "  - name: last\n    agent: k-architect\n    on_fail: last\n    max_iterations: 2\n",
+    );
+    let checked = check(&text);
+    let d = only(&checked);
+    assert_eq!(d.code, Code::LoopTooLong);
+    assert_eq!(d.path, "stages.s3.on_fail");
 }

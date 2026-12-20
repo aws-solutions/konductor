@@ -109,6 +109,10 @@ jobs:
       - name: Lint
         run: make lint
 
+      - name: Check with the loop keys
+        working-directory: cli/konductor-rs
+        run: cargo check --locked --features preview-slice-4
+
       - name: Test
         # Skips the same intermittent test as validate-pr.yml, for the same reason: it
         # fails now and then on a 4-vCPU runner. Drop the --skip once it is fixed.
