@@ -1146,7 +1146,8 @@ A failed stage can send the run back to an earlier stage, with a limit. The rule
 `BUILD_SLICE` at 3a, so a loop key reports `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 4f raises the constant in the
 engine (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine
 key and the canvas control reach a user in the same release (D13). 4a gives the engine's `check_text` a variant that takes the build slice, with `check_text` passing `BUILD_SLICE`, and
-gives the stub's `isBuiltIn` a build parameter that defaults to `BUILD_SLICE`. A test passes 4 to exercise each step.
+gives the stub's `isBuiltIn` a build parameter that defaults to `BUILD_SLICE`. A test passes 4 to exercise each step. The variant is private to the crate and the tests, and `flow check`, `flow run` and
+the canvas never call it. 4a rewrites the doc comment of `check_text` that says no later slice can be checked.
 
 Both files order slice 3b before 4, so raising the constant to 4 would also honor the 3b keys, which no engine or canvas
 control serves. 4a adds a list of slices that a build skips, holding 3b, to both files. A key is honored when its slice is
@@ -1164,13 +1165,15 @@ at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same list i
 
 ### 4a: Format and checks in Rust
 
-- **Adds:** the build-slice parameter on the engine and stub loaders, the list of skipped slices, the line about
-  `BUILD_SLICE` in `workflow-engine/README.md`, and the three keys in the core crate (types, `flow check` and `flow show` output), the codes `LOOP_TARGET_INVALID`,
+- **Adds:** the build-slice parameter on the engine and stub loaders, and the list of skipped slices, used by every
+  predicate that compares a slice with the build: `keys::status`, `keys::honored_names`, the key tests in
+  `core/tests/keys.rs` and the stub's `isBuiltIn`. Also the line about `BUILD_SLICE` in `workflow-engine/README.md`, the
+  three keys in the core crate (types, `flow check` and `flow show` output), the codes `LOOP_TARGET_INVALID`,
   `LOOP_OVERLAP` and `LOOP_TOO_LONG`, the `MISSING_KEY` rule for `max_iterations` and `on_exhausted`, and the worst case
   count.
 - **Needs:** 3a.
 - **Tests:** unit: each key's type and range, a target that is later or unknown, an entry that is its own tail, two bodies
-  that touch, a loop key on a stage that is not an agent stage, the position of each diagnostic, a worst case of exactly
+  that touch, the position of each diagnostic, a worst case of exactly
   100 and of 101, and a build at slice 4 that still reports `intent.writes` and `stages[].run` as unsupported.
 - **Demo:** with `BUILD_SLICE` at 4 in a test build, `flow check` on a looping file says ok, and on each broken file
   prints its code.
@@ -1180,7 +1183,7 @@ at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same list i
 - **Adds:** the repeat context and its two prompt lines in the shared prompt text (the path with references and the path
   without), the prompt size margin, `iteration` and `passes` in the run state for a stage of a body, `iteration` on its
   `stage_state` events, the `loop_repeat` event with the catch-up per stage and pass in `events::missing` and `Progress::replay`, and the
-  stage record names `stages/<index>-<stage>.<k>.jsonl`.
+  stage record names `stages/<index>-<stage>.<k>.jsonl`, with the matching line in `workflow-engine/README.md`.
 - **Needs:** 4a.
 - **Tests:** golden tests for a first pass, a later pass with failed checks, a later pass with none, a stage that is its
   own entry and a stage whose prompt has a param reference, and a test that a stage outside a body gets a byte for byte
@@ -1199,7 +1202,7 @@ at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same list i
 - **Needs:** 4a, 4b.
 - **Tests:** functional, on the fake harness: a loop that passes on its second pass; a loop that is exhausted with `halt`
   and with `continue`; `SESSION_FAILED`, `TIMEOUT` and `STOPPED` that never repeat; a stop between a failed tail and the
-  entry; a tail with one check that fails and one that cannot start; a run whose owner is killed on each side of the state write; a resume from inside a body; unchanged outputs on a
+  entry; a tail with one check that fails and one that cannot start; a run whose owner is killed on each side of the state write; a resume from inside a body, with the kept pass recorded in `passes` when the body repeats; unchanged outputs on a
   repeat; and the one hour of checks across passes. A test fails if any loop runs past its limit.
 - **Demo:** with `BUILD_SLICE` at 4 in a test build, `flow run` on a write and review recipe with the fake script
   `fail, pass` shows two passes of both stages.
@@ -1227,7 +1230,7 @@ at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same list i
 ### 4f: Release
 
 - **Adds:** `BUILD_SLICE` moves to 4 in the engine and the stub. The user guide takes loops out of "Not in this build" and
-  has a section and an example file. The `[Unreleased]` line of `CHANGELOG.md` says loops are supported.
+  has a section and an example file. The `[Unreleased]` line of `CHANGELOG.md` moves under `### Added` and says loops are supported.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs` are re-checked. Slice 4 covers the
   maker-checker and capped revise loops that `k-design-doc-creation` and `kiro-spec-workflow` wait for, and the fix loops
   of `k-full-sdlc`. Each row's `waits` text keeps only what is still missing, such as the human gates of slice 5. A row
