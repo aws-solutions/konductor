@@ -149,14 +149,6 @@ function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID, skillsRoot = r
       isControlName(skill) ? controlSkillsDir : path.join(skillsRoot, 'skills'),
       requireSafeSegment('skill', skill),
     );
-  const taskTree = (kind, skill, batch, base = runDir) =>
-    path.join(
-      base,
-      kind,
-      requireSafeSegment('skill', skill),
-      requireSafeSegment('batch', batch),
-    );
-
   return Object.freeze({
     root,
     runId,
@@ -188,54 +180,28 @@ function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID, skillsRoot = r
     skillDir,
     skillMd: (skill) => path.join(skillDir(skill), 'SKILL.md'),
     baselineDir,
+    ...baselinePaths(baselineDir),
+    ...runTaskPaths({ sharedDir, armRunDir }),
+  });
+}
+
+/** `<base>/<kind>/<skill>/<batch>`, each name checked: the folder of one batch's files of one kind in a run. */
+function taskTree(base, kind, skill, batch) {
+  return path.join(base, kind, requireSafeSegment('skill', skill), requireSafeSegment('batch', batch));
+}
+
+/**
+ * The files of a skill's baseline folder (`baselineDir(skill)`): its rules, a batch's tasks, buckets and kept trims,
+ * and the list of its batches.
+ */
+function baselinePaths(baselineDir) {
+  const batchFile = (skill, batch, stem, ext) => path.join(baselineDir(skill), `${stem}-${requireSafeSegment('batch', batch)}${ext}`);
+  return {
     rulesFile: (skill) => path.join(baselineDir(skill), 'rules.json'),
-    tasksFile: (skill, batch) =>
-      path.join(
-        baselineDir(skill),
-        `tasks-${requireSafeSegment('batch', batch)}.json`,
-      ),
-    bucketsFile: (skill, batch) =>
-      path.join(
-        baselineDir(skill),
-        `tasks-${requireSafeSegment('batch', batch)}.buckets.json`,
-      ),
+    tasksFile: (skill, batch) => batchFile(skill, batch, 'tasks', '.json'),
+    bucketsFile: (skill, batch) => batchFile(skill, batch, 'tasks', '.buckets.json'),
     // The trims of a batch (shared store): the task ids each kept. Absent when the batch was never trimmed.
-    keptFile: (skill, batch) =>
-      path.join(
-        baselineDir(skill),
-        `kept-${requireSafeSegment('batch', batch)}.json`,
-      ),
-
-    answerFile: (skill, batch, taskId, arm) =>
-      path.join(
-        taskTree('answers', skill, batch, armRunDir(arm)),
-        `${requireSafeSegment('task id', taskId)}.${requireOneOf('arm', arm, ARMS)}.json`,
-      ),
-    checklistFile: (skill, batch, taskId) =>
-      path.join(
-        taskTree('checklists', skill, batch, sharedDir),
-        `${requireSafeSegment('task id', taskId)}.json`,
-      ),
-    /** The folder of one subject run: its raw event log, and nothing else, so the secret sweep scans only that run. */
-    subjectRunDir: (skill, batch, taskId, arm) =>
-      path.join(
-        taskTree('raw', skill, batch, armRunDir(arm)),
-        `${requireSafeSegment('task id', taskId)}.${requireOneOf('arm', arm, ARMS)}`,
-      ),
-    judgmentFile: (scale, skill, batch, taskId, seat, arm) => {
-      const dir = path.join(
-        armRunDir(arm),
-        'judgments',
-        requireOneOf('scale', scale, SCALES),
-        requireSafeSegment('skill', skill),
-        requireSafeSegment('batch', batch),
-      );
-      return path.join(
-        dir,
-        `${requireSafeSegment('task id', taskId)}.${requireSeat(seat)}.${requireOneOf('arm', arm, ARMS)}.json`,
-      );
-    },
-
+    keptFile: (skill, batch) => batchFile(skill, batch, 'kept', '.json'),
     /** Batch names that have a task file in the skill's baseline folder, sorted. [] when there is no folder. A file whose name is not a valid batch name (`tasks--x.json`) is not a batch. */
     batches(skill) {
       let names;
@@ -251,7 +217,25 @@ function createLayout({ root = REPO_ROOT, runId = DEFAULT_RUN_ID, skillsRoot = r
         .map((match) => match[1])
         .sort();
     },
-  });
+  };
+}
+
+/**
+ * The per-task files of a run: answers, raw subject runs and judgments live in `armRunDir(arm)` (the shared run's folder
+ * for the control arm), checklists in `sharedDir`.
+ */
+function runTaskPaths({ sharedDir, armRunDir }) {
+  const taskFile = (taskId, arm, ext) => `${requireSafeSegment('task id', taskId)}.${requireOneOf('arm', arm, ARMS)}${ext}`;
+  return {
+    answerFile: (skill, batch, taskId, arm) => path.join(taskTree(armRunDir(arm), 'answers', skill, batch), taskFile(taskId, arm, '.json')),
+    checklistFile: (skill, batch, taskId) => path.join(taskTree(sharedDir, 'checklists', skill, batch), `${requireSafeSegment('task id', taskId)}.json`),
+    /** The folder of one subject run: its raw event log, and nothing else, so the secret sweep scans only that run. */
+    subjectRunDir: (skill, batch, taskId, arm) => path.join(taskTree(armRunDir(arm), 'raw', skill, batch), taskFile(taskId, arm, '')),
+    judgmentFile: (scale, skill, batch, taskId, seat, arm) => {
+      const dir = path.join(armRunDir(arm), 'judgments', requireOneOf('scale', scale, SCALES), requireSafeSegment('skill', skill), requireSafeSegment('batch', batch));
+      return path.join(dir, `${requireSafeSegment('task id', taskId)}.${requireSeat(seat)}.${requireOneOf('arm', arm, ARMS)}.json`);
+    },
+  };
 }
 
 module.exports = {

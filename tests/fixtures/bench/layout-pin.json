@@ -1,0 +1,146 @@
+{
+  "plain": {
+    "agentsDir": "/work/repo/agents",
+    "answerFile": [
+      "/work/repo/bench/out/r1/answers/risk-management/a/t01.with.json",
+      "/work/repo/bench/out/r1/answers/risk-management/a/t01.without.json"
+    ],
+    "baselineDir": [
+      "/work/repo/bench/baselines/risk-management",
+      "/work/repo/scripts/bench/controls/convention-control"
+    ],
+    "baselinesDir": "/work/repo/bench/baselines",
+    "benchDir": "/work/repo/bench",
+    "bucketsFile": [
+      "/work/repo/bench/baselines/risk-management/tasks-a.buckets.json"
+    ],
+    "checklistFile": [
+      "/work/repo/bench/out/r1/checklists/risk-management/a/t01.json"
+    ],
+    "configFile": "/work/repo/bench/config.json",
+    "contextFiles": null,
+    "controlsDir": "/work/repo/scripts/bench/controls",
+    "controlSkillsDir": "/work/repo/scripts/bench/skills",
+    "exclusionsFile": "/work/repo/bench/exclusions.json",
+    "jobsDir": "/work/repo/bench/out/r1/jobs",
+    "judgmentFile": [
+      "/work/repo/bench/out/r1/judgments/items/risk-management/a/t01.gpt.with.json",
+      "/work/repo/bench/out/r1/judgments/outcome/risk-management/a/t01.deepseek.without.json"
+    ],
+    "keptFile": [
+      "/work/repo/bench/baselines/risk-management/kept-b.json"
+    ],
+    "ladderFile": "/work/repo/scripts/bench/controls/dose-ladder-v1.json",
+    "ledgerFile": "/work/repo/bench/out/ledger.jsonl",
+    "manifestFile": "/work/repo/bench/baselines/MANIFEST.json",
+    "onlyTasks": null,
+    "outDir": "/work/repo/bench/out",
+    "readStaleRules": false,
+    "reportJson": "/work/repo/bench/out/r1/report.json",
+    "reportMd": "/work/repo/bench/out/r1/report.md",
+    "root": "/work/repo",
+    "rulesFile": [
+      "/work/repo/bench/baselines/risk-management/rules.json"
+    ],
+    "runDir": "/work/repo/bench/out/r1",
+    "runId": "r1",
+    "sharedRunId": null,
+    "skillDir": [
+      "/work/repo/skills/risk-management",
+      "/work/repo/scripts/bench/skills/convention-control"
+    ],
+    "skillMd": [
+      "/work/repo/skills/risk-management/SKILL.md"
+    ],
+    "skillsDir": "/work/repo/skills",
+    "skillsRoot": "/work/repo",
+    "subjectRunDir": [
+      "/work/repo/bench/out/r1/raw/risk-management/a/t01.with",
+      "/work/repo/bench/out/r1/raw/risk-management/a/t01.without"
+    ],
+    "tasksFile": [
+      "/work/repo/bench/baselines/risk-management/tasks-a.json"
+    ],
+    "batchesOfMissing": [],
+    "errors": [
+      "LayoutError: unsafe skill for a file name: \"../x\"",
+      "LayoutError: arm must be one of with, without, got \"both\"",
+      "LayoutError: unsafe batch for a file name: \"../b\"",
+      "LayoutError: scale must be one of items, outcome, got \"loud\""
+    ]
+  },
+  "shared": {
+    "agentsDir": "/work/repo/other/agents",
+    "answerFile": [
+      "/work/repo/bench/out/r2/answers/risk-management/a/t01.with.json",
+      "/work/repo/bench/out/r1/answers/risk-management/a/t01.without.json"
+    ],
+    "baselineDir": [
+      "/work/repo/held/risk-management",
+      "/work/repo/scripts/bench/controls/convention-control"
+    ],
+    "baselinesDir": "/work/repo/held",
+    "benchDir": "/work/repo/bench",
+    "bucketsFile": [
+      "/work/repo/held/risk-management/tasks-a.buckets.json"
+    ],
+    "checklistFile": [
+      "/work/repo/bench/out/r1/checklists/risk-management/a/t01.json"
+    ],
+    "configFile": "/work/repo/bench/config.json",
+    "contextFiles": [
+      "context/a.md"
+    ],
+    "controlsDir": "/work/repo/scripts/bench/controls",
+    "controlSkillsDir": "/work/repo/scripts/bench/skills",
+    "exclusionsFile": "/work/repo/bench/exclusions.json",
+    "jobsDir": "/work/repo/bench/out/r2/jobs",
+    "judgmentFile": [
+      "/work/repo/bench/out/r2/judgments/items/risk-management/a/t01.gpt.with.json",
+      "/work/repo/bench/out/r1/judgments/outcome/risk-management/a/t01.deepseek.without.json"
+    ],
+    "keptFile": [
+      "/work/repo/held/risk-management/kept-b.json"
+    ],
+    "ladderFile": "/work/repo/scripts/bench/controls/dose-ladder-v1.json",
+    "ledgerFile": "/work/repo/bench/out/ledger.jsonl",
+    "manifestFile": "/work/repo/held/MANIFEST.json",
+    "onlyTasks": [
+      "t01"
+    ],
+    "outDir": "/work/repo/bench/out",
+    "readStaleRules": true,
+    "reportJson": "/work/repo/bench/out/r2/report-e.json",
+    "reportMd": "/work/repo/bench/out/r2/report-e.md",
+    "root": "/work/repo",
+    "rulesFile": [
+      "/work/repo/held/risk-management/rules.json"
+    ],
+    "runDir": "/work/repo/bench/out/r2",
+    "runId": "r2",
+    "sharedRunId": "r1",
+    "skillDir": [
+      "/work/repo/other/skills/risk-management",
+      "/work/repo/scripts/bench/skills/convention-control"
+    ],
+    "skillMd": [
+      "/work/repo/other/skills/risk-management/SKILL.md"
+    ],
+    "skillsDir": "/work/repo/other/skills",
+    "skillsRoot": "/work/repo/other",
+    "subjectRunDir": [
+      "/work/repo/bench/out/r2/raw/risk-management/a/t01.with",
+      "/work/repo/bench/out/r1/raw/risk-management/a/t01.without"
+    ],
+    "tasksFile": [
+      "/work/repo/held/risk-management/tasks-a.json"
+    ],
+    "batchesOfMissing": [],
+    "errors": [
+      "LayoutError: unsafe skill for a file name: \"../x\"",
+      "LayoutError: arm must be one of with, without, got \"both\"",
+      "LayoutError: unsafe batch for a file name: \"../b\"",
+      "LayoutError: scale must be one of items, outcome, got \"loud\""
+    ]
+  }
+}
