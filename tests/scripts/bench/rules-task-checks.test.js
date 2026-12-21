@@ -720,9 +720,9 @@ test('sectionPolicy: a malformed entry throws and names the setting', () => {
     ['text', /must be an object/],
     [
       { ...valid, sections: [] },
-      /sections must be a list of distinct, non-empty names/,
+      /sections: must be a list of distinct, non-empty names/,
     ],
-    [{ ...valid, sections: 'Performance' }, /sections must be a list/],
+    [{ ...valid, sections: 'Performance' }, /sections: must be a list/],
     [
       { ...valid, sections: ['Performance', 'Performance'] },
       /distinct, non-empty/,
@@ -730,16 +730,16 @@ test('sectionPolicy: a malformed entry throws and names the setting', () => {
     [{ ...valid, sections: ['Performance', ' '] }, /distinct, non-empty/],
     [
       { ...valid, min_distinct: 0 },
-      /min_distinct must be a whole number from 1 to 3/,
+      /min_distinct: must be a whole number from 1 to the number of sections \(3\)/,
     ],
     [
       { ...valid, min_distinct: 4 },
-      /min_distinct must be a whole number from 1 to 3/,
+      /min_distinct: must be a whole number from 1 to the number of sections \(3\)/,
     ],
-    [{ ...valid, min_distinct: 2.5 }, /min_distinct must be a whole number/],
-    [{ ...valid, reason: ' ' }, /reason must be a non-empty string/],
+    [{ ...valid, min_distinct: 2.5 }, /min_distinct: must be a whole number/],
+    [{ ...valid, reason: ' ' }, /reason: must be a non-empty string/],
     [{ ...valid, extra: 1 }, /unknown key\(s\): extra/],
-    [{ sections: valid.sections }, /min_distinct must be a whole number/],
+    [{ sections: valid.sections }, /min_distinct: must be a whole number/],
   ];
   for (const [entry, pattern] of cases)
     assert.throws(() => policyFor(entry), pattern, JSON.stringify(entry));

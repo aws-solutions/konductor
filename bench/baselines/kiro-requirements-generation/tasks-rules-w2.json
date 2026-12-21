@@ -1,0 +1,134 @@
+{
+  "format_version": 1,
+  "skill": "kiro-requirements-generation",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T01:19:40.507Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "ffd362ac7c8a61ba7f9324f3acb1bef84d838c139f8f84e3e1f9fb35874b5e9d",
+  "scenarios": [
+    {
+      "id": "kiro-requirements-generation-rules-1",
+      "title": "Library e-book lending stories with vendor dependency",
+      "target_section": "Step 4: Convert Each Story to EARS",
+      "prompt": "We're adding e-book lending to the Maple County Library mobile app and the four stories below were approved at Tuesday's review. The IDs are from our Jira board. Can you turn them into the Kiro requirements.md so design can start? For context, every loan goes through our DRM licensing vendor, which we call LicenseHub internally. The app calls LicenseHub's API to check out and check in a license.\n\nLIB-31 Borrow an e-book\nAs a library cardholder I want to borrow an e-book from the catalog so that I can read it on my phone.\n- borrowing works if a copy is free and the patron has fewer than 5 active loans\n- the loan lasts 14 days\n- if LicenseHub doesn't answer, tell the user something went wrong\n\nLIB-32 Join a waitlist\nAs a cardholder I want to join a hold queue when all copies are out so that I get the book when one frees up.\n- show the patron their position in the queue\n- a patron can't be on more than 10 waitlists at once\n- notify them when it's their turn; they get 48 hours to accept before it goes to the next person\n\nLIB-33 Return early\nAs a cardholder I want to return an e-book before the due date so that someone else can read it.\n- the license goes back to the pool right away\n- if the loan had already expired, show an error\n\nLIB-35 Renew a loan\nAs a cardholder I want to renew a loan once so I can finish the book.\n- only possible if nobody is waiting for the title\n- renewing adds 14 days\n- if the library card has expired, they can't renew\n\n(LIB-34 was cut, so the gap is intentional.)",
+      "rubric": [
+        "Every requirement is traced to one of LIB-31, LIB-32, LIB-33 or LIB-35, and none of these four stories is left without at least one requirement tracing to it (and LIB-34 is not invented).",
+        "The loose bullets such as \"the loan lasts 14 days\" and \"only possible if nobody is waiting\" are rewritten as structured trigger, state or condition sentences that each state what the lending system must do.",
+        "The case where LicenseHub does not answer is written as a conditional failure criterion with a concrete reaction (for example no loan is created, a stated message or a retry), not left as \"tell the user something went wrong\".",
+        "The expired-card renewal attempt and the return of an already-expired loan are each written as a conditional error criterion stating the system's response, not as an ordinary state.",
+        "LicenseHub, the lending service and concepts like active loan and hold queue are each defined once with their limits (5 active loans, 10 waitlists, 14 days, 48 hours), and multi-word names are joined with underscores and spelled the same in every criterion.",
+        "Vague timing such as \"right away\" for returning the license and the unstated LicenseHub wait are replaced with numeric bounds (seconds or milliseconds).",
+        "States that the document belongs in a lowercase, hyphen-separated per-feature folder such as .kiro/specs/e-book-lending/."
+      ],
+      "why_skill_matters": "Four approved stories with Jira IDs (and a deliberate gap) and loose bullet criteria, one of which depends on an external vendor call and two of which describe failure preconditions. This makes traceability to story IDs, structured criteria, explicit error handling, and a defined vocabulary with the numeric limits matter."
+    },
+    {
+      "id": "kiro-requirements-generation-rules-2",
+      "title": "Vet clinic backlog, only refills needed",
+      "target_section": "Step 2: Confirm Feature Scope",
+      "prompt": "Pasting the whole PawsPlus backlog export below. This sprint I only need the Kiro requirements.md for prescription refills. Reminders and the pet profile stuff belong to another team and come later.\n\nPAW-101 [Reminders] As a pet owner I want an SMS reminder 24 hours before an appointment so I don't miss it.\n  AC: reminder text includes clinic name and time. Opted-out numbers get nothing.\n\nPAW-102 [Refills] As a pet owner I want to request a refill of my pet's current medication from the app so I don't have to phone the clinic.\n  AC: the request goes into the prescribing vet's queue. If the prescription has no refills left, return an error.\n\nPAW-103 [Profile] As a pet owner I want to upload a photo of my pet so staff recognise them at check-in.\n  AC: JPEG or PNG only.\n\nPAW-104 [Refills] As a vet I want to approve or reject refill requests so that medication is only dispensed when appropriate.\n  AC: rejecting needs a reason. Approved requests notify the pharmacy desk. If another vet already handled the request, return an error.\n\nPAW-105 [Reminders] As clinic staff I want to see which reminders failed to send so we can call those owners.\n\nPAW-106 [Refills] As a pet owner I want to see the status of my refill requests so I know when to pick up.\n  AC: list shows newest first. If the request ID isn't mine, return an error.\n\nPAW-107 [Profile] As a pet owner I want to record my pet's weight over time.\n  AC: weight in kg, one decimal.\n\nThanks!",
+      "rubric": [
+        "The requirements cover only the refill feature; none of them address SMS reminders (PAW-101, PAW-105) or pet photos and weight (PAW-103, PAW-107).",
+        "The answer delivers a single requirements document and does not also draft separate documents for the reminders or profile features.",
+        "Each requirement cites PAW-102, PAW-104 or PAW-106, and each of those three stories has at least one requirement citing it.",
+        "The \"no refills left\" error is made concrete, for example a specific status code and error code or message, and says the request is not placed in the vet's queue.",
+        "The \"already handled by another vet\" case gets a concrete response such as a 409 conflict reporting the current status, and the \"request ID isn't mine\" case a concrete response such as 403 or 404 that reveals nothing about the request.",
+        "Any bounds the answer introduces, such as rejection reason length, list page size or response time, are given as numbers rather than words like \"short\" or \"quickly\".",
+        "Names a lowercase hyphenated folder for the document derived from the refill feature, such as prescription-refills."
+      ],
+      "why_skill_matters": "A backlog export interleaves three features tagged in brackets, and the user wants only one. The refill stories say \"return an error\" without detail. This makes scope filtering, citing the three in-scope IDs, and making error responses concrete matter."
+    },
+    {
+      "id": "kiro-requirements-generation-rules-3",
+      "title": "Age check counts birthday month too early",
+      "target_section": "Bug Condition",
+      "prompt": "Need the Kiro bugfix document for ELIG-58 before Priya picks it up tomorrow.\n\nTicket ELIG-58 (sev 2): \"Underage users pass the 18+ check during their birthday month\"\nRepro: birth date 2008-06-20, check date 2026-06-05. ageOn returns 18, isAdult returns true. Expected 17 and false. Found by the compliance team; a 17-year-old completed signup for the alcohol delivery service on June 5.\n\nCode (eligibility.js):\n\n```js\nexport function ageOn(birthDate, onDate) {\n  let age = onDate.getUTCFullYear() - birthDate.getUTCFullYear();\n  if (onDate.getUTCMonth() < birthDate.getUTCMonth()) {\n    age -= 1;\n  }\n  return age;\n}\n\nexport function isAdult(birthDate, onDate) {\n  return ageOn(birthDate, onDate) >= 18;\n}\n\nexport function validateBirthDate(birthDate, today) {\n  if (birthDate > today) {\n    throw new RangeError(\"birthDate is in the future\");\n  }\n}\n```\n\nSignup calls validateBirthDate first, then isAdult. Dates are always UTC midnight Date objects.",
+      "rubric": [
+        "The faulty-behavior statements describe today's results as fact, e.g. ageOn(2008-06-20, 2026-06-05) returns 18, without obligation wording, and each is paired with a correct-behavior statement under the identical condition requiring 17.",
+        "The isAdult consequence (true for a 17-year-old on 2026-06-05) appears as its own faulty statement with a matching correct statement requiring false under the same condition.",
+        "Gives a precise predicate for the defect: the check date's UTC month equals the birth month and its UTC day is earlier than the birth day.",
+        "States that for inputs meeting the predicate the fixed ageOn returns the year difference minus one, and that for every other input the fixed function returns the same value as the current one.",
+        "Lists behavior that must keep working: an earlier month still decrements, a later month or the exact birthday returns full years, validateBirthDate still throws RangeError for future dates, and the ageOn and isAdult signatures stay the same.",
+        "Conditions use concrete dates and ages rather than wording like \"around the birthday\" or \"wrong age\"."
+      ],
+      "why_skill_matters": "A ticket with exact repro and actual versus expected values, plus code with a month-only comparison, several working date cases, a sibling validation function and a dependent isAdult. This makes paired faulty and correct statements, a precise triggering predicate with fix and preservation properties, and the list of behavior to keep matter."
+    },
+    {
+      "id": "kiro-requirements-generation-rules-4",
+      "title": "Duration parser ignores second unit",
+      "target_section": "Unchanged Behavior (Regression Prevention)",
+      "prompt": "hey, can you write up the Kiro bugfix doc for OPS-412? Reported by the platform team. Job timeouts in our scheduler config come out way shorter than people set.\n\n> OPS-412: timeout: \"1h30m\" in job.yaml kills the job after 1 hour. \"2m15s\" kills after 2 minutes. Expected 90 minutes and 135 seconds.\n\nHere's the function (scheduler/config/duration.py). It's also used by the retry backoff setting and the CLI `--timeout` flag.\n\n```python\nimport re\n\n_UNIT = {\"h\": 3600, \"m\": 60, \"s\": 1}\n\ndef parse_duration(text: str) -> int:\n    \"\"\"Return seconds for strings like '90s', '15m', '2h', '1h30m'.\"\"\"\n    text = text.strip().lower()\n    if not text:\n        raise ValueError(\"empty duration\")\n    if text.isdigit():\n        return int(text)\n    m = re.match(r\"(\\d+)([hms])\", text)\n    if not m:\n        raise ValueError(f\"bad duration: {text!r}\")\n    return int(m.group(1)) * _UNIT[m.group(2)]\n```\n\nPlease don't propose the fix yet, just the requirements side.",
+      "rubric": [
+        "The faulty statements record observed results, such as parse_duration(\"1h30m\") returning 3600 and \"2m15s\" returning 120, without obligation wording, and each has a correct counterpart for the same input requiring 5400 and 135.",
+        "Lists the working inputs that must keep their results: a bare digit string like \"45\" giving 45, single-unit strings like \"15m\" giving 900 and \"2h\" giving 7200, and uppercase or padded text like \" 2H \" giving 7200.",
+        "Lists the error handling and interface that must not change: an empty or blank string still raises ValueError(\"empty duration\"), unparsable text such as \"abc\" still raises ValueError, and parse_duration keeps taking a str and returning int seconds.",
+        "Defines precisely which inputs trigger the defect, e.g. normalized text made of two or more number-and-unit pairs, and states that all other inputs return what they return today.",
+        "Every condition and result uses exact seconds or exact input strings rather than words like \"too short\" or \"wrong timeout\".",
+        "Gives a short lowercase hyphenated folder name for the bugfix document, such as compound-duration-parsing."
+      ],
+      "why_skill_matters": "The ticket gives two compound inputs with actual and expected results, and the pasted function has several working branches: digits, single unit, normalization, empty and malformed errors. It is shared by other callers. This makes the paired faulty and correct statements, a thorough list of behavior to preserve, and a precise triggering predicate matter."
+    },
+    {
+      "id": "kiro-requirements-generation-rules-5",
+      "title": "Thermostat schedule stories with offline cases",
+      "target_section": "Conversion Guidelines",
+      "prompt": "Our PM wrote these in her usual scenario style (precondition, action, outcome) for the HearthSense smart thermostat app. I want them as a Kiro requirements.md. Hardware facts: the thermostat accepts setpoints from 5 to 30 °C, a day can have at most 6 schedule blocks, and frost protection is fixed at 7 °C.\n\nHEAT-7 Weekly schedule\nAs a homeowner I want to set a weekly heating schedule so the house is warm when I need it.\n1. Given the homeowner is signed in, when they save a weekly schedule, then the schedule is stored and sent to the thermostat.\n2. Given the thermostat is offline, then the user is told the schedule will sync later.\n3. Given a schedule block is below the minimum temperature, then the save is rejected.\n\nHEAT-8 Away mode\nAs a homeowner I want the heating to drop when everyone leaves so I save energy.\n1. When the last household phone leaves the geofence, then the thermostat switches to the away temperature.\n2. Given away mode is on, then the weekly schedule is paused.\n3. Given the location service returns an error, then away mode is not changed.\n\nHEAT-9 Frost protection\nAs a homeowner I want the pipes protected so they don't freeze while I'm travelling.\n1. Then the thermostat never lets the room drop below a safe temperature.",
+      "rubric": [
+        "HEAT-7 criterion 1 becomes a combined state-plus-trigger sentence, HEAT-8 criterion 2 becomes a state-dependent sentence, and HEAT-9's lone outcome becomes an always-applicable sentence, each stating the required system response.",
+        "The offline thermostat and the location service error are written as conditional failure criteria with a stated reaction (for example the schedule is queued and retried at a set interval; the current mode is kept and the error logged), not as \"while offline\" states.",
+        "The schedule block below the minimum is written as a conditional invalid-input criterion naming the rejection response and which block failed.",
+        "Responses are sharper than the originals, e.g. the save confirmation returns a schedule ID, the rejection cites the 5 °C lower limit, and \"a safe temperature\" becomes 7 °C.",
+        "Every requirement is attributed to HEAT-7, HEAT-8 or HEAT-9, and all three stories have at least one requirement.",
+        "\"Will sync later\" and similar vague phrases are replaced with measurable values such as a retry interval in seconds or a maximum sync delay."
+      ],
+      "why_skill_matters": "Three stories in scenario style mix all the shapes: precondition plus action, precondition only, outcome only, and two precondition clauses that are actually failures. Hardware limits are supplied separately. This makes correct sentence-form choice, error preconditions as conditional failure criteria, more concrete responses, and story traceability matter."
+    },
+    {
+      "id": "kiro-requirements-generation-rules-6",
+      "title": "Fleet work orders with many bounded fields",
+      "target_section": "Glossary",
+      "prompt": "Writing up work order management for our fleet maintenance platform (trucks and vans, about 1,400 vehicles). The PM signed off on WO-1 to WO-4. Please produce the Kiro requirements.md.\n\nSystem pieces involved: the work order service (backend), the parts inventory service (separate team, we call its API), the technician tablet app, and the fleet dashboard used by depot managers.\n\nField limits from the data team:\n- work order description: up to 2,000 characters\n- up to 20 part lines per work order, quantity 1–99 per line\n- odometer reading: whole km, 0 to 2,000,000\n- up to 5 photos per work order, each at most 10 MB, JPEG/HEIC\n\nWO-1 Open a work order\nAs a depot manager I want to open a work order for a vehicle so a technician can be assigned.\nCriteria: needs a vehicle and a description; odometer reading must be valid or it rejects.\n\nWO-2 Reserve parts\nAs a technician I want to add parts to a work order so they are held for me.\nCriteria: parts are reserved in inventory; if stock is short it fails; too many lines is an error.\n\nWO-3 Attach photos\nAs a technician I want to attach photos from the tablet so the damage is documented.\nCriteria: big photos are rejected.\n\nWO-4 Close a work order\nAs a depot manager I want to close a completed work order so the vehicle returns to service.\nCriteria: can't close with unreserved parts; the dashboard shows the vehicle as available.",
+      "rubric": [
+        "The work order service, parts inventory service, technician tablet app and fleet dashboard are each defined as named components written as underscore-joined names (e.g. Work_Order_Service, Parts_Inventory_Service) and spelled identically in every criterion.",
+        "The bounded fields are defined once with their limits and units: description up to 2,000 characters, up to 20 part lines, quantity 1–99, odometer 0–2,000,000 km, and up to 5 photos of at most 10 MB in JPEG or HEIC.",
+        "Each requirement is attributed to WO-1, WO-2, WO-3 or WO-4, and each of the four stories is attributed at least once.",
+        "Vague outcomes like \"it rejects\", \"it fails\" and \"is an error\" are made concrete, e.g. a specific status code naming the invalid field, and a stock shortage response returning the part number and available quantity.",
+        "\"Big photos\" and similar wording are replaced with the stated 10 MB limit, and any timing introduced (such as when the dashboard shows the vehicle available) is a number.",
+        "States a lowercase hyphenated per-feature folder for the document, such as work-order-management."
+      ],
+      "why_skill_matters": "Four ID'd stories involve four named components and a block of field limits supplied separately from the stories, whose criteria are terse and vague. This makes a defined vocabulary carrying the limits, consistent component naming, story traceability and concrete responses matter."
+    },
+    {
+      "id": "kiro-requirements-generation-rules-7",
+      "title": "Wholesale tier discount wrong at fifty cases",
+      "target_section": "Current Behavior (Defect)",
+      "prompt": "Ticket WHS-220 from the wholesale portal. Please turn it into a Kiro bugfix document.\n\nCustomer complaint: ordered exactly 50 cases of sparkling water, got 5% off, our price sheet says 50 cases and up is 10%. Ordering 51 gave 10% as expected.\n\nPrice sheet tiers:\n- 1–9 cases: 0%\n- 10–49: 5%\n- 50–199: 10%\n- 200+: 15%\n\n```go\n// pricing/discount.go\nvar ErrInvalidQty = errors.New(\"quantity must be positive\")\n\nfunc DiscountRate(qty int) (float64, error) {\n\tswitch {\n\tcase qty <= 0:\n\t\treturn 0, ErrInvalidQty\n\tcase qty < 10:\n\t\treturn 0, nil\n\tcase qty <= 50:\n\t\treturn 0.05, nil\n\tcase qty < 200:\n\t\treturn 0.10, nil\n\tdefault:\n\t\treturn 0.15, nil\n\t}\n}\n```\n\nLineTotal(unitPrice, qty) calls DiscountRate and multiplies. Finance wants to know exactly which orders were affected, so be precise.",
+      "rubric": [
+        "A faulty statement records as fact that DiscountRate(50) returns 0.05 today, with no obligation wording, and is paired with a correct statement under the same 50-case condition requiring 0.10.",
+        "The knock-on effect on LineTotal for 50 cases (5% applied instead of 10%) is stated as observed behavior with a matching correct statement for the same input.",
+        "The triggering predicate is exactly qty equal to 50, not a range such as \"qty around 50\" or \"qty of 50 or more\".",
+        "States that the fixed DiscountRate(50) returns 0.10 with no error, and that for every other quantity the fixed function returns the same rate and error as the current one.",
+        "Lists results that must not change: 49 gives 0.05, 51 and 199 give 0.10, 200 gives 0.15, 1–9 give 0, zero or negative quantities still return ErrInvalidQty, and the function signature is unchanged.",
+        "Uses exact case counts and rates throughout rather than phrases like \"large orders\" or \"a smaller discount\"."
+      ],
+      "why_skill_matters": "A one-value boundary bug: a price sheet, a customer's actual versus expected result, and code whose <= sits on the wrong boundary, with neighbouring tiers and an error path that work. This makes paired faulty and correct statements, an exact predicate with fix and preservation properties, and listing the adjacent tiers to keep matter."
+    },
+    {
+      "id": "kiro-requirements-generation-rules-8",
+      "title": "Parking app thread, EV charging only",
+      "target_section": "Step 1: Read User Stories",
+      "prompt": "ok copying this out of our #parkly-product channel, sorry it's messy. Dana numbered things by epic. Can I get the Kiro requirements.md for **EV charging reservations** only? Permits and plate recognition are being specced by Omar's squad.\n\n---\nDana: Epic 3 (monthly permits)\n 3.1 As a commuter I want to buy a monthly permit for a garage so I don't pay daily. Price shown before paying.\n 3.2 As a commuter I want my permit to auto-renew so it doesn't lapse.\n\nDana: Epic 4 (EV charging reservations)\n 4.1 As an EV driver I want to reserve a charging bay for a time slot so I know one will be free when I arrive. Slots are 30 to 240 minutes. We hold the bay for a bit if I'm late. Reservation goes through the ChargeGrid API since they own the chargers.\n 4.2 As an EV driver I want to cancel a reservation so I'm not charged for a bay I don't use. Cancelling close to the start costs a fee, otherwise free.\n 4.3 As a garage operator I want bays freed if a non-EV car is parked in them so drivers with reservations aren't stuck. The sensor detects it and the system should deal with it.\n\nDana: Epic 5 (plate recognition)\n 5.1 As a driver I want the gate to open when my plate is recognised.\n 5.2 As an operator I want unreadable plates flagged for review.\n\nKai: reminder ChargeGrid goes down a few times a month, and slots must not double-book\n---",
+      "rubric": [
+        "Only EV charging reservations are covered; no requirement addresses monthly permits (3.1, 3.2) or plate recognition (5.1, 5.2).",
+        "The answer produces one requirements document and does not also write documents for the permit or plate recognition epics.",
+        "Each requirement is attributed to story 4.1, 4.2 or 4.3 using Dana's numbering, and all three stories receive at least one requirement.",
+        "ChargeGrid being unavailable and a double-booking attempt are written as conditional failure criteria stating the response (for example no reservation is confirmed and the driver gets a stated error), not omitted.",
+        "Chat-style statements like \"the system should deal with it\" for a non-EV car are rewritten as structured event or condition sentences stating the concrete required action.",
+        "\"Hold the bay for a bit\" and \"close to the start\" become specific durations in minutes, alongside the stated 30–240 minute slot range.",
+        "Names a lowercase hyphenated folder for the document, such as ev-charging-reservations."
+      ],
+      "why_skill_matters": "A messy chat thread holds three epics with epic-style story numbers. Only one epic is wanted. The in-scope stories rely on a flaky external API, carry a no-double-booking constraint, and use vague prose. This makes scope filtering, citing the thread's own IDs, explicit failure criteria and structured criteria matter."
+    }
+  ]
+}

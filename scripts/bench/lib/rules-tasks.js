@@ -176,7 +176,7 @@ function loadForTasks({ layout, skill, skillMd, targetSections = {} }) {
     impossible.push('no kept guard rule; every task needs a guard item');
   if (policy.sections.length < policy.min)
     impossible.push(
-      `${policy.sections.length} section(s) to target; a set needs ${policy.min} distinct ones (the target_sections setting can list a skill's own)`,
+      `${policy.sections.length} section(s) to target; a set needs ${policy.min} distinct ones (the target_sections setting can list a skill's own bullet labels)`,
     );
   if (impossible.length)
     throw new TaskInputError(skill, [

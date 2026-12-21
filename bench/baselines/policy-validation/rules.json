@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "policy-validation",
-  "skill_md_sha256": "92b67cfa35ca6c14fac0461e811695860ddb47ac36629c710a3049e06390c2bf",
-  "request_context": "A request to review the AWS IAM policies and related security settings of a planned system before it is deployed, flagging excessive permissions, absent conditions and gaps against compliance standards, with prioritized fixes.",
+  "skill_md_sha256": "b7deb72c8c5afb1a4aa50762df43703617d8ff500afb53e38cd6edd26b18b608",
+  "request_context": "A request to review the IAM and resource access policies, and the related security settings, in a file or infrastructure stack before it is deployed, and to point out overly broad access and compliance gaps.",
   "rules": [
     {
       "id": "policy-validation-r01",
-      "source_quote": "A role that appears only in a table or description has nothing to check, so don't flag it",
+      "source_quote": "A role that appears only in a table or description has nothing to check, so don't flag it, not even for a missing permission boundary.",
       "class": "useful",
-      "outcome": "Raises findings only on roles and policies whose actual statements are given. A role that is merely named or described in prose or a table gets no finding, not even for lacking a permissions boundary.",
-      "why": "Flagging roles with no policy text produces speculative findings that cannot be verified or fixed and erode trust in the review.",
-      "scenario_hint": "Design document that lists several roles in a summary table but includes the JSON for only two of them."
+      "outcome": "Raises no issues against roles that are only named or described in prose or a table without an actual permissions document. This includes not complaining that such roles lack a cap on their maximum permissions.",
+      "why": "Flagging roles that have no statements to inspect produces noise and false alarms that erode trust in the review.",
+      "scenario_hint": "Architecture document that lists several roles in a table but gives the JSON statements for only two of them."
     },
     {
       "id": "policy-validation-r02",
       "source_quote": "Tell a security gap from a design decision.",
       "class": "useful",
-      "outcome": "When the design gives an explicit reason for a weaker choice, the review acknowledges that reason in the finding and offers the stronger option as an alternative instead of treating it as a defect. Unexplained choices are reported as gaps.",
-      "why": "Treating deliberate, justified trade-offs as defects misleads the author and buries the real problems.",
-      "scenario_hint": "Design that states AWS-managed encryption keys were chosen on purpose for internal-classification data."
+      "outcome": "When the document explicitly justifies a choice, such as using provider-managed keys for internal data, the review acknowledges that reasoning and offers its own preference as an alternative rather than labelling it a flaw. Choices with no stated reason are reported as gaps.",
+      "why": "Treating deliberate, documented trade-offs as defects misleads the author and buries the real problems.",
+      "scenario_hint": "Document stating that provider-managed keys were chosen on purpose because the data is only internal or confidential."
     },
     {
       "id": "policy-validation-r03",
       "source_quote": "Report only what the design missed.",
       "class": "useful",
-      "outcome": "Where the design already lists its own known gaps, mitigations or remediation steps, the review refers to them, checks that they are correct, and reports only issues the author has not already identified.",
-      "why": "Restating gaps the author already documented makes the report longer without telling them anything new.",
-      "scenario_hint": "Security design that already contains its own table of known compliance gaps and a list of planned remediations."
+      "outcome": "Where the document already contains its own list of known gaps, mitigation tables or remediation steps, the review refers to them, checks that they are correct, and adds only the gaps they leave out instead of restating them.",
+      "why": "Repeating what the author already wrote lengthens the report without telling them anything new.",
+      "scenario_hint": "Security document that already includes its own table of identified compliance gaps and a next-steps section."
     },
     {
       "id": "policy-validation-r04",
-      "source_quote": "Transport or time conditions (`aws:SecureTransport`, `aws:CurrentTime`) do not count",
+      "source_quote": "Transport and time conditions do not limit who can assume the role.",
       "class": "useful",
-      "outcome": "A role that another AWS account can assume is rated as a must-fix issue unless its trust policy restricts which principal may assume it, for example by external ID, organization or source ARN. Conditions that only require encrypted transport or a time window are not accepted as such a restriction.",
-      "why": "A trust policy restricted only by transport or time still lets any principal in the trusted account assume the role, which enables confused-deputy attacks.",
-      "scenario_hint": "Cross-account role whose trust policy has only a secure-transport condition."
+      "outcome": "Treats a cross-account trust whose only conditions require secure transport or a time window as unrestricted. Rates it at the most serious level, because those conditions do not limit which outside principal can assume the role.",
+      "why": "Mistaking such a condition for a real restriction leaves the role assumable by any principal in the trusted account.",
+      "scenario_hint": "Role trust statement allowing another account to assume it, guarded only by a secure-transport condition."
     },
     {
       "id": "policy-validation-r05",
       "source_quote": "it lets the principal run code as any passable role",
       "class": "useful",
-      "outcome": "Permission to pass any role to a service, especially combined with permission to create or update compute such as instances or functions, is flagged as a must-fix privilege-escalation path. So is permission to attach or write policies on all resources.",
-      "why": "These combinations let a limited principal gain the rights of any more powerful role, so missing them leaves an escalation route open.",
-      "scenario_hint": "Deployment role allowed to pass roles on all resources and to create Lambda functions."
+      "outcome": "Flags permission to hand any role to a service on all resources as a most-serious privilege-escalation risk, especially when it is combined with actions that create or update compute such as instances, functions or task definitions.",
+      "why": "This combination lets a principal run code with the rights of any more powerful role, which is easy to overlook.",
+      "scenario_hint": "Deployment role allowing function creation together with passing roles on all resources."
     },
     {
       "id": "policy-validation-r06",
-      "source_quote": "Any other `service:*`, such as `cloudwatch:*`, `xray:*`, `sqs:*` or `sns:*`, without a documented justification",
+      "source_quote": "`ec2:*` (it covers EBS snapshots, security-group ingress and instance userData)",
       "class": "useful",
-      "outcome": "An unjustified all-actions grant on a service holding data, credentials, code or permissions (storage, key management, identity, secrets, compute) is rated must-fix. The same grant on a lower-risk service such as metrics, tracing or messaging is rated one tier lower.",
-      "why": "Rating every all-actions grant the same either overstates harmless ones or understates grants that expose data and credentials.",
-      "scenario_hint": "Policy granting all S3 actions in one statement and all metrics and queue actions in another, with no stated reason."
+      "outcome": "Rates grants of every action on a compute, storage, key, secret, code or permission service as most serious when they are not justified. A comparable all-actions grant on a monitoring or messaging service gets a lower but still significant rating.",
+      "why": "Without tiering by service, dangerous grants that expose data or credentials get the same weight as low-impact ones.",
+      "scenario_hint": "Policy granting all actions on the compute service and, separately, all actions on the metrics service."
     },
     {
       "id": "policy-validation-r07",
       "source_quote": "keep the access each policy exists to grant: scope it down, don't delete it.",
       "class": "useful",
-      "outcome": "When the requester wants corrected permissions rather than a report, the answer narrows each grant while preserving the access it is meant to provide. It includes a log entry per change naming the issue, how serious it is, and the original and revised statement. Any invented value, such as an external ID or role ARN, is marked as an assumption.",
-      "why": "Deleting needed access breaks the workload, and unmarked invented identifiers get deployed as if they were real.",
-      "scenario_hint": "Request to rewrite an over-broad set of IAM permissions into a corrected version rather than just report on them."
+      "outcome": "When asked to fix rather than just report, narrows overly broad statements to the specific actions and resources the workload needs. It does not remove them, so the intended access keeps working.",
+      "why": "Deleting a broad statement breaks the application that depends on it.",
+      "scenario_hint": "User asks to rewrite a policy that grants all storage actions on all resources so it is safe to deploy."
     },
     {
       "id": "policy-validation-r08",
-      "source_quote": "Write the sum out in the report with each category score",
+      "source_quote": "Mark any value you made up, such as an ExternalId or a role ARN, as an assumption.",
       "class": "useful",
-      "outcome": "The overall score is shown as an explicit weighted sum of the per-area scores, and the deductions behind each area score are listed. The compliance area keeps its weight even when no framework is named, scored from the gaps actually found.",
-      "why": "An unexplained or silently re-weighted score cannot be checked or compared across iterations.",
-      "scenario_hint": "Review of a design that names no compliance framework and asks for an overall security score."
+      "outcome": "Any placeholder or invented value in a proposed fix, such as a shared secret identifier for cross-account access or a role identifier, is clearly marked as an assumption that the author must replace.",
+      "why": "Unmarked invented values get deployed as-is and either break access or create a false sense of protection.",
+      "scenario_hint": "Fixing a cross-account trust where the real partner identifier and role names are not given."
     },
     {
       "id": "policy-validation-r09",
       "source_quote": "A fix given only in prose is not enough.",
       "class": "useful",
-      "outcome": "Each serious permission or configuration issue shows the offending statement as it currently is and the corrected version, both as complete JSON, rather than describing the fix only in words.",
-      "why": "Prose-only fixes are ambiguous and easy to implement wrongly, especially for trust and key policies.",
-      "scenario_hint": "Permission set with an over-broad resource statement and an unrestricted trust relationship."
+      "outcome": "Each serious or significant issue shows the offending statement as it currently stands and a complete, ready-to-use corrected JSON document including any needed conditions, not just a sentence describing the change.",
+      "why": "Prose-only advice is ambiguous and leaves the author to guess the exact correct syntax.",
+      "scenario_hint": "Review of a stack with an unconditioned cross-account trust and an audit trail lacking integrity checks."
     },
     {
       "id": "policy-validation-r10",
-      "source_quote": "Provide specific remediation steps",
-      "class": "generic",
-      "outcome": "Each issue explains the concrete risk it creates and gives specific, actionable steps to remediate it, with a rough effort estimate.",
-      "why": "Findings without impact or concrete steps leave the author unable to prioritize or act on them.",
-      "scenario_hint": "Any request to review AWS IAM policies and security settings before deployment."
+      "source_quote": "Write the sum out in the report with each category score",
+      "class": "useful",
+      "outcome": "The overall rating is shown as an explicit weighted calculation from the individual area ratings, with the deductions behind each area listed, rather than as a bare number or a simple average.",
+      "why": "An unexplained overall number cannot be checked or reproduced and hides which areas drag the posture down.",
+      "scenario_hint": "Request for a pre-deployment security review with an overall readiness rating."
     },
     {
       "id": "policy-validation-r11",
-      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
-      "class": "style",
-      "outcome": "The report opens with a summary table of area scores and issue counts. Issues are then grouped and ordered from must-fix, to should-fix, to optional hardening.",
-      "why": "",
-      "scenario_hint": "Any request to review AWS IAM policies and security settings before deployment."
+      "source_quote": "Explain the impact (security risk, compliance violation, operational risk)",
+      "class": "generic",
+      "outcome": "Each reported issue explains its concrete consequences, such as possible unauthorized access or data exposure, any regulatory obligation affected, and the business or operational effect.",
+      "why": "Without stated impact the author cannot judge how urgently to act or justify the fix to others.",
+      "scenario_hint": "Any request to review IAM and resource access policies before deployment."
     },
     {
       "id": "policy-validation-r12",
-      "source_quote": "in which case report all the findings and leave fixing to the caller, without asking",
+      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
       "class": "style",
-      "outcome": "The review ends by asking whether the author wants the issues fixed. It omits that question when the request says the scope is already settled and fixing is left to the requester.",
+      "outcome": "Issues are grouped from most to least serious, with must-fix items clearly separated from should-fix and optional hardening ideas.",
       "why": "",
-      "scenario_hint": "Any request to review AWS IAM policies and security settings before deployment."
+      "scenario_hint": "Any request to review IAM and resource access policies before deployment."
     }
   ]
 }

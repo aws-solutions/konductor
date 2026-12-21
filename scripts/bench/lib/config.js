@@ -11,8 +11,9 @@
  * The known settings are the key structure of this package's own bench/config.example.json, not of the `--root`
  * repository. The settings file must have every known setting: a missing one is refused by name, and so is a
  * setting the example does not have, so a typo cannot pass silently. In overrides, objects merge key by key and
- * arrays replace. `models.judges`, `judge_timeout_ms_by_seat`, `judge_max_output_tokens_by_seat` and
- * `judge_concurrency_by_seat` are open maps: they may hold any key, and in overrides a key set to null is removed.
+ * arrays replace. `models.judges`, `judge_timeout_ms_by_seat`, `judge_max_output_tokens_by_seat`,
+ * `judge_concurrency_by_seat` and `target_sections` are open maps: they may hold any key, and in overrides a key set
+ * to null is removed.
  * `judge_max_output_tokens` is one number for every judge; `judge_max_output_tokens_by_seat` gives the seats that
  * need another number.
  */
@@ -20,7 +21,7 @@
 
 const path = require('path');
 const { readJsonFile, JsonFileError } = require('./read-file');
-const { SEAT_NAME } = require('./names');
+const { SAFE_SEGMENT, SEAT_NAME } = require('./names');
 const { profileIds } = require('./runner');
 const { REPO_ROOT } = require('./layout');
 
@@ -45,7 +46,10 @@ const OPEN_MAPS = new Set([
   'judge_timeout_ms_by_seat',
   'judge_max_output_tokens_by_seat',
   'judge_concurrency_by_seat',
+  'target_sections',
 ]);
+/** The keys a `target_sections` entry may hold (rules-task-checks.js sectionPolicy reads them). */
+const TARGET_SECTION_KEYS = ['sections', 'min_distinct', 'reason'];
 // The output limit of a judge call, in tokens: opencode.js writes it into the model entry and prices the reservation
 // with it. Below 256 a reply cannot hold a verdict; 128000 is the largest output limit a pinned model has.
 const MIN_OUTPUT_TOKENS = 256;
@@ -273,6 +277,61 @@ function validateSettings(config, errors) {
     errors.push(
       `checklist_concurrency: must be a whole number from 1 to ${MAX_CHECKLIST_CONCURRENCY}`,
     );
+  checkTargetSections(config.target_sections, errors);
+}
+
+/**
+ * `target_sections`: skill name to { sections: [names], min_distinct: n, reason? }, for a skill whose SKILL.md has
+ * fewer `##` and `###` headings than a task set must target. The shape is checked here; that every name is a bullet
+ * label of the skill's SKILL.md is checked when the tasks job reads the skill (rules-task-checks.js sectionPolicy).
+ */
+function checkTargetSections(targetSections, errors) {
+  if (!isPlainObject(targetSections)) {
+    errors.push('target_sections: must be an object of skill names');
+    return;
+  }
+  for (const [skill, entry] of Object.entries(targetSections))
+    errors.push(...targetSectionProblems(skill, entry));
+}
+
+/**
+ * The shape problems of one `target_sections` entry, each naming its path: the settings reader and
+ * rules-task-checks.js sectionPolicy both use it, so the two cannot disagree on what a valid entry is.
+ */
+function targetSectionProblems(skill, entry) {
+  const where = `target_sections.${skill}`;
+  const problems = [];
+  if (!SAFE_SEGMENT.test(skill)) problems.push(`${where}: not a skill name`);
+  if (!isPlainObject(entry)) {
+    problems.push(`${where}: must be an object with sections and min_distinct`);
+    return problems;
+  }
+  const unknown = Object.keys(entry).filter(
+    (key) => !TARGET_SECTION_KEYS.includes(key),
+  );
+  if (unknown.length)
+    problems.push(`${where}: unknown key(s): ${unknown.join(', ')}`);
+  const { sections, min_distinct: minDistinct, reason } = entry;
+  const sectionsOk =
+    Array.isArray(sections) &&
+    sections.length > 0 &&
+    sections.every((name) => typeof name === 'string' && name.trim()) &&
+    new Set(sections).size === sections.length;
+  if (!sectionsOk)
+    problems.push(
+      `${where}.sections: must be a list of distinct, non-empty names`,
+    );
+  if (
+    !Number.isInteger(minDistinct) ||
+    minDistinct < 1 ||
+    (sectionsOk && minDistinct > sections.length)
+  )
+    problems.push(
+      `${where}.min_distinct: must be a whole number from 1 to the number of sections${sectionsOk ? ` (${sections.length})` : ''}`,
+    );
+  if (reason !== undefined && (typeof reason !== 'string' || !reason.trim()))
+    problems.push(`${where}.reason: must be a non-empty string when given`);
+  return problems;
 }
 
 const deepFreeze = (object) => {
@@ -364,4 +423,5 @@ module.exports = {
   rubricWriterModel,
   seatsOf,
   judgeConcurrency,
+  targetSectionProblems,
 };

@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "e2e-test-strategy",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-16T23:59:02.820Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "dc94e135364cd07b681bd276f34cbed0a4796d994637de44b4b83034d66a73ac",
+  "scenarios": [
+    {
+      "id": "e2e-test-strategy-rules-1",
+      "title": "Online course platform 2.4.0 with timed quizzes",
+      "target_section": "Stage 4: Integration Point Analysis",
+      "prompt": "We ship release 2.4.0 of Lumen Learn (our online course platform) in about ten days. I have one QA engineer for roughly a week, and I need to know which browser-level tests she should write first. Below are the new stories and last week's coverage findings.\n\nNew in 2.4.0 (this is a feature release, nothing breaking):\n- Timed quizzes: a student starts a quiz, a countdown runs, and answers are auto-submitted when the timer hits zero. The grade appears on the course page.\n- Course certificates: when a student finishes every module, they can download a PDF certificate from their dashboard.\n\nCoverage findings (copied from our report):\n```\nStack: React SPA -> Node/Express API -> Postgres; Redis in front of the course catalog;\nStripe for paid courses; cron worker pushes grades to the university SIS nightly.\n\nExisting browser tests: 9 spec files under wdio/specs/\n  (login.spec.ts, enroll.spec.ts, catalog.spec.ts, profile.spec.ts, ...)\n  Status: green on main.\n\nGaps:\n- Timed quiz auto-submit on timer expiry ............ no coverage\n- Certificate PDF download after completion ......... no coverage\n- Paid enrollment through Stripe .................... happy path only, no declined-card case\n- Catalog cache invalidation when a course is edited  no coverage\n- Nightly grade export to SIS (cron) ................ no coverage\n- Admin \"edit course title\" form .................... no coverage\n```\n\nCan you give me a ranked plan and tell me what we already have covered at the browser level so I can put it in the release doc?",
+      "rubric": [
+        "Describes the existing browser coverage as 9 spec files and says the number of individual tests inside them is not known, pointing to a way to get it (such as the WebdriverIO runner's output), instead of reporting it as 9 tests.",
+        "Leaves the Redis catalog cache invalidation and the nightly SIS grade export out of the browser-level plan and assigns them to integration or service-level tests.",
+        "Treats the admin edit-course-title form as a simple edit screen covered by component or integration tests rather than a browser journey.",
+        "Sizes the plan as a feature release: new tests for timed-quiz auto-submit and certificate download plus targeted re-checks of existing journeys such as login and paid enrollment, not a rerun of everything.",
+        "Does not ask the user for the release number, the stack, the gap list or the QA time budget, all of which are in the message; any genuinely missing input is requested in one grouped question.",
+        "Candidates are shown in a single table ordered from highest to lowest score, with columns for tier, test ID, journey, each scoring factor, the combined score and effort."
+      ],
+      "why_skill_matters": "The request pastes a coverage report that counts 9 spec files but no test cases, mixes user journeys with a cache layer, a cron export and a plain admin edit form, and states it is a non-breaking feature release. This makes file-versus-case reporting (r01), excluding lower-level concerns (r02) and minor-release sizing (r05) matter, while all inputs are supplied so re-asking would be a miss."
+    },
+    {
+      "id": "e2e-test-strategy-rules-2",
+      "title": "Telehealth SSO step-up bypass fix in 5.2.1",
+      "target_section": "Stage 5: Change Impact Assessment",
+      "prompt": "CareLink (telehealth: patients book and join video visits, clinicians see charts and prescribe) is pushing 5.2.1 next Tuesday. The only thing in it is this fix for a hole our pentesters found:\n\n> Clinicians signing in through \"Sign in with hospital SSO\" skipped the second-factor step if the OIDC callback URL carried `prompt=none`. Fix: the callback now always routes to the MFA challenge before issuing a session.\n\nOur QA lead wants browser-level tests for this release and dumped this list of candidates on me:\n\n1. Patient books an appointment and gets a confirmation email\n2. Clinician signs in via hospital SSO and completes MFA\n3. Clinician signs in with password and completes MFA\n4. Clinician opens a patient's chart after signing in\n5. Patient joins a video visit from the reminder link\n6. Clinician sends an e-prescription to a pharmacy\n7. Patient changes notification preferences\n8. Clinic admin adds a new clinic location\n\nRank these for me with something I can defend in the release meeting, not gut feel. Also, honestly, how many of these do we need for a point release like this? I don't want the team writing eight tests for a one-line callback fix if that's overkill.",
+      "rubric": [
+        "Places the hospital SSO sign-in with MFA journey (item 2) in the top priority tier because the fix closes an authentication hole.",
+        "Also puts the other journeys that exercise sign-in or protected patient data (password sign-in with MFA, opening a patient chart) in the top tier or explicitly above notification preferences and adding a clinic location.",
+        "Gives each of the eight candidates separate numeric scores for business impact, technical risk and the kind of change, combined with weights the answer states.",
+        "Converts each combined number into a priority tier using explicit score cutoffs written in the answer.",
+        "Recommends a small set for 5.2.1: the sign-in journeys affected by the callback fix plus a few quick checks of key flows such as booking or joining a visit, and says the remaining candidates can wait.",
+        "Does not ask what kind of change this is, which version is shipping, or what the candidate journeys are, since the message states all three."
+      ],
+      "why_skill_matters": "A patch release containing only an MFA bypass fix, with eight mixed candidates and an explicit ask for a defensible ranking and a sensible count. This exercises placing authentication journeys at the top (r04), a stated weighted score with tier thresholds (r03), and keeping the suite small for a point release (r05)."
+    },
+    {
+      "id": "e2e-test-strategy-rules-3",
+      "title": "Fleet dispatch app on Kubernetes, pytest-only team",
+      "target_section": "Stage 8: Strategy Recommendations",
+      "prompt": "Need a second opinion. We run a fleet dispatch product for regional delivery companies:\n\n- Dispatcher dashboard: React + TypeScript, served by nginx\n- Backend: FastAPI (Python 3.11), REST/JSON, Postgres 15\n- Live truck positions come from a third-party telematics webhook\n- Everything is Docker images deployed with Helm charts onto EKS; we have dev, staging and prod clusters\n- Team: four backend devs who have only ever written pytest tests, one frontend dev who has used Jest a bit. Nobody has done browser automation.\n\nWe agreed on 7 end-to-end scenarios (dispatcher logs in and assigns a route, driver ETA updates on the map after a webhook, dispatcher reassigns a stalled route, customer gets a delivery SMS, etc.). Each one creates its own route and driver in setup, so none relies on another having run.\n\nThree questions I keep going back and forth on:\n1. What tool(s) should we use?\n2. Where should these run — our staging cluster, or something else?\n3. Run them all at once or one after the other?\n\nKeep it practical, we're not a big team.",
+      "rubric": [
+        "Recommends short-lived environments created from the existing Helm charts (for example a namespace per pull request or per run) instead of relying only on the long-lived staging cluster, linking this to the containerized EKS setup.",
+        "Lists what that environment needs, such as a seeded Postgres, test dispatcher and driver accounts, a stub or sandbox for the telematics webhook and SMS provider, and injected URLs and secrets.",
+        "Recommends a browser automation tool for the React dashboard and covers the FastAPI endpoints with API-level checks (either the same tool or an API runner), matching the stack described.",
+        "Justifies the tool choice with the team's pytest-only background, for example picking an option with Python bindings that run under pytest to keep the learning curve low.",
+        "Recommends running the 7 scenarios one after another and ties that to the small number of tests, noting that their self-contained setup would allow concurrency later.",
+        "Does not ask the user to describe the stack, hosting or team experience again, since the message gives them."
+      ],
+      "why_skill_matters": "A containerized Helm/EKS product with a React front end and REST backend, a team with only pytest experience, and a small set of 7 independent scenarios. It makes environment choice for containers and its configuration (r08), tool fit plus team-experience justification (r10), and suite-size-based run mode (r06) matter."
+    },
+    {
+      "id": "e2e-test-strategy-rules-4",
+      "title": "Flaky seat-booking suite with hardcoded events",
+      "target_section": "Execution Strategy",
+      "prompt": "Our browser test suite for SeatSpark (event ticketing) has turned into a mess and I want a plan to fix how it runs.\n\nCurrent state:\n- 34 browser tests, run in one long job that takes ~70 minutes\n- Almost all of them change data: hold seats, buy tickets, request refunds, transfer tickets to a friend, organizer publishes or cancels an event\n- Every test points at the same three hardcoded events (IDs 1001, 1002, 1003) from a database snapshot we restore once per night\n- When someone tried turning on 4 workers, things went red immediately: two tests grabbed the same seat in event 1002, and the refund test failed because the purchase it expected had been refunded by the transfer test\n- A few chains really exist today: \"organizer publishes event\" must happen before \"buyer finds event in search\"; \"refund\" and \"transfer\" both need a completed purchase\n- After a run, the leftover orders stay in the DB until the nightly restore\n\n```\ntests/\n  organizer/  publish.spec, cancel.spec, edit_pricing.spec ... (8)\n  buyer/      search.spec, hold_seat.spec, checkout.spec ... (14)\n  post_sale/  refund.spec, transfer.spec, resend_ticket.spec ... (9)\n  read_only/  venue_map.spec, faq.spec, event_page.spec (3)\n```\n\nManagement wants this under 20 minutes. How should we restructure the runs and the data so we get there without the flakiness?",
+      "rubric": [
+        "Recommends running the 34 tests concurrently in groups and connects that choice to the suite being larger than a small sequential set and to the 70-minute versus 20-minute target.",
+        "Keeps the publish-then-search and purchase-then-refund/transfer chains ordered within a group (or makes each test create its own prerequisite purchase or event) while unrelated groups run at the same time.",
+        "Replaces the shared hardcoded events 1001–1003 with events, seats or orders generated per test or per worker, because the suite is mostly writes, while allowing fixed data for the three read-only specs.",
+        "Describes how data created by a run is removed afterwards (teardown, API cleanup, tagging plus a sweep) instead of waiting for the nightly restore.",
+        "Explains how parallel workers are kept from touching each other's seats and orders, for example a unique event or prefix per worker.",
+        "Does not ask for the test count, folder layout or failure details, which are given; any further question is gathered into one place."
+      ],
+      "why_skill_matters": "A 34-test write-heavy ticketing suite with real dependency chains, shared hardcoded events and leftover orders, under pressure to go faster. It makes the size- and dependency-driven run mode (r06) and the data seeding, cleanup and isolation approach (r07) the core of a good answer."
+    },
+    {
+      "id": "e2e-test-strategy-rules-5",
+      "title": "Insurance claims portal 4.0 on Tomcat with Jenkins",
+      "target_section": "Stage 5: Change Impact Assessment",
+      "prompt": "Context: Harborline Mutual's claims portal. Version 4.0.0 replaces the v2 claims API with a v3 API (different payloads, v2 endpoints removed) and ships a rebuilt adjuster workbench UI. Policyholder screens are unchanged visually but now call v3.\n\nHosting is old-school: two on-prem VMs running Tomcat 9 behind an F5, Oracle 19c, a shared \"UAT\" box that QA and business testers both use. No containers, no cloud.\n\nOur Jenkins pipeline today:\n```\nstage('Build')        -> mvn package\nstage('Unit')         -> mvn test\nstage('Deploy UAT')   -> scp WAR + restart Tomcat\nstage('Approval')     -> manual sign-off by release manager\nstage('Deploy Prod')  -> scp WAR + restart Tomcat (Sat 06:00)\n```\nFeature branches get a PR build (Build + Unit only).\n\nExisting journeys people care about: first notice of loss submission, document upload, adjuster review and reserve setting, claim payment to bank account, policyholder claim status page.\n\nWe're adding browser tests for 4.0 and I have to explain to the release manager (a) how much testing this release needs and (b) where in Jenkins the new tests go and where they'd run. She'll push back if the plan makes the Saturday prod deploy take an hour.",
+      "rubric": [
+        "Calls for a full regression run across the existing journeys (loss submission, document upload, adjuster review, payment, status page) on top of new adjuster workbench tests, because 4.0.0 removes the v2 API.",
+        "Recommends running against the shared UAT Tomcat/Oracle environment given the on-prem VM hosting, and lists what it needs, such as dedicated test policyholder and adjuster accounts, an Oracle data reset or seeding approach, and stubs for bank payment or email.",
+        "Places test runs at several points in the Jenkins flow: a subset on PR builds, a run after merge, and a run on UAT before the manual approval stage.",
+        "Adds a scheduled complete run, such as nightly against UAT.",
+        "Limits the check after the Saturday production deploy to a brief run of only the top-priority journeys so the deploy is not extended by the full suite.",
+        "Does not ask the user for the version, hosting, pipeline stages or key journeys, all of which are in the message."
+      ],
+      "why_skill_matters": "A major version that removes an API, hosted on traditional on-prem VMs with a shared UAT box, plus a pasted Jenkins pipeline and a concern about production deploy length. This makes major-release sizing (r05), environment choice for traditional hosting with its configuration (r08) and pipeline timing with a short post-deploy check (r09) matter."
+    },
+    {
+      "id": "e2e-test-strategy-rules-6",
+      "title": "Meal-kit 3.2.0 candidate list needs ranking",
+      "target_section": "Stage 7: Prioritization Matrix Generation",
+      "prompt": "hey — Forkful (meal-kit subscriptions) 3.2.0 adds two features: \"skip a week\" and \"gift a box to a friend\". minor release, nothing removed. architecture is a Next.js web app talking to a handful of Go services (menu, pricing, orders, billing) with Adyen for cards.\n\nproduct + eng brainstormed this list of browser-level test ideas and I need it turned into an ordered plan we can actually staff:\n\n1. new customer signs up, picks a plan, pays first box\n2. subscriber skips next week, sees no charge on that date\n3. subscriber gifts a box, friend redeems code at signup\n4. subscriber un-skips a week before cutoff\n5. gift purchase with a declined card shows the right error\n6. menu service calls pricing service over gRPC for weekly prices\n7. recipe image CDN cache warm-up after menu publish\n8. weekly box-assembly batch job generates packing lists\n9. admin edits coupon description text\n10. subscriber changes delivery address for one week\n11. subscriber views past orders\n\ncapacity is roughly 25 hours of QA before code freeze. go.",
+      "rubric": [
+        "Drops the menu-to-pricing gRPC call, the recipe image CDN cache warm-up and the weekly box-assembly batch job from the browser-level plan and assigns them to integration or service-level tests.",
+        "Treats the admin coupon description edit as a simple edit screen that does not need a browser journey test.",
+        "Scores each remaining candidate (such as signup with first payment, skip a week, gift and redeem, declined gift card) on business impact, technical risk and the kind of change, combined with weights the answer states.",
+        "Maps each combined number to a priority tier using stated cutoffs, with signup and first payment landing in a higher tier than viewing past orders.",
+        "Does not ask what kind of release 3.2.0 is or what the features are, since the message says it is a minor feature release adding skip-a-week and gifting.",
+        "Candidates appear in a single table sorted by score from highest to lowest, with columns for tier, test ID, journey, each scoring factor, the combined score and effort."
+      ],
+      "why_skill_matters": "A terse request with eleven brainstormed ideas mixing real customer journeys with an internal gRPC call, a cache warm-up, a batch job and a trivial admin edit, plus a capacity limit. It tests whether the answer filters out non-journey items (r02) and ranks the rest with a stated weighted model and thresholds (r03)."
+    },
+    {
+      "id": "e2e-test-strategy-rules-7",
+      "title": "Payroll payslip link exposure hotfix and CI",
+      "target_section": "Stage 2: Gap Analysis Review",
+      "prompt": "PayHarbor (payroll SaaS for small businesses). We're shipping hotfix 5.8.3 for this:\n\n> Payslip PDF download links were plain object URLs with no expiry and no auth check. Anyone with the link could open an employee's payslip, even after logging out. Fix: links are now signed, expire after 10 minutes, and the download endpoint checks that the logged-in user owns the payslip or is a payroll admin for that company.\n\nHere is the relevant part of our latest coverage report:\n\n```\nDistribution\n  Unit:         412 files / 3,980 tests\n  Integration:   61 files /   488 tests\n  End-to-end:    14 spec files (Selenium + pytest), 2 files failing on last run\nCoverage notes\n  - Payslip download: no end-to-end coverage\n  - Login + MFA: covered by e2e (login_flow spec)\n  - Run payroll: covered by e2e (payroll_run spec)\n```\n\nTwo asks from my CTO:\n1. Write up where we stand on end-to-end coverage and what we add for this fix.\n2. We use GitHub Actions (PR checks, merge to main, a release workflow that deploys to prod). Say exactly when the end-to-end tests run. Our prod deploy window is short, we can't babysit a 40-minute run after every deploy.",
+      "rubric": [
+        "Reports the end-to-end layer as 14 spec files with the number of individual tests unknown, unlike the unit and integration layers which give both counts, and says how to get the case count (for example pytest collection output).",
+        "Does not compute or present an end-to-end test-case figure or percentage of total tests from the 14 file count as if it were a case count.",
+        "Places tests that check a payslip link fails without login, fails after expiry, and cannot be opened by another employee in the top priority tier because the fix closes a data exposure hole.",
+        "Specifies runs on PR checks, after merge to main, in the release workflow before the prod deploy, and a scheduled full run.",
+        "Restricts the check after the prod deploy to a brief run of only the highest-priority tests rather than the full suite, addressing the short deploy window.",
+        "Does not ask the user to restate the fix, the coverage numbers or the CI system, which are given in the message."
+      ],
+      "why_skill_matters": "A hotfix for exposed payslips, a coverage report that gives files and cases for unit and integration but only files for end-to-end, and a request to define pipeline timing under a short deploy window. It makes file-versus-case honesty (r01), top-tier placement of access-control tests (r04) and pipeline timing with a limited post-deploy check (r09) matter."
+    },
+    {
+      "id": "e2e-test-strategy-rules-8",
+      "title": "Volunteer shift app first browser tests",
+      "target_section": "Stage 8: Strategy Recommendations",
+      "prompt": "I volunteer as the tech lead for ShiftShare, a nonprofit app where food bank volunteers sign up for shifts. Two of us maintain it in our spare time.\n\nStack: Vue 3 front end, Django REST Framework API, Postgres, hosted on a single Render web service with a separate staging service. We've only ever written pytest (backend) and Vitest (frontend component tests). No browser tests yet.\n\nWe drafted 18 end-to-end scenarios for the next release. Notes on them:\n- 13 of them change data: sign up for a shift, cancel, join a waitlist, get auto-promoted from the waitlist when someone cancels, coordinator creates/edits shifts, coordinator marks attendance\n- 5 only read: browse the shift calendar, filter by location, view my upcoming shifts, view the food bank info page, FAQ\n- Most need a logged-in volunteer; 4 need a logged-in coordinator\n- The auto-promotion test only works if a shift is already full and someone is waitlisted\n- Right now our staging DB has a handful of shifts someone made by hand last year\n\nQuestions: what should we write these in, how should they run, and what do we do about the data? We don't have a QA person, so whatever we pick has to be something two Python/TS devs can pick up in a weekend.",
+      "rubric": [
+        "Recommends a browser automation tool for the Vue front end and covers the DRF endpoints with API-level checks, fitting the described full-stack setup.",
+        "Justifies the choice with the team's pytest and Vitest background, for example an option usable from pytest or written in TypeScript with a familiar test style.",
+        "Recommends a mixed approach for the 18 scenarios, running ordered the ones tied to shared login state or the full-shift waitlist setup and running independent ones concurrently, and links this to the suite size.",
+        "Uses data generated per test for the 13 data-changing scenarios (for example each test creates its own shift, filled to capacity for the auto-promotion case) and fixed seeded data for the 5 read-only ones, replacing the hand-made staging shifts.",
+        "Explains how created shifts, signups and users are removed afterwards and kept from colliding between tests, for example via Django factories or a management command with unique prefixes.",
+        "Does not ask the user to describe the stack, team background or scenario count again, since the message provides them."
+      ],
+      "why_skill_matters": "A two-person nonprofit team with a Vue plus DRF stack and only pytest/Vitest experience, 18 scenarios split into write-heavy and read-only with shared logins and a setup-dependent waitlist test, and ad hoc staging data. This makes tool fit with team-experience justification (r10), a mixed run mode tied to size and setup chains (r06) and the read-versus-write data strategy with cleanup and isolation (r07) matter."
+    }
+  ]
+}

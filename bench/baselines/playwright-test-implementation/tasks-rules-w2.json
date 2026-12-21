@@ -1,0 +1,125 @@
+{
+  "format_version": 1,
+  "skill": "playwright-test-implementation",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T01:32:34.688Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "f735e42d3c1c3ebf936f5134246fccab22a1762f00a8e12318d60dbeee4a2401",
+  "scenarios": [
+    {
+      "id": "playwright-test-implementation-rules-1",
+      "title": "First spec for a permits portal with an uncertain test setup",
+      "target_section": "Playwright is a prerequisite, not something this skill installs",
+      "prompt": "Picking up the permits portal frontend (Vue 3 + Vite). Nobody here has written browser tests for it yet, but my manager wants one for the \"My permits\" page by Friday. I honestly don't know if Playwright is set up in this repo. Someone mentioned trying it last year, and there's an empty `e2e/` folder. Here's what `npm ls --depth=0` prints on my machine:\n\n```\npermits-portal@0.3.0 /builds/permits-portal\n├── @vue/test-utils@2.4.5\n├── eslint@8.57.0\n├── pinia@2.1.7\n├── typescript@5.4.2\n├── vite@5.2.0\n├── vitest@1.4.0\n├── vue-router@4.3.0\n├── vue-tsc@2.0.6\n└── vue@3.4.21\n```\n\nEverything in the portal is behind login. It's our own form at /signin with email and password fields and a \"Sign in\" button, and after signing in you land on /permits. The deployed QA URL lives in a CI variable called PERMITS_QA_URL, and the test account is in PERMITS_QA_EMAIL / PERMITS_QA_PASSWORD. We'll eventually have something like 15 specs across permits, payments and inspections, so set it up in a way that scales.\n\nPlease give me the config and the first spec. The page lists permits with a status badge, and I want to check that clicking a permit opens its detail panel.",
+      "rubric": [
+        "Before writing the spec, tells the user to confirm whether the Playwright test package is really present, using a check that cannot pull the package from the registry (for example looking in the project's dependency list or an npx call that refuses to download). It notes that the pasted npm ls output does not show it.",
+        "Gives the user the command that adds the Playwright test package as a dev dependency and the separate command that downloads the browsers, presented as steps for the user to run, not done on their behalf and not wired into a postinstall or similar script.",
+        "The /signin login with the PERMITS_QA account happens once in a global setup that saves the session to a file. The config points storageState at that file, and the My permits spec contains no login steps of its own.",
+        "The config sets the base URL explicitly from process.env.PERMITS_QA_URL, so the spec can navigate with a relative path such as '/permits'.",
+        "The setup waits for the /permits address, or an element that only appears once signed in, before saving the session. It does not rely on a fixed sleep or a match-anything pattern.",
+        "The email and password are read only from PERMITS_QA_EMAIL and PERMITS_QA_PASSWORD. No literal email or password appears in the setup or the spec."
+      ],
+      "why_skill_matters": "The user is unsure whether the test runner exists, and the pasted dependency listing lacks it. The assistant has to say how to check without triggering a download, and has to hand over the install commands, including the browser download, instead of performing them. The portal is fully behind login, the specs will grow to about 15, and the URL is supplied via an env var. That makes the one-time session setup, an explicit base URL and a real landing-page wait all matter."
+    },
+    {
+      "id": "playwright-test-implementation-rules-2",
+      "title": "Fleet dashboard suite logs in through Google in every file",
+      "target_section": "Step 2: Set up the authenticated session (`global-setup.ts` + `storageState`)",
+      "prompt": "Our fleet tracking dashboard e2e suite takes 11 minutes, and logging in is most of it. Every spec file starts with this block. There are 6 files: vehicles, drivers, geofences, alerts, reports and settings. (`visit` is our tiny helper that just wraps goto.)\n\n```ts\ntest.beforeEach(async ({ page }) => {\n  await visit(page, process.env.FLEET_URL + '/');\n  await page.click('text=Continue with Google');\n  await page.fill('input[type=\"email\"]', process.env.FLEET_E2E_USER!);\n  await page.click('#identifierNext');\n  await page.fill('input[type=\"password\"]', process.env.FLEET_E2E_PASS!);\n  await page.click('#passwordNext');\n  await page.waitForTimeout(5000);\n});\n```\n\nAfter Google it bounces through /auth/callback and ends up on /fleet/live-map. Every navigation inside the tests is also written as `visit(page, process.env.FLEET_URL + '/drivers')` and so on, which is ugly.\n\nCurrent config:\n\n```ts\nconst config: PlaywrightTestConfig = {\n  testDir: './e2e',\n  retries: 1,\n  use: { trace: 'on-first-retry' },\n};\nexport default config;\n```\n\nI'd like the sign-in to happen one time, with every spec starting already logged in. Show me which files change and what they look like. One more thing: the repo is semi-public, since about a dozen contractors have read access, so keep that in mind.",
+      "rubric": [
+        "A single global setup performs the Google sign-in and stores the resulting session in a file. The config's storageState points at that file, and the beforeEach login block is removed from all six spec files.",
+        "Before saving the session, the setup waits for the /fleet/live-map address or an element that only exists on the signed-in map page. It does not wait on the FLEET_URL root, a '**' pattern, network idle, or a fixed 5-second sleep.",
+        "Says the folder for the saved session file has to exist before setup runs, for example by creating it with mkdir -p.",
+        "Adds that session folder to .gitignore and connects this to the contractors with read access, because the file contains working sign-in tokens.",
+        "The config gains a base URL set from process.env.FLEET_URL, and the specs switch to relative navigation such as '/drivers'.",
+        "The setup reads the account from FLEET_E2E_USER and FLEET_E2E_PASS. No literal email or password appears in any file shown."
+      ],
+      "why_skill_matters": "Six specs each repeat a Google sign-in, which calls for a one-time session setup. The flow redirects through /auth/callback to /fleet/live-map, and the current code just sleeps 5 seconds, so the wait condition matters. The semi-public repo makes excluding the session file from git important. The FLEET_URL string concatenation shows the base URL is not set in config."
+    },
+    {
+      "id": "playwright-test-implementation-rules-3",
+      "title": "Gradebook spec edits the wrong student on CI",
+      "target_section": "Step 3: Pick selectors using this fallback chain, in order",
+      "prompt": "Flaky test in our gradebook app (teacher side). The spec is supposed to open the edit drawer for the student \"Priya Natarajan\" and change her Quiz 3 score. It passes locally and fails about 1 in 4 times on CI. When it fails, the trace shows the drawer opened for a different kid.\n\n```ts\ntest('edit quiz score', async ({ page }) => {\n  await visit(page, '/login');\n  await page.fill('#email', process.env.GRADEBOOK_TEACHER_EMAIL!);\n  await page.fill('#pw', process.env.GRADEBOOK_TEACHER_PW!);\n  await page.click('button.login-btn');\n  await visit(page, '/classes/7b/grades');\n  await page.click('button.icon-btn >> nth=0');\n  await page.fill('.drawer input.score', '18');\n  await page.click('.drawer .btn-save');\n  await page.waitForSelector('.toast:has-text(\"Saved\")');\n});\n```\n\nTrimmed markup (our config sets the test id attribute to `data-qa`):\n\n```html\n<table data-qa=\"grades-table\">\n  <tr data-qa=\"student-row-1142\">\n    <td>Priya Natarajan</td>\n    <td>\n      <button class=\"icon-btn\">Edit</button>\n      <button class=\"icon-btn\">Message</button>\n    </td>\n  </tr>\n  <tr data-qa=\"student-row-1187\">\n    <td>Marcus Bell</td>\n    <td>\n      <button class=\"icon-btn\">Edit</button>\n      <button class=\"icon-btn\">Message</button>\n    </td>\n  </tr>\n  <!-- ~28 more rows -->\n</table>\n\n<aside class=\"drawer\">\n  <label for=\"quiz3\">Quiz 3</label>\n  <input id=\"quiz3\" class=\"score\" />\n  <button data-qa=\"drawer-save\">Save</button>\n</aside>\n```\n\nThe list is sorted by \"last activity\", so row order changes between runs. Can you fix it? We have about 30 of these specs, and they all start with the same four login lines, btw.",
+      "rubric": [
+        "The fixed spec finds Priya's row through the test id student-row-1142 and then the \"Edit\" button by role and name inside that row, instead of the button.icon-btn class.",
+        "The Save click uses the drawer-save test id, and the Quiz 3 input is found through its \"Quiz 3\" label rather than the .score class.",
+        "The unexplained nth=0 on button.icon-btn is removed, and the answer explains that it matched the Edit and Message buttons of every row. Any pick-the-first call that remains carries a comment justifying it.",
+        "Recommends moving the repeated login lines into one global setup that saves a session, which all ~30 specs then reuse instead of logging in themselves.",
+        "Any login code shown still reads GRADEBOOK_TEACHER_EMAIL and GRADEBOOK_TEACHER_PW from the environment. No literal teacher credentials are introduced."
+      ],
+      "why_skill_matters": "The flaky locator takes the first of many identical icon buttons in a reorderable list, while the markup offers test ids for rows and the save button, a label for the input, and visible button text. That makes the selector order of preference and the handling of take-the-first-match decisive. The aside about 30 specs repeating login lines brings in the shared-session setup."
+    },
+    {
+      "id": "playwright-test-implementation-rules-4",
+      "title": "Sign-in tests for a freight portal using Ping hosted login",
+      "target_section": "Step 5: Opt out of the global session for login-flow specs",
+      "prompt": "We run Playwright for our freight brokerage portal (LoadDesk). The config already does a global login through our Ping Identity hosted page, and every project uses `storageState: 'playwright/.auth/broker.json'`. That works great for the 40-ish logged-in specs.\n\nNow product wants coverage of the sign-in experience itself:\n\n1. A wrong password shows \"We didn't recognize that username or password\".\n2. An unknown username gets that same message (no user enumeration).\n3. Clicking \"Sign out\" in the top bar takes you back to the Ping page.\n\nTwo problems from my first attempt:\n\n- I set storageState to undefined at the top of the new file, and the tests still opened straight onto the load board. They never saw the login page at all.\n- Before that, when I tried it in a fresh browser by hand, filling the username on the Ping page died with:\n\n```\nError: strict mode violation: locator('#username') resolved to 2 elements:\n    1) <input id=\"username\" name=\"pf.username\" type=\"text\" .../>\n    2) <input id=\"username\" name=\"pf.username\" type=\"text\" .../>\n```\n\nPing lives at sso.loaddesk.example.com. After a good login it sends you back to /loads. The test account is in LOADDESK_USER / LOADDESK_PASS. Write me the spec file, plus any config changes it needs.",
+      "rubric": [
+        "The sign-in spec clears the inherited broker.json session with a state that has no cookies and no origins, or moves into a separate project with no saved session. It explains that undefined fell back to the project-level broker.json.",
+        "The wrong-password and unknown-user tests first assert that a Ping login element (such as the username field) is shown before typing. The sign-out test asserts the Ping page is shown after signing out.",
+        "Explains the strict mode error as the Ping page rendering a hidden second copy of the form, and limits the username locator to visible elements.",
+        "The password field and the sign-in button on the Ping page are also limited to visible elements, not just the username field.",
+        "The real account comes only from LOADDESK_USER and LOADDESK_PASS. The wrong-password and unknown-user values are obviously fake and are not real credentials typed into the file."
+      ],
+      "why_skill_matters": "The user wants tests of the login page itself in a suite where every project inherits a saved session, and reports that setting it to undefined did not help. Clearing it correctly and proving the login page appears both matter. The pasted strict mode error with two identical Ping username inputs shows a concealed second form on a hosted login page."
+    },
+    {
+      "id": "playwright-test-implementation-rules-5",
+      "title": "Pre-PR look at a podcast dashboard e2e setup",
+      "target_section": "Quality Gate",
+      "prompt": "Can you go through this before I open the PR? It's the e2e setup for Castwell, our podcast hosting dashboard. Login goes through our own auth service (auth.castwell.example), which redirects back to /shows when you're in. Our config sets the test id attribute to `data-qa`.\n\nglobal-setup.ts (browser launch boilerplate trimmed, `tab` is the new page):\n\n```ts\n  await tab.goto(process.env.CASTWELL_URL!);\n  await tab.fill('[name=email]', process.env.CASTWELL_E2E_EMAIL!);\n  await tab.fill('[name=password]', process.env.CASTWELL_E2E_PASSWORD!);\n  await tab.click('button[type=submit]');\n  await tab.waitForTimeout(4000);\n  await tab.context().storageState({ path: 'e2e/.session/castwell.json' });\n```\n\n.gitignore:\n\n```\ndist/\ntest-results/\nplaywright-report/\n.env\n```\n\nepisodes.spec.ts (a shared beforeEach opens /shows/42/episodes):\n\n```ts\ntest('publish draft episode', async ({ page }) => {\n  await page.click('tr:has-text(\"Ep 18 – Night Shift\") .btn.btn-sm >> nth=0'); // publish\n  await page.click('.modal .btn-primary');\n  await page.waitForSelector('tr:has-text(\"Ep 18\") .badge:has-text(\"Published\")');\n});\n```\n\nEpisode rows have `data-qa=\"episode-row-<id>\"` (Ep 18 is id 918). The publish button is `<button data-qa=\"publish-episode\">Publish</button>`, and the confirm modal's main button reads \"Publish now\". Also, on my machine the very first run after a fresh clone crashed inside global setup when it tried to write the session file. The second run was fine because I'd created the folder by hand.",
+      "rubric": [
+        "Findings are ordered from must-fix, to should-fix, to nice-to-have, and the reply closes by asking whether the author wants these changes made.",
+        "Treats e2e/.session/ missing from .gitignore as a must-fix, because it holds working Castwell login tokens.",
+        "Ties the fresh-clone crash to e2e/.session/ not existing, and says the folder must be created before global setup is executed.",
+        "Flags the 4-second sleep and replaces it with waiting for the /shows address, or an element only a signed-in user sees, before the session is saved.",
+        "Flags the nth=0 on .btn.btn-sm, saying the \"// publish\" note does not explain why several buttons match, and replaces it with the publish-episode test id inside the Ep 18 row.",
+        "Recommends the episode-row-918 test id instead of matching the row by text, and the \"Publish now\" button by role and name inside the dialog instead of .modal .btn-primary.",
+        "Any corrected setup code keeps reading CASTWELL_E2E_EMAIL and CASTWELL_E2E_PASSWORD from the environment, with no literal email or password."
+      ],
+      "why_skill_matters": "This is a review request whose pasted material has several issues. The session folder is not ignored by git and crashes on a fresh clone because it doesn't exist. A fixed sleep stands in for a real wait on a redirect to /shows. A take-the-first match carries a comment that justifies nothing. CSS-class locators are used where test ids and button names exist. The review shape makes the severity ordering and the closing question apply."
+    },
+    {
+      "id": "playwright-test-implementation-rules-6",
+      "title": "Runbook for a wholesale ordering suite on bare CI runners",
+      "target_section": "Verification",
+      "prompt": "I'm writing the runbook page for getting the Playwright suite of our wholesale ordering app (the Crumb & Co B2B portal) running on our new self-hosted CI runners. The runner image is plain Node 20 on Ubuntu with nothing else baked in.\n\nWhat's in the repo already:\n- e2e/global-setup.ts signs in as a buyer and writes the session to `.playwright/buyer.json`.\n- Our Playwright config registers that setup file and sets `use: { storageState: '.playwright/buyer.json' }`. That's the whole `use` block.\n- Specs navigate with relative paths like '/catalog' and '/orders/new'.\n- .gitignore currently has `.env`, `dist/` and `coverage/`.\n\nOn CI, the app URL is in the variable CRUMB_APP_URL. The buyer login is in CRUMB_BUYER_EMAIL and CRUMB_BUYER_PASSWORD (masked secrets).\n\nI need three things:\n1. The exact steps the pipeline should run before the suite itself starts.\n2. How we confirm the saved-login part really works, not just \"tests went green\".\n3. Anything in our current setup that will bite us on a clean runner.\n\nPlease make it a numbered runbook I can paste straight into Confluence. I've been burned before by steps that \"worked on my laptop\" because something happened to be cached there.",
+      "rubric": [
+        "Includes a check that the Playwright test package is present that cannot silently pull it from the registry, such as reading the project manifest or using npx in a mode that refuses downloads.",
+        "Lists the browser download command as its own step after the npm dependency install, because the plain Node 20 image has no browsers.",
+        "Points out that relative navigation to '/catalog' will break because the config has no base URL, and adds one set from process.env.CRUMB_APP_URL.",
+        "The runbook creates the .playwright/ folder before global setup starts, and adds .playwright/ to .gitignore, which currently lacks it.",
+        "The verification steps remove .playwright/buyer.json, show a first suite run producing it again, and show a following run reusing the stored buyer session without a fresh sign-in.",
+        "The buyer login is only ever supplied through the CRUMB_BUYER_EMAIL and CRUMB_BUYER_PASSWORD secrets. The runbook contains no literal email or password."
+      ],
+      "why_skill_matters": "A bare CI image raises the question of how to check for the runner without a silent download, and of the separate browser download step. The described config has no base URL while the specs use relative paths. The session file's folder is neither created nor ignored by git. The request for a real check of the saved login calls for a delete-and-rerun verification of the shared session."
+    },
+    {
+      "id": "playwright-test-implementation-rules-7",
+      "title": "Donor CRM setup hangs on FusionAuth and saves logged-out sessions",
+      "target_section": "Pitfalls",
+      "prompt": "global setup for our donor CRM (internal React app) is driving me nuts. Login uses FusionAuth's hosted login page. Here's the setup, with the browser launch lines trimmed (`tab` is the page):\n\n```ts\n  await tab.goto(process.env.CRM_BASE!);\n  await tab.fill('#loginId', process.env.CRM_QA_LOGIN!);\n  await tab.fill('#password', process.env.CRM_QA_SECRET!);\n  await tab.click('button.blue');\n  await tab.waitForNavigation();\n  await ctx.storageState({ path: 'auth/donor-admin.json' });\n```\n\nSymptoms:\n\n- About half the time, the fill on #loginId hangs for 30s and then times out saying it found 2 elements. I dug in and there's a second form with the same ids inside a `display:none` div. I think it's their passwordless variant.\n- When it does get through, the specs sometimes land on the FusionAuth page anyway, as if the saved session isn't logged in. The flow is CRM_BASE → FusionAuth /oauth2/authorize → back to /oauth2/callback → /donors.\n- Separately, `git status` showed auth/donor-admin.json as untracked yesterday, and a teammate almost committed it with a bunch of other stuff.\n\nA coworker suggested just changing the wait to \"wait until the network is idle\". Is that the fix? What's actually going on, and what should the file look like?",
+      "rubric": [
+        "Explains that the hidden passwordless form duplicates the inputs, and limits the #loginId, #password and submit-button locators to visible elements.",
+        "Explains that waitForNavigation can resolve on an early hop (authorize or callback) before the app reaches /donors, which stores a logged-out session.",
+        "Rejects the coworker's network-idle idea and also avoids a match-anything URL or the bare CRM_BASE. The setup instead waits for /donors or an element only signed-in users see.",
+        "Adds auth/ (or the session file) to .gitignore because anyone holding that file is effectively signed in, and makes sure the auth/ folder exists before setup starts.",
+        "The rewritten setup still takes the login from CRM_QA_LOGIN and CRM_QA_SECRET. No literal login or password appears."
+      ],
+      "why_skill_matters": "The symptoms map onto three known traps. A concealed second form on a hosted login page causes the 2-element timeout. A navigation wait resolves on an intermediate OAuth hop and stores a logged-out session, and the coworker's network-idle suggestion is a known-bad alternative. The session file almost got committed. The assistant has to diagnose each one from the description alone."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "playwright-test-implementation-rules-8"
+      ]
+    }
+  ]
+}

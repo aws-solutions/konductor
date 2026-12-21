@@ -68,23 +68,23 @@
     "kiro-task-generation-rules-1": {
       "1": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r07"
+        "rule_id": "kiro-task-generation-r01"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r07"
+        "rule_id": "kiro-task-generation-r02"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r01"
+        "rule_id": "kiro-task-generation-r02"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r10"
+        "rule_id": "kiro-task-generation-r05"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r04"
+        "rule_id": "kiro-task-generation-r05"
       },
       "6": {
         "bucket": "guard",
@@ -98,19 +98,19 @@
     "kiro-task-generation-rules-2": {
       "1": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r08"
+        "rule_id": "kiro-task-generation-r04"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r08"
+        "rule_id": "kiro-task-generation-r04"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r09"
+        "rule_id": "kiro-task-generation-r07"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r09"
+        "rule_id": "kiro-task-generation-r07"
       },
       "5": {
         "bucket": "value",
@@ -124,25 +124,21 @@
     "kiro-task-generation-rules-3": {
       "1": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r07"
+        "rule_id": "kiro-task-generation-r10"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r02"
+        "rule_id": "kiro-task-generation-r10"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r02"
+        "rule_id": "kiro-task-generation-r10"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r03"
+        "rule_id": "kiro-task-generation-r01"
       },
       "5": {
-        "bucket": "value",
-        "rule_id": "kiro-task-generation-r03"
-      },
-      "6": {
         "bucket": "guard",
         "rule_id": "kiro-task-generation-r11"
       }
@@ -150,53 +146,45 @@
     "kiro-task-generation-rules-4": {
       "1": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r02"
+        "rule_id": "kiro-task-generation-r08"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r02"
+        "rule_id": "kiro-task-generation-r08"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r03"
+        "rule_id": "kiro-task-generation-r04"
       },
       "4": {
         "bucket": "value",
         "rule_id": "kiro-task-generation-r05"
       },
       "5": {
-        "bucket": "value",
-        "rule_id": "kiro-task-generation-r05"
-      },
-      "6": {
         "bucket": "guard",
         "rule_id": "kiro-task-generation-r11"
-      },
-      "7": {
-        "bucket": "format",
-        "rule_id": "kiro-task-generation-r12"
       }
     },
     "kiro-task-generation-rules-5": {
       "1": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r04"
+        "rule_id": "kiro-task-generation-r09"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r06"
+        "rule_id": "kiro-task-generation-r09"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r06"
+        "rule_id": "kiro-task-generation-r09"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r05"
+        "rule_id": "kiro-task-generation-r03"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r02"
+        "rule_id": "kiro-task-generation-r06"
       },
       "6": {
         "bucket": "guard",
@@ -206,23 +194,23 @@
     "kiro-task-generation-rules-6": {
       "1": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r06"
+        "rule_id": "kiro-task-generation-r07"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r06"
+        "rule_id": "kiro-task-generation-r07"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r05"
+        "rule_id": "kiro-task-generation-r06"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r10"
+        "rule_id": "kiro-task-generation-r08"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r10"
+        "rule_id": "kiro-task-generation-r08"
       },
       "6": {
         "bucket": "guard",
@@ -232,23 +220,23 @@
     "kiro-task-generation-rules-7": {
       "1": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r08"
+        "rule_id": "kiro-task-generation-r03"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r08"
+        "rule_id": "kiro-task-generation-r03"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r09"
+        "rule_id": "kiro-task-generation-r02"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r09"
+        "rule_id": "kiro-task-generation-r02"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r01"
+        "rule_id": "kiro-task-generation-r09"
       },
       "6": {
         "bucket": "guard",
@@ -266,23 +254,15 @@
       },
       "3": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r01"
+        "rule_id": "kiro-task-generation-r10"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "kiro-task-generation-r03"
+        "rule_id": "kiro-task-generation-r01"
       },
       "5": {
-        "bucket": "value",
-        "rule_id": "kiro-task-generation-r04"
-      },
-      "6": {
         "bucket": "guard",
         "rule_id": "kiro-task-generation-r11"
-      },
-      "7": {
-        "bucket": "format",
-        "rule_id": "kiro-task-generation-r12"
       }
     }
   }

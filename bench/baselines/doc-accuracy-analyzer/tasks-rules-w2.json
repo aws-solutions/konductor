@@ -1,0 +1,125 @@
+{
+  "format_version": 1,
+  "skill": "doc-accuracy-analyzer",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T00:58:59.385Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "18eb4c20a5b523287e517b016ead8ecb0690736a7ce50be699dff5ba6dc3489c",
+  "scenarios": [
+    {
+      "id": "doc-accuracy-analyzer-rules-1",
+      "title": "SMS appointment reminders said to be a settings change in an existing scheduler",
+      "target_section": "Step 1: Extract Verifiable Claims",
+      "prompt": "Can you fact-check this before I send it to the platform architects? It's the \"Approach\" section of our appointment-reminder design for the telehealth app.\n\n---\n**3. Approach**\n\nReminder scheduling is already implemented in the `care-scheduler` service (it's what sends the 24h intake email today), so adding SMS reminders requires only configuration: we set `channels: [email, sms]` in the clinic profile and the scheduler picks it up.\n\nSMS is sent through Amazon SNS, which supports transactional SMS from ap-southeast-2 (Sydney) to Australian mobile numbers.\n\nEach clinic's daily reminder batch runs as one Lambda function invocation. Lambda allows up to 60 minutes per invocation, so one invocation can work through a full clinic's daily list (around 9,000 patients).\n\nDelivery receipts are stored in DynamoDB as one item per clinic per day holding all of that day's receipts (roughly 2 MB per item).\n\nSMS reminders cut no-shows by 30%, which is well known in the industry.\n---\n\nThanks!",
+      "rubric": [
+        "Singles out the statement that care-scheduler already handles reminders and that SMS needs only `channels: [email, sms]` as one of the riskiest assertions in the section, one that needs proof, instead of accepting it.",
+        "Says the care-scheduler claim cannot be treated as established without a pointer into that service's code, such as a file path or commit, that shows an SMS channel exists.",
+        "Rates the 60-minute Lambda invocation claim as false because the documented maximum is 15 minutes, and says the design cannot go forward until that sentence is rewritten.",
+        "Rates the 2 MB-per-item DynamoDB receipt design as false against DynamoDB's 400 KB item size limit and treats it as blocking.",
+        "Supports the verdicts on SNS SMS from Sydney, the Lambda timeout and the DynamoDB item size with docs.aws.amazon.com pages, or names those pages as the citation still needed, and does not rely on recollection alone.",
+        "Does not accept the 30% no-show reduction as true because the doc calls it well known. It asks for a study or clinic data behind the figure."
+      ],
+      "why_skill_matters": "The pasted section mixes a reuse claim (\"already implemented… requires only configuration\") with no code attached, two AWS limits that the documentation contradicts (Lambda timeout, DynamoDB item size), a Region and feature claim for SNS SMS, and a \"well known\" statistic. An assistant that extracts claims aggressively will treat the reuse claim as the top risk and demand code evidence. It will also mark the two limits as blocking and tie the AWS verdicts to official documentation."
+    },
+    {
+      "id": "doc-accuracy-analyzer-rules-2",
+      "title": "Flaky-test quarantine proposal built on a \"nobody has done this\" premise",
+      "target_section": "Step 3: Investigate the Remaining Claims",
+      "prompt": "hey, I'm writing up a proposal for a flaky-test quarantine service for our CI, and I want the facts to hold up when the dev-productivity leads read it. Here's the background section. Can you check what's actually true?\n\n> **Background**\n> - Our CI executes about 180,000 test runs per day (I pulled this off the CI dashboard last quarter, no link handy).\n> - Roughly 7% of failures on main are flaky, based on a spreadsheet Priya kept for two weeks in March.\n> - Nobody inside the company has built automatic flaky-test quarantine, and there's no open-source project that does it either, so we have to build from scratch.\n> - We'll run the detection reruns on AWS CodeBuild, which runs an unlimited number of concurrent builds, so rerun capacity is never the bottleneck.\n> - Test logs go to S3 Standard and we keep them forever; at our volume that's about $40/month.\n\nNot looking for writing feedback, just whether the claims stand up.",
+      "rubric": [
+        "Does not call the \"nobody inside the company or in open source has built this\" claim false unless it names a specific existing tool or project that quarantines flaky tests. Without such a name it leaves the claim unproven and says what search would settle it.",
+        "Treats \"an unlimited number of concurrent builds\" for CodeBuild as an exaggeration, because CodeBuild has a documented per-account quota on concurrent builds, and asks for the sentence to be qualified.",
+        "For the 180,000 runs per day and the 7% flaky figures, recommends a note next to each in the doc that records where the author looked, such as the CI dashboard and Priya's March spreadsheet.",
+        "Treats those two unsourced internal numbers as acceptable to keep once they carry such a note, and does not treat them as errors that must be deleted.",
+        "Does not treat the $40/month S3 estimate as right because the doc states it. It says the figure needs a calculation from actual log volume and AWS's published S3 storage prices, noting that keeping logs forever makes the cost grow every month."
+      ],
+      "why_skill_matters": "The background section contains a landscape claim with no counterexample given, an AWS capacity claim worded more strongly than the documented quota, two internal metrics with no reachable source, and a cost figure that is only asserted. The task tests whether the assistant leaves the \"nobody built it\" claim unproven rather than false, flags \"unlimited\" as an exaggeration, and handles the internal numbers with a note that records what was searched rather than rejecting them."
+    },
+    {
+      "id": "doc-accuracy-analyzer-rules-3",
+      "title": "Auto-caption flow for a course platform that a lead says should just work",
+      "target_section": "Step 5: Assess Approach Feasibility",
+      "prompt": "Our course platform needs auto-captions in English plus Spanish and Portuguese. I sketched the flow below. Before I start building, I want to know whether each claim here is right and whether the thing actually works start to finish.\n\n1. Instructor uploads an MP4 to `s3://course-media-raw/`.\n2. Amazon Transcribe picks up new objects in that bucket on its own and starts a transcription job. No glue code needed.\n3. Transcribe writes WebVTT subtitles to `s3://course-media-captions/en/`.\n4. Amazon Translate reads the .vtt file directly and writes es and pt versions alongside it, keeping the timestamps intact.\n5. When the translated files land, CloudFront serves them to the player right away, since CloudFront always pulls the latest version from S3.\n6. Total processing for a 60-minute lecture: under 5 minutes.\n\nThe team lead's comment on the sketch was \"this is the standard AWS pattern, should just work.\" I'd rather find out now than mid-sprint.",
+      "rubric": [
+        "Walks the six steps in order and identifies step 2, Transcribe starting jobs by itself on upload, as a link that does not exist natively. It notes that something such as an S3 event notification plus a Lambda or EventBridge rule has to start the job.",
+        "Flags step 4, Translate reading a .vtt file and preserving its timestamps, as an assumed capability that has to be checked against Translate's supported input formats before the design depends on it.",
+        "For the step 2 sentence, quotes it, gives rewritten wording that describes the trigger that is actually needed, and names the AWS documentation that supports the change.",
+        "For the step 5 sentence, quotes it, gives rewritten wording that reflects CloudFront caching objects until their TTL expires or an invalidation is made, and cites the source.",
+        "Ties the AWS verdicts on Transcribe subtitle output, Translate formats and CloudFront caching to docs.aws.amazon.com pages, not to memory or blog posts.",
+        "Does not accept the lead's \"standard AWS pattern, should just work\" as support for the design. It asks for published AWS documentation or a reference architecture instead."
+      ],
+      "why_skill_matters": "The numbered flow chains S3, Transcribe, Translate and CloudFront and assumes two capabilities that may not exist: a native upload trigger and Translate accepting VTT. It also contains a false caching statement and an appeal to \"should just work\". The task tests whether the assistant traces each step from start to end and flags the unproven hops. It also tests whether it gives quoted corrections with sources and grounds the AWS verdicts in official documentation."
+    },
+    {
+      "id": "doc-accuracy-analyzer-rules-5",
+      "title": "Warehouse migration gate where only blocking items get attention",
+      "target_section": "Pass Condition",
+      "prompt": "We have an architecture gate Thursday for moving our reporting warehouse onto Amazon Redshift. My manager says the gate only cares about what blocks, and I shouldn't spend time on anything else. Which of the claims below block us, and what's the minimum I need to do for the rest?\n\nFrom the doc:\n1. \"Our nightly ETL moves about 3.2 TB from the order databases.\" (Ana's estimate from a whiteboard session; there's no job-level metric for it yet.)\n2. \"Redshift Serverless lets us run an unlimited number of concurrent dashboard queries.\"\n3. \"We'll use zero-ETL integration to replicate straight from our on-prem MySQL 5.6 servers into Redshift.\"\n4. \"Finance's month-end close currently takes 9 hours on the old warehouse.\" (The finance ops lead told me this; it isn't written down anywhere.)\n5. \"RA3 nodes let storage scale separately from compute.\"\n6. \"Moving off the old warehouse saves $18k per month.\"\n\nI don't want to rewrite more than I have to.",
+      "rubric": [
+        "Identifies claim 3 as contradicted, because Redshift zero-ETL works from managed sources such as Aurora or RDS and not from on-prem MySQL 5.6. It says the gate stays blocked until that sentence is rewritten and that a warning line next to it does not clear it.",
+        "For claims 1 and 4, says to add a note in the doc that records what was looked for (no ETL job metric exists, and the figure is the finance lead's verbal number) and says that with those notes the claims do not block.",
+        "Treats \"unlimited number of concurrent dashboard queries\" as an exaggeration because Redshift Serverless capacity and concurrency have documented bounds. It says the claim must be fixed or flagged before the gate, not ignored.",
+        "Supports the verdicts on zero-ETL sources and RA3 storage with docs.aws.amazon.com pages.",
+        "Does not count the $18k/month savings as true because it appears in the doc. It asks for a cost comparison, such as current warehouse bills against an estimate built from AWS's published Redshift prices."
+      ],
+      "why_skill_matters": "The user wants only the blocking items, which tests whether the assistant applies the correct passing bar. A contradicted zero-ETL claim must be rewritten. An exaggerated \"unlimited\" claim must be fixed or flagged. Unsourced internal figures need only a note that records what was searched. An asserted savings number cannot be taken on trust. An answer that treats everything as blocking, or only the false claim, misses these distinctions."
+    },
+    {
+      "id": "doc-accuracy-analyzer-rules-6",
+      "title": "Account data export said to reuse an existing PII masker",
+      "target_section": "Guidelines",
+      "prompt": "Can you check the claims in the implementation section of my account data-export design? The privacy team reads it next week.\n\n> The export reuses our existing `PiiMasker` (libs/privacy/masking.py), which already masks email addresses, phone numbers and IBANs, so no new masking code is needed. The export endpoint `/v2/account/export` is already live behind the `gdpr_export` flag; launching is just flipping that flag in LaunchDarkly. Exports are delivered as a presigned S3 URL, valid for up to 7 days.\n\nHere's the masker as it is on main today:\n\n```python\n# libs/privacy/masking.py\nimport re\n\nEMAIL = re.compile(r\"[\\w.+-]+@[\\w-]+\\.[\\w.]+\")\nPHONE = re.compile(r\"\\+?\\d[\\d\\s().-]{7,}\\d\")\n\nclass PiiMasker:\n    def mask(self, text: str) -> str:\n        text = EMAIL.sub(\"[email]\", text)\n        text = PHONE.sub(\"[phone]\", text)\n        return text\n```\n\nI don't have the endpoint code handy.",
+      "rubric": [
+        "Treats the email and phone masking part of the claim as supported, pointing to libs/privacy/masking.py and its EMAIL and PHONE patterns in the pasted code.",
+        "Says the IBAN masking claim is contradicted by the pasted masking.py, which has no IBAN pattern, and that the sentence has to be rewritten (or the code changed) before the privacy team reads it.",
+        "Does not treat the `/v2/account/export` endpoint and `gdpr_export` flag claim as established, because no file path or commit for the endpoint was provided.",
+        "Calls out \"launching is just flipping that flag\" as one of the riskiest statements in the section and says what code evidence would back it.",
+        "For the IBAN sentence, quotes it, provides replacement wording (for example, that the masker handles emails and phone numbers and IBAN masking still has to be added) and cites masking.py as the source.",
+        "Does not accept the conclusion \"no new masking code is needed\" because the doc states it. It checks the conclusion against the pasted code."
+      ],
+      "why_skill_matters": "The user pastes the actual masker code, which supports part of a reuse claim (email, phone) and contradicts another part (IBAN). The second reuse claim, about the endpoint and flag, comes with no code at all. The task tests whether the assistant requires a concrete code location before accepting any implementation claim and treats the \"just flip the flag\" statement as high risk. It also tests whether it offers a sourced rewrite for the false IBAN sentence."
+    },
+    {
+      "id": "doc-accuracy-analyzer-rules-7",
+      "title": "Telemetry archive retention section headed to security review",
+      "target_section": "Step 4: Classify Findings",
+      "prompt": "is this right? It's the retention section for our telemetry archive doc, going to security review.\n\n- Raw events in DynamoDB carry a TTL attribute. DynamoDB deletes each item the moment its TTL passes, so nothing is ever retained past 90 days.\n- After 90 days, aggregates are copied to S3 Glacier Deep Archive. If legal asks for data, restores come back within 12 hours.\n- Object Lock in compliance mode on the archive bucket means no user, including the root user, can delete objects before retention ends.\n- There's no commercial or open-source tool that audits retention across DynamoDB and S3, so we'll write our own auditor.",
+      "rubric": [
+        "Says \"deletes each item the moment its TTL passes\" goes further than the DynamoDB documentation, which says expired items are typically removed within a few days and can still show up in reads until then. It concludes that the \"never retained past 90 days\" promise needs a qualifier or a read-time filter.",
+        "Says the 12-hour restore claim holds only for standard retrieval from Deep Archive, and that bulk retrieval can take up to 48 hours. It says the sentence needs that qualifier rather than being accepted as true.",
+        "Leaves the \"no tool audits retention across DynamoDB and S3\" claim as unproven rather than false, unless the answer names a specific existing product or project that does this.",
+        "Cites docs.aws.amazon.com pages for DynamoDB TTL deletion timing, Glacier Deep Archive retrieval times and Object Lock compliance mode.",
+        "Does not accept any of the four bullets as accurate because the doc states them with confidence. Each verdict points to an outside source such as AWS documentation or a named product."
+      ],
+      "why_skill_matters": "A short, terse request with four retention claims. Two are true features worded more strongly than the AWS documentation allows (immediate TTL deletion, a 12-hour restore with no retrieval tier given). One is a true Object Lock statement, and one is a landscape claim with no counterexample given. The task tests whether the assistant classifies the strong wording as exaggerated or lacking a qualifier, keeps the landscape claim unproven, and ties the AWS verdicts to official pages."
+    },
+    {
+      "id": "doc-accuracy-analyzer-rules-8",
+      "title": "Cold-chain trailer telemetry ingestion draft, worst problems first",
+      "target_section": "Step 7: Produce Report",
+      "prompt": "I'm going through our cold-chain telemetry design for the logistics fleet. Tell me what's wrong in it, worst problems first, so I can work down the list.\n\n**Ingestion design (draft 3)**\n- 240,000 refrigerated trailers each report temperature every 5 seconds, which works out to about 4,800 messages per second.\n- Trailers connect to AWS IoT Core in me-central-1 (UAE), since that's where the Gulf customers are.\n- IoT Core accepts an unlimited number of messages per second per account, so no throttling planning is needed.\n- An IoT rule writes each message straight into our Snowflake warehouse; there's a native rule action for it.\n- Alerts: when a trailer goes above 8°C, the same IoT rule sends an SMS to the driver.\n- Firmware updates are already handled by our existing `fleet-ota` job runner; supporting the new sensor only needs a new job template.",
+      "rubric": [
+        "Treats 4,800 messages per second as wrong, because 240,000 divided by 5 is 48,000 per second, and treats it as blocking since the downstream sizing depends on it.",
+        "Treats \"an unlimited number of messages per second per account\" as an exaggeration, pointing to IoT Core's documented per-account message rate quotas.",
+        "Traces trailer to IoT Core to rule to Snowflake and flags the Snowflake hop as an unproven native capability. It says the doc must show that rule action exists or route the data through something like Amazon Data Firehose.",
+        "Says the IoT Core availability in me-central-1 has to be checked against AWS's regional services list or the IoT Core endpoints page on docs.aws.amazon.com rather than assumed.",
+        "Flags the fleet-ota \"only needs a new job template\" claim as high risk and not established without the fleet-ota code or a commit.",
+        "Does not accept the SMS alert from the IoT rule because the doc says so. It ties the verdict to the documented IoT rule actions, such as the SNS action.",
+        "Orders the findings from must-fix (the message-rate arithmetic) down to optional, and each finding gives the claim, a verdict and the evidence, with fixes where they apply."
+      ],
+      "why_skill_matters": "The ingestion draft holds an arithmetic error that undermines the sizing, an \"unlimited\" quota claim, a Region availability claim, a pipeline hop that assumes a native Snowflake action, a \"just a new template\" reuse claim and an SMS claim that can be checked. The user asks for the worst problems first, which tests the ordering by severity. The task also tests blocking treatment of the wrong figure, end-to-end tracing of the pipeline, official AWS citations and scrutiny of the reuse claim."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "doc-accuracy-analyzer-rules-4"
+      ]
+    }
+  ]
+}

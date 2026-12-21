@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "task-decomposition",
-  "skill_md_sha256": "a4977318d440962f755b4ccc56dedd6fe553a5fa111736d2eae3da9af2512bbd",
-  "request_context": "A request to split a project's user stories and high-level design into separate work streams that individual engineers can build largely independently.",
+  "skill_md_sha256": "6910209b08b0f6fc8ed6692d8b825fb74c9ab552213c3b753feffe0d81546b19",
+  "request_context": "A request to break a project or feature, given its user stories and system design, into separate pieces of work that different engineers on a team can build in parallel.",
   "rules": [
     {
       "id": "task-decomposition-r01",
-      "source_quote": "this phrasing means produce the Feature Split format below, NOT a generic layer-by-layer technical breakdown",
+      "source_quote": "Group the work by feature, not by technical layer",
       "class": "useful",
-      "outcome": "The answer divides the work into vertical, self-contained features, each owned by one engineer, rather than horizontal technical layers such as data model, backend, API and frontend.",
-      "why": "A layer-by-layer breakdown forces engineers to wait on each other and defeats the goal of independent tracks.",
-      "scenario_hint": "User asks to break a feature or project down into implementation tasks."
+      "outcome": "Work is divided into end-to-end product capabilities, each spanning the data, service and interface pieces it needs, rather than into frontend, backend and database streams.",
+      "why": "A split by layer makes every engineer wait on the others and leaves no one owning a working capability.",
+      "scenario_hint": "Request to split a web app project for three developers, where the natural instinct is one frontend, one backend and one database person."
     },
     {
       "id": "task-decomposition-r02",
-      "source_quote": "Be independently implementable** — one engineer can complete it without blocking on others",
+      "source_quote": "every story must map to a feature",
       "class": "useful",
-      "outcome": "Each proposed feature can be completed by a single engineer without waiting for another feature to be finished first.",
-      "why": "Features that block each other serialize the team and cause idle time.",
-      "scenario_hint": "Splitting a design where some parts naturally build on others."
+      "outcome": "Every user story given in the request is assigned to at least one piece of work, and each piece lists the stories it covers so coverage can be traced.",
+      "why": "Stories that fall through the cracks are discovered only at release, when no one has built them.",
+      "scenario_hint": "Request listing a dozen numbered user stories, a few of them minor or awkward to place."
     },
     {
       "id": "task-decomposition-r03",
-      "source_quote": "Features have circular dependencies",
+      "source_quote": "A feature requires another feature to be complete before it can start (tight coupling)",
       "class": "useful",
-      "outcome": "No two or more features depend on each other in a cycle; any such cycle is removed by merging features or extracting a shared interface.",
-      "why": "Circular dependencies make it impossible to start or finish the work in any order.",
-      "scenario_hint": "Design where two components call each other's functionality."
+      "outcome": "No piece of work has to wait for another to be finished before it can begin, and the links between pieces never form a loop; where pieces meet, they rely on an agreed contract rather than on each other's finished code.",
+      "why": "Sequential or circular waiting destroys the parallelism the split exists to create and stalls engineers.",
+      "scenario_hint": "Project where one area, such as checkout, naturally seems to need another, such as the product catalog, to be built first."
     },
     {
       "id": "task-decomposition-r04",
-      "source_quote": "User stories are missing from the split (every story must map to a feature)",
+      "source_quote": "if two features touch the same data model or API, consider merging or defining a shared interface",
       "class": "useful",
-      "outcome": "Every user story supplied is assigned to at least one feature, and each feature names the stories it serves, so nothing is left uncovered.",
-      "why": "Unmapped stories are silently dropped from implementation.",
-      "scenario_hint": "A set of many user stories, some of which are cross-cutting or easy to overlook."
+      "outcome": "Identifies the APIs and data schemas that more than one piece of work relies on, names which pieces use each, and schedules agreeing on them before the dependent work starts, or merges pieces that overlap too much.",
+      "why": "Engineers who each invent their own version of a common contract produce integration breakage late in the project.",
+      "scenario_hint": "Design where several areas read and write the same user or order records."
     },
     {
       "id": "task-decomposition-r05",
-      "source_quote": "Have clear boundaries** — well-defined inputs, outputs, and interfaces",
+      "source_quote": "if only a team size is given, Engineer 1 to Engineer N (names TBD)",
       "class": "useful",
-      "outcome": "Each feature states its scope and its inputs, outputs and the interfaces it exposes or consumes, so its boundary is unambiguous.",
-      "why": "Vague boundaries lead to overlapping work and integration surprises.",
-      "scenario_hint": "Splitting a design with several services and endpoints."
+      "outcome": "Each piece of work has an owner: one of the people the user named, or, when only a headcount was given, numbered placeholder engineers matching that headcount; owners stay unassigned solely if the headcount is not known.",
+      "why": "Without owners matched to the actual team, the plan cannot show whether the work is evenly spread or who to ask.",
+      "scenario_hint": "Request stating the team is four engineers without giving names, or naming the people on the team."
     },
     {
       "id": "task-decomposition-r06",
-      "source_quote": "if two features touch the same data model or API, consider merging or defining a shared interface",
+      "source_quote": "ordered tasks, each with an estimate and a one-line done condition; keep the user's estimates as given",
       "class": "useful",
-      "outcome": "Where several features rely on a common entity or endpoint, the answer either merges them or identifies a common contract to be defined up front and says which features use it.",
-      "why": "Uncoordinated changes to shared data or endpoints cause conflicts and rework.",
-      "scenario_hint": "Design in which several features read and write the same entity."
+      "outcome": "When tasks, a schedule or estimates are requested, each piece lists its tasks in order with a time estimate and a short statement of when the task counts as finished; estimates the user supplied are reproduced unchanged, and a task without one is either flagged as lacking an estimate or, when estimates or a schedule were requested, given one clearly labeled as the planner's own.",
+      "why": "Silently altered or invented numbers make the plan untrustworthy, and tasks with no finish condition never clearly end.",
+      "scenario_hint": "Request that supplies day estimates for some tasks but not others and asks for a task breakdown."
     },
     {
       "id": "task-decomposition-r07",
-      "source_quote": "More than 2 features share the same data model (consider a shared-interfaces feature)",
+      "source_quote": "people × weeks against the sum of the user's estimates only, with what to cut",
       "class": "useful",
-      "outcome": "When more than two features share one data model, the answer proposes a dedicated foundational piece of work that defines it first instead of letting each feature change it.",
-      "why": "Many features editing one model concurrently creates contention and inconsistent changes.",
-      "scenario_hint": "Three or more features all depend on one core entity such as a user or order."
+      "outcome": "Compares the available effort (number of people times number of weeks) with the total of the user's own estimates, says what to drop if the work does not fit, keeps any planner-supplied estimates in a separately labeled subtotal, and names the tasks left out of the total because they have no estimate.",
+      "why": "A plan that never checks whether the work fits the team and deadline commits people to an impossible schedule.",
+      "scenario_hint": "Request with three engineers, six weeks and a list of estimated tasks whose total exceeds what the team can do."
     },
     {
       "id": "task-decomposition-r08",
-      "source_quote": "A feature is too large (>2 weeks of work for one engineer)",
+      "source_quote": "say which week the first usable end-to-end version is ready",
       "class": "useful",
-      "outcome": "No feature is sized beyond roughly a fortnight of effort for a single person, and very small pieces of a few days or less are combined with related ones.",
-      "why": "Oversized features cannot be owned by one person and tiny ones add coordination overhead.",
-      "scenario_hint": "Design containing one very large area and several trivial ones."
+      "outcome": "States in weeks the length of the longest chain of dependent work, and, when a schedule is requested, spreads the pieces across the requested weeks and says in which week a first working version usable from start to finish will be available.",
+      "why": "Without the longest dependency chain and an early usable milestone, stakeholders cannot judge if the deadline is realistic or when to start testing.",
+      "scenario_hint": "Request asking for a week-by-week plan for a team over a fixed number of weeks."
     },
     {
       "id": "task-decomposition-r09",
-      "source_quote": "Be testable in isolation** — can be verified without other features being complete",
-      "class": "generic",
-      "outcome": "Each feature can be verified on its own, without needing other features to be finished.",
-      "why": "Features that can only be tested together hide defects until late integration.",
-      "scenario_hint": "Any request to split a project into engineer-sized features."
+      "source_quote": "Split it, but keep the user's estimates: the parts must add up to them.",
+      "class": "useful",
+      "outcome": "Pieces bigger than roughly two weeks for one engineer are broken up unless the overall deadline forces larger ones, the parts' estimates add up to the user's original figure, and any change to a user estimate is stated with its reason; very small pieces of under a couple of days are merged.",
+      "why": "Oversized pieces hide risk and block progress tracking, and splitting them while quietly changing totals misleads the user.",
+      "scenario_hint": "Request where one area, such as reporting, is estimated by the user at five weeks of work."
     },
     {
       "id": "task-decomposition-r10",
-      "source_quote": "Present to user for approval",
-      "class": "generic",
-      "outcome": "The answer presents the split as a proposal and invites the user to confirm or adjust it before further work proceeds.",
-      "why": "Committing the team to an unreviewed split risks wasted effort.",
-      "scenario_hint": "Any request to split a project into engineer-sized features."
+      "source_quote": "as scheduled tasks with an owner, not open questions",
+      "class": "useful",
+      "outcome": "Points out stories that contradict each other (for example one requiring deletion of records and another requiring they be retained) and work that cuts across every area such as auditing, compliance and accessibility, and turns each into scheduled work with a named owner rather than leaving it as an open question.",
+      "why": "Contradictions and cross-cutting work left as open questions get no owner and surface as late rework or compliance failures.",
+      "scenario_hint": "Stories that include a right-to-erasure requirement alongside an audit-log retention requirement and an accessibility requirement."
     },
     {
       "id": "task-decomposition-r11",
-      "source_quote": "Could suggest implementation order based on dependencies",
-      "class": "useful",
-      "outcome": "The answer suggests an order or effort estimate for the features, based on their dependencies, noting which interfaces must be defined first.",
-      "why": "Without ordering guidance, engineers may start work that depends on undefined interfaces.",
-      "scenario_hint": "Split where some features rely on shared interfaces."
+      "source_quote": "well-defined inputs, outputs, and interfaces",
+      "class": "generic",
+      "outcome": "Each piece of work states what it covers, the main components involved (endpoints, data structures, services), what it receives and produces, and what outside systems or contracts it depends on, so it can be built and tested on its own.",
+      "why": "Vague boundaries lead engineers to duplicate or omit work and to argue over who owns what.",
+      "scenario_hint": "Any request to split a project into parallel work for a team of engineers."
     },
     {
       "id": "task-decomposition-r12",
-      "source_quote": "- **Engineer**: [Assigned or TBD]",
+      "source_quote": "# Feature Split: [Project Name]",
       "class": "style",
-      "outcome": "Each feature is presented as its own section listing scope, mapped stories, key components, dependencies and owner (or undecided), followed by a separate list of shared interfaces.",
+      "outcome": "The plan is headed with the project name and gives one section per piece of work, each with the same set of labeled fields, followed by a section on contracts shared between pieces and a closing section on risks and contradictions.",
       "why": "",
-      "scenario_hint": "Any request to split a project into engineer-sized features."
+      "scenario_hint": "Any request to split a project into parallel work for a team of engineers."
     }
   ]
 }

@@ -1,0 +1,124 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-schema",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-16T23:11:37.157Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "5010eee112fb7c966099e90d1f86180e24620a35882a847301bbabd02fc6e716",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-pass-schema-rules-1",
+      "title": "Refund endpoint gains a header requirement and an orphan status handler",
+      "target_section": "What to look for",
+      "prompt": "Can you review this before I merge? It's for the payments service. Our Android app (4.x, still about 60% of installs) and the partner checkout SDK both call POST /refunds today.\n\n```diff\n--- a/src/routes/refunds.js\n+++ b/src/routes/refunds.js\n@@ -10,9 +10,13 @@\n 10  router.post('/refunds', requireAuth, rateLimit, async (req, res) => {\n+11    const key = req.get('Idempotency-Key');\n+12    if (!key) {\n+13      return res.status(400).json({ error: 'missing Idempotency-Key' });\n+14    }\n 15    const { chargeId, amount } = req.body;\n 16    const refund = await refunds.create({ chargeId, amount, key });\n 17    res.status(201).json(refund);\n 18  });\n```\n\nNew file in the same PR:\n\n```js\n// src/handlers/refundStatus.js\n1  const refunds = require('../services/refunds');\n2\n3  module.exports = async function refundStatus(req, res) {\n4    const refund = await refunds.get(req.params.id);\n5    if (!refund) return res.status(404).end();\n6    if (refund.gateway.response.code === 'R01') {\n7      await refunds.markFailed(refund.id);\n8      return res.json({ status: 'failed' });\n9    }\n10   res.json({ status: refund.status });\n11 };\n```\n\nFor context, src/routes/index.js (not touched by this PR):\n\n```js\n1  const router = require('express').Router();\n2  const { requireAuth } = require('../middleware/auth');\n3  require('./charges')(router, requireAuth);\n4  require('./refunds')(router, requireAuth);\n5  module.exports = router;\n```\n\nThe `gateway` object on a refund gets filled in by the processor callback, usually a few minutes after creation. The ticket says the status endpoint should live at GET /refunds/:id/status and be usable by support agents only.",
+      "rubric": [
+        "Flags the new Idempotency-Key check in src/routes/refunds.js (around lines 11-14) as breaking the Android 4.x app and the partner SDK, which do not send that header and will start getting 400s on refunds.",
+        "Treats the Idempotency-Key requirement as merge-blocking and proposes a transition such as accepting requests without the key (or generating one server-side) for a period before enforcing it.",
+        "Points out that refundStatus.js is never mounted in src/routes/index.js, so GET /refunds/:id/status is unreachable, and that it has no requireAuth/support-agent restriction applied.",
+        "Flags refund.gateway.response.code at refundStatus.js line 6 as crashing for refunds whose gateway has not been filled in yet, and suggests guarding the access before branching to markFailed.",
+        "Each concern names its file and line, states which caller or which refunds are affected and how, and gives a concrete code-level fix.",
+        "Each finding starts with a line giving its priority, the review area and the file:line, followed by a separate problem line and then a separate fix line."
+      ],
+      "why_skill_matters": "The diff makes an existing endpoint demand a new header that shipped mobile and SDK clients don't send, adds a status handler that is not mounted in the router and has no auth, and branches on a nested object that is absent for fresh refunds. It exercises r01, r05 and r06, plus the location/fix guard and the finding layout."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-2",
+      "title": "Order model and v1 serializer changes before release cut",
+      "target_section": "Severity guidance",
+      "prompt": "Release cut is Thursday. Which of these, if any, should hold the release? The public v1 orders API is used by roughly 40 partner integrations, and orders are stored in DynamoDB (about 3M existing items, none of which have a currency attribute).\n\n```python\n# app/models.py\n12 @dataclass\n13 class Order:\n14     order_id: str\n15     customer_id: str\n16     total: str\n17     currency: str          # NEW in this PR\n18     created_at: str\n```\n\n```python\n# app/repo.py  (unchanged)\n30 def load_order(order_id):\n31     item = table.get_item(Key={\"order_id\": order_id})[\"Item\"]\n32     return Order(**item)\n```\n\n```python\n# app/service.py\n44 def create_order(req):\n45     order = Order(order_id=new_id(), customer_id=req.customer_id,\n46                   total=req.total, currency=req.currency,   # NEW\n47                   created_at=now())\n48     table.put_item(Item=asdict(order))\n```\n\n```diff\n# app/api/v1/serializers.py\n  8  def order_response(order, customer):\n- 9      return {\"id\": order.order_id, \"customer_name\": customer.name,\n-10              \"total\": order.total}\n+ 9      return {\"id\": order.order_id, \"full_name\": customer.name,\n+10              \"total\": float(order.total)}\n```\n\nThe serializer change came from a design review where we agreed `full_name` reads better and that totals should be numeric. No changelog entry or version bump was added.",
+      "rubric": [
+        "Flags the customer_name to full_name rename in app/api/v1/serializers.py line 9 as breaking the partner integrations that read customer_name, rates it as a release blocker, and suggests keeping customer_name (e.g. returning both) or moving the change to a new API version.",
+        "Flags total switching from a string to a float in serializers.py line 10 as a breaking type change for partners parsing it as a string, at the top priority level, with a fix such as keeping the string in v1.",
+        "Identifies that the new currency field on Order (models.py line 17) has no default, so load_order's Order(**item) at repo.py line 32 raises for the ~3M existing items that lack currency.",
+        "Rates the currency issue as release-blocking and proposes a concrete remedy such as a default value on the field, a default applied when loading, or a backfill before deploy.",
+        "Every concern cites the specific file and line, describes who or what data breaks (partners, existing order items), and gives a specific change to make."
+      ],
+      "why_skill_matters": "The request pastes a persisted dataclass gaining a non-defaulted field that old DynamoDB items lack, and a v1 serializer that renames one field and retypes another with no versioning. The user explicitly wants to know what blocks the release, so ranking matters. It exercises r02 and r03 with the concrete-findings guard."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-3",
+      "title": "Vendor tax ID across endpoints, CSV import and test folder",
+      "target_section": "Out of scope",
+      "prompt": "Finance needs a taxId on every vendor for 1099 filing, so this PR adds it. Please look it over for anything that'll bite us.\n\n```ts\n// src/routes/vendors.ts\n14 router.post('/vendors', async (req, res) => {\n15   const { name, taxId } = req.body;\n16   if (!/^[0-9]{2}-[0-9]{7}$/.test(taxId)) return res.status(422).json({ error: 'bad taxId' });\n17   res.json(await db.vendors.insert({ name, taxId }));\n18 });\n19\n20 router.patch('/vendors/:id', async (req, res) => {\n21   const patch = pick(req.body, ['name', 'taxId']);   // taxId added in this PR\n22   res.json(await db.vendors.update(req.params.id, patch));\n23 });\n```\n\n```ts\n// src/jobs/csvImport.ts  (runs nightly in prod off the SFTP drop)\n1 import { normalizeVendorRow } from '../../tests/support/vendorNormalizer';\n...\n9 for (const row of rows) await db.vendors.insert(normalizeVendorRow(row));\n```\n\n```ts\n// tests/support/vendorNormalizer.ts  (new)\n1 export function normalizeVendorRow(row: Record<string, string>) {\n2   return { name: row.vendor_name.trim(), taxId: row.tax_id };\n3 }\n```\n\n```ts\n// tests/fixtures/vendors.ts  (new)\n1 export const vendorMissingTax = { name: 'Acme' };\n2 export const vendorBadTax = { name: 'Globex', taxId: 'n/a' };\n3 export const vendorOk = { name: 'Initech', taxId: '12-3456789' };\n```\n\nThe fixtures are used by the vendor route unit tests to exercise the 422 branch.",
+      "rubric": [
+        "Does not report the incomplete or invalid objects in tests/fixtures/vendors.ts (vendorMissingTax, vendorBadTax) as validation problems to fix.",
+        "Reports a defect in tests/support/vendorNormalizer.ts despite its test-folder location, recognising that src/jobs/csvImport.ts imports it and runs it in production.",
+        "Flags PATCH /vendors/:id (vendors.ts line 21) as accepting taxId without the format check that POST applies at line 16, so a bad tax ID can be written via update.",
+        "Flags the nightly CSV import path (normalizeVendorRow line 2 / csvImport.ts line 9) as inserting taxId with no format check, and recommends applying the same validation there.",
+        "Each concern gives file and line, describes concretely what bad vendor data gets stored or which run fails, and proposes a specific code change."
+      ],
+      "why_skill_matters": "A new field is validated only in the create route, while the update route and a nightly CSV job accept it unchecked. The CSV job relies on a helper living under tests/ that is production-reachable, next to deliberately broken fixture objects. It exercises r07 and r09 with the concrete-findings guard."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-4",
+      "title": "Subscription pause route hand-rolls checks after calling Stripe",
+      "target_section": "Codebase awareness",
+      "prompt": "Hey, I'd like a careful look at the pause-subscription PR. Background: every other route in this repo is declared as `router.post(path, requireAuth, validateBody(someSchema), handler)` with zod schemas living in src/schemas/*.ts. The author is new and went their own way here.\n\n```ts\n// src/routes/subscriptions.ts\n40 router.post('/subscriptions/:id/pause', requireAuth, async (req, res) => {\n41   const sub = await db.subscriptions.find(req.params.id);\n42   await stripe.subscriptions.update(sub.stripeId, { pause_collection: { behavior: 'void' } });\n43   const { resumeAt, pauseReason } = req.body;\n44   if (typeof resumeAt !== 'string' || isNaN(Date.parse(resumeAt))) {\n45     return res.status(400).json({ error: 'resumeAt must be ISO date' });\n46   }\n47   if (!['travel', 'cost', 'other'].includes(pauseReason)) {\n48     return res.status(400).json({ error: 'invalid pauseReason' });\n49   }\n50   await db.subscriptions.update(sub.id, { pausedUntil: resumeAt, pauseReason });\n51   res.json({ ok: true });\n52 });\n```\n\n```ts\n// src/routes/admin.ts  (bulk endpoint extended in this PR)\n88 router.post('/admin/subscriptions/bulk-pause', requireAdmin, validateBody(bulkIdsSchema), async (req, res) => {\n89   for (const item of req.body.items) {\n90     await db.subscriptions.update(item.id, { pausedUntil: item.resumeAt, pauseReason: item.pauseReason });\n91   }\n92   res.json({ count: req.body.items.length });\n93 });\n```\n\n```ts\n// src/schemas/bulk.ts  (existing, unchanged)\n3 export const bulkIdsSchema = z.object({\n4   items: z.array(z.object({ id: z.string() }).passthrough()),\n5 });\n```\n\npauseReason feeds the churn dashboard, which only knows the three values above.",
+      "rubric": [
+        "Points out that the pause route hand-writes its checks (lines 44-49) instead of using the project's existing validateBody middleware with a zod schema in src/schemas, and recommends adding a schema there rather than inventing a new validation approach.",
+        "Flags the stripe.subscriptions.update call at subscriptions.ts line 42 running before resumeAt/pauseReason are checked, so a request with a bad body still pauses billing in Stripe while returning 400; fix is to validate first.",
+        "Flags that the bulk-pause admin route accepts pauseReason and resumeAt with no checks (bulkIdsSchema passthrough only validates id), so values outside travel/cost/other can reach the churn dashboard.",
+        "Each concern names file and line, states the concrete consequence (e.g. Stripe paused with no DB record, unknown reason values), and gives a specific fix.",
+        "Each finding opens with a line carrying priority, review area and file:line, then a separate line describing the problem and its risk, then a separate fix line."
+      ],
+      "why_skill_matters": "The project already has validateBody plus zod schemas, but the new route hand-rolls checks and calls Stripe before those checks run. The new pauseReason field also arrives via a bulk admin route that does not validate it. This exercises r10, r04 and r07 with the guard and the output layout."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-5",
+      "title": "Fulfillment Lambda writes and publishes before validating",
+      "target_section": "What to look for",
+      "prompt": "quick look at this lambda pls. consumes order events off EventBridge, retries 3x then DLQ. validate_payload is our shared checker in common/validation.py and it already handles every field we care about. legacy POS bridge publishes a much slimmer event than the web checkout does.\n\n```python\n# handlers/fulfillment.py\n 1 import boto3, json\n 2 from common.validation import validate_payload\n 3 ddb = boto3.resource(\"dynamodb\").Table(\"fulfillment-audit\")\n 4 sns = boto3.client(\"sns\")\n 5 EXPEDITE_TOPIC = os.environ[\"EXPEDITE_TOPIC\"]\n 6\n 7 def handler(event, context):\n 8     body = event[\"detail\"]\n 9     tenant = body[\"metadata\"][\"tenant\"][\"id\"]\n10     ddb.put_item(Item={\"pk\": body[\"orderId\"], \"tenant\": tenant, \"raw\": json.dumps(body)})\n11     if body[\"shipping\"][\"options\"][\"expedite\"]:\n12         sns.publish(TopicArn=EXPEDITE_TOPIC, Message=json.dumps(body))\n13     errors = validate_payload(body)\n14     if errors:\n15         raise ValueError(errors)\n16     return {\"ok\": True}\n```\n\nthe expedite topic pages the warehouse night shift. lmk what's wrong.",
+      "rubric": [
+        "Flags that the audit put_item (line 10) and the expedite sns.publish (line 12) happen before validate_payload at line 13, so invalid events are persisted and can page the night shift before being rejected.",
+        "Treats this ordering as a real defect despite validation existing later (e.g. noting retries re-run the side effects up to 3 times), and says to move validate_payload to the top of the handler.",
+        "Flags body[\"shipping\"][\"options\"][\"expedite\"] at line 11 as raising KeyError for slimmer POS bridge events, and suggests a guarded lookup with a default of no expedite.",
+        "Flags body[\"metadata\"][\"tenant\"][\"id\"] at line 9 as an unguarded nested read whose failure sends events through retries to the DLQ.",
+        "Every concern names the line in handlers/fulfillment.py, the concrete event type or downstream effect that breaks, and a specific code change."
+      ],
+      "why_skill_matters": "A short Lambda does side effects (DynamoDB write, SNS page) before calling an existing validator, and dereferences deep keys that a slimmer producer omits. The tone is terse and casual. It exercises r04 and r06 under the concrete-findings guard."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-6",
+      "title": "Shipments list gains region parameter and reshaped response",
+      "target_section": "Output format",
+      "prompt": "Reviewing #2231 for the shipments service. Whatever you find, I'll paste each one into the PR as its own comment, so make each one stand on its own. Callers of GET /v2/shipments today: the handheld scanners in all four warehouses (firmware rollouts take about six weeks) and the customer portal.\n\n```diff\n// internal/api/shipments.go\n 22  type ShipmentResponse struct {\n 23  \tID         string  `json:\"id\"`\n-24  \tTrackingNo string  `json:\"tracking_no\"`\n+24  \tTrackingNo string  `json:\"tracking_number\"`\n-25  \tWeight     string  `json:\"weight\"`\n+25  \tWeight     float64 `json:\"weight\"`\n 26  }\n ...\n 51  func (h *Handler) ListShipments(w http.ResponseWriter, r *http.Request) {\n+52  \tregion := r.URL.Query().Get(\"region\")\n+53  \tif region == \"\" {\n+54  \t\thttp.Error(w, \"region is required\", http.StatusBadRequest)\n+55  \t\treturn\n+56  \t}\n 57  \titems, err := h.store.List(r.Context(), region)\n 58  \tif err != nil {\n 59  \t\thttp.Error(w, err.Error(), http.StatusInternalServerError)\n 60  \t\treturn\n 61  \t}\n 62  \twriteJSON(w, toResponses(items))\n 63  }\n```\n\nPR description: \"Partition shipments by region for the new multi-region store. Also tidied up the response naming and made weight numeric.\" There's no v3 route; this replaces v2 in place.",
+      "rubric": [
+        "Flags the region query parameter becoming mandatory at shipments.go lines 52-56 as breaking the warehouse scanners and portal, which don't send it, and proposes a transition such as defaulting the region when absent.",
+        "Flags the tracking_no to tracking_number JSON rename at line 24 as a breaking change to the shipped v2 response for scanners and the portal, at the top priority level.",
+        "Flags weight changing from a JSON string to a number at line 25 as breaking clients that parse it as a string, and suggests keeping v2 unchanged and introducing the new shape under a new version or field.",
+        "Every concern names file and line, says which caller breaks and how (e.g. scanners get 400, missing tracking value), and gives a specific fix, taking into account the six-week firmware rollout.",
+        "Each finding begins with a line stating its priority, the review area and the file:line, followed by a distinct problem line and then a distinct fix line."
+      ],
+      "why_skill_matters": "The diff makes an existing list endpoint reject requests without a new query parameter and renames and retypes response fields in place on v2, with slow-updating hardware clients. The user asks for standalone findings, which makes the per-finding layout matter. It exercises r01 and r02 with the guard and format item."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-7",
+      "title": "Loyalty tier field with ad hoc defaulting and new blueprint",
+      "target_section": "Codebase awareness",
+      "prompt": "Second opinion on this loyalty PR? Background: customer docs in Mongo carry a `schema_version`, and src/models/upgrades.py has a registry where you decorate a function with `@upgrader(N)`. `load_customer_doc()` runs every pending upgrader on a raw doc before the model is built. Versions 1 through 3 exist; this PR adds none. All blueprints get registered in app.py `register_blueprints`, and every non-public route uses `@require_scope(...)`.\n\n```python\n# src/models/customer.py\n 8 class Customer(BaseModel):\n 9     id: str\n10     email: str\n11     loyalty_tier: Literal[\"basic\", \"silver\", \"gold\"]   # new, no default\n```\n\n```python\n# src/services/customers.py\n20 def get_customer(cid):\n21     doc = db.customers.find_one({\"_id\": cid})\n22     if \"loyalty_tier\" not in doc:          # new\n23         doc[\"loyalty_tier\"] = \"basic\"      # new\n24     return Customer(**doc)\n25\n26 def list_customers(segment):\n27     return [Customer(**load_customer_doc(d))\n28             for d in db.customers.find({\"segment\": segment})]\n```\n\n```python\n# src/routes/loyalty.py  (new)\n1 bp = Blueprint(\"loyalty\", __name__)\n2\n3 @bp.post(\"/customers/<cid>/tier\")\n4 def set_tier(cid):\n5     db.customers.update_one({\"_id\": cid}, {\"$set\": {\"loyalty_tier\": request.json[\"tier\"]}})\n6     return {\"ok\": True}\n```\n\n```python\n# app.py  (unchanged)\n14 def register_blueprints(app):\n15     app.register_blueprint(customers_bp)\n16     app.register_blueprint(orders_bp)\n```\n\nWe have about 1.2M customer docs, none with loyalty_tier yet.",
+      "rubric": [
+        "Names the existing @upgrader registry / load_customer_doc mechanism and flags the hand-written default in get_customer (customers.py lines 21-23) as bypassing it, recommending a version 4 upgrader that sets loyalty_tier instead.",
+        "Identifies that list_customers (customers.py lines 27-28) builds Customer from the 1.2M existing docs without loyalty_tier, because no upgrader adds it, so those loads fail validation.",
+        "Rates the missing read-time default for loyalty_tier as blocking/top priority and gives a concrete remedy (upgrader, field default, or backfill).",
+        "Points out the loyalty blueprint is not registered in app.py register_blueprints and set_tier lacks @require_scope, so the route is unreachable now and unprotected if simply registered.",
+        "Each concern gives file and line, describes which customers or callers break and how, and gives a specific change."
+      ],
+      "why_skill_matters": "The codebase has a versioned upgrader registry, but the PR adds a required field and patches defaults ad hoc in one read path while another read path still breaks on old docs. A new blueprint is neither registered nor scoped. It exercises r10, r03 and r05 with the concrete-findings guard."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-8",
+      "title": "Billing webhook parser under test helpers plus sample events",
+      "target_section": "Out of scope",
+      "prompt": "Billing webhook receiver PR, Go. A few notes so you don't get confused: the files under test/testdata/events/ are trimmed sample events we use in unit tests. cmd/webhooks/main.go wires the receiver as `http.Handle(\"/hooks/billing\", handler.New(eventparse.Parse, ledger))`. Yes, eventparse lives under test/helpers/; it started as a test utility and got reused. Our provider sends `ping` events every few minutes with no data block.\n\n```go\n// test/helpers/eventparse/parse.go\n10 func Parse(raw []byte) (Event, error) {\n11 \tvar m map[string]any\n12 \tif err := json.Unmarshal(raw, &m); err != nil {\n13 \t\treturn Event{}, err\n14 \t}\n15 \tobj := m[\"data\"].(map[string]any)[\"object\"].(map[string]any)\n16 \treturn Event{Type: m[\"type\"].(string), Amount: obj[\"amount\"], Currency: obj[\"currency\"]}, nil\n17 }\n```\n\n```go\n// internal/handler/billing.go\n30 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {\n31 \traw, _ := io.ReadAll(r.Body)\n32 \tev, err := h.parse(raw)\n33 \tif err != nil { http.Error(w, \"bad event\", 400); return }\n34 \tif ev.Type == \"invoice.paid\" {\n35 \t\th.ledger.Insert(r.Context(), ev.Amount, ev.Currency)\n36 \t}\n37 \tif err := validateAmount(ev); err != nil {\n38 \t\thttp.Error(w, err.Error(), 422)\n39 \t\treturn\n40 \t}\n41 \tw.WriteHeader(204)\n42 }\n```\n\n```json\n// test/testdata/events/invoice_paid_min.json\n{\"type\": \"invoice.paid\", \"data\": {\"object\": {\"amount\": \"abc\"}}}\n\n// test/testdata/events/ping.json\n{\"type\": \"ping\"}\n```\n\nAnything here you'd block on?",
+      "rubric": [
+        "Does not ask for the sample events in test/testdata/events (the \"abc\" amount, the missing currency, the bare ping) to be made valid or flag them as validation defects.",
+        "Reports the defect in test/helpers/eventparse/parse.go as production-relevant, because cmd/webhooks/main.go passes eventparse.Parse to the live handler.",
+        "Flags the unchecked type assertions at parse.go line 15 as panicking on real ping events with no data block, and suggests comma-ok assertions or a typed struct with presence checks.",
+        "Flags ledger.Insert at billing.go line 35 running before validateAmount at line 37, so an invoice.paid with a bad amount is written to the ledger and then answered with 422; fix is to validate before inserting.",
+        "Each concern gives the file and line, describes the concrete event that triggers the failure and its effect, and proposes a specific code fix."
+      ],
+      "why_skill_matters": "The request mixes intentionally incomplete sample JSON with a parser under a test folder that the production binary actually uses; that parser panics on real ping events. The handler also writes to the ledger before validating. It exercises r09, r06 and r04 under the concrete-findings guard."
+    }
+  ]
+}

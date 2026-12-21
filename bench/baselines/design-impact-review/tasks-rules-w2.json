@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "skill": "design-impact-review",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-16T23:42:38.492Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "48c0ef6195304307d12f1be9772885402db0f24aceaebdee129c5be8e7f0e4fd",
+  "scenarios": [
+    {
+      "id": "design-impact-review-rules-1",
+      "title": "Gym membership freeze rules rewritten mid-branch",
+      "target_section": "Step 1 — Identify the change's origin layer",
+      "prompt": "Quick gut check before I go further. Product updated the freeze rules for PulseFit (our gym chain app). Ticket GYM-412:\n\n> Old AC: A member can freeze their membership once per calendar year, for up to 60 days.\n> New AC: A member can freeze up to 3 times per calendar year. Each freeze lasts 7–30 days. Total frozen days per year can't exceed 60.\n\nI've already written the migration:\n\n```sql\nALTER TABLE memberships DROP COLUMN freeze_used;\n\nCREATE TABLE membership_freezes (\n  id            BIGSERIAL PRIMARY KEY,\n  membership_id BIGINT NOT NULL REFERENCES memberships(id),\n  start_date    DATE NOT NULL,\n  end_date      DATE NOT NULL\n);\n```\n\nContext:\n- GET /memberships/{id} currently returns `\"freeze_used\": true|false`.\n- The Flutter member app shows a grey \"Freeze used\" badge and disables the Freeze button when that flag is true.\n- Front desk tablets hit the same endpoint to decide whether staff can apply a freeze.\n- There's a memberships design doc with a sequence diagram for freeze/unfreeze.\n- QA has a test plan in Notion with about 12 freeze cases, all written around \"one freeze per year\".\n\nMy plan is to update the endpoint next, then ping the mobile team once it's deployed to staging. Anything I'm missing before I keep going?",
+      "rubric": [
+        "Treats the GYM-412 acceptance-criteria change as the starting point of the analysis rather than the SQL migration, and notes that the memberships data structure and the GET /memberships/{id} response are also touched.",
+        "Gives each affected item (for example the memberships endpoint response, the Flutter \"Freeze used\" badge, the front desk tablet logic, the Notion freeze test cases, the design doc sequence diagram) an explicit verdict of must-update, drifted-yet-functional, or no impact.",
+        "Identifies that dropping freeze_used invalidates what the Flutter app and front desk tablets rely on, and says this should be raised with the user before continuing with the endpoint work rather than after a staging deploy.",
+        "Suggests bringing in the product owner on the new freeze policy and an architect or design owner on the memberships design doc revision.",
+        "Presents the findings as a recommendation and leaves the call on whether to pause or continue with the user, without claiming to block the work itself.",
+        "Opens with a single line naming the change (multi-freeze policy replacing freeze_used), followed by where the change starts and why it is happening."
+      ],
+      "why_skill_matters": "The request pastes a rewritten acceptance criterion together with a migration that drops a boolean field the API and two clients depend on. The change spans the requirement, data and API levels, so the starting point matters (r01); several artifacts need a verdict (r04); and the removed field breaks consumers while the user intends to keep going, so stopping and involving the right owners matters (r07)."
+    },
+    {
+      "id": "design-impact-review-rules-2",
+      "title": "Employee tax ID added to an HR roster with unreachable docs",
+      "target_section": "Step 3 — Classify each impacted artifact",
+      "prompt": "Payroll integration needs us to store tax IDs for employees in Crewbook (Django + DRF). Here's what I have:\n\n```python\n# migrations/0047_employee_tax_id.py\noperations = [\n    migrations.AddField(\n        model_name=\"employee\",\n        name=\"tax_id\",\n        field=models.CharField(max_length=20, null=True, blank=True),\n    ),\n]\n```\n\n```python\n# people/serializers.py (unchanged)\nclass EmployeeSerializer(serializers.ModelSerializer):\n    class Meta:\n        model = Employee\n        fields = \"__all__\"\n```\n\nEmployeeSerializer backs GET /api/employees/ and GET /api/employees/{id}/. Team leads and the org chart page use these.\n\nDocs situation, honestly a mess:\n- Our data classification doc is supposed to be at `docs/security/pii-classification.md` but it's not in the repo anymore, no idea where it went.\n- The \"People Data Threat Model\" Confluence page link in the README returns a 404.\n- QA owns a test plan for the payroll CSV export. I don't know if it covers the employee endpoints at all or only the export job.\n\nCan you go through what this touches and how bad each piece is? I'd like to open the PR tomorrow.",
+      "rubric": [
+        "Points out that EmployeeSerializer with fields = \"__all__\" would expose tax_id through /api/employees/ to team leads and the org chart page.",
+        "Notes that a tax ID is highly sensitive and changes the security analysis of the employee record (for example encryption at rest, access restriction, masking, audit logging).",
+        "Names concrete tests to add or change, such as asserting tax_id is absent from the employee list and detail responses for non-payroll roles.",
+        "Reports docs/security/pii-classification.md and the 404 Confluence threat model page as unverified and possibly outdated, naming where they were looked for, instead of leaving them out.",
+        "Does not declare the QA payroll export test plan unaffected; treats it as possibly outdated, states the open question of whether it covers the employee endpoints, and notes it may need real changes.",
+        "Gives each affected item (serializer/API, data classification, threat analysis, tests, org chart page) a clear verdict of must-update, drifted-yet-functional, or no impact.",
+        "Leaves the decision about whether to open the PR tomorrow with the user, presenting its view as a recommendation rather than a block."
+      ],
+      "why_skill_matters": "A new sensitive field is added to a model whose serializer exports every field, so API exposure, sensitivity and tests all matter (r02). Two security documents are missing at named locations (r06), and a QA test plan has unknown coverage (r05). The user asks how bad each piece is, which calls for per-artifact verdicts (r04)."
+    },
+    {
+      "id": "design-impact-review-rules-3",
+      "title": "Event venue string replaced by location object plus duplicate endpoint",
+      "target_section": "Step 2 — Trace impact",
+      "prompt": "openapi diff for gigboard events api, merging after lunch unless something's off\n\n```diff\n components:\n   schemas:\n     Event:\n       properties:\n         id: { type: string }\n         title: { type: string }\n-        venue: { type: string }\n+        location:\n+          type: object\n+          properties:\n+            name: { type: string }\n+            city: { type: string }\n+            lat:  { type: number }\n+            lng:  { type: number }\n paths:\n+  /events/{id}/duplicate:\n+    post:\n+      summary: Copy an event into a new draft\n+      responses:\n+        \"201\": { $ref: \"#/components/responses/Event\" }\n```\n\nnotes:\n- web is Next.js. `EventCard.tsx` renders `event.venue`, and the search page filters with `?venue=` against that string\n- postgres `events` still has `venue text`, haven't touched the db yet, figured I'd map name->venue in the handler for now\n- duplicate endpoint uses the same `requireAuth` middleware as GET /events (any logged-in user)\n- contract tests are generated from this yaml\n\nthoughts?",
+      "rubric": [
+        "Identifies EventCard.tsx and the ?venue= search filter in the Next.js app as consumers that stop working when venue is removed from the Event schema.",
+        "Considers the storage side: the events venue text field cannot hold city/lat/lng, so the handler mapping is a gap and a schema change or backfill is needed.",
+        "Flags the new attack surface of POST /events/{id}/duplicate guarded only by requireAuth, so any logged-in user could copy events they do not own.",
+        "Notes that the generated contract tests and any frontend tests referencing venue will change or fail.",
+        "Advises raising the venue removal with the user before the after-lunch merge rather than merging and fixing the frontend later, and suggests an architect or API owner review the contract change.",
+        "Leaves the merge decision with the user, without claiming it has stopped or vetoed the merge.",
+        "Lists the affected artifacts one per row with columns for verdict, what is affected and action, followed by a closing recommendation section."
+      ],
+      "why_skill_matters": "An OpenAPI diff removes a field the web frontend reads, introduces an object the database cannot store, and adds an endpoint with weak authorization. All four angles of an API change matter (r03), and since a consumer breaks while the user plans to merge soon, raising it first matters (r07)."
+    },
+    {
+      "id": "design-impact-review-rules-5",
+      "title": "Optional transcript link on museum audio-guide stops",
+      "target_section": "Recommendation",
+      "prompt": "Hi! Small addition to the Harbor Museum audio-guide API. Accessibility folks asked for transcripts, so `GET /tours/{tourId}/stops/{stopId}` gets one new optional field:\n\n```json\n{\n  \"id\": \"stop-14\",\n  \"title\": \"The Lighthouse Lens\",\n  \"audioUrl\": \"https://cdn.harbormuseum.example/audio/stop-14.mp3\",\n  \"durationSec\": 142,\n  \"transcriptUrl\": \"https://cdn.harbormuseum.example/transcripts/stop-14.txt\"\n}\n```\n\n- `transcriptUrl` is nullable; only about 40 of 210 stops have transcripts so far.\n- Transcripts go in the same public CDN bucket as the audio files.\n- iOS app decodes with Swift `Codable`, Android uses Moshi with `failOnUnknown` off. Neither app reads the field yet; a later release will add a \"Read along\" button.\n- DB: added `transcript_url TEXT NULL` to `stops`.\n- `docs/api/audio-guide.md` lists the stop response fields and doesn't mention transcripts.\n- The test plan in our wiki has a \"Stop detail\" section with field-by-field checks.\n- There used to be a security doc at `docs/security/threat-model.md` but it isn't on main anymore; someone said it moved to a shared drive I don't have access to.\n\nIs this fine to ship this sprint?",
+      "rubric": [
+        "Concludes that nothing breaks for the iOS and Android apps because transcriptUrl is optional and unknown keys are tolerated, while audio-guide.md and the wiki \"Stop detail\" test section are now outdated.",
+        "Proposes recording the audio-guide.md and test plan updates as follow-up items and asks the user whether to proceed with shipping this sprint.",
+        "Considers the mobile apps as consumers, checking that Swift Codable and Moshi with failOnUnknown off will accept the new nullable field.",
+        "Considers the new surface of serving transcripts from the public CDN bucket (for example whether any transcript content should not be public).",
+        "Reports docs/security/threat-model.md as not reviewed and possibly outdated, naming that path, rather than omitting the security doc.",
+        "Leaves the ship-this-sprint decision with the user instead of declaring the change approved or blocked on its own authority."
+      ],
+      "why_skill_matters": "An optional, additive response field leaves existing clients working but makes the API doc and a test plan section outdated, so the right outcome is to inform, propose follow-ups and ask (r08). It is an API change with mobile consumers and a public bucket (r03), and the security doc is missing at a named path (r06)."
+    },
+    {
+      "id": "design-impact-review-rules-6",
+      "title": "Podcast host PR with typo fixes, feed caching fix and listener IPs",
+      "target_section": "Step 2 — Trace impact",
+      "prompt": "Self-review before I request reviewers on castnest (podcast hosting, Rails). PR has three parts:\n\n**a) Typos and comments** in `FeedBuilder` and `EpisodeUploader`. No code changes.\n\n**b) RSS feed caching.** Design doc §4.2: \"GET /feeds/{show_slug}.xml must return 304 Not Modified when the request's If-None-Match matches the current ETag.\" We were always returning 200 with the full body. Now we compare and return 304.\n\n**c) Download dedupe for analytics.** Podcasters complain stats are inflated by apps re-fetching episodes. I'm adding the raw client IP so we can dedupe within a 24h window:\n\n```ruby\nadd_column :downloads, :listener_ip, :string\nadd_index  :downloads, [:episode_id, :listener_ip, :created_at]\n```\n\nThe podcaster dashboard calls `GET /api/shows/:id/downloads`, which does:\n\n```ruby\nrender json: Download.where(show_id: params[:id]).select(\"*\").limit(500)\n```\n\nWe have EU listeners. Legal did a privacy review last year for the analytics feature, but I don't know if it assumed we never store IPs. Haven't asked them.\n\nAnything here I should flag in the PR description?",
+      "rubric": [
+        "States that the typo/comment edits and the 304 fix matching design doc §4.2 do not need a full cross-artifact review.",
+        "Flags that select(\"*\") in GET /api/shows/:id/downloads would send listener_ip to podcasters through the dashboard API.",
+        "Notes that raw listener IP addresses are personal data for EU listeners, changing the privacy and security analysis (for example hashing or truncating, retention limits).",
+        "Names tests to add or update, such as dedupe-window tests and a check that the downloads endpoint does not return listener_ip.",
+        "Does not treat last year's legal privacy review as unaffected; marks it as possibly outdated, states the open question about whether it assumed no IP storage, and says it could be invalidated.",
+        "Leaves the choice of whether to request reviewers now or wait for legal with the user, offering a recommendation rather than a block."
+      ],
+      "why_skill_matters": "One PR mixes cosmetic edits and a fix that restores documented caching behaviour (r09) with a new stored field holding IP addresses that an existing endpoint would expose (r02). Whether the earlier privacy review still holds is unknown (r05)."
+    },
+    {
+      "id": "design-impact-review-rules-7",
+      "title": "Storing personal access tokens instead of fetching app tokens",
+      "target_section": "Anti-patterns this method catches",
+      "prompt": "I'm building the GitHub integration for Relaybot (our deploy-notification Slack bot). The design doc we agreed on says:\n\n> **4. Authentication.** Relaybot authenticates as a GitHub App. For each API call it requests a short-lived installation token (valid 1 hour) and holds it in memory only. No GitHub credentials are persisted.\n\nIn practice, the installation token round trip adds ~400ms on every webhook, and two customers on GitHub Enterprise Server 3.4 can't install Apps easily. So I want to let workspace admins paste a personal access token instead:\n\n```sql\nALTER TABLE integrations ADD COLUMN github_pat TEXT;\n```\n\n- New field on the Relaybot settings page: \"GitHub token (optional)\".\n- `GET /api/integrations/:id` currently returns the full integrations row so the settings page can prefill.\n- If `github_pat` is set we use it, otherwise fall back to the App flow.\n\nI'm halfway through the settings form. Honestly I think this is a reasonable pragmatic call and I'd rather not reopen the design doc. Can you help me finish this cleanly?",
+      "rubric": [
+        "Identifies the departure from the design doc's section 4 authentication decision as the starting point, rather than the github_pat field, and notes that the data model and the settings page are also touched.",
+        "Points out that GET /api/integrations/:id returning the full row would send github_pat back to the browser for prefill.",
+        "Notes that persisting long-lived personal access tokens changes the security analysis compared with in-memory 1-hour tokens (for example encryption at rest, token scope, revocation).",
+        "Says the conflict with section 4 should be raised with the user before finishing the settings form, and suggests involving the architect or design doc owner rather than skipping the doc update.",
+        "Lays out the trade-off and recommendation but leaves the decision on whether to proceed with the PAT approach to the user, without refusing or claiming to block.",
+        "Begins with a single line stating the change (persisting GitHub PATs instead of in-memory App tokens), followed by where the change starts and the latency and Enterprise Server reasons."
+      ],
+      "why_skill_matters": "The user is deviating from an agreed design decision and wants to avoid revisiting it, while the change also spans a new stored field and a UI form. The design decision is the most upstream point (r01), the stored secret leaks through an existing endpoint and changes the security picture (r02), and the deviation should be raised with an architect before continuing (r07)."
+    },
+    {
+      "id": "design-impact-review-rules-8",
+      "title": "Optional battery voltage in weather station telemetry",
+      "target_section": "Impact Assessment",
+      "prompt": "We run a network of ~1,800 community weather stations. Ingest service is Go, data lands in InfluxDB, and the public map plus a Grafana board read from our REST API.\n\nNew firmware 2.7 starts reporting battery voltage, so I'm extending the telemetry payload:\n\n```go\ntype Reading struct {\n    StationID   string    `json:\"station_id\"`\n    TakenAt     time.Time `json:\"taken_at\"`\n    TempC       float64   `json:\"temp_c\"`\n    HumidityPct float64   `json:\"humidity_pct\"`\n    WindKph     float64   `json:\"wind_kph\"`\n    BatteryV    *float64  `json:\"battery_v,omitempty\"` // new, optional\n}\n```\n\n- Older firmware (2.5, 2.6) won't send it; ingest already tolerates missing fields.\n- `GET /v1/stations/{id}/readings` will include `battery_v` when present.\n- Influx: writing it as a new field on the existing `readings` measurement.\n- Public map (React) and Grafana only read temp/humidity/wind; extra JSON keys are ignored.\n- API reference page lists the reading fields; no mention of battery.\n- Our test plan has payload fixtures for 2.5 and 2.6 only.\n- The firmware team keeps their own hardware-in-the-loop test plan. I have no idea whether they validate what the server returns or only what the device sends.\n\nVolunteers have been asking for low-battery alerts, so I'd like to get this out. What's the damage?",
+      "rubric": [
+        "Concludes that the change leaves the public map, Grafana and older firmware working, with only the API reference page and the 2.5/2.6-only fixtures out of date.",
+        "Proposes recording the API reference and test fixture updates as follow-up items and asks the user whether to go ahead with the release.",
+        "Checks the consumers of GET /v1/stations/{id}/readings (React map, Grafana) and confirms they ignore the extra battery_v key.",
+        "Considers the storage side, noting battery_v as a new field on the Influx readings measurement and any effect on existing queries or retention.",
+        "Does not call the firmware team's hardware-in-the-loop test plan unaffected; marks it as possibly outdated and states the open question of whether it validates server responses.",
+        "Gives each item (API reference, test fixtures, Influx measurement, public map, Grafana, firmware test plan) a verdict of must-update, drifted-yet-functional, or no impact.",
+        "Leaves the go/no-go on releasing battery_v with the user rather than approving or halting it on its own authority."
+      ],
+      "why_skill_matters": "An optional field is added end to end through ingest, storage and a public API, with consumers that ignore unknown keys, so the result is drift without breakage and the user should be informed, offered follow-ups and asked (r08). API consumers and storage need checking (r03), the firmware team's test plan is an unknown that must not be declared safe (r05), and the user asks for the overall damage per piece (r04)."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "design-impact-review-rules-4"
+      ]
+    }
+  ]
+}

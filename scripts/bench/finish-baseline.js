@@ -2,7 +2,7 @@
 /**
  * Writes the committed baseline of skills from the rules writer's files (lib/writer-baseline.js):
  *
- *   node scripts/bench/finish-baseline.js --skills a,b [--replace] [--dry-run] [--root <dir>]
+ *   node scripts/bench/finish-baseline.js --skills a,b [--replace] [--dry-run] [--root <dir>] [--config <file>]
  *
  * Offline: no network, model or AWS call, nothing spent. It writes bench/baselines/<skill>/ and MANIFEST.json, and
  * never commits. `--replace` replaces a skill's existing baseline; `--dry-run` checks everything and writes nothing.
@@ -15,6 +15,7 @@
  */
 'use strict';
 
+const fs = require('fs');
 const path = require('path');
 
 const { describeFailure } = require('./bench');
@@ -23,6 +24,7 @@ const {
   parseFlags,
   parseSkillSelection,
 } = require('./lib/cli-args');
+const { ConfigError, loadConfig } = require('./lib/config');
 const { createLayout } = require('./lib/layout');
 const { SAFE_SEGMENT } = require('./lib/names');
 const { readSkillsVersion } = require('./lib/pairs');
@@ -31,15 +33,38 @@ const { finishBaselines } = require('./lib/writer-baseline');
 
 const GIT_TIMEOUT_MS = 10000;
 
-const USAGE = `Usage: node scripts/bench/finish-baseline.js --skills <a,b> [--replace] [--dry-run] [--root <dir>]
+const USAGE = `Usage: node scripts/bench/finish-baseline.js --skills <a,b> [--replace] [--dry-run] [--root <dir>] [--config <file>]
 
 Writes bench/baselines/<skill>/ and MANIFEST.json from the rules writer's files under bench/out/writer/<skill>/:
 rules.json, vote.json, an approved approval.json and the task batches w1 and w2. Offline; nothing is spent and
 nothing is committed. Review the diff, then commit the baseline files and MANIFEST.json together.
 
-  --replace   replace a skill's existing baseline (its old batches are removed; git keeps them if they were committed)
-  --dry-run   check everything and write nothing
+  --replace        replace a skill's existing baseline (its old batches are removed; git keeps them if they were committed)
+  --dry-run        check everything and write nothing
+  --config <file>  the settings the tasks job used, for their target_sections (default: bench/config.json when the
+                   checkout has one; without it every skill uses its own headings)
 `;
+
+/**
+ * The `target_sections` setting the tasks job used: from `--config`, else from bench/config.json when the checkout
+ * has one. With neither, every skill uses its own headings. A settings problem is a usage error (exit 64).
+ */
+function targetSectionsOf(layout, configFile) {
+  if (!configFile && !fs.existsSync(layout.configFile)) return {};
+  try {
+    return loadConfig({
+      defaultFile: layout.configFile,
+      file: configFile && path.resolve(configFile),
+    }).target_sections;
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error;
+    // A file from an older version lacks settings this one has; upgrade-config.js adds them.
+    const hint = /: missing; copy it from/.test(error.message)
+      ? `\nnode scripts/bench/upgrade-config.js${configFile ? ` --config ${configFile}` : ''} --write adds the missing settings`
+      : '';
+    throw new UsageError(`${error.message}${hint}`);
+  }
+}
 
 /** True when git reports a change under any of `dirs`, or cannot say. */
 async function hasUncommittedChanges(root, dirs, { run = proc.run } = {}) {
@@ -82,6 +107,7 @@ async function main(
       valueFlags: {
         '--skills': 'skills',
         '--root': 'root',
+        '--config': 'config',
       },
       boolFlags: {
         '--replace': 'replace',
@@ -110,10 +136,11 @@ async function main(
     } catch (error) {
       throw new UsageError(error.message);
     }
-    // The settings have no target_sections setting, so the tasks job checks with the default policy, as this does.
+    // The tasks job checked each set against the target_sections of its settings, so this checks against the same.
     const result = finishBaselines({
       layout,
       skills,
+      targetSections: targetSectionsOf(layout, options.config),
       replace: options.replace === true,
       dryRun: options.dryRun === true,
       skillsVersion: await skillsVersionOf(layout, skills, {

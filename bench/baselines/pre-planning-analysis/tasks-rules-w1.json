@@ -1,0 +1,128 @@
+{
+  "format_version": 1,
+  "skill": "pre-planning-analysis",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T00:17:56.293Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "59badd0015a5384bd9a1404152ca66558c5a53382bb52974a0d3435f0081c5d6",
+  "scenarios": [
+    {
+      "id": "pre-planning-analysis-rules-1",
+      "title": "Legacy CSV exporter cleanup bundled with a new Parquet option",
+      "target_section": "Refactoring",
+      "prompt": "Hey, I need a sanity check before I hand this to the team. We have `reports/legacy_export.py`. It's about 1,200 lines and was written in 2017 by someone who left. It runs inside the nightly finance job, and two internal dashboards import functions from it. We're not 100% sure what else imports it. There are no tests.\n\nMy plan: one PR that cleans the whole thing up, splitting it into smaller modules and killing the copy-pasted branches. The same PR also adds a Parquet export option, because the data team asked for it. The deadline is Friday.\n\nThis is roughly what the entry point looks like:\n\n```python\ndef export(rows, fmt=\"csv\", sep=\";\", date_fmt=\"%d.%m.%Y\", path=None):\n    if fmt == \"csv\":\n        out = []\n        for r in rows:\n            r[\"booked_at\"] = r[\"booked_at\"].strftime(date_fmt)\n            out.append(sep.join(str(r[k]) for k in COLS))   # COLS order matters for finance\n        ...\n    elif fmt == \"tsv\":\n        # copy of the csv branch with sep=\"\\t\"\n        ...\n    # TODO add parquet\n```\n\nFinance opens the output in Excel with a German locale, which is why the separator is a semicolon. The nightly job writes to `/exports/finance/YYYY-MM-DD.csv`.\n\nCan you lay out how we should approach this before anyone starts coding?",
+      "rubric": [
+        "Identifies the work as primarily a restructuring of the existing export module with a feature attached, and gives a confidence level and the reason for it.",
+        "Recommends doing the cleanup of legacy_export.py and the Parquet option as separate pieces of work, with the cleanup verified first, rather than one combined PR due Friday.",
+        "Names concrete current behaviors that must not change, such as the COLS column order, the semicolon separator, the dd.mm.yyyy date format, or the nightly output path.",
+        "Calls for capturing the current output (for example, sample files from the nightly finance job) before touching the code, and for re-checking it after each individual change.",
+        "Asks or proposes how a change would be reverted if it breaks the nightly finance export.",
+        "Openly states assumptions the plan depends on, such as that the two dashboards may not be the only importers, so the user can confirm or correct them."
+      ],
+      "why_skill_matters": "The request bundles a risky restructuring of an untested, partly unknown-consumer module with a new Parquet export under a tight deadline. This makes it matter to classify the kind of work (r01) and to split the cleanup from the feature (r02). It also makes it matter to pin down the behaviors to keep, check them before and after each step, and know how to undo a change (r03)."
+    },
+    {
+      "id": "pre-planning-analysis-rules-2",
+      "title": "Notifications for an established Rails app",
+      "target_section": "Build from Scratch",
+      "prompt": "We want notifications in our app (Rails 7 monolith, about 6 years old, 40k users). Product said \"in-app notifications, email digests, and I guess push too, plus some kind of preferences page so people can mute stuff.\" The PM also said \"whatever you think is best\" for the details, which is not super helpful.\n\nThings we already have, in case it matters:\n- `app/mailers/` has about 15 mailers, and they all inherit from `ApplicationMailer` with a shared layout\n- Sidekiq for background jobs, with a `DigestJob` pattern already used for the weekly \"your projects\" summary email\n- An `ActivityFeed` model that records events like `comment.created`, `task.assigned`, `project.archived`\n- `Webhooks::Dispatcher`, which fans events out to customer webhooks\n- A `UserSettings` JSONB column that holds a few toggles like dark mode\n\nA contractor suggested we stand up a separate notification microservice with Kafka. Another dev wants to try a third-party notification SaaS.\n\nHow should we go about this? I'd like a clear picture of what we're actually building before we write tickets.",
+      "rubric": [
+        "Recommends first examining the existing mailers, DigestJob, ActivityFeed and Webhooks::Dispatcher, and building notifications on top of them.",
+        "Advises against the Kafka microservice and the third-party SaaS as new approaches, or questions them, given that Sidekiq and an event model already exist.",
+        "Explicitly separates what goes into the first release (for example, in-app and email digest), what is excluded, and what is postponed (for example, push notifications).",
+        "Flags \"push too\" and \"whatever you think is best\" as invitations to add unrequested features, and asks whether push is needed now.",
+        "Points out that it is still unconfirmed which ActivityFeed events should trigger notifications, and warns against designing on top of a guess.",
+        "Openly states assumptions it relies on, such as reusing the UserSettings column for mute preferences, for the user to confirm."
+      ],
+      "why_skill_matters": "A new feature is requested in a mature codebase that already has mailers, jobs, an event model and a settings store, while people propose brand-new infrastructure. This makes it matter to reuse existing patterns (r04). The open-ended \"push too\" and \"whatever you think is best\" invite extras and unconfirmed assumptions (r07), and the lack of limits calls for explicit scope (r10)."
+    },
+    {
+      "id": "pre-planning-analysis-rules-3",
+      "title": "Intermittent slowness with no clear starting point",
+      "target_section": "Research",
+      "prompt": "ok so customers keep saying the app \"gets slow sometimes\". Support thinks it's mostly afternoons but honestly that might just be when people complain. Stack is React SPA + Node/Express API + Postgres 14 on RDS, single region.\n\nHere's what I pulled from our APM for the last 7 days (p95 latency, ms):\n\n```\nendpoint              09-12   12-14   14-17   17-20\nGET /api/projects      310     420    2900     380\nGET /api/tasks         190     210     640     200\nPOST /api/comments     150     160     170     150\nGET /api/reports      1200    1300    1250    1100\n```\n\nA nightly-ish CSV import job exists, but I think someone moved it to run during the day at some point? Not sure.\n\nMy cofounder says we should just add Redis caching everywhere and start breaking the API into microservices, since \"we'll need it anyway\". I'd rather know what's actually going on first.\n\nCan you figure out how we should look into this? I don't want this to turn into a month-long rabbit hole.",
+      "rubric": [
+        "Turns the complaint into a specific question, such as what causes the GET /api/projects p95 jump to about 2900 ms in the 14:00–17:00 window.",
+        "States when the investigation counts as finished, for example when a root cause is confirmed with evidence or ruled down to a short list.",
+        "Sets a concrete time limit for the investigation, such as a few days, in line with the user's wish to avoid a month-long effort.",
+        "Specifies what the findings should look like when delivered, such as a short written report with ranked causes, evidence and a recommended fix.",
+        "Flags adding Redis everywhere and moving to microservices before the cause is known as tuning before diagnosis or unrequested extra work.",
+        "Asks targeted questions, such as when the CSV import job actually runs or whether the afternoon pattern holds across customers, and says why each answer matters.",
+        "States assumptions openly, such as treating the APM numbers as representative or the import job as a suspect, so the user can confirm them."
+      ],
+      "why_skill_matters": "An unclear performance complaint comes with partial data, an unconfirmed job schedule, and a cofounder pushing caching and microservices. This makes bounding the investigation essential: a specific question, a stopping point, a time limit and an output form (r05). It also makes it matter to flag premature fixes (r07) and to ask targeted questions about the unknowns (r08)."
+    },
+    {
+      "id": "pre-planning-analysis-rules-4",
+      "title": "Working out an offline approach for a field inspection app",
+      "target_section": "Collaborative",
+      "prompt": "Help me figure out how we should approach offline support for our inspection app. I don't have a plan yet and I don't want one handed to me fully formed. I want to think it through with you.\n\nContext:\n- React Native app used by building inspectors (about 300 active users)\n- Backend is a REST API (Django), and reports are JSON plus photos\n- Inspectors often work in basements and parking garages with no signal, sometimes for a few hours\n- A typical report has 20–60 checklist answers and 10–40 photos at around 3 MB each\n- Sometimes two inspectors work on the same building and edit the same report\n- We've been burned before by a contractor who picked a sync library on his own and we had to rip it out\n\nI'm torn between \"just cache stuff read-only so they can see previous reports\" and \"full offline editing with sync\". There may be something in between that I'm not seeing. Timeline is loose, but leadership wants something visible this quarter.\n\nWhere do we start?",
+      "rubric": [
+        "Treats the request as a joint exploration with the user rather than a ready spec to build, and gives a confidence level and the reason for it.",
+        "Lays out options for the core choice, such as read-only caching, full offline editing, or a middle path like offline drafts, with trade-offs, and leaves the pick to the user.",
+        "Proposes stages where the user confirms before moving on, for example after the offline scope is chosen and again before a sync approach or library is selected.",
+        "Asks how conflicting edits by two inspectors on the same report should be resolved, and explains why the answer shapes the sync design.",
+        "Asks a targeted question about photo storage or upload behavior given 10–40 photos at about 3 MB each, and explains why it matters for device storage or sync.",
+        "Openly states what it is assuming, such as the maximum time offline or what \"visible this quarter\" means, so the user can correct it."
+      ],
+      "why_skill_matters": "The user explicitly wants to think the problem through together, has been burned by unilateral decisions, and faces real forks (offline scope, conflict handling, photo sync). This makes it matter to recognize the collaborative nature of the work (r01), to offer options and checkpoints instead of deciding alone (r06), and to ask targeted questions about the conflict and photo unknowns (r08)."
+    },
+    {
+      "id": "pre-planning-analysis-rules-6",
+      "title": "Volunteer hours dashboard with scalability wishes",
+      "target_section": "Phase 2: Anti-Pattern Detection",
+      "prompt": "Hi! I volunteer doing tech stuff for a small food bank chapter. The coordinator wants a simple dashboard showing volunteer hours, basically who did how many hours per month and totals per program (pantry, delivery, sorting).\n\nRight now the data lives in a Google Sheet with about 2,000 rows, and it grows by maybe 150 rows a month. We already have a tiny internal Flask app that one of us built last year for donations. It has a page with Chart.js bar charts that pulls from a different sheet using gspread, and login is done through a shared password.\n\nThe coordinator's exact words: \"build a simple dashboard, and maybe make it scalable for the future? Real-time would be cool. And maybe multi-tenant in case the other chapters want it someday.\"\n\nI have maybe 10 hours a month for this. How should I approach it?",
+      "rubric": [
+        "Flags real-time updates and multi-tenancy as extras not needed for one chapter with about 2,000 rows, and asks whether they are really required.",
+        "Flags \"scalable for the future\" as working on scale before a basic working dashboard exists, given about 150 new rows a month.",
+        "Recommends reusing the existing Flask app, the gspread connection and the Chart.js approach from the donations page instead of a new stack.",
+        "Explicitly lists what is included (for example, monthly hours per volunteer and per-program totals), what is excluded (for example, real-time) and what is postponed (for example, multi-chapter support).",
+        "Openly states assumptions, such as that the shared-password login is acceptable for volunteer data, for the user to confirm."
+      ],
+      "why_skill_matters": "A \"simple dashboard\" request carries wishes for scalability, real-time updates and multi-tenancy, despite tiny data and a 10-hour monthly budget. This makes it matter to flag extras and early scaling (r07). An existing Flask and Chart.js app that should be reused makes r04 matter, and the loose wishes call for explicit in, out and later lists (r10)."
+    },
+    {
+      "id": "pre-planning-analysis-rules-7",
+      "title": "Partner API portal spanning requirements, design and build",
+      "target_section": "Recommended Agent Chain",
+      "prompt": "We need a self-serve portal for our API partners. Right now onboarding is me emailing API keys by hand, which is embarrassing.\n\nRough wish list from the partnerships lead:\n1. Partners sign up and get sandbox + production API keys\n2. They can see their usage (requests per day, error rates)\n3. They can read API docs\n4. Eventually, upgrade to paid tiers from the portal\n\nFor docs, we don't know whether to build our own pages from the OpenAPI spec or use a hosted docs vendor. Someone needs to look into that, but last time we \"evaluated vendors\" it took six weeks and ended with a 40-page doc nobody read.\n\nI want to make the final call on the docs vendor and on whatever the pricing tiers look like. Please don't lock those in.\n\nOur setup has these agents: `product-owner`, `system-designer`, `coder`, `investigator`, `tester`. Who should do what, and in what order?",
+      "rubric": [
+        "Gives an ordered sequence using only product-owner, system-designer, coder, investigator and tester, with a purpose for each, for example product-owner defining requirements before system-designer designs key issuance and usage tracking.",
+        "Does not add roles outside the five listed, such as a devops, security or billing agent.",
+        "Bounds the docs vendor investigation with a specific question, a time limit far shorter than six weeks, and a short output form, such as a one-page comparison of two or three options.",
+        "Leaves the docs vendor choice and pricing tier design to the user, presenting options at those points instead of deciding them.",
+        "Explicitly states what is included now, what is excluded, and what is postponed, for example placing paid tier upgrades in a later phase.",
+        "Openly states assumptions, such as that usage data is already logged somewhere or that sandbox keys need no approval, for the user to confirm.",
+        "The answer has separately headed parts in this order: kind of work with confidence and reasoning, open uncertainties, questions for the user, ordered roles, then included, excluded and postponed items."
+      ],
+      "why_skill_matters": "A portal request spans requirements, design, investigation and implementation, comes with a fixed set of agents, and includes a prior six-week vendor evaluation. This makes it matter to order only the existing agents with a purpose each (r09) and to time-box the docs investigation (r05). The user reserves two decisions, so the answer must leave them to the user (r06), and the \"eventually\" paid tiers call for explicit scope (r10)."
+    },
+    {
+      "id": "pre-planning-analysis-rules-8",
+      "title": "Splitting a Go auth package with unknown callers and adding TOTP",
+      "target_section": "Phase 1: Intent-Specific Analysis",
+      "prompt": "Our Go monorepo has `internal/auth`, a single 3,000-line package that does session handling, JWT issuing/validation, password hashing and permission checks. I want to split it into `auth/session`, `auth/token`, `auth/password`, and `auth/perm`.\n\nKnown callers: the API gateway and the admin panel. Probably also some cron jobs and a couple of internal CLIs. Nobody's actually sure, and grep finds the import in 37 places, some of them in vendored forks.\n\nBits I know matter:\n- Access tokens expire after 15 minutes, and refresh tokens after 30 days\n- The session cookie is named `sid`, and the mobile app reads it\n- `auth.ErrExpired` and `auth.ErrRevoked` are compared by identity in several handlers\n\nAlso, security wants TOTP-based MFA, so my thought was to add it while we're in there, since we're touching everything anyway.\n\nAgents available to us: `architect`, `developer`, `qa`. Can you work out how this should go before anyone opens a branch?",
+      "rubric": [
+        "Calls for finding all real callers of internal/auth, including the uncertain cron jobs, CLIs and vendored forks among the 37 imports, before restructuring starts.",
+        "Names the behaviors to preserve (15-minute and 30-day expiry, the sid cookie, identity comparison of ErrExpired and ErrRevoked) and calls for checking them before the split and after each step.",
+        "Asks or proposes how a step would be undone if the gateway or mobile login breaks, for example by keeping the old package as a forwarding shim.",
+        "Recommends doing the TOTP MFA work separately from the package split, after the split is verified, rather than \"while we're in there\".",
+        "Gives an ordered sequence of architect, developer and qa with a purpose for each, without adding other roles.",
+        "Openly states assumptions, such as whether the vendored forks need to move with the split, so the user can confirm or correct them."
+      ],
+      "why_skill_matters": "A widely imported auth package with uncertain callers and fragile behaviors is to be split, and the user wants to fold in new MFA work at the same time. This makes it matter to find callers, pin down preserved behavior, check after each step and plan how to undo changes (r03). It also makes it matter to separate the feature from the restructure (r02) and to order only the three listed agents (r09)."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "pre-planning-analysis-rules-5"
+      ]
+    }
+  ]
+}

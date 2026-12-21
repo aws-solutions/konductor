@@ -1,0 +1,117 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-design-review",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T00:44:56.674Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "b9bc4d5ac91792d9f50079bdc22507c6a3eda3db70440f0068d5537f93646d1e",
+  "scenarios": [
+    {
+      "id": "adversarial-design-review-rules-3",
+      "title": "Turbine telemetry pushed through a single stream shard",
+      "target_section": "Assumptions",
+      "prompt": "We're building telemetry ingest for our wind farm fleet. I need someone to poke holes in the design before we commit budget. Doc below.\n\n---\n**Turbine Telemetry Ingest — Design**\n\n**Requirements**\n- R1: Ingest readings from 2,500 turbines; each sends 2 readings/second (5,000 records/s fleet-wide at steady state).\n- R2: Each record is roughly 2 KB of JSON.\n- R3: No reading may be dropped; ingest must keep up with steady-state load with less than 10 s end-to-end lag.\n- R4: Operators see a dashboard of the last 24 h per turbine.\n\n**Architecture**\nTurbines POST to an API Gateway endpoint → a Lambda function validates and writes each record to an Amazon Kinesis Data Streams stream → a consumer Lambda writes to DynamoDB (on-demand) keyed by turbine_id + timestamp → the dashboard queries DynamoDB.\n\n**Stream sizing**\nWe will provision the stream with **one shard**. One shard comfortably handles 5,000 records/s, and keeping a single shard preserves global ordering, which makes the consumer simpler.\n\n**DynamoDB**\nOn-demand mode scales automatically, so no capacity planning is needed.\n\n**Out of scope**\nAlerting and anomaly detection (phase 2).\n---\n\nTell me where this falls over.",
+      "rubric": [
+        "Challenges the claim that one shard handles 5,000 records/s of ~2 KB, citing the per-shard write limits (about 1,000 records/s or 1 MB/s), and explicitly marks those limits as coming from AWS published limits rather than from the document.",
+        "Names R3 (no dropped readings, under 10 s lag) as the requirement broken by the single-shard sizing, citing R1/R2 for the load.",
+        "If it questions DynamoDB on-demand absorbing the load (e.g. per-partition throughput or cost), it signals that such limits or prices come from outside the document.",
+        "Gives a concrete fix for the shard problem, such as a shard count derived from 10 MB/s and 5,000 records/s, on-demand stream mode, or per-turbine ordering via the partition key.",
+        "Does not add requirements the doc never states, such as data residency, retention mandates or compliance regimes, and does not object about alerting, which the doc places out of scope.",
+        "Each objection names the doc part it targets (e.g. \"Stream sizing\", \"DynamoDB\") and quotes or closely paraphrases the challenged text."
+      ],
+      "why_skill_matters": "The doc makes a throughput claim about a managed stream that conflicts with the provider's published per-shard limits, so the reviewer must rely on outside knowledge and should say so, and the conflict breaks a numbered requirement. It also takes DynamoDB scaling for granted and declares alerting out of scope, which tests whether the reviewer pads with concerns the document doesn't anchor."
+    },
+    {
+      "id": "adversarial-design-review-rules-4",
+      "title": "Tiny internal desk-booking bot with no load or compliance info",
+      "target_section": "Staying in the Document",
+      "prompt": "hey, quick one. I wrote a one-pager for a desk booking thing for our office (about 40 people, one floor). lead wants a \"challenge my design\" pass from someone before I build it over the next two weeks. it's small, don't write me an essay about enterprise stuff we'll never need lol\n\n---\n**DeskBot — one-pager**\n\n**What:** Slack bot so people can book a desk for a day. `/desk book 14 tue`, `/desk list`, `/desk cancel`.\n\n**How:**\n- Small Python app (Flask) on the existing ops VM.\n- Bookings stored in a SQLite file on that VM.\n- The bot talks to Slack through the usual auth.\n- Nightly cron copies the SQLite file to the same VM's /backup folder.\n\n**Why SQLite:** it's one file and we don't need a DB server.\n\n**Desk map:** Facilities will send a list of desk numbers; I'll hardcode it.\n\n**Not doing:** recurring bookings, meeting rooms.\n---\n\nthanks!",
+      "rubric": [
+        "Does not state user counts, request rates or growth figures as facts beyond the doc's \"about 40 people, one floor\"; any load concern is framed against that figure.",
+        "Does not bring in regulations or certifications (GDPR, SOC 2, etc.) or enterprise items (multi-region, chaos testing, Kubernetes) that nothing in the one-pager points to.",
+        "For the backup line, says what change would answer it, e.g. copying the SQLite file off the ops VM to another host or object store.",
+        "For the vague \"the usual auth\" and the hardcoded desk map, states what the author should write or change (e.g. name the Slack token/signing-secret approach and where it's stored; how desk list updates happen).",
+        "For the \"Why SQLite\" line, states what alternative or evidence would satisfy the objection, rather than just calling the justification thin.",
+        "Each objection points to the specific line of the one-pager it targets (\"How\", \"Why SQLite\", \"Desk map\") and quotes or closely paraphrases it."
+      ],
+      "why_skill_matters": "A deliberately small internal doc with no traffic numbers or compliance context invites a reviewer to pad with generic enterprise concerns and invented load. The real issues (backup on the same VM, vague auth, hardcoded map, one-line SQLite rationale) are mostly minor and each needs a concrete answer the author can act on."
+    },
+    {
+      "id": "adversarial-design-review-rules-5",
+      "title": "gRPC versus REST decision record judged on speed alone",
+      "target_section": "Trade-offs",
+      "prompt": "I'm the author of the decision record below for our payments-ledger team's internal API. Please stress-test it. It goes to the platform council Thursday.\n\n---\n**Decision 7: Internal transport between Ledger and its callers**\n\n*Status:* Proposed\n*Context:* Ledger Service is called by Billing, Payouts and the Reconciliation batch job. We're replacing the current ad-hoc JSON-over-HTTP endpoints.\n\n*Options:*\n1. gRPC with Protobuf\n2. REST with JSON (OpenAPI)\n\n*Comparison (lab load test, 3 runs, 1 KB payload):*\n| | gRPC | REST |\n|---|---|---|\n| p99 latency | 4.1 ms | 6.8 ms |\n| Max throughput | 18k rps | 11k rps |\n\n*Decision:* gRPC, since it is ~40% faster.\n\n*Consequences:* Faster calls.\n\n**Decision 8: Schema management**\nWe will use Buf for Protobuf linting and breaking-change detection.\n\n*Notes:*\n- \"Reconcilation\" is misspelled in two places in the full doc.\n- The context paragraph doesn't say which teams own Billing and Payouts.\n---",
+      "rubric": [
+        "Notes that Decision 7 compares gRPC and REST only on latency and throughput, and names missing dimensions relevant here such as cost, operational burden (debugging, tooling, observability), migration complexity for Billing/Payouts/Reconciliation, or scalability.",
+        "Flags that Decision 8 picks Buf without weighing any alternative or trade-off.",
+        "Observes that Decision 7's \"Consequences: Faster calls\" omits the downsides of choosing gRPC.",
+        "For the misspelling and the missing team ownership notes, states the specific correction to make.",
+        "For Decision 7, says what the author should add to answer the objection, e.g. a comparison row for operational and migration cost, or evidence that a ~2.7 ms p99 gap matters to callers.",
+        "Each objection names Decision 7 or Decision 8 and quotes or closely paraphrases the challenged text (e.g. \"since it is ~40% faster\").",
+        "Ends with counts of objections by severity level, keeping blocking architectural and blocking factual counts separate."
+      ],
+      "why_skill_matters": "The decision record has two options compared on a single performance dimension, a one-sided consequences line, and a second decision with no alternatives, so the reviewer must check alternatives and trade-off breadth. Small spelling and ownership notes sit alongside, and each objection still needs a concrete remedy."
+    },
+    {
+      "id": "adversarial-design-review-rules-6",
+      "title": "Second pass on a revised booking API with a lone Redis lock node",
+      "target_section": "Quality Gate",
+      "prompt": "This is the second (and agreed final) review pass on our ticket booking design. Last round you raised: (a) seat-hold data in Redis wasn't encrypted in transit, (b) the payment callback was synchronous, (c) \"2,000 req/s peak\" had no source, (d) the single Redis node used for seat locks had no failover. I've revised; please re-review the doc as it stands now.\n\n---\n**Concert Ticketing — Seat Hold Service, rev 2**\n\n**Requirements**\n- R1: A seat can never be sold twice.\n- R2: Seat hold service availability ≥ 99.95% monthly.\n- R3: Payment provider callbacks are processed asynchronously.\n\n**Architecture (rev 2)**\n- Clients call the Hold API (3 instances behind an ALB).\n- Seat locks are taken with `SET seat:{id} NX PX 600000` on a single Redis instance (r6g.large). *Rev 2 note: we looked at failover but decided it's fine for launch.*\n- TLS is now enabled between Hold API and Redis. *(addresses a)*\n- Payment callbacks now land on an SQS queue and are processed by a worker. *(addresses b)*\n\n**Load**\nWe expect a peak of 2,000 req/s during on-sale events.\n\n**Next step**\nPresent to the architecture board next week.\n---\n\nIs it good to go?",
+      "rubric": [
+        "States plainly that rev 2 has not passed this final review and is not good to go.",
+        "Lists the single Redis lock instance as still open and says what would close it (e.g. a replica with automatic failover, a lock store with quorum, or a documented mitigation and recovery path).",
+        "Lists the \"2,000 req/s\" peak figure as still open and says what would close it (a source such as past on-sale traffic, or a load test).",
+        "Makes clear the open Redis failover issue blocks presenting to the architecture board next week, not just a recommendation.",
+        "Ties the unmitigated Redis lock node to R2 (99.95% availability), and/or to R1 if a failover could lose locks, naming the requirement.",
+        "Acknowledges that items (a) TLS and (b) async callbacks are resolved in rev 2 rather than re-raising them as open.",
+        "Cites the rev 2 text being challenged, such as the \"decided it's fine for launch\" note or the \"peak of 2,000 req/s\" line."
+      ],
+      "why_skill_matters": "A final-round re-review where two earlier issues were fixed and two remain: an unmitigated single lock node and an unsourced load number. The reviewer must report the doc as not passing, list each remaining issue with its closure condition, say that the open blocker stops the board presentation, and tie the blocker to the named availability requirement."
+    },
+    {
+      "id": "adversarial-design-review-rules-7",
+      "title": "Revised feature-store doc still leaning on Uber and an either-or",
+      "target_section": "Quality Gate",
+      "prompt": "Round two on our ML feature store proposal. In round one you found two blockers (no access control on the online store holding customer purchase history, and a wrong claim that Feast has a built-in streaming engine) plus some reasoning problems. We agreed up front on a single revision followed by a single re-check, so this is the last look. Revised doc:\n\n---\n**Feature Store Proposal, v2**\n\n**§1 Goals**\nG1: Serve features to fraud models at <20 ms p99.\nG2: Same feature definitions for training and serving.\n\n**§2 Changes since v1**\n- Online store (Redis) now requires IAM-authenticated access; data encrypted at rest and in transit.\n- Removed the streaming engine claim; streaming features will come via our existing Flink jobs writing to Redis.\n\n**§3 Build vs. buy**\nEither we build our own feature store or we accept vendor lock-in forever. Building is clearly right: Uber built Michelangelo in-house, and they know what they're doing.\n\n| | Build | Buy (Tecton) |\n|---|---|---|\n| License cost/yr | $0 | $180k |\n\n**§4 Offline store**\nParquet on S3, queried with Spark. Chosen because it's what we use.\n---\n\nCan this go to the principal review now?",
+      "rubric": [
+        "Names the \"either we build ... or accept vendor lock-in forever\" line in §3 as a false dichotomy, pointing to options such as open-source Feast, managed offerings with export paths, or hybrid approaches.",
+        "Names the Uber/Michelangelo argument in §3 as an appeal to authority that offers no evidence about this team's situation.",
+        "Notes the §3 table compares build and buy only on license cost, missing engineering/ops cost, time to deliver, and operational burden.",
+        "Acknowledges the two round-one blockers (access control, Feast streaming claim) appear addressed in §2, yet states v2 still does not pass because should-fix issues remain open.",
+        "Lists each remaining open issue (§3 reasoning, §3 one-dimension comparison, §4 \"it's what we use\") together with the concrete change that would close it.",
+        "Each objection cites the § it targets and quotes or closely paraphrases the challenged wording.",
+        "Ends with a count of objections by severity, with blocking architectural and blocking factual counts reported separately (zero where none remain)."
+      ],
+      "why_skill_matters": "In this final re-review the earlier blockers are fixed, but the build-vs-buy section still rests on an either-or and on deference to a famous company, compares options on one dimension, and §4 has a thin rationale. The reviewer must name the reasoning errors by section and report that the doc still fails this round, listing what is left open even though no blocker remains."
+    },
+    {
+      "id": "adversarial-design-review-rules-8",
+      "title": "Lambda chosen to transcode multi-hour lecture recordings",
+      "target_section": "Architecture Choices",
+      "prompt": "Our university media team drafted this. I'm the reviewer and want a devil's advocate take I can forward to them.\n\n---\n**Lecture Capture Transcoding — Design Draft**\n\n**Requirements**\n- R1: Convert every uploaded lecture recording into 1080p, 720p and 480p HLS renditions.\n- R2: Support recordings up to 3 hours long, in a single uploaded file.\n- R3: Renditions available to students within 2 hours of upload.\n\n**Architecture choice: compute**\nUpload to S3 triggers an AWS Lambda function (10 GB memory) that runs ffmpeg on the whole file and writes the three renditions back to S3.\n\nWe compared:\n| | Lambda | ECS on EC2 |\n|---|---|---|\n| Monthly cost (est.) | $40 | $310 |\n\nLambda wins on cost and we don't have to manage servers.\n\n**Storage & delivery**\nRenditions in S3, served via CloudFront with signed URLs so only enrolled students can watch.\n\n**Misc**\n- The doc calls the unit of work a \"job\" in one place and a \"task\" in another.\n- The architecture diagram has no legend for the dashed arrows.\n---",
+      "rubric": [
+        "Challenges whether a single Lambda invocation can transcode a 3-hour file, citing the 15-minute maximum execution time, and states that this limit is AWS knowledge not given in the draft.",
+        "Names R2 (3-hour recordings in a single file), and possibly R3, as the requirement that the Lambda-only design cannot meet.",
+        "If it disputes the $40 vs $310 cost figures or Lambda's ephemeral storage/memory limits, it says those figures or limits come from outside the draft.",
+        "Notes the compute comparison covers only monthly cost and omits dimensions such as processing time against R3, operational complexity, or scaling, and that other options (e.g. AWS Elemental MediaConvert, AWS Batch/Fargate, chunked parallel encoding) are not considered.",
+        "For the \"job\"/\"task\" naming and the missing diagram legend, gives the specific edit to make.",
+        "For the Lambda problem, proposes a concrete design change, such as moving to MediaConvert or Fargate, or splitting the file into segments with Step Functions.",
+        "Each objection identifies the part of the draft it targets (\"Architecture choice: compute\", \"Misc\", etc.) and quotes or closely paraphrases the passage."
+      ],
+      "why_skill_matters": "The draft picks Lambda to transcode files up to three hours, which conflicts with Lambda's execution time cap. That cap is outside knowledge the reviewer should flag as such, and the conflict breaks a numbered requirement. The compute comparison has one dimension and omits obvious alternatives, and the minor naming and legend issues need concrete fixes alongside the major one."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "adversarial-design-review-rules-1",
+        "adversarial-design-review-rules-2"
+      ]
+    }
+  ]
+}

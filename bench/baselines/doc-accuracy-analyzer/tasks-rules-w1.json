@@ -1,0 +1,108 @@
+{
+  "format_version": 1,
+  "skill": "doc-accuracy-analyzer",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T00:54:10.075Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "18eb4c20a5b523287e517b016ead8ecb0690736a7ce50be699dff5ba6dc3489c",
+  "scenarios": [
+    {
+      "id": "doc-accuracy-analyzer-rules-1",
+      "title": "Partial refunds doc that says the feature is behind a flag",
+      "target_section": "Step 1: Extract Verifiable Claims",
+      "prompt": "Hey, I'm sending this design doc section to the payments review board on Monday. Before that, can you fact-check it? I wrote most of it from memory and a couple of Slack threads.\n\n---\n**Partial Refunds: Launch Plan**\n\n**Background.** Merchants have asked for partial refunds for two years. Good news: partial refunds are already implemented in ledger-service. Launch only requires flipping the `enable_partial_refunds` flag in AppConfig for each merchant cohort. No code changes are needed.\n\n**Reuse.** The refund API reuses the existing idempotency module that checkout uses, so duplicate refund requests are handled for free.\n\n**Scale.** ledger-service handles 4,200 refund requests per minute at peak (from the Q3 ops dashboard), so the extra load from partial refunds (we estimate +15%) is well within headroom.\n\n**Consistency.** It is well known that the ledger is eventually consistent within 2 seconds, so merchants will see the refunded balance almost immediately.\n\n**Rollout.** Week 1: 5% of merchants. Week 2: 50%. Week 3: everyone.\n---\n\nTell me what's solid and what I need to fix or back up before the board sees it.",
+      "rubric": [
+        "Singles out the statement that partial refunds are already implemented in ledger-service and need only the enable_partial_refunds flag as the riskiest statement in the doc, one that must be proven before the board meeting.",
+        "Says the \"already implemented in ledger-service\" and \"reuses the checkout idempotency module\" statements cannot be counted as verified until the author points to a specific file path or commit.",
+        "Treats the 4,200 refund requests per minute figure as unproven and recommends an inline note in the doc that records what was looked for, such as the Q3 ops dashboard.",
+        "Indicates that the unproven 4,200 per minute figure does not block the Monday review once that note is in place, rather than calling it an error.",
+        "Does not accept the \"well known\" claim that the ledger is consistent within 2 seconds as true; asks for a measurement or other outside evidence instead."
+      ],
+      "why_skill_matters": "The doc rests the whole launch on a claim that the feature exists and only needs a flag, plus a claim of code reuse with no pointer, an internal traffic number with no attached evidence, and a \"well known\" consistency claim. It makes the riskiest claim type, the need for code pointers, and the handling of claims that have no public source matter."
+    },
+    {
+      "id": "doc-accuracy-analyzer-rules-2",
+      "title": "Reviewer doubts the \"nothing exists\" case for a log redaction tool",
+      "target_section": "Step 3: Investigate the Remaining Claims",
+      "prompt": "A reviewer left this comment on my design doc: \"I'm not convinced nothing exists for this. Please verify the problem statement before we go further.\" I think she's wrong, but I want to be sure. Here is the problem statement section:\n\n> **Problem.** Our services write customer emails, phone numbers and card fragments into CloudWatch Logs. There is no off-the-shelf AWS capability to mask PII in CloudWatch Logs, so we need to build Redactor, a Lambda subscription filter that rewrites log events before they reach the archive account.\n>\n> It is widely understood that CloudWatch has no native masking, which is why every team rolls its own regex filters.\n>\n> No team at Northwind has built a log redaction pipeline before, so there is nothing internal to reuse.\n>\n> Redactor will cost roughly 3 engineer-months.\n\nCan you go through these claims and tell me which ones hold up? If something is wrong I need to know exactly what to change before I reply to her thread.",
+      "rubric": [
+        "Rates the claim that no off-the-shelf AWS capability masks PII in CloudWatch Logs as wrong by naming a specific existing feature, CloudWatch Logs data protection policies (sensitive data masking).",
+        "Leaves the claim that no Northwind team has built a log redaction pipeline as unproven rather than false, because no specific internal pipeline is named.",
+        "States that the \"no AWS capability to mask PII\" sentence blocks the doc until it is rewritten, and that adding a warning note next to it would not clear it.",
+        "Quotes the original \"no off-the-shelf AWS capability\" sentence, gives replacement wording that mentions CloudWatch Logs data protection, and cites the CloudWatch Logs documentation page for it.",
+        "Does not treat \"it is widely understood that CloudWatch has no native masking\" as evidence for the claim."
+      ],
+      "why_skill_matters": "The problem statement makes two \"nothing exists\" claims: one about AWS, where a concrete existing feature disproves it, and one about internal teams, where nothing specific can be named. It also leans on a \"widely understood\" assertion. It makes the treatment of no-prior-art claims, the blocking nature of a disproven claim, and the corrections with sources matter."
+    },
+    {
+      "id": "doc-accuracy-analyzer-rules-3",
+      "title": "Ticketing launch doc that assumes serverless means no limits",
+      "target_section": "Step 4: Classify Findings",
+      "prompt": "We're selling tickets for a big concert tour and I wrote the capacity section of our design doc. My lead wants it accuracy-checked before review. Here it is:\n\n**Capacity**\n\n1. Ticket holds are stored in a DynamoDB on-demand table. On-demand tables scale without limit, so no capacity planning is needed.\n2. The hold API is a Lambda function. When sales open at 9:00, we expect a burst of about 50,000 concurrent invocations. Lambda scales to unlimited concurrency, so this is fine.\n3. Ticket PDFs go into a single S3 bucket. S3 supports an unlimited number of objects per bucket.\n4. Since everything is serverless, AWS limits don't really apply to us.\n\nWe have not filed any quota increase requests. Please tell me if any of this is off and how to fix the wording.",
+      "rubric": [
+        "Reports the \"DynamoDB on-demand tables scale without limit\" sentence as exaggerated rather than simply true, noting that on-demand tables have default per-table throughput quotas.",
+        "Reports the \"Lambda scales to unlimited concurrency\" sentence as not true as written, noting the default per-Region concurrency quota (1,000, adjustable), which the 50,000 burst exceeds without a quota increase.",
+        "Backs the DynamoDB and Lambda verdicts with docs.aws.amazon.com quota pages rather than memory or blog posts.",
+        "For the DynamoDB and Lambda sentences, quotes the original wording, gives rewritten wording that includes the quota, and names the source page.",
+        "Does not accept \"everything is serverless, so AWS limits don't apply\" as support for any claim, and ties even the S3 object count verdict to AWS documentation rather than to the doc's word."
+      ],
+      "why_skill_matters": "The capacity section says \"unlimited\" for services that document default quotas, includes one claim that holds up (S3 object count), and adds a sweeping serverless assertion. It makes the reporting of exaggerated claims, the need for official AWS doc citations, and the corrections with sources matter."
+    },
+    {
+      "id": "doc-accuracy-analyzer-rules-5",
+      "title": "Clickstream doc with a shard throughput figure a reviewer questioned",
+      "target_section": "Step 6: Suggest Corrections",
+      "prompt": "ugh, the reviewer on my clickstream ingestion doc wrote \"your throughput math looks off\" and nothing else. Can you check these claims and tell me what's actually wrong? I need to push a revised version today.\n\n> **Ingestion.** Clickstream events go into a Kinesis Data Streams stream in provisioned mode. Each Kinesis shard accepts 10 MB/s of writes, so 4 shards comfortably cover our 35 MB/s peak (measured in last week's load test).\n>\n> **Future growth.** If traffic grows past that, we will switch to on-demand mode, which scales instantly to any traffic level with zero configuration.\n>\n> **Retention.** We keep the default 24-hour retention and replay from S3 for anything older.\n\nI'm fairly sure about the 10 MB/s number, I think I read it somewhere.",
+      "rubric": [
+        "For the \"10 MB/s of writes\" per shard sentence, quotes it, gives replacement wording with the documented per-shard write limit (1 MB/s or 1,000 records/s) and a shard count of at least about 35 for 35 MB/s, and cites the Kinesis Data Streams quotas page.",
+        "For the \"scales instantly to any traffic level\" sentence, quotes it and gives qualified replacement wording with a source citation.",
+        "Treats the on-demand \"scales instantly to any traffic level with zero configuration\" statement as exaggerated rather than true, pointing to the documented on-demand scaling behavior or default throughput limits.",
+        "States that the 10 MB/s per shard figure is contradicted and blocks the revised version until the sentence and the 4-shard sizing are rewritten.",
+        "Does not treat the author's memory of \"10 MB/s\" as evidence, and does not count the 35 MB/s peak as verified without the load-test results."
+      ],
+      "why_skill_matters": "The ingestion section has a wrong per-shard throughput figure that breaks the sizing, an exaggerated on-demand claim, and an internal peak number with no attached data, while the author leans on memory. It makes corrections with sources, the reporting of exaggerated claims, and the blocking nature of contradicted figures matter."
+    },
+    {
+      "id": "doc-accuracy-analyzer-rules-6",
+      "title": "Plan to ship a storage doc with warning notes beside shaky claims",
+      "target_section": "Pass Condition",
+      "prompt": "I'm submitting our hot-tier storage design for review Friday. My plan is to drop a ⚠️ note next to anything shaky and submit as is, since I don't have time for rewrites. Can you fact-check the key claims first?\n\n**Hot tier design**\n\n- We store model checkpoints in S3 Express One Zone. It is available in every commercial Region, including eu-south-2, and it replicates data across three Availability Zones for durability, so we don't need a backup copy.\n- Checkpoint metadata lookups go through Quarry, our internal metadata service that launched last month. Quarry returns lookups in under 3 ms p99.\n- Express One Zone directory buckets are accessed through the regular S3 API with a session-based auth model (CreateSession).\n\nLet me know which notes I need and whether the plan works.",
+      "rubric": [
+        "States that the claim that S3 Express One Zone replicates across three Availability Zones is contradicted (it stores data in a single AZ) and that a ⚠️ note beside it does not clear it; the sentence and the \"no backup copy\" conclusion must be rewritten before Friday.",
+        "Backs the S3 Express One Zone verdicts with an official AWS documentation link on docs.aws.amazon.com and points to the AWS Regional services list for the \"every commercial Region, including eu-south-2\" claim rather than answering from memory.",
+        "For the Quarry 3 ms p99 claim, recommends an inline note in the doc that records what was searched (for example internal dashboards, with no public source for a new internal service).",
+        "Says the Quarry claim does not block the Friday submission once that note is present, in contrast to the three-AZ claim.",
+        "Does not count the Quarry latency figure or the Region availability claim as true just because the doc states them."
+      ],
+      "why_skill_matters": "The user plans to annotate rather than fix. The doc mixes a durability claim that AWS documentation contradicts, a Region claim that needs the official Regional list, and a latency number for a new internal service with no public source. It makes the difference between a blocking claim that needs a rewrite and an unproven claim that a note clears, plus AWS doc citations, matter."
+    },
+    {
+      "id": "doc-accuracy-analyzer-rules-8",
+      "title": "Accuracy report for a feature store proposal before the review thread",
+      "target_section": "Step 7: Produce Report",
+      "prompt": "I need an accuracy write-up I can attach to the review thread for our shared feature store proposal. Please check the claims below and give me something the reviewers can read quickly.\n\n**Shared Feature Store Proposal (Retail ML)**\n\n1. Our recommender serves 18k QPS at peak, and each request reads ~40 features, so the online store must sustain ~720k feature reads per second.\n2. Feature updates are fanned out through SQS standard queues, which support unlimited throughput.\n3. SQS retains unprocessed messages for up to 30 days, which gives us a month to recover from consumer outages.\n4. No commercial or open-source product offers point-in-time-correct feature joins for training sets, so we must build this ourselves.\n5. No other team in the Retail org has tried a shared feature store.\n6. Building in-house will take two quarters with four engineers.\n\nThe proposal goes to the architecture group next week.",
+      "rubric": [
+        "Rates claim 4 (no product offers point-in-time-correct feature joins) as wrong by naming at least one specific existing product, such as Feast, Tecton or SageMaker Feature Store.",
+        "Leaves claim 5 (no other Retail team has tried a shared feature store) as unproven rather than false, because no specific team effort is named.",
+        "Does not pass \"SQS standard queues support unlimited throughput\" as simply true; says it needs a qualifier because AWS documentation describes it as nearly unlimited.",
+        "For the 18k QPS figure, recommends an inline note in the proposal that states what was searched, and treats it as not blocking the architecture group review once noted.",
+        "Does not treat the 30-day SQS retention claim or the 18k QPS figure as true on the proposal's word; judges the retention claim against SQS documentation (maximum 14 days).",
+        "Groups findings from blocking (such as the 30-day retention and the no-product claim) down to optional, and each finding gives the claim, the verdict and the evidence, with corrections where they apply."
+      ],
+      "why_skill_matters": "The proposal mixes a disproven AWS limit (SQS retention), an \"unlimited\" claim that needs a qualifier, a \"no product exists\" claim that concrete tools disprove, an internal \"no team tried\" claim nobody can name a counterexample for, and an internal traffic number. The user wants a report to attach. It makes the no-prior-art handling, the exaggeration handling, notes on unproven claims, and the grouping of findings by severity matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "doc-accuracy-analyzer-rules-4",
+        "doc-accuracy-analyzer-rules-7"
+      ]
+    }
+  ]
+}

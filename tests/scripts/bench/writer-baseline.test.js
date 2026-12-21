@@ -105,6 +105,89 @@ async function withWriterFiles(callback) {
   });
 }
 
+test('--config gives the target_sections the sets are checked against, and a bad settings file is a usage error', () =>
+  withWriterFiles(async (dir) => {
+    const settings = path.join(dir, 'other-settings.json');
+    const example = JSON.parse(
+      fs.readFileSync(path.join(dir, 'bench', 'config.json'), 'utf8'),
+    );
+    fs.writeFileSync(
+      settings,
+      JSON.stringify({
+        ...example,
+        target_sections: {
+          [SKILL]: { sections: ['No Such Label'], min_distinct: 1 },
+        },
+      }),
+    );
+    const listed = await run(
+      finish.main,
+      finishArgs(dir, ['--dry-run', '--config', settings]),
+      noVersion,
+    );
+    assert.equal(listed.code, 1, listed.out);
+    assert.match(
+      listed.err,
+      /target_sections\.[a-z-]+ names "No Such Label", which SKILL\.md does not list as a bullet label/,
+    );
+    // Without --config the checkout's own settings apply; their target_sections has no entry for this skill.
+    const own = await run(
+      finish.main,
+      finishArgs(dir, ['--dry-run']),
+      noVersion,
+    );
+    assert.equal(own.code, 0, own.err);
+    fs.writeFileSync(settings, '{}');
+    const bad = await run(
+      finish.main,
+      finishArgs(dir, ['--dry-run', '--config', settings]),
+      noVersion,
+    );
+    assert.equal(bad.code, 64);
+    // A file from an older version, with no target_sections, is refused with the command that adds it.
+    const older = { ...example };
+    delete older.target_sections;
+    fs.writeFileSync(settings, JSON.stringify(older));
+    const old = await run(
+      finish.main,
+      finishArgs(dir, ['--dry-run', '--config', settings]),
+      noVersion,
+    );
+    assert.equal(old.code, 64);
+    assert.match(old.err, /target_sections: missing/);
+    assert.match(
+      old.err,
+      new RegExp(
+        `upgrade-config\\.js --config ${settings.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} --write adds the missing settings`,
+      ),
+    );
+  }));
+
+test('without --config the checkout bench/config.json gives the target_sections', () =>
+  withWriterFiles(async (dir) => {
+    const own = path.join(dir, 'bench', 'config.json');
+    const settings = JSON.parse(fs.readFileSync(own, 'utf8'));
+    const writeTargets = (sections) =>
+      fs.writeFileSync(
+        own,
+        JSON.stringify({
+          ...settings,
+          target_sections: { [SKILL]: { sections, min_distinct: 1 } },
+        }),
+      );
+    writeTargets(['No Such Label']);
+    const listed = await run(
+      finish.main,
+      finishArgs(dir, ['--dry-run']),
+      noVersion,
+    );
+    assert.equal(listed.code, 1, listed.out);
+    assert.match(
+      listed.err,
+      /names "No Such Label", which SKILL\.md does not list as a bullet label/,
+    );
+  }));
+
 test('a dry run writes nothing; a run writes the baseline and the manifest, which then pass the check', () =>
   withWriterFiles(async (dir) => {
     const folder = path.join(dir, 'bench', 'baselines', SKILL);

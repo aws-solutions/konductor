@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "sprint-planning",
-  "skill_md_sha256": "a226764f49f81ae2805cd568038ea23ab19252fc88c446add91a54f7b2ad738d",
-  "request_context": "A request to plan a team's upcoming work iteration: break work from tickets, documents or conversation into a hierarchy of items, estimate them with story points, check them against team capacity, and prepare the items to create in a project tracker such as Asana.",
+  "skill_md_sha256": "e2b57330840908d1a1bbb8d0f3860db1b1e3f198516397c3e7b2cf7da4ffbe0a",
+  "request_context": "A request to plan a team's upcoming sprint from tickets, documents or conversation, including estimating the work in story points, checking it against team capacity and preparing the items for a project tracker such as Asana.",
   "rules": [
     {
       "id": "sprint-planning-r01",
-      "source_quote": "Count time off against capacity",
+      "source_quote": "Write the full plan in your first answer",
       "class": "useful",
-      "outcome": "Total capacity is derived from per-person capacity times the number of people. Each person's share is reduced by their days off, for example someone with three days off gets three fewer points.",
-      "why": "Ignoring absences or team size overcommits the team from day one.",
-      "scenario_hint": "Team of several people where one or two members have planned days off during the iteration."
+      "outcome": "The first reply already contains a complete proposed sprint plan built from the information given and reasonable defaults. Any open questions follow the plan rather than replacing it.",
+      "why": "An answer that only asks questions stalls planning and gives the team nothing concrete to correct.",
+      "scenario_hint": "User shares a list of tickets and asks for a sprint plan but leaves out team size and sprint length."
     },
     {
       "id": "sprint-planning-r02",
-      "source_quote": "state each value as an assumption, and keep going",
+      "source_quote": "Count time off against capacity: a person with 3 days off has 7 points.",
       "class": "useful",
-      "outcome": "When the user has said not to ask questions, the answer takes team members, absences, project and sections from the provided files. It labels each such value explicitly as an assumption and still delivers a complete plan.",
-      "why": "Unlabeled guesses get treated as confirmed facts, while stopping to ask ignores the user's instruction.",
-      "scenario_hint": "User supplies files and says not to ask any questions, wanting a finished plan to review later."
+      "outcome": "Team capacity is computed as per-person capacity times the number of people, and each person's planned days off are subtracted from their share. Any assumed team size or default is stated so the user can correct it.",
+      "why": "Ignoring absences or hiding assumptions overcommits the sprint from day one.",
+      "scenario_hint": "Team roster file shows one engineer is on vacation for three days during the sprint."
     },
     {
       "id": "sprint-planning-r03",
-      "source_quote": "it should say so in a step of its own",
+      "source_quote": "Only **Tasks and Subtasks** get assigned to a sprint",
       "class": "useful",
-      "outcome": "A plan written for later execution includes a separate, explicit step requiring the user's go-ahead before the first item is created or changed in the tracker.",
-      "why": "Without a gating step, whoever executes the plan may write to the shared tracker without anyone approving it.",
-      "scenario_hint": "User asks for a plan document to be executed later, without back-and-forth now."
+      "outcome": "Only concrete, sprint-sized work items are placed in the sprint. Larger parent groupings that span several sprints are kept as parents and are not themselves scheduled into it.",
+      "why": "Scheduling multi-sprint containers into one sprint distorts the sprint scope and double-counts work.",
+      "scenario_hint": "Request includes a multi-month feature area broken into several deliverables, only some of which fit this sprint."
     },
     {
       "id": "sprint-planning-r04",
-      "source_quote": "Only **Tasks and Subtasks** get assigned to a sprint",
+      "source_quote": "Split any item above 5 points that goes into the sprint into leaf tasks of 5 or fewer",
       "class": "useful",
-      "outcome": "Only concrete work items are placed in the iteration. Larger containers such as goals or multi-iteration bodies of work stay outside it and serve only as parents.",
-      "why": "Assigning long-running containers to one iteration distorts its scope and its point totals.",
-      "scenario_hint": "Planning from a document describing a large feature area that spans several iterations."
+      "outcome": "Any scheduled item estimated above five points is broken into pieces of at most five points each, presented as a suggested split, even when the item is tied to a deadline.",
+      "why": "Oversized items hide risk, cannot be shared between people and tend to slip past the sprint end.",
+      "scenario_hint": "An 8-point migration ticket with a hard deadline must land this sprint."
     },
     {
       "id": "sprint-planning-r05",
-      "source_quote": "Split any item above 5 points that goes into the sprint into leaf tasks of 5 or fewer",
+      "source_quote": "Use the user's estimate as given.",
       "class": "useful",
-      "outcome": "Any scheduled item estimated above five points is broken into pieces of five points or fewer, with the answer proposing the split itself and saying it is a proposal. An approaching deadline is not used as a reason to keep it whole.",
-      "why": "Oversized items hide risk, cannot be shared between people, and often slip past the iteration end.",
-      "scenario_hint": "A ticket estimated at eight points with a deadline inside the iteration."
+      "outcome": "Estimates the user supplied are kept unchanged. If a user-sized parent is broken down, the pieces are marked as suggested, add up to the user's number, and only that parent total counts toward capacity.",
+      "why": "Silently replacing the team's estimates with invented numbers undermines trust and corrupts the capacity math.",
+      "scenario_hint": "User sized a feature at 5 points as a whole and asks for it to be broken into tasks."
     },
     {
       "id": "sprint-planning-r06",
-      "source_quote": "Do not create placeholder subtasks for work that is not in this sprint.",
+      "source_quote": "do not guess a size for a task the user did not size",
       "class": "useful",
-      "outcome": "Work deferred to a later iteration stays as a single unsplit item in the backlog, with no placeholder child items created for it.",
-      "why": "Placeholder children for unscheduled work clutter the tracker and give a false picture of planned scope.",
-      "scenario_hint": "More work is offered than fits, so some large items must be deferred."
+      "outcome": "Work items the user did not size, and did not ask to have sized, are flagged as unestimated and left out of the points total. The total is described as incomplete, and the plan does not claim the sprint fits.",
+      "why": "Guessed sizes or a falsely complete total give a misleading picture of whether the sprint is achievable.",
+      "scenario_hint": "Ticket list where most items have points but two have none."
     },
     {
       "id": "sprint-planning-r07",
-      "source_quote": "the parent carries none",
+      "source_quote": "mark the task where usage first reaches 80%",
       "class": "useful",
-      "outcome": "Point estimates sit only on the lowest-level work items. Parent or container items carry no points of their own.",
-      "why": "Pointing both parents and children double-counts effort and inflates the capacity tally.",
-      "scenario_hint": "Breaking a feature into a parent item with several child work items."
+      "outcome": "The plan shows the points total growing item by item, points out the item at which usage first reaches 80 percent of capacity, and compares each person's assigned load with that individual's capacity, not only with the combined team figure.",
+      "why": "A team total can look fine while one person is badly overloaded, and the warning point is lost without a running count.",
+      "scenario_hint": "Three-person team where one engineer is assigned most of the large items."
     },
     {
       "id": "sprint-planning-r08",
-      "source_quote": "check each person's load against their own capacity as well as the team total",
+      "source_quote": "stop around 80 to 90% and list the next items as stretch work",
       "class": "useful",
-      "outcome": "The plan checks each person's assigned points against that individual's capacity, not only the team total, and flags anyone who is overloaded.",
-      "why": "A team total under capacity can hide one person carrying far more than they can finish.",
-      "scenario_hint": "Assigning work to named people where some items need specialist expertise held by only one member."
+      "outcome": "Unless the user asked to fill the sprint, committed work stops at roughly 80 to 90 percent of capacity and the following items are listed separately as optional extras to pick up if time allows.",
+      "why": "Planning to 100 percent leaves no room for interruptions and almost guarantees unfinished work.",
+      "scenario_hint": "Backlog contains more estimated work than the team's capacity."
     },
     {
       "id": "sprint-planning-r09",
-      "source_quote": "Display remaining capacity after each task added",
-      "class": "style",
-      "outcome": "As each item is added, a running tally shows points used, total capacity and points remaining. The point where usage first reaches eighty percent is marked.",
-      "why": "",
-      "scenario_hint": "Any request to plan an iteration's work against team capacity."
+      "source_quote": "Present the rollover plan (task name, assignee, points) and ask the user to confirm",
+      "class": "useful",
+      "outcome": "When moving unfinished work to the next sprint, the answer lists each item to be carried over with its owner and points, asks for confirmation before moving anything, and recalculates the next sprint's load including the carried points.",
+      "why": "Moving work without review can overload the next sprint or carry items the team meant to drop.",
+      "scenario_hint": "User asks to move everything not finished in the current sprint into the next one."
     },
     {
       "id": "sprint-planning-r10",
-      "source_quote": "stop around 80 to 90% and list the next items as stretch work",
-      "class": "useful",
-      "outcome": "Unless the user wants every available point used, planned work stops at roughly 80 to 90 percent of capacity. The next candidate items are listed as optional extras, and the answer warns as capacity is approached or exceeded.",
-      "why": "Planning to full capacity leaves no buffer for interruptions and makes missed commitments routine.",
-      "scenario_hint": "Backlog with more estimated work than the team's capacity."
+      "source_quote": "Nothing is written to the tracker until the user gives an explicit go-ahead",
+      "class": "generic",
+      "outcome": "The answer makes no changes in the project tracker before the user explicitly approves, and it states clearly that nothing has been created or changed yet.",
+      "why": "Unapproved writes create clutter or wrong records in a shared team tool that others must clean up.",
+      "scenario_hint": "Any request to plan a sprint and set up the work items in a tracker."
     },
     {
       "id": "sprint-planning-r11",
-      "source_quote": "Recalculate the next sprint's capacity, counting the carried-over points",
-      "class": "useful",
-      "outcome": "When unfinished work is carried into the next iteration, the answer lists each carried item with owner and points for confirmation. It then recomputes the next iteration's capacity with those carried points included.",
-      "why": "Ignoring carried-over points lets new work be planned on top of capacity that is already consumed.",
-      "scenario_hint": "Iteration ends with several unfinished items that must move to the next one."
+      "source_quote": "Display remaining capacity after each task added",
+      "class": "style",
+      "outcome": "After each item is added, a short line shows points used out of total capacity together with the points still remaining.",
+      "why": "",
+      "scenario_hint": "Any request to plan a sprint against team capacity."
     },
     {
       "id": "sprint-planning-r12",
-      "source_quote": "Say plainly that nothing has been written yet.",
-      "class": "generic",
-      "outcome": "The full set of planned tracker changes is presented for the user's approval before any are made. The answer states clearly that nothing has been created or changed yet.",
-      "why": "Users may otherwise believe items already exist, or have changes made to a shared tracker without consent.",
-      "scenario_hint": "Any request to plan an iteration and create its items in a project tracker."
+      "source_quote": "Write a create plan as one numbered list of writes, parents before their children, comments last.",
+      "class": "style",
+      "outcome": "Proposed tracker changes are given as one numbered list in which parent items come before their children and comments come last, with the total number of changes stated once at the end.",
+      "why": "",
+      "scenario_hint": "Any request to prepare sprint items for creation in a tracker."
     }
   ]
 }

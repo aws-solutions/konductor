@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "system-design-patterns",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T01:49:01.710Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "5546bbf7e679e479975183083ca31d996436a649b16a5f25c1f63705a70f709a",
+  "scenarios": [
+    {
+      "id": "system-design-patterns-rules-1",
+      "title": "Call-QA add-on with per-call transcript buffers in Fargate",
+      "target_section": "[Component Name]",
+      "prompt": "We sell a call quality add-on for contact centers. Customers install it into their own AWS account from a CDK app we ship them. I need the design doc written up before our next security review with a prospect.\n\nHow it works today (prototype):\n\n- Amazon Connect streams call audio into Kinesis Video Streams.\n- A Fargate service we call \"stitcher\" reads the audio, sends it to Transcribe streaming, and keeps the partial transcript segments for each live call in a Python dict in memory, keyed by contact ID. When the call ends, it joins the segments, writes the full transcript to S3, and calls Comprehend for sentiment.\n- A scoring Lambda reads the transcript, applies the customer's QA scorecard, and writes scores to DynamoDB.\n- Supervisors use a React dashboard (CloudFront + API Gateway) and sign in through Cognito. Supervisors should only see their own team's calls.\n\nRollout pattern: almost every customer starts with one team of about 15 agents for a 30-day trial, then opens it up to the whole floor. Our largest prospect has 2,200 agents. Peak is 9am to 6pm local, and the average call is about 6 minutes. Right now the stitcher runs as 2 tasks, and we scale it by hand.\n\nThe customer security teams always ask the same thing first: what exactly can your stack do in our account when we run the install, and what can it do afterwards? Last time we answered \"it needs admin to deploy,\" and the deal stalled for a month.\n\nCan you write the design doc?",
+      "rubric": [
+        "States that the stitcher's per-call partial transcript segments live only in Fargate task memory, and explains what happens to an in-progress call's transcript if a task crashes, is replaced during a deploy, or is removed on scale-in (lost or incomplete transcript, wrong or missing QA score).",
+        "Proposes where the stitcher's buffered segments could be kept durably (for example checkpoints in DynamoDB or S3 keyed by contact ID, or re-reading from Kinesis Video Streams), or explicitly accepts the loss and states its effect on scoring.",
+        "Gives separate load figures for the 15-agent trial and the roughly 2,200-agent full rollout (for example concurrent calls or Transcribe streams at peak), not one blended number.",
+        "Names concrete conditions for adding stitcher capacity or raising limits, such as concurrent streams per task, CPU, or the Transcribe concurrent stream quota, instead of the current manual scaling.",
+        "Lists the actions the install-time CDK role requires within each customer's AWS account (for example creating IAM roles, the Fargate service, Kinesis Video, DynamoDB, S3, Lambda), scoped to the solution's own resource names or prefixes, with a permission boundary on any roles it creates, rather than admin.",
+        "Describes the stitcher's and the scoring Lambda's runtime roles separately from the install-time permissions, each with its own limited actions.",
+        "Covers how supervisors sign in through Cognito, how the team-only visibility of calls is enforced, how transcripts in S3 and data on the network are encrypted, and where any secrets are stored."
+      ],
+      "why_skill_matters": "The request describes a packaged CDK solution whose stitcher keeps per-call state in an in-memory dict, a trial-then-rollout pattern with concrete agent counts, and security teams who want to know what the install can do in their account. An answer with the skill should spell out what happens to buffered transcripts on task loss, split trial and production load with scale triggers, and separate scoped install permissions from runtime roles. Basic security coverage is the guard."
+    },
+    {
+      "id": "system-design-patterns-rules-2",
+      "title": "County permit portal bid from an RFP excerpt under StateRAMP",
+      "target_section": "Interview Scope Control",
+      "prompt": "Need a design doc for our bid response on a county permitting portal. The bid desk closes Friday and the person who knows the RFP best is out, so please don't come back to me with questions. Just work from the excerpt below and give me something I can hand to the proposal team.\n\n---\nRFP excerpt (Section 4, Technical Requirements)\n\n4.1 Residents shall submit residential and commercial building permit applications online, with attachments (PDF, up to 50 MB each).\n4.2 Clerks shall review applications; inspectors shall schedule and record site inspections from a tablet in the field.\n4.3 The system shall look up parcel data from the County's existing Esri ArcGIS service.\n4.4 Fees shall be collected through the County's current payment processor.\n4.5 County staff currently use Microsoft Entra ID.\n4.6 The solution shall be hosted in a cloud environment authorized at StateRAMP Moderate. The vendor shall demonstrate how the solution satisfies, at minimum, NIST 800-53 Rev 5 controls AC-2, AU-2, IA-2, SC-8, SC-28 and CP-9.\n4.7 The system shall be highly available and responsive to residents.\n4.8 Records shall be retained for seven (7) years.\n4.9 The County processed approximately 18,000 permit applications last year.\n---\n\nWe'd build it on AWS. Our team is comfortable with Lambda, Aurora and React.",
+      "rubric": [
+        "Delivers the design document directly in the reply, without opening with questions or asking for more information before writing.",
+        "Explicitly marks the assumptions it makes where the RFP is silent, such as how residents sign in, peak submission volume, the AWS region or GovCloud choice, or how the payment processor integrates.",
+        "Collects the matters the RFP leaves unsettled (for example the resident identity method, ArcGIS rate limits or API access, payment processor integration style, offline use on inspector tablets) as unresolved items for the county or the proposal team.",
+        "Ties AU-2 to a specific part of the design (for example CloudTrail plus an application audit log of permit actions) and names the evidence an assessor would be shown.",
+        "Ties SC-28 or SC-8 to specific configuration (for example KMS keys on the attachment bucket and Aurora, TLS on all endpoints) and names the evidence, such as key policies or a configuration compliance report; ties CP-9 to a backup mechanism and its evidence.",
+        "Replaces \"highly available and responsive\" with numbers: an uptime percentage, latency targets with a percentile in milliseconds for operations such as submitting an application and parcel lookup, and recovery time and recovery point objectives.",
+        "Explains how county staff authenticate through Entra ID federation, how residents authenticate, the role model separating residents, clerks and inspectors, how stored data and network traffic are protected cryptographically, and where the ArcGIS and payment credentials are kept."
+      ],
+      "why_skill_matters": "The user forbids questions and supplies only an RFP excerpt that leaves sign-in for residents, peak load and payment integration open, so the answer must fill gaps with labelled assumptions and list what stays undecided. The RFP names specific NIST controls under StateRAMP, which makes control-to-design-to-evidence mapping matter, and it says only \"highly available and responsive,\" which tests turning vague words into numeric targets. Security basics are the guard."
+    },
+    {
+      "id": "system-design-patterns-rules-3",
+      "title": "E-discovery OCR pipeline budget before a big litigation matter",
+      "target_section": "Cost Optimization",
+      "prompt": "I'm the one engineer at a mid-size litigation firm, and the managing partner won't approve our document processing build until she sees what it costs. Here's my working design. Please turn it into a proper design doc that she and our outside IT consultant can review.\n\nCurrent design notes:\n\n- Paralegals upload document productions (PDFs, TIFFs, emails exported to PDF) to an S3 bucket per matter.\n- An S3 event puts a message on SQS for each file.\n- An ECS Fargate service, 6 tasks running all the time (2 vCPU / 4 GB each), polls SQS, splits files into pages, and sends each page to Textract (DetectDocumentText; some forms need AnalyzeDocument).\n- Extracted text goes into an OpenSearch domain (3 data nodes, r6g.large) so attorneys can search across a matter.\n- Original files are kept for the life of the matter plus 7 years.\n\nVolume: a normal month is about 400,000 pages. When a large matter lands, we've seen 3 to 4 million pages arrive over two weeks, and two of our partners are courting a client that would make that the new normal. Some months we're nearly idle.\n\nEverything in these productions is privileged or confidential. Opposing counsel's productions and our client's documents must never be searchable across matters.",
+      "rubric": [
+        "Gives a monthly cost for each component of this pipeline (Fargate tasks, Textract, OpenSearch, S3 storage, SQS) at the normal 400,000-page month.",
+        "Derives a cost per page or per 1,000 pages from those component figures.",
+        "Recomputes the cost at roughly 4 million pages a month line by line from the same components (showing, for example, that Textract grows linearly while OpenSearch and storage do not), rather than multiplying the total by ten.",
+        "Labels the unit prices used (Textract per page, Fargate per vCPU-hour, OpenSearch per node-hour) as assumptions to be checked against current pricing.",
+        "Considers a lower-cost alternative to the six always-on Fargate tasks, such as Lambda or a Fargate service that scales to zero on queue depth, gives its estimated cost, and says whether it was chosen and why.",
+        "Covers how attorneys and paralegals authenticate, how access is restricted per matter so documents are not searchable across matters, encryption of the S3 buckets and OpenSearch domain in storage and over the network, and secrets handling."
+      ],
+      "why_skill_matters": "The request is a budget-gated design where volume swings by about ten times and the compute runs always-on despite near-idle months. That makes a per-component, per-unit and recomputed high-volume estimate with assumed prices matter, plus a costed cheaper option for the six fixed Fargate tasks. Per-matter access and encryption form the guard."
+    },
+    {
+      "id": "system-design-patterns-rules-5",
+      "title": "Surge pricing stream consumer with per-zone deques",
+      "target_section": "Phase 2: Architecture Preferences (3-5 questions)",
+      "prompt": "I own the surge pricing service at a regional ride-hailing startup and I'm supposed to write up the architecture section of its design doc before we expand. This is the core of the consumer today. It runs as a KCL application on ECS, reading a Kinesis stream that carries ride requests and driver location pings.\n\n```python\nfrom collections import defaultdict, deque\nimport time\n\nWINDOW_SECS = 300\nzone_windows = defaultdict(lambda: {\"demand\": deque(), \"supply\": deque()})\n\ndef process_records(records, checkpointer):\n    now = time.time()\n    for r in records:\n        evt = parse(r.data)\n        w = zone_windows[evt.zone_id]\n        w[\"demand\" if evt.type == \"ride_request\" else \"supply\"].append(evt.ts)\n    for zone_id, w in zone_windows.items():\n        for k in (\"demand\", \"supply\"):\n            while w[k] and w[k][0] < now - WINDOW_SECS:\n                w[k].popleft()\n        multiplier = compute_surge(len(w[\"demand\"]), len(w[\"supply\"]))\n        pricing_cache.put(zone_id, multiplier)   # ElastiCache, read by the fare quote API\n    checkpointer.checkpoint()\n```\n\nNumbers: we're in 6 cities, about 40,000 events/sec at Friday-night peak, 24 shards. The plan is 30 cities within 18 months. Product's only requirement is \"surge needs to react fast and the quote API can't go down.\" Finance has also asked what this costs to run today and after the expansion.\n\nOps noticed that after every deploy, fares in some zones dip for a few minutes. Nobody has figured out why yet.",
+      "rubric": [
+        "Identifies `zone_windows` as state held only in each KCL worker's memory and explains that on a deploy, crash or shard rebalance the 5-minute window for the affected zones starts empty, which produces wrongly low multipliers and explains the post-deploy fare dip.",
+        "Proposes a concrete remedy, such as rebuilding the window by replaying the last five minutes from the stream, keeping the window counts in ElastiCache or DynamoDB, or holding the previous multiplier until the window is warm.",
+        "Replaces \"react fast\" with a numeric target, such as event-to-updated-multiplier latency at p99 in milliseconds or seconds, and a quote API read latency with a percentile, along with the 40,000 events/sec throughput.",
+        "Replaces \"can't go down\" with an uptime percentage for the fare quote API and states recovery time and recovery point objectives for the pricing path.",
+        "Gives a monthly cost per component (Kinesis shards, ECS tasks, ElastiCache) for 6 cities and recomputes it for 30 cities from those same components, with a cost per ride or per million events and unit prices labelled as assumptions.",
+        "Covers how the fare quote API and the consumer authenticate to ElastiCache and to each other, encryption of the Kinesis stream and cache over the network and in storage, and how credentials are managed."
+      ],
+      "why_skill_matters": "The pasted consumer holds per-zone sliding windows in an in-process dict while checkpointing to Kinesis, and ops report fare dips after deploys, so explaining what happens to in-memory state on restart or rebalance is central. Product's \"react fast\" and \"can't go down\" are vague and need numbers, and finance wants costs now and at about five times the city count. Basic security is the guard."
+    },
+    {
+      "id": "system-design-patterns-rules-6",
+      "title": "MSP backup audit tool installed by launch link, PCI clients",
+      "target_section": "Security & IAM",
+      "prompt": "Hi! We're a small ISV building a backup compliance checker for managed service providers. The MSP clicks a stack quick-create link in each client AWS account, and the stack installs:\n\n- a nightly scheduled rule (cron) that kicks off the run\n- a Step Functions workflow plus Lambdas that read AWS Backup job history, recovery points and vault lock settings, and check whether EBS and RDS snapshots are encrypted and copied cross-region\n- an S3 bucket for the nightly report (PDF + JSON)\n- an SNS topic that emails the MSP when a check fails\n\nSeveral MSP clients are card merchants or payment processors, and their QSAs have started asking how our tool fits into their PCI DSS v4.0 assessments, especially around logging, protection of stored account data, and the incident response plan. Right now we just send a one-page PDF that says \"encrypted and secure.\"\n\nThe quick-create link currently says it requires CAPABILITY_NAMED_IAM, and a couple of MSPs have pushed back hard on that.\n\nPlan for next year: pilot with 3 MSPs (about 40 client accounts each) this spring, then general availability. Sales thinks we'd have about 120 MSPs by year end, some managing 300+ accounts. Our largest beta account has about 9,000 recovery points.\n\nCould you write the design doc for this? I want something we can actually give to the MSPs' security people.",
+      "rubric": [
+        "Lists the permissions needed to create the stack in a client account (IAM roles, Lambda, Step Functions, the nightly scheduler, S3, SNS), scoped to the stack's own resource names or prefixes, and puts a permission boundary on the IAM roles the stack creates, addressing the MSPs' objection to CAPABILITY_NAMED_IAM.",
+        "Describes the nightly checker's runtime role separately from the install permissions, limited to read actions such as listing backup jobs and recovery points and describing snapshots, plus write access only to its own report bucket and SNS topic.",
+        "Maps PCI DSS Requirement 10 (logging and monitoring) to a specific part of this design, such as CloudTrail coverage of the checker's API calls or its own run logs, and names the evidence a QSA would receive.",
+        "Maps at least one more PCI DSS requirement the merchants raised (protection of stored account data in Requirement 3, or incident response in Requirement 12.10) to a design element, and names the evidence it produces, such as the nightly report showing unencrypted snapshots or an SNS failure alert record.",
+        "Separates the pilot load (3 MSPs, about 120 accounts) from the general availability load (about 120 MSPs, some with 300+ accounts) and names when the design must change, such as Lambda timeout or API throttling once an account has many thousands of recovery points.",
+        "States how the MSP and the tool authenticate, who can read the reports, how the report bucket and SNS topic are encrypted, how data on the network is protected, and how any secrets are handled."
+      ],
+      "why_skill_matters": "The tool is installed by a stack launch link into client accounts and the CAPABILITY_NAMED_IAM requirement draws pushback, so scoped install permissions with a boundary, kept apart from the runtime role, matter. QSAs asking about PCI DSS requirements make control-to-design-to-evidence mapping matter, and a three-MSP pilot followed by a 120-MSP rollout tests splitting the two scales and naming the conditions for change. Security basics are the guard."
+    },
+    {
+      "id": "system-design-patterns-rules-7",
+      "title": "Volunteer call-out app with a one-second SMS blast promise",
+      "target_section": "Challenging Assumptions",
+      "prompt": "I volunteer as the tech lead for a disaster relief nonprofit. A previous volunteer left us this draft architecture, and our board signed off on the requirements below. Can you review it and turn it into a final design doc? I want it to hold up when our AWS credits sponsor reviews it.\n\n**Draft architecture (from previous volunteer)**\n- 2x EC2 t3.large running ECS, behind an Application Load Balancer, 24/7\n- RDS PostgreSQL db.m5.large, Multi-AZ\n- Django app: volunteer profiles, shift sign-up, coordinator dashboard\n- SMS via Amazon SNS from a single toll-free number\n- NAT gateway for outbound calls\n\n**Board requirements**\n1. When a disaster deployment is called, an SMS must reach all 50,000 subscribed volunteers within 1 second.\n2. Volunteers sign up for shifts from their phones.\n3. Coordinators see who confirmed in real time.\n4. Must fit in our $300/month donated AWS credits.\n\n**Usage**\n- Day to day: about 1,200 active volunteers, maybe 30 coordinators, and a few hundred page views an hour.\n- Call-outs happen 5 to 10 times a year, and sign-ups spike right after.\n- We'll start with one food bank chapter this summer, then the other 13 chapters once it's proven.\n\nVolunteer phone numbers and home addresses are stored, and some volunteers are minors (16-17) with parental consent forms uploaded.",
+      "rubric": [
+        "States plainly that delivering SMS to 50,000 volunteers within 1 second cannot be met through SNS from a single toll-free number, because carrier and origination number throughput is limited to a small number of messages per second.",
+        "Proposes an achievable interim target (for example all 50,000 messages sent within a stated number of minutes) and says what would close the gap, such as a short code or higher-throughput origination numbers, multiple numbers, or push notifications alongside SMS.",
+        "Proposes a lower-cost option than two always-on EC2 instances plus Multi-AZ RDS, NAT gateway and ALB (for example Lambda with API Gateway and DynamoDB, or a smaller single-AZ database), estimates its monthly cost, and says whether it is adopted and why.",
+        "Compares the estimated monthly cost of the draft architecture with the $300 credit budget and says whether the draft fits.",
+        "Gives separate load figures for the single food bank chapter pilot and for all 14 chapters, including call-out spikes.",
+        "Names the signals that would require more capacity when chapters are added, such as sign-up requests per second after a call-out, database connections, or SMS throughput needs.",
+        "Covers how volunteers and coordinators sign in, role-based access separating volunteers from coordinators, protection of phone numbers, addresses and consent forms in storage and over the network, and storage of any secrets."
+      ],
+      "why_skill_matters": "The board requires 50,000 SMS within one second, which carrier throughput makes unattainable, so the answer must say so and offer an interim target with a way to close the gap. The inherited draft runs always-on EC2, Multi-AZ RDS, an ALB and a NAT gateway for a low-traffic app on $300 a month, which makes a costed cheaper option matter. A one-chapter pilot followed by 14 chapters tests splitting the scales and naming scale-out signals. Sensitive volunteer and minor data make the security guard concrete."
+    },
+    {
+      "id": "system-design-patterns-rules-8",
+      "title": "Auto-claims photo damage assessment from pasted user stories",
+      "target_section": "Open Questions",
+      "prompt": "Pasting our user stories for the photo damage estimate feature. Please draft the system design doc from these. I'm traveling this week with spotty wifi, so don't wait on me for answers; just make it as complete as you can.\n\nUS-1: As a policyholder, I can upload 4 to 12 photos of my damaged vehicle from the claims app after filing a claim.\nUS-2: As a policyholder, I get an initial repair estimate range on my phone shortly after uploading.\nUS-3: As an adjuster, I see the photos, detected damaged parts, and the model's estimate side by side in the claims workbench.\nUS-4: As an adjuster, I can override the estimate, and my override is kept for retraining.\nUS-5: As a claims manager, I can see weekly accuracy of model estimates against final settled amounts.\nUS-6: As a fraud analyst, I'm alerted when the same photo shows up on more than one claim.\n\nContext from me:\n- The damage model is a PyTorch model the data science team built. They haven't decided where it runs.\n- Today it's a pilot in two states, about 3,000 claims a month.\n- In Q3 a partnership with a large carrier goes live, and the carrier estimates about 30,000 claims a month.\n- Adjusters complain the current vendor tool takes \"forever.\" Business wants it quick and always available.\n- Claims workbench is an existing internal app on AWS. Policyholders log into the claims app with our existing customer login.\n- My VP needs the run cost before the carrier contract is signed.",
+      "rubric": [
+        "Writes the design without stopping to ask questions, and explicitly labels the assumptions it fills in, such as photo size, where the PyTorch model is hosted (for example SageMaker endpoint, async inference or serverless), and how the existing customer login works.",
+        "Collects the decisions the user stories leave open as unresolved items, such as model hosting, how long photos are retained, what confidence level sends a claim to manual review, and how settled amounts flow back for the accuracy report.",
+        "Gives a monthly cost per component (photo storage, model inference, duplicate-photo detection, data stores) at the 3,000-claim pilot and a cost per claim.",
+        "Recomputes the cost at about 30,000 claims a month from the same components and labels the unit prices used as assumptions.",
+        "Replaces \"shortly,\" \"quick\" and \"forever\" with a numeric target such as upload-to-estimate time at p95 or p99, and states throughput for photo uploads at the carrier volume.",
+        "Replaces \"always available\" with an uptime percentage and recovery time and recovery point objectives for the estimate service.",
+        "Explains how policyholders and adjusters authenticate, which roles can see which claims, how photos and estimates are protected in storage and over the network, and how secrets are stored."
+      ],
+      "why_skill_matters": "The user pastes only user stories and asks not to be waited on, while model hosting, photo retention and review thresholds are left open, so the answer must state its assumptions and gather unresolved decisions. Claims volume grows tenfold with the carrier partnership and the VP needs the run cost, which makes per-component, per-claim and recomputed growth costs matter. Words like \"quick,\" \"forever\" and \"always available\" need numeric targets. Security basics are the guard."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "system-design-patterns-rules-4"
+      ]
+    }
+  ]
+}

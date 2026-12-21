@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "kiro-task-generation",
-  "skill_md_sha256": "8d93abb12cac29fae2266770f38548f1f32e56848b4c6b3e5c3ddebb5ce9878c",
-  "request_context": "A request to turn an approved requirements document (or bug write-up) and its technical design into a numbered coding task list that an AI coding agent will carry out one task at a time.",
+  "skill_md_sha256": "bff3e98cf2a1dff6060e44b8150d9172e60f4dd13a58fedb4909eb3e239e5724",
+  "request_context": "A request to turn an approved requirements document (or bug report) and technical design into a step-by-step implementation task list that a code-generating AI will execute one task at a time.",
   "rules": [
     {
       "id": "kiro-task-generation-r01",
       "source_quote": "Implementation tasks end with `_Requirements: X.Y_`",
       "class": "useful",
-      "outcome": "Every implementation task, and every example or unit test task, ends by citing the numbered requirement items it satisfies, and every cited number exists in the requirements document.",
-      "why": "Without traceable citations, reviewers cannot tell which requirements are covered and missing or invented numbers go unnoticed.",
-      "scenario_hint": "Requirements with numbered items and a design covering several components."
+      "outcome": "Every coding task cites the specific numbered acceptance criteria from the requirements document that it fulfils.",
+      "why": "Without per-task traceability, no one can confirm that every criterion gets built or tell which task broke one.",
+      "scenario_hint": "Feature with several numbered requirements, each holding multiple acceptance criteria."
     },
     {
       "id": "kiro-task-generation-r02",
       "source_quote": "A property-based test task names its design property and the requirements that property validates",
       "class": "useful",
-      "outcome": "Each task that writes a generative, invariant-checking test names the specific invariant from the design by its number and title, and lists the requirement items that invariant confirms, copied from the design so the documents agree.",
-      "why": "Tests that drift from the design's stated invariants leave the claimed guarantees unverified.",
-      "scenario_hint": "Design document that lists numbered invariants such as round-trip serialization or idempotency."
+      "outcome": "Each task that tests an invariant stated in the design names that invariant with the number and title the design gives it, and lists the requirement criteria it validates, so the three documents agree.",
+      "why": "Test tasks that do not point back to the design's invariants drift from the design and leave coverage unverifiable.",
+      "scenario_hint": "Design that lists numbered invariants such as round-trip encoding or ordering guarantees."
     },
     {
       "id": "kiro-task-generation-r03",
-      "source_quote": "Test tasks are the usual optional tasks, property tests in particular. Implementation tasks stay required",
+      "source_quote": "each correctness property to one test task",
       "class": "useful",
-      "outcome": "Test-writing tasks, especially generative invariant tests, are visibly marked as skippable for a faster first version, while all code-writing tasks stay mandatory, and no code task relies on a skippable one.",
-      "why": "If code tasks depend on skippable ones, an automated run that skips tests leaves the build broken or incomplete.",
-      "scenario_hint": "Feature whose team wants a fast minimum viable version but still wants test tasks listed."
+      "outcome": "Every invariant the design lists has a dedicated test task in the plan; none is left without one.",
+      "why": "An invariant with no test task is never checked, so the design's guarantees silently go unverified.",
+      "scenario_hint": "Design with five or more numbered invariants, some of them easy to overlook."
     },
     {
       "id": "kiro-task-generation-r04",
-      "source_quote": "end the list with `Final checkpoint - full suite`",
+      "source_quote": "give that mechanism its own sub-task, titled for it, with the test that proves it",
       "class": "useful",
-      "outcome": "After each stage whose code can be tested on its own, and at the very end, the list has a stand-alone verification step that runs all tests and invites the user to raise questions, and these steps cite no requirement.",
-      "why": "Without stage-level verification stops, errors from early tasks compound silently through later ones.",
-      "scenario_hint": "Multi-layer feature with pure logic, storage and an HTTP API built in sequence."
+      "outcome": "When the design prescribes a specific mechanism for a criterion, such as a lock against simultaneous updates, a write that only succeeds under a condition, a duplicate-request check or a retry policy, that mechanism gets its own named step together with a test proving it, rather than being buried in a broad 'build the service' task.",
+      "why": "Mechanisms folded into a generic task are the part an executing model most often gets wrong or skips.",
+      "scenario_hint": "Design that specifies optimistic locking and idempotency keys for a payment endpoint."
     },
     {
       "id": "kiro-task-generation-r05",
-      "source_quote": "Kiro's spec format check rejects a feature tasks.md that has no `## Task Dependency Graph` section",
+      "source_quote": "Put the tests for that code in sub-tasks of the same parent, right after the implementation sub-task",
       "class": "useful",
-      "outcome": "For a new feature, the task list is followed by a diagram showing which top-level tasks build on which, plus a machine-readable grouping that places every lowest-level task exactly once into ordered batches, never listing a parent task that has sub-tasks.",
-      "why": "The IDE's format check rejects a feature task file lacking this section, and missing or duplicated tasks break parallel execution.",
-      "scenario_hint": "New feature spec with several top-level tasks and sub-tasks."
+      "outcome": "Tests for a piece of code are placed as steps directly after that code's implementation step under the same parent task; only cross-component or integration tests stand as separate top-level tasks.",
+      "why": "Deferring all tests to the end lets defects pile up and makes failures hard to trace to the change that caused them.",
+      "scenario_hint": "Feature with a parser, a storage layer and an API, each needing its own tests."
     },
     {
       "id": "kiro-task-generation-r06",
-      "source_quote": "So a checkpoint, which runs the tests, is alone in its wave",
+      "source_quote": "Leave out deployment, documentation and manual user testing unless a requirement asks for them",
       "class": "useful",
-      "outcome": "In the batch grouping, each verification step sits in a batch by itself, no task is batched before or alongside work it needs, and tasks editing one file are never batched together.",
-      "why": "Tasks in one batch run concurrently, so shared-file edits or tests running alongside unfinished code cause conflicts and false failures.",
-      "scenario_hint": "Feature where two sub-tasks touch the same module and a verification step follows them."
+      "outcome": "The plan contains only coding and automated testing work plus test-run pauses; it leaves out release steps, writing docs and hands-on testing by people, except where a requirement explicitly demands them.",
+      "why": "A coding agent cannot meaningfully perform such tasks, so they stall execution or get faked.",
+      "scenario_hint": "Feature request for a web service where it would be tempting to add deploy and README tasks."
     },
     {
       "id": "kiro-task-generation-r07",
-      "source_quote": "give that mechanism its own sub-task, titled for it, with the test that proves it",
+      "source_quote": "Implementation tasks stay required",
       "class": "useful",
-      "outcome": "When the design calls for a specific safeguard, such as a locking guard, a write that only succeeds if the record is unchanged, a duplicate-request check or a retry policy, that safeguard gets its own sub-task named after it, paired with a test proving it works.",
-      "why": "Buried inside a generic service task, the safeguard is what an executing agent tends to botch or omit.",
-      "scenario_hint": "Design that requires optimistic locking with conditional writes to prevent lost updates."
+      "outcome": "Test tasks may be marked as skippable for a faster first version, but implementation tasks are never marked skippable, and no implementation task relies on a skippable one.",
+      "why": "If a required coding task builds on a skippable one, running only required tasks produces broken or missing code.",
+      "scenario_hint": "Plan where the user wants a fast minimum viable version but some tests are optional."
     },
     {
       "id": "kiro-task-generation-r08",
-      "source_quote": "so it MUST FAIL on the unfixed code, and that failure confirms the bug",
+      "source_quote": "end the list with `Final checkpoint - full suite`",
       "class": "useful",
-      "outcome": "For a bug fix, the first task writes a test encoding the correct behavior that is stated, emphasized, to fail on the current code; it says not to change the test or code when it fails and to record the counterexamples found.",
-      "why": "Without a test that first reproduces the bug, there is no proof the later fix addresses the actual defect.",
-      "scenario_hint": "Bug write-up describing incorrect output for a specific class of inputs, plus a fix design."
+      "outcome": "After each phase that produces testable code there is a pause task to run all tests and raise questions with the user, and the list ends with one that runs the full test suite.",
+      "why": "Without periodic test gates, errors from early stages propagate unnoticed into later work.",
+      "scenario_hint": "Multi-stage feature spanning pure logic, persistence and an HTTP layer."
     },
     {
       "id": "kiro-task-generation-r09",
-      "source_quote": "These tests MUST PASS on the unfixed code",
+      "source_quote": "Every leaf task, optional ones included, appears in exactly one wave",
       "class": "useful",
-      "outcome": "Before the fix task, a bug-fix plan includes tests that observe and pin the current behavior for inputs unaffected by the bug, required to pass on the unfixed code, and after the fix the same tests are re-run rather than rewritten.",
-      "why": "Without pinning existing behavior first, the fix can silently break cases that used to work.",
-      "scenario_hint": "Bug fix in a function that is correct for most inputs but wrong for an edge case."
+      "outcome": "For a new feature, the plan includes a diagram of how top-level tasks depend on each other and a machine-readable grouping of the lowest-level tasks into ordered parallel batches, where every such task appears exactly once, no task runs before what it builds on, each test-run pause sits alone in its batch, and tasks editing the same file are never batched together.",
+      "why": "Missing or inconsistent batches make concurrent execution run tasks out of order or collide on the same file.",
+      "scenario_hint": "Feature plan with several independent components that could be built concurrently."
     },
     {
       "id": "kiro-task-generation-r10",
-      "source_quote": "Put the tests for that code in sub-tasks of the same parent, right after the implementation sub-task",
+      "source_quote": "so it MUST FAIL on the unfixed code, and that failure confirms the bug",
       "class": "useful",
-      "outcome": "Tests for a piece of code appear as sub-tasks directly after the sub-task that writes that code, under the same parent; only tests spanning several components or the whole system get a separate top-level task.",
-      "why": "Deferring all tests to the end lets defects pile up and separates tests from the code they verify.",
-      "scenario_hint": "Feature with several independent modules, each with its own unit tests."
+      "outcome": "For a bug fix, the first task writes a test encoding the expected behavior that must fail on the current code, states prominently that this failure confirms the bug and that neither the test nor the code should be fixed then, and records the counterexamples; tests capturing today's behavior outside the bug, expected to pass before any change, also come before the fix.",
+      "why": "Without a test that first reproduces the bug and a baseline for unaffected behavior, the fix cannot be shown to work or to avoid regressions.",
+      "scenario_hint": "Bug report about a date parser mishandling leap years, with a design for the fix."
     },
     {
       "id": "kiro-task-generation-r11",
-      "source_quote": "Order tasks by dependency (foundation → core → polish)",
+      "source_quote": "A reference to an acceptance criterion or property that does not exist",
       "class": "generic",
-      "outcome": "Tasks are ordered so project setup and shared models come first, core functionality next, and error handling, edge cases and integration work last, with each task building on code from earlier ones and no circular dependencies.",
-      "why": "Out-of-order or circular tasks leave the agent writing code against things that do not exist yet.",
-      "scenario_hint": "Any request to turn approved requirements and design into a coding task list."
+      "outcome": "Every criterion number and design invariant the plan cites actually exists in the source documents; none is invented or misnumbered.",
+      "why": "References to nonexistent items break traceability and mislead whoever checks coverage.",
+      "scenario_hint": "Any request to produce an implementation task list from requirements and a design."
     },
     {
       "id": "kiro-task-generation-r12",
       "source_quote": "Max 2 levels of hierarchy (top-level + one sub-level)",
       "class": "style",
-      "outcome": "Tasks are numbered with tick-off boxes, sub-tasks use dotted numbers indented under their parent, and nesting never goes deeper than one sub-level.",
+      "outcome": "Tasks are numbered with checkboxes that can be ticked off, nested at most two levels deep, with sub-steps numbered under their parent and visibly indented beneath it.",
       "why": "",
-      "scenario_hint": "Any request to turn approved requirements and design into a coding task list."
+      "scenario_hint": "Any request to produce an implementation task list from requirements and a design."
     }
   ]
 }

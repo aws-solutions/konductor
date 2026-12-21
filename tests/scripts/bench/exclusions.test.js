@@ -84,7 +84,6 @@ test('the committed bench/exclusions.json passes the public exclusions reader an
   const rows = Object.entries(data.batches).flatMap(([batch, entry]) =>
     entry.scenarios.map((row) => ({ batch, ...row })),
   );
-  assert.equal(rows.length, 3);
   for (const row of rows) {
     assert.deepEqual(Object.keys(row).sort(), [
       'batch',
@@ -101,14 +100,9 @@ test('the committed bench/exclusions.json passes the public exclusions reader an
       row.id,
     );
   }
-  assert.deepEqual(
-    rows.map((row) => `${row.batch}/${row.id}`),
-    [
-      'rules-b7/security-test-generation-rules-1',
-      'rules-b7/security-test-generation-rules-3',
-      'rules-c3/security-test-generation-rules-8',
-    ],
-  );
+  // No task is recorded as left out of reading A. A provider block on a checklist writer call is recorded here by a
+  // person, with a reason and a date.
+  assert.deepEqual(rows, []);
 });
 
 test('a malformed exclusions file is refused as a whole: the items scale, a missing reason, a bad date, a repeated id', () =>

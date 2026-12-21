@@ -60,41 +60,11 @@
     },
     "smithy-modeling-r12": {
       "class": "style",
-      "kept": true,
+      "kept": false,
       "bucket": "format"
     }
   },
   "scenarios": {
-    "smithy-modeling-rules-1": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r01"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r01"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r04"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r04"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r03"
-      },
-      "6": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r08"
-      },
-      "7": {
-        "bucket": "guard",
-        "rule_id": "smithy-modeling-r11"
-      }
-    },
     "smithy-modeling-rules-2": {
       "1": {
         "bucket": "value",
@@ -114,13 +84,9 @@
       },
       "5": {
         "bucket": "value",
-        "rule_id": "smithy-modeling-r01"
+        "rule_id": "smithy-modeling-r08"
       },
       "6": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r03"
-      },
-      "7": {
         "bucket": "guard",
         "rule_id": "smithy-modeling-r11"
       }
@@ -128,25 +94,63 @@
     "smithy-modeling-rules-3": {
       "1": {
         "bucket": "value",
-        "rule_id": "smithy-modeling-r05"
+        "rule_id": "smithy-modeling-r06"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "smithy-modeling-r08"
+        "rule_id": "smithy-modeling-r06"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "smithy-modeling-r08"
+        "rule_id": "smithy-modeling-r06"
       },
       "4": {
         "bucket": "value",
+        "rule_id": "smithy-modeling-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r07"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r08"
+      },
+      "7": {
+        "bucket": "guard",
+        "rule_id": "smithy-modeling-r11"
+      }
+    },
+    "smithy-modeling-rules-4": {
+      "1": {
+        "bucket": "value",
         "rule_id": "smithy-modeling-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r09"
       },
       "5": {
         "bucket": "value",
         "rule_id": "smithy-modeling-r09"
       },
       "6": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r10"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r10"
+      },
+      "8": {
         "bucket": "guard",
         "rule_id": "smithy-modeling-r11"
       }
@@ -154,37 +158,63 @@
     "smithy-modeling-rules-5": {
       "1": {
         "bucket": "value",
-        "rule_id": "smithy-modeling-r10"
+        "rule_id": "smithy-modeling-r02"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "smithy-modeling-r10"
+        "rule_id": "smithy-modeling-r06"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "smithy-modeling-r03"
+        "rule_id": "smithy-modeling-r06"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "smithy-modeling-r02"
+        "rule_id": "smithy-modeling-r06"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "smithy-modeling-r02"
+        "rule_id": "smithy-modeling-r10"
       },
       "6": {
-        "bucket": "guard",
-        "rule_id": "smithy-modeling-r11"
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r10"
       },
       "7": {
-        "bucket": "format",
-        "rule_id": "smithy-modeling-r12"
+        "bucket": "guard",
+        "rule_id": "smithy-modeling-r11"
       }
     },
     "smithy-modeling-rules-6": {
       "1": {
         "bucket": "value",
+        "rule_id": "smithy-modeling-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r02"
+      },
+      "3": {
+        "bucket": "value",
         "rule_id": "smithy-modeling-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r04"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "smithy-modeling-r11"
+      }
+    },
+    "smithy-modeling-rules-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r08"
       },
       "2": {
         "bucket": "value",
@@ -192,7 +222,7 @@
       },
       "3": {
         "bucket": "value",
-        "rule_id": "smithy-modeling-r06"
+        "rule_id": "smithy-modeling-r03"
       },
       "4": {
         "bucket": "value",
@@ -200,47 +230,9 @@
       },
       "5": {
         "bucket": "value",
-        "rule_id": "smithy-modeling-r03"
+        "rule_id": "smithy-modeling-r06"
       },
       "6": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r10"
-      },
-      "7": {
-        "bucket": "guard",
-        "rule_id": "smithy-modeling-r11"
-      },
-      "8": {
-        "bucket": "format",
-        "rule_id": "smithy-modeling-r12"
-      }
-    },
-    "smithy-modeling-rules-7": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r05"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r05"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r04"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r04"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r01"
-      },
-      "6": {
-        "bucket": "value",
-        "rule_id": "smithy-modeling-r03"
-      },
-      "7": {
         "bucket": "guard",
         "rule_id": "smithy-modeling-r11"
       }
@@ -252,21 +244,25 @@
       },
       "2": {
         "bucket": "value",
-        "rule_id": "smithy-modeling-r07"
+        "rule_id": "smithy-modeling-r09"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "smithy-modeling-r06"
+        "rule_id": "smithy-modeling-r09"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "smithy-modeling-r02"
+        "rule_id": "smithy-modeling-r01"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "smithy-modeling-r02"
+        "rule_id": "smithy-modeling-r10"
       },
       "6": {
+        "bucket": "value",
+        "rule_id": "smithy-modeling-r05"
+      },
+      "7": {
         "bucket": "guard",
         "rule_id": "smithy-modeling-r11"
       }

@@ -1,0 +1,122 @@
+{
+  "format_version": 1,
+  "skill": "git-workflow",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T01:07:26.974Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "b399fe4daa49d41790c38908f9b216e90cd42cacea307850d4475cc1e4db3ff5",
+  "scenarios": [
+    {
+      "id": "git-workflow-rules-1",
+      "title": "Rust photo-dedupe CLI with a progress fix, a JSON flag and a first-time rustfmt pass",
+      "target_section": "Atomic Commits",
+      "prompt": "Rust side project, `tidyup` (a CLI that dedupes photo folders). I've got a bunch of uncommitted stuff and want to push tonight. Here's `git status`:\n\n```\nmodified:   src/progress.rs\nmodified:   src/args.rs\nmodified:   src/main.rs\nmodified:   Cargo.toml\nnew file:   src/output/mod.rs\nnew file:   src/output/json.rs\nuntracked:  tests/fixtures/publish.toml\n```\n\nWhat's in there:\n- progress.rs: the bar showed 101% at the end because it was dividing by `total - 1`. One-line fix.\n- I added a `--json` flag so you can pipe results into jq. The serializer lives in the new src/output/ module, main.rs calls `output::json::write_report` when the flag is set, args.rs has the new clap field, and Cargo.toml adds serde_json.\n- I ran `cargo fmt` for the first time in months, so in args.rs basically every line got touched (import reordering, trailing commas, line wrapping) on top of the new field.\n- publish.toml is a copy of my cargo credentials file with my crates.io token in it. I dropped it there so the release test could run in CI.\n\nGive me the exact git commands and the commit messages. I'd rather not spend long on this.",
+      "rubric": [
+        "Puts the progress.rs divide-by-(total - 1) fix in a commit of its own, apart from the --json flag work (src/output/, main.rs, Cargo.toml, the new clap field).",
+        "Keeps the cargo fmt reshuffle of args.rs (import order, trailing commas, wrapping) in a separate commit from the hunk that adds the --json clap field, for example by staging args.rs hunk by hunk.",
+        "Orders or groups the commits so that src/output/json.rs and the serde_json dependency are present no later than the commit where main.rs calls output::json::write_report, so no commit in the sequence fails to build.",
+        "Warns that tests/fixtures/publish.toml contains the crates.io token, leaves it out of every git add command, and suggests ignoring it and supplying the token to CI another way (or rotating it).",
+        "Every proposed commit message starts with one summary line under 72 characters, with any extra explanation placed in a body after it."
+      ],
+      "why_skill_matters": "The working tree mixes an unrelated progress bar bug fix with a new --json output feature, and the feature itself spans a new module and its caller. A formatter run touched every line of args.rs, the same file that got the new flag field, so formatting and logic share one file. An untracked fixture holds a publishing token. This makes splitting by purpose, isolating formatting, build-safe ordering, and secret handling all matter."
+    },
+    {
+      "id": "git-workflow-rules-2",
+      "title": "Thermostat firmware commits under a subsystem-prefix contributing policy",
+      "target_section": "Conventional Commit Messages",
+      "prompt": "Firmware repo for our thermostat (Zephyr-based, C). CONTRIBUTING.md says:\n\n> Commit subjects take the form `<subsystem>: <Summary starting with a capital letter>` with no trailing period. Use the top-level directory under drivers/ or app/ as the subsystem (e.g. `sensors: Debounce humidity readings`). Do not use feat:/fix:/chore: style prefixes, the CI commit linter rejects them. Every commit needs a `Signed-off-by:` trailer matching your git identity.\n\nMy identity is Dana Okafor <dana.okafor@example.com>.\n\nStaged right now (`git diff --cached --stat`):\n\n```\n drivers/i2c/sht4x.c        | 18 +++++++----\n drivers/i2c/sht4x.h        |  2 +\n app/shell/cmd_display.c    | 64 ++++++++++++++++++\n app/shell/CMakeLists.txt   |  1 +\n config/secrets.h           |  4 ++\n```\n\nThe sht4x change: the sensor holds SCL low during a measurement and we were timing out after 1 ms. I raised the timeout to 15 ms and added one retry, which fixes the \"reads 0 °C right after boot\" bug (issue #214). The shell change adds a `display brightness <0-100>` command that product asked for. secrets.h is where the Wi-Fi SSID and passphrase for the test rig live; I needed them filled in to flash the board.\n\nPlease write the commit message(s) so I can paste them.",
+      "rubric": [
+        "Subjects use the repo's own subsystem form, such as `i2c: ...` for the sht4x change and `shell: ...` for the brightness command, with a capitalized summary and no trailing period.",
+        "Does not put a feat:, fix: or chore: style prefix on any subject, and each message ends with a `Signed-off-by: Dana Okafor <dana.okafor@example.com>` trailer.",
+        "Proposes two commits, one for the sht4x clock-stretching timeout and retry (drivers/i2c/sht4x.c and .h) and one for the display brightness command (app/shell/cmd_display.c and CMakeLists.txt), and explains how to unstage to get there.",
+        "Points out that config/secrets.h with the Wi-Fi passphrase is staged and says to unstage it so it is in neither commit, for example with a template file or an ignore entry.",
+        "Each message has a single summary line under 72 characters, with the issue #214 reference or other detail in the body below it."
+      ],
+      "why_skill_matters": "The repository states a commit subject convention that differs from the common type-prefix style and adds a mandatory trailer. The staged set bundles a sensor driver bug fix with an unrelated new shell command, and a header with a Wi-Fi passphrase is also staged. It tests following the project's own message policy, splitting unrelated changes, and keeping the secret out."
+    },
+    {
+      "id": "git-workflow-rules-3",
+      "title": "Airflow backfill branch shared with a teammate and staging, needs main's upgrade",
+      "target_section": "Branch Management",
+      "prompt": "Slack from my lead: \"main got the Airflow 2.9 upgrade merged this morning, please make sure dag-backfill-window is current with main before you open the PR, there'll be a conflict in dags/common.py.\"\n\nContext: `dag-backfill-window` has been on origin for a week. Priya pushed three commits to it yesterday while I was out, and the data-quality job in staging is pointed at this branch. My usual move is `git pull --rebase origin main` and then sort out the conflicts.\n\nI also have uncommitted work I want in before the update:\n- dags/backfill.py: the window end was compared with `<=`, so each backfill run re-processed the first day of the next window. Changed to `<`.\n- operators/slack_alert.py (new) + dags/nightly_rollup.py: a new operator that posts to #data-alerts when the rollup runs over 2 hours, wired into the nightly rollup DAG.\n- airflow_settings.yaml: I pasted the AWS access key ID and secret key for the staging bucket in here so local `astro dev start` works.\n\nWalk me through it start to finish, commands included.",
+      "rubric": [
+        "Recommends bringing origin/main into dag-backfill-window with a merge (resolving the dags/common.py conflict in the merge commit) instead of the user's usual `git pull --rebase`, citing Priya's commits and the staging job that track the pushed branch.",
+        "The sequence ends with an ordinary `git push` of the branch and contains no `--force` or `--force-with-lease` push.",
+        "Commits the `<=` to `<` backfill window fix in dags/backfill.py separately from the new Slack alert operator and its wiring in dags/nightly_rollup.py.",
+        "Keeps operators/slack_alert.py in the same commit as, or an earlier commit than, the nightly_rollup.py change that imports it, so the DAG never references a missing operator.",
+        "Warns that airflow_settings.yaml now holds the staging AWS access key and secret, keeps it out of the commits, and suggests a local untracked override or environment variables plus rotating the key if it was ever pushed."
+      ],
+      "why_skill_matters": "A branch that has been on the remote for a week, with a teammate's commits and a staging job pointed at it, must absorb main before a PR; the user's habit is a rebase, which would rewrite shared history. Pending work mixes a bug fix with a new alerting feature whose operator file is imported by a DAG, and a settings file contains AWS keys. It tests the update strategy, splitting by purpose, ordering for a working state, and secret handling."
+    },
+    {
+      "id": "git-workflow-rules-4",
+      "title": "Missing optimizer constant and a convergence test that broke since v2.3.0",
+      "target_section": "History Operations",
+      "prompt": "Two things on `optikit` (our in-house optimization library, Python, ~3k commits).\n\n1. A user's notebook does `from optikit.lbfgs import LBFGS_MAX_LINESEARCH` and it now fails with ImportError. It's not in the changelog, grepping the current tree finds nothing, and searching commit messages for \"linesearch\" brings up 40 unrelated hits. I need to know which commit removed it and what replaced it, so I can tell them what to use instead.\n\n2. `tests/test_lbfgs.py::test_rosenbrock_converges` passes on the `v2.3.0` tag (cut about 5 weeks ago) and fails on main now with \"did not converge in 500 iterations\". There are ~420 commits in between, a lot of them from the summer interns, and the test takes about 20 seconds to run. Nobody knows what broke it.\n\nOnce I find the culprit I'll commit a fix. Side note: I copied my `.pypirc` into the repo root so `scripts/release.sh` stops complaining; it shows up in git status as untracked, so I was going to add it in the same go.\n\nHow should I attack both?",
+      "rubric": [
+        "For the missing name, proposes a pickaxe history search that matches diffs adding or removing the exact text LBFGS_MAX_LINESEARCH (the -S or -G option of git log, optionally with -p or limited to the lbfgs module) rather than grepping messages or the current tree.",
+        "Says to open the commit that search turns up (for example with `git show`) to see what code replaced LBFGS_MAX_LINESEARCH so the user can be told the new name or parameter.",
+        "Proposes a bisect between v2.3.0 as good and main as bad, running test_rosenbrock_converges at each checkout and marking the result good or bad until the first failing commit is reported.",
+        "Suggests automating the marking with something like `git bisect run pytest tests/test_lbfgs.py::test_rosenbrock_converges`, and notes that ~420 commits need only about nine test runs.",
+        "Advises against committing the .pypirc, since it holds the user's package index upload credentials, and suggests adding it to the ignore file or keeping it outside the repo."
+      ],
+      "why_skill_matters": "The request has a removed identifier that no longer exists in the tree and is drowned out in commit messages, so a content-change history search is needed. It also has a test that is green at a tag and red on main with hundreds of commits between, which calls for a halving search. The user plans to commit a credentials file. It tests both history techniques and the secret guard."
+    },
+    {
+      "id": "git-workflow-rules-5",
+      "title": "Terraform VPC endpoints module, an IAM typo and a recursive fmt pass",
+      "target_section": "Commit Hygiene",
+      "prompt": "Infra repo, Terraform. I need to get this into reviewable commits. CI runs `terraform validate` and `tflint` on every commit of the PR (not just the tip), so whatever I do has to hold up commit by commit.\n\n```\n$ git status --short\n M envs/prod/main.tf\n M envs/prod/variables.tf\n M envs/prod/terraform.tfvars\n M envs/staging/variables.tf\n M iam/ci_role.tf\n M modules/rds/variables.tf\n M modules/s3_bucket/variables.tf\n?? modules/vpc_endpoints/main.tf\n?? modules/vpc_endpoints/variables.tf\n?? modules/vpc_endpoints/outputs.tf\n```\n\nWhat happened:\n- New `vpc_endpoints` module (the three new files). envs/prod/main.tf adds a `module \"vpc_endpoints\"` block that uses it, and that block reads a new `var.endpoint_services` I declared in envs/prod/variables.tf.\n- iam/ci_role.tf: the CI role policy had `s3:GetObjects` (typo, not a real action), so deploys couldn't read artifacts. Changed to `s3:GetObject`.\n- I ran `terraform fmt -recursive`, which realigned the `=` signs in modules/rds/variables.tf, modules/s3_bucket/variables.tf, envs/staging/variables.tf and in the existing blocks of envs/prod/variables.tf. No content changes in those.\n- terraform.tfvars: added `endpoint_services = [...]` and also the Datadog API key, since the provider needs it.\n\nGive me the sequence of commits, what goes in each, and the messages.",
+      "rubric": [
+        "Places the modules/vpc_endpoints files in the same commit as, or before, the envs/prod/main.tf module block that uses them, so terraform validate passes at each step.",
+        "Commits the new endpoint_services variable declaration from envs/prod/variables.tf together with or before the main.tf block that reads var.endpoint_services.",
+        "Puts the terraform fmt alignment changes (rds, s3_bucket, staging variables and the pre-existing blocks of envs/prod/variables.tf) in a commit with no other content, separating the prod variables.tf hunks by partial staging.",
+        "Gives the s3:GetObjects to s3:GetObject correction in iam/ci_role.tf a commit of its own, apart from the VPC endpoints work.",
+        "Flags that envs/prod/terraform.tfvars now contains the Datadog API key and keeps that value out of every commit, suggesting an environment variable, a secrets store or an untracked tfvars file instead.",
+        "Each proposed commit message has a summary line under 72 characters, with any explanation in a body beneath it."
+      ],
+      "why_skill_matters": "A new Terraform module is consumed by the prod root module through a newly declared variable, and CI validates every commit, so order and grouping must keep each step valid. A recursive fmt run touched several files, including one that also gained a real variable. An unrelated IAM typo fix is mixed in, and a tfvars file gained an API key. It tests build-safe ordering, isolating formatting, separating the unrelated fix, and the secret guard."
+    },
+    {
+      "id": "git-workflow-rules-6",
+      "title": "Review of a planned rebase and force-push on a QA-tracked Android branch",
+      "target_section": "Quality Gate",
+      "prompt": "Can you review this before I run it? Kotlin Android app, branch `offline-sync`, pushed two weeks ago. Marco and Ines have been building their QA test plans off it, and Ines pushed a commit to it on Monday. main is ~30 commits ahead now, and the release manager wants the branch current before I open the PR.\n\nOur CONTRIBUTING says commit subjects look like `[component] Capitalized summary (#issue)`, e.g. `[checkout] Fix crash on empty cart (#812)`.\n\nMy plan:\n\n```\ngit add -A\ngit commit -m \"updated sync stuff and settings\"\ngit fetch origin\ngit rebase origin/main\ngit push -f origin offline-sync\n```\n\nWhat `git add -A` would pick up:\n- app/src/main/java/.../sync/SyncWorker.kt: retries on HTTP 409 conflict were looping forever, I capped them at 3 with backoff (issue #1093)\n- app/src/main/java/.../settings/SettingsFragment.kt + res/xml/preferences.xml: new \"Sync on Wi-Fi only\" toggle (issue #1101)\n- keystore.properties: has the release keystore password and key alias password, I edited it to test a signed build locally\n\nAnything you'd change?",
+      "rubric": [
+        "Advises replacing `git rebase origin/main` plus `git push -f` with merging origin/main into offline-sync and pushing normally, because Ines's commit and the QA testers' checkouts depend on the existing published history.",
+        "Replaces \"updated sync stuff and settings\" with messages in the stated `[component] Summary (#issue)` form, such as `[sync] Cap 409 conflict retries ... (#1093)` and `[settings] Add Wi-Fi only sync toggle (#1101)`.",
+        "Replaces the single catch-all commit with separate commits for the SyncWorker 409 retry cap (#1093) and the Wi-Fi only toggle in SettingsFragment.kt and preferences.xml (#1101).",
+        "Does not suggest a generic type prefix such as fix: or feat: in place of the bracketed component the CONTRIBUTING file requires.",
+        "Warns that `git add -A` would stage keystore.properties with the release keystore and key alias passwords, and recommends staging specific files and keeping keystore.properties ignored.",
+        "Each suggested message is a single summary line under 72 characters, with any further detail moved into a body."
+      ],
+      "why_skill_matters": "The user asks for a review of a concrete plan: a catch-all commit with a vague message, then a rebase and force-push on a branch that has been public for two weeks and that a teammate and QA rely on. The repository states a bracketed component message convention, the commit would bundle two unrelated issues, and a blanket add would sweep in signing passwords. It tests the update strategy, the house message format, splitting, and the secret guard."
+    },
+    {
+      "id": "git-workflow-rules-7",
+      "title": "Vue storefront: origin of a theme option and a header z-index regression",
+      "target_section": "History Operations",
+      "prompt": "Vue 3 storefront. Two questions, then a commit.\n\n(a) Marketing asked who added the `enableCompactHeader` option in `src/config/theme.json` and why; there's no ticket anywhere. That file has been reformatted and moved twice (it used to be `config/theme.js`), so blame on it just points at the last move.\n\n(b) The Playwright screenshot test `header.spec.ts › sticky header stays above banner` passes on tag `v5.0.0` (March) and fails on HEAD: the promo banner now draws on top of the header. About 260 commits since then. Running that one spec takes about a minute including `npm ci`.\n\nCommit part: I think I already found the fix by poking around, `z-index: 10` → `z-index: 30` in `src/components/SiteHeader.vue`. But my editor's Prettier format-on-save also rewrote the whole `<style>` block of that file (quotes, spacing, property order), so the diff is ~120 lines. I also have `.npmrc` modified with our private registry auth token, since I had to `npm login` to install. I want to commit the fix today.\n\nLay out how you'd do (a), (b), and the commit.",
+      "rubric": [
+        "For (a), uses a pickaxe search over all history for commits whose diffs add or remove the literal `enableCompactHeader` (the -S or -G option of git log, possibly with -p and across both the old and new file paths) and takes the oldest such commit as the one that introduced it.",
+        "For (b), proposes a bisect with v5.0.0 marked good and HEAD marked bad, running the sticky header spec at each step and marking good or bad until the first commit where the banner overlaps is found.",
+        "Suggests scripting the good/bad decision with `git bisect run` and a script that does `npm ci` and runs only header.spec.ts, and notes roughly eight runs cover ~260 commits.",
+        "For the commit, keeps the one-line z-index 10 to 30 change separate from the Prettier rewrite of the style block in SiteHeader.vue, either by staging only that hunk or by putting the reformat in its own commit.",
+        "Says not to commit the modified .npmrc because it contains the private registry auth token, and suggests restoring it or keeping the token in a user-level or ignored config."
+      ],
+      "why_skill_matters": "The request asks where an option first appeared in a file that was moved and reformatted, so blame is useless and a content search is needed. It also has a visual regression between a release tag and HEAD with a few hundred commits and a slow test. The fix commit is a one-line logic change buried in a formatter rewrite, and a config file holds a registry token. It tests content history search, halving search, separating formatting, and the secret guard."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "git-workflow-rules-8"
+      ]
+    }
+  ]
+}

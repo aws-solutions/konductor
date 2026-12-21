@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "historical-issues-registry",
-  "skill_md_sha256": "80ff8c70af2cbb9fd6773b268d76bdbeca215132291369053dc970d03e8a0ca8",
-  "request_context": "A request to filter newly found code-review issues against the comments and decisions from earlier revisions of the same review, so already-settled issues are not re-posted but real problems still reach the reviewer.",
+  "skill_md_sha256": "dbe00b706efa759d751639d4c682290bc0abdf846f3756ba6e5e8907b7c60b84",
+  "request_context": "A request to run an automated adversarial review on a new revision of a code change and screen its findings against the decisions already made on earlier revisions of the same change.",
   "rules": [
     {
       "id": "historical-issues-registry-r01",
-      "source_quote": "**Surface** the finding (do NOT suppress it)",
+      "source_quote": "If a match exists AND its historical resolution is `rejected` or `wontfix`",
       "class": "useful",
-      "outcome": "A new finding that matches a prior issue which the author had fixed is kept in the report and flagged as a regression of that earlier fix, not dropped as a duplicate.",
-      "why": "Dropping a reintroduced defect hides exactly the problem a reviewer most needs to see.",
-      "scenario_hint": "New finding repeats a defect whose earlier comment thread was resolved with a fix, and the diff now reintroduces it."
+      "outcome": "A new finding that matches one a reviewer earlier dismissed as a false positive, or explicitly declined to fix, is withheld from the posted comments instead of being raised again.",
+      "why": "Re-posting findings a reviewer already dismissed trains reviewers to ignore automated comments altogether.",
+      "scenario_hint": "Second revision of a change where a reviewer previously agreed that a flagged input-validation issue was a false positive, and the new pass flags the same issue again."
     },
     {
       "id": "historical-issues-registry-r02",
-      "source_quote": "**suppress** the new finding",
+      "source_quote": "Log the suppression with the matched historical thread id and reason.",
       "class": "useful",
-      "outcome": "A new finding matching an earlier issue that a reviewer decided was a false positive or would not be fixed is removed from the report rather than posted again.",
-      "why": "Re-posting settled issues teaches reviewers to ignore automated comments.",
-      "scenario_hint": "Later revision produces a finding identical to one a non-author reviewer previously rejected."
+      "outcome": "Every withheld finding is recorded with the identifier of the earlier comment it matched and the reason it was withheld, so nothing disappears silently.",
+      "why": "Unrecorded withholding makes it impossible to audit whether a real issue was wrongly hidden.",
+      "scenario_hint": "Review pass in which several new findings match previously dismissed comments."
     },
     {
       "id": "historical-issues-registry-r03",
-      "source_quote": "Log the suppression with the matched historical thread id and reason.",
+      "source_quote": "this is a **regression**, not a duplicate",
       "class": "useful",
-      "outcome": "Every suppressed finding is accompanied by a record naming the earlier comment thread it matched and the reason it was dropped, and the number suppressed is reported.",
-      "why": "Silent suppression leaves reviewers unable to verify the filter or notice wrongly dropped findings.",
-      "scenario_hint": "Filtering run in which one or more new findings are suppressed."
+      "outcome": "A finding that matches an issue the author previously fixed is still posted, labelled as a reintroduced defect that came back after an earlier fix, with wording such as on or after a given revision rather than claiming the exact revision of the fix.",
+      "why": "Treating a previously fixed issue as settled hides exactly the reverted or reintroduced defect a reviewer most needs to see.",
+      "scenario_hint": "Later revision that reverts a null check the author added in response to an earlier review comment."
     },
     {
       "id": "historical-issues-registry-r04",
-      "source_quote": "if that field is `null` (the host platform recorded no revision), use the unqualified \"carried over from a prior revision\" instead",
+      "source_quote": "never invent a revision number",
       "class": "useful",
-      "outcome": "A finding matching an earlier comment that is still unresolved is kept and labelled as carried over from the earlier revision it was raised on, and if no revision number is known the label is generic without an invented number.",
-      "why": "Reviewers need to see that an issue went unaddressed, and a made-up revision number misleads them.",
-      "scenario_hint": "New finding matches an open thread from a prior revision, on a platform that may not record revision numbers."
+      "outcome": "When the review platform does not record which revision an earlier comment was made on, the label on a reintroduced or still-open finding refers generically to a prior revision and does not state a specific revision number.",
+      "why": "A fabricated revision number misleads reviewers who go back to check the history.",
+      "scenario_hint": "Review platform that keeps comment history without per-revision information, and a new finding matches an earlier comment."
     },
     {
       "id": "historical-issues-registry-r05",
-      "source_quote": "A finding matches a historical thread when file path fuzzy-matches, line number is within tolerance, AND the semantic fingerprint matches. All three are required",
+      "source_quote": "reviewers should see it did not get addressed, not treated as new noise",
       "class": "useful",
-      "outcome": "A new finding is treated as a repeat only when the file, nearby line position and the nature of the defect all agree; a same-file or same-line coincidence with a different defect is kept as new.",
-      "why": "Matching on one signal alone wrongly suppresses genuinely different issues.",
-      "scenario_hint": "Prior comment in the same file near the same line but about an unrelated defect."
+      "outcome": "A finding that matches an earlier comment still left open is posted with a note that it was raised on an earlier revision and has not yet been addressed, naming that revision when known.",
+      "why": "Without the note, reviewers cannot tell an ignored outstanding issue from a brand-new one.",
+      "scenario_hint": "New revision where an earlier comment about a missing transaction boundary was never answered or closed, and the defect is still present."
     },
     {
       "id": "historical-issues-registry-r06",
-      "source_quote": "Accept a match within ±20 lines of the historical line.",
+      "source_quote": "All three are required — a match on any one alone is insufficient.",
       "class": "useful",
-      "outcome": "A finding whose file was moved or renamed or whose lines shifted by up to about twenty lines is still recognised as the same issue as an earlier comment, and one far outside that range is not.",
-      "why": "Without tolerance for drift, repeats slip through; without a limit, unrelated issues get merged.",
-      "scenario_hint": "Earlier comment on a file that has since been renamed and whose code moved a few lines."
+      "outcome": "A new finding is treated as the same as an earlier one only when the file, the approximate location and the described defect all correspond; agreement on file or line alone does not count as a match.",
+      "why": "Matching on file or line alone hides genuinely different defects that happen to sit near an old comment.",
+      "scenario_hint": "New finding at the same file and line as an earlier dismissed comment, but describing a different kind of defect."
     },
     {
       "id": "historical-issues-registry-r07",
-      "source_quote": "A phrase shorter than 3 significant words (e.g. \"missing guard\", \"overwrite\") is common enough across unrelated defects",
+      "source_quote": "Accept a match within ±20 lines of the historical line.",
       "class": "useful",
-      "outcome": "When defect descriptions differ in wording, a short generic description of fewer than three meaningful words is matched only if it is identical; partial overlap with a longer description does not count as the same issue.",
-      "why": "Generic short phrases would otherwise merge unrelated defects and hide real findings.",
-      "scenario_hint": "New finding described as 'missing guard' while an earlier comment concerned a longer, different missing-guard problem."
+      "outcome": "Matching tolerates line shifts of up to about twenty lines and files that were moved or renamed with a recognisable name, so the same defect is still recognised after the code drifts.",
+      "why": "Strict line and path matching would re-raise already decided findings every time unrelated edits shift the code.",
+      "scenario_hint": "Revision where a file was moved to a new directory and the flagged code shifted fifteen lines down."
     },
     {
       "id": "historical-issues-registry-r08",
-      "source_quote": "Require unanimous agreement to suppress.",
+      "source_quote": "the shorter phrase has at least 3 significant words (ignoring stop words)",
       "class": "useful",
-      "outcome": "When a new finding resembles several earlier comments and any of them was fixed or left open, the finding is kept instead of suppressed, even if another match was rejected; if a fixed and an open one both match, the regression framing is used.",
-      "why": "An old rejection must not hide a defect that another thread shows is live or reintroduced.",
-      "scenario_hint": "New finding matches one rejected thread and one unresolved or previously fixed thread."
+      "outcome": "Partial-wording matches between defect descriptions are accepted only when the shorter description has at least three meaningful words; very short generic descriptions must match exactly.",
+      "why": "Short generic phrases recur across unrelated defects, so loose matching on them would withhold real, different issues.",
+      "scenario_hint": "Earlier comment described only as a missing guard, and a new finding describes a missing authorization guard on a different code path in the same area."
     },
     {
       "id": "historical-issues-registry-r09",
-      "source_quote": "Dedup by `thread_id` first.",
+      "source_quote": "Classify an author-only thread as `unresolved` instead",
       "class": "useful",
-      "outcome": "Multiple copies of the same earlier comment thread, seen across revisions, are counted as one decision using its latest state, rather than as several independent decisions.",
-      "why": "Counting re-fetched copies as separate threads creates false disagreement or false consensus.",
-      "scenario_hint": "Same earlier thread appears in the history of several revisions with an updated state."
+      "outcome": "An earlier comment that was dismissed or declined only by the change's own author, with no agreement from any other reviewer, is treated as still open, so a matching new finding is posted rather than withheld.",
+      "why": "Otherwise an author could permanently silence a finding, including a security one, just by replying against it.",
+      "scenario_hint": "Earlier security comment closed after the change author replied that it will not be fixed, with no reply from anyone else."
     },
     {
       "id": "historical-issues-registry-r10",
-      "source_quote": "take the highest INTEGER `revision` among the matches, ignoring any `null` entries",
+      "source_quote": "an undisclosed disagreement (one matched thread `rejected`, another `unresolved` or `fixed`) must never resolve to suppress.",
       "class": "useful",
-      "outcome": "When several earlier comments justify the same kept label, the label cites the most recent known revision, ignoring matches with unknown revision, and only goes generic if none has a known revision.",
-      "why": "Citing a stale or invented revision misdirects the reviewer.",
-      "scenario_hint": "Finding matches two open threads, one from revision 2, one from revision 4, and one with unknown revision."
+      "outcome": "When a new finding matches several distinct earlier comments that were settled differently, for example one dismissed and another still open or fixed, the finding is not withheld; duplicate fetches of the same earlier comment are counted once.",
+      "why": "Withholding on conflicting history lets one dismissal hide a defect another reviewer considered real.",
+      "scenario_hint": "New finding that matches two different earlier comments, one dismissed by a reviewer and one still open."
     },
     {
       "id": "historical-issues-registry-r11",
-      "source_quote": "is NOT `rejected` or `wontfix`, even if the thread is marked resolved",
-      "class": "useful",
-      "outcome": "An earlier comment dismissed only by the code author, with nobody else having replied, is not treated as a settled decision, so a matching new finding is still shown.",
-      "why": "Otherwise authors could veto any finding, including security ones, just by asserting it.",
-      "scenario_hint": "Earlier thread where only the author replied 'won't fix' and marked it resolved."
+      "source_quote": "If classification is ambiguous, default to `unresolved`",
+      "class": "generic",
+      "outcome": "When it is unclear how an earlier comment was settled, the matching new finding is posted rather than withheld.",
+      "why": "Raising a settled issue once more is cheap, while silently hiding a real defect is costly.",
+      "scenario_hint": "Any request to screen new review findings against earlier review decisions."
     },
     {
       "id": "historical-issues-registry-r12",
-      "source_quote": "If classification is ambiguous, default to `unresolved`",
-      "class": "generic",
-      "outcome": "When the history of an earlier comment is unclear about whether it was accepted, fixed or dismissed, the matching finding is kept rather than dropped.",
-      "why": "Showing a settled issue once more costs little; silently hiding a real one costs a lot.",
-      "scenario_hint": "Any request to filter new review findings against prior review history where some earlier thread outcomes are unclear."
+      "source_quote": "Return the filtered finding list plus the suppression log.",
+      "class": "style",
+      "outcome": "The result presents the findings that remain to be posted separately from a log of the withheld ones, and states how many findings were withheld.",
+      "why": "",
+      "scenario_hint": "Any request to screen new review findings against earlier review decisions."
     }
   ]
 }

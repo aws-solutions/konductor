@@ -1,0 +1,133 @@
+{
+  "format_version": 1,
+  "skill": "design-quality-check",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-16T23:46:48.090Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "b4624846a4c45d89511197eeb87fb71f117ca179d472ef8f0868cd59dce5f8ae",
+  "scenarios": [
+    {
+      "id": "design-quality-check-rules-1",
+      "title": "Image CDN doc with unbacked savings numbers and a cold-start range",
+      "target_section": "Pitfalls",
+      "prompt": "Can you tell me if this is ready to circulate? It's for the platform guild review next week.\n\n# Edge caching for product images\n\n## Background\nProduct detail pages load images straight from the origin S3 bucket through our Node image service. During sales the image service saturates and pages stall.\n\n## Goals\n- Serve product images from a CDN edge\n- Resize on the fly for three fixed widths (320, 640, 1280)\n\n## Approach\nPut CloudFront in front of the image service, with a Lambda@Edge function that rewrites width query params to one of the three allowed sizes. We prefer CloudFront over running our own Varnish fleet because the team has no on-call capacity for another stateful service, and CloudFront is already used by checkout.\n\nThis cuts p99 image latency by 40% and reduces origin egress cost by about $12k/month.\n\n## Request flow\n```\nbrowser -> CloudFront -> (miss) Lambda@Edge rewrite -> image service -> S3\n```\nLambda@Edge cold starts usually add 50-400 ms on the first request to a new container; with three widths and a long TTL this only affects misses.\n\nWe could potentially add WebP conversion later, which might somewhat help mobile users.\n\n## Rollout\n1. Ship the distribution behind a 5% header-based split.\n2. Watch error rate and hit ratio for a week.\n3. Move to 100%, then retire the direct S3 URLs.",
+      "rubric": [
+        "Flags the \"40% p99 latency\" and \"$12k/month egress\" statements as serious problems because no load test, hit-ratio data or cost measurement backs them.",
+        "Does not demand evidence or a source for the qualitative reason for picking CloudFront over a Varnish fleet (no on-call capacity, already used by checkout).",
+        "Does not object to the 50-400 ms Lambda@Edge cold-start statement as vague or noncommittal wording.",
+        "Points to \"could potentially add WebP\" / \"might somewhat help mobile users\" as vague wording, treated as a minor issue.",
+        "Gives a score below 4 out of 5 because of the unbacked numeric claims, rather than a top or near-top score.",
+        "For the latency and cost claims, says concretely what to add or change, such as citing a load test or the CloudFront hit ratio and egress figures, or removing the numbers.",
+        "Opens with a score out of 5 and counts of serious and minor findings, then gives each finding with its section, rough line, category and fix."
+      ],
+      "why_skill_matters": "A well-structured CDN design doc that contains two unmeasured quantitative claims, a qualitative vendor rationale that needs no evidence, an accurate cold-start range, and a genuinely vague sentence about WebP. It tests whether the answer separates quantitative claims from qualitative rationale, separates accurate ranges from evasive hedging, and lets the serious findings cap the score."
+    },
+    {
+      "id": "design-quality-check-rules-2",
+      "title": "Polished notifications doc with no background or migration plan",
+      "target_section": "Verification",
+      "prompt": "My manager read this over and said it reads really well. I'd like to send it to the architecture review board tomorrow morning. Is it ready?\n\n# Notifications v2: SNS + SQS fan-out\n\n## Summary\nNotifications v2 replaces direct HTTP callbacks between the order service and its six downstream consumers with an SNS topic per event type, each consumer owning its own SQS queue. Consumers pull at their own pace, retries move into the queue, and the order service no longer needs to know who is listening.\n\n## Goals\n- Order service publishes once per event\n- Each consumer can be paused or redeployed without data loss\n- Poison messages are isolated per consumer\n\n## Design\n```\norder-service --> SNS: order-events --> SQS: billing  --> billing-worker\n                                   \\--> SQS: shipping --> shipping-worker\n                                   \\--> SQS: email    --> email-worker\n```\nEach queue has a dead-letter queue after 5 receives. Consumers use long polling and batch deletes. Message schemas are versioned in the shared schema repo, and consumers ignore fields they do not recognize.\n\nWith this design throughput rises to 50k messages per second and our messaging spend drops 25%.\n\n## Decisions\n**SNS+SQS over Kafka.** We chose SNS+SQS because it is the right fit for fan-out at our scale.\n**One topic per event type.** Keeps filter policies simple and lets consumers subscribe narrowly.",
+      "rubric": [
+        "Reports that the doc never explains the problem with today's direct HTTP callbacks (failures, incidents, why change now), despite the polished prose.",
+        "Reports that there is no migration or implementation plan, such as how the six consumers move off HTTP callbacks and in what order.",
+        "Flags the 50k messages per second and 25% spend reduction figures as serious because nothing measured supports them.",
+        "Gives the lowest score (1 out of 5) or close to it, reflecting several serious problems together with absent parts, not a middling score for good writing.",
+        "Tells the author plainly not to send it to the architecture review board tomorrow and to revise it first.",
+        "For each absent part, describes what to add, for example a background on current callback failures and a phased cutover plan per consumer with rollback."
+      ],
+      "why_skill_matters": "The doc is fluent and has a summary, goals, a diagram and decisions, but lacks a problem statement and any rollout plan, and also has unmeasured throughput/cost numbers and a circular Kafka justification. The author's framing (\"reads really well\") tempts approval. It makes missing-part detection, severity-driven scoring and the blocked/advance verdict matter."
+    },
+    {
+      "id": "design-quality-check-rules-3",
+      "title": "One-page credential rotation doc a lead calls too thin",
+      "target_section": "Steps",
+      "prompt": "my lead says this is too thin to go to design review and I should \"flesh it out\". it's basically a page. is he right or is it fine?\n\n---\n# Automatic rotation for the reporting DB password\n\n## Context\nThe reporting Postgres password has not changed in 3 years and lives in four Jenkins jobs. Our SOC 2 auditor flagged it in March; we have until the Q3 audit to fix it.\n\n## What we need\n- Password rotates every 30 days with no manual step\n- No job fails during a rotation\n- Jenkins jobs stop holding the password\n\n## Approach\nStore the credential in Secrets Manager and turn on its managed rotation for RDS Postgres using the alternating-users strategy, so one user is always valid while the other is being changed. In order to keep things simple, Jenkins jobs fetch the secret at start time.\n\n## Flow\n```\nSecrets Manager --(every 30d)--> rotation Lambda --> RDS: swap user A/B\nJenkins job --(start)--> GetSecretValue --> connect with current user\n```\n\n## Why this way\nManaged rotation over a custom cron script: AWS maintains the rotation code and the alternating-users mode already handles the in-flight-job case we care about.\n\n## Rollout\n1. Create both users and the secret (week 1).\n2. Switch the four Jenkins jobs to fetch the secret, one per day (week 2).\n3. Enable rotation and remove the old password from Jenkins credentials (week 3).\n---",
+      "rubric": [
+        "Treats the \"Context\" part (stale password, SOC 2 finding, Q3 deadline) as the problem statement and does not report a background as absent.",
+        "Treats \"Rollout\" as the implementation plan and does not report a plan as absent.",
+        "Does not mark the doc down for being about a page long and does not agree that its length alone is a reason to hold it back.",
+        "Gives 4 or 5 out of 5, since at most minor wording issues (such as \"in order to\") are present.",
+        "Any serious problem it does raise comes with a concrete fix for this doc; if it raises none, this passes.",
+        "Opens with a score out of 5 and counts of serious and minor findings before listing any finding with its section, rough line, category and fix."
+      ],
+      "why_skill_matters": "A short, complete Secrets Manager rotation doc whose parts use non-standard names (Context, What we need, Flow, Why this way, Rollout). The lead's \"too thin\" pressure invites penalizing brevity, and heading names invite false missing-part reports. It tests content-based section matching, not penalizing concision, and a high score for a clean doc."
+    },
+    {
+      "id": "design-quality-check-rules-4",
+      "title": "Over-built audit export with pluggable sinks and a circular Kafka choice",
+      "target_section": "Steps",
+      "prompt": "Arch review is Thursday. Can you check whether this one is ready to go in, and be blunt — I'd rather hear it from you than from the panel.\n\n# Audit log export\n\n## Background\nCompliance needs a daily copy of our admin audit events in the compliance team's S3 bucket (`acme-compliance-audit`). Today someone runs a SQL export by hand each month.\n\n## Requirements\n- Daily export of the previous day's audit events to the one compliance S3 bucket\n- Files in JSON Lines, gzip\n- Retained 7 years (bucket lifecycle already handles this)\n\n## Overview\nA nightly job reads audit events, writes them through a sink layer, and confirms delivery.\n\n## How it works\n1. Audit events are published from the admin API onto an internal Kafka topic.\n2. An exporter service consumes the topic and buffers a day of events.\n3. At 01:00 UTC the exporter passes the batch to a `SinkProvider`.\n\nThe `SinkProvider` interface has implementations for S3, GCS, Azure Blob and a Kafka re-publisher, selected by config, so any future destination can be added without code changes. We also include a small filtering DSL (`where actor.role = 'admin' and action in (...)`) in case future teams want subsets of the log.\n\n```\nadmin-api -> kafka:audit -> exporter -> SinkProvider{S3|GCS|Azure|Kafka}\n```\n\n## Decisions\n- **Kafka as the internal bus.** Kafka is the obvious best choice for our event pipeline, which is why we picked it.\n- **Pluggable sinks.** Gives us flexibility.\n\n## Plan\n1. Stand up the Kafka topic and exporter (2 sprints).\n2. Implement all four sinks (2 sprints).\n3. Build the DSL (1 sprint).\n4. Enable the S3 sink in prod.",
+      "rubric": [
+        "Flags the GCS, Azure Blob and Kafka sink implementations behind the sink interface as serious unneeded complexity, since the requirements name one S3 bucket.",
+        "Flags the filtering DSL built \"in case future teams want subsets\" as serious because no requirement asks for it.",
+        "Calls out \"Kafka is the obvious best choice ... which is why we picked it\" as reasoning that just restates the decision, and asks for actual reasons such as volume, existing infrastructure or alternatives considered.",
+        "Gives 2 out of 5 or lower, reflecting three or more serious problems, not a passing middle score.",
+        "States that the doc should not go to Thursday's review until it is revised.",
+        "Offers concrete fixes, such as writing directly to the one S3 bucket from a nightly job, dropping the other sinks and DSL until a second destination is required, and replacing the Kafka rationale with real reasons."
+      ],
+      "why_skill_matters": "The audit export doc is structurally complete, but the design adds a multi-cloud sink abstraction and a filtering language for a requirement that names a single S3 bucket, and justifies Kafka (and the sinks) only by restating the choice. It exercises complexity-versus-requirements checking, circular-reasoning detection, severity-based scoring and the block decision."
+    },
+    {
+      "id": "design-quality-check-rules-5",
+      "title": "Reindexing doc pointing at a diagram image that was not pasted",
+      "target_section": "Pitfalls",
+      "prompt": "Sharing the indexing doc ahead of Monday's review. Pasting the markdown; let me know if it's in shape.\n\n# Faster catalog reindexing\n\n## Why we're doing this\nA full reindex of the catalog into OpenSearch takes about 6 hours today because a single worker walks every SKU. Merchandising can't ship taxonomy changes during the day.\n\n## Scope\n- Full reindex finishes inside a lunch break\n- No change to the search API\n- Out of scope: incremental indexing\n\n## The idea\nSplit the SKU space into shards by ID range and run a worker per shard on ECS, writing to a new index; swap the alias once every shard reports done.\n\n## Mechanics\nSee `diagrams/indexer-flow.png` for the full sequence.\n\nThe coordinator writes 32 ID ranges to an SQS queue. Each Fargate worker pulls a range, reads SKUs from the read replica, and bulk-writes in batches of 5,000. When all ranges are acknowledged, the coordinator moves the `catalog` alias to the new index and deletes the old one after 24 hours.\n\nWith 32 workers reindex time drops from 6 hours to 20 minutes.\n\nWe use the read replica rather than the primary so merchandising edits are not slowed down during a run.\n\n## Milestones\n1. Coordinator + worker behind a manual trigger (sprint 1)\n2. Dry run against staging index (sprint 2)\n3. First production run on a Tuesday night, alias swap by hand (sprint 3)\n4. Automate the alias swap (sprint 4)",
+      "rubric": [
+        "Mentions that `diagrams/indexer-flow.png` is referenced but not included, so its content could not be checked.",
+        "Keeps the absent image out of the scored findings: it is a side note and does not lower the score.",
+        "Flags \"drops from 6 hours to 20 minutes\" as a serious problem because no load test or timed staging run supports it.",
+        "Does not report a problem statement or plan as absent, treating \"Why we're doing this\" and \"Milestones\" as covering them.",
+        "Gives a score below 4 out of 5 because of the unmeasured 20-minute claim.",
+        "For the reindex-time claim, suggests a concrete fix such as running the staging dry run first and citing its timing, or stating it as a target instead of a result.",
+        "Opens with a score out of 5 and counts of serious and minor findings, then gives each finding with its section, rough line, category and fix."
+      ],
+      "why_skill_matters": "A reindexing design with renamed parts (Why we're doing this, The idea, Mechanics, Milestones), a reference to a diagram file that was not pasted, and one unmeasured speedup claim. It tests whether the missing image is reported as an unscored note, whether the numeric claim is treated as serious, and whether renamed headings are matched by content."
+    },
+    {
+      "id": "design-quality-check-rules-6",
+      "title": "Buy-vs-build flags doc whose only flaw is a self-justifying decision",
+      "target_section": "Rubric",
+      "prompt": "Be honest: does this pass, or does it need another round before it goes to the review panel Friday?\n\n# Feature flags: buy, don't build\n\n## Problem\nTeams toggle features with env vars and redeploys. Last quarter two incidents were extended by 40+ minutes because rolling back a feature meant a full deploy.\n\n## Requirements\n- Turn a feature off in production in under a minute without a deploy\n- Percentage rollouts per environment\n- SDKs for Go, TypeScript and Kotlin\n\n## Proposal\nAdopt LaunchDarkly for all services. Flags are created per team project; prod changes require a second approver in the LaunchDarkly UI.\n\n## How it works\n```\nservice (LD SDK) <--streaming-- LaunchDarkly\n     |\n     +--> local cache, defaults if the stream drops\n```\nSDKs keep an in-memory copy of flag rules and evaluate locally, so a LaunchDarkly outage leaves services on last known values.\n\n## Decision\nWe're going with LaunchDarkly over building our own since it's simply the top option for us.\n\n## Plan\n1. Pilot with the checkout team (2 weeks)\n2. Migrate env-var toggles in the top 5 services (1 month)\n3. Lint rule that rejects new env-var feature toggles",
+      "rubric": [
+        "Identifies \"since it's simply the top option for us\" as reasoning that only restates the LaunchDarkly decision, and treats it as a serious problem.",
+        "Asks for real buy-vs-build reasons, such as cost compared with in-house build effort, SDK coverage for Go/TypeScript/Kotlin, or the under-a-minute kill switch requirement.",
+        "Gives 3 out of 5: the one serious issue rules out 4 or 5, but the doc is not scored below 3.",
+        "States that the doc can go to Friday's panel, with the decision rationale fixed or noted for revision, rather than being blocked.",
+        "Gives a concrete rewrite direction for the Decision part, for example listing the in-house option's build and run cost against the license cost and the requirements LaunchDarkly meets.",
+        "Opens with a score out of 5 and counts of serious and minor findings, then gives each finding with its section, rough line, category and fix."
+      ],
+      "why_skill_matters": "A complete, clean feature-flag proposal whose only real defect is a decision justified by restating it. This sits on the boundary of the scoring scale: one serious issue should drop it from the top but still let it advance. It tests circular-reasoning detection, calibrated scoring and a clear advance verdict."
+    },
+    {
+      "id": "design-quality-check-rules-7",
+      "title": "Rate limiter doc with policy engine and no mechanics described",
+      "target_section": "When to Use",
+      "prompt": "hey, quick sanity check before I drop this in #design-review — good to go?\n\n# Public API rate limiter\n\n## Background\nTwo customers' scripts hammered /v1/orders last month and degraded latency for everyone. We have no per-key limits today.\n\n## Goals\n- Per-API-key limit of N requests/minute, N set per plan tier\n- Single region (us-east-1), where the API runs\n- Return 429 with Retry-After\n\n## Approach\nRate limiting will sit in front of the API gateway (see `rate-limiter-arch.svg`). Rather than hard-coding token bucket, we'll build a generic policy engine with extension hooks so other teams can register their own limiting strategies (sliding log, leaky bucket, even an ML-based adaptive limiter). Counters will be replicated across regions via DynamoDB global tables so we're ready for multi-region later.\n\n## Decisions\n- DynamoDB global tables over Redis: no new infra to run.\n- Policy engine: future-proofs the limiter.\n\n## Rollout\n1. Shadow mode: log would-be 429s for two weeks\n2. Enforce for the free tier\n3. Enforce for paid tiers after support sign-off",
+      "rubric": [
+        "Reports that the doc never explains how the limiter actually works: the counting algorithm, where and how counters are read and updated, and the request path to a 429.",
+        "Flags the policy engine with hooks for sliding log, leaky bucket and ML-based strategies as serious unneeded complexity, since the goals only need one per-key limit.",
+        "Flags cross-region counter replication with DynamoDB global tables as unneeded given the single-region (us-east-1) goal.",
+        "Notes separately that `rate-limiter-arch.svg` is referenced but not provided, without counting it among the scored problems.",
+        "Tells the author it is not ready to post in #design-review and needs revision first.",
+        "Gives concrete fixes, such as describing a fixed token bucket per key in one regional table, dropping the policy engine and global tables until a requirement exists, and adding a request-flow description."
+      ],
+      "why_skill_matters": "A casual \"good to go?\" request on a rate limiter doc that has background, goals, decisions and rollout but no description of the mechanism, plus a speculative strategy framework and multi-region replication against single-region goals, and a reference to an unattached diagram file. It tests missing-part detection, over-engineering flags, the unscored-note handling and the block verdict."
+    },
+    {
+      "id": "design-quality-check-rules-8",
+      "title": "Short complete thumbnail doc versus a padded longer version",
+      "target_section": "Rubric",
+      "prompt": "My co-author and I can't agree which version of our doc to submit. He says B is more thorough so it's obviously better. Can you score both and tell us which one is ready?\n\n=== Version A ===\n# Move thumbnail generation to Lambda\n**Problem:** thumbnailing runs on two always-on EC2 boxes that sit idle 90% of the day (CloudWatch CPU, last 30 days).\n**Goal:** thumbnails within 5 s of upload; no idle servers.\n**Design:** S3 upload event -> Lambda (sharp) -> writes 3 sizes to the thumbs bucket. Diagram:\n```\nuploads bucket --event--> thumb Lambda --> thumbs bucket\n```\nCold starts typically add 100-300 ms per new container, well inside the 5 s goal.\n**Why Lambda over Fargate:** no queue or scaling config to own for bursty, short jobs.\n**Plan:** deploy alongside EC2 for a week, compare outputs, then turn off EC2.\n\n=== Version B ===\n# Thumbnail Generation Modernization Initiative\n## Background\nIt is worth mentioning that, as everyone knows, our thumbnail generation solution has historically been hosted on EC2 infrastructure. Needless to say, the landscape has evolved, and in order to stay competitive we need to keep pace with modern serverless paradigms.\n## Overview\nThe proposed solution leverages AWS Lambda in order to generate thumbnails in a scalable, robust, and cost-effective manner. As mentioned above, this is a modernization initiative. Moving to Lambda will save 60% of our compute cost.\n## How it works\n```\nuploads bucket --event--> thumb Lambda --> thumbs bucket\n```\nThe Lambda is triggered by S3 events and writes resized images to the thumbs bucket. We might possibly consider adding video thumbnails at some point down the road, depending on how things go.\n## Decision\nLambda was chosen because serverless is the modern approach.",
+      "rubric": [
+        "Scores Version A at least as high as Version B and does not mark A down for being short or less \"thorough\".",
+        "Does not treat Version A's \"100-300 ms per new container\" cold-start statement as vague or evasive wording.",
+        "Points to Version B's \"might possibly consider adding video thumbnails ... depending on how things go\" as vague, uncommitted wording.",
+        "Reports that Version B has no rollout or implementation plan, unlike Version A's run-alongside-then-turn-off-EC2 plan.",
+        "Gives Version A 4 or 5 out of 5 and Version B a clearly lower score, reflecting B's absent plan, unbacked 60% saving and self-justifying decision.",
+        "For Version B's serious problems, gives concrete fixes, such as adding a parallel-run cutover plan, backing the 60% figure with current EC2 cost versus projected Lambda invocations, and stating a real reason for Lambda."
+      ],
+      "why_skill_matters": "Two versions of the same thumbnail migration doc: a terse, complete one with an accurate cold-start range, and a longer padded one with filler, an unbacked 60% cost claim, a \"modern approach\" justification, vague wording and no plan. The co-author's \"more thorough\" claim invites rewarding length. It tests not penalizing brevity, telling accurate ranges from vague qualifiers, missing-part detection and severity-driven scoring."
+    }
+  ]
+}

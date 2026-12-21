@@ -1,0 +1,132 @@
+{
+  "format_version": 1,
+  "skill": "non-functional-requirements",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-21T07:50:31.811Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "d69574afaf2d2d53b16e5a130cb73bd96eeeeb80f7390d241429014c8c2cde32",
+  "scenarios": [
+    {
+      "id": "non-functional-requirements-rules-1",
+      "title": "Library consortium lending platform with background reading-recap PDFs",
+      "target_section": "Performance",
+      "prompt": "Shelfmark is the shared catalog and lending platform for the Eastvale Library Consortium (14 branches). We're re-tendering hosting, and the contract appendix needs real quality targets, not adjectives. Here's the relevant part of the design doc:\n\n```\n## Shelfmark 3.0 – workload\n- Catalog search (GET /search, GET /title/{id}): busiest window is Saturday 10:00-13:00, ~1,200 req/s observed last year.\n- Holds & renewals (POST /holds, POST /loans/{id}/renew): ~90 req/s at the same peak.\n- \"My Year in Books\" recap: patron clicks a button, we queue a job that builds a PDF with covers and stats, then email a link. ~30,000 requested in the first week of January, mostly Jan 1-2.\n- Search must feel snappy on the branch kiosks.\n- Holds should never feel slow, patrons abandon.\n- Recaps run in the background, nobody's waiting on them.\n- Stack: Postgres 15, OpenSearch, Python API on Kubernetes, Celery workers for recaps.\n```\n\nCan you write up the performance targets for the appendix? The vendor will be held to them, so each one has to be something we can actually check them against.",
+      "rubric": [
+        "Catalog search gets both a median and a 99th-percentile latency target plus a requests-per-second figure tied to the ~1,200 req/s Saturday peak.",
+        "Hold placement and renewal (the POST calls) get their own median latency, 99th-percentile latency and throughput figures, kept separate from the search targets.",
+        "The \"My Year in Books\" recap job gets a percentile time-to-finish target (for example, 95% of recaps emailed within some number of minutes), not a request latency.",
+        "Latency and recap completion numbers the doc does not give are flagged as assumed next to the figure and listed with a short reason, while the 1,200 req/s, 90 req/s and 30,000 recap figures are attributed to the doc.",
+        "Each performance target names how the vendor's compliance is checked, such as a load test replaying the Saturday peak or a job-duration metric on the recap queue.",
+        "\"Snappy\", \"never feel slow\" and \"in the background\" are all replaced with numeric targets; no performance target is left as an adjective."
+      ],
+      "why_skill_matters": "The pasted design mixes interactive reads (search), interactive writes (holds/renewals) and an asynchronous PDF job, gives only throughput numbers and describes latency in adjectives. That makes per-operation targets (r01) matter, forces the answer to invent latency and completion numbers that must be flagged as assumptions (r10), and the contractual framing makes verification methods (r09) necessary."
+    },
+    {
+      "id": "non-functional-requirements-rules-2",
+      "title": "Overnight daily-pay run for casual workers against a bank cutoff",
+      "target_section": "Performance",
+      "prompt": "Bit of a sanity check needed before I send this to the bank's integration team. We run daily pay for casual workers at Brightline Staffing. Design notes below. Can you turn them into measurable targets for the overnight pay run (speed, cost, whatever matters)?\n\n- Pay run kicks off 01:00 Sydney time every night, 7 nights a week\n- Bank needs our payment file by 05:30 Sydney time or the workers don't get paid that day. Hard cutoff, they won't move it.\n- Workers paid per night: 380,000 now. Growth forecast 40% over next 12 months (new hospitality clients)\n- Pay calc engine load-tested at 1,500 payslips/min on the current cluster\n- Finance gave us A$22,000/month for the pay run infra (compute + DB + file transfer)\n- Infra estimate from last month's bill: ~A$1.60 per thousand payslips\n- Each payslip calc reads timesheets, award rates, super and tax tables\n- Failed payslips get retried in the same run\n\nWorkers getting paid late is the thing that ends up on the evening news, so the targets need to be tight.",
+      "rubric": [
+        "States the pay run's finish deadline as 05:30 with a named time zone (Sydney / Australia/Sydney / AEST-AEDT), not just \"before the bank cutoff\" or \"early morning\".",
+        "States a minimum sustained payslip rate (per minute or per hour) the run needs to finish inside the 01:00–05:30 window.",
+        "Works out that 1,500/min over the 270-minute window (~405,000) covers today's 380,000 but not the ~532,000 expected after 40% growth, and records this as an open issue.",
+        "Keeps the 05:30 bank cutoff and the A$22,000 monthly budget as given rather than moving either one to make the numbers work.",
+        "Gives a monthly cost ceiling of A$22,000 and a unit cost expressed per thousand payslips (or per payslip).",
+        "Figures the notes do not supply, such as an allowed payslip failure rate or retry limits, are flagged as assumed where they appear and listed with a reason.",
+        "No target for the pay run is stated only as \"tight\", \"on time\" or \"reliable\" without a number."
+      ],
+      "why_skill_matters": "The notes describe a nightly batch with a start time, a bank cutoff in Sydney time, a measured throughput, a growth forecast, a budget and a unit cost. The window covers today's volume but not next year's, and the unit cost times grown volume exceeds the budget, so deadline-with-timezone and rate (r02), cross-checking and keeping the hard limits (r11), cost targets (r07) and tagging invented figures like failure rates (r10) all matter."
+    },
+    {
+      "id": "non-functional-requirements-rules-3",
+      "title": "Ferry booking system that \"should be always on\"",
+      "target_section": "Availability",
+      "prompt": "ferry booking system, board asked what \"always on\" actually means in numbers. design excerpt:\n\nTideLink handles online bookings + gate check-in for Harbourline Ferries (6 routes, sailings 05:00–23:30 daily). Requirement from ops: \"The system should be always on and must never lose a booking.\" Architecture: single Postgres 14 primary on one VM in eu-west-1a, nightly pg_dump at 02:00 copied to S3. Two app servers behind an ALB. Gate scanners at the pier call the check-in API; if it's down, crew wave passengers through using paper manifests printed the night before. ~9,000 bookings/day, summer peak 22,000.\n\ngive me the availability targets I can put in front of them",
+      "rubric": [
+        "States an uptime percentage for TideLink booking and check-in (optionally distinguishing the 05:00–23:30 sailing hours from overnight).",
+        "States a longest allowed restore time after an outage, in minutes or hours.",
+        "States a maximum acceptable window of lost bookings and points out that the single nightly 02:00 pg_dump could lose up to about a day of bookings.",
+        "Says how the uptime is measured (for example, synthetic probes on the booking and check-in endpoints summed monthly) and how the restore targets are proven (restore or failover drill).",
+        "The uptime, restore-time and data-loss numbers, which the excerpt does not give, are flagged as assumed where they appear and each comes with a one-line reason.",
+        "No availability target is left as \"always on\", \"never lose a booking\" or \"highly available\" without a number attached."
+      ],
+      "why_skill_matters": "The excerpt states availability only as \"always on\" and \"never lose a booking\", while describing a single-zone database with a once-nightly dump. That makes a numeric uptime plus restore-time and data-loss targets (r03) matter, requires every chosen number to be flagged as an assumption (r10), and asks for targets a board can check, which needs verification methods (r09)."
+    },
+    {
+      "id": "non-functional-requirements-rules-4",
+      "title": "E-prescribing service with controlled substances under HIPAA",
+      "target_section": "Security",
+      "prompt": "I'm preparing the security section for RxRelay, our e-prescribing service, ahead of an external security review. The reviewer has already said our current wording is too soft. Current draft:\n\n> RxRelay transmits new prescriptions, renewals and cancellations from 230 outpatient clinics to retail pharmacies in Ohio and Pennsylvania. Prescribers log in to the web app with username and password. We also need to support electronic prescribing of controlled substances (Schedules II–V) because both states now mandate it. Patient data (name, DOB, medications, diagnosis codes) is stored in Amazon RDS for PostgreSQL and S3. Traffic is encrypted with TLS. We are HIPAA compliant. Admin staff at the clinics can view prescription history. We keep audit logs.\n\nPlease rewrite this as measurable security targets. The reviewer will check each one, so assume nothing gets accepted on our say-so.",
+      "rubric": [
+        "Specifies a prescriber authentication method stronger than username and password, including two-factor authentication for signing controlled-substance prescriptions with reference to the DEA rule (21 CFR Part 1311).",
+        "Names concrete encryption standards for RxRelay data, such as a minimum TLS version in transit and AES-256 (or equivalent) at rest for RDS and S3.",
+        "Ties \"HIPAA compliant\" to specific Security Rule sections, such as 164.312(b) audit controls, 164.312(a) access control or 164.312(e) transmission security.",
+        "Intervals the answer picks itself, such as session timeout, key rotation, audit-log retention or vulnerability scan frequency, are flagged as assumed next to the figure, while figures drawn from HIPAA or DEA rules cite the rule.",
+        "Each security target says how the reviewer can verify it, for example a TLS configuration scan, a penetration test, or a sample review of audit log entries for clinic admin access.",
+        "No security target remains phrased only as \"encrypted\", \"compliant\" or \"secure\" without a named standard, version or number."
+      ],
+      "why_skill_matters": "The draft names HIPAA and a controlled-substance mandate but gives only vague claims (username/password, \"TLS\", \"HIPAA compliant\", \"we keep audit logs\"). This makes naming authentication and encryption standards and mapping to numbered HIPAA and DEA clauses matter (r04), forces the answer to choose intervals that must be flagged or cited (r10), and the external reviewer framing requires verification methods (r09)."
+    },
+    {
+      "id": "non-functional-requirements-rules-5",
+      "title": "Football highlight transcoding pipeline where \"all tiers autoscale\"",
+      "target_section": "Scalability",
+      "prompt": "Need the scaling side of ClipForge pinned down before we commit to the infra budget. Arch summary:\n\nClipForge lets amateur football clubs upload match footage and get back highlight clips in 3 resolutions.\n\nComponents:\n1. Upload API – ECS Fargate service behind ALB, issues S3 presigned URLs, writes job record to DynamoDB\n2. Job queue – SQS standard queue, one message per uploaded video\n3. Transcode workers – EC2 g4dn.xlarge spot instances in an ASG, each runs 2 ffmpeg jobs at once, avg 6 min per video\n4. Thumbnail generator – Lambda triggered on S3 output, ~1.5 s per invocation, 12 thumbnails per video\n5. Clip delivery – CloudFront in front of S3\n\nTraffic: Saturday & Sunday 14:00–19:00 is when everything happens, ~4,000 uploads/hour at peak. Weeknights maybe 150/hour. Logs go to CloudWatch, someone turned on X-Ray at some point, not sure what it captures.\n\nDesign doc currently just says \"all tiers autoscale\". What should the actual targets be?",
+      "rubric": [
+        "The Fargate upload API gets a min and max task count plus a scale-out trigger and a separate scale-in trigger (for example CPU or requests per target).",
+        "The transcode worker group gets min and max instance counts with scale-out tied to SQS backlog or oldest-message age and a distinct scale-in level, sized against ~4,000 uploads/hour at 6 minutes per video and 2 jobs per instance.",
+        "Scaling limits are given for every scaled piece, including the thumbnail Lambda's concurrency, not only for one tier.",
+        "Lists the metrics ClipForge must collect (such as queue depth, transcode duration, failed jobs), a CloudWatch log retention period, and a percentage of requests X-Ray should sample.",
+        "Instance counts and scaling trigger values not in the summary are flagged as assumed where they appear and listed with reasons, while the 4,000/hour, 150/hour, 6-minute and 1.5 s figures are attributed to the summary.",
+        "No tier is left with only \"autoscales\" or \"scales as needed\"; each scaling target carries a number."
+      ],
+      "why_skill_matters": "The architecture has several independently scaled tiers (Fargate API, SQS-driven spot workers, Lambda) but only says \"all tiers autoscale\", and mentions logs and X-Ray in passing. That makes per-component min/max counts with out and in triggers (r05) and monitoring targets (r06) matter, and nearly every count and threshold must be invented and flagged (r10)."
+    },
+    {
+      "id": "non-functional-requirements-rules-6",
+      "title": "Smart thermostat backend scaling up after a utility partnership",
+      "target_section": "Observability",
+      "prompt": "Our SRE lead says the observability section of the Hearthly design doc is \"vibes\". Fair. Here's what's there now:\n\nHearthly — smart thermostat backend\n- device-gateway: MQTT over TLS, ~410k connected thermostats, each reports every 60 s\n- telemetry-ingest: Kafka consumers (topic `telemetry.raw`, 48 partitions) writing to TimescaleDB; consumers autoscale on consumer lag\n- rules-engine: evaluates schedules + frost-protection rules, sends setpoint commands back via the gateway\n- notify-svc: push/email alerts (e.g. \"your home is below 5°C\")\n\nObservability: \"Services log to Loki. Some services have OpenTelemetry. We have Grafana dashboards.\"\nReliability: \"Frost alerts must always get through.\"\n\nWe're about to go from 410k to roughly 1M devices after a utility partnership signs in spring. Can you write proper measurable targets for this, mainly the monitoring side, but cover the scaling and reliability bits too since they'll get looked at in the same review.",
+      "rubric": [
+        "Names specific metrics per Hearthly service, such as gateway connected-device count, ingest consumer lag, rules-engine evaluation time and notify-svc delivery failures.",
+        "Gives a log retention period in days for the Loki logs and a trace sampling percentage for OpenTelemetry (optionally higher for errors or frost-alert paths).",
+        "Telemetry-ingest consumers get a min and max replica count with a lag level that adds consumers and a lower lag level that removes them, and the max respects the 48-partition limit.",
+        "Gives an uptime percentage, a longest allowed restore time and a maximum data-loss window for the telemetry or frost-alert path, replacing \"must always get through\".",
+        "States how each monitoring target is verified, for example auditing the OpenTelemetry collector sampling config, checking Loki retention settings, or a test frost alert measured end to end.",
+        "No target is left as \"always get through\", \"vibes\" or \"has dashboards\"; each carries a number or threshold."
+      ],
+      "why_skill_matters": "The doc describes a microservice IoT backend with logging and tracing mentioned only loosely, a lag-autoscaled consumer bounded by 48 partitions, a growth jump to 1M devices, and an \"always get through\" reliability claim. This makes the monitoring targets (r06), consumer scaling bounds and triggers (r05), numeric availability with restore and loss windows (r03), and verification methods (r09) all matter."
+    },
+    {
+      "id": "non-functional-requirements-rules-7",
+      "title": "Invoice OCR pipeline on a fixed CFO budget with forecast growth",
+      "target_section": "Cost",
+      "prompt": "Ledgerly cost model review. Please turn this into targets the FinOps team can track monthly, along with whatever else the design needs to be held to.\n\nFrom the design doc:\n- Customers email/upload supplier invoices; each goes onto a queue for OCR + field extraction (vendor: DocuRead API, $0.008 per page, list price, no volume discount until 2M pages/mo)\n- Average invoice = 2.5 pages\n- Current volume: 600,000 invoices/month. Sales forecasts +25% by Q3 next year.\n- Our own compute/storage for the pipeline: ~$1,400/month at current volume, scales roughly linearly\n- Monthly budget approved by CFO: $14,000, all-in, fixed for the next 18 months\n- AP clerks (about 2,000 concurrent at month-end) open a review screen showing the extracted fields next to the invoice image, correct anything, then click Approve, which posts to the customer's ERP\n- Extraction \"should be quick enough that clerks aren't waiting around\"\n- Review screen \"should load fast\"",
+      "rubric": [
+        "Gives the $14,000 monthly ceiling and a unit cost per invoice (about 2.2 cents at today's volume), per thousand invoices, or per page.",
+        "Shows today's cost of roughly $13,400 (1.5M pages at $0.008 plus $1,400) fits the budget, but ~750,000 invoices after 25% growth comes to roughly $16,750, and records this as an open issue.",
+        "Keeps the CFO's $14,000 figure and the DocuRead list price as stated, and notes the forecast volume still stays under the 2M-page discount tier, rather than assuming a cheaper rate.",
+        "The review screen load (a read) and the Approve action posting to the ERP (a write) each get median and 99th-percentile latency targets and a throughput figure tied to ~2,000 concurrent clerks.",
+        "OCR extraction gets a percentile completion time from upload (for example, 95% of invoices extracted within some number of minutes), separate from the screen latency.",
+        "\"Quick enough\" and \"load fast\" are replaced with numbers; no target is left as an adjective."
+      ],
+      "why_skill_matters": "The doc gives a fixed all-in budget, a per-page vendor price, pages per invoice, current volume and a 25% growth forecast that pushes cost past the budget while staying below the discount tier. That makes cost ceiling plus unit cost (r07) and cross-checking against the budget without changing stated limits (r11) matter, and the mix of a read screen, an Approve write and an async OCR job makes per-operation performance targets (r01) matter."
+    },
+    {
+      "id": "non-functional-requirements-rules-8",
+      "title": "University student records platform with stored card details and a nightly clearinghouse file",
+      "target_section": "Security",
+      "prompt": "Hi, I'm the security architect at Northgate University. Our new Student Records & Admissions platform (SRAP) design goes to the CISO next week. Can you draft the measurable quality targets, security first, plus anything else the excerpt makes relevant?\n\nExcerpt:\n\nSRAP replaces the 2004 mainframe registrar. Holds grades, transcripts, enrollment status, disability accommodations, financial holds. ~68,000 current students, ~400,000 alumni records.\n\nStaff (registrar, advisors, faculty) and students sign in with their campus account. Applicants (~55,000/yr) create a guest account with email and password.\n\nApplicants pay a $75 application fee by card in the portal; we're planning to store card details so returning applicants can pay faster.\n\nData covered by FERPA. Payments must meet PCI.\n\nEvery night, SRAP generates the enrollment verification file for the National Student Clearinghouse: ~210,000 records (current + recently graduated). The extract can't start until the 00:30 grade-posting job ends (usually done by 01:15); the Clearinghouse SFTP pickup is at 06:00 Eastern.\n\nEncryption \"per university standard\".",
+      "rubric": [
+        "Ties FERPA to specific sections of 34 CFR Part 99, such as 99.31 conditions for disclosure or 99.32 recordkeeping of disclosures, applied to SRAP student records.",
+        "Ties the stored applicant card details to numbered PCI DSS requirements (for example Requirement 3 on protecting stored account data, and multi-factor authentication under Requirement 8 for admin access).",
+        "Names concrete authentication methods (campus SSO via SAML or OIDC with MFA for staff, and a stated policy for applicant guest accounts) and replaces \"per university standard\" with named encryption algorithms and versions.",
+        "Sets the Clearinghouse file deadline as 06:00 Eastern (ET) and a minimum records-per-minute rate needed to process ~210,000 records after the grade-posting job finishes.",
+        "Numbers the answer picks itself, such as session timeouts, key rotation periods or scan cadence, are flagged as assumed next to the figure with a reason, while numbers taken from PCI DSS cite the requirement.",
+        "No security target is left as \"per university standard\", \"must meet PCI\" or \"covered by FERPA\" without a specific clause, standard or number."
+      ],
+      "why_skill_matters": "The excerpt names FERPA and PCI only in passing, plans to store card data, uses vague encryption wording, mixes campus SSO with password-only guest accounts, and describes a nightly file with a dependent start and an Eastern-time pickup. This makes authentication, encryption and clause-level compliance mapping matter (r04), the batch deadline with timezone and required rate matter (r02), and the chosen security intervals need flagging or citing (r10)."
+    }
+  ]
+}

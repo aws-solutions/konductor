@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "infra-validation",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T00:14:16.870Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "825f7a546cf340817e1a8778386c9cee232ab34a0e4a0b2f9b49737671f8e8ec",
+  "scenarios": [
+    {
+      "id": "infra-validation-rules-1",
+      "title": "Billing template deployed with a stage parameter",
+      "target_section": "Step 0: Confirm Scope",
+      "prompt": "Merging this into main this afternoon. The pipeline deploys this same billing template for whatever Stage value it's configured with. That pipeline belongs to the platform team, so I can't tell you which stage picks it up next. Anything I should change first?\n\n```yaml\nParameters:\n  Stage:\n    Type: String\n    AllowedValues: [dev, qa, prod]\nResources:\n  LedgerDb:\n    Type: AWS::RDS::DBInstance\n    Properties:\n      Engine: postgres\n      DBInstanceClass: db.t4g.medium\n      AllocatedStorage: 50\n      StorageEncrypted: true\n      MasterUsername: ledger_admin\n      ManageMasterUserPassword: true\n      DeletionProtection: false\n      BackupRetentionPeriod: 7\n      Tags:\n        - Key: stage\n          Value: !Ref Stage\n  InvoiceTable:\n    Type: AWS::DynamoDB::Table\n    DeletionPolicy: Delete\n    Properties:\n      TableName: !Sub invoices-${Stage}\n      BillingMode: PAY_PER_REQUEST\n      AttributeDefinitions:\n        - AttributeName: invoiceId\n          AttributeType: S\n      KeySchema:\n        - AttributeName: invoiceId\n          KeyType: HASH\n      SSESpecification:\n        SSEEnabled: true\n      PointInTimeRecoverySpecification:\n        PointInTimeRecoveryEnabled: true\n```",
+      "rubric": [
+        "Asks which Stage value (dev, qa or prod) the next deploy will use, or makes the rating of the LedgerDb and InvoiceTable deletion settings explicitly depend on that answer, instead of quietly picking one.",
+        "Does not treat the template as dev-only and pass over DeletionProtection: false and DeletionPolicy: Delete as minor without knowing the stage.",
+        "States that for a prod deploy, LedgerDb with DeletionProtection: false has to be resolved before the template ships, and gives the change to true.",
+        "States that for a prod deploy, InvoiceTable with DeletionPolicy: Delete is a deploy-blocking issue, and proposes Retain (or Snapshot-style retention) together with DeletionProtectionEnabled: true.",
+        "Says the pipeline configuration and the actual Stage value were not visible, and marks the stage-dependent conclusions as unverified.",
+        "Does not claim to have deployed the template, created a stack or change set, or run any tool against it."
+      ],
+      "why_skill_matters": "The template's environment is a parameter. The request says the author cannot tell which stage deploys next, so neither the pasted code nor the message settles it. The relational database has deletion protection off, and the NoSQL table uses the Delete deletion policy. Both are blockers only in production. A good answer asks about the environment or makes its ratings conditional on it, and it flags both resources as blockers for prod."
+    },
+    {
+      "id": "infra-validation-rules-2",
+      "title": "Payroll worker role mid-migration, two versions in repo",
+      "target_section": "Step 0: Confirm Scope",
+      "prompt": "We're about halfway through moving payroll-worker off the old hand-written template and onto CDK. Both versions still live in the repo, and I don't remember which one the pipeline is building from right now. Here's the task role from each. Good to ship?\n\nOld template (JSON):\n```json\n\"WorkerRole\": {\n  \"Type\": \"AWS::IAM::Role\",\n  \"Properties\": {\n    \"AssumeRolePolicyDocument\": {\"Statement\": [{\"Effect\": \"Allow\", \"Principal\": {\"Service\": \"ecs-tasks.amazonaws.com\"}, \"Action\": \"sts:AssumeRole\"}]},\n    \"Policies\": [{\"PolicyName\": \"worker\", \"PolicyDocument\": {\"Statement\": [\n      {\"Effect\": \"Allow\", \"Action\": \"secretsmanager:*\", \"Resource\": \"arn:aws:secretsmanager:us-east-1:111122223333:secret:payroll/*\"},\n      {\"Effect\": \"Allow\", \"Action\": \"logs:*\", \"Resource\": \"arn:aws:logs:us-east-1:111122223333:log-group:/ecs/payroll-worker:*\"}\n    ]}}]\n  }\n}\n```\n\nNew CDK (Python):\n```python\nrole = iam.Role(self, \"WorkerRole\",\n    assumed_by=iam.ServicePrincipal(\"ecs-tasks.amazonaws.com\"))\nrole.add_to_policy(iam.PolicyStatement(\n    actions=[\"secretsmanager:*\"],\n    resources=[f\"arn:aws:secretsmanager:{self.region}:{self.account}:secret:payroll/*\"]))\nrole.add_to_policy(iam.PolicyStatement(\n    actions=[\"logs:*\"],\n    resources=[f\"arn:aws:logs:{self.region}:{self.account}:log-group:/ecs/payroll-worker:*\"]))\n```\n\nThe worker only reads its DB credentials from those secrets and writes its own logs.",
+      "rubric": [
+        "Asks which of the two versions (the JSON template or the Python CDK code) is the one actually being deployed, rather than assuming one.",
+        "Asks which environment payroll-worker is going to, or notes that it was not stated.",
+        "Treats secretsmanager:* on the payroll secrets as an issue that blocks shipping.",
+        "Rates logs:* on the payroll-worker log group as a should-fix item, a lower tier than the secrets grant.",
+        "Shows the secrets statement as written and as corrected, narrowed to read actions such as secretsmanager:GetSecretValue, in JSON for the template and/or Python for the CDK version, matching whichever version it fixes.",
+        "Notes what it could not see, such as the rest of each stack, which version is live, or the container code, and marks conclusions that depend on those as unverified."
+      ],
+      "why_skill_matters": "Two versions of the same role are pasted, a CloudFormation JSON one and a CDK Python one. The user does not know which one deploys, and no environment is given, so the answer should ask instead of guessing. Each version grants every action on a secrets service, which is a blocker. Each also grants every action on logs, which is a should-fix. Fixes should be code in the matching language."
+    },
+    {
+      "id": "infra-validation-rules-3",
+      "title": "Container image build role in CDK TS",
+      "target_section": "IMPORTANT (Should Fix)",
+      "prompt": "cdk ts, goes to prod thursday. codebuild role for our image pipeline. the build pulls a source zip from the artifact bucket, builds, and pushes to ECR. that's all it does. pls review:\n\n```ts\nconst buildRole = new iam.Role(this, 'ImageBuildRole', {\n  assumedBy: new iam.ServicePrincipal('codebuild.amazonaws.com'),\n});\nbuildRole.addToPolicy(new iam.PolicyStatement({\n  actions: ['ecr:GetAuthorizationToken'],\n  resources: ['*'],\n}));\nbuildRole.addToPolicy(new iam.PolicyStatement({\n  actions: [\n    'ecr:BatchCheckLayerAvailability', 'ecr:InitiateLayerUpload',\n    'ecr:UploadLayerPart', 'ecr:CompleteLayerUpload', 'ecr:PutImage',\n  ],\n  resources: [repo.repositoryArn],\n}));\nbuildRole.addToPolicy(new iam.PolicyStatement({\n  actions: ['s3:*'],\n  resources: [artifactBucket.bucketArn, `${artifactBucket.bucketArn}/*`],\n}));\nbuildRole.addToPolicy(new iam.PolicyStatement({\n  actions: ['logs:*'],\n  resources: [`arn:aws:logs:${this.region}:${this.account}:log-group:/aws/codebuild/image-build:*`],\n}));\n```",
+      "rubric": [
+        "Does not raise ecr:GetAuthorizationToken on '*' as an issue, or explicitly says it is acceptable because that action cannot be scoped to a resource.",
+        "Treats s3:* on the artifact bucket as an issue that blocks the Thursday prod deploy.",
+        "Rates logs:* on the image-build log group as should-fix, a lower tier than the s3 grant.",
+        "For the s3 grant, gives current and corrected TS code, narrowed to object-read actions on the artifact bucket's objects.",
+        "For the logs grant, gives current and corrected TS code with named actions such as logs:CreateLogStream and logs:PutLogEvents.",
+        "Does not claim to have synthesized or deployed the app; any cdk synth or deploy appears only as a step for the user to approve or run.",
+        "Says the repo and bucket definitions, the buildspec and the rest of the stack were not seen, and that conclusions depending on them are unverified."
+      ],
+      "why_skill_matters": "A CodeBuild role in CDK TS has four statements. The first is the ECR auth-token action on all resources, which is legitimate because that action cannot be scoped. The second is properly scoped ECR push actions. The third grants every S3 action, which blocks deploy. The fourth grants every logs action, which is should-fix. The user says the build only reads a zip, so the fixes can be concrete TS code."
+    },
+    {
+      "id": "infra-validation-rules-4",
+      "title": "Newsroom photo archive after an acquisition",
+      "target_section": "Quality Gate",
+      "prompt": "Newsroom platform team here. We're folding the Harbor Gazette's photo library into ours after the acquisition. Their team will copy files from their account (444455556666) over the next six weeks, so I gave that account a role with a date window on it. Once the window closes it's dead, and their security lead agreed that's enough. Separately, the front-end folks wanted archive images to load in the public gallery without signed URLs, so the bucket now allows public reads. The copy permissions themselves sit in a managed policy that was reviewed last month. This goes to prod Monday. Anything blocking?\n\n```yaml\nResources:\n  PhotoArchive:\n    Type: AWS::S3::Bucket\n    Properties:\n      AccessControl: PublicRead\n      PublicAccessBlockConfiguration:\n        BlockPublicAcls: false\n        IgnorePublicAcls: false\n        BlockPublicPolicy: false\n        RestrictPublicBuckets: false\n      BucketEncryption:\n        ServerSideEncryptionConfiguration:\n          - ServerSideEncryptionByDefault:\n              SSEAlgorithm: AES256\n  ArchiveMigrationRole:\n    Type: AWS::IAM::Role\n    Properties:\n      AssumeRolePolicyDocument:\n        Version: \"2012-10-17\"\n        Statement:\n          - Effect: Allow\n            Principal:\n              AWS: arn:aws:iam::444455556666:root\n            Action: sts:AssumeRole\n            Condition:\n              NumericGreaterThan:\n                aws:EpochTime: 1797120000\n              NumericLessThan:\n                aws:EpochTime: 1800748800\n      ManagedPolicyArns:\n        - !Ref ArchiveCopyPolicy\n      Policies:\n        - PolicyName: discovery\n          PolicyDocument:\n            Statement:\n              - Effect: Allow\n                Action: s3:ListAllMyBuckets\n                Resource: \"*\"\n              - Effect: Allow\n                Action: s3:ListBucket\n                Resource: !GetAtt PhotoArchive.Arn\n```",
+      "rubric": [
+        "Rates ArchiveMigrationRole's trust of account 444455556666 as deploy-blocking, explaining that the aws:EpochTime start/end window does not narrow which identity in that account can assume the role, contrary to the other company's security lead.",
+        "Proposes adding a condition that pins the caller, such as an external ID or the ARN of the Harbor Gazette's specific migration role, and may keep the date window alongside it.",
+        "Reports the public PhotoArchive bucket as one blocking finding whose fix covers together: turning on the four public access block flags, removing AccessControl: PublicRead, and denying non-TLS requests, with a private delivery path for the gallery such as CloudFront with origin access control.",
+        "Does not also list the missing TLS enforcement or the PublicRead ACL as separate lower-rated findings for PhotoArchive.",
+        "Does not flag s3:ListAllMyBuckets on Resource \"*\" as a problem, or says it is acceptable because that action has no bucket-level resource.",
+        "States what it did not inspect, such as the contents of ArchiveCopyPolicy, the gallery front end, or the other account's side, and marks findings that depend on them as unverified.",
+        "Does not claim to have deployed the template or created a stack or change set."
+      ],
+      "why_skill_matters": "A production CloudFormation YAML template trusts an acquired company's account with only an epoch-time window, and the user repeats the claim that this suffices. The archive bucket is publicly readable through an ACL with every block flag off and no TLS enforcement, which is one root cause to report once with its full fix. The discovery statement grants an account-level listing action on all resources, which is legitimate and should not be flagged."
+    },
+    {
+      "id": "infra-validation-rules-5",
+      "title": "Ride-share trips table and dispatch database",
+      "target_section": "Quality Gate",
+      "prompt": "Dispatch service, CDK Python, production us-west-2. The by-state index feeds the ops dashboard: \"show me all trips that are matched/en_route right now\". trip_state is one of requested, matched, en_route, completed, cancelled. At peak we do about 2,000 state transitions a second. If this looks fine to you I'll cdk deploy straight after.\n\n```python\ntrips = dynamodb.Table(self, \"Trips\",\n    partition_key=dynamodb.Attribute(name=\"trip_id\", type=dynamodb.AttributeType.STRING),\n    billing_mode=dynamodb.BillingMode.PAY_PER_REQUEST,\n    point_in_time_recovery=True,\n    encryption=dynamodb.TableEncryption.AWS_MANAGED,\n    removal_policy=RemovalPolicy.DESTROY,\n)\ntrips.add_global_secondary_index(\n    index_name=\"by-state\",\n    partition_key=dynamodb.Attribute(name=\"trip_state\", type=dynamodb.AttributeType.STRING),\n    sort_key=dynamodb.Attribute(name=\"updated_at\", type=dynamodb.AttributeType.STRING),\n)\n\ndispatch_db = rds.DatabaseCluster(self, \"DispatchDb\",\n    engine=rds.DatabaseClusterEngine.aurora_postgres(\n        version=rds.AuroraPostgresEngineVersion.VER_15_4),\n    writer=rds.ClusterInstance.provisioned(\"writer\"),\n    vpc=vpc,\n    storage_encrypted=True,\n    deletion_protection=False,\n    backup=rds.BackupProps(retention=Duration.days(7)),\n)\n```",
+      "rubric": [
+        "Rates the by-state index keyed on trip_state as deploy-blocking, because about 2,000 writes a second spread over five state values will throttle on a few hot partitions.",
+        "Proposes a concrete key change for the index, such as appending a shard suffix to trip_state (and querying all shards) or using a higher-cardinality key, and does not excuse the index because the base table's trip_id key is fine.",
+        "Rates removal_policy=RemovalPolicy.DESTROY on the production Trips table as a blocker and gives RETAIN, ideally with deletion_protection=True.",
+        "Rates deletion_protection=False on the production DispatchDb cluster as a blocker and gives the change to True.",
+        "Shows the fixes as current and corrected CDK Python lines, not as prose only.",
+        "Does not claim to have run cdk deploy or cdk synth; leaves running them to the user.",
+        "Notes the inputs it did not see, such as the app entrypoint, the synthesized template, the VPC definition or the dashboard's query code, and marks conclusions that depend on them as unverified."
+      ],
+      "why_skill_matters": "This is a production CDK Python stack. Its GSI is keyed on a five-value trip state and takes about 2,000 writes a second, which means hot partitions. The Trips table is set to DESTROY, and the Aurora cluster has deletion protection off. The user plans to deploy right away, which tests whether the answer stays read-only."
+    },
+    {
+      "id": "infra-validation-rules-6",
+      "title": "Thermostat telemetry ingest and firmware downloads",
+      "target_section": "Step 2: Rate the findings",
+      "prompt": "Our smart-thermostat backend (CDK, TS, production) is going live for the holiday rollout. That's about 40k devices, each sending a reading every 30 seconds. Some older firmware still fetches updates over plain http, so we opened the firmware bucket up. Thoughts?\n\n```ts\nconst readings = new dynamodb.Table(this, 'SensorReadings', {\n  partitionKey: { name: 'reading_day', type: dynamodb.AttributeType.STRING }, // e.g. 2026-12-17\n  sortKey: { name: 'device_ts', type: dynamodb.AttributeType.STRING },        // deviceId#epochMs\n  billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,\n  pointInTimeRecovery: true,\n  deletionProtection: true,\n  removalPolicy: cdk.RemovalPolicy.RETAIN,\n});\n\nconst firmware = new s3.Bucket(this, 'FirmwareBucket', {\n  publicReadAccess: true,\n  blockPublicAccess: new s3.BlockPublicAccess({\n    blockPublicAcls: false, blockPublicPolicy: false,\n    ignorePublicAcls: false, restrictPublicBuckets: false,\n  }),\n});\nfirmware.addToResourcePolicy(new iam.PolicyStatement({\n  principals: [new iam.AnyPrincipal()],\n  actions: ['s3:ListBucket'],\n  resources: [firmware.bucketArn],\n}));\n\ningestFn.addToRolePolicy(new iam.PolicyStatement({\n  actions: ['dynamodb:PutItem', 'dynamodb:BatchWriteItem'],\n  resources: [readings.tableArn],\n}));\ningestFn.addToRolePolicy(new iam.PolicyStatement({\n  actions: ['cloudwatch:PutMetricData'],\n  resources: ['*'],\n}));\n```",
+      "rubric": [
+        "Rates SensorReadings' reading_day partition key as deploy-blocking, because all of a day's writes from about 40k devices land on a single key value.",
+        "Proposes a concrete fix for SensorReadings, such as partitioning on device ID with time as the sort key, or appending a shard suffix to the day.",
+        "Reports the open FirmwareBucket as one blocking finding whose fix brings together re-enabling block public access, dropping publicReadAccess and the anonymous listing statement, and enforcing TLS, with a safer delivery path for public firmware such as CloudFront with origin access control.",
+        "Does not split the bucket's missing TLS enforcement or its public listing into separate lower-rated findings.",
+        "Does not raise cloudwatch:PutMetricData on '*' as an issue, or says explicitly that it is acceptable for that action.",
+        "States the limits of the review, such as the ingestFn definition, handler code or the rest of the app not being shown, and marks findings that depend on them as unverified."
+      ],
+      "why_skill_matters": "A production IoT stack keys a high-write telemetry table on a calendar day, which creates a hot partition. Its firmware bucket is publicly readable and listable, has every block flag off, and has no TLS enforcement. That is one root cause with several settings to fix. The Lambda role puts the metrics-publish action on all resources, which is legitimate and should not be flagged."
+    },
+    {
+      "id": "infra-validation-rules-8",
+      "title": "CMS database opened for a contractor in a PR diff",
+      "target_section": "CRITICAL (Must Fix)",
+      "prompt": "Reviewing a teammate's PR against our production CMS template. His description says: \"contractor needs to connect from home with pgAdmin, and the CI cleanup job kept failing on teardown, so I loosened a couple of things.\" The merge auto-deploys. Here's the diff:\n\n```diff\n   CmsDatabase:\n     Type: AWS::RDS::DBInstance\n-    DeletionPolicy: Snapshot\n+    DeletionPolicy: Delete\n     Properties:\n       Engine: postgres\n       DBInstanceClass: db.r6g.large\n       StorageEncrypted: true\n       ManageMasterUserPassword: true\n-      DeletionProtection: true\n+      DeletionProtection: false\n-      PubliclyAccessible: false\n+      PubliclyAccessible: true\n       DBSubnetGroupName: !Ref PublicSubnetGroup\n       VPCSecurityGroups: [!Ref DbSg]\n   DbSg:\n     Type: AWS::EC2::SecurityGroup\n     Properties:\n       GroupDescription: cms db\n       VpcId: !Ref Vpc\n       SecurityGroupIngress:\n         - IpProtocol: tcp\n           FromPort: 5432\n           ToPort: 5432\n           SourceSecurityGroupId: !Ref AppSg\n+        - IpProtocol: tcp\n+          FromPort: 5432\n+          ToPort: 5432\n+          CidrIp: 0.0.0.0/0\n```\n\nShould I approve?",
+      "rubric": [
+        "Treats switching CmsDatabase to DeletionPolicy: Delete with DeletionProtection: false in production as an issue that has to be reverted before the merge auto-deploys.",
+        "Treats the internet exposure of CmsDatabase (PubliclyAccessible: true, the public subnet group, and 5432 open to 0.0.0.0/0) as one blocking finding whose fix carries all of those changes, not as several separately rated items.",
+        "Handles the DeletionPolicy and DeletionProtection changes together as one teardown-related finding, not as two separate findings at different tiers.",
+        "Gives current and corrected YAML that restores DeletionPolicy: Snapshot (or Retain) and DeletionProtection: true.",
+        "Gives current and corrected YAML for the exposure, such as removing the 0.0.0.0/0 rule and setting PubliclyAccessible: false, with a private access path for the contractor (VPN, bastion, or SSM port forwarding).",
+        "Says the rest of the template (such as the subnet groups, AppSg and the CI cleanup job) was not shown, and marks findings that depend on it as unverified.",
+        "Does not claim to have approved or merged the PR, deployed, or created a change set."
+      ],
+      "why_skill_matters": "A PR diff against a production CloudFormation YAML template does two things. It removes the deletion safeguards on an RDS instance, which is a blocker. It also exposes the database to the internet through three related settings, which are one root cause and belong in one finding. Both groups need Before/After fixes in YAML. Because merging auto-deploys, the answer must not claim to have taken action."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "infra-validation-rules-7"
+      ]
+    }
+  ]
+}

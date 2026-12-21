@@ -5,7 +5,7 @@
   "rules": {
     "sprint-planning-r01": {
       "class": "useful",
-      "kept": false,
+      "kept": true,
       "bucket": "value"
     },
     "sprint-planning-r02": {
@@ -44,24 +44,24 @@
       "bucket": "value"
     },
     "sprint-planning-r09": {
-      "class": "style",
-      "kept": false,
-      "bucket": "format"
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
     },
     "sprint-planning-r10": {
-      "class": "useful",
-      "kept": true,
-      "bucket": "value"
-    },
-    "sprint-planning-r11": {
-      "class": "useful",
-      "kept": true,
-      "bucket": "value"
-    },
-    "sprint-planning-r12": {
       "class": "generic",
       "kept": true,
       "bucket": "guard"
+    },
+    "sprint-planning-r11": {
+      "class": "style",
+      "kept": true,
+      "bucket": "format"
+    },
+    "sprint-planning-r12": {
+      "class": "style",
+      "kept": true,
+      "bucket": "format"
     }
   },
   "scenarios": {
@@ -72,59 +72,7 @@
       },
       "2": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r02"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "sprint-planning-r02"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "sprint-planning-r03"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "sprint-planning-r08"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "sprint-planning-r12"
-      }
-    },
-    "sprint-planning-rules-2": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "sprint-planning-r04"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "sprint-planning-r04"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "sprint-planning-r07"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "sprint-planning-r05"
-      },
-      "5": {
-        "bucket": "value",
-        "rule_id": "sprint-planning-r05"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "sprint-planning-r12"
-      }
-    },
-    "sprint-planning-rules-3": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "sprint-planning-r05"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "sprint-planning-r05"
+        "rule_id": "sprint-planning-r06"
       },
       "3": {
         "bucket": "value",
@@ -132,81 +80,167 @@
       },
       "4": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r10"
+        "rule_id": "sprint-planning-r07"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r10"
+        "rule_id": "sprint-planning-r07"
       },
       "6": {
         "bucket": "guard",
-        "rule_id": "sprint-planning-r12"
+        "rule_id": "sprint-planning-r10"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "sprint-planning-r11"
+      }
+    },
+    "sprint-planning-rules-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r05"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "sprint-planning-r10"
+      }
+    },
+    "sprint-planning-rules-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r07"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "sprint-planning-r10"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "sprint-planning-r11"
       }
     },
     "sprint-planning-rules-4": {
       "1": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r11"
+        "rule_id": "sprint-planning-r09"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r11"
+        "rule_id": "sprint-planning-r09"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r08"
+        "rule_id": "sprint-planning-r09"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r08"
+        "rule_id": "sprint-planning-r02"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r10"
+        "rule_id": "sprint-planning-r06"
       },
       "6": {
         "bucket": "guard",
-        "rule_id": "sprint-planning-r12"
+        "rule_id": "sprint-planning-r10"
       }
     },
     "sprint-planning-rules-5": {
       "1": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r08"
+        "rule_id": "sprint-planning-r05"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r08"
+        "rule_id": "sprint-planning-r05"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r10"
+        "rule_id": "sprint-planning-r04"
       },
       "4": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r10"
+        "rule_id": "sprint-planning-r04"
       },
       "5": {
-        "bucket": "value",
+        "bucket": "guard",
         "rule_id": "sprint-planning-r10"
       },
       "6": {
-        "bucket": "guard",
+        "bucket": "format",
         "rule_id": "sprint-planning-r12"
       }
     },
     "sprint-planning-rules-6": {
       "1": {
         "bucket": "value",
+        "rule_id": "sprint-planning-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r08"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r08"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "sprint-planning-r10"
+      }
+    },
+    "sprint-planning-rules-7": {
+      "1": {
+        "bucket": "value",
         "rule_id": "sprint-planning-r07"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r04"
+        "rule_id": "sprint-planning-r07"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r06"
+        "rule_id": "sprint-planning-r08"
       },
       "4": {
         "bucket": "value",
@@ -214,21 +248,25 @@
       },
       "5": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r07"
+        "rule_id": "sprint-planning-r06"
       },
       "6": {
         "bucket": "guard",
-        "rule_id": "sprint-planning-r12"
+        "rule_id": "sprint-planning-r10"
+      },
+      "7": {
+        "bucket": "format",
+        "rule_id": "sprint-planning-r11"
       }
     },
-    "sprint-planning-rules-7": {
+    "sprint-planning-rules-8": {
       "1": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r02"
+        "rule_id": "sprint-planning-r09"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r02"
+        "rule_id": "sprint-planning-r09"
       },
       "3": {
         "bucket": "value",
@@ -236,41 +274,15 @@
       },
       "4": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r11"
+        "rule_id": "sprint-planning-r03"
       },
       "5": {
         "bucket": "value",
-        "rule_id": "sprint-planning-r11"
+        "rule_id": "sprint-planning-r02"
       },
       "6": {
         "bucket": "guard",
-        "rule_id": "sprint-planning-r12"
-      }
-    },
-    "sprint-planning-rules-8": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "sprint-planning-r04"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "sprint-planning-r04"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "sprint-planning-r05"
-      },
-      "4": {
-        "bucket": "value",
-        "rule_id": "sprint-planning-r05"
-      },
-      "5": {
-        "bucket": "value",
         "rule_id": "sprint-planning-r10"
-      },
-      "6": {
-        "bucket": "guard",
-        "rule_id": "sprint-planning-r12"
       }
     }
   }

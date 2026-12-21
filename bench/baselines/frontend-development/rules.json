@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "frontend-development",
-  "skill_md_sha256": "e81185ed3e21ce254f80e8c66cfd97482fb9d06108f0492095e35ce953fffd02",
-  "request_context": "A request to implement or review changes to a React and TypeScript web application built with a component design system, such as fixing type issues, form handling, or extracting components.",
+  "skill_md_sha256": "93373d60bff40c9986dc6b03613471522a10b2bd98a51cadb67e786623c32acc",
+  "request_context": "A request to fix, refactor or extend a React and TypeScript web front end built with the AWS Cloudscape design system, such as tightening types, correcting form behaviour, extracting components or adding a UI feature.",
   "rules": [
     {
       "id": "frontend-development-r01",
-      "source_quote": "No native HTML elements in UI code.",
+      "source_quote": "Pre-existing bugs are reported, not fixed.",
       "class": "useful",
-      "outcome": "UI code uses only the design system's components for layout, text, inputs, buttons and links; raw HTML elements such as generic containers, inline text wrappers, native inputs, buttons or anchors are replaced or flagged.",
-      "why": "Native elements break visual consistency, theming and accessibility guarantees of the design system.",
-      "scenario_hint": "Component that renders its layout with plain div, span, input or button elements."
+      "outcome": "The answer changes only what the request asked for. Any clear bug it notices elsewhere in the code is listed separately as an observation with a one-line proposed fix, and that bug is left unchanged.",
+      "why": "Unrequested edits widen the diff, surprise reviewers and can break behaviour nobody asked to touch, while silently ignoring a visible bug loses useful information.",
+      "scenario_hint": "Request to fix one form field's validation in a file that also contains an unrelated off-by-one error in a list handler."
     },
     {
       "id": "frontend-development-r02",
-      "source_quote": "No inline styles (`style={{}}`)",
+      "source_quote": "No native HTML elements in UI code.",
       "class": "useful",
-      "outcome": "Inline style attributes are removed or flagged, and spacing and appearance are achieved through design system components and props instead.",
-      "why": "Inline styles bypass the design system and produce inconsistent, hard-to-theme UI.",
-      "scenario_hint": "Component that sets margins, colors or widths with inline style objects."
+      "outcome": "New or changed UI markup uses the design system's own components for containers, text, inputs, buttons and links, never raw browser elements such as plain divs, spans, inputs, buttons or anchors.",
+      "why": "Raw elements bypass the design system's styling, accessibility and theming, producing inconsistent and harder-to-maintain screens.",
+      "scenario_hint": "Request to add a small summary panel with a link and a button to an existing page."
     },
     {
       "id": "frontend-development-r03",
-      "source_quote": "`SpaceBetween` for spacing — not margin/padding",
+      "source_quote": "No inline styles (`style={{}}`)",
       "class": "useful",
-      "outcome": "Spacing between elements uses the design system's spacing component rather than custom margin or padding.",
-      "why": "Custom spacing drifts from the design system's spacing scale and looks inconsistent.",
-      "scenario_hint": "Layout code that separates sibling elements with manual margin or padding."
+      "outcome": "The code applies no inline style objects. Spacing and layout come from the design system's layout and spacing components instead of hand-set margins or padding.",
+      "why": "Inline styles and ad-hoc spacing drift from the design system and break visual consistency across the app.",
+      "scenario_hint": "Request to add vertical gaps between several stacked sections on a settings page."
     },
     {
       "id": "frontend-development-r04",
       "source_quote": "React Hook Form manages form state (not `useState`).",
       "class": "useful",
-      "outcome": "Form field values and state are managed by a form library rather than by individual local state hooks, and any local-state form handling is replaced or flagged as a serious problem.",
-      "why": "Hand-rolled state per field leads to scattered, inconsistent validation and re-render problems.",
-      "scenario_hint": "Form component that tracks each field's value with separate local state variables."
+      "outcome": "Form values are held by a dedicated form-management library with schema-based validation, not by per-field component state and hand-written if-checks. Nested field components read the shared form through context instead of receiving it via props.",
+      "why": "Hand-rolled form state and validation duplicate logic, miss edge cases and make multi-step forms brittle.",
+      "scenario_hint": "Request to add a new multi-field form section to a creation wizard."
     },
     {
       "id": "frontend-development-r05",
-      "source_quote": "Zod handles validation (not manual checks).",
+      "source_quote": "for a cross-field rule, use `deps` or `trigger` to re-validate the dependent field",
       "class": "useful",
-      "outcome": "Validation rules are expressed in a declarative schema, not in hand-written conditional checks scattered through handlers.",
-      "why": "Manual checks duplicate logic and diverge from the schema and error messages.",
-      "scenario_hint": "Form that validates inputs with if statements inside a submit handler."
+      "outcome": "When one field's validity depends on another field, the dependent field is re-validated whenever the field it depends on changes, so stale error or success states do not linger.",
+      "why": "Without re-validation, a user who edits the first field sees an outdated error on the second, or a wrong value slips through.",
+      "scenario_hint": "Request to add a rule that an end date must be after a start date in an existing form."
     },
     {
       "id": "frontend-development-r06",
-      "source_quote": "Use `.refine()` for cross-field validation, not `.transform()`",
+      "source_quote": "No `any` types in production code",
       "class": "useful",
-      "outcome": "Validation that depends on several fields is written as a refinement check on the schema rather than by transforming the data, and misuse of transforms for this purpose is flagged.",
-      "why": "Transforms mutate data rather than reporting validation errors, so cross-field rules fail silently or give wrong errors.",
-      "scenario_hint": "Schema where a password confirmation or date range must match across two fields."
+      "outcome": "Production code uses no unchecked catch-all type. Form setup declares its value type explicitly, and derived types are built from existing ones by picking, omitting or making fields optional rather than redefined by hand.",
+      "why": "Catch-all types switch off the compiler's checks and let shape mismatches reach users as runtime errors.",
+      "scenario_hint": "Request to clean up type safety in a component whose props and form hook are loosely typed."
     },
     {
       "id": "frontend-development-r07",
-      "source_quote": "Form sub-components use `useFormContext` — no prop drilling",
+      "source_quote": "Use constraint constants for validation messages — not hardcoded strings",
       "class": "useful",
-      "outcome": "Nested form sections read the form through shared context rather than receiving form methods or values through multiple layers of props.",
-      "why": "Prop drilling couples components tightly and makes extracted sections hard to reuse.",
-      "scenario_hint": "Extracting a form section into a child component that needs register and errors."
+      "outcome": "Validation error messages and their limits come from shared named constants rather than string literals typed inline in each schema or field.",
+      "why": "Inline messages drift apart, contradict the real limits and are painful to update or translate.",
+      "scenario_hint": "Request to add a maximum-length check to a name field."
     },
     {
       "id": "frontend-development-r08",
-      "source_quote": "Use constraint constants for validation messages — not hardcoded strings",
+      "source_quote": "Fixed column counts in `ColumnLayout` — no dynamic column counts (they cause layout shift)",
       "class": "useful",
-      "outcome": "Validation messages and limits reference shared named constants rather than literal strings or numbers typed into the schema.",
-      "why": "Hardcoded messages drift out of sync with the actual constraints.",
-      "scenario_hint": "Schema with literal error messages containing length limits."
+      "outcome": "Multi-column layouts use a fixed column count rather than one computed from how many items happen to be shown.",
+      "why": "A column count that changes with the data makes the page jump around as content loads or toggles.",
+      "scenario_hint": "Request to show a variable number of detail fields in a grid on a details page."
     },
     {
       "id": "frontend-development-r09",
-      "source_quote": "No `any` types in production code",
+      "source_quote": "Add defensive checks for array index access",
       "class": "useful",
-      "outcome": "Uses of the any type in production code are replaced with precise types, and the form hook call carries an explicit type parameter; remaining any usages are flagged as blocking.",
-      "why": "any disables type checking and hides bugs the compiler would catch.",
-      "scenario_hint": "Code with any-typed props, handlers or form hooks needing type safety fixes."
+      "outcome": "Code that reads an element by position from a list guards against the list being empty or shorter than expected before using the value.",
+      "why": "Unguarded positional access crashes or renders undefined when real data has fewer items than assumed.",
+      "scenario_hint": "Request to display the first item of an API-returned list as a default selection."
     },
     {
       "id": "frontend-development-r10",
-      "source_quote": "Make minimal changes — only fix the specific issue.",
-      "class": "generic",
-      "outcome": "The change is limited to the requested issue, without unrelated refactors, and keeps existing behavior and patterns intact.",
-      "why": "Unrelated edits increase review burden and risk regressions.",
-      "scenario_hint": "Any request to fix a specific issue in a frontend codebase."
+      "source_quote": "Test assertions check actual values — not just existence",
+      "class": "useful",
+      "outcome": "Tests check concrete outcomes such as the exact error text or computed value, exercise user-visible behaviour rather than markup structure or internal calls, and include error and edge cases.",
+      "why": "Tests that only check something renders pass while the behaviour is wrong and break on harmless refactors.",
+      "scenario_hint": "Request to add tests for a form's validation behaviour."
     },
     {
       "id": "frontend-development-r11",
-      "source_quote": "Memoize event handlers with `useCallback`",
-      "class": "useful",
-      "outcome": "Event handlers passed to child components are memoized, and unmemoized ones are reported as should-fix, and array index access gets defensive checks.",
-      "why": "Unstable handler identities cause needless re-renders, and unchecked indexing can crash at runtime.",
-      "scenario_hint": "Component defining inline handlers passed to children and indexing into arrays."
+      "source_quote": "Code this task added or changed crashes or misbehaves on realistic input",
+      "class": "generic",
+      "outcome": "The code the answer adds or changes compiles, keeps existing tests passing and behaves correctly on realistic inputs, including empty or missing data.",
+      "why": "A change that fails to compile or breaks on ordinary data is worse than no change.",
+      "scenario_hint": "Any request to change or extend a React and TypeScript front end built with Cloudscape."
     },
     {
       "id": "frontend-development-r12",
-      "source_quote": "For each change, provide:",
+      "source_quote": "Issue (with line numbers)",
       "class": "style",
-      "outcome": "Each change gives the file path, the issue with line numbers, the exact code change, how to verify it, and what else might be affected.",
+      "outcome": "Each change is presented with the file it touches, the problem with line references, the exact code edit, how to verify it, and what else it might affect.",
       "why": "",
-      "scenario_hint": "Any request to implement or review a frontend code change."
+      "scenario_hint": "Any request to change or extend a React and TypeScript front end built with Cloudscape."
     }
   ]
 }

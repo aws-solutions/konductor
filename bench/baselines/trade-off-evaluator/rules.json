@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "trade-off-evaluator",
-  "skill_md_sha256": "9460678444df6c303367d29324579198051dac897777d276eec5a6c69e77c212",
-  "request_context": "A request to compare several design options for an engineering decision and recommend one, scoring them against common quality criteria.",
+  "skill_md_sha256": "6b90ab4ab0a140d3aa8049c196e1aaa9211c0ebe3daf5d98ea8f362b38ce8815",
+  "request_context": "A request to compare several candidate approaches for a technical design decision side by side and pick one, with the reasons and the risks of each approach.",
   "rules": [
     {
       "id": "trade-off-evaluator-r01",
-      "source_quote": "Options** — at least 2, at most 5; each with a name and brief description",
+      "source_quote": "stop and return what is missing to the caller; do not invent options.",
       "class": "useful",
-      "outcome": "The comparison covers between two and five distinct options, each identified by a name and a short description of what it is.",
-      "why": "A single option is not a comparison, and too many options dilute the analysis and make the choice unreadable.",
-      "scenario_hint": "Engineer asks which of several architectural alternatives to pick for a given workload."
+      "outcome": "When the request gives fewer than two real alternatives, or does not say what problem the decision solves, the answer says what information is missing and asks for it. It does not make up alternatives or a problem statement to fill the gap.",
+      "why": "Invented alternatives or an assumed problem produce a comparison that answers a question nobody asked and can mislead the decision.",
+      "scenario_hint": "User asks to evaluate a single proposed approach, or names options without saying what they are meant to solve."
     },
     {
       "id": "trade-off-evaluator-r02",
       "source_quote": "Score each option 1–5 per dimension. Higher is better.",
       "class": "useful",
-      "outcome": "Every option receives a numeric score from one to five on each of cost, latency, complexity, scalability and operability, where a higher number is always better (so a more complex option gets a lower complexity score).",
-      "why": "Mixed scales or inverted meanings make totals misleading and options incomparable.",
-      "scenario_hint": "Request to score two or three options across cost, latency, complexity, scalability and operability."
+      "outcome": "Every criterion is rated on the same small numeric scale, and a higher number always means more favourable. For example, a cheaper option scores higher on cost, and a simpler option scores higher on complexity.",
+      "why": "If the scale direction differs between criteria, sums and side-by-side reading become wrong and the pick can be inverted.",
+      "scenario_hint": "Comparison where one option is cheap but complex and another is expensive but simple."
     },
     {
       "id": "trade-off-evaluator-r03",
-      "source_quote": "Write a one-line justification",
+      "source_quote": "omit a dimension only if it is genuinely not applicable (state why)",
       "class": "useful",
-      "outcome": "Each individual score is accompanied by a brief reason tied to the decision context, so a reader can see why that number was given.",
-      "why": "Bare numbers cannot be challenged or reviewed and look arbitrary.",
-      "scenario_hint": "Any request to compare design options with scores."
+      "outcome": "The comparison covers cost, latency, complexity, scalability and operability. If any of these is left out, the answer explicitly explains why that criterion does not apply to this decision.",
+      "why": "Silently dropping a criterion hides a weakness of the favoured option and makes the comparison look more complete than it is.",
+      "scenario_hint": "Decision where one criterion seems irrelevant, such as latency for a nightly batch job."
     },
     {
       "id": "trade-off-evaluator-r04",
-      "source_quote": "When `aws-service-validator` is not used, you MUST note the assumption explicitly.",
+      "source_quote": "Write a one-line justification",
       "class": "useful",
-      "outcome": "When scores rely on assumed characteristics of cloud services (limits, pricing, latency, throughput) that were not verified against current documentation, the answer states those assumptions explicitly.",
-      "why": "Unverified service facts presented as certain can silently drive a wrong architecture choice.",
-      "scenario_hint": "Comparing two managed cloud messaging or storage services, such as a queue versus an event bus, from general knowledge."
+      "outcome": "Each individual rating comes with a short reason tied to the stated context or the known traits of that option, given either next to the number or in accompanying notes.",
+      "why": "Bare numbers cannot be checked or challenged, so reviewers cannot tell a reasoned rating from a guess.",
+      "scenario_hint": "Any request to compare design alternatives and choose one."
     },
     {
       "id": "trade-off-evaluator-r05",
-      "source_quote": "omit a dimension only if it is genuinely not applicable (state why)",
+      "source_quote": "When `aws-service-validator` is not used, you MUST note the assumption explicitly.",
       "class": "useful",
-      "outcome": "All five criteria are scored by default; if any is left out, the answer says why it does not apply to this decision.",
-      "why": "Silently dropping a criterion hides a weakness of a favoured option.",
-      "scenario_hint": "Decision where latency seems irrelevant, such as a nightly batch job, and one criterion is tempting to skip."
+      "outcome": "Where a rating depends on a cloud service's limits, pricing or performance that the answer has not verified, the answer says openly that this is an assumption.",
+      "why": "Unflagged recollections about managed service limits or pricing are often outdated, and the decision then rests on false facts.",
+      "scenario_hint": "Choosing between managed cloud services, for example a queue versus a stream versus an event bus."
     },
     {
       "id": "trade-off-evaluator-r06",
-      "source_quote": "a hard constraint (e.g., \"must be synchronous\") can disqualify an option regardless of score.",
-      "class": "useful",
-      "outcome": "When the stated context contains a hard requirement that an option cannot meet, that option is not recommended even if its total score is highest, and the answer explains the override.",
-      "why": "Following the arithmetic over a mandatory constraint yields an unusable recommendation.",
-      "scenario_hint": "Request where the highest-scoring option is asynchronous but the caller requires a synchronous response."
+      "source_quote": "Produce Comparison Table",
+      "class": "style",
+      "outcome": "The ratings are laid out as a grid with one row per alternative and one column per criterion, plus a final column that adds up each alternative's ratings.",
+      "why": "",
+      "scenario_hint": "Any request to compare design alternatives and choose one."
     },
     {
       "id": "trade-off-evaluator-r07",
-      "source_quote": "a score of 1 requires a specific justification",
-      "class": "useful",
-      "outcome": "Every option is assessed fairly; any lowest score is backed by a concrete, specific reason rather than a vague dismissal, and no option is set up as a strawman.",
-      "why": "Unfair low scores bias the result toward a pre-chosen option.",
-      "scenario_hint": "Comparison where one option is clearly the engineer's favourite and another is a less familiar alternative."
+      "source_quote": "**Scores:** 1 = poor, 5 = excellent. Higher total = better overall fit.",
+      "class": "style",
+      "outcome": "A short note below the grid explains what the lowest and highest ratings mean, and that a larger sum indicates a better overall fit.",
+      "why": "",
+      "scenario_hint": "Any request to compare design alternatives and choose one."
     },
     {
       "id": "trade-off-evaluator-r08",
-      "source_quote": "The recommendation names the chosen option and references at least 2 dimension scores",
+      "source_quote": "Do not recommend the option with the highest total if context overrides it",
       "class": "useful",
-      "outcome": "The answer recommends one named option and supports it by citing at least two of its specific scores or dimensions, not just stating a preference.",
-      "why": "A recommendation detached from the scoring does not show the analysis supports it.",
-      "scenario_hint": "Any request to compare options and recommend one."
+      "outcome": "When a hard requirement in the request rules out an option, the answer does not pick that option even if it has the best sum, and it says that the requirement disqualified it.",
+      "why": "Following the arithmetic over a non-negotiable constraint recommends something that cannot actually be used.",
+      "scenario_hint": "Request states a hard constraint, such as a synchronous response being mandatory, that the best-summing option violates."
     },
     {
       "id": "trade-off-evaluator-r09",
-      "source_quote": "Risks are specific, not generic (\"may be slower\" is not a risk; \"adds ~80ms per hop under fan-out\" is)",
+      "source_quote": "a score of 1 requires a specific justification",
       "class": "useful",
-      "outcome": "Each option has its own risks that are concrete and quantified or conditional (a trigger, a load level, a magnitude, a mitigation or check), rather than generic remarks such as 'may be slower'.",
-      "why": "Generic risks give the team nothing to monitor or test.",
-      "scenario_hint": "Request to compare options and list the downsides of each."
+      "outcome": "Every alternative is assessed fairly, and any lowest-possible rating is backed by a concrete, specific reason rather than a dismissive remark.",
+      "why": "Straw-manning the alternatives makes the pick look inevitable and hides options that might really be better.",
+      "scenario_hint": "User clearly favours one option and asks to compare it against others."
     },
     {
       "id": "trade-off-evaluator-r10",
-      "source_quote": "Higher total = better overall fit.",
-      "class": "generic",
-      "outcome": "Each option's total is the correct sum of its five scores, and the totals are consistent with the ranking discussed in the answer.",
-      "why": "Arithmetic errors undermine trust in the whole comparison.",
-      "scenario_hint": "Any request to score and compare design options."
+      "source_quote": "The recommendation names the chosen option and references at least 2 dimension scores",
+      "class": "useful",
+      "outcome": "The final pick names one alternative and explains the choice by pointing to its specific ratings on at least two criteria, relating them to the context of the request.",
+      "why": "A pick that is not tied to the ratings reads as opinion and cannot be traced back to the analysis.",
+      "scenario_hint": "Any request to compare design alternatives and choose one."
     },
     {
       "id": "trade-off-evaluator-r11",
-      "source_quote": "| Option   | Cost | Latency | Complexity | Scalability | Operability | Total |",
-      "class": "style",
-      "outcome": "The scores are shown in one table with a row per option, a column per criterion and a final total column, followed by a note explaining the scale.",
-      "why": "",
-      "scenario_hint": "Any request to compare design options with scores."
+      "source_quote": "Risks are specific, not generic",
+      "class": "useful",
+      "outcome": "For every alternative, including the ones not chosen, the answer lists concrete risks. Each risk has a measurable trigger or magnitude, such as a load level or added milliseconds, and where possible a way to monitor or mitigate it.",
+      "why": "Vague risks such as 'may be slower' give the team nothing to test, monitor or plan against.",
+      "scenario_hint": "Comparison of three alternatives with different behaviour under peak load."
     },
     {
       "id": "trade-off-evaluator-r12",
-      "source_quote": "Write the full trade-off report to",
-      "class": "style",
-      "outcome": "The full analysis is saved as a document in the project's design documentation area, with a name derived from the decision, or embedded in the relevant decision record's alternatives section.",
-      "why": "",
-      "scenario_hint": "Any request to evaluate trade-offs for a design decision in a project repository."
+      "source_quote": "Every option has a score for every applicable dimension",
+      "class": "generic",
+      "outcome": "No cell of the comparison is left blank. Every alternative is rated on every criterion that applies, so the sums are comparable.",
+      "why": "Missing ratings make sums meaningless and quietly favour whichever option has gaps.",
+      "scenario_hint": "Any request to compare design alternatives and choose one."
     }
   ]
 }

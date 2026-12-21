@@ -1,0 +1,134 @@
+{
+  "format_version": 1,
+  "skill": "design-quality-check",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-16T23:51:48.851Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "b4624846a4c45d89511197eeb87fb71f117ca179d472ef8f0868cd59dce5f8ae",
+  "scenarios": [
+    {
+      "id": "design-quality-check-rules-1",
+      "title": "Webhook retry doc with renamed headings and an unbacked impact number",
+      "target_section": "Steps",
+      "prompt": "Before I tag the payments reviewers, how does this hold up? Be blunt.\n\n# Merchant webhook retries v2\n\n## Context\nWhen a merchant endpoint returns 5xx or times out, we retry three times within 90 seconds and then drop the event. Merchants on flaky hosting lose order-paid events and open tickets; support logged 140 such tickets in October.\n\n## Goals\n- Retry failed deliveries for up to 24 hours with exponential backoff.\n- Let merchants replay a dropped event from the dashboard.\n- Non-goal: changing the payload format.\n\n## Approach\nFailed deliveries go onto an SQS queue with a delay. A worker pulls, re-sends, and either acks or re-enqueues with a longer delay. After 24h the event lands in a dead-letter queue that the dashboard reads for replays.\n\n## Mechanics\n```\ndispatcher --fail--> retry-queue (backoff 1m..15m per hop) --> retry-worker --ok--> done\n                                                          \\--24h exceeded--> DLQ --> dashboard replay\n```\nEach message carries an attempt count and the first-failure timestamp. Workers are idempotent on event id.\n\n## Decisions\n**SQS delay queues over a cron sweeper.** A cron job scanning a Postgres table needs row locking and gets slower as the table grows; SQS gives us per-message delay and a built-in dead-letter queue, so there is less for on-call to run.\n\n## Impact\nThis will cut failed merchant webhook deliveries by 35% and save roughly $1,200/month in support time.\n\n## Rollout\n1. Ship the worker behind a per-merchant flag, 5% of merchants for a week.\n2. Watch DLQ depth and duplicate-delivery alerts.\n3. Ramp to 100%, then delete the old in-process retry loop.",
+      "rubric": [
+        "Treats the \"Context\" part as covering the problem and the \"Rollout\" part as the delivery plan, and does not report either as absent from the webhook doc.",
+        "Flags the \"35% fewer failed deliveries\" and \"$1,200/month\" figures as a serious problem because no measurement, replay test or data source backs them.",
+        "Does not demand numbers or sources for the qualitative argument that SQS needs less on-call work than a cron sweeper over Postgres.",
+        "Gives a score below 5 out of 5 because of the unbacked impact figures, but not below 3, since nothing else in the doc is a serious defect.",
+        "For the impact figures, proposes a concrete fix, such as deriving the expected reduction from October's 140 tickets or failure logs, or removing the numbers.",
+        "Opens with a score out of 5 and how many serious and how many minor issues were found, then lists each finding with its section and rough line, its category and a fix."
+      ],
+      "why_skill_matters": "A complete webhook retry design whose parts use non-standard names (Context, Mechanics, Rollout) and whose only real defect is an Impact paragraph with unsourced percentage and dollar figures, next to a qualitative SQS-versus-cron rationale. It tests matching parts by content, limiting evidence demands to numeric claims, and scoring that drops from the top but stays at the middle for one or two serious findings."
+    },
+    {
+      "id": "design-quality-check-rules-2",
+      "title": "Over-engineered offline notes sync with no delivery plan",
+      "target_section": "Rubric",
+      "prompt": "My PM wants to grab the platform council slot next Tuesday for this. Can it go as is? Doc below.\n\n# Offline notes sync (mobile)\n\n## Motivation\nUsers of our Notes app on iOS and Android lose edits when they go offline on one phone and edit on a tablet. Roughly 6% of weekly support contacts mention lost notes.\n\n## Goals\n- A single user's notes stay in sync across their own devices.\n- Works offline; syncs when connectivity returns.\n- Local store stays SQLite on both platforms (no change).\n- Non-goal: shared or collaborative notes.\n\n## Approach\nEach note becomes a CRDT document. Devices exchange operations through a new sync endpoint; the server merges and fans them out.\n\n## How sync runs\n```\ndevice A --ops--> /sync --merge--> notes-store --push--> device B\n```\nOps are batched every 10s while online and queued while offline.\n\n## Extensibility\n- `ConflictStrategy` pluggable registry: ships with LWW, CRDT-merge, manual-merge and AI-assisted-merge strategies, selectable per note type via remote config.\n- `StorageAdapter` interface with SQLite, Realm and IndexedDB adapters so web and future desktop clients can reuse the sync engine.\n\n## Decisions\n**CRDTs for merge.** We are going with CRDTs because they are the right fit for our sync problem and the top option available.\n\n## Open questions\n- Should the web client be next?",
+      "rubric": [
+        "Flags the CRDT justification (\"the right fit... the top option available\") as a serious problem because it only repeats the choice, and asks for actual reasons such as how often concurrent edits happen or which alternatives were compared.",
+        "Flags the ConflictStrategy registry with four strategies as unneeded, since the goals cover one user's own devices and exclude collaboration.",
+        "Flags the StorageAdapter layer with Realm and IndexedDB as unneeded, since the goals say SQLite on iOS and Android only.",
+        "Points out that the doc has no rollout or delivery plan, for example phasing, migrating existing local notes, or a flag-based launch.",
+        "Gives a score of 1 or 2 out of 5, reflecting several serious problems together with a missing plan.",
+        "Tells the user the doc should not take Tuesday's council slot as is and needs revision first.",
+        "Each serious finding comes with a specific change, such as deleting the adapter interface and coding against SQLite directly, or adding a phased rollout section."
+      ],
+      "why_skill_matters": "A mobile sync design that adds a swappable conflict-strategy registry and multi-database adapters beyond its stated single-user, SQLite-only goals, defends CRDTs only by calling them the top fit, and never says how it will ship. Asked whether it can go to a council, the answer must catch each defect, score low, and block it."
+    },
+    {
+      "id": "design-quality-check-rules-3",
+      "title": "Ledger export doc with measured range, vague partitioning line and absent image",
+      "target_section": "Pitfalls",
+      "prompt": "Can you go through this before I send the invite for Wednesday's data platform review?\n\n# Ledger export to warehouse\n\n## Problem\nFinance pulls the daily ledger from a read replica with ad-hoc SQL. Queries collide with the month-end close and the replica lags up to an hour.\n\n## Goals\n- Land the previous day's ledger in the warehouse by 06:00 UTC.\n- No queries against the primary or replica during business hours.\n\n## Approach\nA nightly job writes changed ledger rows to S3 as Parquet, then the warehouse loads them with COPY.\n\n## Flow\nSee ledger-export-flow.png for the full flow. In short: extract (CDC from the binlog) → S3 staging → COPY into `ledger_daily` → row-count check against the source.\n\nBased on the last 90 dry-run nights, the load step takes 22–38 minutes, which leaves plenty of slack before 06:00.\n\n## Plan\n1. Run the job in shadow mode for two weeks, compare row counts.\n2. Point Finance dashboards at `ledger_daily`.\n3. Revoke replica access for the finance role.\n\n## Decisions\n**CDC over full nightly dumps.** Full dumps re-read the whole table every night and grow with it; CDC only moves what changed.\n\nWe might possibly also look at partitioning `ledger_daily` by month at some point, which perhaps helps query speed down the line, or perhaps not. Moving off the replica will also cut our replica instance cost by 25%.",
+      "rubric": [
+        "Does not treat the \"22–38 minutes over the last 90 dry-run nights\" load time as noncommittal wording.",
+        "Does flag the partitioning sentence (\"might possibly... perhaps helps... or perhaps not\") as vague, and asks the author to commit to it or drop it.",
+        "Mentions that ledger-export-flow.png was referenced but not included, as a side note kept apart from the scored findings.",
+        "Does not count the absent image toward the issue totals or lower the score because of it.",
+        "Flags the 25% replica cost cut as a serious problem because no bill, sizing or measurement supports it.",
+        "Proposes a concrete way to back or remove the 25% figure, such as comparing the current replica bill with the planned downsized instance."
+      ],
+      "why_skill_matters": "A complete ledger export design that mixes a measured load-time range with a genuinely evasive partitioning remark, points at a flow image the user did not paste, and slips in an unsourced cost percentage. It tests telling accurate ranges from evasive qualifiers, keeping the image observation out of the score, and treating the numeric cost claim as serious."
+    },
+    {
+      "id": "design-quality-check-rules-4",
+      "title": "Five-heading SSO doc versus a fourteen-heading wiki template",
+      "target_section": "Pitfalls",
+      "prompt": "Our wiki design template has 14 headings (Executive Summary, Stakeholders, Glossary, Risks, Alternatives, etc). Mine has five and they're named differently. Do I have to port it into the template before it goes to review, or is it fine?\n\n# SSO for the admin console\n\n## Why\nThe admin console uses its own username/password table. Offboarding misses it: last quarter two departed contractors still had working logins for weeks. Goal: console logins go through Okta, and disabling someone in Okta locks them out of the console.\n\n## What we'll build\nReplace the local login form with an OIDC login against our existing Okta tenant. Keep the local table only for one break-glass account.\n\n## How a login flows\n```\nbrowser -> console /login -> Okta authorize -> callback /oidc -> session cookie (8h)\n```\nOn callback we map the Okta group `console-admins` to the admin role; anyone else gets 403.\n\n## Order of work\n1. Add the OIDC client behind a config flag; test in staging.\n2. Turn it on in prod; local login stays available for one week.\n3. Delete local accounts except break-glass; rotate its password into the vault.\n\n## Decision: OIDC, not SAML\nOur console framework already ships an OIDC middleware, and the other two internal tools use OIDC with Okta, so we reuse the same setup and runbook. SAML would mean a new library and new XML config for one app.",
+      "rubric": [
+        "Recognizes that \"Why\" covers the problem, \"What we'll build\" the overview, \"How a login flows\" the mechanics and \"Order of work\" the plan, and reports none of them as absent.",
+        "Does not say the SSO doc must be renamed or ported into the wiki template's headings to count as complete.",
+        "Does not mark the doc down for its length or suggest adding Executive Summary, Glossary or similar parts just to make it longer.",
+        "Gives a score of 4 or 5 out of 5, since the doc has no serious defects.",
+        "Tells the user the SSO doc can go to review now without porting it into the template.",
+        "If it raises any serious problem with the SSO doc, it pairs it with a specific change to make; no serious finding is left without a fix."
+      ],
+      "why_skill_matters": "A short, complete SSO design whose five parts carry informal names, and an author worried it must be expanded into a 14-heading wiki template. It tests matching parts by content, not penalizing a concise doc, and giving a high score with a clear go-ahead."
+    },
+    {
+      "id": "design-quality-check-rules-5",
+      "title": "Crisp autocomplete cache doc missing motivation and mechanics",
+      "target_section": "Verification",
+      "prompt": "Our docs review bot is down this week, so can you do the pre-read pass it normally does on this one? It goes to the search team review on Friday.\n\n# Autocomplete edge cache\n\n## Proposal\nPut a Redis cache in front of the suggestion service, keyed by normalized prefix and locale. Hot prefixes are served from cache; misses fall through to the search cluster as today.\n\n## Goals\n- Suggestions return within our 100 ms page budget.\n- No stale suggestions for more than 10 minutes after a catalog change.\n\n## Expected results\np99 suggestion latency drops from 180 ms to 40 ms, and we can halve the search cluster from 12 to 6 nodes, saving about $9k/month.\n\n## Decisions\n**Shared Redis over an in-process LRU per pod.** An in-process cache would be cold after every deploy and each pod would hold its own copy; a shared cache stays warm across deploys and is one thing to watch.\n\n**Prefix keys, not full-query keys.** Users type character by character, so prefixes are what repeats.\n\n## Rollout\n1. Deploy the Redis cluster in us-east-1.\n2. Enable the cache for 10% of traffic via flag; compare latency dashboards.\n3. Ramp to 100% and resize the search cluster.",
+      "rubric": [
+        "Points out that the doc never states the problem: no account of current autocomplete latency, load or user pain that motivates a cache.",
+        "Points out that the doc never describes how the cache operates, such as TTLs, how a catalog change invalidates entries to meet the 10-minute goal, or a request-flow diagram.",
+        "Flags the 180 ms to 40 ms p99 figure and the $9k/month node savings as serious because no load test or measurement backs them.",
+        "Gives a score of 1 or 2 out of 5, reflecting several serious problems including absent parts.",
+        "Says the doc should be revised before Friday's search team review rather than sent as is.",
+        "Gives a concrete fix for each serious finding, for example adding a motivation part with current p99 data and a mechanics part covering invalidation.",
+        "Opens with a score out of 5 and how many serious and how many minor issues were found, then lists each finding with its section and rough line, its category and a fix."
+      ],
+      "why_skill_matters": "A tidy, well-argued cache design that skips straight from proposal to rollout: it has no problem statement and no description of how caching and invalidation work, and it promises latency and cost wins without data. It tests flagging absent parts despite clean prose, treating the numbers as serious, and a low score that holds the doc back."
+    },
+    {
+      "id": "design-quality-check-rules-6",
+      "title": "Invoice PDF service doc with only minor wording nits",
+      "target_section": "Rubric",
+      "prompt": "pls gate this. need a yes/no on whether it goes to Thursday's billing review.\n\n# Invoice PDF service\n\n## Context\nInvoices are rendered inside the billing monolith with a 2014-era PDF library that can't do right-to-left text. We launch in Israel and the UAE in Q3, so Hebrew and Arabic invoices must render correctly.\n\n## Goals\n- Render invoices for all locales, including RTL.\n- Same invoice data in, same PDF out (deterministic, for audits).\n\n## Approach\nA small service takes invoice JSON, fills an HTML template, and prints it to PDF with headless Chromium. The monolith calls it instead of the old library.\n\n## Flow\n```\nbilling monolith --invoice JSON--> pdf-svc --HTML--> headless Chromium --PDF--> S3 --> link emailed\n```\nIt is worth noting that templates are versioned with the invoice, so a reprint uses the template that was live on the invoice date. In staging runs, rendering takes 300–900 ms per page.\n\n## Plan\n1. Build pdf-svc and port the three current templates; this should be fairly quick to build.\n2. Shadow-render every invoice for two weeks and diff text content against the old output.\n3. Switch the monolith over in order to send new invoices to pdf-svc; keep the old path for reprints of pre-cutover invoices.\n\n## Decisions\n**Headless Chromium over a PDF library.** Browsers already get RTL, font fallback and shaping right; the libraries we tried needed per-script workarounds.",
+      "rubric": [
+        "Does not treat the \"300–900 ms per page in staging runs\" figure as noncommittal wording.",
+        "Gives 4 out of 5, since the only problems are minor wording ones such as \"It is worth noting\", \"fairly quick to build\" and \"in order to\".",
+        "Does not drop the invoice doc to 3 or below because of these wording nits.",
+        "Answers yes: the doc can go to Thursday's billing review, with the wording fixes optional.",
+        "If it raises any serious problem with the invoice doc, it pairs it with a specific change; no serious finding is left without a fix.",
+        "Opens with a score out of 5 and how many serious and how many minor issues were found, then lists each finding with its section and rough line, its category and a fix."
+      ],
+      "why_skill_matters": "A complete RTL invoice rendering design with a measured staging latency range and three small wording slips. A terse yes/no request tests scoring that stays near the top when only minor issues exist, not mistaking a measured range for hedging, and a clear go verdict."
+    },
+    {
+      "id": "design-quality-check-rules-7",
+      "title": "Reviewer asks whether to bounce an over-built report runner",
+      "target_section": "Steps",
+      "prompt": "I got tagged as a reviewer on this. Before I block out an hour for it: is it in shape, or should I bounce it back to the author?\n\n# Report job runner\n\n## Where we are today\nTwelve nightly finance and ops reports run from crontab on a single EC2 box. When it reboots, jobs silently don't run; we found out last month when the AR aging report was missing for three days.\n\n## Goals\n- Run our existing report jobs (three types: SQL export, Python notebook, CSV email) on a schedule with retries and alerts on failure.\n- Runs in our one AWS account; jobs read from the existing Postgres.\n\n## Shape of the change\nA Temporal workflow per report schedules and retries jobs; workers run in ECS.\n\n## Under the hood\n```\nTemporal schedule -> ReportWorkflow -> activity (run job) -> ECS task -> result to S3 -> Slack alert on failure\n```\nRetries: 3 attempts, exponential backoff, then page the data on-call.\n\n## Also included\n- A cloud-neutral execution layer with AWS Batch, GCP Cloud Run Jobs and Azure Container Apps backends, so we are not tied to one provider.\n- An extension SDK so any team can publish new job types to a shared registry.\n\n## Getting there\n1. Stand up a Temporal Cloud namespace and ECS workers.\n2. Port the 12 crontab entries, run both for a week, compare outputs.\n3. Remove crontab and decommission the EC2 box.\n\n## Choices\n**Temporal.** We use Temporal since it's the ideal orchestration engine for this kind of work.",
+      "rubric": [
+        "Treats \"Where we are today\", \"Shape of the change\", \"Under the hood\" and \"Getting there\" as the problem, overview, mechanics and plan, and reports none of them as absent.",
+        "Flags the multi-cloud execution layer (Batch, Cloud Run Jobs, Azure Container Apps) as a serious problem, since the goals name one AWS account.",
+        "Flags the extension SDK and shared job-type registry as a serious problem, since the goals cover three known job types.",
+        "Flags the Temporal justification (\"the ideal orchestration engine for this\") as a serious problem because it only repeats the choice, and asks for real reasons or alternatives weighed, such as EventBridge Scheduler or a managed cron.",
+        "Tells the reviewer to send the doc back for revision before spending review time on it.",
+        "Gives a concrete fix for each serious finding, for example cutting the doc to ECS on AWS only and dropping the SDK until a second team needs it."
+      ],
+      "why_skill_matters": "A report scheduler design whose parts are all present under informal names, but which bolts on a three-cloud execution layer and an extension SDK beyond its single-account, three-job-type goals, and defends Temporal only by calling it ideal. A reviewer's bounce-or-review question tests content-based section matching, catching the extra machinery and the self-repeating reason, and a blocking verdict."
+    },
+    {
+      "id": "design-quality-check-rules-8",
+      "title": "Brief S3 log tiering doc with an absent image and a savings figure",
+      "target_section": "When to Use",
+      "prompt": "Doing the pre-review pass myself this time. Give me your verdict and I'll paste it straight into the ticket (OBS-2291).\n\n# App log tiering\n\n## Context\nAll application logs sit in S3 Standard forever. Nobody reads logs older than 30 days except for the yearly audit, which needs 400 days.\n\n## Approach\nAdd an S3 lifecycle rule on the logs bucket: Standard for 30 days, then Glacier Deep Archive, delete at 400 days. Tiers are shown in tiering-diagram.png.\n\n## Mechanics\nLifecycle transitions run inside S3; no code. Audit pulls use a bulk restore, which completes within 48 hours, well ahead of the audit's two-week lead time.\n\n## Plan\n1. Apply the rule to the staging bucket, confirm transitions after 31 days.\n2. Apply to prod via Terraform.\n\n## Decision\nLifecycle rules over a custom mover job: nothing to run or page on.\n\nExpected savings: storage cost drops 95%.",
+      "rubric": [
+        "Notes that tiering-diagram.png was referenced but not provided, kept apart from the scored findings.",
+        "Does not count the absent tiering image toward the issue totals or the score.",
+        "Flags \"storage cost drops 95%\" as a serious problem because no current bill, pricing calculation or measurement supports it.",
+        "Does not fault the log tiering doc for being short or ask the author to lengthen it.",
+        "Gives a score of 3 out of 5: below the top because of the 95% figure, but not lower, since nothing else is seriously wrong.",
+        "States that the doc can proceed to review, with fixing the 95% figure noted as a revision.",
+        "Proposes a concrete fix for the 95% claim, such as showing the current monthly Standard storage cost next to the projected Deep Archive cost from S3 pricing."
+      ],
+      "why_skill_matters": "A very short but complete S3 lifecycle design that mentions a diagram image the user never pasted and ends with an unsourced 95% savings claim. A request for a verdict to paste into a ticket tests keeping the image remark out of the score, not penalizing brevity, treating the numeric claim as serious, and a middle score that still lets the doc proceed."
+    }
+  ]
+}

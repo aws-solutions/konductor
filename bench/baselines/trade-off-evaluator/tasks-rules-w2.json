@@ -1,0 +1,135 @@
+{
+  "format_version": 1,
+  "skill": "trade-off-evaluator",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T00:41:05.854Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "21c0cd5013ffbb07e8257c326cbb73fa849c0d7fcdc604bc29d389d3172ed7e4",
+  "scenarios": [
+    {
+      "id": "trade-off-evaluator-rules-1",
+      "title": "Recipe site search backend choice",
+      "target_section": "Step 2: Score Each Option",
+      "prompt": "We run a recipe site: about 180k recipes and 2.5M monthly visitors. Traffic spikes around Thanksgiving to roughly 6x normal. Search today is LIKE queries against Postgres (RDS, db.r6g.large), and it's bad. There's no typo tolerance and no ranking, and p95 is around 900ms.\n\nThe team is 4 devs. Everyone is comfortable with Postgres and Django, and nobody has ever run Elasticsearch or anything like it. The budget for search is ideally under $800/month all-in.\n\nOptions we're looking at:\n\n1. Postgres full-text search (tsvector + pg_trgm) on the existing RDS instance, maybe adding a read replica for search traffic\n2. Amazon OpenSearch Serverless\n3. Algolia (hosted), synced through their Django integration\n\nHard needs are typo tolerance (\"chiken tikka\" should still work) and faceting by cuisine, diet and total cook time. Nice to have: \"more like this\" suggestions on recipe pages.\n\nRate them against each other and tell me which one we should go with. This goes to our CTO on Monday, so I'd like the reasoning to be solid.",
+      "rubric": [
+        "Where OpenSearch Serverless is rated on cost, the answer says its monthly price (for example a minimum compute floor) is assumed or needs checking against the $800 budget. It does not state the figure as settled fact.",
+        "The answer marks its estimate of Algolia's cost at this site's search volume (2.5M visitors, 6x Thanksgiving spike) as an unverified assumption.",
+        "Every rating for Postgres FTS, OpenSearch Serverless and Algolia has a short reason. Each reason refers to this site's facts, such as the 4 Postgres/Django devs, no search-engine experience, the $800 budget, the 6x spike, or the typo and facet needs.",
+        "The answer recommends exactly one of the three options. It backs the choice by citing that option's ratings on at least two criteria and links them to this team or this budget.",
+        "Each of the three options gets concrete risks with a trigger or size. Examples: trigram matching quality or CPU load on the shared RDS instance at the 6x spike for Postgres, sync lag or record and operation overage for Algolia, the cost floor for OpenSearch. A risk is listed for the chosen option too.",
+        "All three options are rated on each of cost, latency, complexity, scalability and operability. No option is missing a rating that the others have."
+      ],
+      "why_skill_matters": "A concrete search-backend decision with three real options, team facts and a budget. One option is a managed AWS service whose pricing floor matters to the $800 limit, and one is a SaaS whose cost depends on query volume. Both make it matter whether the cost assumptions are flagged. The need for a pick and CTO-ready reasoning makes justified ratings, a score-backed choice and per-option risks matter."
+    },
+    {
+      "id": "trade-off-evaluator-rules-2",
+      "title": "Feature flag system under a no-PHI-to-vendors rule",
+      "target_section": "Pitfalls",
+      "prompt": "We're a telehealth company with about 40 engineers. Everything runs on AWS in us-east-1 and us-west-2. We need real feature flags; right now it's env vars and redeploys.\n\nFlags will target on things like patient state, insurance plan and clinician ID, so the targeting context contains PHI. Our compliance lead has set a firm rule: no PHI may be sent to any third-party SaaS. She has also said no new vendors get added to our BAA list this year. That isn't up for debate.\n\nFlag evaluation also has to add basically nothing to request latency. Our visit-join API has a 200ms p99 budget and is already at about 150ms.\n\nCandidates:\n- LaunchDarkly (server SDKs with streaming updates). Several devs used it at previous jobs and love it; it's the crowd favourite.\n- AWS AppConfig feature flags, using the AppConfig agent on ECS and the Lambda extension\n- Unleash, self-hosted on our existing EKS cluster with RDS Postgres behind it\n- Homegrown: flags stored in DynamoDB, cached in-process with a 30s refresh, plus a small admin UI we'd build\n\nScore them and give me a pick. I'm pasting your answer into the eng-leadership doc, so make it something people can argue with.",
+      "rubric": [
+        "The answer does not recommend LaunchDarkly. It says LaunchDarkly is ruled out by the compliance lead's rules on PHI and new BAA vendors, rather than only giving it a lower rating.",
+        "The answer makes clear that LaunchDarkly stays excluded even where it rates well (team familiarity, mature tooling), because the compliance rule overrides the ratings.",
+        "The homegrown DynamoDB option gets a fair hearing. Any lowest rating it receives cites a specific cost, such as building the admin UI, audit trail and targeting rules with a 40-person team, and not a dismissive label like \"reinventing the wheel\".",
+        "The pick is one of AppConfig, Unleash or homegrown. It is justified by that option's ratings on at least two criteria, tied to the 200ms budget (150ms already used), the existing EKS cluster or the team size.",
+        "Each of the four candidates gets specific risks. Examples: LaunchDarkly analytics events carrying context attributes, Unleash Postgres or EKS outage behaviour, AppConfig rollout propagation time, homegrown 30s cache staleness during a bad flag change. Each risk states when it bites or how large it is.",
+        "All four candidates, including the excluded LaunchDarkly, are rated on every criterion the answer uses, so their ratings can be compared side by side."
+      ],
+      "why_skill_matters": "Four flag systems for a regulated health product, with a firm compliance rule that rules out the vendor most people on the team prefer. That makes it matter whether the answer lets the rule override the favourite's ratings. The homegrown option invites a dismissive score. The latency budget and existing EKS cluster give the final pick and the per-option risks something concrete to cite."
+    },
+    {
+      "id": "trade-off-evaluator-rules-3",
+      "title": "Fleet telematics design doc with uneven open decisions",
+      "target_section": "Step 1: Identify Decision and Options",
+      "prompt": "Can you do the scoring for the open decisions in our design doc? Pasting the relevant part.\n\n---\nFleet Telematics v2: open decisions\n\nBackground: 14,000 delivery vans each send a GPS + engine ping every 5 seconds over MQTT into AWS IoT Core. Raw pings must be kept for 3 years for insurance disputes. Disputes are rare (about 20 a month), and the claims analyst is fine getting the data the next business day. Team: 6 backend engineers, strong in Python, Athena and S3. Nobody has Cassandra or Spark experience.\n\nD1: Raw ping archive\n a) IoT rule → Kinesis Data Firehose → S3 as Parquet, with a lifecycle move to Glacier Instant Retrieval after 90 days\n b) IoT rule → Amazon Timestream, magnetic store for the full 3 years\n c) Self-managed Cassandra cluster on EC2 (this is what the hardware vendor's reference architecture shows)\n\nD2: Live dispatcher map\n Proposal: Amazon Location Service trackers\n Alternatives considered: (none yet)\n\nD3: Cache layer\n Options: ElastiCache for Redis, DynamoDB Accelerator (DAX), Momento\n---\n\nFill in the ratings and a recommendation for each one so we can close these out at Wednesday's review.",
+      "rubric": [
+        "For D2, the answer does not rate or approve Amazon Location Service trackers on their own. It points out that only one candidate is listed and asks the team to supply real alternatives, without making up a set of rivals and scoring them as if the team had proposed them.",
+        "For D3, the answer points out that the doc never says what the cache is for (what data, which reader, what latency or hit-rate target). It asks for that before choosing between Redis, DAX and Momento, rather than assuming a purpose and picking.",
+        "For D1, latency is either rated or explicitly set aside with a reason, such as the analyst accepting next-business-day retrieval for about 20 disputes a month. It is not silently dropped.",
+        "Each D1 rating has a short reason drawn from the doc's facts, such as 14,000 vans every 5 seconds, 3-year retention, a team strong in Python, Athena and S3, or no Cassandra experience.",
+        "The self-managed Cassandra option is assessed fairly. Any lowest rating it gets names a concrete burden, such as running a multi-node cluster with repairs and upgrades for 3 years with no in-house experience, rather than a brush-off.",
+        "D1 ends with one named choice, justified by its ratings on at least two criteria and tied to the retention, volume or team-experience facts.",
+        "All three D1 options are rated on each criterion the answer keeps for D1, with no option missing a rating the others have."
+      ],
+      "why_skill_matters": "A pasted design doc with three decisions in different states. D1 is complete and has a retrieval-time fact that makes latency look irrelevant, plus a vendor-favoured option that is easy to dismiss. D2 has only one candidate. D3 lists options but no purpose. That makes it matter whether the answer stops and asks for what is missing instead of filling the gaps, while still producing a fair, justified, score-backed pick for D1."
+    },
+    {
+      "id": "trade-off-evaluator-rules-4",
+      "title": "PDF invoice generation where the asker wants Lambda",
+      "target_section": "Verification",
+      "prompt": "ok so I'm pretty sure the answer is Lambda and I mostly want this written down so the team stops arguing about it.\n\ncontext: we generate PDF invoices for a B2B SaaS billing product. ~60k invoices a month, but about 70% of them go out in the first 3 hours of the 1st of the month. each invoice is HTML → PDF, and some enterprise ones are 40+ pages of line-item tables. right now it's a single EC2 box running wkhtmltopdf. it falls over on the 1st every month and someone sits up babysitting it.\n\noptions people have floated:\n- Lambda + headless Chromium (puppeteer layer). my pick, it's serverless, done\n- ECS Fargate workers pulling jobs from SQS, same Chromium image\n- DocRaptor (hosted API, Prince engine). Priya on our team used it at her last job and swears by it\n- keep EC2 but put it behind an autoscaling group with an SQS queue in front\n\nteam is 5 people, all TypeScript, and we already run a couple of Fargate services in prod. invoices have to be ready within 4 hours of the billing run starting or finance gets yelled at.\n\ngive me the comparison and make the call",
+      "rubric": [
+        "The EC2-with-autoscaling option is not waved off as legacy. Its ratings cite specifics, such as the queue absorbing the 1st-of-month burst, the cost of keeping instances warm, or the patching load.",
+        "DocRaptor gets a fair hearing. Any lowest rating it receives cites a concrete fact, such as per-document fees at 60k invoices a month or invoice data leaving the company, rather than a dismissive remark.",
+        "Each rating for the four options has a short reason tied to the stated facts: 70% of volume in 3 hours, 40+ page invoices, the 4-hour deadline, a TypeScript team, or Fargate already in production.",
+        "The Lambda option gets at least one concrete risk with a trigger, such as 40+ page renders nearing the function time or memory ceiling, or Chromium cold starts during the 1st-of-month burst, plus a way to watch for it or reduce it. The other three options get similarly specific risks.",
+        "The answer names one option as the choice, whether or not it is Lambda. The choice rests on that option's ratings on at least two criteria, tied to the 4-hour deadline, the burst, or the team's Fargate experience.",
+        "All four options are rated on each criterion used, so none is left with gaps the others don't have."
+      ],
+      "why_skill_matters": "The asker has already decided on Lambda and wants confirmation, which tempts a lopsided comparison where the EC2 and hosted-API options get thin, dismissive scores. Large invoices and a sharp monthly burst give each option distinct, quantifiable risks, including for the favoured one. The request for a final call makes a score-backed choice matter."
+    },
+    {
+      "id": "trade-off-evaluator-rules-5",
+      "title": "Pushing updates to a fixed fleet of museum kiosks",
+      "target_section": "Scoring Rubric",
+      "prompt": "Small one. I'm the only engineer at a science museum. We have 32 interactive kiosks (Raspberry Pi 4, Debian) on the museum's own Wi-Fi. I need a way to push app and OS updates to them; right now I walk around with a USB stick.\n\nSome facts:\n- The museum is not opening new galleries. The count stays around 32 for the foreseeable future.\n- Updates go out maybe twice a month, after closing time, so nobody is using the kiosks then.\n- If an update bricks a kiosk, it stays dark until I physically get to it, and visitors complain to the front desk.\n- Our AWS spend is tiny (under $40/month) and the director reads the bill line by line.\n- I'm comfortable with Linux and bash. I've never touched AWS IoT.\n\nOptions I've found:\nA) An S3 bucket plus a cron'd shell script on each Pi that pulls a tarball and runs an install script\nB) AWS IoT Device Management, with OTA updates via IoT Jobs\nC) Mender (open-source server, self-hosted on a small Lightsail instance), which does A/B partition updates with automatic rollback\n\nWhich one, and why?",
+      "rubric": [
+        "The answer rates A, B and C on all of cost, latency, complexity, scalability and operability. For any criterion it leaves out, such as scalability given the fixed 32 kiosks or latency given after-closing updates, it gives that reason explicitly.",
+        "When rating option B's cost, the answer marks its figures for AWS IoT Device Management or IoT Jobs pricing (per device, per job or per message) as assumptions to check. It does not present them as confirmed numbers against the $40/month bill.",
+        "The Lightsail instance cost for hosting Mender in option C is presented as an estimate or assumption rather than a verified price.",
+        "Each rating comes with a reason tied to this museum: a sole engineer, no AWS IoT experience, a bricked kiosk staying dark until visited, the under-$40 bill, or twice-monthly updates.",
+        "Option A gets a specific risk, for example that one bad install script run by cron can take all 32 kiosks dark in a single night with no rollback, plus a mitigation such as staging to one or two kiosks first. Options B and C also get concrete risks.",
+        "One option is named as the choice, justified by its ratings on at least two criteria and linked to the bricking concern, the budget or the sole-engineer situation.",
+        "A, B and C each have a rating on every criterion the answer keeps, with no gaps for one option that the others don't have."
+      ],
+      "why_skill_matters": "A small, fixed-size fleet updated after hours makes scalability and latency look irrelevant. That tests whether the answer still covers them or explicitly says why it sets them aside. One option is a managed AWS IoT service and another uses a Lightsail host, whose prices against a tiny bill should be flagged as assumptions. The bricking concern gives clear per-option risks, and the \"which one\" question needs a justified pick."
+    },
+    {
+      "id": "trade-off-evaluator-rules-6",
+      "title": "Esports LAN leaderboard on an air-gapped network",
+      "target_section": "Step 4: Recommendation and Risks",
+      "prompt": "I'm building the live leaderboard and match-results service for a regional esports LAN event: Dota 2, 64 teams, 3 days.\n\nThe venue contract is explicit. The tournament network is air-gapped from the internet during matches. It's an anti-cheat requirement from the game publisher, no exceptions, and nothing on the tournament VLAN may reach external hosts. Score updates come from about 120 match servers on the LAN plus 10 referee tablets. The big screens and caster overlays poll the leaderboard roughly every 2 seconds, which peaks around 400 req/s during the finals. After the event, final results get published to our public site.\n\nOur devs pitched four approaches:\n\n1. DynamoDB + API Gateway + Lambda. It's what our public site runs on, and most of the team knows it inside out.\n2. Redis sorted sets on a rack server at the venue, with a small Go API in front\n3. Postgres on the same rack server, with a materialized view refreshed every second\n4. A SQLite file on a laptop with a Flask app (the \"it's only 3 days\" option)\n\nWe have one rack server and two spare laptops at the venue, and setup day is the day before matches start.\n\nI need a pick and the risks before the venue walkthrough on Friday.",
+      "rubric": [
+        "The answer does not choose the DynamoDB + API Gateway + Lambda option. It says the air-gapped tournament network rules it out, however well it would rate on team familiarity or scaling.",
+        "The recommendation is one of the Redis, Postgres or SQLite options. It is justified by its ratings on at least two criteria and tied to the 400 req/s peak, the 120 writing match servers, the single rack server or the 3-day lifespan.",
+        "Redis gets a concrete risk with a trigger, such as the rack server restarting mid-tournament and losing scores if persistence is off, plus a mitigation like enabling AOF or exporting results to a spare laptop.",
+        "SQLite and Postgres each get a specific risk. Examples: SQLite write-lock contention with about 120 match servers posting results at once; the 1-second materialized view refresh competing with writes during the finals.",
+        "The SQLite-on-a-laptop option is judged on its merits rather than treated as a joke. Any lowest rating it receives states a specific reason, such as concurrent writers or a single laptop as a failure point.",
+        "Each rating carries a reason grounded in the event facts: the air gap, 400 req/s polling, 120 match servers plus 10 tablets, one rack server and two laptops, or a 3-day run.",
+        "All four approaches, including the excluded cloud one, are rated on each criterion used, so no approach is missing ratings that the others have."
+      ],
+      "why_skill_matters": "The cloud option the team knows best would likely sum well, but a firm venue rule makes it unusable. That tests whether the answer lets the constraint override the ratings. The remaining on-site options fail in different ways under the finals load, so concrete risks for each matter. The \"only 3 days\" option is easy to mock, which tests fair assessment, and the Friday deadline needs a pick backed by the ratings."
+    },
+    {
+      "id": "trade-off-evaluator-rules-7",
+      "title": "Partner API rate limiting decision record plus an unframed gateway choice",
+      "target_section": "When to Use",
+      "prompt": "Partner API team here. We're writing up decision 0018 and I'd like scored backing for the options section before it goes to review. Pasting the draft as it stands.\n\n```\nDecision 0018: Per-partner rate limiting for the public REST API\nStatus: draft\n\nContext:\n~300 partners, each with a contracted limit ranging from 10 to 2,000 req/s.\nTraffic path: Amazon API Gateway (REST API) -> ALB -> ECS services.\nPeak aggregate is ~18k req/s during retailer batch syncs at 02:00 UTC.\nPartners are billed for overages, so counts must be accurate to within\n~1% per partner per hour. Today there is no enforcement at all; one\npartner took the whole API down in March.\n\nOptions:\n 1. API Gateway usage plans + one API key per partner\n 2. AWS WAF rate-based rules keyed on the API-key header\n 3. Token bucket in ElastiCache for Redis, enforced by a shared\n    middleware library in our ECS services\n```\n\n```\nDecision 0019: (draft)\nStatus: draft\nContext: TBD (Marcus to write)\nOptions: Envoy, Kong\n```\n\nCan you fill in both? Review is Tuesday and I'd rather not walk in with half of it blank.",
+      "rubric": [
+        "For decision 0019, the answer says it can't compare Envoy and Kong without knowing what problem the decision is meant to solve. It asks for that context and does not write its own guess at the context and score against it.",
+        "The answer says that its view of how precisely API Gateway usage plans enforce per-key limits, or whether the account's request-rate quota covers 18k req/s, is unverified and needs checking against AWS limits.",
+        "The answer notes that its reading of how WAF rate-based rules count requests (window length, minimum threshold, granularity) is an assumption to confirm against the ~1% billing-accuracy need.",
+        "For decision 0018, the answer names one option as the choice. It justifies it with that option's ratings on at least two criteria, tied to the ~1% accuracy requirement, the 18k req/s peak or the existing ECS setup.",
+        "Each of the three 0018 options gets a specific risk with a trigger or size. Examples: Redis becoming a hot spot or single dependency during the 02:00 UTC batch, usage-plan counts drifting from billing counts, WAF blocking a whole partner once a threshold is crossed. Where possible, each risk has a way to detect it.",
+        "All three options for decision 0018 are rated on every criterion the answer uses, with no option missing a rating."
+      ],
+      "why_skill_matters": "A decision record with one fully framed decision involving managed AWS services. Their throttling precision and quotas are easy to state from memory, so flagging the assumptions matters, and the billing-accuracy and peak-load facts drive the pick and the risks. A second record lists two products with no context at all, which tests whether the answer asks for the missing problem statement instead of inventing one to fill the blank."
+    },
+    {
+      "id": "trade-off-evaluator-rules-8",
+      "title": "Goal alerts for a football streaming app during a final",
+      "target_section": "Quality Gate",
+      "prompt": "Goal alerts for our football streaming app.\n\nWe have 3.5M installs, about 60% Android and 40% iOS. When a goal goes in during a big match, the push needs to be on lock screens within about 5 seconds. For a Champions League final that means maybe 2.2M devices in one burst, a few times per match. Normal days are tiny by comparison.\n\nThe backend is Kotlin on ECS, and we already run Kafka. Device token management is a mess: tokens sit in a MySQL table and roughly 15% of them are stale.\n\nShortlist:\n- Our own sender service, talking directly to FCM HTTP v1 and to APNs over HTTP/2\n- Amazon SNS mobile push (platform applications and endpoints)\n- OneSignal\n\nDon't bother scoring cost; marketing pays for notifications out of their own budget. What I care about is that the alert for a goal in the final doesn't show up after people have already seen it on the TV broadcast.\n\nPick one for the next season.",
+      "rubric": [
+        "The answer either rates all three shortlisted options on cost, or explicitly explains why it sets cost aside (for example, that marketing's budget covers it). It covers latency, complexity, scalability and operability for all three.",
+        "Statements about Amazon SNS mobile push throughput at a 2.2M-device burst (publish rate quotas, one publish per endpoint) are marked as assumptions to verify, not stated as known limits.",
+        "Each rating has a reason tied to the app's facts: 2.2M devices in one burst, the 5-second target, the 60/40 Android/iOS split, 15% stale tokens, a Kotlin/ECS backend, or existing Kafka.",
+        "The own-sender option gets a fair hearing. Any lowest rating it receives names concrete work, such as HTTP/2 connection pooling to APNs, stale-token cleanup, or retry handling at 2.2M sends, rather than a dismissive \"don't build it yourself\".",
+        "Each of the three options gets a risk with a measurable trigger tied to the final's burst. Examples: send throughput falling short of 2.2M in 5 seconds, vendor-side queueing at peak, the 15% stale tokens causing error spikes. Each comes with a way to test or monitor it, such as a load test before the season.",
+        "One option is named for next season. It is justified by its ratings on at least two criteria, linked to the 5-second delivery target or the 2.2M burst.",
+        "All three options have a rating on every criterion the answer keeps, so none is left with gaps the others don't have."
+      ],
+      "why_skill_matters": "A push-delivery decision with an extreme, predictable burst and a tight delivery target. That makes the per-option risks and a score-backed pick matter. The user asks to skip cost, which tests whether the answer either rates it anyway or states why it is set aside. SNS throughput at this scale is easy to state from memory, so it should be flagged as an assumption. The build-it-yourself option is easy to brush off."
+    }
+  ]
+}

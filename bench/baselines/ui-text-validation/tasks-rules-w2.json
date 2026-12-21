@@ -1,0 +1,129 @@
+{
+  "format_version": 1,
+  "skill": "ui-text-validation",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T01:54:55.792Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "509791ddadaec6fc067e6eb9d26d95e6afad435c6b16d4a6454369c40f69308c",
+  "scenarios": [
+    {
+      "id": "ui-text-validation-rules-1",
+      "title": "Certificate import dialog with a raw exception banner",
+      "target_section": "Quality Gate",
+      "prompt": "Security team here. We own the \"Import certificate\" dialog in our certificate management console. Support keeps forwarding screenshots of the error banner to us, so I'd like someone outside the team to look at the strings before we cut the next build. These are all the strings in the dialog, copied out of the resource bundle:\n\n```\ndialog.title          = Import certificate\nfield.body.label      = Certificate body\nfield.body.hint       = PEM-encoded\nfield.key.label       = Private key\nfield.key.hint        = PEM-encoded, unencrypted\nfield.chain.label     = Certificate chain (optional)\nbutton.primary        = OK\nbutton.secondary      = Cancel\nerror.parse           = CertImportException: com.northgate.pki.handler.ImportHandlerV2 rejected payload (handlerId=ih-7f3a2c, req=9b1e-44d2)\nerror.generic         = Import failed.\nsuccess.banner        = Certificate imported successfully.\n```\n\nSome background: error.parse fires when the private key doesn't match the certificate body, or when the key is passphrase-protected. error.generic is the catch-all for everything else. Most of the time that means the certificate has already expired or the chain is out of order.\n\nWhat would you change?",
+      "rubric": [
+        "Treats error.parse as a must-fix problem because it shows the exception class, the Java package path and the handlerId/request values to customers.",
+        "Rewrites error.parse in customer terms, for example saying the private key doesn't match the certificate or is encrypted, with no class name or internal IDs left in it.",
+        "Flags the \"OK\" primary button as vague and proposes a verb-first label that names the action, such as \"Import certificate\" or \"Import\".",
+        "Points out that \"Import failed.\" gives no cause and no next step, and offers a rewrite that names a likely cause (expired certificate or misordered chain) and tells the user what to do.",
+        "Each problem raised names the string key or dialog element, quotes the current text, and gives specific replacement wording.",
+        "Orders the findings from must-fix down to optional, gives a count of issues per level near the top, and briefly notes something the dialog text does well."
+      ],
+      "why_skill_matters": "The dialog has a raw exception banner with a package path and internal handler and request IDs, an \"OK\" primary button on a creation action, and a catch-all \"Import failed.\" message that explains nothing. The user also supplies the real failure causes, so a good answer can write accurate replacement messages. This makes the internal-detail rule, the action-label rule and the what/why/next rule matter."
+    },
+    {
+      "id": "ui-text-validation-rules-2",
+      "title": "Add trigger modal in a serverless functions console",
+      "target_section": "2. Capitalization and Punctuation",
+      "prompt": "can you look over this modal before I merge? It's the \"add trigger\" modal on the function detail page of our serverless console. It's only the one modal, nothing else changed in the PR.\n\n```tsx\n<Modal header=\"Add A New Trigger\">\n  <FormField label=\"Event Source:\" description=\"Please select a source, e.g. queue, stream, schedule, etc.\">\n    <Select options={sources} />\n  </FormField>\n  <FormField label=\"Batch Size\" constraintText=\"Simply enter a number between 1 and 10000...\">\n    <Input type=\"number\" />\n  </FormField>\n  <FormField label=\"Starting Position\" description=\"Choose where reading begins.\">\n    <Select options={[\"Latest\", \"Trim horizon\"]} />\n  </FormField>\n  <Button variant=\"link\">Cancel</Button>\n  <Button variant=\"primary\">Save Trigger.</Button>\n</Modal>\n\n// flash after success\n\"Trigger added! Thank you.\"\n```\n\nPR is #4471 if that matters. thx",
+      "rubric": [
+        "Flags \"Add A New Trigger\", \"Batch Size\" and \"Starting Position\" for capitalizing every word and gives versions with only the first word capitalized.",
+        "Flags the trailing period in the \"Save Trigger.\" button (and the colon on \"Event Source:\") and gives the label without the trailing mark.",
+        "Flags \"Please\", \"e.g.\" and \"etc.\" in the Event Source description and proposes wording without them, such as \"Select an event source, for example a queue or stream.\"",
+        "Flags \"Simply\", the trailing \"...\" in the batch size hint, and the exclamation mark and \"Thank you\" in the success flash, and offers clean rewrites of both.",
+        "Gives the review in the answer itself for this one modal, without proposing to produce a standalone report document or tracking file.",
+        "After the findings, checks with the user whether to go ahead and apply the corrections, rather than presenting a silently rewritten modal as the final result.",
+        "Each problem cites the prop or string where it occurs, quotes the current text, and supplies concrete corrected wording."
+      ],
+      "why_skill_matters": "A single modal pasted as JSX contains title-case header and labels, a button with a trailing period, and descriptions full of \"Please\", \"e.g.\", \"etc.\", \"Simply\", an ellipsis, an exclamation mark and \"Thank you\". The user asks for a look before merging and does not say whether to apply changes. This tests the capitalization, filler-word, inline-delivery and ask-before-fixing rules."
+    },
+    {
+      "id": "ui-text-validation-rules-3",
+      "title": "VPN client first-run tour shipping in five languages",
+      "target_section": "8. Localization Readiness",
+      "prompt": "We're localizing the first-run tour of our desktop VPN client's management console into Japanese, Korean, Brazilian Portuguese, German and Turkish. The tour shows each string in a coach-mark bubble that's a fixed 280px wide with a two-line limit. The English strings already fill most of that. Our loc lead asked me to get the source copy cleaned up first, because last release the German strings got truncated everywhere.\n\nTour strings, in order:\n\n1. \"Welcome aboard! Let's get this show on the road.\"\n2. \"Click the shield icon in the top right corner to connect.\"\n3. \"Just hover over any pin on the map below to see server load.\"\n4. \"Right-click a server to add it to Favorites. It's a piece of cake!\"\n5. \"Split tunneling lets you route some apps outside the tunnel, so your streaming doesn't take a hit while you're on the corporate network.\"\n6. \"You're good to go. Happy browsing!\"\n\nUsers can complete the whole tour with the keyboard, and we have a fair number of screen reader users in the enterprise tier.\n\nWhat needs to change in these before they go to the vendor?",
+      "rubric": [
+        "Flags idioms that won't translate cleanly, such as \"get this show on the road\", \"piece of cake\", \"take a hit\" and \"good to go\", and gives literal plain-English replacements.",
+        "Warns that German and other translations will run longer than the English source, so string 5 will overflow the 280px two-line bubble, and offers a shorter version of string 5.",
+        "Flags \"Click\", \"hover\" and \"Right-click\" as mouse-only verbs and proposes input-neutral verbs like \"choose\" or \"select\" that work for keyboard and screen reader users.",
+        "Flags the spatial references \"in the top right corner\" and \"on the map below\" and rewrites them to refer to the element by name instead of its screen position.",
+        "Flags the exclamation marks in strings 1, 4 and 6 and the word \"Just\" in string 3, and the rewrites drop them.",
+        "Each problem names the tour string number, quotes the current English text, and gives a concrete replacement string."
+      ],
+      "why_skill_matters": "A six-string onboarding tour going into five languages with a fixed-width bubble contains several idioms, a long string near the width limit, mouse-only verbs, screen-position references and exclamation marks. Keyboard and screen reader users are mentioned. This tests the localization, device-independence and filler/punctuation rules."
+    },
+    {
+      "id": "ui-text-validation-rules-4",
+      "title": "Container registry push commands page before accessibility sign-off",
+      "target_section": "3. Content Structure and Clarity",
+      "prompt": "Our accessibility reviewer flagged the \"push commands\" page of our container registry console as \"probably fine but have someone check the words\". So I'm asking you. Here's the page text, top to bottom:\n\n---\n**View Push Commands**\n\nRepository Details\nRepository URI: registry.example.com/team-a/web-api  [Copy URI.]\n\nAuthenticate Your Docker Client\nClick the Copy button next to the command below, then paste it into your terminal.\n\nTag Your Image\nAfter building (see the step above), click the second code block to copy the tag command.\n\nPush To Registry\nRun the last command shown at the bottom of this page. When it's done, click Refresh in the upper-left to see your new image.\n\n[Close]\n---\n\nThe buttons in square brackets are real buttons. The code blocks are focusable and copy on Enter as well as on click. Note that our console runs on tablets too, because some ops folks use it from the data center floor.",
+      "rubric": [
+        "Flags \"Click the Copy button\" and \"click Refresh\" (and \"click the second code block\") as mouse-only and rewrites them with verbs like \"choose\" or \"select\" that suit tablet and keyboard users.",
+        "Flags the position words \"below\", \"above\", \"at the bottom of this page\" and \"upper-left\", and rewrites them to name the step, command or button instead.",
+        "Flags \"View Push Commands\", \"Repository Details\", \"Authenticate Your Docker Client\", \"Tag Your Image\" and \"Push To Registry\" for title case and gives versions with only the first word capitalized (keeping \"Docker\" capitalized as a proper noun).",
+        "Flags the trailing period inside the \"Copy URI.\" button and gives \"Copy URI\" as the fix.",
+        "Ends by asking the user whether to go ahead and apply these corrections to the page, rather than just handing over a rewritten page as done.",
+        "Each problem names the step or element it sits in, quotes the current text, and offers concrete replacement text.",
+        "Presents problems ordered from most to least serious, with a per-level count of problems up front and a short mention of something the page does well."
+      ],
+      "why_skill_matters": "The page mixes title-case headings, a button with a trailing period, and instructions built on \"click\" plus spatial references (below, above, bottom of the page, upper-left). The user mentions tablet and keyboard use and does not say whether to apply changes. This tests the device-independent wording, sentence-case and ask-before-fixing rules."
+    },
+    {
+      "id": "ui-text-validation-rules-5",
+      "title": "Schedule key deletion confirmation modal",
+      "target_section": "6. UI Component-Specific Guidelines",
+      "prompt": "PM on the key management console. I've got the copy for one modal, \"Schedule key deletion\", and want a fast read before design review on Thursday. Here it is:\n\n> **Schedule key deletion**\n> Are you sure? This can't be undone after the waiting period.\n>\n> Waiting period (days)\n> [ 30 ]\n> Between 7 and 30\n>\n> [ Yes ]   [ No ]\n\nIf the call fails we show a red banner:\n> Error: request could not be completed.\n\nThe most common reasons it fails are that the key is still used by an active alias in another account, or that the caller lacks the permission to schedule deletion. Either way users don't know what to do next and they open tickets.\n\nAfter success, the key's status column shows:\n> Pending\n\nand nothing else. Users ask us when the key actually goes away.\n\nJust the modal, banner and status for now; the rest of the console is getting a separate pass later.",
+      "rubric": [
+        "Flags \"Yes\" and \"No\" as unclear action labels and proposes verb-first labels naming the action, such as \"Schedule deletion\" and \"Cancel\".",
+        "Rewrites the \"Error: request could not be completed.\" banner so it states what failed, gives a reason (key in use by an alias or missing permission), and tells the user what to do next.",
+        "Flags the bare \"Pending\" status as not telling users what is happening or when, and proposes text that says deletion is scheduled and gives the deletion date.",
+        "Delivers the review of this one modal in the answer itself, without proposing a separate audit document or progress-tracking file.",
+        "Notes that \"Are you sure?\" does not say which key will be deleted or what happens, and offers body text that names the consequence.",
+        "Each problem names the element (title, body, buttons, banner, status), quotes the current wording, and gives concrete corrected wording."
+      ],
+      "why_skill_matters": "A single destructive-action modal with Yes/No buttons, a vague error banner whose real causes the user explains, and a bare \"Pending\" status that leaves users guessing. The user limits scope to this one modal for a quick read. This tests the action-label, what/why/next and inline-delivery rules."
+    },
+    {
+      "id": "ui-text-validation-rules-6",
+      "title": "Email sending domain verification status messages",
+      "target_section": "4. Terminology and Naming",
+      "prompt": "I maintain the \"Verified identities\" page of our email sending service console. We're adding French, Spanish and Japanese next quarter, and translators have complained about our tone before. Can you review the domain verification messages below? They show in a status banner at the top of the identity detail page.\n\n| State | Message |\n|---|---|\n| pending | Hang tight! The ball is in your DNS provider's court now. |\n| pending (>24h) | Still waiting on DNS. Hermes poller dns-int-03 retries every 15 min. |\n| failed | Verification failed. |\n| failed_dkim | DKIM lookup NXDOMAIN at resolver dns-int-03 (Project Hermes v2) |\n| success | Your domain is verified and ready to rock. |\n\nSome facts that might help. Verification checks three CNAME records the user has to add at their DNS host. It can take up to 72 hours. If the records aren't found within 72 hours, the state goes to failed, and the user can choose \"Retry verification\" on the same page after fixing the records. failed_dkim specifically means at least one of the three CNAME records doesn't exist.\n\n\"Hermes\" is the internal name of the DNS polling service. Customers never see it anywhere else.",
+      "rubric": [
+        "Treats the \"Hermes\"/\"Project Hermes v2\" code name and the resolver name \"dns-int-03\" as internal details that must be removed, and rewrites the pending (>24h) and failed_dkim messages without them.",
+        "Rewrites the NXDOMAIN failed_dkim message in customer terms, for example saying one or more of the three CNAME records can't be found.",
+        "Points out that \"Verification failed.\" says nothing about cause or next step, and rewrites it to mention the CNAME records not being found within 72 hours and the \"Retry verification\" option.",
+        "Flags \"Hang tight\", \"the ball is in your DNS provider's court\" and \"ready to rock\" as idioms that won't survive French, Spanish and Japanese translation, and gives literal replacements.",
+        "Each problem names the state row, quotes the current message, and supplies concrete replacement message text.",
+        "Lays out the problems from must-fix to nice-to-have with how many fall in each level stated first, and briefly notes something the messages already do well."
+      ],
+      "why_skill_matters": "Five status messages contain an internal code name and server name, a raw DNS error code, a cause-free failure message, and casual idioms in a product about to be translated into three languages. The user supplies the real behavior so accurate rewrites are possible. This tests the internal-details, what/why/next and idiom/localization rules."
+    },
+    {
+      "id": "ui-text-validation-rules-7",
+      "title": "Quota increase request form, writer applies edits",
+      "target_section": "1. Voice and Tone (CRITICAL)",
+      "prompt": "Hi. I'm filing tickets against the \"Request quota increase\" form in our compute console and need the list of copy problems so I can split them up. Our UX writer, Priya, makes all string changes herself, so please don't hand me a rewritten form or offer to make the edits. Give me what's wrong and a suggested wording for each, and that's it. I'll paste it into the tracker myself.\n\nForm copy:\n\n```\nPage title:      Request Quota Increase\nIntro:           Please note that requests are reviewed manually, so simply be patient & we'll get back to you ASAP!\nField label:     New quota value\nField hint:      Enter the desired value, e.g. 500. Values above 5,000 need justification, etc.\nField label:     Justification\nPlaceholder:     Tell us why...\nPrimary button:  Submit\nSecondary:       Go Back\nConfirmation:    Thank you for your request! Sorry for any delays.\n```\n\nReviews take 1 to 3 business days and the user gets an email when there's a decision.",
+      "rubric": [
+        "Flags \"Please\", \"simply\", the ampersand, \"ASAP\" and the exclamation mark in the intro, and suggests a version without them, such as one stating that reviews take 1 to 3 business days.",
+        "Flags \"e.g.\" and \"etc.\" in the field hint, \"Thank you\", \"Sorry\" and the exclamation mark in the confirmation, and the trailing \"...\" in the placeholder, with suggested replacements.",
+        "Flags the \"Submit\" button as generic and suggests a verb-first label that names the action, such as \"Request increase\".",
+        "Does not end by asking whether it should apply the fixes or offering to rewrite the form, since the user said Priya makes the edits and only the findings are wanted.",
+        "Provides the findings in the reply so the user can paste them, without proposing to produce a separate report document.",
+        "Each problem names the form element, quotes the current text, and gives concrete suggested wording."
+      ],
+      "why_skill_matters": "A short form with dense voice problems (please, simply, ampersand, ASAP, exclamation marks, e.g., etc., thank you, sorry, ellipsis) and a generic \"Submit\" button. The user explicitly settles the scope: findings only, edits handled by a writer. This tests the filler-word and action-label rules, the exception to asking before fixing, and inline delivery."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "ui-text-validation-rules-8"
+      ]
+    }
+  ]
+}

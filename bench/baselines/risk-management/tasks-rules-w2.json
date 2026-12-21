@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "risk-management",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T00:25:47.934Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "b8dcb0d05553c18eb901086e1293976c321f79862f059b71dda5f28a94c4938b",
+  "scenarios": [
+    {
+      "id": "risk-management-rules-1",
+      "title": "City smart water meter rollout risks for a council packet",
+      "target_section": "Probability × Impact Scoring",
+      "prompt": "Our city utility is replacing 42,000 residential water meters with smart radio-read meters over 18 months, starting in April. Council wants a risk writeup attached to the budget packet next week. Here's my list. Can you rate each one and tell me which ones matter most? We don't have a house standard for ratings, so use whatever makes sense, but council members WILL ask what the ratings mean.\n\n1. Meter supplier (Kestrel Metering) has had chip shortages. Last year they shipped 3 months late to another city.\n2. Our installer contract only covers 30 installs/day. The schedule assumes 35.\n3. Residents may refuse access to basement meters. The pilot neighborhood saw 12% refusals.\n4. The billing system (old CIS) has to ingest hourly reads. IT says it's probably fine, but nobody has tested the volume.\n5. Lead service lines found during an install trigger mandatory line replacement, which stops that install.\n6. Possible union grievance over contractors doing meter work.\n7. Radio coverage gaps in the hilly east side.\n8. Winter freeze halts outdoor pit installs Dec–Feb.",
+      "rubric": [
+        "Explains what each likelihood level means as a numeric percentage range, so a council member can tell what chance counts as likely or unlikely.",
+        "Explains each impact level by its concrete effect on the 18-month rollout, such as weeks or months of delay or fewer meters installed, not just a word like \"high\".",
+        "Derives the priority of all eight items from one stated rule that combines likelihood and impact, so items with the same pair of ratings get the same priority.",
+        "Ranks items it rates top on both likelihood and impact (for example the 30 vs 35 installs/day gap) above items rated top on only one of the two.",
+        "Each of the eight items, including the union grievance and the east-side radio gaps, has both a likelihood rating and an impact rating."
+      ],
+      "why_skill_matters": "The request lists eight mixed risks for a public utility program and asks for them to be rated, but gives no scale and warns that council will ask what the ratings mean. A model without a defined scale tends to apply bare labels and rank by intuition. That makes the percentage-band and consequence-based definitions (r01) and a consistent combined priority grid (r02) matter. Rating every item is the guard (r10)."
+    },
+    {
+      "id": "risk-management-rules-2",
+      "title": "Finishing a half-empty mobile game season risk sheet",
+      "target_section": "Mitigation Strategies",
+      "prompt": "Season 7 of Hollow Tide (our mobile game) goes live June 12. The producer wants the risk sheet \"finished\" before greenlight on Monday. The mitigation column is mostly empty, sorry, it's crunch.\n\n| # | Risk | Likelihood | Impact | Mitigation | Owner |\n|---|------|-----------|--------|-----------|-------|\n| 1 | New gacha banner gets flagged by Apple review for odds disclosure | M | H | — | — |\n| 2 | Server load at season reset exceeds last season's 410k CCU peak | H | H | ops on standby | — |\n| 3 | Localization vendor (Lingo Pixel) delivers Japanese strings late | M | M | watch | Dana |\n| 4 | Balance numbers for the new hero leak via datamine | H | L | eh | — |\n| 5 | Licensed track for the season trailer not cleared for China region | L | H | — | Legal? |\n| 6 | QA down 2 people due to parental leave | H | M | — | — |\n\nJust make it something I can put in front of the producer.",
+      "rubric": [
+        "Each of the six items gets a specific response approach, and none is left as blank, \"watch\", \"eh\" or \"ops on standby\" without a concrete action.",
+        "For the datamine leak (likely but low impact), either deliberately chooses to live with it and states a fallback, such as a prepared community message, or gives another specific approach.",
+        "Every item's response names a responsible person or role, including the items that currently have no owner or only \"Legal?\".",
+        "For the season-reset load item, names an observable trigger, such as concurrent users nearing a set threshold relative to 410k or a rise in login error rate, that starts the response.",
+        "For the Lingo Pixel Japanese strings item, gives a concrete trigger such as a date by which the strings must arrive before a fallback starts.",
+        "All six items keep both a likelihood rating and an impact rating in the finished version."
+      ],
+      "why_skill_matters": "A pasted draft register has empty or non-committal responses (\"watch\", \"eh\", \"ops on standby\") and missing owners. Filling it properly requires choosing a real response type for each item (r03) and attaching an owner and a firing condition to each (r04). The guard checks that no ratings are lost (r10)."
+    },
+    {
+      "id": "risk-management-rules-3",
+      "title": "Sorting a college LMS migration's weekly notes",
+      "target_section": "RAID Log Format",
+      "prompt": "Weekly notes for the Blackboard → Canvas move at Fairhaven Community College. Can you sort these into a proper RAID log? Fall term starts Aug 25.\n\n- The instructional design vendor (Coursecraft) no-showed the July 8 faculty training kickoff. Rescheduled \"TBD\". 60 faculty were waiting. Marisol (registrar liaison) said she'd chase them.\n- Gradebook export from Blackboard drops weighted categories for about 15% of courses. Found Tuesday. Nobody has picked it up yet.\n- We're counting on the state system office switching its SSO over to Canvas by Aug 1. They run it, not us.\n- The plan assumes all 9 department chairs sign off on their course shells by Aug 10.\n- The plan assumes our 2 student workers stay through the summer.\n- We might get a spike in help desk tickets in week 1.\n- Possibly the Canvas mobile app won't work with our proctoring tool.\n- The accessibility office might flag the new course templates.\n\nThanks, I've got a dean meeting in an hour.",
+      "rubric": [
+        "Treats the Coursecraft no-show and the gradebook export bug as problems already happening that need resolution now, not as possible future events rated by likelihood.",
+        "Treats the state system office's SSO switch by Aug 1 as something the project relies on from outside its control, kept apart from the speculative concerns.",
+        "Treats the chair sign-off by Aug 10 and the student workers staying as beliefs not yet confirmed, separate from both risks and current problems.",
+        "For the chair sign-off and the student workers, states how each will be confirmed and a date before Aug 25 to confirm it.",
+        "Gives the gradebook export problem, which has no owner yet, a named person or role and a resolution date before fall term.",
+        "Gives the Coursecraft no-show an owner (such as Marisol) and a target date for the rescheduled training."
+      ],
+      "why_skill_matters": "The notes mix two things already going wrong, one outside dependency, two unconfirmed planning beliefs, and three speculative worries. A good answer sorts each kind correctly (r05) and gives the unconfirmed beliefs a check method and date (r09). One current problem has no owner and neither has a date, so the guard (r11) is exercised."
+    },
+    {
+      "id": "risk-management-rules-4",
+      "title": "Airline crew scheduling cutover update after a failed fix",
+      "target_section": "Escalation Criteria",
+      "prompt": "Pulling together the update for Thursday's steering meeting. Context: we're replacing the crew scheduling system at Northline Air (regional carrier, 64 aircraft). Cutover is planned for Oct 14. I'm the TPM.\n\nChanges since last week:\n- R-07 \"Pairing optimizer runtime too slow for daily reroster\" was medium likelihood / high impact. The vendor's tuning patch (our mitigation) shipped Monday. Runtime went from 5h10m to 4h50m. We need under 2h to fit the overnight window. Ops now thinks we're near-certain to miss without something else.\n- R-03 FAA rest-rule validation: test suite at 92% passing, up from 80%. Owner Priya.\n- R-11 The pilots' association asked for another 2 weeks to review the new bid interface, which pushes into cutover week.\n- I-02 Crew qualification data migration: 340 records with mismatched expiry dates. Opened 3 weeks ago, due last Friday, still open. Owner was Ben, who moved teams last week.\n- New: the payroll interface team says their test environment won't be ready until Oct 1.\n\nMy boss's boss reads these. What do I say, and what should I be asking for?",
+      "rubric": [
+        "Re-rates R-07 to high likelihood with high impact and places it in the top priority tier, above R-03.",
+        "Recommends taking R-07 above the TPM because its tuning patch failed to fix the problem and its rating has worsened to the top tier.",
+        "Recommends taking I-02 above the TPM because it is past its due date of last Friday and still open.",
+        "Flags the payroll test environment (Oct 1, two weeks before cutover) or the pilots' association delay as outside dependencies at risk of being missed that warrant raising.",
+        "Spells out who each raised item goes to in order, starting from the TPM and moving up through successive leadership levels.",
+        "Gives R-07 a new or fallback response with a named owner and a trigger, such as runtime still above 2h by a set date leading to a cutover delay or a manual reroster plan.",
+        "Assigns I-02 a new owner in place of Ben and a new resolution date."
+      ],
+      "why_skill_matters": "The update includes a risk whose mitigation demonstrably failed and whose likelihood jumped, an overdue problem whose owner left, and two outside dependencies slipping toward cutover. This tests whether the answer knows when and through whom to escalate (r06), re-scores consistently (r02), and gives the failed risk a new owned and triggered response (r04). Reassigning the orphaned issue is the guard (r11)."
+    },
+    {
+      "id": "risk-management-rules-5",
+      "title": "Food bank second hub charter with a list that stays alive",
+      "target_section": "Usage",
+      "prompt": "I'm the (volunteer) program ops lead at Harvest Table Food Bank. We're opening a second distribution hub in a leased warehouse on Pruitt Rd, with a target first distribution of Sept 6. The board meets monthly and wants a risk section in the program charter. They got burned last year when nobody looked at the old list again after kickoff.\n\nWhat we know:\n- Lease is signed. The landlord says the loading dock repair will be done by July 15.\n- The plan assumes we keep our USDA TEFAP allocation at the current level when the state redraws allocations in August.\n- The plan assumes 40 regular volunteers for Saturday shifts. 22 have signed up so far.\n- Refrigerated truck: grant-funded, purchase approved, ordered June 1, dealer quoting a 10–14 week lead time.\n- The city occupancy permit inspection is not scheduled yet.\n- Our one paid driver might leave. She's mentioned it twice.\n\nBoard members aren't project people, so keep it plain.",
+      "rubric": [
+        "Recommends how often the list gets looked at, with the most severe items reviewed about weekly and the least severe far less often, and reconciles this with the board's monthly meetings.",
+        "Ties the review interval to specific items, so that, for example, the truck lead time or the permit inspection gets checked more often than lower-priority items.",
+        "For the TEFAP allocation, says how it will be confirmed (for example with the state agency) and by when relative to the August redraw.",
+        "For the 40-volunteer figure with 22 signed, gives a way and a date to check progress ahead of Sept 6.",
+        "Explains in plain words what each likelihood level means as a percentage chance and what each impact level means as weeks of delay to Sept 6 or reduced service.",
+        "Each item treated as a risk, such as the driver leaving, the truck lead time, the permit and the dock repair, has both a likelihood and an impact rating."
+      ],
+      "why_skill_matters": "A nonprofit starting a new hub asks for a charter risk section and complains that the old list was never revisited. Keeping the new list alive calls for a priority-based review frequency (r07). Two stated planning beliefs (TEFAP level and volunteer count) need checks (r09). A non-expert board needs ratings explained concretely (r01). The 14-week truck lead time lands after Sept 6, which rewards careful rating (r10)."
+    },
+    {
+      "id": "risk-management-rules-6",
+      "title": "Blunt review of an ML feature store log before it goes to org leads",
+      "target_section": "Quality Gate",
+      "prompt": "Poke holes in this before I send it to the platform org leads. Be blunt.\n\nProject: Feature store v1 for the fraud ML team. GA target is end of Q3.\n\n```\nID | Type       | Item                                                          | L | I | Response      | Owner          | Status\n1  | Risk       | Online store p99 latency > 15ms at 20k QPS                     | M | H | TBD           | Wei            | Open\n2  | Dependency | Streaming team upgrades Kafka to 3.6 by Aug 15 (need exactly-once) | - | - | -         | Streaming team | Open\n3  | Dependency | 8x A100 nodes from vendor Corvane for embedding backfill, PO placed | - | - | -         | Procurement    | Open\n4  | Assumption | Fraud team's feature definitions won't change after July       | - | - | -             | -              | Open\n5  | Risk       | Backfill job cost overruns budget                              | H |   | live with it  | Finance        | Open\n6  | Assumption | Redis cluster license covers prod scale                        | - | - | -             | -              | Open\n7  | Risk       | Wei on-call fatigue (also owns #1)                             | M | M | -             | -              | Open\n```",
+      "rubric": [
+        "Calls out that the Kafka 3.6 upgrade has no plan if the streaming team misses Aug 15, and proposes one, such as at-least-once delivery with dedup or slipping GA.",
+        "Calls out that the Corvane A100 delivery has no plan if it doesn't arrive, and proposes one, such as renting cloud GPUs or shrinking the backfill.",
+        "Points out that the frozen feature definitions and the Redis license coverage have no confirmation plan, and proposes how and by when to verify each.",
+        "Treats item 1's \"TBD\" response on a medium-likelihood, high-impact risk as a must-fix gap and proposes a concrete approach, such as early load testing or a caching tier.",
+        "Notes that item 5's \"live with it\" response has no fallback, and supplies one, such as a spend cap with a reduced or sampled backfill.",
+        "Flags that item 5 has no impact rating, and supplies one or asks for one."
+      ],
+      "why_skill_matters": "A pasted log with obvious holes is offered up for a blunt review. Two external dependencies have no fallback (r08), two assumptions have no verification (r09), one serious risk has a \"TBD\" response, and one risk is accepted without a fallback (r03). One risk also lacks an impact score, which the guard catches (r10)."
+    },
+    {
+      "id": "risk-management-rules-7",
+      "title": "One-page POS rollout readout for a retail SVP",
+      "target_section": "Output Format",
+      "prompt": "I need the quarterly readout for our SVP of Retail Ops on the POS rollout: new Torvik terminals across 140 stores, 52 done, finish target Nov 30. She wants one page covering what's scary, what we're doing about it, and when she'll hear from us next.\n\nRaw material from the team:\n- Torvik firmware 4.2 crashes on EMV tap. Seen in 9 of 52 stores. The workaround is a terminal restart. Fix promised Sept 30. The vendor already missed their Aug 31 date for this fix.\n- Store internet in 31 of the remaining 88 stores (mostly rural) is below the 20 Mbps spec.\n- Install contractor Brightline may lose 2 of its 6 crews to another client in October.\n- IT just told us the holiday change freeze starts Nov 15, not Nov 30 as we planned.\n- Store manager training completion is at 71%.\n- Card network certification for the new terminals renews Oct 20.\n\nContext: last quarter she heard about the firmware crashes from a store manager before she heard from us, and she was not happy about it.",
+      "rubric": [
+        "States the conditions under which an item gets brought to the SVP, such as an item becoming top priority, a vendor missing a promised fix date as Torvik did on Aug 31, or a dependency likely to be missed.",
+        "Identifies the earlier Nov 15 freeze or the Torvik fix as items to raise now, and says who raises them through which levels on the way to the SVP.",
+        "Tells the SVP how often items at each priority will be reviewed, more often for the top items (for example the firmware weekly) and rarely for low ones.",
+        "Assigns priorities to the six items with one consistent likelihood-and-impact rule, putting the freeze date change (near-certain, removes 15 days of install time) in the top tier.",
+        "Each of the six items, including training completion and the card certification renewal, has both a likelihood rating and an impact rating."
+      ],
+      "why_skill_matters": "An executive readout is requested after a leadership surprise. It needs explicit criteria and a path for bringing things to the SVP (r06), and a review rhythm by priority (\"when she'll hear from us next\", r07). The six items vary widely and include a near-certain schedule cut, which tests consistent prioritization (r02). Every item still needs both ratings (r10)."
+    },
+    {
+      "id": "risk-management-rules-8",
+      "title": "Untangling a developer conference organizer's worry dump",
+      "target_section": "Core Concepts",
+      "prompt": "I'm running logistics for DevHarbor 2027 (in person, ~3,000 attendees, Lisbon, May 18–20). We're 5 months out. My co-organizer dumped this into our shared doc and I need it to actually be useful. Sort it out please:\n\n- Opening keynote speaker cancelled yesterday (family reasons). Slot is 9am Day 1.\n- Venue wifi: the venue says their network handles \"thousands\". We're assuming it'll take 3k concurrent devices.\n- The AV production company (Lumen Stage) contract is still unsigned. They're the only crew that knows the venue's rig.\n- Catering depends on a final headcount locked by April 1.\n- Sponsorship: the budget assumes €420k. €260k is signed.\n- Visa letters for speakers from 6 countries might be slow.\n- Ticket sales could stall after early-bird ends.\n- Badge printing vendor shipped wrong lanyards last year.\n- Hotel room block: 600 rooms at the partner hotel, release date Mar 15.",
+      "rubric": [
+        "Treats the keynote cancellation as a problem already happening that needs action now, rather than giving it a likelihood rating.",
+        "Separates the wifi capacity and the €420k sponsorship figure as unconfirmed beliefs, and Lumen Stage, catering headcount and the hotel block as outside parties the event relies on.",
+        "For the 3,000-device wifi belief, gives a way to verify it, such as the venue's load data from past events or a test, and a date to do so.",
+        "For the sponsorship gap (€260k of €420k signed), sets a date to check progress and says what changes in the budget if the gap isn't closed.",
+        "Gives a fallback if Lumen Stage doesn't sign, such as a backup AV vendor doing a venue walkthrough by a set date.",
+        "Rates speculative items like the visa delays and the ticket sales stall with likelihood tied to percentage ranges and impact tied to concrete consequences, such as missing sessions or an attendee shortfall.",
+        "Gives finding a keynote replacement a named owner or role and a deadline well before May 18."
+      ],
+      "why_skill_matters": "The organizer's dump mixes one thing already gone wrong (the keynote), two unconfirmed planning figures (wifi, sponsorship), several outside dependencies (AV, catering, hotel), and pure speculation. A good answer classifies these correctly (r05), plans to verify the beliefs (r09), gives the unsigned sole AV vendor a fallback (r08), and rates speculative items on a defined scale (r01). The keynote issue needs an owner and a date (r11)."
+    }
+  ]
+}

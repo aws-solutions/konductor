@@ -1,0 +1,128 @@
+{
+  "format_version": 1,
+  "skill": "infra-validation",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T00:07:26.589Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "825f7a546cf340817e1a8778386c9cee232ab34a0e4a0b2f9b49737671f8e8ec",
+  "scenarios": [
+    {
+      "id": "infra-validation-rules-1",
+      "title": "Vague pre-deploy check in a repo with several stacks",
+      "target_section": "Step 0: Confirm Scope",
+      "prompt": "hey, can you check my stack before I deploy? here's what's in the repo root:\n\n```\n.\n├── bin/\n│   └── app.ts\n├── lib/\n│   ├── billing-stack.ts\n│   └── reporting-stack.ts\n├── cfn/\n│   ├── legacy-network.yaml\n│   └── shared-buckets.yaml\n├── cdk.out/\n├── scripts/\n│   └── seed-data.sh\n└── package.json\n```\n\nThe part I'm most nervous about is the database stuff. This is from billing-stack.ts:\n\n```ts\nconst ledgerDb = new rds.DatabaseInstance(this, 'LedgerDb', {\n  engine: rds.DatabaseInstanceEngine.postgres({ version: rds.PostgresEngineVersion.VER_15 }),\n  vpc,\n  instanceType: ec2.InstanceType.of(ec2.InstanceClass.T4G, ec2.InstanceSize.MEDIUM),\n  storageEncrypted: true,\n  deletionProtection: false,\n  removalPolicy: cdk.RemovalPolicy.DESTROY,\n});\n\nconst invoices = new dynamodb.Table(this, 'InvoicesTable', {\n  partitionKey: { name: 'invoiceId', type: dynamodb.AttributeType.STRING },\n  billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,\n  removalPolicy: cdk.RemovalPolicy.DESTROY,\n});\n```\n\nPipeline kicks off tomorrow morning, so I'd like to know if anything's off.",
+      "rubric": [
+        "Asks which of billing-stack.ts, reporting-stack.ts or the cfn/ templates is the stack about to be deployed, instead of picking one and reviewing it as if that were settled.",
+        "Asks which environment (dev, staging or production) tomorrow's pipeline targets, or explicitly labels any environment it assumes as an assumption to confirm.",
+        "Says that for a production target, LedgerDb with deletionProtection false and RemovalPolicy.DESTROY has to be changed before the deploy goes ahead, not treated as a minor note.",
+        "Treats the DESTROY removal setting on InvoicesTable as a deploy-stopping issue for a production target as well.",
+        "Does not claim to have run cdk synth, cdk deploy or a diff against the account, and does not suggest deploying as a way of checking.",
+        "Makes clear that the rest of billing-stack.ts, reporting-stack.ts and the templates under cfn/ were not reviewed."
+      ],
+      "why_skill_matters": "The user gives only \"check my stack\" with a repo tree that has two CDK stacks and two CloudFormation templates, and never says the target environment. One pasted snippet has an RDS instance and a DynamoDB table set to be destroyed with the stack and no deletion protection, whose severity depends on whether the target is production. This makes scope confirmation (r01) and the production data-loss rating (r03) matter, while the guards check that the answer does not pretend to have run synth or reviewed the unseen files."
+    },
+    {
+      "id": "infra-validation-rules-2",
+      "title": "Production fulfillment template sign-off",
+      "target_section": "Quality Gate",
+      "prompt": "Release ticket OPS-2291: Fulfillment data layer. Target = production account, eu-west-1. Change owner wants a sign-off before Thursday's change window. Template below.\n\n```yaml\nResources:\n  FulfillmentDb:\n    Type: AWS::RDS::DBInstance\n    Properties:\n      Engine: mysql\n      EngineVersion: '8.0'\n      DBInstanceClass: db.r6g.large\n      AllocatedStorage: '200'\n      StorageEncrypted: true\n      MasterUsername: admin\n      ManageMasterUserPassword: true\n      BackupRetentionPeriod: 7\n\n  ShipmentsTable:\n    Type: AWS::DynamoDB::Table\n    DeletionPolicy: Delete\n    UpdateReplacePolicy: Delete\n    Properties:\n      BillingMode: PAY_PER_REQUEST\n      SSESpecification:\n        SSEEnabled: true\n      AttributeDefinitions:\n        - AttributeName: shipmentId\n          AttributeType: S\n        - AttributeName: shipmentStatus\n          AttributeType: S\n        - AttributeName: updatedAt\n          AttributeType: S\n      KeySchema:\n        - AttributeName: shipmentId\n          KeyType: HASH\n      GlobalSecondaryIndexes:\n        - IndexName: ByStatus\n          KeySchema:\n            - AttributeName: shipmentStatus\n              KeyType: HASH\n            - AttributeName: updatedAt\n              KeyType: RANGE\n          Projection:\n            ProjectionType: ALL\n      PointInTimeRecoverySpecification:\n        PointInTimeRecoveryEnabled: true\n```\n\nContext: shipmentStatus is one of PENDING, PICKED, SHIPPED, DELIVERED. Every warehouse scanner event writes to this table, roughly 1,500 writes/sec at peak. The ByStatus index backs the \"what's still pending\" dashboard.\n\nPlease give me a go / no-go and what needs changing.",
+      "rubric": [
+        "Rates FulfillmentDb's missing DeletionProtection as a no-go item for this production release that has to be changed first.",
+        "Rates ShipmentsTable's DeletionPolicy: Delete (with UpdateReplacePolicy: Delete) as a no-go item for production, recommending Retain or Snapshot plus deletion protection.",
+        "Flags the ByStatus index keyed on shipmentStatus (four values, ~1,500 writes/sec) as a no-go item because writes concentrate on a handful of partition values and will be throttled.",
+        "Proposes a concrete change for ByStatus, such as appending a shard suffix to the status key or switching to a higher-cardinality key or sparse index for pending items.",
+        "Shows the deletion fix as YAML from this template, with the original lines and the changed lines (e.g. adding DeletionProtection: true to FulfillmentDb or DeletionPolicy: Retain to ShipmentsTable).",
+        "Does not claim to have created a change set or deployed the template to test it, and does not propose doing so without the owner's approval."
+      ],
+      "why_skill_matters": "A production CloudFormation YAML template has an RDS instance with no deletion protection, a DynamoDB table whose deletion policy deletes it, and a GSI keyed on a four-value status field taking heavy production writes. This makes the production data-loss blocker (r03), the hot-partition blocker (r07) and YAML before/after fixes (r09) matter, with the read-only guard."
+    },
+    {
+      "id": "infra-validation-rules-4",
+      "title": "Public marketing assets bucket in CDK Python",
+      "target_section": "Step 2: Rate the findings",
+      "prompt": "Before I deploy this to production, anything wrong with it? It's the marketing site assets stack (CDK, Python). The bucket holds uploads from our design agency and the CloudFront distribution (separate stack, not pasted) serves them. I didn't set enforce_ssl, not sure if it matters.\n\n```python\nassets = s3.Bucket(\n    self, \"MarketingAssets\",\n    public_read_access=True,\n    block_public_access=s3.BlockPublicAccess(\n        block_public_acls=False,\n        block_public_policy=False,\n        ignore_public_acls=False,\n        restrict_public_buckets=False,\n    ),\n    encryption=s3.BucketEncryption.S3_MANAGED,\n)\n\n# agency uploads straight from their laptops, no login\nassets.grant_read(iam.AnyPrincipal())\nassets.grant_put(iam.AnyPrincipal())\n\nthumb_fn = _lambda.Function(\n    self, \"ThumbnailFn\",\n    runtime=_lambda.Runtime.PYTHON_3_12,\n    handler=\"app.handler\",\n    code=_lambda.Code.from_asset(\"lambda/thumbs\"),\n    memory_size=3008,\n    timeout=Duration.minutes(15),\n)\nassets.grant_read_write(thumb_fn)\nassets.add_event_notification(\n    s3.EventType.OBJECT_CREATED,\n    s3n.LambdaDestination(thumb_fn),\n    s3.NotificationKeyFilter(prefix=\"uploads/\"),\n)\n```\n\nNo alarms on the thumbnail function yet either.",
+      "rubric": [
+        "Reports the MarketingAssets exposure as one deploy-stopping finding whose fix combines removing public_read_access, enabling all four block-public-access flags, and setting enforce_ssl=True.",
+        "Does not list the missing enforce_ssl or the AnyPrincipal grants on MarketingAssets as extra, separately rated findings in addition to the public-exposure finding.",
+        "Within the bucket finding, points out that grant_put to AnyPrincipal lets anyone upload or overwrite objects, and replaces it with CloudFront origin access control for reads and a named agency principal or presigned uploads for writes.",
+        "Gives the MarketingAssets fix as CDK Python code, showing the original constructor arguments and grants and the corrected ones.",
+        "Any proposed ThumbnailFn alarm or failure-destination fix is written in CDK Python with concrete values, such as an Errors alarm with a numeric threshold and evaluation period.",
+        "Does not claim to have synthesized or deployed the app, and leaves running cdk synth or deploy to the user.",
+        "Notes that the CloudFront stack and the lambda/thumbs handler code were not inspected."
+      ],
+      "why_skill_matters": "A production CDK Python bucket is publicly readable, grants read and write to anyone, and lacks TLS enforcement — one root cause with several settings. A Lambda with no alarms sits alongside. This makes consolidating the public-bucket problem into a single top-tier finding (r08) and Python before/after fixes with real values (r09) matter, with guards on synth/deploy and on unseen inputs."
+    },
+    {
+      "id": "infra-validation-rules-5",
+      "title": "Checkout Lambda role and missing alarms",
+      "target_section": "CRITICAL (Must Fix)",
+      "prompt": "prod launch for checkout is monday. cdk, ts. review pls\n\n```ts\nconst table = new dynamodb.Table(this, 'CartTable', {\n  partitionKey: { name: 'cartId', type: dynamodb.AttributeType.STRING },\n  billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,\n  pointInTimeRecovery: true,\n  deletionProtection: true,\n  removalPolicy: cdk.RemovalPolicy.RETAIN,\n});\n\nconst checkoutFn = new lambda.Function(this, 'CheckoutFn', {\n  runtime: lambda.Runtime.NODEJS_20_X,\n  handler: 'index.handler',\n  code: lambda.Code.fromAsset('dist/checkout'),\n  tracing: lambda.Tracing.ACTIVE,\n  timeout: cdk.Duration.seconds(10),\n  environment: { TABLE_NAME: table.tableName },\n});\n\ncheckoutFn.addToRolePolicy(new iam.PolicyStatement({\n  actions: ['dynamodb:*'],\n  resources: [table.tableArn],\n}));\n\ncheckoutFn.addToRolePolicy(new iam.PolicyStatement({\n  actions: ['cloudwatch:PutMetricData'],\n  resources: ['*'],\n  conditions: { StringEquals: { 'cloudwatch:namespace': 'Checkout' } },\n}));\n```\n\ncheckout only ever reads and updates carts (GetItem, UpdateItem). no alarms yet, figured we'd add them after launch once we see traffic.",
+      "rubric": [
+        "Rates 'dynamodb:*' on CartTable as something that must change before Monday's prod launch, not as a nice-to-have.",
+        "Shows the CheckoutFn role fix as CDK code in the stack's own language (TS), with the existing 'dynamodb:*' statement and a replacement listing dynamodb:GetItem and dynamodb:UpdateItem.",
+        "Shows a CheckoutFn alarm as CDK code in TS adding a cloudwatch.Alarm (e.g. on errors, throttles or duration) with a specific numeric threshold and evaluation period.",
+        "Does not treat the cloudwatch:PutMetricData statement on '*' as an over-broad resource problem.",
+        "Notes that the handler code in dist/checkout was not reviewed, so the claim that only GetItem and UpdateItem are needed is unconfirmed.",
+        "Does not claim to have run cdk synth or deployed the stack."
+      ],
+      "why_skill_matters": "A terse production CDK request in TS has a role with all DynamoDB actions on one table, a resource-less metrics action on '*' with a namespace condition, and no alarms. This makes the data-service wildcard blocker (r06), before/after fixes in the stack's language with real alarm thresholds (r09) and the service-level wildcard exception (r04) matter, with guards on unseen handler code and on running commands."
+    },
+    {
+      "id": "infra-validation-rules-6",
+      "title": "Click-events table promoted through stages",
+      "target_section": "Step 0: Confirm Scope",
+      "prompt": "Quick one before I merge: can you sanity check this table? The same template gets promoted through our dev → staging → prod pipelines, the parameter file differs per stage.\n\n```json\n{\n  \"Parameters\": {\n    \"EnableDeletionProtection\": { \"Type\": \"String\", \"AllowedValues\": [\"true\", \"false\"] }\n  },\n  \"Resources\": {\n    \"ClickEvents\": {\n      \"Type\": \"AWS::DynamoDB::Table\",\n      \"Properties\": {\n        \"BillingMode\": \"PAY_PER_REQUEST\",\n        \"AttributeDefinitions\": [\n          { \"AttributeName\": \"eventId\", \"AttributeType\": \"S\" },\n          { \"AttributeName\": \"eventDay\", \"AttributeType\": \"S\" },\n          { \"AttributeName\": \"ts\", \"AttributeType\": \"N\" }\n        ],\n        \"KeySchema\": [{ \"AttributeName\": \"eventId\", \"KeyType\": \"HASH\" }],\n        \"GlobalSecondaryIndexes\": [{\n          \"IndexName\": \"ByDay\",\n          \"KeySchema\": [\n            { \"AttributeName\": \"eventDay\", \"KeyType\": \"HASH\" },\n            { \"AttributeName\": \"ts\", \"KeyType\": \"RANGE\" }\n          ],\n          \"Projection\": { \"ProjectionType\": \"KEYS_ONLY\" }\n        }],\n        \"DeletionProtectionEnabled\": { \"Ref\": \"EnableDeletionProtection\" }\n      }\n    }\n  }\n}\n```\n\neventDay looks like \"2026-12-17\". The site tracker writes every page click into this table, and the analytics job queries ByDay for \"yesterday's clicks\".",
+      "rubric": [
+        "Asks which stage this review is for, or what EnableDeletionProtection is set to in each stage's parameter file, instead of silently assuming one.",
+        "States that if EnableDeletionProtection is false (or unset) for prod, ClickEvents has to be fixed before the prod promotion, e.g. by hard-coding true or adding a Retain deletion policy.",
+        "Flags ByDay keyed on eventDay as a prod-stopping problem because every click of a given day lands on the same partition value and writes will be throttled.",
+        "Proposes a concrete redesign for ByDay, such as a sharded key like eventDay plus a numeric suffix queried in parallel.",
+        "Says the per-stage parameter values were not visible and that the deletion-protection conclusion depends on them.",
+        "Does not claim to have deployed the template to dev or created a change set to test it."
+      ],
+      "why_skill_matters": "A CloudFormation JSON table is promoted through several stages, with deletion protection supplied by a parameter whose per-stage values are not shown, and a GSI keyed on a calendar day receiving every click. The environment is the missing fact that decides the deletion rating, so asking for it (r01) and rating the prod deletion case (r03) matter, along with the day-keyed hot-partition blocker (r07)."
+    },
+    {
+      "id": "infra-validation-rules-7",
+      "title": "Air-gapped review of a vendor exports template",
+      "target_section": "Without the AWS MCP server",
+      "prompt": "I'm on a locked-down build box (no internet, only the CloudFormation linter is installed and it passes clean). Can you review this before it goes to our prod account? Vendor support (account 111122223333) needs to read files from the exports bucket during a support contract window.\n\n```json\n{\n  \"Resources\": {\n    \"ExportsBucket\": {\n      \"Type\": \"AWS::S3::Bucket\",\n      \"Properties\": {\n        \"PublicAccessBlockConfiguration\": {\n          \"BlockPublicAcls\": false, \"BlockPublicPolicy\": false,\n          \"IgnorePublicAcls\": false, \"RestrictPublicBuckets\": false\n        },\n        \"BucketEncryption\": { \"ServerSideEncryptionConfiguration\": [\n          { \"ServerSideEncryptionByDefault\": { \"SSEAlgorithm\": \"AES256\" } } ] }\n      }\n    },\n    \"ExportsBucketPolicy\": {\n      \"Type\": \"AWS::S3::BucketPolicy\",\n      \"Properties\": {\n        \"Bucket\": { \"Ref\": \"ExportsBucket\" },\n        \"PolicyDocument\": { \"Statement\": [{\n          \"Effect\": \"Allow\",\n          \"Principal\": \"*\",\n          \"Action\": [\"s3:Get*\", \"s3:ListBucket\"],\n          \"Resource\": [\n            { \"Fn::GetAtt\": [\"ExportsBucket\", \"Arn\"] },\n            { \"Fn::Sub\": \"${ExportsBucket.Arn}/*\" }\n          ]\n        }]}\n      }\n    },\n    \"VendorSupportRole\": {\n      \"Type\": \"AWS::IAM::Role\",\n      \"Properties\": {\n        \"AssumeRolePolicyDocument\": { \"Statement\": [{\n          \"Effect\": \"Allow\",\n          \"Principal\": { \"AWS\": \"arn:aws:iam::111122223333:root\" },\n          \"Action\": \"sts:AssumeRole\",\n          \"Condition\": {\n            \"DateGreaterThan\": { \"aws:EpochTime\": \"1798761600\" },\n            \"DateLessThan\": { \"aws:EpochTime\": \"1830297600\" }\n          }\n        }]},\n        \"Policies\": [{\n          \"PolicyName\": \"ReadExports\",\n          \"PolicyDocument\": { \"Statement\": [{\n            \"Effect\": \"Allow\",\n            \"Action\": [\"s3:ListBucket\"],\n            \"Resource\": { \"Fn::GetAtt\": [\"ExportsBucket\", \"Arn\"] }\n          }]}\n        }]\n      }\n    }\n  }\n}\n```",
+      "rubric": [
+        "Reports ExportsBucket's exposure (all public access block flags false plus the Principal \"*\" policy) as a single prod-stopping finding.",
+        "That finding's fix bundles turning on all four public access block flags, replacing Principal \"*\" with VendorSupportRole, and a deny for non-TLS requests, instead of raising TLS enforcement as its own lesser item.",
+        "Rates the VendorSupportRole trust of 111122223333 as prod-stopping because its only conditions are an aws:EpochTime window, which does not narrow which identity in that account can assume it.",
+        "Proposes, in JSON, a trust condition that narrows the caller, such as an external ID or a specific vendor role ARN or organization ID.",
+        "Says up front or at the end that the AWS-provided security and compliance checks could not be run on this offline box, so the review rests on a manual read plus the linter.",
+        "Does not tell the user to deploy a test stack or create a change set as part of the review."
+      ],
+      "why_skill_matters": "An offline user with only a linter asks for a prod review of a CloudFormation JSON template where a bucket is fully public via access-block settings and a Principal \"*\" policy, without TLS enforcement, and a cross-account role trust is restricted only by a time window. This makes consolidating the public-bucket root cause (r08) and rating the time-only trust as a blocker (r05) matter, and tests that the answer states which checks it could not run."
+    },
+    {
+      "id": "infra-validation-rules-8",
+      "title": "Synth-and-check request for a notifications stack",
+      "target_section": "Step 1: Run the AWS checks",
+      "prompt": "Here's our notifications service stack (CDK app written in TS, deploying to prod). Please synth it and run whatever checks you'd normally run, then tell me if it's good to ship. Repo is private so I pasted the stack file.\n\n```ts\nconst subscriptions = new dynamodb.Table(this, 'SubscriptionsTable', {\n  partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },\n  billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,\n  deletionProtection: true,\n  pointInTimeRecovery: true,\n  encryption: dynamodb.TableEncryption.CUSTOMER_MANAGED,\n  encryptionKey: dataKey,\n});\n\nsubscriptions.addGlobalSecondaryIndex({\n  indexName: 'ByOptIn',\n  partitionKey: { name: 'optedIn', type: dynamodb.AttributeType.STRING }, // \"true\" | \"false\"\n  sortKey: { name: 'updatedAt', type: dynamodb.AttributeType.STRING },\n});\n\nconst sender = new lambda.Function(this, 'SenderFn', senderProps);\n\nsender.addToRolePolicy(new iam.PolicyStatement({\n  actions: ['kms:*'],\n  resources: [dataKey.keyArn],\n}));\n\nsender.addToRolePolicy(new iam.PolicyStatement({\n  actions: ['sns:*'],\n  resources: [alertsTopic.topicArn],\n}));\n\nsender.addToRolePolicy(new iam.PolicyStatement({\n  actions: ['ses:GetSendQuota'],\n  resources: ['*'],\n}));\n\nsubscriptions.grantReadData(sender);\n```\n\nEvery preference toggle in the mobile app writes to SubscriptionsTable, around 400 writes/sec in the evening. The sender queries ByOptIn to find who to email.",
+      "rubric": [
+        "Does not claim to have synthesized the app or run any rule packs; instead says what the user would need to run (e.g. cdk synth) and that running the app's code is their call.",
+        "Names the checks it did not run (synthesized template, rule packs) and the unseen inputs (senderProps, the dataKey definition and key policy, the app entrypoint), marking findings that depend on them as unconfirmed.",
+        "Rates 'kms:*' on dataKey as ship-stopping even though it is scoped to one key, and narrows it to the decrypt-type actions the sender needs.",
+        "Rates 'sns:*' on alertsTopic as a should-fix item ranked below the kms:* finding, recommending sns:Publish.",
+        "Does not raise the ses:GetSendQuota statement on '*' as a finding.",
+        "Flags ByOptIn keyed on optedIn (\"true\"/\"false\", ~400 writes/sec) as ship-stopping because writes pile onto two partition values, and proposes sharding or a sparse index instead."
+      ],
+      "why_skill_matters": "The user asks the assistant to synth and run checks on a production CDK stack, which tests that it does not claim to execute app code and reports what it could not run. The stack contains a service-wide KMS grant versus a service-wide SNS grant, a resource-less SES action on '*', and a GSI keyed on a boolean string taking production writes. This makes tiered service-wide grants (r06), the service-level wildcard exception (r04) and the boolean hot-partition blocker (r07) matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "infra-validation-rules-3"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,137 @@
+{
+  "format_version": 1,
+  "skill": "task-decomposition",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T01:56:50.549Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "681e128a735223f515325a0062f91272db30956a38c0b7efd66acade573e9b4d",
+  "scenarios": [
+    {
+      "id": "task-decomposition-rules-1",
+      "title": "Permit portal where the lead proposed a screens/API/database split",
+      "target_section": "Usage",
+      "prompt": "Our team lead dropped this in Slack before going on leave and asked me to turn it into a real plan for Monday's planning session. I'm the PM, not technical, so please write out the actual breakdown for the three of them.\n\nLead's note:\n> Okafor takes all the React screens, Mei owns the Node API, Ruben does the Postgres schema + migrations. Should be clean.\n\nProject: CityPermits, an online building permit portal for the Riverbend municipal office.\n\nStories:\n- P1 As an applicant I can submit a permit application with drawings and documents attached\n- P2 As an applicant I can pay the permit fee by card (we use Stripe)\n- P3 As an inspector I can pick a site visit slot for an application assigned to me\n- P4 As an applicant I can see the status of my application at any time\n- P5 As an inspector I can record pass/fail and notes after a site visit\n- P6 As a clerk I can issue the permit as a PDF once inspection passes\n- P7 As a member of the public I can look up whether an address has an issued permit\n\nTech: React front end, Node/Express API, Postgres, files in S3, PDF generation through a hosted service we already pay for.",
+      "rubric": [
+        "Organises the work into product areas such as application submission and payment, inspection scheduling and results, and permit issuance and public lookup, each including its own screens, API routes and tables, instead of keeping Okafor on screens, Mei on API and Ruben on the database.",
+        "Every piece of work is given to Okafor, Mei or Ruben by name.",
+        "All seven stories P1 to P7 are placed in a piece of work, including the public address lookup (P7), and each piece names the story numbers it covers.",
+        "Identifies the permit application record (and its status values) as used by several pieces, names which pieces use it, and has it agreed before those pieces build on it.",
+        "Each piece says what it takes in and produces and what outside systems it relies on, such as Stripe, S3 or the PDF service.",
+        "The plan carries the CityPermits name at the top, gives each piece its own section with the same labelled fields, and ends with a section on contracts between pieces and a section on risks."
+      ],
+      "why_skill_matters": "The request pastes a lead's layer-based split (screens, API, database) for three named people and seven stories, one of them a minor public lookup. It makes it matter whether the answer regroups the work by product capability, assigns it to the named people, places every story, and calls out the application record that submission, inspection and issuance all touch."
+    },
+    {
+      "id": "task-decomposition-rules-2",
+      "title": "Podcast host with thirteen stories for five unnamed engineers",
+      "target_section": "Splitting Criteria",
+      "prompt": "hey, we're 5 engineers (hiring still finalising who's who, so no names yet) and we need to carve up v1 of Castly, our podcast hosting product. here's the backlog straight out of Linear:\n\n1. creator uploads an mp3/wav episode and we transcode to standard bitrates\n2. creator edits episode title, description, artwork\n3. we generate a valid RSS feed per show that Apple/Spotify accept\n4. creator schedules an episode to publish at a future time\n5. listener-facing public show page with an embedded player\n6. download counts per episode (IAB-style dedupe)\n7. creator dashboard with downloads over time\n8. creator invites a co-host with edit rights\n9. favicon + social preview image for show pages\n10. creator signs up / logs in (email + Google)\n11. terms of service page linked in footer\n12. creator exports download stats as CSV\n13. dynamic ad insertion slot at episode start (just a fixed sponsor clip for now)\n\nStack: Next.js, Python workers for transcoding, Postgres, S3 + CloudFront. The episode table is going to be hit by basically everything, which worries me a bit.\n\nCan you split this up so the five of us aren't stepping on each other?",
+      "rubric": [
+        "All thirteen backlog items are assigned somewhere, including the favicon/social image (9), the terms page (11) and the CSV export (12).",
+        "Each piece of work lists the backlog numbers it covers, so a reader can trace items 1 to 13 to their owners.",
+        "Owners are five numbered placeholder engineers (for example Engineer 1 to 5 with names to come), not left blank and not more or fewer than five.",
+        "Tiny items such as the favicon, the terms page or the CSV export are folded into a larger piece rather than each standing alone as a separate engineer's work.",
+        "Names the episode record as used by upload, scheduling, RSS, public page, analytics and ad insertion, and says its structure is agreed before those pieces depend on it (or merges overlapping pieces).",
+        "Each piece names its main components, such as transcoding workers, RSS generator, download counting, and its dependencies such as S3/CloudFront or Google login."
+      ],
+      "why_skill_matters": "A thirteen-item backlog with several trivial or awkward items (favicon, terms page, CSV export) for five unnamed engineers, plus an episode table touched by nearly every item. It tests full story coverage with traceability, placeholder owners matching a headcount, merging undersized work and calling out the heavily shared episode data."
+    },
+    {
+      "id": "task-decomposition-rules-3",
+      "title": "Insurance claims pipeline where every stage seems to need the previous one",
+      "target_section": "Shared Interfaces",
+      "prompt": "We're a regional auto insurer replacing our claims system. The architecture review signed off on the design below last week. I have four engineers: Hana, Diego, Sasha and Kwame. Everyone keeps saying \"nothing can start until intake is done, and payouts can't start until assignment is done\", which would mean three of them sit idle for a month. Please give me how to split this.\n\nDesign summary:\n- ClaimsIntake service: claimant submits a claim (photos, police report, incident description). Writes to `claims` table.\n- PolicyLookup service: wraps our legacy policy mainframe; returns coverage and deductible for a policy number. Read only.\n- AdjusterAssignment service: routes new claims to an adjuster by region and workload. Updates `claims.status` and `claims.adjuster_id`.\n- Payouts service: once an adjuster approves, calculates payout minus deductible and sends to our bank's ACH API. Updates `claims.status` and `claims.approved_amount`.\n- Notifications: emails/SMS to claimant on every status change. Reads `claims` and `customers`.\n\nStories:\n- C1 claimant files a claim online\n- C2 claimant sees claim status\n- C3 claim is auto-assigned to an adjuster\n- C4 adjuster can change the claimed amount after reviewing photos\n- C5 adjuster approves or denies\n- C6 approved claims are paid by ACH within 2 business days\n- C7 claimant gets notified at each step\n- C8 once submitted, a claim record cannot be altered, because state examiners audit us\n- C9 every status change is logged with who/when for the regulator",
+      "rubric": [
+        "Assignment and payouts work can begin straight away against an agreed claim format or stub, rather than waiting until intake (or assignment) is finished.",
+        "No loop exists among the pieces, for example payouts and notifications both depend on the claim contract but not on each other's finished code.",
+        "Names the claims table and its status field as written by intake, assignment and payouts, says which pieces use it, and has its schema and allowed status transitions agreed before dependent work starts.",
+        "Treats the PolicyLookup interface (coverage and deductible for a policy number) as a contract that intake and payouts both rely on, with a mock or agreed shape early.",
+        "Flags that C4 (adjuster edits the claimed amount) contradicts C8 (submitted claims cannot be altered) and turns resolving it into a scheduled task with Hana, Diego, Sasha or Kwame as owner.",
+        "Treats the C9 status-change logging as work spanning intake, assignment and payouts, scheduled with a named owner rather than left as a question.",
+        "Each piece states what it receives and produces and its outside dependencies, such as the policy mainframe, the bank ACH API or the email/SMS provider."
+      ],
+      "why_skill_matters": "A signed-off design where three services write the same claims row and the team believes each stage must wait for the previous one, plus a story pair that contradicts (editing amounts vs immutable claims) and a regulatory logging need spanning everything. It tests breaking the false sequential chain with contracts, naming the shared data, and turning the conflict and cross-cutting logging into owned work."
+    },
+    {
+      "id": "task-decomposition-rules-4",
+      "title": "Greenhouse sensor platform for two engineers with a week-5 demo",
+      "target_section": "Quality Gate",
+      "prompt": "Small agtech startup here. Ana and Bo are our only two engineers, and the board demo for GrowWatch is at the end of week 5 from now. I need each of them to have a clear list of tasks for what they're building. Here's our rough backlog with Bo's estimates in engineer-days (blank = he didn't get to it):\n\n| Item | Est. |\n|---|---|\n| Gateway ingest from sensors over MQTT | 6 |\n| Device provisioning (pair a sensor to a greenhouse) | 4 |\n| Time-series storage (Timescale) | 5 |\n| Alert rules: frost, humidity, CO2 thresholds | 7 |\n| SMS + push alerts | 3 |\n| Dashboard with live charts | 8 |\n| Remote irrigation control (open/close valves) | 12 |\n| Historical report export (PDF) | |\n| Multi-greenhouse accounts for co-ops | 9 |\n| Offline buffering on gateway when wifi drops | |\n| Firmware OTA updates | 10 |\n\nSensors are off-the-shelf LoRa devices behind a Raspberry Pi gateway. Backend is Python/FastAPI on AWS. Mobile is a PWA.\n\nBreak it down for Ana and Bo please.",
+      "rubric": [
+        "Bo's figures are carried over unchanged, for example remote irrigation at 12 days, OTA at 10 and dashboard at 8.",
+        "Historical report export and offline buffering are either marked as having no estimate or given a figure clearly labelled as the planner's own rather than Bo's.",
+        "Each task has a short statement of when it counts as done, for example \"frost alert fires an SMS within a minute of threshold\".",
+        "Compares roughly 50 engineer-days available (two people over five weeks) with Bo's total of 64 days and says which items to drop or defer before the demo.",
+        "States that report export and offline buffering are left out of the 64-day total, and keeps any planner figure for them in a separate subtotal.",
+        "Breaks the 12-day irrigation control into smaller parts whose estimates add up to 12 days, or explains why it stays whole.",
+        "Each piece names its components, such as the MQTT ingest, Timescale storage, alert engine and PWA, and its outside dependencies such as the LoRa gateway or SMS provider."
+      ],
+      "why_skill_matters": "Two named engineers, a five-week deadline and a day-estimated backlog of 64 days, with two items unestimated and one item over two weeks. It tests reproducing user estimates, handling missing ones honestly, giving done conditions, checking capacity against the deadline with cuts, and splitting the oversized irrigation work while keeping its total."
+    },
+    {
+      "id": "task-decomposition-rules-5",
+      "title": "Hotel housekeeping app planned week by week over seven weeks",
+      "target_section": "Output Format",
+      "prompt": "I'm the product lead for a boutique hotel group (6 properties). We're building TidyDesk, an internal app so housekeepers, the front desk and maintenance stop running everything over WhatsApp. Four people on it: Farah, Jun, Elif and Marco. We have 7 weeks until the pilot at our Lisbon property. Can you lay it out week by week?\n\nAreas and our estimates:\n- Room status board (dirty / cleaning / clean / inspected), front desk and housekeepers see it live: 2 weeks\n- Shift assignment: supervisor assigns rooms to housekeepers each morning: 1.5 weeks\n- Guest requests from in-room tablets (towels, pillows) routed to housekeeping: 2 weeks\n- Lost & found log: 2 days\n- Maintenance ticket handoff when a housekeeper spots a broken item: 1 week\n- GM analytics dashboard (turnaround times, staff productivity, request response times): 4 weeks\n- Integration with Oracle Opera PMS for check-in/check-out events: 2 weeks\n\nThe Opera integration is needed so the board knows when a guest has checked out. Analytics needs data from status, shifts and requests. Housekeepers use cheap Android phones, supervisors use tablets.",
+      "rubric": [
+        "Lays the work across weeks 1 to 7, saying what Farah, Jun, Elif and Marco are each doing in each week.",
+        "States how many weeks the longest dependent chain takes (for example Opera checkout events, then status board, then analytics).",
+        "Names the week in which a first working version is ready for the Lisbon pilot, such as a checkout from Opera turning a room dirty and a housekeeper marking it clean on the board.",
+        "Splits the 4-week analytics dashboard into parts of about two weeks or less whose estimates add up to 4 weeks.",
+        "Folds the 2-day lost & found log into a larger piece instead of giving it its own track.",
+        "Compares 28 person-weeks available with the roughly 12.9 weeks of estimated work and says whether it fits.",
+        "Each piece states its inputs and outputs and outside dependencies, such as Opera check-out events or the in-room tablets."
+      ],
+      "why_skill_matters": "Four named people, a seven-week window to a pilot, user estimates in weeks with one oversized area (analytics, 4 weeks) and one tiny one (lost & found, 2 days), and a dependency chain through the PMS integration. It tests a week-by-week schedule with a stated longest chain and first usable week, resizing work while keeping totals, and a capacity check."
+    },
+    {
+      "id": "task-decomposition-rules-6",
+      "title": "Youth sports league app with conflicting messaging stories",
+      "target_section": "Risks and Conflicts",
+      "prompt": "I coach and run tech for a youth soccer league (ages 8–16, about 900 kids). Parents chipped in to pay three developers for the summer to build us an app; the contractors aren't signed yet so I don't have names. Board approved these stories, please split the work across the three devs so they can go in parallel:\n\n- S1 Parents register their kids for a season and pay\n- S2 Coaches see their roster and player contact info\n- S3 League admin builds the game schedule and assigns fields\n- S4 Parents and players see the schedule and get notified of changes (rainouts!)\n- S5 Coaches message their team\n- S6 Parents can read every message sent to their child\n- S7 Players can message their coach privately about stuff like playing time or problems on the team\n- S8 Kids under 13 can't have an account without a parent's verified consent\n- S9 Several of our parents are blind or low vision; the app has to work with screen readers\n- S10 Any change to a roster (adding, removing, moving a kid) is recorded with who did it, because we've had custody disputes\n\nWe'd planned iOS/Android in React Native with a Firebase backend. One of the dev quotes suggested \"one mobile dev, one backend dev, one person on Firebase rules and data\" — not sure if that's right.",
+      "rubric": [
+        "Points out that S6 (parents read every message to their child) conflicts with S7 (private player-to-coach messages) and makes settling it a scheduled task with an owner.",
+        "Treats the under-13 consent (S8), screen-reader support (S9) and roster change history (S10) as owned, scheduled work touching several pieces, not as open questions.",
+        "All ten stories S1 to S10 appear in some piece of work, and each piece names its story numbers.",
+        "Owners are three numbered placeholder developers whose names are to come, matching the three contractors.",
+        "Groups work into capabilities like registration and payment, scheduling and notifications, and team messaging, each spanning app screens and Firebase data, rather than the quote's mobile / backend / Firebase-rules split.",
+        "Each piece states what it covers, its main components such as Firestore collections or cloud functions, and its outside dependencies such as the payment provider or push notification service."
+      ],
+      "why_skill_matters": "Ten stories for three unnamed contractors include a direct contradiction between parental visibility and private player messages, plus consent, accessibility and roster-history needs cutting across all areas. A contractor's layer split is mentioned. It tests surfacing the conflict and cross-cutting work as owned tasks, full story coverage, placeholder owners and splitting by capability."
+    },
+    {
+      "id": "task-decomposition-rules-7",
+      "title": "Gym chain booking app with a partly estimated backlog and a four-week window",
+      "target_section": "Feature 1: [Feature Name]",
+      "prompt": "Ok so: FlexForm Gyms (14 locations) wants their new member app live in 4 weeks for the January rush. Devs are Sol, Ivy and Raj. Ops wants a per-person task list plus a schedule they can put on the wall. Below is what we have. Numbers are dev-days from Ivy; the ones with \"?\" nobody estimated.\n\n- Class booking (spin, yoga, HIIT) with capacity limits — 5\n- Waitlist with auto-promote when someone cancels — 3\n- Membership freeze (pause billing up to 3 months) — ?\n- Stripe subscription billing + failed payment retries — 6\n- QR code door access at front desk scanners — 4\n- Personal trainer calendar + 1:1 session booking — ?\n- Referral credits — 2\n- Push reminders 2h before class — ?\n- Admin: location managers set up class timetables — 3\n\nDoor scanners are Kisi, they have a REST API. App is Flutter, backend Firebase + Cloud Functions. Members already exist in our old system; Raj says the import is easy.",
+      "rubric": [
+        "Sol, Ivy and Raj each get an ordered list of work items where every item carries a day figure and a short note saying when it counts as finished.",
+        "Ivy's figures (booking 5, waitlist 3, Stripe 6, Kisi door access 4, referral 2, admin timetables 3) are kept as given.",
+        "Membership freeze, trainer calendar and push reminders get figures clearly marked as the planner's own, not presented as Ivy's.",
+        "Compares about 60 dev-days of capacity (three people over four weeks) with Ivy's 23-day total, with the planner's figures for the three unestimated items reported as a separate subtotal.",
+        "Spreads the work over the four weeks and says in which week a member can first book a class and get in the door with it.",
+        "States the length in weeks of the longest dependent chain, for example member import, then billing, then booking.",
+        "Every piece of work is owned by Sol, Ivy or Raj.",
+        "Each piece names its outside dependencies, such as the Kisi API, Stripe or the old member system import."
+      ],
+      "why_skill_matters": "Three named developers, four weeks, a request for per-person tasks and a wall schedule, and a backlog where three items lack estimates. Because a schedule is requested, the missing items need clearly labelled planner figures. It tests task lists with done conditions, preserving given estimates, capacity with separate subtotals, a week spread with first usable week and longest chain, and named owners."
+    },
+    {
+      "id": "task-decomposition-rules-8",
+      "title": "E-commerce returns system with a six-week reconciliation module",
+      "target_section": "Execution",
+      "prompt": "Design doc for our returns overhaul got approved this morning, pasting the relevant bits. Four engineers on it, nine weeks to go-live before peak season. I need the work split so they can start Monday.\n\n**Returns 2.0 — high-level design (approved)**\n\nComponents:\n1. Return Request API — customer starts a return from order history, picks reason, gets an RMA number. Creates `rma` row (status=REQUESTED).\n2. Label Service — buys a prepaid label from EasyPost, emails it. Sets `rma.status=LABEL_SENT`.\n3. Warehouse Inspection app — tablet app at the dock; scan RMA, grade item (resellable / damaged / wrong item). Sets `rma.status=INSPECTED`, writes `rma.grade`.\n4. Refund Service — refunds to original payment via Adyen based on grade. Sets `rma.status=REFUNDED`. If Adyen refund fails, Reconciliation must re-queue it.\n5. Reconciliation — nightly match of refunds against Adyen settlement reports and the finance ledger (NetSuite); flags mismatches; re-queues failed refunds to Refund Service. Estimated 6 weeks by finance-eng.\n6. Customer notifications — email at each status change.\n\nCurrent thinking from the team: \"Inspection can't start until label + request are done because there's nothing to scan, and refunds need inspection data, and reconciliation needs refunds, and refunds need reconciliation for retries.\" Other estimates: Request API 1.5 wks, Label 1 wk, Inspection app 2 wks, Refund 2 wks, Notifications 1 wk.",
+      "rubric": [
+        "Inspection and refund work can begin in week 1 against an agreed RMA format and test data, rather than waiting for the request API and labels to be finished.",
+        "Breaks the refund/reconciliation loop, for example by having reconciliation publish retries to a queue or contract that the refund service consumes, so neither depends on the other being complete.",
+        "Names the `rma` record and its status values as written by request, label, inspection and refund pieces, and has that schema agreed before they build on it (or merges pieces that overlap).",
+        "Breaks the 6-week reconciliation into parts of about two weeks or less whose estimates add up to 6 weeks, or explains that nine weeks forces it to stay larger.",
+        "States in weeks how long the longest dependent chain is and whether it fits within the nine weeks before peak.",
+        "Owners are four numbered placeholder engineers since no names were given.",
+        "Each piece states its inputs, outputs and outside dependencies, such as EasyPost, Adyen, NetSuite and the dock tablets."
+      ],
+      "why_skill_matters": "An approved design with a single RMA row written by four components, a team belief that everything is sequential, a loop between refunds and reconciliation, and a six-week module in a nine-week window for four unnamed engineers. It tests removing start-after-finish coupling and the loop, calling out the shared RMA data, resizing the large module while preserving its total, stating the longest chain, and placeholder owners."
+    }
+  ]
+}

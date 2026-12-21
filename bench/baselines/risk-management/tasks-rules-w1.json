@@ -1,0 +1,133 @@
+{
+  "format_version": 1,
+  "skill": "risk-management",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T00:23:04.469Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "b8dcb0d05553c18eb901086e1293976c321f79862f059b71dda5f28a94c4938b",
+  "scenarios": [
+    {
+      "id": "risk-management-rules-1",
+      "title": "Rating launch risks for a fitness app with no scale given",
+      "target_section": "Probability × Impact Scoring",
+      "prompt": "We're launching Stride (our running/fitness app) on iOS and Android on March 2. Marketing has already booked the paid campaign for that week, so the date is basically fixed. I put together the things that keep me up at night, but I have no idea how to compare them. Can you rate each one so I know what to actually worry about and what to do about it?\n\n1. Apple might reject the build because of our \"improves heart health\" copy. We got a warning on the last minor release.\n2. We're migrating push notifications from our old provider to Firebase. About 60% done, and the engineer doing it is also on the onboarding flow.\n3. We have exactly one QA engineer (Tomas) covering both platforms. He has a week of PTO booked Feb 10-14.\n4. The analytics SDK we added may not handle GDPR consent correctly for EU users. Legal hasn't looked at it yet.\n5. The campaign is locked to March 2. If we slip, we lose roughly $40k in non-refundable spend.\n6. The backend has never been load tested above about 8k concurrent users. Marketing projects 50k on launch day.\n\nTeam is 7 people: 3 mobile, 2 backend, Tomas, and me as PM. Keep it practical, I'm sharing this with the founders tomorrow.",
+      "rubric": [
+        "The answer defines what each likelihood level means in numeric percentage terms, rather than only saying high, medium, or low for Stride's risks.",
+        "The answer defines each impact level by its concrete effect on the March 2 launch, such as how many weeks the date would move or which features would be dropped.",
+        "The answer gives each of the six Stride risks a priority that comes from one stated way of combining likelihood and impact, and applies it identically to all six.",
+        "Under the answer's stated combination, any risk it rates high on both likelihood and impact sits in a higher priority tier than any risk it rates high on one and medium on the other.",
+        "Each Stride risk gets a named response approach (removing the cause, reducing it, handing it to another party, or accepting it with a fallback), such as reducing the single-QA risk with contract testers or a test freeze before Tomas's PTO.",
+        "All six items (App Store rejection, push migration, single QA engineer, GDPR consent, locked campaign, untested 50k load) carry both a likelihood rating and an impact rating."
+      ],
+      "why_skill_matters": "The request lists six launch risks for a mobile app with a fixed date and asks for them to be rated and compared, but gives no rating scale. This makes it matter whether the ratings are anchored to percentage bands and concrete schedule or scope consequences (r01), whether priority comes from one consistent likelihood-by-impact grid (r02), and whether each risk gets a real response approach (r03). It also tests that none of the six is left unrated (r10)."
+    },
+    {
+      "id": "risk-management-rules-2",
+      "title": "Cleaning up a warehouse migration register full of \"monitor\"",
+      "target_section": "Mitigation Strategies",
+      "prompt": "Here's the risk register for our data warehouse migration (Teradata to Snowflake). Steering committee is Thursday and honestly this looks thin. Can you whip it into shape?\n\n| # | Risk | Likelihood | Impact | Mitigation | Owner |\n|---|------|-----------|--------|-----------|-------|\n| 1 | ~340 legacy stored procs don't translate cleanly | High | High | monitor | Dana |\n| 2 | Finance month-end close overlaps cutover weekend | Med | | | |\n| 3 | Snowflake credit spend blows Q3 budget | | High | monitor | |\n| 4 | Tableau dashboards break on SQL dialect differences | Med | Med | monitor | Raj |\n| 5 | Teradata license renewal (June 30) hits before decommission | Low | High | | |\n| 6 | Data validation scripts not ready for parallel run | High | Med | monitor | |\n\nContext: cutover is planned for May 17-18, with a four-week parallel run before that. Team is 6 data engineers. Dana leads the migration, Raj owns BI, and Mei is the liaison to Finance. Budget for Snowflake credits in Q3 is $120k.",
+      "rubric": [
+        "The stored procs, Tableau, credit spend and validation script entries no longer say only \"monitor\"; each has a response approach (eliminate, reduce, hand off, or accept with a fallback) with concrete actions.",
+        "The June 30 Teradata license entry gets an explicit response, for example negotiating a short extension or accepting the cost with a named fallback, instead of staying blank.",
+        "Entries 2, 3, 5 and 6, which had no owner, are each given a named person or role, for example Mei for the month-end close overlap.",
+        "Each response states an observable condition that sets it off, such as a share of stored procs failing conversion by a set date, or monthly credit burn passing a threshold against the $120k budget.",
+        "The six entries are prioritized with one consistent way of combining likelihood and impact, so the stored procs entry (high/high) ranks above the validation scripts entry (high/medium).",
+        "Entry 2 (missing impact) and entry 3 (missing likelihood) both end up with a likelihood rating and an impact rating."
+      ],
+      "why_skill_matters": "The pasted register has several responses that say only \"monitor\", blank responses, missing owners, and two entries with a missing rating. This makes it matter whether each entry gets a real response approach (r03), whether responses have owners and trigger conditions (r04), and whether priorities follow one consistent grid (r02). It also tests that the half-rated entries become fully rated (r10)."
+    },
+    {
+      "id": "risk-management-rules-3",
+      "title": "Weekly log update for a payments integration with a slipped vendor",
+      "target_section": "RAID Log Format",
+      "prompt": "ok here are my raw notes from this week, can you turn them into an updated RAID log for the PayLink integration? Last week's log was basically empty so start fresh.\n\n- PayLink was supposed to give us sandbox credentials by Oct 3. It's Oct 14 and we still don't have them. Backend is blocked on the auth flow. Nobody has really chased them, I pinged their account manager once.\n- Webhook integration tests are flaky, ~1 in 5 runs fail. Priya is looking into it.\n- Worried the PCI scan in November might flag our logging setup (we log full request bodies in staging).\n- Arjun might be going on paternity leave sometime in December, not confirmed. He's the only one who knows the reconciliation service.\n- We're assuming our existing fraud rules engine can consume PayLink's event format without changes. Nobody has actually tried.\n- Settlement file spec comes from our bank partner (Northfield Bank). They said \"end of October\". We can't build the reconciliation import without it.\n- Security team's pen test slot is booked for Nov 18. If we miss it, the next slot is January.\n\nTarget go-live is Dec 9. Team: me (eng manager), Priya, Arjun, 3 other backend devs.",
+      "rubric": [
+        "The missing PayLink sandbox credentials (due Oct 3, still not received) are treated as a problem already happening that needs action now, not as a future risk with a likelihood.",
+        "The claim that the fraud rules engine can consume PayLink's event format is recorded as an unconfirmed assumption, kept apart from the speculative risks such as the PCI scan and Arjun's leave.",
+        "The Northfield Bank settlement file spec dependency has a stated fallback if it does not arrive by end of October, such as building against a draft spec or reconciling manually at launch.",
+        "The Nov 18 pen test slot from the Security team has a stated fallback if the team is not ready, for example a partial scope test or an agreed earlier slot, given the next slot is January.",
+        "The answer says how and by when the fraud engine assumption will be checked, for example by replaying sample PayLink events once sandbox access exists.",
+        "The PayLink credentials problem has a named owner and a date by which it should be resolved.",
+        "The flaky webhook tests problem keeps Priya as owner and is given a target resolution date."
+      ],
+      "why_skill_matters": "The raw notes mix a vendor delay that has already happened, a current test flakiness problem, speculative concerns, an untested assumption, and two external dependencies. This makes it matter whether the log separates already-happening problems, risks, assumptions and dependencies (r05), whether each dependency has a fallback (r08), and whether the assumption has a way and a date to be confirmed (r09). It also tests that each current problem gets an owner and a resolution date (r11)."
+    },
+    {
+      "id": "risk-management-rules-4",
+      "title": "Hospital EHR integration update where the workaround is failing",
+      "target_section": "Escalation Criteria",
+      "prompt": "I need to write this week's risk update for the Mercy Regional EHR integration. Here's where things stand compared to last week's log entries.\n\nLast week:\n- R-03: HL7 interface vendor (Cardinex) understaffed. Likelihood medium, impact medium. Mitigation: two of our integration engineers pair with Cardinex's team to speed up interface builds. Owner: me.\n- R-05: Lab results code mapping (LOINC) may have gaps for ~200 local test codes. Likelihood medium, impact low. Owner: Hana (clinical informatics).\n- R-07: Nurse training schedule could conflict with holiday staffing. Likelihood low, impact medium. Owner: Greg (training lead).\n\nThis week:\n- Cardinex lost two of their four interface engineers. The pairing isn't working: our engineers spend most of their time waiting on Cardinex reviews, and interface build progress is 4 of 11 interfaces vs. the 7 planned by now.\n- Go-live is Jan 15 and cannot easily move because the old system's support contract ends Jan 31.\n- Hana says the mapping gaps are down to ~60 codes.\n- Training: nothing new.\n\nFor context, I'm the program manager. I report to Leah (program lead), who reports to the IT director, Sam. The CIO sponsors the program. I'm not sure how loud to be about Cardinex. Draft the update for me.",
+      "rubric": [
+        "The answer concludes the Cardinex staffing risk must be raised above the program manager because the pairing workaround has failed and the risk has worsened.",
+        "The answer names the order the Cardinex risk is raised through using the people in the request (program manager to Leah, then Sam, then the CIO if still unresolved), with a point at which each next step happens.",
+        "The answer states the general conditions under which items in this program get raised, such as a risk reaching the top tier, a workaround failing, a problem passing its due date, or a vendor deliverable likely to be missed.",
+        "R-03 is re-rated upward from medium/medium given the loss of two Cardinex engineers and 4 of 11 interfaces built, and its new priority follows a stated likelihood-by-impact combination that places it in the top tier.",
+        "The replacement response for R-03 names who owns it and the observable condition that triggers the next fallback, for example a number of interfaces completed by a December date.",
+        "R-05 (lab code mapping) and R-07 (nurse training) still carry both a likelihood and an impact rating in the update, with R-05 reflecting the drop to about 60 codes."
+      ],
+      "why_skill_matters": "The update has one risk whose vendor capacity has worsened and whose workaround is visibly failing against a hard go-live date, plus two stable risks. The user's reporting chain is given and they ask how loud to be. This makes it matter whether the answer states when and through whom to raise the risk (r06), whether the re-rating follows a consistent grid (r02), and whether the new response has an owner and trigger (r04). It also tests that the other risks stay fully rated (r10)."
+    },
+    {
+      "id": "risk-management-rules-5",
+      "title": "Starting a log for a warehouse robotics pilot",
+      "target_section": "Usage",
+      "prompt": "We kick off the autonomous mobile robot pilot at our Reno distribution center next Monday and my director wants a risk log from day one. I've never owned one before. Here's what I know:\n\n- 12 AMRs from the vendor (Kestrel Robotics) are scheduled to arrive Feb 3. Pilot go-live is Feb 24, and the pilot runs 10 weeks.\n- We're counting on the existing Wi-Fi covering the whole pick zone. IT installed it in 2019 for handhelds, not robots.\n- We're also counting on the current union agreement allowing a pilot without renegotiation. HR thinks so but hasn't checked with labor relations.\n- The pilot's success metric is a 25% pick-rate improvement over baseline. We're taking baseline from last quarter's WMS reports, which some supervisors say are padded.\n- Integration between Kestrel's fleet software and our WMS (Manhattan) is new. Kestrel says they've done it twice before.\n- Floor associates on second shift have been vocal that robots mean layoffs.\n- Kestrel's on-site engineer is only on-site for the first two weeks.\n\nCan you set up the initial log and tell me how to keep it going over the pilot?",
+      "rubric": [
+        "The answer recommends how often the pilot's log is revisited, with the frequency depending on priority: roughly weekly for the most severe items down to about quarterly for the lowest.",
+        "The Wi-Fi coverage assumption has a way to confirm it, such as a site survey with a robot or a wireless survey, and a date before the Feb 3 arrival or the Feb 24 go-live.",
+        "The union agreement assumption has a way to confirm it (for example a review by labor relations) and a deadline before go-live.",
+        "The baseline pick-rate assumption based on last quarter's WMS reports has a way to confirm it, such as a time study before go-live.",
+        "The answer explains likelihood levels as percentage ranges and impact levels as concrete effects on the pilot, such as weeks of delay to the Feb 24 go-live or dropping part of the scope.",
+        "The Kestrel delivery, WMS integration, second-shift pushback, and on-site engineer departure risks each have both a likelihood rating and an impact rating."
+      ],
+      "why_skill_matters": "A first-time owner asks to set up a log at the start of a pilot. The notes contain several unconfirmed beliefs (Wi-Fi coverage, union agreement, baseline accuracy) and several risks, and the user asks how to keep the log going. This makes it matter whether the answer gives a priority-based revisit frequency (r07), whether each assumption has a check method and date (r09), and whether ratings are anchored to defined bands (r01). It also tests that every risk is fully rated (r10)."
+    },
+    {
+      "id": "risk-management-rules-6",
+      "title": "Checkout redesign work breakdown leaning on other teams",
+      "target_section": "Quality Gate",
+      "prompt": "Before I send this WBS to my VP, can you review it for risk and tell me what's missing? Be blunt.\n\n**Checkout Redesign: WBS (8 sprints, 2 weeks each)**\n\n1. Discovery & design (Sprints 1-2): UX research, new flow mockups, a11y review\n2. Payment step rebuild (Sprints 2-4): new card form, Apple Pay/Google Pay, 3DS2\n3. Auth hand-off (Sprints 4-5): switch checkout to the Identity team's token API v2. Identity says v2 ships end of Sprint 4.\n4. Localization (Sprints 5-6): 9 locales. Translations come from our vendor, LinguaPro, due start of Sprint 6.\n5. Catalog integration (Sprints 3-6): price/stock display reads from the Product Catalog service's current schema.\n6. Experimentation (Sprint 7): A/B test against the old checkout, 10% traffic.\n7. Rollout (Sprint 8): ramp to 100%, decommission old flow.\n\nStaffing: 5 engineers (3 frontend, 2 backend), 1 designer, 1 QA. This is our current team.\n\nKnown concerns:\n- 3DS2 challenge flows have been buggy in other teams' implementations.\n- The A/B test needs 2 weeks of data for significance; Sprint 7 is exactly 2 weeks.\n\nNotes: Catalog team is mid-way through a re-platforming effort, but nobody's told us the schema is changing. Two of our frontend engineers are on a rotation program that ends in Q3.",
+      "rubric": [
+        "The Identity team's token API v2 (due end of Sprint 4) has a stated fallback if it slips, such as keeping checkout on the current tokens behind a flag.",
+        "LinguaPro's translations (due start of Sprint 6) have a stated fallback if late, such as launching in fewer locales first or using interim machine translation with review.",
+        "The plan's reliance on the current 5-engineer staffing is flagged as unconfirmed, with a way and a date to confirm it, given the two frontend engineers on a rotation ending in Q3.",
+        "The stable Product Catalog schema is flagged as unconfirmed given the Catalog re-platforming, with a way to confirm it (for example asking the Catalog team or adding contract tests) and a date.",
+        "The answer keeps the Identity and LinguaPro deliveries, the staffing and schema beliefs, and the 3DS2 and A/B timing risks as distinct kinds rather than merging them into one undifferentiated list.",
+        "The 3DS2 bug risk and the A/B test timing risk each receive both a likelihood rating and an impact rating."
+      ],
+      "why_skill_matters": "The work breakdown depends on another team's API and a translation vendor, quietly assumes stable staffing and an unchanged upstream schema, and lists two plain risks. The user asks for a blunt review of what is missing. This makes it matter whether each external dependency has a fallback (r08), whether the unconfirmed beliefs have check methods and dates (r09), and whether the answer separates dependencies, assumptions and risks (r05). It also tests that the listed risks get both ratings (r10)."
+    },
+    {
+      "id": "risk-management-rules-7",
+      "title": "Risk section for a central auth service design doc",
+      "target_section": "Output Format",
+      "prompt": "Design review is Friday. Can you write the \"Risks & Mitigations\" section for this doc? Other sections are done.\n\n**Design: Move from per-service sessions to central auth (OAuth2 + JWT)**\n\nSummary: Today each of our 14 backend services manages its own session cookies against a shared Redis. We're moving to a central auth service issuing short-lived JWTs (15 min) with refresh tokens. Rollout via canary: 5% → 25% → 100% over 6 weeks, starting Feb 9.\n\nThings that came up in pre-review:\n- Three services (billing, reporting, legacy-admin) run on Java 8 with an old JWT library that doesn't support our chosen signing algorithm (EdDSA).\n- During cutover, users with existing sessions will be forced to log in again. Product is OK with it \"if it's not during peak\".\n- The auth service becomes a single point of failure. Currently Redis outages degrade gracefully per service.\n- Token validation adds latency; budget is p99 < 50ms added on the hot path.\n- Refresh token revocation relies on a denylist; we haven't sized it.\n- Mobile app versions older than 4.2 (~8% of users) can't handle the new refresh flow.\n\nTeams: Platform (owns auth service), Mobile, and each service team. Security will sign off.",
+      "rubric": [
+        "Each response in the section names the team or role responsible for it, drawn from the teams in the doc, such as Platform for the single point of failure or Mobile for versions older than 4.2.",
+        "Responses state measurable conditions that would set them in motion, for example canary p99 added latency above 50ms halting the ramp, or auth service error rate passing a threshold triggering rollback.",
+        "Each risk has an explicit response approach, for example removing the Java 8 EdDSA incompatibility through a library upgrade or a different algorithm, rather than just a description.",
+        "The forced re-login is handled as a consciously accepted risk with a fallback, such as scheduling cutover off-peak and preparing support messaging.",
+        "The answer recommends how often these risks are revisited during the 6-week rollout, more often for higher-priority ones (around weekly at the top, longer for lower).",
+        "All six risks (Java 8 library, forced re-login, single point of failure, latency, unsized denylist, old mobile versions) have both a likelihood rating and an impact rating."
+      ],
+      "why_skill_matters": "A design doc lists six concerns from pre-review and asks for its risks section to be written, with several owning teams named but no owners or triggers per concern. This makes it matter whether each response has an owner and an observable trigger (r04), whether each risk gets a clear response approach including deliberate acceptance (r03), and whether the answer says how often to revisit risks during a staged rollout (r07). It also tests that every risk is fully rated (r10)."
+    },
+    {
+      "id": "risk-management-rules-8",
+      "title": "Turning a gut-feel list of a dozen risks into a VP summary",
+      "target_section": "Core Concepts",
+      "prompt": "I own the smart thermostat v3 hardware program. VP review is next Tuesday and she wants \"what's going to bite us and what you need from me.\" Below is my list with my gut ratings and my gut ranking. Help me get this right, I suspect my ranking is off.\n\nMy ranking (most worrying first):\n1. #9: Factory fire / force majeure at the Shenzhen CM. Slim chance, but catastrophic.\n2. #1: Wi-Fi chip (ESP module) allocation cut for Q2. Pretty likely, would slip us ~3 weeks.\n3. #4: FCC certification retest needed. Likely, impact moderate (~1-2 weeks).\n4. #2: Firmware OTA bug bricks devices in field test. Coin flip, huge if it happens.\n5. #6: Matter protocol certification. Lab says \"probably fine\". Impact ?.\n6. #3: Plastic enclosure tooling rework. Unlikely, small.\n7. #5: App team (separate org) late on the pairing UI. Likely, big.\n8. #7: Packaging supplier price increase. Likely, small.\n9. #8: Retail partner moves shelf reset date earlier. Unlikely, big.\n10. #10: Battery backup supplier quality. Coin flip, moderate.\n11. #11: Key hardware engineer leaving. Rumor, unknown impact.\n12. #12: Tariff change on components. Coin flip, small.\n\nAlso: our mitigation for #4 (pre-scan at an outside lab) already failed. The pre-scan found emissions issues, so the retest is now basically certain. And the app team hasn't responded to my last two emails about #5.\n\nShip date for retail is Aug 1. I report to Marco (program lead), who reports to Dana (director), who reports to the VP.",
+      "rubric": [
+        "All twelve items are prioritized with one stated likelihood-by-impact combination applied identically, so items rated likely and big (such as #5) land in the top tier and likely with moderate (such as #1) the next.",
+        "The answer corrects the user's ranking so the slim-chance factory fire (#9) no longer sits above higher-likelihood items with substantial impact, such as #1 or #5.",
+        "The user's informal words (\"slim chance\", \"coin flip\", \"pretty likely\", \"likely\") are mapped to explicit percentage ranges, and impact words are tied to weeks of slip against Aug 1 or a cut in scope.",
+        "The answer identifies which items go up to the VP based on stated conditions, including #4 because its pre-scan workaround failed and #5 because the app team's delivery is at risk and unanswered.",
+        "The answer describes the chain the items pass through (user, then Marco, then Dana, then the VP) rather than jumping straight to the VP with everything.",
+        "The FCC retest (#4), now basically certain, is treated as an issue already happening needing resolution rather than a probabilistic risk.",
+        "Every item ends up with both a likelihood and an impact rating, including #6 (impact \"?\") and #11 (unknown impact)."
+      ],
+      "why_skill_matters": "The user pastes a dozen hardware program risks with informal likelihood and impact words and a gut ranking that puts a remote catastrophe first. They note one failed workaround and one unresponsive external team ahead of a VP review, and give their reporting chain. This makes it matter whether priorities follow one consistent grid (r02), whether the informal words are mapped to defined bands (r01), and whether the answer states what gets raised and through whom (r06). The near-certain retest tests the issue-versus-risk distinction (r05), and the items with \"?\" or unknown impact test full rating (r10)."
+    }
+  ]
+}

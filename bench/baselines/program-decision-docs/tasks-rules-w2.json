@@ -1,0 +1,126 @@
+{
+  "format_version": 1,
+  "skill": "program-decision-docs",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T00:50:04.439Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "4637cd83dbbf227e110f5457a9ce1053ab8a4c001c37f8d484f52cc6e5cbeee4",
+  "scenarios": [
+    {
+      "id": "program-decision-docs-rules-1",
+      "title": "Contact center phone system replacement before maintenance renewal",
+      "target_section": "Decision Context",
+      "prompt": "I just took over the contact center modernization program from a TPM who left last week. I need a decision doc for Dana Whitfield, VP Customer Ops, who will make the call. Here is what I inherited from his notes:\n\n- Current: on-prem Avaya Aura, 220 agents across Tulsa and Manila. Avaya end of support for our version is June 30, 2027.\n- Candidates: Amazon Connect, Genesys Cloud CX.\n- Both SIs quote ~14 weeks migration plus a 4 week parallel run.\n- Budget approved: $450k one-time. Monthly run-rate can't go above today's $38k/mo.\n- Avaya maintenance renewal notice: if we don't cancel by Jan 31, it renews for 12 months at +40% (~$310k).\n- After end of support there are no security patches. Our PCI assessor already flagged this because the card-payment IVR is in scope.\n- Connect: per-minute pricing, est. $31k/mo. Our infra team knows AWS well. Verint WFM integration needs custom work.\n- Genesys: per-seat, est. $36k/mo. Native Verint connector. SI quote $410k vs $290k for Connect.\n- People: Kofi (IT security) and Lin (finance) have to weigh in before anything is picked, same for Marisol who runs workforce management. The team leads at both sites just need to hear what's happening once it's settled.\n\nCan you put the doc together? Dana wants to read it before Jan 15.",
+      "rubric": [
+        "States that if nothing is chosen by Jan 31 the Avaya maintenance rolls over for 12 months at the higher rate (about $310k) and the PCI patching exposure continues past June 30, 2027.",
+        "Explains why the choice is due now (14 weeks plus parallel run against the June 30, 2027 end of support) and states the $450k one-time cap, the $38k/mo run-rate ceiling and the PCI requirement as limits.",
+        "Evaluates staying on the on-prem Avaya system with a paid extension as an option next to Amazon Connect and Genesys, and uses it as the point of comparison.",
+        "Names Dana Whitfield as the person who makes the choice.",
+        "Places Kofi, Lin and Marisol as people consulted before the choice, and the Tulsa and Manila team leads as people only kept informed.",
+        "Shows Dana Whitfield as the decider and either a target decision date (before Jan 31) or a clearly empty date to fill in, without inventing a date on which the choice was already made.",
+        "Opens with a title and a stated standing that makes clear the choice is not yet made (e.g. in preparation or awaiting Dana's review)."
+      ],
+      "why_skill_matters": "The notes contain a hidden default (auto-renewal at +40% and an unpatched PCI-scoped IVR), a hard end-of-support date, budget and run-rate limits, and a cast of people with different roles described only informally. A plain answer tends to compare only the two cloud vendors and list everyone as \"stakeholders\", missing the default outcome, the stay-as-is baseline and the decider/consulted/informed split."
+    },
+    {
+      "id": "program-decision-docs-rules-2",
+      "title": "Route planning engine build vs buy for grocery delivery",
+      "target_section": "Options Analysis",
+      "prompt": "Need a write-up for the record on our route optimization call. Context below, sorry it's messy.\n\nWe're a regional grocery delivery company, 4 depots, ~9,000 orders/day. Dispatchers currently build routes by hand in Google Sheets with a homegrown macro. Program goals for 2027: cut miles driven per order by 15%, and open 3 new depots by end of Q3 without hiring more dispatchers.\n\nWhat we looked at:\n1. Build in-house on OR-Tools. Eng estimate: 2 engineers + 1 data scientist for ~7 months before first depot. We own the data and logic.\n2. Buy Wayline (SaaS). $0.04/stop, ~6 weeks to first depot, has time-window and cold-chain constraints built in. Contract is 3 years.\n3. Buy Optiroute. Cheaper per stop ($0.03) but no cold-chain constraint support until their \"H2 2027\" roadmap.\n\nSteering group met Dec 10, 2026. Marcus Bell (COO) made the call: go with Wayline, start with the Fresno depot.\n\nPriya Natarajan, our eng lead, disagreed pretty strongly. Her points: per-stop pricing gets ugly as volume grows (she modeled ~$520k/yr at 2029 volume), and after 3 years our stop history and constraint tuning live in Wayline's system, so leaving would be painful. She wanted to build. Marcus acknowledged it but said the Q3 depot openings can't wait 7 months.\n\nPlease write this up so it can go in the program folder.",
+      "rubric": [
+        "Gives each of the paths (build on OR-Tools, Wayline, Optiroute, staying with manual Sheets dispatch) a relative size of work, with building clearly sized as the largest.",
+        "Rates each path's risk on a coarse low/medium/high-style scale and notes how it serves the 15% miles-per-order goal and the three Q3 depot openings (e.g. Optiroute lacking cold-chain support, build taking ~7 months).",
+        "Includes continuing with hand-built routes in Google Sheets as an option and compares the active options against it.",
+        "Records that Priya Natarajan disagreed with buying Wayline and gives her grounds: per-stop cost growth (about $520k/yr by 2029) and lock-in of stop history and tuning after the 3-year contract.",
+        "States that Marcus Bell (COO) made the choice and that it was made on Dec 10, 2026."
+      ],
+      "why_skill_matters": "A build-vs-buy call already made, with three active paths plus an unlisted current state (manual Sheets dispatch), concrete program goals, and an engineering lead's objection embedded in the narrative. It makes per-option sizing, risk and goal fit, the baseline, and the dissent record matter."
+    },
+    {
+      "id": "program-decision-docs-rules-3",
+      "title": "Which LMS migration piece to defer before fall term",
+      "target_section": "Weighted Evaluation Matrix",
+      "prompt": "We're moving the university from Blackboard to Canvas and the fall term go-live (Aug 17) is not moving. We're about 5 weeks behind and the integration team says we have to defer one of these three to a phase 2 in spring:\n\nA) Migrating archived courses older than 3 years (approx. 11,400 shells). Faculty would request individual old courses through a ticket instead.\nB) Integration with Proctorio for online exams. Without it, ~60 online courses use the honor-code workaround or in-person testing center.\nC) Automated grade passback to Banner. Without it, the registrar's office does a CSV upload at the end of each term (estimated 3 staff for 4 days).\n\nThe registrar, the faculty senate rep and the online learning director all have opinions and they contradict each other. I want a scored comparison that the Associate Provost, Lena Ortiz, can use to pick. Things that matter: impact on students, extra workload on faculty and staff, accreditation/academic integrity exposure, and how many weeks of schedule each one actually frees up (A ≈ 3 wks, B ≈ 4 wks, C ≈ 2.5 wks). Student impact should count most, everyone agrees on that much.\n\nShe wants to decide at the Feb 6 cabinet meeting. Can you draft the doc?",
+      "rubric": [
+        "Puts an explicit percentage weight on each of the four factors (student impact, faculty/staff workload, integrity/accreditation exposure, schedule weeks freed), those weights together make a full hundred percent, and student impact carries the largest weight.",
+        "Scores deferring the archive migration, the Proctorio integration and the Banner grade passback each on a 1–5 scale against all four factors.",
+        "Shows a computed weighted total for each of the three deferral choices, and the totals are arithmetically consistent with the stated weights and scores.",
+        "The deferral recommended to Lena Ortiz is the one with the top weighted total, or the answer explicitly explains what overrides the scores if it recommends another.",
+        "Does not leave the choice open-ended: it names one of A, B or C as the recommendation tied back to the scoring.",
+        "Names Lena Ortiz as the person choosing and the Feb 6 cabinet meeting as the decision date, leaving the actual selection unfilled rather than presenting it as already made."
+      ],
+      "why_skill_matters": "A scope cut among three options with named factors but no weights, one ordering hint (\"student impact should count most\") and partial numbers. It makes explicit percentage weights, full 1–5 scoring with totals, and a recommendation consistent with the scores matter."
+    },
+    {
+      "id": "program-decision-docs-rules-4",
+      "title": "Early Access launch without ranked mode, with two objections",
+      "target_section": "Decision Record",
+      "prompt": "hey, can you turn my notes from yesterday's greenlight meeting into the official decision record? we keep losing track of why we did things.\n\n---\nGreenlight mtg — Dec 14, 2026 — \"Hollow Tide\" Early Access\nAttendees: Kenji Mori (studio head), Tomás Reyes (lead designer), Aisha Banerjee (community), Will Hart (prod), Dee Ocampo (eng lead)\n\nProblem: ranked multiplayer won't be stable for March 12 EA date. netcode rewrite est. done mid-April. Steam Next Fest demo already locked for Feb, wishlists at 148k.\n\nOptions discussed:\n- slip EA to May 7 w/ ranked\n- ship Mar 12 w/o ranked (casual + co-op only), ranked in patch ~May\n- ship Mar 12 w/ old netcode ranked (Dee: desync rate ~6% in load test, no)\n\nKenji decided: ship Mar 12 without ranked. Ranked comes in first major patch.\n\nAssumptions we're making: netcode rewrite actually lands mid-April; load test results at 2k CCU hold at launch scale; casual mode alone keeps people around.\n\nTomás against — says ranked IS the core loop, without it EA reviews will call the game shallow and that score sticks forever.\nAisha also uneasy — Steam reviews in first 2 weeks, community has been told \"ranked at launch\" in two devlogs.\nWill + Dee fine with it.\n---\n\nthanks!",
+      "rubric": [
+        "Records Tomás Reyes's objection and his reasoning that ranked is the core loop and early reviews calling the game shallow would stick.",
+        "Records Aisha Banerjee's separate concern about first-two-week Steam reviews and the two devlogs that promised ranked at launch.",
+        "Lists concrete events that would reopen the choice, tied to the stated assumptions (e.g. the netcode rewrite slipping past mid-April, launch concurrency exceeding the 2k CCU load test, or casual-only retention/review numbers falling short).",
+        "Sets a specific calendar date to look at the choice again regardless of whether any trigger fires.",
+        "States that Kenji Mori made the choice and that it was made on Dec 14, 2026.",
+        "Opens with a title and a standing that shows the choice is settled rather than still open."
+      ],
+      "why_skill_matters": "Raw meeting notes for a timeline trade already made, with explicit assumptions but no stated reconsideration triggers, and two people voicing different objections while others agreed. It makes capturing each dissenter with their grounds, deriving revisit triggers from the assumptions, and a fixed review date matter."
+    },
+    {
+      "id": "program-decision-docs-rules-5",
+      "title": "Localization vendor pick across marketing, legal and engineering",
+      "target_section": "Output Format",
+      "prompt": "Our international expansion program needs a localization vendor for the website, app strings and customer-facing legal docs (terms, privacy notice) in DE, FR, ES, JA, PT-BR. Today we use a pool of ~12 freelancers coordinated over email by one marketing coordinator, which is breaking down.\n\nCandidates after RFP:\n\nLinguaNorth — $0.14/word, 3-day turnaround, ISO 17100 certified, certified legal translators for all 5 languages, native Contentful connector, EU data processing, signs our DPA as-is.\n\nPolyglot Partners — $0.11/word, 5-day turnaround, legal translation only for DE and FR (subcontracts JA), Contentful via API only (Arjun estimates 3 sprints of integration work), US data processing, wants redlines on our DPA.\n\nFreelancer pool (current) — avg $0.12/word, turnaround all over the place (2–10 days), no CMS integration, no DPA with most of them.\n\nWhat we care about: price per word, turnaround, quality on legal text, CMS integration effort, and data handling under GDPR.\n\nWho's involved: Rachel Kim (CMO) owns the budget and makes the final call. Helen Park in legal has to review the data processing side before Rachel decides, and Arjun Mehta (eng lead) has to sign off on the integration estimate. The five regional marketing managers don't get a vote, they just need to know who they'll be working with.\n\nBudget for 2027 is locked Jan 15, so Rachel wants this decided before then. Please draft the decision document.",
+      "rubric": [
+        "Identifies Rachel Kim as the one who makes the final choice.",
+        "Lists Helen Park (legal) and Arjun Mehta (engineering) as consulted before the choice, and the five regional marketing managers as only informed.",
+        "Assigns an explicit percentage weight to each of price per word, turnaround, legal text quality, CMS integration effort and GDPR data handling, and those weights together make a full hundred percent.",
+        "Scores LinguaNorth, Polyglot Partners and the freelancer pool each on a 1–5 scale for all five factors.",
+        "Shows a weighted total for LinguaNorth, Polyglot Partners and the freelancer pool that follows from the weights and scores given.",
+        "Shows Rachel Kim as decider with a decision date before the Jan 15 budget lock or an explicit blank, without claiming the choice has already been made."
+      ],
+      "why_skill_matters": "A cross-functional vendor choice with five named factors and no weights, three options including the current freelancer setup, and roles described in prose (budget owner, reviewers, people who just need to know). It makes the decider/consulted/informed split, explicit weights that make a full hundred percent, and complete scoring with totals matter."
+    },
+    {
+      "id": "program-decision-docs-rules-6",
+      "title": "Review of a nonprofit donor CRM draft before board committee",
+      "target_section": "Quality Gate",
+      "prompt": "Can you look over this before I send it to the board finance committee next week? I'm not a PM by training and I want to know what's wrong with it or missing, and what you'd change.\n\n---\nDonor CRM Replacement — Recommendation\n\nBackground: Our donor database is a FileMaker system built by a volunteer in 2014. It still works but only one staff member knows how to run reports, and it doesn't integrate with our online giving page, so gifts are re-keyed weekly (~6 hrs/week).\n\nOptions:\n1. GiftTrack — cloud CRM for small nonprofits. $9,600/yr. Vendor migration service $4,500.\n2. DonorLoop — cloud CRM. $7,200/yr. We'd migrate ourselves (est. 120 staff hours).\n\nScoring (1–5):\n| Criteria | Weight | GiftTrack | DonorLoop |\n| Cost | 30% | 3 | 4 |\n| Ease of migration | 25% | 5 | 2 |\n| Reporting | 20% | 4 | 4 |\n| Integrations | 20% | 5 | 3 |\n| Vendor support | 10% | 4 | 3 |\n\nRecommendation: GiftTrack. Easiest migration and best integration with our giving page.\n\nDecision: Approved by Maria Chen, Executive Director. Date: TBD\n---\n\nThanks, I really appreciate it.",
+      "rubric": [
+        "Points out that the weights add up to 105% and proposes a corrected set of weights that comes to a full hundred percent.",
+        "Points out that keeping the 2014 FileMaker database is not evaluated as an option and recommends adding it as the comparison point, scored like the other two.",
+        "Notes that nothing says what would cause the CRM choice to be reopened and proposes specific triggers (e.g. GiftTrack price increase at renewal, migration problems, giving-page integration not working as promised).",
+        "Proposes a fixed date or interval for reviewing the GiftTrack choice regardless of triggers (e.g. before the first annual renewal).",
+        "Flags that the decision date is \"TBD\" even though it says approved by Maria Chen, and asks for the actual date to be filled in."
+      ],
+      "why_skill_matters": "A pasted draft with planted defects: weights summing to 105%, the current FileMaker system described but not treated as an option, a record naming the approver but no date, and no reconsideration plan. A generic review comments on prose; a reviewer who knows what such a doc needs catches these specific gaps."
+    },
+    {
+      "id": "program-decision-docs-rules-8",
+      "title": "Claims portal offline uploads vs date slip ahead of regulator deadline",
+      "target_section": "Usage",
+      "prompt": "ok so here's the situation and I need something written I can put in front of Grace Liu (VP Claims Ops) — she's the one who has to choose.\n\nWe're building the new self-service claims portal for auto policyholders. The state insurance department requires us to offer digital first notice of loss by July 1, 2027. Our planned launch is June 15. Two weeks of buffer, that's it.\n\nThe offline photo capture feature (adjuster-style: customer takes photos at the scene with no signal, they upload later) is way behind. Mobile team says it needs 6 more weeks than planned. Business case for the portal was cutting FNOL call volume to the contact center by 30%, and offline photos were a big part of the pitch because a lot of accidents happen on rural highways.\n\nWhat I see as the paths:\n- cut offline capture from launch, ship June 15 with online-only photos, offline in a fall release\n- push launch 6 weeks to late July (past the July 1 requirement — legal says we'd need to file for an extension, no guarantee)\n- bring in 2 more contract mobile devs (~$140k through June) and try to hold the date\n\nNobody's made a call and the team is just... continuing to build everything as planned. Sprint planning for Q1 is Jan 5 and our current contractor SOW ends Jan 31, so if we want more people we have to extend it now.\n\nHelp?",
+      "rubric": [
+        "States that if Grace makes no choice the team keeps building everything as planned, the offline feature's 6-week slip pushes launch past the July 1, 2027 requirement, and the contractor option lapses when the SOW ends Jan 31.",
+        "Explains the urgency (Jan 5 sprint planning, Jan 31 SOW end) and the limits in play (July 1 state requirement, uncertain extension filing, ~$140k contractor cost).",
+        "Treats continuing the current plan unchanged as an option of its own and compares the three proposed paths against it.",
+        "Gives each path (cut offline capture, push six weeks, add two contractors, continue as-is) a relative size of work and a coarse risk rating.",
+        "Notes how each path serves the program goals of meeting July 1 and the 30% FNOL call-volume reduction, including the rural-highway reliance on offline photos.",
+        "Names Grace Liu as the one choosing and gives a target decision date (by Jan 5) or a blank to fill, without inventing a decision already made."
+      ],
+      "why_skill_matters": "A casual \"help?\" about a timeline trade with a regulatory deadline, a drifting team that is effectively choosing by default, three named paths and a business-case goal. It makes spelling out the default outcome and urgency, treating the current drift as an option, and sizing each path's effort, risk and goal fit matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "program-decision-docs-rules-7"
+      ]
+    }
+  ]
+}

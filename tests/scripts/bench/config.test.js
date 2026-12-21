@@ -60,6 +60,33 @@ test('the example holds the expected default settings', () => {
     runner_profile: 'legacy',
     subject_concurrency: 6,
     checklist_concurrency: 4,
+    target_sections: {
+      'frontend-review': {
+        sections: [
+          'Form patterns',
+          'Cloudscape compliance',
+          'Type safety',
+          'Component quality',
+          'Testing',
+        ],
+        min_distinct: 5,
+        reason:
+          'SKILL.md has four headings; its review checks are bullet labels under Review Workflow',
+      },
+      'non-functional-requirements': {
+        sections: [
+          'Performance',
+          'Availability',
+          'Security',
+          'Scalability',
+          'Observability',
+          'Cost',
+        ],
+        min_distinct: 5,
+        reason:
+          'SKILL.md has two headings; its targets are bullet labels under Execution',
+      },
+    },
   });
 });
 
@@ -95,6 +122,9 @@ const listSettings = (object, parentPath = '') =>
     const name = parentPath ? `${parentPath}.${key}` : key;
     // The runner profile is one of a fixed set of names, so the other shipped profile is the changed value.
     if (name === 'runner_profile') return [[name, 'natural']];
+    // A target_sections entry is checked for its shape, so the added entry is a valid one.
+    if (name === 'target_sections')
+      return [[`${name}.some-skill`, { sections: ['Alpha'], min_distinct: 1 }]];
     if (!isMap(value))
       return [
         [
@@ -519,6 +549,46 @@ const REFUSED = [
     /agent_for: removed: the agent comes from the agent specs/,
   ],
   [{ needs_tools: ['s'] }, /needs_tools: removed: not in the MVP/],
+  [
+    { target_sections: { 'some-skill': ['A'] } },
+    /target_sections\.some-skill: must be an object with sections and min_distinct/,
+  ],
+  [
+    { target_sections: { 'some-skill': { sections: [], min_distinct: 1 } } },
+    /target_sections\.some-skill\.sections: must be a list of distinct, non-empty names/,
+  ],
+  [
+    {
+      target_sections: {
+        'some-skill': { sections: ['A', 'A'], min_distinct: 1 },
+      },
+    },
+    /target_sections\.some-skill\.sections: must be a list of distinct/,
+  ],
+  [
+    { target_sections: { 'some-skill': { sections: ['A'], min_distinct: 2 } } },
+    /target_sections\.some-skill\.min_distinct: must be a whole number from 1 to the number of sections/,
+  ],
+  [
+    {
+      target_sections: {
+        'some-skill': { sections: ['A'], min_distinct: 1, extra: true },
+      },
+    },
+    /target_sections\.some-skill: unknown key\(s\): extra/,
+  ],
+  [
+    {
+      target_sections: {
+        'some-skill': { sections: ['A'], min_distinct: 1, reason: ' ' },
+      },
+    },
+    /target_sections\.some-skill\.reason: must be a non-empty string/,
+  ],
+  [
+    { target_sections: { '../x': { sections: ['A'], min_distinct: 1 } } },
+    /target_sections\.\.\.\/x: not a skill name/,
+  ],
   [{ max_usd: 101 }, /need max_usd <= total_cap_usd, got 101, 100/],
   [{ total_cap_usd: 20 }, /need max_usd <= total_cap_usd, got 50, 20/],
   // The two limits that total_cap_usd replaced are refused by name, so a stale config file cannot pass.

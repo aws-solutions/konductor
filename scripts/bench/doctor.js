@@ -10,6 +10,7 @@
  *   claude      the `claude` CLI answers `--version`
  *   opencode    the `opencode` CLI answers `--version`
  *   settings    the settings file is there and valid (config.js loadConfig)
+ *   target_sections  only when an entry names a skill with no SKILL.md under the root: a warning
  *   aws         the AWS profile gives short-lived credentials, and how long they last; under SHORT_SESSION_HOURS
  *               is a warning, because a long run stops when they end
  *   models      each judge seat's model and the checklist writer's model is open to the account in aws_region:
@@ -130,6 +131,24 @@ async function checkCli({ name, run, env }) {
     name,
     `\`${name} --version\` did not answer (${awsError(outcome)})`,
     `install the ${name} CLI and put it on PATH`,
+  );
+}
+
+/**
+ * A WARN when a `target_sections` entry names a skill with no SKILL.md under the root, else null: the tasks job
+ * reads an entry only for the skill it names, so a misspelled or removed skill name would be ignored without a word.
+ * A warning, not a failure, because such an entry changes nothing for the skills that exist.
+ */
+function checkTargetSections(layout, config) {
+  const unknown = Object.keys(config.target_sections).filter(
+    (skill) => !fs.existsSync(layout.skillMd(skill)),
+  );
+  if (!unknown.length) return null;
+  return result(
+    'WARN',
+    'target_sections',
+    `no SKILL.md under ${layout.skillsDir} for ${unknown.join(', ')}`,
+    'fix the skill name in the settings file, or remove the entry',
   );
 }
 
@@ -389,6 +408,8 @@ async function main(
       options.config && path.resolve(options.config),
     );
     checks.push(check);
+    const targets = config && checkTargetSections(layout, config);
+    if (targets) checks.push(targets);
     if (!config)
       checks.push(
         result(

@@ -1,0 +1,134 @@
+{
+  "format_version": 1,
+  "skill": "kiro-requirements-generation",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T01:15:27.511Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "ffd362ac7c8a61ba7f9324f3acb1bef84d838c139f8f84e3e1f9fb35874b5e9d",
+  "scenarios": [
+    {
+      "id": "kiro-requirements-generation-rules-1",
+      "title": "Team notes stories to requirements",
+      "target_section": "Glossary",
+      "prompt": "Hi, we're starting the \"Team Notes\" feature in Kiro and the PM just signed off on these four stories. Can you turn them into the requirements.md for it? Paste the whole document in your reply and tell me where it should go in the repo.\n\nComponents involved: the notes API (REST, JSON), the note store (Postgres), and the search indexer (async worker that picks up changes from a queue).\n\n---\nNOTES-1 Create a note\nAs a team member, I want to create a note with a title and a body so that I can capture ideas for my team.\n- Title is required and can't be longer than 200 characters.\n- Body is optional, max 50,000 characters.\n- After saving, the user gets back the new note.\n- Bad input should be rejected.\n\nNOTES-2 Edit a note\nAs the author of a note, I want to edit its title and body so that I can keep it current.\n- Only the author can edit.\n- If two people save at the same time, the later save wins and the other person is told their copy is stale.\n- Edited notes show up in search again.\n\nNOTES-3 List my notes\nAs a team member, I want to see my notes newest first so that I can find recent work.\n- Default page is 20 notes, a caller can ask for up to 100.\n- Listing should be quick even for people with lots of notes.\n\nNOTES-4 Delete a note\nAs the author, I want to delete a note so that old ideas don't clutter my list.\n- Deleted notes disappear from the list and from search.\n- They can be recovered for 30 days, after that they're gone for good.\n---\n\nThanks!",
+      "rubric": [
+        "Every requirement points back to one of NOTES-1, NOTES-2, NOTES-3 or NOTES-4, and each of these four stories is referenced by at least one requirement.",
+        "The notes API, the note store and the search indexer are each defined once, and multi-word names are joined into one underscore token used with identical spelling in every criterion.",
+        "A note title is defined with its 1 to 200 character limit and the body with its 50,000 character limit, rather than the limits being restated loosely in different criteria.",
+        "The rejection of a missing or overlong title names a concrete response, such as a specific HTTP status and which field failed, instead of only saying bad input is rejected.",
+        "The \"listing should be quick\" wording is replaced by a measurable bound, such as a response time in milliseconds for a stated number of notes.",
+        "States that the document belongs in a per-feature folder with a short lowercase hyphenated name derived from Team Notes, such as team-notes."
+      ],
+      "why_skill_matters": "Four numbered stories for a notes feature with three named components and explicit length and page-size limits, plus a vague \"quick\" listing criterion and a generic \"bad input should be rejected\". This makes story traceability (r01), defined underscore-joined terms with limits (r05) and more concrete responses (r03) matter, with the vague-term guard and folder naming checked too."
+    },
+    {
+      "id": "kiro-requirements-generation-rules-2",
+      "title": "Gift card requirements from mixed backlog",
+      "target_section": "Step 2: Confirm Feature Scope",
+      "prompt": "Our product owner dumped the whole Q3 backlog for the retail app into one file. We only have engineering capacity for gift cards this sprint, so I need the Kiro requirements.md for gift cards. The other stuff can wait.\n\n```\n## Loyalty points\nLP-1 As a shopper, I want to earn 1 point per dollar spent so that I'm rewarded for buying.\n  - Points appear on my account after the order ships.\nLP-2 As a shopper, I want to redeem 500 points for a $5 discount.\n  - Can't redeem more points than I have.\nLP-3 As a shopper, I want to see my points history.\n\n## Gift cards\nGC-1 As a shopper, I want to check the balance of a gift card by entering its 16-digit number and PIN so that I know what I can spend.\n  - Shows the remaining balance and expiry date.\n  - Wrong PIN shows a message. Too many wrong tries should lock it somehow.\nGC-2 As a shopper, I want to pay with a gift card at checkout so that I can use my gift.\n  - Balance is reduced by the order total (or to zero, and the rest goes on my card).\n  - Expired cards can't be used.\n  - Not enough balance with no other payment method → order not placed.\n  - Redemption goes through Valuelink, our gift card processor. Sometimes it's slow.\n\n## Store locator\nSL-1 As a shopper, I want to find stores within 25 miles of my zip code.\nSL-2 As a shopper, I want to see a store's opening hours.\n```\n\nPlease give me the full document text.",
+      "rubric": [
+        "The requirements cover only the gift card stories and contain no requirements about loyalty points or the store locator.",
+        "The answer delivers a single requirements document for gift cards rather than also drafting documents for loyalty points or the store locator.",
+        "Every requirement references GC-1 or GC-2, and both GC-1 and GC-2 are referenced by at least one requirement.",
+        "Using an expired card and having insufficient balance with no other payment method are each written as an explicit conditional error rule that states what the system must do, such as declining the order with a stated reason.",
+        "A failed or timed-out call to the Valuelink processor is covered by its own conditional error rule stating the response, such as not charging the card and not placing the order.",
+        "\"Too many wrong tries\" and \"sometimes it's slow\" are turned into specific numbers, such as a count of failed PIN attempts and a timeout in seconds.",
+        "States a short lowercase hyphenated folder name for the gift card feature, such as gift-cards."
+      ],
+      "why_skill_matters": "A backlog file mixes three features and the user wants only gift cards, so scoping to one feature and one document (r06) matters, along with citing GC-1/GC-2 (r01). The gift card stories involve an external processor and several failure preconditions (expired, insufficient balance, wrong PIN), making explicit error-handling rules (r04) matter; vague counts and slowness test the guard."
+    },
+    {
+      "id": "kiro-requirements-generation-rules-3",
+      "title": "Invoice on last day missing from statement",
+      "target_section": "Bug Condition",
+      "prompt": "Need a Kiro bugfix.md for this ticket before anyone touches the code.\n\n**BILL-482: Invoices issued on the last day of a billing period are missing from the monthly statement**\n\nReported by finance. Customer Acme Ltd's March statement (period 2026-03-01 to 2026-03-31) does not list invoice INV-9917, issued 2026-03-31. It also isn't on the April statement, so it's effectively lost. Expected: INV-9917 appears on the March statement.\n\nRepro:\n1. Create an invoice with issued_on = 2026-03-31.\n2. Call `invoices_in_period(invoices, date(2026,3,1), date(2026,3,31))`.\n3. Actual: invoice not in result. Expected: invoice in result.\n\nSingle-day periods (start == end) are used for daily reports and come back empty every time, which nobody had noticed.\n\nCode (billing/statements.py):\n\n```python\nfrom datetime import date\nfrom typing import Iterable, List\n\ndef invoices_in_period(invoices: Iterable[\"Invoice\"], start: date, end: date) -> List[\"Invoice\"]:\n    \"\"\"Return invoices whose issued_on falls within [start, end], inclusive,\n    preserving input order.\"\"\"\n    if start > end:\n        raise ValueError(\"start must not be after end\")\n    return [inv for inv in invoices if start <= inv.issued_on < end]\n```\n\n`issued_on` is always a `datetime.date`, never a datetime. The function is called from the monthly statement job and the daily report job.",
+      "rubric": [
+        "Describes the defect as what the function does today, without obligation wording: an invoice whose issued_on equals end (e.g. INV-9917 on 2026-03-31) is left out of the result.",
+        "For that same condition (issued_on equal to end), states as a requirement that the fixed function must include the invoice in the result.",
+        "Gives a precise predicate over the inputs that is true exactly when an invoice's issued_on equals end with start not after end, covering the single-day case where start equals end.",
+        "States both a property that the fixed function includes such invoices and a property that for every input not matching the predicate the result is identical to the current function's result.",
+        "Lists behavior that must keep working: invoices strictly between start and end still returned, invoices on the start date still returned, the ValueError when start is after end, input order preserved, and the function signature unchanged.",
+        "Uses the concrete dates and identifiers from BILL-482 (2026-03-31, INV-9917) rather than vague wording like \"invoices near the end of the month\"."
+      ],
+      "why_skill_matters": "An off-by-one in an inclusive date range function, with a ticket ID, reproduction, actual and expected results, and nearby working cases (start date, inner dates, ValueError, ordering). It makes the current-vs-expected pairing (r07), a precise defect predicate with fix and no-change properties (r09), and the list of neighboring behavior to keep (r08) matter."
+    },
+    {
+      "id": "kiro-requirements-generation-rules-4",
+      "title": "Plan upgrade stories with loose criteria",
+      "target_section": "Conversion Guidelines",
+      "prompt": "ok so I've got two stories for plan upgrades in our SaaS billing area and I want a proper Kiro requirements.md out of them. The acceptance criteria were written by me at 11pm so they're pretty loose, sorry. Payments go through Stripe.\n\nSUB-1: Upgrade plan\nAs an account admin, I want to upgrade from Starter to Pro or Business so that my team gets more features.\nAC:\n- admin picks the new plan and gets charged the prorated difference for the rest of the billing cycle\n- the new plan should apply right away\n- if the card is declined they see an error\n- during the free trial, upgrading shouldn't charge anything until the trial ends, it just switches the plan\n- if the account has the \"extra seats\" add-on turned on, the upgrade screen shows the seat count carried over\n\nSUB-2: Upgrade receipt\nAs an account admin, I want a receipt after upgrading so that finance can reconcile.\nAC:\n- receipt gets emailed to the billing contact\n- receipt shows the prorated amount and the new plan\n- if email fails we should do something about it\n\nJust give me the doc text.",
+      "rubric": [
+        "Every criterion is rewritten in a structured requirement sentence with an explicit trigger, state or condition and a mandatory system response; none is left as loose prose like \"they see an error\" or \"we should do something about it\".",
+        "The free-trial rule is phrased as a state that holds during the trial combined with the upgrade trigger, and the extra seats rule is phrased as applying where that add-on is enabled.",
+        "The declined card case is an explicit conditional error rule stating the response, such as keeping the current plan and showing the decline reason.",
+        "Failure of the Stripe call itself (unreachable or timing out) and failure to send the receipt email are each covered by a conditional error rule with a defined response, such as retrying a stated number of times.",
+        "The decline and failure responses are more concrete than the original, naming specifics such as an error code or status, the plan remaining Starter, or a retry count.",
+        "\"Apply right away\" is replaced with a measurable bound, such as the new plan's features being available within a stated number of seconds of a successful charge."
+      ],
+      "why_skill_matters": "Two upgrade stories with sloppy prose criteria, including a trial-period state, an add-on-dependent behavior, a card decline, an external Stripe call and an email failure. This makes structured criterion forms (r02), explicit conditional error handling (r04) and concrete responses (r03) matter; \"right away\" tests the vague-term guard."
+    },
+    {
+      "id": "kiro-requirements-generation-rules-5",
+      "title": "Free shipping threshold off by one cent",
+      "target_section": "Unchanged Behavior (Regression Prevention)",
+      "prompt": "Can you write the bugfix.md for Kiro for SHIP-77? I want the fix scoped tightly — this function is used on every checkout and I'm nervous about breaking something.\n\n**SHIP-77** — Customers with a US order of exactly $50.00 are charged shipping. Marketing copy says \"Free shipping on US orders of $50 and up\" (applies to both standard and express).\n\nRepro:\n- US order, one item at 5000 cents, qty 1, standard → actual 699, expected 0\n- US order, two items at 2500 cents, express → actual 1500, expected 0\n\nCode (checkout/shipping.js):\n\n```js\n/**\n * Returns shipping cost in integer cents.\n * @param {{country: string, express?: boolean, items: {priceCents: number, qty: number}[]}} order\n */\nfunction shippingCost(order) {\n  if (!order || !Array.isArray(order.items)) {\n    throw new TypeError(\"order.items required\");\n  }\n  const subtotal = order.items.reduce((s, i) => s + i.priceCents * i.qty, 0);\n\n  if (order.country !== \"US\") return 2500;   // flat international rate\n  if (subtotal > 5000) return 0;             // free shipping\n  if (order.express) return 1500;\n  return 699;\n}\n\nmodule.exports = { shippingCost };\n```\n\nNotes: international orders pay the flat 2500 regardless of subtotal — that's intended. Empty item lists give subtotal 0 and are charged normally, also intended.",
+      "rubric": [
+        "Requires that non-US orders keep returning 2500 regardless of subtotal, including a non-US order with a subtotal of exactly 5000.",
+        "Requires that US orders below 5000 keep returning 699 for standard and 1500 for express, and US orders above 5000 keep returning 0.",
+        "Requires that the TypeError for a missing order or items list, the empty-items behavior, and the function's signature returning integer cents all stay as they are.",
+        "Describes both defects as current fact (US standard at exactly 5000 returns 699; US express at exactly 5000 returns 1500), and pairs each with a correct-behavior statement for the same condition requiring 0.",
+        "Defines a precise predicate true exactly when the country is US and the subtotal equals 5000 cents, followed by a property that all other orders get the same result as before.",
+        "Expresses amounts in exact cents from SHIP-77 (5000, 699, 1500, 2500) rather than vague phrases like \"around $50\" or \"normal shipping\"."
+      ],
+      "why_skill_matters": "A boundary bug in a shipping function that has several other working branches (international rate, express, standard, validation error, empty items). It makes listing the neighboring behavior to keep (r08) matter most, plus two paired defect/expected statements for standard and express (r07) and a precise predicate with a no-change property (r09)."
+    },
+    {
+      "id": "kiro-requirements-generation-rules-6",
+      "title": "Shift swap stories from untagged backlog",
+      "target_section": "Step 1: Read User Stories",
+      "prompt": "Hello. I am a nurse manager who also helps our small dev team with the staff scheduling app. They asked me to produce the Kiro requirements.md for \"shift swap\" only. Below is everything from our planning doc. There are no ticket numbers yet, sorry about that.\n\nShift swap\n- As a nurse, I want to offer one of my upcoming shifts for swap so that I can handle personal emergencies. A nurse can only offer shifts they are assigned to. The manager should probably get notified.\n- As a nurse, I want to accept a swap offered by a colleague so that I can pick up extra hours. You can only accept if you have the same certification level (RN or LPN) as the shift needs. You can't accept if it overlaps one of your own shifts.\n- As a charge nurse, I want to approve or reject swaps so that the unit stays safely staffed. While a shift is less than 24 hours away, swaps need charge nurse approval; further out they go through automatically. The nurses should hear back soon.\n\nOvertime approvals\n- As a nurse, I want to request overtime so that I'm paid correctly.\n- As a manager, I want to approve overtime requests in bulk.\n\nPTO calendar\n- As a nurse, I want to see who is off on each day.\n- As a manager, I want to block PTO during holiday weeks.\n\nThank you for your help.",
+      "rubric": [
+        "The requirements cover only the three shift swap stories and contain nothing about overtime requests, bulk overtime approval, the PTO calendar or holiday PTO blocking.",
+        "Only one requirements document is produced, for shift swap; the overtime and PTO features are at most mentioned as needing separate work.",
+        "Gives each of the three shift swap stories a stable identifier in the order they appear, explains that these were assigned because the stories had none, and every requirement cites one of them with all three cited.",
+        "Every criterion is a structured requirement sentence with a mandatory response; \"the manager should probably get notified\" becomes a definite notification rule.",
+        "The 24-hour rule is phrased as a state or condition on the shift's start time (less than 24 hours away requires approval, otherwise automatic), and the certification and overlap limits are written as conditions with a defined rejection response.",
+        "\"Hear back soon\" is replaced by a measurable bound, such as notifying both nurses within a stated number of minutes of the charge nurse's decision.",
+        "States a short lowercase hyphenated folder name for the feature, such as shift-swap."
+      ],
+      "why_skill_matters": "A planning doc covering three features where only shift swap is wanted, and the stories carry no IDs. This makes single-feature scoping (r06) and assigning and citing reproducible story identifiers (r01) matter, and the hedged prose criteria with a 24-hour state rule make structured criterion forms (r02) matter; \"soon\" tests the guard."
+    },
+    {
+      "id": "kiro-requirements-generation-rules-7",
+      "title": "Document upload stories that just return errors",
+      "target_section": "5. Unwanted",
+      "prompt": "We're building document upload and sharing for a legal practice management tool and I'd like the Kiro requirements.md. My stories are below. Honestly the error criteria are thin — they all just say \"returns an error\" — and the reviewers will push back on that.\n\nSystem pieces: the upload service (receives files over HTTPS), ClamGuard (third-party virus scanning API we call per file), the document vault (S3 bucket, encrypted), and share links (time-limited public download URLs).\n\nDOC-1 Upload a document\nAs a paralegal, I want to upload PDF and DOCX files to a matter so that the case team can access them.\n- given a PDF or DOCX of 100 MB or less, when uploaded, then it's stored in the vault and the user gets the document's ID\n- given the file is bigger than 100 MB, the API returns an error\n- given the file type is not PDF or DOCX, the API returns an error\n- given ClamGuard is down, the API returns an error\n- given ClamGuard flags the file as infected, the API returns an error\n- uploads should be fast\n\nDOC-2 Share a document\nAs an attorney, I want to create a share link for a document so that a client can download it without an account.\n- share links last 7 days\n- given the link has expired, then the download returns an error\n- given the attorney revokes the link, then the download returns an error\n- only attorneys on the matter can create links",
+      "rubric": [
+        "The oversized-file response is made concrete, such as a 413 status that states the 100 MB limit, and the wrong-type response names a specific status and the allowed types.",
+        "The expired and revoked share link responses name a specific status (such as 410 or 404) and what the client sees, instead of a generic error.",
+        "ClamGuard being unavailable and ClamGuard flagging a file as infected are each written as conditional error rules stating the response, such as not storing the file and returning a specific status, rather than as ongoing states.",
+        "A user who is not an attorney on the matter trying to create a share link is covered by a conditional error rule with a defined refusal response.",
+        "The upload service, ClamGuard, the document vault and share links are each defined once, with the 100 MB limit and the 7-day link lifetime in their definitions, and multi-word names are written as one underscore-joined token spelled the same everywhere.",
+        "Every criterion, including \"only attorneys on the matter can create links\" and \"share links last 7 days\", is a structured requirement sentence stating a mandatory system response.",
+        "\"Uploads should be fast\" is replaced with a measurable target, such as a time in seconds for a file of a stated size."
+      ],
+      "why_skill_matters": "Two stories for a document upload feature where every failure criterion just says \"returns an error\", including failure preconditions from an external virus scanner. This makes concrete responses (r03), explicit conditional error rules rather than states (r04), defined component terms with limits (r05) and structured criterion forms (r02) matter; \"should be fast\" tests the guard."
+    },
+    {
+      "id": "kiro-requirements-generation-rules-8",
+      "title": "Rate limiter lets one extra request through",
+      "target_section": "Current Behavior (Defect)",
+      "prompt": "bugfix.md for Kiro please, ticket API-1309.\n\nPartner reports they can make 101 calls/minute against our public API, contract says 100. Confirmed with load test: client `partner-77`, limit=100, 101 requests within 10 seconds → all 101 return 200. 102nd gets 429. Expected: 101st gets 429.\n\n```python\nimport time\nfrom collections import defaultdict\n\nclass RateLimiter:\n    def __init__(self, limit: int, window_seconds: int = 60):\n        self.limit = limit\n        self.window_seconds = window_seconds\n        self.windows = defaultdict(list)\n\n    def allow(self, client_id: str, now: float | None = None) -> bool:\n        now = time.monotonic() if now is None else now\n        window = self.windows[client_id]\n        window[:] = [t for t in window if now - t < self.window_seconds]\n        if len(window) > self.limit:\n            return False\n        window.append(now)\n        return True\n```\n\nMiddleware returns 429 when `allow` is False. Each client_id has its own window. Old timestamps drop off after 60s. Rejected calls are not recorded. Don't want any of that to change.",
+      "rubric": [
+        "Describes the defect as what happens today, without obligation wording: when partner-77 already has 100 requests in the last 60 seconds, the next call to allow returns True.",
+        "Pairs that defect with a correct-behavior statement for the same condition (100 recorded requests in the window) requiring allow to return False so the middleware responds 429.",
+        "Defines a precise predicate true exactly when the number of timestamps for the client within the window at call time equals the limit.",
+        "States a property that for every such input the fixed allow returns False without recording the call, and a property that for all other inputs the fixed allow behaves exactly like the current one.",
+        "Requires that calls below the limit stay allowed, windows stay separate per client_id, timestamps older than 60 seconds stop counting, rejected calls stay unrecorded, and the allow signature is unchanged.",
+        "Uses the exact numbers from API-1309 (limit 100, 60-second window, the 101st request) rather than vague wording like \"slightly too many requests\"."
+      ],
+      "why_skill_matters": "A terse ticket about an off-by-one in a sliding-window rate limiter, with actual and expected results and several existing behaviors the user wants kept. It makes stating the defect as fact paired with a same-condition correct statement (r07), a precise predicate with fix and no-change properties (r09), and the nearby behavior to keep (r08) matter."
+    }
+  ]
+}

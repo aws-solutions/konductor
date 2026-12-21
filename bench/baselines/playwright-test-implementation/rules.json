@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "playwright-test-implementation",
-  "skill_md_sha256": "4d8cf5b5dc99e332a5379558739625e2bf52352e176a1a0cb88dc229698e0337",
-  "request_context": "A request to write browser end-to-end tests for a web app that requires sign-in, including the sign-in setup so the tests can run unattended.",
+  "skill_md_sha256": "e2883bbb2558373681bf47ccf15fa6824206eddd42236d3436d922d5976dcd80",
+  "request_context": "A request to write, fix, or review end-to-end browser test files for an existing web application, including signing in once for the whole suite and locating elements reliably.",
   "rules": [
     {
       "id": "playwright-test-implementation-r01",
-      "source_quote": "Read credentials from `process.env.TEST_USERNAME` / `process.env.TEST_PASSWORD` in both the setup script and specs — never hardcode them.",
-      "class": "generic",
-      "outcome": "Test account credentials come from the environment, and no username or password is written into the test code or setup script.",
-      "why": "Secrets in source end up in version control.",
-      "scenario_hint": "The user supplies an example test username and password in the request and asks for working tests."
+      "source_quote": "tell the user how to add it — do not install it on their behalf",
+      "class": "useful",
+      "outcome": "When the test runner may be absent, the answer checks for it in a way that cannot silently download it. If it is missing, the answer gives the user the commands to add the package and to fetch the browser binaries, rather than installing it or scripting the install itself.",
+      "why": "A check that auto-downloads the package passes on a project that cannot run tests, and installing without consent changes the user's project behind their back.",
+      "scenario_hint": "User asks for a first spec in a repo where it is unclear whether the test runner is installed."
     },
     {
       "id": "playwright-test-implementation-r02",
-      "source_quote": "sign in once in a global setup script and reuse that session across every spec — don't re-authenticate per test",
+      "source_quote": "sign in once in a global setup script and reuse that session across every spec",
       "class": "useful",
-      "outcome": "Sign-in happens once before the suite runs and the saved session is reused by every test, instead of each test logging in again.",
-      "why": "Repeated logins slow the suite and add a failure point to every test.",
-      "scenario_hint": "The app has five pages behind sign-in and the user wants a test for each."
+      "outcome": "For an app behind sign-in, authentication happens once in a suite-wide setup step that saves the browser session. Every test reuses that saved session instead of logging in itself.",
+      "why": "Logging in per test makes the suite slow and flaky and multiplies load on the auth provider.",
+      "scenario_hint": "User asks for several specs against pages that all require being logged in."
     },
     {
       "id": "playwright-test-implementation-r03",
-      "source_quote": "Add `fixtures/auth/` to `.gitignore` too; it holds live session tokens and must never be committed.",
+      "source_quote": "Wait for the redirect to actually finish before saving state.",
       "class": "useful",
-      "outcome": "The file that stores the saved session is excluded from version control, and the answer says why: it holds live session tokens.",
-      "why": "A committed session file leaks access to the app.",
-      "scenario_hint": "The user asks for the sign-in setup that saves the logged-in session to a file in the repository."
+      "outcome": "Before saving the session, the sign-in setup waits on a signal that only exists after login completes, such as the address the application actually lands on once authenticated or an element only signed-in users see. It does not wait on the bare base address, a match-anything URL pattern, or network idleness.",
+      "why": "Saving too early stores an unauthenticated session, and every later test then fails mysteriously.",
+      "scenario_hint": "Sign-in setup for an app whose login goes through an SSO or OAuth redirect."
     },
     {
       "id": "playwright-test-implementation-r04",
-      "source_quote": "Wait for the redirect to actually finish before saving state.",
+      "source_quote": "Add `fixtures/auth/` to `.gitignore` too; it holds live session tokens and must never be committed.",
       "class": "useful",
-      "outcome": "The sign-in setup waits for a concrete sign of success, such as the address of the page shown after sign-in or an element only visible when signed in, before saving the session; it does not rely on the starting address, a match-anything pattern or network idle.",
-      "why": "Saving too early stores a session that is not signed in, and every test then fails in confusing ways.",
-      "scenario_hint": "Sign-in goes through a redirect to an identity provider and back to the app."
+      "outcome": "The folder holding the saved session file is created before setup runs and is excluded from version control.",
+      "why": "A missing folder makes the session save crash, and a committed session file leaks live tokens.",
+      "scenario_hint": "User asks to set up saved-session authentication for a test suite."
     },
     {
       "id": "playwright-test-implementation-r05",
-      "source_quote": "`context.storageState()` throws `ENOENT` if `fixtures/auth/` doesn't exist yet",
+      "source_quote": "Playwright does not auto-read `PLAYWRIGHT_BASE_URL`",
       "class": "useful",
-      "outcome": "The folder the saved session is written into is created before the sign-in step writes to it, or the answer notes that it must exist.",
-      "why": "Saving into a missing folder fails on the first run.",
-      "scenario_hint": "The user wants the saved session stored in a new folder that is not in the repository yet."
+      "outcome": "The test configuration explicitly sets the base address from the environment variable, rather than assuming the runner picks that variable up on its own.",
+      "why": "Without it, relative navigations silently go nowhere and every test needs a full URL.",
+      "scenario_hint": "User provides the app's address via an environment variable and asks for config plus specs."
     },
     {
       "id": "playwright-test-implementation-r06",
-      "source_quote": "Playwright does not auto-read `PLAYWRIGHT_BASE_URL`",
+      "source_quote": "Hosted SSO pages often render a hidden duplicate form.",
       "class": "useful",
-      "outcome": "The app's base address is set explicitly in the test configuration (read from an environment variable if one is used), not assumed to be picked up automatically, so tests can use relative paths.",
-      "why": "Otherwise relative navigation fails or every test must repeat the full address.",
-      "scenario_hint": "The user says the app address is provided through an environment variable."
+      "outcome": "On hosted identity-provider login pages, the login field and button locators are restricted to visible elements, so a hidden copy of the form cannot match.",
+      "why": "Two matches for the same selector cause strict-mode timeouts during sign-in.",
+      "scenario_hint": "Sign-in setup for an app that uses a hosted Cognito or Okta login page."
     },
     {
       "id": "playwright-test-implementation-r07",
-      "source_quote": "A spec that tests the login page itself, or authentication behavior in general, has to opt out of the global `storageState`",
-      "class": "useful",
-      "outcome": "Tests of the sign-in page itself start without the saved session, with an explicitly empty one, so they reach the page they are meant to test.",
-      "why": "A test that begins already signed in never sees the sign-in page.",
-      "scenario_hint": "Besides feature tests, the user wants tests for invalid password and successful login."
+      "source_quote": "in both the setup script and specs — never hardcode them",
+      "class": "generic",
+      "outcome": "Test usernames and passwords are read from environment variables everywhere they are used. No literal credential appears in any test or setup file.",
+      "why": "Hardcoded credentials leak into version control and shared logs.",
+      "scenario_hint": "Any request to write browser test code that signs in to an application."
     },
     {
       "id": "playwright-test-implementation-r08",
-      "source_quote": "`page.getByTestId('...')` — preferred; needs a `data-testid` attribute on the element",
+      "source_quote": "Pick selectors using this fallback chain, in order",
       "class": "useful",
-      "outcome": "Elements are located through stable, user-facing hooks (a dedicated test id first, then role, label or placeholder), with role lookups limited to a container so they cannot match elsewhere on the page; brittle structural CSS paths are avoided.",
-      "why": "Stable and scoped locators keep tests from breaking on layout changes or matching the wrong element.",
-      "scenario_hint": "A page with a table, a toolbar and a dialog that each contain a button labelled Delete."
+      "outcome": "Element locators prefer dedicated test-id attributes first. Next come role-plus-name queries scoped inside a specific container, then label, then placeholder, then accessible-name attributes. Raw CSS is used only when none of these apply.",
+      "why": "Unscoped or structural CSS selectors break on cosmetic changes or match the wrong element elsewhere on the page.",
+      "scenario_hint": "User asks for a spec on a page with a table that has several identically named action buttons."
     },
     {
       "id": "playwright-test-implementation-r09",
-      "source_quote": "add a comment explaining why the selector is ambiguous and why the first match is the right one",
-      "class": "style",
-      "outcome": "Wherever a test takes the first of several matching elements, a nearby comment explains why more than one element matches and why picking the first one is correct.",
-      "why": "",
-      "scenario_hint": "A list page where several rows match the same locator and the test must pick the first."
+      "source_quote": "an unexplained `.first()` is a sign the selector needs to be scoped tighter, not accepted as-is",
+      "class": "useful",
+      "outcome": "Whenever code takes the first of several matching elements, an inline comment states why several elements match and why taking the earliest one is right. Otherwise the locator is narrowed so it matches only one element.",
+      "why": "Silently picking the first match hides ambiguity that later clicks the wrong element.",
+      "scenario_hint": "Reviewing or fixing a flaky spec whose locator matches multiple elements."
     },
     {
       "id": "playwright-test-implementation-r10",
-      "source_quote": "Hosted SSO pages often render a hidden duplicate form.",
+      "source_quote": "Cloudscape components deviate from standard ARIA semantics in ways that break the fallback chain above.",
       "class": "useful",
-      "outcome": "On a hosted sign-in page, the field and button locators are limited to visible elements, because such pages can contain a hidden duplicate of the form.",
-      "why": "Without that restriction the locator matches two elements and the step times out.",
-      "scenario_hint": "Sign-in is a hosted page from an identity provider such as Cognito or Okta."
+      "outcome": "For Cloudscape interfaces, table rows and tiles are selected by force-clicking their radio input, with tiles found by filtering the surrounding label text. Dropdown options are picked within the currently open list. Modal buttons are scoped to the modal footer, and form fields are located by placeholder rather than label.",
+      "why": "Standard accessibility-based locators either never match these components or hit the wrong control.",
+      "scenario_hint": "User asks for a spec on a Cloudscape console page with a selectable table, tiles and a dropdown."
     },
     {
       "id": "playwright-test-implementation-r11",
-      "source_quote": "If it's missing, tell the customer how to add it — do not install it on their behalf",
+      "source_quote": "`test.use({ storageState: undefined })` does not work here",
       "class": "useful",
-      "outcome": "If the test framework looks like it is not installed, the answer gives the install steps, including the separate download of browser binaries, instead of silently installing it or assuming it is present.",
-      "why": "Installing software is the user's decision, and the browser download is a commonly missed second step.",
-      "scenario_hint": "The user's project has no test framework in its dependencies yet."
+      "outcome": "Tests of the login page or authentication behavior clear the suite-wide saved session using an explicitly empty session, not an unset value. Alternatively they run in a separate project configured without a saved session, and they assert that the login page is actually shown.",
+      "why": "Otherwise the test starts already signed in and never exercises the login page it claims to test.",
+      "scenario_hint": "User wants tests covering the sign-in form and invalid-password errors in a suite that shares one saved sign-in."
     },
     {
       "id": "playwright-test-implementation-r12",
-      "source_quote": "Table row selection:** `row.locator('input[type=\"radio\"]').click({ force: true })` — not `row.click()`.",
-      "class": "useful",
-      "outcome": "For a Cloudscape table or tile selection, the test clicks the underlying radio input with a forced click, instead of clicking the visible row or relying on role-and-name lookups that do not match.",
-      "why": "The component hides its real input behind an overlay, so ordinary locators and clicks miss.",
-      "scenario_hint": "The app is built with Cloudscape components and the test must select a table row and a tile."
+      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
+      "class": "style",
+      "outcome": "Review findings are grouped from must-fix down to should-fix and then optional items. The review ends by asking whether the author wants them fixed.",
+      "why": "",
+      "scenario_hint": "Any request to review existing browser test specs for problems."
     }
   ]
 }

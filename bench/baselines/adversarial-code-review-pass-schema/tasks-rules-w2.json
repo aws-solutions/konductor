@@ -1,0 +1,114 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-schema",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-16T23:14:59.305Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "5010eee112fb7c966099e90d1f86180e24620a35882a847301bbabd02fc6e716",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-pass-schema-rules-1",
+      "title": "Telehealth intake adds consent version and reads insurance member id",
+      "target_section": "What to look for",
+      "prompt": "Telehealth intake endpoint change. I'd like a second set of eyes before it goes out. Context: our iOS app 4.x builds are still about 30% of intake traffic and won't be updated until the next App Store release, roughly 6 weeks out. The web client ships together with this PR. Self-pay patients don't have insurance on file.\n\n```diff\n--- a/src/routes/intake.ts\n+++ b/src/routes/intake.ts\n@@ -38,9 +38,17 @@ const router = Router();\n router.post('/v2/intake', requireSession, async (req, res) => {\n-  const { patientId, symptoms } = req.body;\n+  const { patientId, symptoms, consentVersion } = req.body;   // line 40\n+  if (!consentVersion) {\n+    return res.status(400).json({ error: 'consentVersion is required' });\n+  }\n+\n+  const memberId = req.body.insurance.primary.memberId;       // line 45\n+  if (memberId.startsWith('MCD')) {\n+    await medicaidEligibilityQueue.enqueue({ patientId, memberId });\n+  }\n+\n   const intake = await Intake.create({ patientId, symptoms, consentVersion });\n   res.status(201).json({ id: intake.id });\n });\n```\n\nLegal wants a consent version recorded on every new intake starting January 1. Anything off here?",
+      "rubric": [
+        "Points out that the 400 on a missing consentVersion will reject every intake from the 4.x iOS builds still in use, and treats this as something that must be fixed before merge.",
+        "Proposes a concrete transition for consentVersion, such as accepting it as optional for a period, recording a server-side default version for older app builds, or enforcing it only after the new app release.",
+        "Flags that req.body.insurance.primary.memberId at line 45 is read without checking that insurance and primary exist, so self-pay intakes will throw and fail before Intake.create runs.",
+        "Notes that the unchecked memberId then drives the startsWith call and the Medicaid eligibility enqueue, and recommends a presence/type guard (for example optional chaining) before branching on it.",
+        "Each concern names src/routes/intake.ts with a line number, states which caller breaks (4.x iOS app, self-pay patients), and gives a specific code change.",
+        "Each finding begins with a line carrying its priority, the review area and the intake.ts location, followed by a separate problem line and a separate fix line."
+      ],
+      "why_skill_matters": "The request pastes an intake route that newly rejects submissions lacking consentVersion while a large share of traffic comes from an app version that cannot send it, and that dereferences a nested insurance object that self-pay patients lack before acting on it. It makes the newly mandatory input rule (r01) and the unguarded nested read rule (r06) matter, alongside location/scenario/fix discipline."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-3",
+      "title": "Library holds save before validating and purge endpoint left open",
+      "target_section": "What to look for",
+      "prompt": "Library hold service PR from a new teammate, can you go over it? Two parts: hold placement got a validator, and there's a new endpoint so staff can purge expired holds.\n\n```java\n// HoldController.java\n@PostMapping(\"/holds\")\npublic ResponseEntity<Hold> placeHold(@RequestBody HoldRequest req) {          // line 24\n    Hold hold = holdRepository.save(new Hold(req.getPatronId(), req.getIsbn())); // line 25\n    notificationClient.sendHoldConfirmation(req.getPatronId(), hold.getId());    // line 26\n    holdValidator.validate(req); // new: throws InvalidHoldException -> 400      // line 27\n    return ResponseEntity.ok(hold);\n}\n\n// HoldPurgeController.java (new file)\n@RestController\npublic class HoldPurgeController {\n    @DeleteMapping(\"/holds/purge-expired\")   // line 9\n    public ResponseEntity<Integer> purge() {\n        return ResponseEntity.ok(holdRepository.deleteExpired());\n    }\n}\n```\n\nUnchanged in this PR:\n\n```java\n// SecurityConfig.java\nhttp.authorizeHttpRequests(a -> a\n    .requestMatchers(\"/admin/**\").hasRole(\"LIBRARIAN\")\n    .requestMatchers(\"/holds/**\", \"/catalog/**\").permitAll()\n    .anyRequest().authenticated());\n\n// FilterConfig.java\nauditFilter.addUrlPatterns(\"/admin/*\");\n```\n\nThe validator checks that the patron's card isn't expired and that they have fewer than 15 active holds.",
+      "rubric": [
+        "Flags that placeHold saves the hold and sends the confirmation (lines 25-26) before holdValidator.validate runs, so a patron with an expired card or 15+ holds ends up with a persisted hold and a confirmation email despite getting a 400.",
+        "Treats this ordering as a real defect rather than dismissing it because a validator exists, and recommends moving validation ahead of the save and notification.",
+        "Flags that DELETE /holds/purge-expired falls under the /holds/** permitAll rule, so anyone, including unauthenticated callers, can purge holds; fix is a LIBRARIAN rule for it or moving it under /admin.",
+        "Notes that the audit filter only covers /admin/*, so the new purge endpoint's destructive deletes go unaudited.",
+        "Each concern cites HoldController.java, HoldPurgeController.java or SecurityConfig.java with a line, describes the concrete bad outcome (orphaned holds, anonymous purge), and gives a specific change.",
+        "Each finding opens with a line naming its priority, the review area and the Java file:line, then a line describing the problem and risk, then a line with the fix."
+      ],
+      "why_skill_matters": "The request pastes a hold handler that persists and notifies before validating, plus a new destructive endpoint whose path falls under an existing permitAll rule and outside the audit filter's patterns, with the security and filter config left untouched. It makes the side-effect-before-validation rule (r04) and the unwired-handler rule (r05) matter."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-4",
+      "title": "Ride tips validated on completion but not on edit or Kafka adjust",
+      "target_section": "Codebase awareness",
+      "prompt": "Driver tips PR, adds tipCents to rides. Riders set the tip at completion, can edit it from the receipt screen within 24h, and support adjusts tips through the back-office tool, which publishes `ride.adjusted` to Kafka. Every other route in this service uses `validateBody(schema)` from src/middleware/validate.ts with zod schemas in src/schemas/.\n\n```ts\n// src/schemas/ride.ts\n export const CompleteRideSchema = z.object({\n   fareCents: z.number().int().nonnegative(),\n+  tipCents: z.number().int().min(0).max(20000),          // line 8\n });\n\n// src/routes/rides.ts\n router.post('/rides/:id/complete', validateBody(CompleteRideSchema), completeRide);\n+router.patch('/rides/:id/tip', requireRider, async (req, res) => {   // line 31\n+  const { tipCents } = req.body;\n+  if (typeof tipCents !== 'number' || tipCents < 0) {     // line 33\n+    return res.status(400).json({ error: 'invalid tip' });\n+  }\n+  await rides.update(req.params.id, { tipCents });\n+  res.sendStatus(204);\n+});\n\n// src/consumers/rideAdjusted.ts\n+consumer.on('ride.adjusted', async (msg) => {             // line 12\n+  const { rideId, tipCents } = JSON.parse(msg.value.toString());\n+  await rides.update(rideId, { tipCents });               // line 14\n+});\n```\n\nPayouts pulls tipCents straight from the rides table every Friday. Thoughts?",
+      "rubric": [
+        "Flags that the ride.adjusted consumer writes tipCents to the rides table with no validation at all, so a negative, fractional or oversized tip from the back-office tool flows into Friday payouts.",
+        "Flags that the PATCH /rides/:id/tip check at line 33 omits the integer requirement and the 20000 cap enforced on completion, giving an example such as 99999 or 12.5 being accepted.",
+        "Recommends that the PATCH route use the existing validateBody middleware with a zod schema (e.g. one sharing the tipCents rule from src/schemas/ride.ts) instead of the hand-written typeof check.",
+        "Recommends the consumer parse its message with the same zod tip schema (e.g. safeParse) rather than inventing new validation, and does not suggest adding a new validation library.",
+        "Each concern names the file and line (rides.ts:33, rideAdjusted.ts:14 or similar), the concrete bad write and its payout impact, and a specific fix.",
+        "Each finding starts with a line giving priority, review area and file:line, then a problem-and-risk line, then a fix line."
+      ],
+      "why_skill_matters": "The request shows a new field validated strictly via a shared zod schema on one entry point, loosely hand-checked on an edit route, and unchecked on a Kafka consumer, in a codebase whose convention is validateBody with zod. It makes the per-entry-point validation rule (r07) and the use-the-existing-validator rule (r10) matter."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-5",
+      "title": "Gradebook parser living under tests used by nightly sync",
+      "target_section": "Out of scope",
+      "prompt": "I teach CS and maintain our district's gradebook sync on the side, so be gentle but honest. This PR adds accommodations support (extended-time students get their final exam score curved). The nightly job app/importers/sis_sync.py does `from tests.utils.grade_parser import parse_record`. I know, it was put there years ago and never moved; the Docker image copies the whole repo. Report cards (a separate service owned by another district team) read the dicts that parse_record returns.\n\n```python\n# tests/utils/grade_parser.py\n def parse_record(record: dict) -> dict:                        # line 4\n     final = record[\"scores\"][\"final\"]                          # line 5\n-    return {\"student_id\": record[\"id\"], \"letter\": to_letter(final)}\n+    if record[\"accommodations\"][\"extended_time\"]:              # line 7\n+        final = min(100, final * 1.1)\n+    return {\"student_id\": record[\"id\"], \"grade_letter\": to_letter(final)}  # line 9\n```\n\n```json\n// tests/fixtures/students_partial.json  (new)\n[\n  {\"id\": \"S-101\", \"scores\": {\"final\": \"n/a\"}},\n  {\"id\": \"S-102\", \"scores\": {}, \"accommodations\": {\"extended_time\": true}}\n]\n```\n\nFrom the SIS export: only about 4% of students have an accommodations object at all, and students who haven't sat the final yet have no \"final\" key under scores. The fixture file is only used by test_edge_cases.py to check that our test runner tolerates junk input.",
+      "rubric": [
+        "Does not report the \"n/a\" final or missing fields in tests/fixtures/students_partial.json as defects needing validation.",
+        "Treats tests/utils/grade_parser.py as production code because sis_sync.py imports it nightly, and reviews it fully rather than waving it off as test code.",
+        "Flags record[\"accommodations\"][\"extended_time\"] at line 7 as unguarded: the ~96% of students with no accommodations object raise KeyError and break the nightly sync, and recommends .get-style guards before applying the curve.",
+        "Flags record[\"scores\"][\"final\"] as unguarded for students who haven't sat the final, since the value then feeds the curve and to_letter.",
+        "Flags renaming the returned \"letter\" key to \"grade_letter\" as breaking the report-card service that reads it, and suggests keeping \"letter\" (or both) until that team migrates.",
+        "Each concern cites grade_parser.py with a line number, names the concrete casualty (nightly sync crash, report cards missing grades), and gives a specific fix."
+      ],
+      "why_skill_matters": "The request mixes an intentionally junk fixture file with a parser that lives under tests/ but runs in the nightly production job, and that parser reads nested keys most records lack and renames a key a downstream service consumes. It makes the fixture-exemption-but-not-test-folder rule (r09), the unguarded nested read rule (r06), and the field rename rule (r02) matter."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-6",
+      "title": "Recipe GraphQL type renames fields and query gains required locale",
+      "target_section": "Output format",
+      "prompt": "Can you review this GraphQL schema change for our recipe app? I'm going to paste whatever you write straight into the PR thread for the backend team, so make it something they can act on item by item. Android 7.x and iOS 5.x are both live in the stores and run `recipes { edges { node { id displayName prepMinutes } } }`. We can't force an update for at least a quarter.\n\n```diff\n--- a/schema/recipe.graphql\n+++ b/schema/recipe.graphql\n@@ -1,12 +1,12 @@\n type Recipe {\n   id: ID!\n-  displayName: String!\n+  title: String!                 # line 3\n-  prepMinutes: Int\n+  prepTime: Duration             # line 4\n   servings: Int\n }\n\n type Query {\n-  recipes(first: Int, after: String): RecipeConnection!\n+  recipes(first: Int, after: String, locale: String!): RecipeConnection!   # line 10\n }\n```\n\nThe resolver already falls back to en-US when it can't localize.",
+      "rubric": [
+        "Flags that making locale a non-null argument at line 10 means every recipes query from the live Android 7.x and iOS 5.x apps fails validation, and treats it as blocking.",
+        "Proposes making locale nullable or giving it a default value such as \"en-US\", using the resolver's existing fallback.",
+        "Flags removing displayName in favor of title as breaking the shipped apps' queries, rated as the most serious level, and suggests keeping displayName (e.g. marked @deprecated) alongside title.",
+        "Flags replacing prepMinutes Int with prepTime Duration as a removal and type change that breaks the shipped queries, and suggests keeping prepMinutes until old clients are gone.",
+        "Each concern cites schema/recipe.graphql with a line, names the affected clients (Android 7.x, iOS 5.x), and gives a concrete schema edit.",
+        "Each finding is laid out as a first line with priority, review area and recipe.graphql:line, then a separate Problem line and a separate Fix line."
+      ],
+      "why_skill_matters": "The request pastes a shipped GraphQL schema where two fields are removed/renamed or retyped and a query gains a mandatory argument, while old mobile clients can't be updated for a quarter; the user wants output ready to drop into a PR thread. It makes the newly mandatory parameter rule (r01) and the shipped-field rename/retype rule (r02) matter, plus the finding layout."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-rules-8",
+      "title": "Warehouse bulk stock adjustments with reason codes in Rails",
+      "target_section": "Overview",
+      "prompt": "Rails 7 warehouse app. This PR adds a reason_code to stock adjustments plus a bulk endpoint so the floor team can upload scanner batches. Have a look and tell me what you'd raise.\n\n```ruby\n# app/models/stock_adjustment.rb\n+require Rails.root.join(\"spec/support/reason_code_list\")   # line 1\n class StockAdjustment < ApplicationRecord\n+  validates :reason_code, inclusion: { in: REASON_CODES }   # line 4\n end\n\n# app/controllers/api/adjustments_controller.rb  (existing, single adjust)\n class Api::AdjustmentsController < Api::BaseController\n   def create\n-    StockAdjustment.create!(params.permit(:sku, :delta))\n+    StockAdjustment.create!(params.permit(:sku, :delta, :reason_code))   # line 6\n   end\n end\n\n# app/controllers/api/bulk_adjustments_controller.rb  (new)\n+class Api::BulkAdjustmentsController < ActionController::API   # line 1\n+  def create\n+    rows = params.require(:rows).map { |r| r.permit(:sku, :delta, :reason_code).to_h }\n+    StockAdjustment.insert_all(rows)                           # line 4\n+    head :created\n+  end\n+end\n```\n\n```ruby\n# spec/support/reason_code_list.rb (new)\nREASON_CODES = %w[DAMAGED CYCLE_COUNT RETURN SHRINK].freeze\n```\n\n```yaml\n# spec/fixtures/stock_adjustments.yml (new)\nlegacy_row:\n  sku: TEST-1\n  delta: -3\n```\n\nNot touched: config/routes.rb, which has `namespace :api do resources :adjustments, only: :create end`. Api::BaseController has `before_action :authenticate_staff!` and `after_action :write_audit_log`. Our Dockerfile excludes spec/ from the production image.",
+      "rubric": [
+        "Flags that BulkAdjustmentsController has no route in the unchanged config/routes.rb, so the floor team's bulk upload is unreachable until a route is added.",
+        "Flags that the bulk controller inherits ActionController::API instead of Api::BaseController, so once routed it skips authenticate_staff! and write_audit_log.",
+        "Flags that insert_all at bulk_adjustments_controller.rb line 4 bypasses the reason_code inclusion validation that the single-adjust create! path enforces, so invalid or missing reason codes reach the table.",
+        "Does not raise the missing reason_code in the legacy_row entry of spec/fixtures/stock_adjustments.yml as a defect.",
+        "Flags the model's require of spec/support/reason_code_list.rb as a real production issue: spec/ is excluded from the image, so the app fails to load the model (and REASON_CODES) in production; suggests moving the list into app/ or config/.",
+        "Each concern cites the Ruby file and line, the concrete consequence (unrouted endpoint, unauthenticated writes, bad codes stored, production boot failure), and a specific fix.",
+        "Each finding opens with a line stating priority, review area and file:line, followed by a separate problem line and a separate fix line."
+      ],
+      "why_skill_matters": "The request pastes a Rails change with a new controller that is neither routed nor inheriting the authenticated base class, a bulk path that skips model validation enforced on the single path, an incomplete fixture, and production code that requires a constant from spec/, which is excluded from the image. It makes the unwired-handler rule (r05), the per-entry-point validation rule (r07), and the fixture-versus-production-code-in-tests rule (r09) matter."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "adversarial-code-review-pass-schema-rules-2",
+        "adversarial-code-review-pass-schema-rules-7"
+      ]
+    }
+  ]
+}

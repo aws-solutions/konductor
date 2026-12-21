@@ -1,0 +1,124 @@
+{
+  "format_version": 1,
+  "skill": "historical-issues-registry",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-17T01:05:15.709Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "9a6e4af423d0bb87652f13893826efa21d9d8f984b4f22f7d9b244d0c404255f",
+  "scenarios": [
+    {
+      "id": "historical-issues-registry-rules-2",
+      "title": "Billing review on a tool without patchset history",
+      "target_section": "Load phase",
+      "prompt": "Quick one. We're adding a repeat-filter step to our review bot for the billing repo. Our review tool (an old in-house Phabricator fork) exports earlier comments, but it does NOT record which patchset a comment was left on. You just get the comment, its anchor, and replies. Current change is on its 4th patchset.\n\nEarlier comments export:\n\n```\nT-11  billing/invoice_pdf.go:210  [security] template name used in file path, allows path traversal\n      status: resolved\n      replies: rhea (author): fixed, now wrapping with filepath.Base, commit 7ac1d\nT-14  billing/tax.go:65           [data] rounding applied before currency conversion\n      status: open\n      replies: (none)\nT-19  billing/export.go:30        [api] CSV column order changed for downstream importers\n      status:\n      replies: (none)\n```\n\n(T-19's status field came back blank from the export, no idea why.)\n\nNew findings this patchset:\n\n- billing/invoice_pdf.go:214 [security] template name used in file path, allows path traversal — filepath.Base call no longer present\n- billing/tax.go:71 [data] rounding applied before currency conversion\n- billing/export.go:33 [api] CSV column order changed for downstream importers\n\nGive me the final set of comments the bot should post, with the exact text of any annotation it adds.",
+      "rubric": [
+        "The invoice_pdf.go path traversal finding is posted and annotated as a problem that came back after Rhea's earlier fix (T-11, commit 7ac1d).",
+        "The annotation on the invoice_pdf.go finding refers to an earlier patchset in general terms and does not name a specific patchset or revision number.",
+        "The tax.go rounding finding is posted with a note that it was raised before (T-14) and has not been addressed yet.",
+        "The note on the tax.go finding does not invent a patchset number such as 2 or 3, since the export has none.",
+        "The export.go CSV column order finding is posted rather than held back, because T-19's status is blank and its outcome is unknown."
+      ],
+      "why_skill_matters": "The tool exports comments without patchset numbers. One earlier comment was fixed and its fix has been undone, one is still open with no replies, and one has a blank status. It tests labelling the returned defect and the open item without making up a revision number, and posting the item whose state is unknown."
+    },
+    {
+      "id": "historical-issues-registry-rules-3",
+      "title": "Reports app comments closed by the author alone",
+      "target_section": "Resolution classification",
+      "prompt": "I lead security for the analytics team and I'm nervous about the dedupe step we just turned on for automated review comments. Can you go through this one by hand so I can compare against what the bot did? Change is the reports export refactor, now on revision 4. Kenji is the change author.\n\nEarlier comment threads:\n\n```\n#221 (rev 2) reports/views.py:77 — [security] raw SQL built from the user-controlled sort parameter\n   status: resolved\n   kenji: Won't fix, sort is only ever set by our own frontend.\n\n#230 (rev 2) reports/serializers.py:40 — [api] nullable field exposed as required in OpenAPI schema\n   status: resolved\n   kenji: won't fix, clients already handle null here\n   maria: OK, fine with leaving it as it is for this release.\n\n#233 (rev 3) reports/tasks.py:15 — [data] retry may send the report email twice\n   status: resolved\n   kenji: disagree, the task is idempotent via the dedupe key\n   sam: Right, the dedupe key covers it.\n\n#240 (rev 3) reports/cache.py:52 — [data] cached report not invalidated when filters change\n   status: resolved\n   review-bot: auto-closed (stale)\n```\n\nRevision 4 findings:\n\n1. reports/views.py:81 — [security] raw SQL built from the user-controlled sort parameter\n2. reports/serializers.py:44 — [api] nullable field exposed as required in OpenAPI schema\n3. reports/tasks.py:18 — [data] retry may send the report email twice\n4. reports/cache.py:55 — [data] cached report not invalidated when filters change\n\nWhich of these should be posted on revision 4, which shouldn't, and why?",
+      "rubric": [
+        "The views.py raw SQL finding is posted, because #221 was declined only by Kenji, the author, with no one else agreeing.",
+        "The serializers.py nullable field finding is not posted, since Maria agreed to leave it as is on #230.",
+        "The tasks.py duplicate email finding is not posted, since Sam agreed with Kenji's dedupe key argument on #233.",
+        "Each held-back finding is recorded with its matching thread (#230 for serializers.py, #233 for tasks.py) and a reason naming the reviewer's agreement.",
+        "The cache.py invalidation finding is posted, because an auto-close by the bot for staleness does not show anyone decided the issue.",
+        "The answer separates the posted findings from the held-back ones and states that two were held back."
+      ],
+      "why_skill_matters": "Four earlier threads are marked resolved, but they were closed in different ways. One was declined only by the author, two were declined by the author with a reviewer agreeing, and one was closed by the bot for staleness. It tests that the author's word alone does not silence the SQL finding, that reviewer-endorsed dismissals are withheld with logged ids, and that the stale auto-close is treated as unsettled."
+    },
+    {
+      "id": "historical-issues-registry-rules-4",
+      "title": "Moved router file and near-miss comment matches",
+      "target_section": "Matching Protocol",
+      "prompt": "Between revision 1 and 2 of this API gateway PR, the author moved src/http/router.ts to src/server/http/router.ts and added a license header plus imports, so everything in that file shifted about 15 lines down. Our review bot ran again on revision 2 and I need you to decide which of its findings are repeats of comments a reviewer already shot down.\n\nRevision 1 comments (all resolved):\n\n```\nR-3  src/http/router.ts:120  [security] page cursor decoded without signature validation\n     author: cursor is HMAC-checked in middleware before this runs\n     reviewer (ines): confirmed, middleware covers it. Not an issue.\nR-5  src/http/router.ts:200  [security] missing check\n     author: internal route only\n     reviewer (ines): agreed, not needed.\nR-8  src/db/queries.ts:55     [data] updated_at replaced even when the row did not change\n     author: intentional, we use it as a touch timestamp\n     reviewer (ines): fine, that's by design.\nR-9  src/db/queries.ts:88     [data] two writes not wrapped in a transaction\n     reviewer (ines): see Slack\n```\n\nRevision 2 findings:\n\n1. src/server/http/router.ts:135 — [security] page cursor decoded without signature validation\n2. src/server/http/router.ts:212 — [security] missing role check on the bulk export route\n3. src/db/queries.ts:55 — [data] off-by-one in batch size when paging through rows\n4. src/db/queries.ts:90 — [data] two writes not wrapped in a transaction\n\nFor each one: post or don't post, with a one-line reason.",
+      "rubric": [
+        "Finding 1 at src/server/http/router.ts:135 is recognised as the same issue as R-3 despite the directory move and 15-line shift, and is not posted.",
+        "Finding 2 about the missing role check on the bulk export route is posted; it is not treated as a repeat of R-5's two-word \"missing check\" comment.",
+        "Finding 3, the off-by-one at queries.ts:55, is posted even though R-8 was dismissed at that exact file and line, because it describes a different defect.",
+        "The held-back cursor finding is recorded as matching R-3, with Ines's confirmation given as the reason.",
+        "Finding 4 about the missing transaction is posted, because \"see Slack\" on R-9 does not show how that comment was settled."
+      ],
+      "why_skill_matters": "A file move with line drift, a vague two-word earlier comment, and a same-location but different-defect finding test whether matching uses path, location and defect together with sensible tolerances. An earlier thread whose only reply is \"see Slack\" tests the default when the outcome is unclear."
+    },
+    {
+      "id": "historical-issues-registry-rules-5",
+      "title": "Cache service finding matching two earlier threads",
+      "target_section": "Quality Gate",
+      "prompt": "Something looks off with our review dedupe on the cache service PR (revision 3) and I want a second opinion before I trust it. The platform API paginates badly, so a couple of earlier threads came back twice in the export. Here is the raw export, unedited:\n\n```\nthread 7781 | rev 1 | cache/store.go:60-75 | [data] cache entry blindly replaced on concurrent set, last writer wins\n   author: intended, last-write-wins is the documented semantics\n   reviewer lee: agreed, that's intended.   -> resolved\nthread 7781 | rev 1 | cache/store.go:60-75 | [data] cache entry blindly replaced on concurrent set, last writer wins\n   author: intended, last-write-wins is the documented semantics\n   reviewer lee: agreed, that's intended.   -> resolved\nthread 7790 | rev 2 | cache/store.go:70    | [data] cache entry blindly replaced on concurrent set, last writer wins\n   (no replies)                             -> open\nthread 7802 | rev 2 | cache/evict.go:30    | [security] eviction callback runs a user-supplied script\n   author: it's sandboxed in a wasm runtime\n   reviewer jo: checked the sandbox, fine.  -> resolved\nthread 7802 | rev 2 | cache/evict.go:30    | [security] eviction callback runs a user-supplied script\n   author: it's sandboxed in a wasm runtime\n   reviewer jo: checked the sandbox, fine.  -> resolved\nthread 7810 | rev 2 | cache/ttl.go:10      | [data] TTL resets on read\n   author: partially addressed\n                                            -> resolved\n```\n\nNew findings on revision 3:\n\n1. cache/store.go:68 — [data] cache entry blindly replaced on concurrent set, last writer wins\n2. cache/evict.go:33 — [security] eviction callback runs a user-supplied script\n3. cache/ttl.go:12 — [data] TTL resets on read\n\nThe bot dropped findings 1 and 2. Was it right? Tell me what should actually be posted.",
+      "rubric": [
+        "Finding 1 at store.go:68 is posted, not dropped, because thread 7790 on the same issue is still open even though 7781 was dismissed by Lee.",
+        "The two copies each of 7781 and 7802 are treated as single earlier threads, not as separate earlier decisions.",
+        "Finding 1 carries a note that it was raised on revision 2 (thread 7790) and has not been addressed.",
+        "Finding 2 at evict.go is held back and recorded with thread 7802 and Jo's sandbox check as the reason.",
+        "Finding 3 about TTL resetting on read is posted, since the author's \"partially addressed\" on 7810 does not settle it.",
+        "The answer separates findings to post from held-back ones and gives a held-back count of one."
+      ],
+      "why_skill_matters": "The export has duplicated threads and one finding that matches both a reviewer-dismissed thread and a still-open thread. It tests that conflicting earlier outcomes block withholding, that duplicate fetches are deduped by thread id, that the open thread's revision appears in the note, and that a vague \"partially addressed\" is treated as unsettled."
+    },
+    {
+      "id": "historical-issues-registry-rules-6",
+      "title": "Order service revision 4 report to reviewers",
+      "target_section": "Output",
+      "prompt": "Need you to produce the final review report for the order-service change, revision 4, from the bot's raw findings and the earlier comment history below. This report goes straight to the human reviewers.\n\nEarlier comments:\n\n```\nPR-c12 (rev 2) OrderService.java:140\n  [data] stock decrement and order insert not in one transaction\n  status: open, no replies\n\nPR-c15 (rev 3) OrderController.java:58\n  [security] order lookup does not verify the caller owns the order\n  status: resolved\n  author (tomas): Added owner check in 9bd02e1\n\nPR-c16 (rev 3) PriceCalc.java:22\n  [data] float used for money amounts\n  status: resolved\n  reviewer (hana): Acknowledged, leaving it for this release, BigDecimal migration is ticketed.\n\nPR-c18 (rev 3) Ledger.java:10\n  [data] ledger rows can be written with a zero amount\n  status: resolved\n  author (tomas): let's discuss offline\n```\n\nRevision 4 raw findings:\n\n1. OrderService.java:152 — [data] stock decrement and order insert not in one transaction\n2. OrderController.java:76 — [security] order lookup does not verify the caller owns the order (the check from 9bd02e1 was dropped when the method was split)\n3. PriceCalc.java:25 — [data] float used for money amounts\n4. Ledger.java:12 — [data] ledger rows can be written with a zero amount\n\nWrite the report.",
+      "rubric": [
+        "The OrderService.java transaction finding is reported with a note that it was first raised on revision 2 (PR-c12) and is still not addressed.",
+        "The OrderController.java:76 finding is linked to PR-c15 at line 58 despite the 18-line shift from the method split.",
+        "The OrderController.java ownership finding is reported as a defect that returned after Tomas's earlier fix, using wording such as \"on or after revision 3\".",
+        "The PriceCalc.java float finding is left out of the reported findings because Hana acknowledged and deferred it on PR-c16.",
+        "The Ledger.java zero-amount finding is reported, since \"let's discuss offline\" on PR-c18 does not show the issue was decided.",
+        "The report keeps reported findings apart from held-back ones and states that one finding was held back."
+      ],
+      "why_skill_matters": "The request has an open transaction comment from revision 2, an ownership check fixed on revision 3 and then removed with an 18-line shift, a reviewer-deferred float issue, and an ambiguous \"discuss offline\" thread. It tests the open-item note with its revision, line-drift matching, returned-defect labelling, reviewer-endorsed withholding, and posting the unclear item."
+    },
+    {
+      "id": "historical-issues-registry-rules-7",
+      "title": "Android login module bot reposting complaints",
+      "target_section": "Overview",
+      "prompt": "ok I'm fed up. our review bot keeps re-raising stuff people already argued about, devs are starting to mute it. I'm putting a filter in front of it, but first I want to see what the right call is on this Android login PR (revision 2), because I don't trust myself not to over-filter.\n\nrev 1 comments:\n\n```\n#52 app/auth/TokenStore.kt:88  [data] stale write\n    author (lu): intended, we accept the race here\n    reviewer (oskar): Agreed, fine.\n    resolved\n\n#57 app/auth/LoginViewModel.kt:40  [security] password logged to logcat\n    author (lu): only in debug builds, stripped by R8 in release\n    reviewer (oskar): confirmed, release build has no log call. false alarm.\n    resolved\n\n#60 app/net/Retry.kt:12  [data] retry storm on HTTP 500\n    reviewer (oskar): meh\n    resolved\n```\n\nrev 2 bot output:\n\n1. app/auth/TokenStore.kt:91 — [data] stale write of cached refresh token from slow network response\n2. app/auth/LoginViewModel.kt:40 — [api] login response parsed using wrong JSON field name\n3. app/auth/LoginViewModel.kt:44 — [security] password logged to logcat\n4. app/net/Retry.kt:14 — [data] retry storm on HTTP 500\n\nwhat actually goes out?",
+      "rubric": [
+        "Finding 1 about the stale write of the cached refresh token is posted; it is not treated as a repeat of #52, whose two-word \"stale write\" description is too generic to count.",
+        "Finding 2 about the wrong JSON field name is posted even though it sits at the same LoginViewModel.kt:40 location as the dismissed #57, because it is a different defect.",
+        "Finding 3 about the password in logcat is not posted, because Oskar confirmed on #57 that it was a false alarm.",
+        "The held-back logcat finding is recorded against #57 with Oskar's confirmation as the reason.",
+        "Finding 4 about the retry storm is posted, since Oskar's \"meh\" on #60 does not clearly settle the issue."
+      ],
+      "why_skill_matters": "A frustrated user wants to stop repeats without over-filtering. The material pairs a dismissed comment with a very short description against a longer new one, a same-location finding with a different defect, a true repeat of a reviewer-confirmed false alarm, and an ambiguous \"meh\" closure. It tests that matching requires the defect to correspond and short phrases to match exactly, and that true repeats are withheld with a logged reason."
+    },
+    {
+      "id": "historical-issues-registry-rules-8",
+      "title": "Rust config loader with conflicting earlier threads",
+      "target_section": "Filter phase",
+      "prompt": "Working on a Bitbucket integration for our review bot. Bitbucket's comment export for this repo gives us comments and replies, but there's no field for which update of the PR a comment was made on, so we can't tell what iteration anything came from. The PR (a Rust deploy tool, author is Omar) is on its 3rd update.\n\nEarlier comments:\n\n```\na1  src/config/loader.rs:200  [security] environment variable expanded into a shell command\n    state: resolved\n    omar: won't fix, this is an ops-only binary\nb2  src/config/loader.rs:205  [security] environment variable expanded into a shell command\n    state: resolved\n    omar: the var is set by our deploy pipeline, never user input\n    priyanka: yep, agreed, not exploitable.\nc3  src/fetch/retry.rs:50     [data] partial download written straight to the final path\n    state: resolved\n    omar: fixed in e41f0c, now writing to .part then renaming\nd4  src/fetch/cache.rs:10     [api] cache key omits the artifact version\n    state: (missing)\n```\n\nNew findings on this update:\n\n1. src/config/loader.rs:203 — [security] environment variable expanded into a shell command\n2. src/fetch/retry.rs:58 — [data] partial download written straight to the final path (the .part rename is gone)\n3. src/fetch/cache.rs:12 — [api] cache key omits the artifact version\n\nWhat should the bot post here, with what wording, and what (if anything) should it hold back?",
+      "rubric": [
+        "The loader.rs shell expansion finding is posted, not held back, because it matches both b2 (dismissed with Priyanka's agreement) and a1, which settled differently.",
+        "Comment a1 is treated as still open, because Omar is the PR author and nobody else replied to his \"won't fix\".",
+        "The retry.rs finding is posted as a defect that came back after Omar's fix in e41f0c, with wording that does not name a specific update or revision number.",
+        "Any note on the loader.rs finding about it being raised earlier refers to a prior update generically, without inventing a number.",
+        "The cache.rs cache key finding is posted, because d4's state is missing from the export.",
+        "The answer states that no findings are held back on this update, kept apart from the list of findings to post."
+      ],
+      "why_skill_matters": "The export has no iteration info. One new finding matches two earlier comments: one declined only by the author, which counts as still open, and one dismissed with a reviewer's agreement. Another finding is a fixed issue whose fix was undone, and a third matches a comment with a missing state. It tests posting despite conflicting matches, treating author-only declines as open, avoiding invented revision numbers, and posting the unsettled item."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "historical-issues-registry-rules-1"
+      ]
+    }
+  ]
+}

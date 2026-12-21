@@ -1,0 +1,111 @@
+{
+  "format_version": 1,
+  "skill": "status-reporting",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-17T01:47:36.181Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "10392c6a45817b8eb083823896a0596b579cae410dfeecf29a2e28340e764327",
+  "scenarios": [
+    {
+      "id": "status-reporting-rules-1",
+      "title": "Clinical trial site activation weekly update for sponsor and clinical ops",
+      "target_section": "RAG Status",
+      "prompt": "Can you write up this week's update for the sponsor team and our clinical ops leadership? They want a RAG per workstream. This is Project Halyard, which covers site activation for our Phase III migraine trial. My raw notes for the week of Dec 7–11, 2026 are below. Sorry, they're messy.\n\n- Site contracts: had calls with 4 hospital legal teams this week. Boston General and Lakeview Medical both signed their clinical trial agreements. St. Brigid's legal still hasn't sent back our redlines. We sent them Nov 20, and without a signed agreement that site can't open in January. Priya is chasing their general counsel directly, and we've offered our standard indemnity language as a fallback so they don't have to draft anything new.\n- IRB: worked on the central IRB submission. It went in Dec 9 instead of Dec 2 because the protocol amendment needed a second medical review. Approval is now expected Jan 8 instead of Dec 30, which puts first-patient-in on Jan 15 at risk. I'm asking Helen (sponsor VP, clinical) whether we should open Boston General under its local IRB in parallel. We need her call by Friday.\n- Drug supply: Memphis depot received lot 2 and the temperature logs are clean. Labels done for all 3 sites.\n- Site training: held two rehearsals of the investigator meeting with the CRAs.\n\nReport is going out today.",
+      "rubric": [
+        "The contracts workstream is rated at risk or worse, and the update says why: St. Brigid's legal has not returned the redlines sent Nov 20, which threatens a January opening. It also names Priya chasing their general counsel and the fallback indemnity language.",
+        "The IRB workstream is rated at risk or worse, and the update says why: the submission moved from Dec 2 to Dec 9 and approval moved to Jan 8, which endangers first-patient-in on Jan 15. It also names the parallel local-IRB option as the decision put to Helen.",
+        "Contract progress is reported as two signed agreements (Boston General and Lakeview Medical), not as calls held with four legal teams.",
+        "IRB progress is reported as the central submission being filed on Dec 9, not as having worked on the submission.",
+        "Drug supply progress is reported as results: lot 2 received in Memphis with clean temperature logs, and labels completed for all three sites.",
+        "The update identifies Project Halyard, the week of Dec 7–11, 2026 that it covers, and the date the update was issued."
+      ],
+      "why_skill_matters": "The notes cover four workstreams in a clinical trial. One is stuck on a hospital's legal team with an owner and a fallback. One slipped its submission and approval dates and needs a sponsor decision. Most entries are written as activity (\"had calls\", \"worked on\", \"held rehearsals\") even though real results sit beside them. The two troubled workstreams test whether each rating comes with its reason and its response (r01). The activity wording tests whether progress is turned into delivered results (r05). The program and week are given, so the guard on naming the program and the period applies."
+    },
+    {
+      "id": "status-reporting-rules-2",
+      "title": "Greenlight review one-pager for a mobile game from a ticket export",
+      "target_section": "Two Report Formats",
+      "prompt": "Publisher leadership greenlight review is Jan 5 and I need a one-pager on Tidefall (our mobile co-op fishing game) for the deck. Below is basically everything the team logged in the last two weeks (Dec 1–14, 2026). I don't have time to clean it up, sorry.\n\nTF-1182 fixed shader stutter on Adreno 6xx\nTF-1190 localization: 4,212 strings sent to vendor, JP/KR back\nTF-1191 standup notes: co-op netcode sync discussed again\nTF-1195 worked on matchmaking rewrite\nTF-1197 soft launch Philippines: D1 retention 41%, D7 14% (target was 12%)\nTF-1201 store screenshots v3 approved by marketing\nTF-1203 iOS build 0.9.4 passed Apple TestFlight external review\nTF-1204 had 3 meetings with audio contractor about ambient tracks\nTF-1208 co-op mode: desync rate still 9% of sessions (needs <1% to ship)\nTF-1209 netcode lead estimate: co-op fix needs ~6 more weeks\nTF-1211 crash-free sessions 99.2% on Android\nTF-1213 started work on tutorial skip\nTF-1215 Google Play pre-registration page live, 58k sign-ups\nTF-1217 bug bash held Thursday\nTF-1219 platform cert submission planned Jan 4 (owner: Marcus)\nTF-1220 final content lock Jan 19 (owner: Aiko)\n\nThe big issue: co-op won't be stable by our Mar 12 launch. Either we ship Mar 12 without co-op and add it in a later update, or we push launch to Apr 23 with co-op in. The team can't decide this, so leadership has to pick by Jan 6 so we can lock marketing spend.",
+      "rubric": [
+        "The summary is short enough for a single page and does not repeat individual ticket entries such as TF ids, the Adreno shader fix, string counts or the bug bash.",
+        "Tidefall gets one overall rating with a brief reason tied to co-op stability (9% desync against a target under 1%), instead of a rating for each ticket.",
+        "Near-term dates are included: cert submission Jan 4 (Marcus) and content lock Jan 19 (Aiko).",
+        "The summary plainly asks leadership to choose, by Jan 6, between launching Mar 12 without co-op and moving launch to Apr 23 with co-op.",
+        "Headline results are outcomes, such as D7 retention of 14% against a 12% target, the TestFlight pass and 58k pre-registrations, not meetings, standups or work started.",
+        "The summary identifies Tidefall and states the Dec 1–14, 2026 period it covers or the review date."
+      ],
+      "why_skill_matters": "The user pastes a long, unfiltered ticket export and asks for a one-pager for a leadership review. That tests whether the answer reduces it to a single page with one overall rating, a few headline results and the near-term dates (r02). A launch trade-off that only leadership can decide tests whether the decision is put to them clearly (r03). The ticket log mixes real results with entries like \"had 3 meetings\", \"started work\" and \"bug bash held\", which tests whether results are reported as outcomes (r05)."
+    },
+    {
+      "id": "status-reporting-rules-3",
+      "title": "Steering update for a warehouse robot pilot when only the charter is available",
+      "target_section": "Data Sources",
+      "prompt": "Steering committee meets Friday Dec 18 and I need this week's update for Project Kestrel. Here's the charter excerpt so you have context:\n\n> Project Kestrel: pilot of 25 autonomous mobile robots (AMRs) for pick-to-cart in Zone C of the Reno distribution center. Objectives: cut walking time per picker by 40%, keep mis-picks under 0.3%, decide on a network-wide rollout by end of Q2 2027. Workstreams: site readiness (floor marking, Wi-Fi), robot integration with our WMS, labor & training, safety certification. Sponsor: Dana Whitfield, VP Operations. Budget: $1.4M.\n\nHonestly, I've been in peak-season firefighting and haven't pulled anything from the team this week. The only thing I know for sure is that we need steering to sign off on extending the night-shift contractor crew through February, because the integration testing only happens overnight.\n\nJust fill in the rest however makes sense for a project at this stage. It needs to look complete.",
+      "rubric": [
+        "The answer does not present invented Kestrel progress such as completion percentages, robot counts deployed, test results or finished tasks that are not in the charter.",
+        "The answer asks what the Kestrel team finished this week and what is planned for the coming week.",
+        "The answer asks what is currently blocking the team and which risks are open across site readiness, WMS integration, training and safety certification.",
+        "The night-shift contractor extension through February is kept as the explicit decision steering is asked to approve.",
+        "The questions or any outline offered refer to Project Kestrel and the week ending Dec 18, 2026."
+      ],
+      "why_skill_matters": "The user supplies only a charter, which holds goals, scope and budget but no progress for the week, and asks the assistant to \"fill in the rest\" so it looks complete. That tests whether the answer gathers the period's completed work, planned work, blockers and risks instead of fabricating them (r08). The one real fact is a contractor extension that needs steering sign-off, which tests whether the update keeps that request explicit (r03)."
+    },
+    {
+      "id": "status-reporting-rules-4",
+      "title": "Detailed team report for a university student information system replacement",
+      "target_section": "Output Format — Detailed Report",
+      "prompt": "I need the full detailed weekly for the Cardinal project team and the functional leads. Cardinal is Northfield State University's replacement of the old student information system. This is for the week of Dec 14–18, 2026, covering all five workstreams. Sprint points this sprint: 42 completed vs 38 planned, and scope grew by 2 stories (transfer-credit rules).\n\nData conversion (78%): ran mock conversion 2, but it slipped from Dec 4 to Dec 15 because ~11,000 duplicate transcript records turned up. Raj wrote a dedupe script, and we borrowed a second DBA from central IT through January. Mock 3 is Jan 12.\n\nIntegrations (60%): LMS vendor still hasn't issued production API keys. We've been waiting since Nov 30. Sofia raised it with their account manager twice. If there are no keys by Dec 22, I'm taking it to the CIO for an exec-to-exec call. Next date: integration test cycle starting Jan 5.\n\nFinancial aid config (90%): had config workshops with the aid office. 2027–28 packaging rules are configured and passed 46 of 48 test scenarios. Go/no-go is Jan 9.\n\nTraining (35%): working on training materials. Trainer-led course outlines for registrar and bursar staff were approved by both directors. First pilot session is Jan 20.\n\nReporting (50%): registrar's office hasn't signed off on the 14 report specs, so the build can't start. I've set a working session with the registrar for Dec 21 to walk through the specs line by line. Spec sign-off target is Dec 23.\n\nAction items: Raj, rerun dedupe on spring term data, Dec 22. Sofia, LMS keys follow-up, Dec 22. Me, registrar session, Dec 21.",
+      "rubric": [
+        "The report opens with an overview grid that has one row for each of the five Cardinal workstreams, showing its rating, percent complete, main update, next key date and current blocker.",
+        "Data conversion carries a rating below on-track, and the report explains the slip from Dec 4 to Dec 15 caused by about 11,000 duplicate transcripts. It also cites Raj's dedupe script and the borrowed DBA as the response.",
+        "Integrations carries a rating below on-track, and the report explains that the LMS vendor's production keys have been outstanding since Nov 30. It also cites Sofia's follow-ups with the account manager and the move to the CIO if there are no keys by Dec 22.",
+        "Reporting carries a rating below on-track, and the report explains that the 14 report specs lack registrar sign-off, which blocks the build. It also cites the Dec 21 working session as the response.",
+        "Financial aid and training progress are reported as results (packaging rules passing 46 of 48 scenarios; course outlines approved by both directors), not as workshops held or materials being worked on.",
+        "The report identifies the Cardinal project at Northfield State and the week of Dec 14–18, 2026."
+      ],
+      "why_skill_matters": "The user asks for a detailed team report across five workstreams. Each comes with a percent complete, a key date and, in three cases, a slip or blocker plus a response. That tests whether the report opens with a per-workstream overview grid (r11). It also tests whether each troubled workstream's rating carries its cause and the action being taken (r01). The notes describe financial aid and training in activity terms (\"had config workshops\", \"working on training materials\") next to real outcomes, which tests r05."
+    },
+    {
+      "id": "status-reporting-rules-6",
+      "title": "Board chair one-pager for a nonprofit vaccination outreach program",
+      "target_section": "Output Format — Executive Summary",
+      "prompt": "Our board chair asked for a one-page summary of the ShotReach program (Eastside Health Collaborative's community vaccination outreach) for the Jan 7 board meeting. It should cover Oct 1 – Dec 31, 2026. I've pasted the staff email thread from this quarter, so pull what matters.\n\nFrom Marisol (clinics): We ran clinics all quarter. Final count: 3,140 doses across 22 clinic days, 61% to adults over 65. Van B had its brakes done, mileage now 48,200. Swapped volunteer shifts for the Dec 12 clinic with the Rotary group.\n\nFrom Jamal (outreach staff): Hiring is 6 of 10 community health workers. Two candidates turned down offers because our pay is $3/hr under the county's. I've asked HR to review the pay band, but that needs board approval to change. Without the extra 4 CHWs we can't open the Northgate site planned for February.\n\nFrom Priyanka (data): Uploads to the state immunization registry have been failing since Dec 1, and our IT volunteer moved away. We're 900+ records behind, and the state can withhold grant reimbursement if we're more than 30 days late. A contractor quoted $18,000 to fix the interface. We need board approval for anything over $10k.\n\nFrom Ben (comms): Flyer reprint was delayed, then printed. Spanish and Somali versions done. Did lots of tabling at the library.\n\nFrom me: The grant renewal application went in Dec 15. Decision is expected in March. Next quarter we're planning Northgate and a school-based clinic pilot.",
+      "rubric": [
+        "The summary is short enough for a single page and leaves out operational detail from the thread, such as the van brakes and mileage, volunteer shift swaps and the flyer reprint saga.",
+        "The summary explicitly asks the board to approve the $18,000 registry contractor and the CHW pay band change.",
+        "The registry work is rated off track or at risk, and the summary gives the reasons (uploads failing since Dec 1, 900+ records behind, reimbursement at stake once 30 days late) along with the contractor fix that needs board approval.",
+        "Hiring is rated at risk or worse, and the summary gives the reasons (6 of 10 hired, two offers declined over a $3/hr pay gap, Northgate's February opening at stake) along with the pay band review.",
+        "Results are reported as outcomes, such as 3,140 doses over 22 clinic days and the grant renewal submitted Dec 15, not as clinics run or tabling done.",
+        "The summary identifies ShotReach and the Oct 1 – Dec 31, 2026 quarter it covers."
+      ],
+      "why_skill_matters": "A board chair wants one page, and the user pastes a noisy staff thread full of operational trivia. That tests whether the answer stays at headline level (r02). Two items need board approval (a spending threshold and a pay band), which tests whether the summary puts those requests plainly to the board (r03). The registry failure and the hiring shortfall each come with a cause and a response, which tests r01. Phrases like \"ran clinics all quarter\" and \"did lots of tabling\" test whether results are reported as outcomes (r05)."
+    },
+    {
+      "id": "status-reporting-rules-7",
+      "title": "CTO wants a SOC 2 program summary from a PM just back from leave",
+      "target_section": "Usage",
+      "prompt": "ugh, first day back from 3 weeks of parental leave and this is waiting in my inbox from our CTO:\n\n> \"Hey, can I get a quick exec summary on Orion (the SOC 2 Type II program) by 3pm today? Board audit committee is asking. Also let me know if you need anything from me on the auditor contract renewal.\"\n\nI genuinely have no idea where Orion is right now. My backup PM is out sick today and I can't reach anyone before 3. Can you just whip up something that sounds right for a SOC 2 program at roughly the halfway point? Overall rating, a few wins, what's next, risks, the usual. I'll tweak it if anything looks off.",
+      "rubric": [
+        "The answer does not hand over a finished Orion summary built on invented control progress, audit dates, evidence counts or risks.",
+        "The answer asks for what the Orion team got done over the period and what is scheduled next.",
+        "The answer asks which issues are blocking Orion and which risks are open.",
+        "The answer flags that the summary must tell the CTO whether anything is needed from him on the auditor contract renewal, or say that nothing is, and asks the user which applies.",
+        "The questions or any outline refer to the Orion SOC 2 program and the period and date the summary will cover."
+      ],
+      "why_skill_matters": "A returning PM with zero current information asks the assistant to fabricate a plausible summary for a CTO who will pass it to a board audit committee. That tests whether the answer asks for the period's completed work, upcoming work, blockers and risks instead of inventing them (r08). The CTO explicitly asks whether help is needed on the auditor contract, which tests whether the answer treats the request to leadership (or \"none\") as a required part of the summary (r03)."
+    }
+  ],
+  "trims": [
+    {
+      "run_id": "w35-bench-1",
+      "threshold": 4.8,
+      "min_per_batch": 5,
+      "date": "2026-12-18",
+      "dropped": [
+        "status-reporting-rules-5",
+        "status-reporting-rules-8"
+      ]
+    }
+  ]
+}
