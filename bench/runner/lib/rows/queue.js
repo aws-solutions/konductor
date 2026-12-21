@@ -15,7 +15,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { context, refusals, capText, cmdRunRow, runAll, shown } = require('./cmd.js');
+const { context, refusals, capText, cmdRunRow, runAll, shown, STOP_SIGNALS } = require('./cmd.js');
 const { readRecord, stateDir, procStart, fileReady } = require('./state.js');
 const { checkoutDir, expand } = require('./registry.js');
 
@@ -143,25 +143,52 @@ function cmdRunQueue(opts, deps0 = {}) {
     return code;
   };
   save();
-  const waited = waitForRunning(c, deps, save);
-  if (waited) return finish(waited, 1);
+  // 12-21 14:56: a queue that died in a row's plan stage left no ended and no stop. A handler per stop signal keeps node
+  // alive (the stage gets the signal too), and the queue stamps the stop and starts nothing more; an error is stamped too.
+  const signals = deps.signals || process;
+  let signal = null;
+  const handlers = Object.keys(STOP_SIGNALS).map((s) => [s, () => { signal = signal || s; }]);
+  for (const [s, h] of handlers) signals.on(s, h);
+  let haltCode = null;
+  const halted = () => {
+    if (signal && haltCode === null) haltCode = finish(`run-queue stopped by ${signal}${rec.current ? ` during row ${rec.current}` : ''}`, 128 + STOP_SIGNALS[signal]);
+    return haltCode;
+  };
+  try {
+    return runRows(rows, c, deps, rec, save, finish, halted);
+  } catch (e) {
+    return finish(`run-queue crashed${rec.current ? ` during row ${rec.current}` : ''}: ${String(e && e.message ? e.message : e).slice(0, 400)}`, 1);
+  } finally {
+    for (const [s, h] of handlers) signals.removeListener(s, h);
+  }
+}
 
+/** The queue's rows in order, each through its free steps, checks, plan and run; `halted` ends it after a stop signal. */
+function runRows(rows, c0, deps, rec, save, finish, halted) {
+  let c = c0;
+  const waited = waitForRunning(c, deps, save);
+  if (halted()) return halted();
+  if (waited) return finish(waited, 1);
   for (const row of rows) {
     save({ current: row.id });
     c = context(deps);
     const unmet = makeFiles(row, c, deps);
+    if (halted()) return halted();
     if (unmet) return finish(unmet, 1);
     c = context(deps);
     const why = [...refusals(row, c, { again: row.again }), ...[againProblem(row)].filter(Boolean)];
     if (why.length) return finish(`row ${row.id} was refused: ${why.join('; ')}`, 1);
     const aws = (deps.aws || awsCheck)(row);
+    if (halted()) return halted();
     if (aws.status !== 0) return finish(`AWS sign-in check failed before row ${row.id}: ${String(aws.stderr || aws.error?.message || '').trim().split('\n')[0]}; run mwinit`, 1);
     const plan = cmdRunRow(rowOpts(row, { plan: true }), deps);
+    if (halted()) return halted();
     if (plan !== 0) return finish(`row ${row.id}: its plan exited ${plan}`, plan);
     const exit = cmdRunRow(rowOpts(row), deps);
     const stop = readRecord(c.ws, row.id)?.stop;
     rec.results.push({ id: row.id, exit, ...(stop ? { stop } : {}) });
     save();
+    if (halted()) return halted();
     if (exit !== 0) return finish(`row ${row.id} exited ${exit}${stop ? `: ${stop}` : ''}`, exit);
   }
   return finish(null, 0);

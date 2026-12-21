@@ -280,4 +280,4 @@ function cmdRunRow(opts, deps = {}) {
   }
 }
 
-module.exports = { cmdRows, cmdRunRow, renderRows, teeSpawn, context, refusals, capText, runAll, shown };
+module.exports = { cmdRows, cmdRunRow, renderRows, teeSpawn, context, refusals, capText, runAll, shown, STOP_SIGNALS };

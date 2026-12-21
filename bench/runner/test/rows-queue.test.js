@@ -147,6 +147,32 @@ test('a needed file with no free step stops the queue with its reason', () => {
   assert.match(s.queue().stop, /row b: waits for: the owner signs the file/);
 });
 
+// 12-21 14:56: the owner's run-queue 71b 70:again was gone by 15:02 with no ended and no stop in queue.json, and 71b
+// never started: it died between "current: 71b" and run-row's first record, with no handler and no catch.
+test('a signal while the queue runs stamps ended and a stop line naming the signal and row, and starts nothing more', () => {
+  const handlers = {};
+  const s = setUp([row('a'), row('b')]);
+  s.deps.signals = { on(sig, h) { handlers[sig] = h; }, removeListener(sig) { delete handlers[sig]; } };
+  const spawn = s.deps.spawn;
+  // The SIGHUP of a closed terminal arrives while row a's plan stage runs.
+  s.deps.spawn = (cmd, args, o) => { if (args.includes('--dry-run') && args[1] === 'a') handlers.SIGHUP?.(); return spawn(cmd, args, o); };
+  assert.equal(cmdRunQueue({ _: ['a', 'b'] }, s.deps), 129);
+  assert.deepEqual(starts(s), [], 'no row starts after the signal');
+  const q = s.queue();
+  assert.ok(q.ended, 'ended is stamped');
+  assert.match(q.stop, /^run-queue stopped by SIGHUP during row a/);
+  assert.deepEqual(Object.keys(handlers), [], 'the handlers are removed');
+});
+
+test('an error the queue does not expect stamps ended and a stop line with its message, and exits 1', () => {
+  const s = setUp([row('a')]);
+  s.deps.aws = () => { throw new Error('spawnSync aws ENOMEM'); };
+  assert.equal(cmdRunQueue({ _: ['a'] }, s.deps), 1);
+  const q = s.queue();
+  assert.ok(q.ended);
+  assert.match(q.stop, /^run-queue crashed during row a: spawnSync aws ENOMEM/);
+});
+
 test('a failed AWS sign-in check stops the queue with "run mwinit" before the row starts', () => {
   const s = setUp([row('a')], { aws: { status: 255, stderr: 'An error occurred (ExpiredToken) when calling the GetCallerIdentity operation\n' } });
   assert.equal(cmdRunQueue({ _: ['a'] }, s.deps), 1);
