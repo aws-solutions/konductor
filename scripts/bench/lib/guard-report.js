@@ -163,40 +163,29 @@ function collectBatches(
     skill: entry.skill,
     batch: entry.batch,
     problems: entry.problems,
-    tasks: entry.tasks.map((row) => {
-      // A seat counts only with a valid judgment for both arms, as in judge-scale.js aggregateTask.
-      const countedSeats = [...row.bySeat]
-        .filter(([, byArm]) => ARMS.every((arm) => byArm.has(arm)))
-        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-      const base = { task_id: row.task_id, buckets: row.buckets };
-      if (row.blocked)
-        return {
-          ...base,
-          counted: false,
-          invalid: row.blocked,
-          seats: 0,
-          judgments: [],
-        };
-      if (countedSeats.length < MIN_SEATS)
-        return {
-          ...base,
-          counted: false,
-          invalid: `${countedSeats.length} valid seat(s), need ${MIN_SEATS}`,
-          seats: countedSeats.length,
-          judgments: [],
-        };
-      return {
-        ...base,
-        counted: true,
-        invalid: null,
-        seats: countedSeats.length,
-        judgments: countedSeats.map(([seat, byArm]) => ({
-          seat,
-          labels: { with: byArm.get('with'), without: byArm.get('without') },
-        })),
-      };
-    }),
+    tasks: entry.tasks.map(countedTask),
   }));
+}
+
+/**
+ * One task of collectBatches from its working row ({ task_id, buckets, blocked, bySeat }): counted when it is not
+ * blocked and at least MIN_SEATS seats hold a valid judgment for both arms, as in judge-scale.js aggregateTask.
+ */
+function countedTask(row) {
+  const countedSeats = [...row.bySeat]
+    .filter(([, byArm]) => ARMS.every((arm) => byArm.has(arm)))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const base = { task_id: row.task_id, buckets: row.buckets };
+  if (row.blocked) return { ...base, counted: false, invalid: row.blocked, seats: 0, judgments: [] };
+  if (countedSeats.length < MIN_SEATS)
+    return { ...base, counted: false, invalid: `${countedSeats.length} valid seat(s), need ${MIN_SEATS}`, seats: countedSeats.length, judgments: [] };
+  return {
+    ...base,
+    counted: true,
+    invalid: null,
+    seats: countedSeats.length,
+    judgments: countedSeats.map(([seat, byArm]) => ({ seat, labels: { with: byArm.get('with'), without: byArm.get('without') } })),
+  };
 }
 
 const emptyTally = () => ({ met: 0, partial: 0, missing: 0, n: 0 });
