@@ -386,6 +386,90 @@ test('real Kiro session lines: the konductor arm passes on a --agent konductor s
   assert.match(p.out, /STOP: trial hello-world konductor ran agent default-v2, not konductor/);
 });
 
+// Row 72 (Terminal-Bench pilot 2): the same launcher, given a task list file (--tasks), replicates (--reps) and a
+// per-trial limit (--trial-limit). Each task is a local folder of the Harbor cache, pinned by its digest.
+function planRig({ reps } = {}) {
+  const r = rig();
+  const { hashDir } = require('../lib/task-inputs.js');
+  const cache = path.join(r.dir, 'cache');
+  const tasks = ['alpha', 'beta'].map((name, i) => {
+    const dir = `uuid${i}/${name}`;
+    r.w(`cache/${dir}/task.toml`, `[metadata]\ndifficulty = "easy"\n# ${name}\n`);
+    r.w(`cache/${dir}/instruction.md`, `do ${name}\n`);
+    return { name, dir, digest: hashDir(path.join(cache, dir)), why: 'test' };
+  });
+  const file = r.w('tb.json', JSON.stringify({ label: 'pilot 2', tasks }));
+  const args = (extra = []) => ['--tasks', file, ...(reps ? ['--reps', String(reps)] : []), ...extra];
+  return { ...r, cache, file, tasks, args, over: { HP_HARBOR_CACHE: cache } };
+}
+
+test('a task list file: the dry run checks each task folder\'s digest, and plans reps x tasks x arms in order, konductor first', () => {
+  const r = planRig({ reps: 2 });
+  const d = r.run(r.args(['--cap', '100', '--trial-limit', '7', '--dry-run']), r.over);
+  assert.equal(d.code, 0, d.out);
+  assert.match(d.out, /pilot 2: 8 trials, cap 100 credits, one at a time, per-trial credit limit 7/);
+  assert.match(d.out, /PASS  task alpha: .*uuid0\/alpha has its pinned digest/);
+  const dry = r.calls().filter((c) => c.dry);
+  assert.deepEqual(dry.map((c) => [arg(c, '-p'), ak(c).arm, arg(c, '--job-name')]), [
+    [path.join(r.cache, 'uuid0/alpha'), 'konductor', 'alpha-konductor'], [path.join(r.cache, 'uuid0/alpha'), 'vanilla', 'alpha-vanilla'],
+    [path.join(r.cache, 'uuid1/beta'), 'konductor', 'beta-konductor'], [path.join(r.cache, 'uuid1/beta'), 'vanilla', 'beta-vanilla'],
+    [path.join(r.cache, 'uuid0/alpha'), 'konductor', 'alpha-konductor-r2'], [path.join(r.cache, 'uuid0/alpha'), 'vanilla', 'alpha-vanilla-r2'],
+    [path.join(r.cache, 'uuid1/beta'), 'konductor', 'beta-konductor-r2'], [path.join(r.cache, 'uuid1/beta'), 'vanilla', 'beta-vanilla-r2']]);
+  assert.ok(dry.every((c) => !c.args.includes('-d') && !c.args.includes('-i')), 'a local task is never fetched from the registry');
+  const nops = r.calls().filter((c) => arg(c, '-a') === 'nop');
+  assert.deepEqual(nops.map((c) => arg(c, '-p')), [path.join(r.cache, 'uuid0/alpha'), path.join(r.cache, 'uuid1/beta')], 'one nop build check per task, not per trial');
+  assert.deepEqual(r.ledger(), [], 'the plan spends nothing');
+  fs.appendFileSync(path.join(r.cache, 'uuid1/beta/instruction.md'), 'changed\n');
+  const moved = r.run(r.args(['--cap', '100', '--dry-run']), r.over);
+  assert.equal(moved.code, 1);
+  assert.match(moved.out, /FAIL  task beta: .*uuid1\/beta has its pinned digest/);
+});
+
+test('a task list file: rep 1 keeps the plain trial ids, so --reps 3 after a 1-rep round runs only reps 2 and 3', () => {
+  const r = planRig();
+  assert.equal(r.run(r.args(['--cap', '100']), r.over).code, 0);
+  assert.deepEqual(r.calls().filter(isTrial).map((c) => arg(c, '--job-name')), ['alpha-konductor', 'alpha-vanilla', 'beta-konductor', 'beta-vanilla']);
+  const p = r.run([...r.args(['--cap', '100']), '--reps', '3'], r.over);
+  assert.equal(p.code, 0, p.out);
+  assert.equal(r.calls().filter(isTrial).length, 12);
+  assert.ok(r.calls().filter(isTrial).slice(4).every((c) => /-r[23]$/.test(arg(c, '--job-name'))));
+  assert.match(p.out, /pilot 2 done: 24 credits of 100/);
+});
+
+test('--trial-limit sets the per-trial kill and the reserve', () => {
+  const r = planRig();
+  const p = r.run(r.args(['--cap', '100', '--trial-limit', '7']), { ...r.over, FAKE_HANG: '1' });
+  assert.match(p.out, /stopped at the per-trial credit limit \(\d+ > 7\)/);
+  assert.equal(r.ledger()[0].credits, 7.7);
+  assert.ok(r.ledger().find((e) => e.type === 'settle').credits >= 7);
+  assert.equal(r.run(r.args(['--cap', '100', '--trial-limit', 'x', '--dry-run']), r.over).code, 64);
+  assert.equal(r.run(['--cap', '100', '--reps', '2', '--dry-run']).code, 64, '--reps needs a task list file');
+});
+
+test('rows 72a and 72: the Terminal-Bench pilot 2 rows are not approved (run-row refuses a start), and their task list holds 20 picked tasks', () => {
+  const rows = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'rows.json'), 'utf8')).rows;
+  const dry = rows.find((x) => x.id === '72a');
+  const full = rows.find((x) => x.id === '72');
+  const { rowStates } = require('../lib/rows/state.js');
+  for (const row of [dry, full]) {
+    assert.ok(row, 'row exists');
+    assert.equal(row.script, 'bench/ops/workspace/run-harbor-pilot.js');
+    assert.ok(!row.approved, `row ${row.id} waits for the owner`);
+    assert.equal(rowStates([row], { ws: mkScratch('hp-rows-'), procs: [] }).get(row.id).state, 'locked');
+    assert.ok(row.args.includes('--tasks') && row.planArgs.includes('--dry-run'));
+    assert.match(row.env.HP_DIR, /-pilot-2$/, 'its own folder and ledger, not row 70\'s default one');
+  }
+  assert.equal(dry.env.HP_DIR, full.env.HP_DIR, 'one folder and one ledger: the dry round is rep 1 of the full row');
+  assert.deepEqual(full.needs, ['72a']);
+  assert.equal(dry.args[dry.args.indexOf('--reps') + 1], '1');
+  assert.equal(full.args[full.args.indexOf('--reps') + 1], '3');
+  const list = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'harbor', 'tb2-pilot-2.json'), 'utf8'));
+  assert.equal(list.tasks.length, 20);
+  const by = (d) => list.tasks.filter((t) => t.difficulty === d).length;
+  assert.deepEqual([by('easy'), by('medium'), by('hard')], [4, 10, 6]);
+  for (const t of list.tasks) assert.ok(t.why && /^[0-9a-f]{64}$/.test(t.digest) && t.dir.endsWith(`/${t.name}`), t.name);
+});
+
 test('the container steps quote what they run, check the pinned hashes, and never name KIRO_API_KEY', () => {
   const py = `import sys; sys.path.insert(0, ${JSON.stringify(path.dirname(STEPS))}); import container_steps as s
 print(s.pin_check("a" * 64)); print("---"); print(s.chat("say 'hi'; rm -rf /", "/logs/agent/kiro-cli.txt")); print("---"); print(s.remove_auth())

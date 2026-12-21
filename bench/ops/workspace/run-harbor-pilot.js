@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// run-harbor-pilot.js: Harbor pilot 1 (run-sheet row 70; reports/harbor-pilot-plan-2026-12-16.md). Owner terminal only.
-// Kiro CLI with and without konductor through Harbor's own trial runner, on Harbor's hello-world task and Terminal-Bench
-// 2.0's fix-git: 4 trials, one at a time, in local Docker.
+// run-harbor-pilot.js: the Harbor pilots (run-sheet rows 70, 72a and 72; reports/harbor-pilot-plan-2026-12-16.md). Owner
+// terminal only. Kiro CLI with and without konductor through Harbor's own trial runner, one trial at a time, in local Docker.
+// Row 70 (no --tasks): Harbor's hello-world task and Terminal-Bench 2.0's fix-git, 4 trials. Rows 72a and 72: the tasks of
+// a --tasks file (bench/harbor/tb2-pilot-2.json: each task's folder in Harbor's task cache and its digest, checked by the
+// plan), --reps N times each (rep by rep, each task's konductor arm first), with --trial-limit as the per-trial limit.
 //
 //   node run-harbor-pilot.js --cap 25 --dry-run   free: every check, `harbor run --dry-run` of each trial, and a real
 //                                                 build, start and stop of each task's container with Harbor's no-model
@@ -73,12 +75,38 @@ const BUILDX_MIN = [0, 17];
 const POLL_MS = Number(env.HP_POLL_MS || 2000);
 const MODEL = 'claude-sonnet-5.5';
 const AGENT = 'bench.harbor.konductor_kiro:KonductorKiro';
-/** A trial is killed when its session has metered more than this (plan: p90 5.3 a trial). */
-const TRIAL_LIMIT = 5;
 // The container's Kiro sessions folder (the agent runs as root in these task images); only this folder is mounted.
 const SESSIONS_TARGET = '/root/.kiro/sessions';
-const TASKS = [{ name: 'hello-world', dataset: 'hello-world' }, { name: 'fix-git', dataset: 'terminal-bench@2.0', include: 'fix-git' }];
-const TRIALS = TASKS.flatMap((t) => ['konductor', 'vanilla'].map((arm) => ({ ...t, arm, id: `${t.name}-${arm}` })));
+// A --tasks file names each task by its folder under Harbor's own task cache (`harbor download ... --cache`), so a trial
+// runs it from disk (-p) and never fetches it.
+const HARBOR_CACHE = env.HP_HARBOR_CACHE || path.join(os.homedir(), '.cache', 'harbor', 'tasks');
+const ROW70_TASKS = [{ name: 'hello-world', dataset: 'hello-world' }, { name: 'fix-git', dataset: 'terminal-bench@2.0', include: 'fix-git' }];
+// Set by main from the arguments: row 70's two tasks by default, or a --tasks file with --reps and --trial-limit.
+let LABEL = 'pilot 1';
+let TASKS = ROW70_TASKS;
+let TRIALS = [];
+/** A trial is killed when its session has metered more than this (row 70's plan: p90 5.3 a trial); --trial-limit sets it. */
+let TRIAL_LIMIT = 5;
+
+/**
+ * Reps x tasks x arms, rep by rep and each task's konductor arm first. Rep 1 keeps the plain id `<task>-<arm>`, so a
+ * 1-rep round is the first rep of a later --reps 3 run of the same folder, and row 70's ledger ids stay as they were.
+ */
+const trialsOf = (tasks, reps) => Array.from({ length: reps }, (_, i) => i + 1).flatMap((rep) => tasks.flatMap((t) => ['konductor', 'vanilla']
+  .map((arm) => ({ ...t, arm, rep, id: rep === 1 ? `${t.name}-${arm}` : `${t.name}-${arm}-r${rep}` }))));
+const nameOf = (t) => `${t.name} ${t.arm}${t.rep > 1 ? ` rep ${t.rep}` : ''}`;
+/** A task's Harbor source: its cached folder (-p) for a --tasks file, else the registry dataset (-d, -i). */
+const sourceArgs = (t) => (t.path ? ['-p', t.path] : ['-d', t.dataset, ...(t.include ? ['-i', t.include] : [])]);
+
+/** The tasks of a --tasks file ({ label?, tasks: [{ name, dir, digest }] }), each at its folder in HARBOR_CACHE. */
+function readTasks(file) {
+  const list = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!Array.isArray(list.tasks) || !list.tasks.length) throw new Error(`${file}: no tasks`);
+  return { label: list.label || path.basename(file, '.json'), tasks: list.tasks.map((t) => {
+    if (!/^[\w.-]+$/.test(t.name || '') || typeof t.dir !== 'string' || t.dir.split('/').includes('..') || !/^[0-9a-f]{64}$/.test(t.digest || '')) throw new Error(`${file}: task ${JSON.stringify(t.name)} needs a name, a dir inside the cache and a digest`);
+    return { name: t.name, path: path.join(HARBOR_CACHE, t.dir), digest: t.digest };
+  }) };
+}
 
 const say = (s) => console.log(s);
 const die = (code, s) => { console.error(s); process.exit(code); };
@@ -131,7 +159,7 @@ function startRound() {
   const moved = ['jobs', 'records'].filter((d) => fs.existsSync(path.join(DIR, d)));
   for (const d of moved) fs.renameSync(path.join(DIR, d), path.join(aside, d));
   const note = `--again: the ${TRIALS.length} earlier trials (${spent} credits) are set aside in ${aside}; their credits still count against the cap, and all ${TRIALS.length} trials run fresh`;
-  fs.writeFileSync(path.join(aside, 'NOTE.md'), `# Row 70 round set aside ${stamp}\n\n${note}.\nMoved here: ${moved.join(', ') || 'nothing'}. The ledger keeps every earlier line. These files are kept, never deleted.\n`);
+  fs.writeFileSync(path.join(aside, 'NOTE.md'), `# Harbor ${LABEL} round set aside ${stamp}\n\n${note}.\nMoved here: ${moved.join(', ') || 'nothing'}. The ledger keeps every earlier line. These files are kept, never deleted.\n`);
   book({ type: 'round', note, setAside: aside, spentBefore: spent });
   say(note);
 }
@@ -167,7 +195,7 @@ const reserveOf = (largest) => round(1.1 * Math.max(TRIAL_LIMIT, largest));
 function harborArgs(t, { authCopy, sessions, dry }) {
   const kw = { kiro_pin_dir: path.dirname(KBIN), kiro_pin_sha256: KSHA, auth_copy: authCopy, arm: t.arm,
     ...(t.arm === 'konductor' ? { konductor_dir: KONDUCTOR_DIR, konductor_sha256: KONDUCTOR_SHA, konductor_src: KONDUCTOR_SRC } : {}) };
-  return ['run', '-d', t.dataset, ...(t.include ? ['-i', t.include] : []), '-a', AGENT, '-m', MODEL,
+  return ['run', ...sourceArgs(t), '-a', AGENT, '-m', MODEL,
     ...Object.entries(kw).flatMap(([k, v]) => ['--ak', `${k}=${v}`]), '-n', '1', '--delete', '-o', path.join(DIR, 'jobs'), '--job-name', t.id,
     '--mounts', JSON.stringify([{ type: 'bind', source: sessions, target: SESSIONS_TARGET }]), ...(dry ? ['--dry-run'] : [])];
 }
@@ -235,6 +263,8 @@ function checks(cap) {
   const load = Number(fs.readFileSync(env.HP_LOADAVG || '/proc/loadavg', 'utf8').split(' ')[0]);
   out.push([`host load under 4 (now ${load})`, load < 4]);
   out.push([`cap ${cap} credits fits at least one trial's reserve (${reserveOf(0)})`, cap >= reserveOf(0)]);
+  const { hashDir } = require('../../runner/lib/task-inputs.js');
+  for (const t of TASKS.filter((x) => x.digest)) out.push([`task ${t.name}: ${t.path} has its pinned digest ${t.digest.slice(0, 12)}`, hashDir(t.path) === t.digest]);
   return out;
 }
 
@@ -280,7 +310,7 @@ function runTrial(t, { authCopy, sessions }) {
       split = reader.read() ?? split;
       if (!killed && split != null && split > TRIAL_LIMIT) {
         killed = true;
-        say(`trial ${t.name} ${t.arm}: stopped at the per-trial credit limit (${split} > ${TRIAL_LIMIT})`);
+        say(`trial ${nameOf(t)}: stopped at the per-trial credit limit (${split} > ${TRIAL_LIMIT})`);
         try { process.kill(-child.pid, 'SIGTERM'); } catch { /* already gone */ }
       }
     }, POLL_MS);
@@ -291,7 +321,7 @@ function runTrial(t, { authCopy, sessions }) {
 async function paid(cap) {
   for (const t of TRIALS) {
     const { spent, largest, done } = spendState();
-    if (done.has(t.id)) { say(`trial ${t.name} ${t.arm}: done before, skipped`); continue; }
+    if (done.has(t.id)) { say(`trial ${nameOf(t)}: done before, skipped`); continue; }
     const reserve = reserveOf(largest);
     if (spent + reserve > cap) die(3, `STOP: the next trial could pass the cap: spent ${spent} + reserve ${reserve} > ${cap}; nothing more starts`);
     book({ type: 'reserve', id: t.id, credits: reserve });
@@ -315,7 +345,7 @@ async function paid(cap) {
     try {
       fs.copyFileSync(AUTH_DB, authCopy);
       fs.chmodSync(authCopy, 0o600);
-      say(`\nPAID trial ${t.name} ${t.arm} (reserve ${reserve}, spent so far ${spent} of ${cap})`);
+      say(`\nPAID trial ${nameOf(t)} (reserve ${reserve}, spent so far ${spent} of ${cap})`);
       result = await runTrial(t, { authCopy, sessions: session });
     } finally {
       fs.rmSync(authCopy, { force: true });
@@ -338,11 +368,11 @@ async function paid(cap) {
     book({ type: 'settle', id: t.id, credits, real, split: result.split, killed: result.killed, exit: result.code, agent, ...(failed ? { failed: true } : {}), ...(exc ? { exception: `${exc.exception_type}: ${String(exc.exception_message).slice(0, 200)}` } : {}) });
     const why = measured == null && neverRan ? ` (the agent never started${exc ? `: ${exc.exception_type}: ${String(exc.exception_message).split('.')[0]}` : ''})`
       : real == null ? ' (no Harbor credit figure; charged the session reading or the reserve)' : '';
-    say(`trial ${t.name} ${t.arm}: ${credits} credits${why}`);
-    if (wrongAgent) die(1, `STOP: trial ${t.name} ${t.arm} ran agent ${agent}, not ${t.arm === 'konductor' ? 'konductor' : 'a non-konductor agent'}; later trials do not start`);
-    if (failed) die(1, `STOP: trial ${t.name} ${t.arm}: ${exc ? `Harbor recorded ${exc.exception_type}` : `harbor exited ${result.code}`}; later trials do not start. The same command asks it again.`);
+    say(`trial ${nameOf(t)}: ${credits} credits${why}`);
+    if (wrongAgent) die(1, `STOP: trial ${nameOf(t)} ran agent ${agent}, not ${t.arm === 'konductor' ? 'konductor' : 'a non-konductor agent'}; later trials do not start`);
+    if (failed) die(1, `STOP: trial ${nameOf(t)}: ${exc ? `Harbor recorded ${exc.exception_type}` : `harbor exited ${result.code}`}; later trials do not start. The same command asks it again.`);
   }
-  say(`\npilot 1 done: ${spendState().spent} credits of ${cap}. Trials and Harbor's records: ${path.join(DIR, 'jobs')}`);
+  say(`\n${LABEL} done: ${spendState().spent} credits of ${cap}. Trials and Harbor's records: ${path.join(DIR, 'jobs')}`);
 }
 
 /**
@@ -355,7 +385,7 @@ function envCheck(t) {
   const out = path.join(DIR, 'env-check', t.name);
   fs.rmSync(out, { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true, mode: 0o700 });
-  const r = spawnSync(HARBOR, ['run', '-d', t.dataset, ...(t.include ? ['-i', t.include] : []), '-a', 'nop', '-n', '1', '--delete', '-o', out, '--job-name', 'env-check'],
+  const r = spawnSync(HARBOR, ['run', ...sourceArgs(t), '-a', 'nop', '-n', '1', '--delete', '-o', out, '--job-name', 'env-check'],
     { encoding: 'utf8', env: childEnv(), timeout: 15 * 60 * 1000 });
   const trials = trialResults(path.join(out, 'env-check'));
   const exc = trials.map((x) => x.exception_info).find(Boolean);
@@ -375,14 +405,14 @@ function errorTail(r) {
 }
 
 function plan(cap) {
-  say(`Harbor pilot 1: ${TRIALS.length} trials, cap ${cap} credits, one at a time, per-trial credit limit ${TRIAL_LIMIT}`);
-  for (const t of TRIALS) say(`  trial ${t.name} ${t.arm}: ${t.dataset}${t.include ? ` -i ${t.include}` : ''}, ${MODEL}`);
+  say(`Harbor ${LABEL}: ${TRIALS.length} trials, cap ${cap} credits, one at a time, per-trial credit limit ${TRIAL_LIMIT}`);
+  for (const t of TRIALS) say(`  trial ${nameOf(t)}: ${sourceArgs(t).join(' ')}, ${MODEL}`);
   const { spent, largest } = spendState();
   say(`spend: before each trial, spent (now ${spent}) + 1.1 x max(${TRIAL_LIMIT}, the largest charge) (now ${reserveOf(largest)}) must fit ${cap}; a trial past ${TRIAL_LIMIT} is killed`);
   const results = checks(cap);
   for (const t of TRIALS) {
     const r = spawnSync(HARBOR, harborArgs(t, { authCopy: path.join(DIR, 'trials', t.id, 'auth.sqlite3'), sessions: path.join(DIR, 'trials', t.id, 'session'), dry: true }), { encoding: 'utf8', env: childEnv() });
-    results.push([`harbor run --dry-run of trial ${t.name} ${t.arm}`, r.status === 0, r.status === 0 ? null : errorTail(r)]);
+    results.push([`harbor run --dry-run of trial ${nameOf(t)}`, r.status === 0, r.status === 0 ? null : errorTail(r)]);
   }
   for (const t of TASKS) results.push(envCheck(t));
   for (const [label, pass, tail] of results) {
@@ -394,9 +424,17 @@ function plan(cap) {
 
 async function main(argv) {
   if (!env.KONDUCTOR_WS) die(64, 'set KONDUCTOR_WS (the workspace)');
-  const i = argv.indexOf('--cap');
-  const cap = i < 0 ? NaN : Number(argv[i + 1]);
-  if (!(cap > 0) || argv.some((a, j) => a.startsWith('--') && !['--cap', '--dry-run', '--again'].includes(a) && j !== i + 1)) die(64, 'usage: node run-harbor-pilot.js --cap CREDITS [--again] [--dry-run]');
+  const VALUED = ['--cap', '--tasks', '--reps', '--trial-limit'];
+  const val = (k) => { const j = argv.lastIndexOf(k); return j < 0 ? undefined : argv[j + 1]; };
+  const cap = Number(val('--cap'));
+  const reps = val('--reps') === undefined ? 1 : Number(val('--reps'));
+  const limit = val('--trial-limit') === undefined ? TRIAL_LIMIT : Number(val('--trial-limit'));
+  const usage = 'usage: node run-harbor-pilot.js --cap CREDITS [--tasks FILE [--reps N]] [--trial-limit CREDITS] [--again] [--dry-run]';
+  if (!(cap > 0) || !(limit > 0) || !(Number.isInteger(reps) && reps >= 1) || (reps > 1 && !val('--tasks'))
+    || argv.some((a, j) => a.startsWith('--') && ![...VALUED, '--dry-run', '--again'].includes(a) && !VALUED.includes(argv[j - 1]))) die(64, usage);
+  TRIAL_LIMIT = limit;
+  if (val('--tasks')) ({ label: LABEL, tasks: TASKS } = readTasks(val('--tasks')));
+  TRIALS = trialsOf(TASKS, reps);
   const again = argv.includes('--again');
   if (again && argv.includes('--dry-run')) say(`--again: a new round: the ${TRIALS.length} trials run fresh; spend so far ${spendState().spent} still counts`);
   const failed = plan(cap);
