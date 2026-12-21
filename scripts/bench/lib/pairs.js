@@ -421,48 +421,48 @@ async function runPairs({
       summary.status = 'done';
       return summary;
     }
-
-    const tracker = trackEstimatedCalls(
-      createLedger({
-        file: layout.ledgerFile,
-        limits: {
-          max_usd: config.max_usd,
-          total_cap_usd: config.total_cap_usd,
-        },
-        runId: layout.runId,
-      }),
-    );
-    // The run context every task shares.
-    const ctx = {
-      layout,
-      config,
-      summary,
-      subject,
-      runTask,
-      log,
-      bySkill,
-      ledger: tracker.ledger,
-      version:
-        skillsVersion === undefined
-          ? await readSkillsVersion(layout.skillsRoot ?? layout.root)
-          : skillsVersion,
-      now: subject.now || Date.now,
-      // Runs in a row in which no try got a result. A lone failure is bad luck; a streak is a fault of the setup.
-      breaker: createBreaker(),
-    };
-    await runPendingPairs(ctx, pending);
-    summary.estimated = tracker.estimated();
-    if (summary.estimated)
-      log(`pairs: ${estimatedCallsLine(summary.estimated)}`);
-    summary.status = summary.stop
-      ? 'stopped'
-      : summary.results.every((entry) => entry.status === 'ok')
-        ? 'done'
-        : 'partial';
-    return summary;
+    return await runPairsSpending({ layout, config, summary, subject, runTask, log, bySkill, skillsVersion, pending });
   } finally {
     for (const entry of loaded) if (entry.arms) removeArms(entry.arms);
   }
+}
+
+/**
+ * The spending part of runPairs: opens the ledger, runs the pending pairs with the shared run context, and sets the
+ * summary's estimate and status (stopped, done, or partial). Returns the summary.
+ */
+async function runPairsSpending({ layout, config, summary, subject, runTask, log, bySkill, skillsVersion, pending }) {
+  const tracker = trackEstimatedCalls(
+    createLedger({
+      file: layout.ledgerFile,
+      limits: { max_usd: config.max_usd, total_cap_usd: config.total_cap_usd },
+      runId: layout.runId,
+    }),
+  );
+  // The run context every task shares.
+  const ctx = {
+    layout,
+    config,
+    summary,
+    subject,
+    runTask,
+    log,
+    bySkill,
+    ledger: tracker.ledger,
+    version: skillsVersion === undefined ? await readSkillsVersion(layout.skillsRoot ?? layout.root) : skillsVersion,
+    now: subject.now || Date.now,
+    // Runs in a row in which no try got a result. A lone failure is bad luck; a streak is a fault of the setup.
+    breaker: createBreaker(),
+  };
+  await runPendingPairs(ctx, pending);
+  summary.estimated = tracker.estimated();
+  if (summary.estimated) log(`pairs: ${estimatedCallsLine(summary.estimated)}`);
+  summary.status = summary.stop
+    ? 'stopped'
+    : summary.results.every((entry) => entry.status === 'ok')
+      ? 'done'
+      : 'partial';
+  return summary;
 }
 
 /**
