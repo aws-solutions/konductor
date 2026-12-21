@@ -329,6 +329,39 @@ function ladderHeldByRun(layout) {
 }
 
 /**
+ * The convention-control summary when the run holds its data and --skills (`skills`) does not name it, else null.
+ * Otherwise a failing control could be left out by the command line: the controls would read NONE and the labels
+ * would be published as trusted. The control is never labeled; it only goes to the controls check, as when it is named.
+ */
+function readHeldConvention({ layout, config, skills, judgeInput, armsTmpRoot, warnings }) {
+  if (skills.includes(CONVENTION_CONTROL) || !runHoldsData(layout, CONVENTION_CONTROL)) return null;
+  const controlPlan = buildPlan({ layout, config, skills: [CONVENTION_CONTROL] });
+  // The plan of the control carries its own warnings (such as a baseline note); report them as the plan of a named
+  // control would, so leaving the control out of --skills does not hide them.
+  warnings.push(...controlPlan.warnings);
+  const [controlRow] = controlPlan.skills;
+  const convention = readOneSkill({ layout, config, row: controlRow, judgeInput, armsTmpRoot, warnings }).summary;
+  warnings.push(
+    `${CONVENTION_CONTROL}: read from the run and not named in --skills, because the run holds its data and a run is trusted only when every control it holds passes`,
+  );
+  return convention;
+}
+
+/**
+ * The dose ladder's control reading when it is named (`wantsLadder`) or the run holds its data, else null. As for
+ * convention-control, a held ladder is read though --skills does not name it, so a failing one cannot be left out.
+ */
+function readLadderOfRun({ layout, config, wantsLadder, judgeInput, warnings }) {
+  const heldLadder = wantsLadder ? null : ladderHeldByRun(layout);
+  if (heldLadder)
+    warnings.push(
+      'dose-ladder: read from the run and not named in --skills, because the run holds its data and a run is trusted only when every control it holds passes',
+    );
+  if (!wantsLadder && !heldLadder) return null;
+  return readLadderControl({ layout, config, ladder: heldLadder || selectedLadder(layout).ladder, judgeInput, warnings });
+}
+
+/**
  * Builds the report of `skills` in the run of `layout`. Reads files and writes nothing. Options:
  *   layout, config, skills   the layout, the settings and the selected skill names
  *   ledgerFile               the ledger the run books into (default: layout.ledgerFile)
@@ -354,35 +387,7 @@ function collectReport({
   // no literals here.
   const judgeInput = createJudgeInput({ literals: [] });
   const measured = [];
-  let convention = null;
-  // A run that holds data of convention-control is read with it even when --skills leaves it out. Otherwise a failing
-  // control could be left out by the command line: the controls would read NONE and the labels would be published
-  // as trusted. The control is never labeled; it only goes to the controls check, as when it is named.
-  if (
-    !skills.includes(CONVENTION_CONTROL) &&
-    runHoldsData(layout, CONVENTION_CONTROL)
-  ) {
-    const controlPlan = buildPlan({
-      layout,
-      config,
-      skills: [CONVENTION_CONTROL],
-    });
-    // The plan of the control carries its own warnings (such as a baseline note); report them as the plan of a named
-    // control would, so leaving the control out of --skills does not hide them.
-    warnings.push(...controlPlan.warnings);
-    const [controlRow] = controlPlan.skills;
-    convention = readOneSkill({
-      layout,
-      config,
-      row: controlRow,
-      judgeInput,
-      armsTmpRoot,
-      warnings,
-    }).summary;
-    warnings.push(
-      `${CONVENTION_CONTROL}: read from the run and not named in --skills, because the run holds its data and a run is trusted only when every control it holds passes`,
-    );
-  }
+  let convention = readHeldConvention({ layout, config, skills, judgeInput, armsTmpRoot, warnings });
   for (const row of plan.skills) {
     const read = readOneSkill({
       layout,
@@ -395,23 +400,7 @@ function collectReport({
     if (row.skill === CONVENTION_CONTROL) convention = read.summary;
     else measured.push(read);
   }
-  // As for convention-control above: a run that holds data of the dose ladder is read with it though --skills does not
-  // name it, so a ladder that fails cannot be left out of the controls by the command line.
-  const heldLadder = wantsLadder ? null : ladderHeldByRun(layout);
-  if (heldLadder)
-    warnings.push(
-      'dose-ladder: read from the run and not named in --skills, because the run holds its data and a run is trusted only when every control it holds passes',
-    );
-  const ladder =
-    wantsLadder || heldLadder
-      ? readLadderControl({
-          layout,
-          config,
-          ladder: heldLadder || selectedLadder(layout).ladder,
-          judgeInput,
-          warnings,
-        })
-      : null;
+  const ladder = readLadderOfRun({ layout, config, wantsLadder, judgeInput, warnings });
   const generatedAt = new Date(now()).toISOString();
   const readings = buildReadingsReport({
     skills: measured.map((entry) => entry.summary),
