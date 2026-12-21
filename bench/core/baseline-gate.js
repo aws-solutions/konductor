@@ -9,14 +9,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 
-const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
-
-/** The digest of baselines folder `dir`'s `skill`: sha256 over "<file> <sha256>\n" of each file, sorted. Throws when absent. */
+/**
+ * The digest of baselines folder `dir`'s `skill`: sha256 over "<file> <sha256>\n" of each file, sorted. Throws when
+ * absent. Core may not require runner/lib/util.js, so the hash is spelled out here.
+ */
 function folderDigest(dir, skill) {
   const folder = path.join(dir, skill);
   if (!fs.existsSync(folder)) throw new Error(`no baseline folder for ${skill} in ${dir}`);
-  const files = fs.readdirSync(folder).sort().map((f) => ({ file: f, sha256: sha256(fs.readFileSync(path.join(folder, f))) }));
-  return { sha256: sha256(files.map((f) => `${f.file} ${f.sha256}\n`).join('')), files };
+  const hex = (data) => crypto.createHash('sha256').update(data).digest('hex');
+  const files = fs.readdirSync(folder).sort().map((f) => ({ file: f, sha256: hex(fs.readFileSync(path.join(folder, f))) }));
+  return { sha256: hex(files.map((f) => `${f.file} ${f.sha256}\n`).join('')), files };
 }
 
 /** True when a tasks file of `skill`'s baseline in the baselines folder `dir` names a Claude or Anthropic model. */
