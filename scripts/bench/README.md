@@ -330,10 +330,10 @@ The files under `bench/baselines/` are data. Two commands here write them: `benc
 
 A baseline is hash-guarded, not kept current: its rules quote the `SKILL.md` they were written from, and `plan` compares the hash of `SKILL.md`. Of the 57 baselines, `plan` shows 55 as `ready` and 2 as `rules stale`. The 2 that are stale were not frozen again:
 
-| Skill                         | Why it stays `rules stale`                                                                                  |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `frontend-review`             | Its `SKILL.md` has too few sections for the rules writer's task set.                                        |
-| `non-functional-requirements` | Its `SKILL.md` has too few sections for the rules writer's task set.                                        |
+| Skill                         | Why it stays `rules stale`                                           |
+| ----------------------------- | -------------------------------------------------------------------- |
+| `frontend-review`             | Its `SKILL.md` has too few sections for the rules writer's task set. |
+| `non-functional-requirements` | Its `SKILL.md` has too few sections for the rules writer's task set. |
 
 Reading A still runs for these 2; reading B waits until each is frozen again.
 
