@@ -6,9 +6,9 @@
  *
  * A settings file must hold every setting of bench/config.example.json (config.js), so a file from an older version
  * is refused once a setting is added. This command adds each missing setting with its default from the example and
- * changes nothing else: a value already set stays, and an open map (models.judges and the *_by_seat maps) is never
- * filled in key by key, because its keys are the user's. A setting this version does not have is listed with what to
- * do and left in place, since only a person can say where its value should go.
+ * changes nothing else: a value already set stays, and an open map (models.judges, the *_by_seat maps and
+ * target_sections) is never filled in key by key, because its keys are the user's. A setting this version does not
+ * have is listed with what to do and left in place, since only a person can say where its value should go.
  *
  * Without --write it prints what it would add and writes nothing. With --write it writes the file through a temporary
  * file, after a copy of the old file at `<file>.bak-<time>`. A missing settings file is made from the example with
