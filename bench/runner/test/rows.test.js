@@ -187,7 +187,8 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
     const pins = { '56a': today, '56-b1': today, '56-b2': merged, '56-b3': merged, '56-b4': waits };
     assert.deepEqual(x.pinSkills, pins[id], `${id}: with-skill text from main`);
     // 12-21: 56-b3 runs from its own checkout at the head with the d475 sign-off; r56-bench (5f25c05f5) holds the old store.
-    const co = id === '56-b3' ? 'r56b3-bench' : 'r56-bench';
+    // 56-b4 too: its 23 baselines (signed 12-16/17) are not in r56-bench's store at all.
+    const co = ['56-b3', '56-b4'].includes(id) ? 'r56b3-bench' : 'r56-bench';
     assert.equal(x.checkout, co);
     for (const e of x.each) {
       assert.match(arg(e, '--run'), /^k56-r[12]$/, `${id}: one run folder per rep, so every batch is read with the controls of 56a`);
@@ -203,7 +204,12 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
   // 12-16: row 66 (grok rescore of k56-r1 and k56-r2) runs between 56-b2 and 56-b3.
   // 12-18: 56-b3 also waits for row 71b, which re-authors its 17 Claude-written baselines (D-475).
   assert.deepEqual([r['56a'].needs, r['56-b1'].needs, r['56-b2'].needs, r['56-b3'].needs], [['55'], ['56a'], ['56-b1'], ['66', '71b']]);
-  assert.match(r['56-b4'].blocked, /baseline/, '56-b4 waits for the 23 baselines to be written and signed');
+  // 12-21: 56-b4's 23 baselines are written and signed (row 46b group-e, 12-16/17), so it is no longer blocked on them; the
+  // baseline gate still checks them in its checkout, which must hold every one, and it waits for the owner's approval.
+  assert.equal(r['56-b4'].blocked, undefined);
+  assert.ok(r['56-b4'].needsBaselines, '56-b4 is behind the baseline gate');
+  const b4Root = path.join(__dirname, '..', '..', '..');
+  for (const s of skillsOf(r['56-b4'])) assert.ok(fs.existsSync(path.join(b4Root, 'bench', 'baselines', s, 'rules.json')), `${s}: a baseline in this head`);
   // 12-15 about 21:30: the owner raised the shared USD cap through 56-b1 from 85 to 90 (rep 2's plan projected $85.74).
   // 12-16 about 01:50: 90 -> 97 (rep 2's plan projected $93.13 at p90; end p90 $96.43).
   assert.equal(r['56-b1'].caps[1].value, 72);
@@ -217,7 +223,7 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
   let dollars = 0;
   for (const id of ids) {
     assert.deepEqual(r[id].caps.map((c) => c.unit), ['credits', 'USD']);
-    if (id === '56-b4') assert.equal(r[id].approved, null, '56-b4 waits for its baselines and the owner');
+    if (id === '56-b4') assert.equal(r[id].approved, null, '56-b4 waits for the owner');
     else assert.match(r[id].approved, /^owner 12-14 about 15:00 UTC: 'approved and lets start each one'/, `${id}: approved by the owner`);
     credits += r[id].caps[0].value;
     // Row 66 (12-16) may book up to its whole USD 41 into this ledger between 56-b2 and 56-b3.
