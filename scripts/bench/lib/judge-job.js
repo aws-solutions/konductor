@@ -1662,6 +1662,20 @@ async function runJudging({
 
   // The run context every judgment shares; `usd` is what the calls booked so far.
   const ctx = { usd: 0, credits: 0, config, scale, summary, judgeCall, kiroCaller, layout, callOptions, now, retry, log, stoppedSeats: new Map(), outageGates: new Map(), precheck: new Set() };
+  const run = await judgeSpending(ctx, pending, { getCredentials, readVersion, rowCap });
+  if (run.refused) return summary;
+  estimatedCalls = run.estimatedCalls;
+  return finish();
+}
+
+/**
+ * The spending part of runJudging: refuses when the projection does not fit max_usd (summary.status refused), else
+ * opens the run and judges `pending`, recording a stop in the summary. Returns { refused, estimatedCalls }; the
+ * summary's usd and kiro_credits are set however it ends.
+ */
+async function judgeSpending(ctx, pending, { getCredentials, readVersion, rowCap }) {
+  const { layout, config, summary, now } = ctx;
+  let estimatedCalls = () => null;
   try {
     const spentSoFar = runUsdSoFar(layout);
     if (spentSoFar + summary.projected_usd > config.max_usd) {
@@ -1669,7 +1683,7 @@ async function runJudging({
         `the projected USD ${summary.projected_usd.toFixed(2)} on top of USD ${spentSoFar.toFixed(2)} already spent or reserved in run ${layout.runId} is above max_usd ${config.max_usd}; raise it to approve, or select fewer skills`,
       );
       summary.status = 'refused';
-      return summary;
+      return { refused: true, estimatedCalls };
     }
     estimatedCalls = await openJudgingRun(ctx, { layout, config, getCredentials, readVersion, rowCap });
     // A kiro seat whose last calls all failed unavailable lately is asked once before its pool (judgeOne), so a
@@ -1694,7 +1708,7 @@ async function runJudging({
     summary.usd = roundUsd(ctx.usd);
     if (ctx.credits) summary.kiro_credits = roundUsd(ctx.credits);
   }
-  return finish();
+  return { refused: false, estimatedCalls };
 }
 
 module.exports = {
