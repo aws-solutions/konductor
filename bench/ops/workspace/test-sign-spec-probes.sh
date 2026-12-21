@@ -122,7 +122,7 @@ const a = process.argv.slice(3);
 const opt = (k) => { const i = a.indexOf('--' + k); return i < 0 ? null : a[i + 1]; };
 const from = opt('from');
 const keys = Object.keys(JSON.parse(fs.readFileSync(path.join(from, 'MANIFEST.json'))).files).join(',');
-fs.appendFileSync(process.env.CALLS, `${a[0]} skill=${opt('skill')} by=${opt('by') || '-'} yes=${a.includes('--yes')} label=${opt('from-label') || '-'} files=${keys} has=${fs.existsSync(path.join(from, opt('skill'), 'rules.json'))}\n`);
+fs.appendFileSync(process.env.CALLS, `${a[0]} skill=${opt('skill')} by=${opt('by') || '-'} yes=${a.includes('--yes')} label=${opt('from-label') || '-'} files=${keys} has=${fs.existsSync(path.join(from, opt('skill'), 'rules.json'))}${opt('vote-file') ? ` vote=${path.basename(path.dirname(opt('vote-file')))}` : ''}\n`);
 if (process.env.FAIL_AT === `${a[0]}:${opt('skill')}`) { console.error('fake error'); process.exit(2); }
 console.log(`${a[0]} ok ${opt('skill')}`);
 EOF
@@ -134,7 +134,11 @@ EOF
   : > "$CALLS"; FAIL_AT=baseline-sign:s-a runs --by Ana s-a s-b && fail "skill sign error accepted"
   grep -q 'baseline-freeze\|s-b' "$CALLS" && fail "ran past the sign error"
   : > "$CALLS"; runs --by Ana s-a s-nope && fail "missing skill draft accepted"
-  CALLS=$CALLS BENCH_JS=$T/bench-skill.js SIGN_CHECKOUT=$T/co SKILL_DRAFTS=$T/drafts bash "$SUT" baselines --kind other --by Ana s-a > "$T/out" 2>&1 && fail "bad kind accepted"
+  # --dry-run signs and freezes nothing; --set d475 takes d475.js's skills and records each vote.json (12-21, D-475).
+  : > "$CALLS"; runs --dry-run --by Ana s-a s-b && [ "$(grep -c 'yes=false' "$CALLS")" = 2 ] && ! grep -q freeze "$CALLS" && grep -q 'dry run: 2 skill(s) staged and read; nothing signed or frozen' "$T/out" || fail "dry run"
+  mkdir -p "$T/co/bench/cap" "$T/s-a"; printf 'console.log("2750\\ns-a\\ns-b");\n' > "$T/co/bench/cap/d475.js"; echo '{"skill":"s-a"}' > "$T/s-a/vote.json"
+  : > "$CALLS"; runs --set d475 --by Ana && [ "$(grep -c '^baseline-sign .*yes=true' "$CALLS")" = 2 ] && grep -q '^baseline-freeze skill=s-a .* vote=s-a$' "$CALLS" && grep -q '^baseline-freeze skill=s-b .*has=true$' "$CALLS" || fail "d475 set: skill list or vote file"
+  : > "$CALLS"; CALLS=$CALLS BENCH_JS=$T/bench-skill.js SIGN_CHECKOUT=$T/co SKILL_DRAFTS=$T/drafts bash "$SUT" baselines --kind other --by Ana s-a > "$T/out" 2>&1 && fail "bad kind accepted"
   [ ! -s "$CALLS" ] || fail "a call ran before a refusal (skill)"
 
   mkdir -p "$T/tree/bench/ops/workspace" "$T/tree/bench/runner" "$T/decoy/worktrees/kp-blocks/bench/runner"

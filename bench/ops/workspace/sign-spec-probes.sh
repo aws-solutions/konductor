@@ -7,36 +7,27 @@
 # "sign this set? [y/N]". Only y (or yes) signs, by running bench.js spec-probe-sign --task ID --by NAME (NAME from --by,
 # else $USER); anything else, and end of input, is no. A set whose gate fails is shown and never offered. At the end it
 # runs node bench/scenarios/content-lock.js --write once (when at least one set was signed) and lists which sets are signed.
-# A person signs: run it in your own terminal and read each set before you answer.
-# Test overrides: BENCH_JS, CONTENT_LOCK_JS.
-#
-# Mode `baselines` (bash sign-spec-probes.sh baselines [--kind agent|skill] --by NAME UNIT [UNIT...]) is the owner's
-# sign-off of agent and skill baselines (keep-or-prune, DEBT D-172); see sign_baselines below. It was sign-agent-baselines.sh.
+# A person signs: run it in your own terminal and read each set before you answer. Test overrides: BENCH_JS, CONTENT_LOCK_JS.
+# Mode `baselines` (see the block below and sign_baselines) is the owner's sign-off of agent and skill baselines (D-172).
 set -u -o pipefail
 
 # BASELINES-MODE-DOC-START
 # The owner's sign-off of agent baselines (keep-or-prune stage 2, DEBT D-172). Free: no model call, no network.
 #   bash sign-spec-probes.sh baselines --by NAME UNIT [UNIT...]
-# UNIT is an agent name, for example k-architect. Read each unit's baseline.json first: a person signs.
-# Per unit, in order, it runs the three steps and stops on the first error (a unit already signed is refused by step 1):
+# UNIT is an agent name, for example k-architect. Read each unit's baseline.json first: a person signs. Per unit, in
+# order, it runs three steps and stops on the first error (a unit already signed is refused by step 1):
 #   1. bench.js cap unit-author --kind agent --unit U --sign-off NAME --out <BASELINES>/agent-U/baseline.json ...
-#      (prints "signed off ...: N tasks, by NAME")
 #   2. cp that file into <CHECKOUT>/bench/cap/unit-baselines/agent-U/baseline.json
-#   3. bench.js cap unit-baselines --sign --kind agent --unit U --by NAME --yes
-#      (prints "sign-off recorded in ...baseline-signoffs.json: agent:U ...")
-# Afterwards commit the copied baseline.json files and bench/cap/baseline-signoffs.json from a branch checkout.
-# Overrides (env): SIGN_CHECKOUT (agent default $KONDUCTOR_WS/worktrees/kp-blocks; skill default the tree this script
-# is in), BASELINES (default
-# /var/tmp/konductor-debt/KP/baselines-v2), AUTHOR_WORK (default /var/tmp/konductor-debt/KP/author/work), BENCH_JS (test).
-#
-# --kind skill (default agent): UNIT is a skill name with a reviewed draft folder in SKILL_DRAFTS (default
-# /var/tmp/konductor-skill-review-michael9/reviewed: skill folders plus MANIFEST.json). Per skill, in order:
-#   1. bench.js cap baseline-sign --from <staged folder> --skill U --by NAME --yes --from-label <commit>:bench/baselines/U
-#      (pins the draft's bytes; the label, not the deleted staging path, goes into baseline-signoffs.json `from`)
-#   2. bench.js cap baseline-freeze --from <staged folder> --skill U                 (copies it into bench/baselines/)
+#   3. bench.js cap unit-baselines --sign --kind agent --unit U --by NAME --yes (records it in baseline-signoffs.json)
+# Overrides (env): SIGN_CHECKOUT (agent default $KONDUCTOR_WS/worktrees/kp-blocks; skill default the tree this script is
+# in), BASELINES (default /var/tmp/konductor-debt/KP/baselines-v2), AUTHOR_WORK (/var/tmp/konductor-debt/KP/author/work).
+# --kind skill: UNIT is a skill with a reviewed draft in SKILL_DRAFTS (default /var/tmp/konductor-skill-review-michael9/
+# reviewed). Per skill, in order: bench.js cap baseline-sign --from <staged folder> --skill U --by NAME --yes --from-label
+# <commit>:bench/baselines/U (pins the draft's bytes), then bench.js cap baseline-freeze --from <staged folder> --skill U.
 # The staged folder holds only that skill and its MANIFEST.json entries, so another skill's stale draft cannot fail
-# the verifier. The skill text must match <CHECKOUT>/skills (the verifier checks it). Afterwards commit
-# bench/baselines/<skill>/, bench/baselines/MANIFEST.json and bench/cap/baseline-signoffs.json from a branch checkout.
+# the verifier. The skill text must match <CHECKOUT>/skills (the verifier checks it). --set d475 (rows 71, 71b): the
+# drafts in /var/tmp/konductor-skill-author-d475/reviewed, every skill bench/cap/d475.js lists when no UNIT is given,
+# and each freeze records its vote.json. --dry-run: read each, sign none. Then commit bench/baselines and bench/cap.
 # BASELINES-MODE-DOC-END
 
 # baselines_stage_skill SKILL DEST: copy skill SKILL and its manifest entries into the staged folder DEST (prints nothing;
@@ -56,18 +47,19 @@ baselines_stage_skill() {
 
 # sign_baselines ARGS: the `baselines` mode, described in the block above. Exits the script on any error.
 sign_baselines() {
-  local by="" kind=agent units=() default_checkout u stage commit
-  usage() { echo "usage: bash $0 baselines [--kind agent|skill] --by NAME UNIT [UNIT...]" >&2; exit 64; }
+  local by="" kind=agent units=() default_checkout u stage commit set="" dry=0 vote_dir="" vote
+  usage() { echo "usage: bash $0 baselines [--kind agent|skill [--set d475] [--dry-run]] --by NAME [UNIT...]" >&2; exit 64; }
   while [ $# -gt 0 ]; do
     case "$1" in
       --by) [ $# -ge 2 ] || usage; by=$2; shift 2 ;;
       --kind) [ $# -ge 2 ] || usage; kind=$2; shift 2 ;;
+      --set) [ $# -ge 2 ] && [ "$2" = d475 ] || usage; set=$2; kind=skill; shift 2 ;; --dry-run) dry=1; shift ;;
       -h|--help) sed -n '/^# BASELINES-MODE-DOC-START/,/^# BASELINES-MODE-DOC-END/p' "$0" | sed '1d;$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
       -*) usage ;;
       *) units+=("$1"); shift ;;
     esac
   done
-  [ -n "$by" ] && [ "${#units[@]}" -gt 0 ] || usage
+  [ -n "$by" ] && { [ "${#units[@]}" -gt 0 ] || [ -n "$set" ]; } || usage; [ "$dry" = 0 ] || [ "$kind" = skill ] || usage
   case "$kind" in agent|skill) ;; *) usage ;; esac
 
   : "${KONDUCTOR_WS:=}"
@@ -81,9 +73,11 @@ sign_baselines() {
   CHECKOUT=${SIGN_CHECKOUT:-$default_checkout}
   BASELINES=${BASELINES:-/var/tmp/konductor-debt/KP/baselines-v2}
   local author_work=${AUTHOR_WORK:-/var/tmp/konductor-debt/KP/author/work}
+  [ "$set" != d475 ] || { SKILL_DRAFTS=${SKILL_DRAFTS:-/var/tmp/konductor-skill-author-d475/reviewed}; vote_dir=$(dirname "$SKILL_DRAFTS"); }
   SKILL_DRAFTS=${SKILL_DRAFTS:-/var/tmp/konductor-skill-review-michael9/reviewed}
   local bench_js=${BENCH_JS:-$CHECKOUT/bench/runner/bench.js}
   [ -f "$bench_js" ] || { echo "STOP: no bench.js at $bench_js (set SIGN_CHECKOUT or KONDUCTOR_WS)"; exit 1; }
+  [ "${#units[@]}" -gt 0 ] || mapfile -t units < <(node "$CHECKOUT/bench/cap/d475.js" | tail -n +2)
 
   if [ "$kind" = skill ]; then
     for u in "${units[@]}"; do
@@ -97,9 +91,12 @@ sign_baselines() {
     for u in "${units[@]}"; do
       echo "== $u"
       baselines_stage_skill "$u" "$stage/$u" || { echo "STOP: staging $u failed"; exit 1; }
+      [ "$dry" = 0 ] || { node "$bench_js" cap baseline-sign --from "$stage/$u" --skill "$u" --by "$by" --from-label "$commit:bench/baselines/$u" --repo-root "$CHECKOUT" || { echo "STOP: reading $u failed"; exit 1; }; continue; }
       node "$bench_js" cap baseline-sign --from "$stage/$u" --skill "$u" --by "$by" --yes --from-label "$commit:bench/baselines/$u" --repo-root "$CHECKOUT" || { echo "STOP: sign-off of $u failed; later skills not signed"; exit 1; }
-      node "$bench_js" cap baseline-freeze --from "$stage/$u" --skill "$u" --repo-root "$CHECKOUT" || { echo "STOP: freeze of $u failed; it is signed but not frozen"; exit 1; }
+      vote=(); [ -z "$vote_dir" ] || [ ! -f "$vote_dir/$u/vote.json" ] || vote=(--vote-file "$vote_dir/$u/vote.json")
+      node "$bench_js" cap baseline-freeze --from "$stage/$u" --skill "$u" "${vote[@]}" --repo-root "$CHECKOUT" || { echo "STOP: freeze of $u failed; it is signed but not frozen"; exit 1; }
     done
+    [ "$dry" = 0 ] || { echo "dry run: ${#units[@]} skill(s) staged and read; nothing signed or frozen"; exit 0; }
     echo "done: ${units[*]}"
     echo "Next: commit bench/baselines/<skill>/, bench/baselines/MANIFEST.json and bench/cap/baseline-signoffs.json from a branch checkout."
     exit 0
