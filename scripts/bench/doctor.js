@@ -312,8 +312,8 @@ async function checkModel({ model, uses, config, profile, run, env, call }) {
  * slot of each seat's pool at once, and the checklists job one per slot of its pool; the check counts the wider of
  * the two, at OPENCODE_CALL_GB a call, the largest measured. It does not count:
  *   - the subject runs of the pairs job, which are Claude Code sessions;
- *   - two jobs running at once on different skills (launch.js refuses only a job that shares a skill with a live
- *     one), which add up;
+ *   - two jobs running at once, on different skills or of different kinds (launch.js refuses only a job of the same
+ *     kind that shares a skill with a live one), which add up;
  *   - memory the system would free on demand: os.freemem() is MemAvailable on Linux but free pages only on macOS,
  *     so a Mac can read lower than it has.
  */

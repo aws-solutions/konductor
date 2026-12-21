@@ -172,6 +172,15 @@ test('doctor: free memory below the widest OpenCode job is a warning with a fix,
     );
     assert.match(low.out, /fix: lower judge_concurrency/);
     assert.match(low.out, /ready to run, with 1 warning\(s\)\./);
+    // The memory row comes after the last model row and before the out folder row, as the header lists them.
+    const labels = low.out
+      .split('\n')
+      .map((line) =>
+        line.match(/^(?:ok|WARN|FAIL) +(model|memory|out folder)\b/),
+      )
+      .filter(Boolean)
+      .map((match) => match[1]);
+    assert.deepEqual(labels.slice(-3), ['model', 'memory', 'out folder']);
 
     const narrow = await runDoctor(
       [
