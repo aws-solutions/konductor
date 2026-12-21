@@ -612,7 +612,9 @@ function authorWith(opts, { skill, repo }) {
     return;
   }
   console.log(`${r.status} ${skill}: ${r.dropped.length} task(s) dropped; verifier problems: ${r.problems.length}`);
-  if (r.status === 'dropped' || r.problems.length) process.exitCode = 2;
+  // A draft written with drops above the floor is done; only verifier problems fail it. A batch under the floor, an
+  // unreadable reply or a stopped call throws before this line (12-21: drops alone ended row 71b's part 2 with exit 2).
+  if (r.problems.length) process.exitCode = 2;
 }
 
 module.exports = { BATCHES, REVIEW_FAMILIES, callerOf, reviewerFor, planOf, votePlan, readRules, readTasks, formatNotes, authorSkill, reviewDraft, reviewPlan, cmdSkillAuthor, rulesPrompt, writePrompt, reviewPrompt, fixPrompt };

@@ -543,6 +543,24 @@ test('cap skill-author: an outage stop sets the outage exit code and says how to
   assert.ok(lines.some((l) => /^outage: seat amazon-ergo unavailable/.test(l) && /a rerun resumes/.test(l)), lines.join('\n'));
 });
 
+// 12-21 00:35 row 71b: all 43 skills of part 2 were written, some with tasks dropped above the floor, yet skill-author
+// exited 2 for each such skill, so the set ended 2 and part 3 never started. A drop above the floor is not a failure.
+test('cap skill-author: a skill written with tasks dropped above the floor exits 0 and prints the drop count', (t) => {
+  const r = rig(t);
+  const { cmdSkillAuthor } = require('../../cap/skillauthor.js');
+  const lines = [];
+  const log = console.log;
+  console.log = (l) => lines.push(String(l));
+  const drop = ['demo-check-a-1', 'demo-check-a-2'];
+  try {
+    process.exitCode = 0;
+    withEnv({ FAKE_KP_LOG: r.log, FAKE_KP_FAIL: drop.join(','), FAKE_KP_NOFIX: drop.join(',') }, () => cmdSkillAuthor({ skill: SKILL, 'repo-root': r.repo, out: r.out, cap: '1000', ledger: r.paid.ledger, work: r.paid.workDir, 'kiro-bin': FAKE, 'kiro-sha': FAKE_SHA, 'auth-db': r.paid.authDb }));
+    assert.equal(process.exitCode || 0, 0);
+  } finally { console.log = log; process.exitCode = 0; }
+  assert.ok(lines.some((l) => l === `dropped ${SKILL}: 2 task(s) dropped; verifier problems: 0`), lines.join('\n'));
+  assert.ok(fs.existsSync(path.join(r.out, SKILL, 'tasks-a.json')), 'the draft is written');
+});
+
 // Row 46c (12-16 19:40): --repo-root was a konductor main tree, which has skills/ but no bench/ folder, so the format check
 // after batch a's review threw ENOENT on bench/skill-evals/.../queries.json (exit 2, after 7 paid calls).
 test('skill source: a skills tree with no bench/ folder reads the trigger queries of this bench checkout', (t) => {
