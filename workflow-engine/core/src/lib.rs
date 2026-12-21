@@ -38,7 +38,10 @@ pub use check::{check_text, Checked};
 pub use diagnostic::{Code, Diagnostic, Severity};
 pub use keys::{is_honored, Slice, BUILD_SLICE, SKIPPED_SLICES};
 pub use model::Workflow;
-pub use prompt::{runner_prompt, stage_prompt};
+pub use prompt::{
+    rendered_runner_prompt_in_pass, runner_prompt, stage_prompt, stage_prompt_in_pass,
+    RepeatContext,
+};
 pub use reference::{parse_reference, Reference, ReferenceError};
 pub use result::{parse_result, Reason, StageResult};
 pub use source::{read_workflow_text, WorkflowSource};

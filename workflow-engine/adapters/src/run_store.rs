@@ -296,7 +296,18 @@ impl RunStore for FileRunStore {
         stage: &str,
         text: &str,
     ) -> Result<(), PortError> {
-        let written = self.write_stage_file(run_id, index, stage, text);
+        self.write_stage_pass_output(run_id, index, stage, 1, text)
+    }
+
+    fn write_stage_pass_output(
+        &mut self,
+        run_id: &str,
+        index: usize,
+        stage: &str,
+        iteration: u32,
+        text: &str,
+    ) -> Result<(), PortError> {
+        let written = self.write_stage_file(run_id, index, stage, iteration, text);
         if let Err(error) = &written {
             let _ = writeln!(
                 std::io::stderr(),
@@ -324,12 +335,14 @@ impl RunStore for FileRunStore {
 }
 
 impl FileRunStore {
-    /// Writes `<run>/stages/<index>-<stage>.jsonl` as one step, private to the owner, through no link.
+    /// Writes `<run>/stages/<index>-<stage>.jsonl` (`<index>-<stage>.<iteration>.jsonl` from pass 2) as one step,
+    /// private to the owner, through no link.
     fn write_stage_file(
         &self,
         run_id: &str,
         index: usize,
         stage: &str,
+        iteration: u32,
         text: &str,
     ) -> Result<(), PortError> {
         if !is_name(stage) {
@@ -343,7 +356,7 @@ impl FileRunStore {
         };
         make_private_dir(&stages).map_err(short)?;
         write_replacing_with(
-            &stages.join(stage_file_name(index, stage)),
+            &stages.join(stage_file_name(index, stage, iteration)),
             text.as_bytes(),
             Some(PRIVATE_FILE),
             temp_path,
@@ -358,6 +371,7 @@ impl FileRunStore {
         run_id: &str,
         index: usize,
         stage: &str,
+        iteration: u32,
     ) -> Result<Option<PathBuf>, PortError> {
         if !is_name(stage) {
             return Err(PortError(format!("`{stage}` is not a stage name")));
@@ -366,7 +380,9 @@ impl FileRunStore {
         // shortcut: a `stages` swapped for a link between this check and the open is followed. Only the owner of the run
         // folder can swap it; open by folder handle if that changes.
         match fs::symlink_metadata(&stages) {
-            Ok(meta) if meta.is_dir() => Ok(Some(stages.join(stage_file_name(index, stage)))),
+            Ok(meta) if meta.is_dir() => {
+                Ok(Some(stages.join(stage_file_name(index, stage, iteration))))
+            }
             Ok(_) => Err(PortError(format!(
                 "{} is not a folder (a link is not followed)",
                 stages.display()
@@ -379,7 +395,7 @@ impl FileRunStore {
     /// The size in bytes of the output file of stage `stage` at `index`, or `None` when it has none that can be read:
     /// no file, or a link or other kind of file where it should be.
     pub fn stage_output_size(&self, run_id: &str, index: usize, stage: &str) -> Option<u64> {
-        let path = self.stage_path(run_id, index, stage).ok()??;
+        let path = self.stage_path(run_id, index, stage, 1).ok()??;
         fs::symlink_metadata(path)
             .ok()
             .filter(fs::Metadata::is_file)
@@ -401,7 +417,7 @@ impl FileRunStore {
         limit: u64,
         ended: bool,
     ) -> Result<Option<StageOutputRead>, PortError> {
-        let Some(path) = self.stage_path(run_id, index, stage)? else {
+        let Some(path) = self.stage_path(run_id, index, stage, 1)? else {
             return Ok(None);
         };
         let mut file = match open_no_follow(&path) {
@@ -494,9 +510,14 @@ pub struct StageOutputRead {
 /// control character is, and the rest of the record.
 const MAX_STAGE_LINE_BYTES: u64 = 6 * MAX_RECORD_BYTES as u64 + 64;
 
-/// The name of the output file of the stage `stage` at `index` in run order, in `stages`.
-fn stage_file_name(index: usize, stage: &str) -> String {
-    format!("{index}-{stage}.jsonl")
+/// The name of the output file of the stage `stage` at `index` in run order, in `stages`: pass 1 keeps the name a stage
+/// outside a loop has, and pass `k` from 2 on adds `.k`. A stage name has no dot, so the two forms never meet.
+fn stage_file_name(index: usize, stage: &str, iteration: u32) -> String {
+    if iteration <= 1 {
+        format!("{index}-{stage}.jsonl")
+    } else {
+        format!("{index}-{stage}.{iteration}.jsonl")
+    }
 }
 
 /// The line that tells a failed append. It names the run and the log file, and no folder.
@@ -1114,6 +1135,34 @@ mod tests {
     }
 
     #[cfg(unix)]
+    #[test]
+    fn pass_one_of_a_stage_keeps_its_name_and_a_later_pass_adds_a_dot_and_its_number() {
+        let (_project, mut store, run_id, first) = run_with_stage_path("workflow-run-store-pass");
+        store
+            .write_stage_pass_output(&run_id, 0, "plan", 1, "one\n")
+            .unwrap();
+        store
+            .write_stage_pass_output(&run_id, 0, "plan", 2, "two\n")
+            .unwrap();
+        store
+            .write_stage_pass_output(&run_id, 0, "plan", 3, "three\n")
+            .unwrap();
+        let second = first.with_file_name("0-plan.2.jsonl");
+        let third = first.with_file_name("0-plan.3.jsonl");
+        assert_eq!(fs::read_to_string(&first).unwrap(), "one\n");
+        assert_eq!(fs::read_to_string(&second).unwrap(), "two\n");
+        assert_eq!(fs::read_to_string(&third).unwrap(), "three\n");
+        // The plain write is pass 1, and the readers of a stage that has more than one pass read pass 1.
+        store
+            .write_stage_output(&run_id, 0, "plan", "again\n")
+            .unwrap();
+        assert_eq!(fs::read_to_string(&first).unwrap(), "again\n");
+        assert_eq!(store.stage_output_size(&run_id, 0, "plan"), Some(6));
+        // A prune removes every pass with the folder.
+        store.prune_stage_outputs(0);
+        assert!(!first.exists() && !second.exists() && !third.exists());
+    }
+
     #[test]
     fn a_stage_output_is_private_to_the_owner_and_replaced_whole() {
         use std::os::unix::fs::PermissionsExt;

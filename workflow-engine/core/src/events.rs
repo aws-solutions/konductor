@@ -18,7 +18,7 @@ use crate::limits::{MAX_KEPT_FINAL_BYTES, MAX_SESSION_OUTPUT_BYTES, MAX_SESSION_
 use crate::ports::SessionOutcome;
 use crate::report::{is_key_char, looks_like_secret, NOT_SHOWN};
 use crate::result::Reason;
-use crate::run::{Run, RunStatus, StageStatus, HALTED_EXIT_CODE};
+use crate::run::{Pass, Run, RunStatus, StageStatus, HALTED_EXIT_CODE};
 use crate::runner::keep_tail;
 use crate::time::{format_timestamp, parse_timestamp};
 
@@ -29,8 +29,21 @@ pub const MAX_SEQ: u64 = (1 << 53) - 1;
 /// What happened. The stored form of each is one line of `events.jsonl` (see [`to_line`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EventBody {
-    /// A stage changed. `status` is `Running`, `Passed` or `Blocked`, never `Pending`.
-    StageState { stage: String, status: StageStatus },
+    /// A stage changed. `status` is `Running`, `Passed` or `Blocked`, never `Pending`. `iteration` is the pass of a stage
+    /// in a loop body, from 1, and `None` for any other stage.
+    StageState {
+        stage: String,
+        status: StageStatus,
+        iteration: Option<u32>,
+    },
+    /// A loop sent the run back from `tail` to `entry`. `iteration` is the number of the pass that starts, and `reason`
+    /// is why the last pass of the tail failed. The stages from `entry` to `tail` are `pending` until each runs again.
+    LoopRepeat {
+        entry: String,
+        tail: String,
+        iteration: u32,
+        reason: Reason,
+    },
     /// The run ended. `status` is `Passed` or `Halted`.
     RunFinished { status: RunStatus, exit_code: u8 },
     /// A line a session printed. `n` counts the lines kept for the stage from 1. The log never holds one: [`to_line`]
@@ -52,6 +65,12 @@ pub struct Progress {
     /// A stage appears once, in the order it is first known. A replayed log has only the stages it names.
     pub stages: Vec<(String, StageStatus)>,
     pub finished: Option<(RunStatus, u8)>,
+    /// The pass of each stage that is not on its first, by name. A stage that is not here is on pass 1.
+    pub iterations: BTreeMap<String, u32>,
+    /// The earlier passes of each stage that has any, by name. Only a state has them.
+    pub passes: BTreeMap<String, Vec<Pass>>,
+    /// How many `loop_repeat` events a log holds for each tail, by name. Only a log has them.
+    pub repeats: BTreeMap<String, u32>,
 }
 
 impl Progress {
@@ -75,6 +94,19 @@ impl Progress {
                 .map(|stage| (stage.name.clone(), stage.status))
                 .collect(),
             finished,
+            iterations: run
+                .stages
+                .iter()
+                .filter(|stage| stage.iteration != 1)
+                .map(|stage| (stage.name.clone(), stage.iteration))
+                .collect(),
+            passes: run
+                .stages
+                .iter()
+                .filter(|stage| !stage.passes.is_empty())
+                .map(|stage| (stage.name.clone(), stage.passes.clone()))
+                .collect(),
+            repeats: BTreeMap::new(),
         }
     }
 
@@ -85,13 +117,20 @@ impl Progress {
         let mut index: BTreeMap<&str, usize> = BTreeMap::new();
         for event in events {
             match &event.body {
-                EventBody::StageState { stage, status } => match index.get(stage.as_str()) {
-                    Some(&at) => progress.stages[at].1 = *status,
-                    None => {
-                        index.insert(stage, progress.stages.len());
-                        progress.stages.push((stage.clone(), *status));
+                EventBody::StageState {
+                    stage,
+                    status,
+                    iteration,
+                } => {
+                    match index.get(stage.as_str()) {
+                        Some(&at) => progress.stages[at].1 = *status,
+                        None => {
+                            index.insert(stage, progress.stages.len());
+                            progress.stages.push((stage.clone(), *status));
+                        }
                     }
-                },
+                    progress.set_iteration(stage, *iteration);
+                }
                 body => progress.apply(body),
             }
         }
@@ -100,11 +139,32 @@ impl Progress {
 
     pub fn apply(&mut self, body: &EventBody) {
         match body {
-            EventBody::StageState { stage, status } => {
+            EventBody::StageState {
+                stage,
+                status,
+                iteration,
+            } => {
                 match self.stages.iter_mut().find(|(name, _)| name == stage) {
                     Some(entry) => entry.1 = *status,
                     None => self.stages.push((stage.clone(), *status)),
                 }
+                self.set_iteration(stage, *iteration);
+            }
+            EventBody::LoopRepeat {
+                entry,
+                tail,
+                iteration,
+                ..
+            } => {
+                let at = |name: &str| self.stages.iter().position(|(stage, _)| stage == name);
+                if let (Some(first), Some(last)) = (at(entry), at(tail)) {
+                    for index in first..=last.max(first) {
+                        self.stages[index].1 = StageStatus::Pending;
+                        let name = self.stages[index].0.clone();
+                        self.set_iteration(&name, Some(*iteration));
+                    }
+                }
+                *self.repeats.entry(tail.clone()).or_default() += 1;
             }
             EventBody::RunFinished { status, exit_code } => {
                 self.finished = Some((*status, *exit_code));
@@ -112,6 +172,28 @@ impl Progress {
             // A line says nothing about the state of a stage.
             EventBody::Console { .. } => {}
         }
+    }
+
+    fn set_iteration(&mut self, stage: &str, iteration: Option<u32>) {
+        match iteration {
+            Some(n) if n != 1 => {
+                self.iterations.insert(stage.to_string(), n);
+            }
+            Some(_) => {
+                self.iterations.remove(stage);
+            }
+            None => {}
+        }
+    }
+
+    /// The pass of a stage, 1 for one that is not known or has no other.
+    pub fn iteration(&self, stage: &str) -> u32 {
+        self.iterations.get(stage).copied().unwrap_or(1)
+    }
+
+    /// How far a stage has come, by pass and then by state: the order in which a log catches up with a state.
+    fn position(&self, stage: &str) -> (u32, u8) {
+        (self.iteration(stage), rank(self.status(stage)))
     }
 
     /// The status of a stage, `Pending` for one that is not known.
@@ -140,28 +222,100 @@ fn rank(status: StageStatus) -> u8 {
     }
 }
 
+/// The first and last stage of a loop body, by name, in run order. A replay needs it because the state does not say
+/// where a loop starts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoopSpan {
+    pub entry: String,
+    pub tail: String,
+}
+
 /// The events that take `from` to `to`, in order: for each stage of `to` in run order, `running` and then its end,
 /// then the end of the run. A stage that `to` has not started has no event. Nothing is given for a stage that `from`
 /// has already taken as far or further than `to`, so a log that is ahead of the state is left as it is and never
 /// corrected.
 pub fn missing(from: &Progress, to: &Progress) -> Vec<EventBody> {
+    missing_with_loops(from, to, &[])
+}
+
+/// [`missing`] for a workflow with loops, whose spans are `loops`. A stage is compared by pass and then by state. For
+/// each repeat of a tail that `to` holds in the passes of the tail and `from` has no `loop_repeat` for, in order, it
+/// gives the `blocked` event of the pass (with its `running` event when the log lacks it), then the `loop_repeat`
+/// event. The events of the pass that `to` is in follow, as for any stage. A repeat that `to` lacks is never given.
+pub fn missing_with_loops(from: &Progress, to: &Progress, loops: &[LoopSpan]) -> Vec<EventBody> {
     let mut bodies = Vec::new();
+    let mut known = from.clone();
+    let in_body = |stage: &str| {
+        loops.iter().any(|span| {
+            let at = |name: &str| to.stages.iter().position(|(stage, _)| stage == name);
+            matches!((at(&span.entry), at(&span.tail), at(stage)),
+                (Some(first), Some(last), Some(index)) if (first..=last).contains(&index))
+        })
+    };
+    for span in loops {
+        let ended = to.passes.get(&span.tail).map_or(0, Vec::len);
+        let logged = known.repeats.get(&span.tail).copied().unwrap_or(0) as usize;
+        for pass in to
+            .passes
+            .get(&span.tail)
+            .into_iter()
+            .flatten()
+            .take(ended)
+            .skip(logged)
+        {
+            let StageStatus::Blocked(reason) = pass.status else {
+                continue;
+            };
+            let iteration = Some(pass.iteration);
+            let position = known.position(&span.tail);
+            let mut push = |known: &mut Progress, body: EventBody| {
+                known.apply(&body);
+                bodies.push(body);
+            };
+            if position < (pass.iteration, 1) {
+                let running = EventBody::StageState {
+                    stage: span.tail.clone(),
+                    status: StageStatus::Running,
+                    iteration,
+                };
+                push(&mut known, running);
+            }
+            if known.position(&span.tail) < (pass.iteration, 2) {
+                let blocked = EventBody::StageState {
+                    stage: span.tail.clone(),
+                    status: StageStatus::Blocked(reason),
+                    iteration,
+                };
+                push(&mut known, blocked);
+            }
+            let repeat = EventBody::LoopRepeat {
+                entry: span.entry.clone(),
+                tail: span.tail.clone(),
+                iteration: pass.iteration + 1,
+                reason,
+            };
+            push(&mut known, repeat);
+        }
+    }
     for (stage, target) in &to.stages {
-        let known = rank(from.status(stage));
-        let wanted = rank(*target);
-        if wanted <= known {
+        let at = known.position(stage);
+        let wanted = (to.iteration(stage), rank(*target));
+        if wanted <= at {
             continue;
         }
-        if known == 0 {
+        let iteration = in_body(stage).then(|| to.iteration(stage));
+        if at < (wanted.0, 1) {
             bodies.push(EventBody::StageState {
                 stage: stage.clone(),
                 status: StageStatus::Running,
+                iteration,
             });
         }
-        if wanted == 2 {
+        if wanted.1 == 2 {
             bodies.push(EventBody::StageState {
                 stage: stage.clone(),
                 status: *target,
+                iteration,
             });
         }
     }
@@ -178,13 +332,32 @@ pub fn to_line(event: &Event) -> String {
     object.insert("at", Json::str(&format_timestamp(event.at_ms)));
     object.insert("seq", Json::Number(event.seq));
     match &event.body {
-        EventBody::StageState { stage, status } => {
+        EventBody::StageState {
+            stage,
+            status,
+            iteration,
+        } => {
             object.insert("type", Json::str("stage_state"));
             object.insert("stage", Json::str(stage));
             object.insert("status", Json::str(status.as_str()));
             if let StageStatus::Blocked(reason) = status {
                 object.insert("reason", Json::str(reason.as_str()));
             }
+            if let Some(iteration) = iteration {
+                object.insert("iteration", Json::Number(u64::from(*iteration)));
+            }
+        }
+        EventBody::LoopRepeat {
+            entry,
+            tail,
+            iteration,
+            reason,
+        } => {
+            object.insert("type", Json::str("loop_repeat"));
+            object.insert("entry", Json::str(entry));
+            object.insert("tail", Json::str(tail));
+            object.insert("iteration", Json::Number(u64::from(*iteration)));
+            object.insert("reason", Json::str(reason.as_str()));
         }
         EventBody::RunFinished { status, exit_code } => {
             object.insert("type", Json::str("run_finished"));
@@ -210,11 +383,10 @@ pub fn from_line(line: &str) -> Option<Event> {
         .as_u64()
         .filter(|seq| (1..=MAX_SEQ).contains(seq))?;
     let at_ms = parse_timestamp(root.get("at")?.as_str()?)?;
-    let status = root.get("status")?.as_str()?;
     let body = match root.get("type")?.as_str()? {
         "stage_state" => {
             let stage = root.get("stage")?.as_str().filter(|s| !s.is_empty())?;
-            let status = match (status, root.get("reason")) {
+            let status = match (root.get("status")?.as_str()?, root.get("reason")) {
                 ("running", None) => StageStatus::Running,
                 ("passed", None) => StageStatus::Passed,
                 ("blocked", Some(reason)) => {
@@ -222,13 +394,35 @@ pub fn from_line(line: &str) -> Option<Event> {
                 }
                 _ => return None,
             };
+            let iteration = root
+                .get("iteration")
+                .and_then(Json::as_u64)
+                .and_then(|n| u32::try_from(n).ok())
+                .filter(|n| *n >= 1);
             EventBody::StageState {
                 stage: stage.to_string(),
                 status,
+                iteration,
+            }
+        }
+        "loop_repeat" => {
+            let name = |key: &str| {
+                root.get(key)
+                    .and_then(Json::as_str)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string)
+            };
+            EventBody::LoopRepeat {
+                entry: name("entry")?,
+                tail: name("tail")?,
+                iteration: u32::try_from(root.get("iteration")?.as_u64()?)
+                    .ok()
+                    .filter(|n| *n >= 2)?,
+                reason: Reason::from_code(root.get("reason")?.as_str()?)?,
             }
         }
         "run_finished" => {
-            let status = match status {
+            let status = match root.get("status")?.as_str()? {
                 "passed" => RunStatus::Passed,
                 "halted" => RunStatus::Halted,
                 _ => return None,
@@ -908,6 +1102,8 @@ mod tests {
                     status: *status,
                     reported_outputs: Vec::new(),
                     detail: None,
+                    iteration: 1,
+                    passes: Vec::new(),
                 })
                 .collect(),
             checks: BTreeMap::new(),
@@ -927,6 +1123,7 @@ mod tests {
         EventBody::StageState {
             stage: name.to_string(),
             status,
+            iteration: None,
         }
     }
 

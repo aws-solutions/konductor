@@ -164,6 +164,8 @@ fn a_state_from_before_outputs_were_kept_reads_with_none_for_every_stage() {
             status: StageStatus::Passed,
             reported_outputs: paths(&["DRAFT.md"]),
             detail: None,
+            iteration: 1,
+            passes: Vec::new(),
         }],
         checks: BTreeMap::new(),
         owner: Owner {
@@ -217,6 +219,8 @@ fn a_blocked_stage_serves_its_detail_on_the_run_and_its_event_and_a_passed_one_s
             status: StageStatus::Passed,
             reported_outputs: Vec::new(),
             detail: Some("a passed stage keeps none".to_string()),
+            iteration: 1,
+            passes: Vec::new(),
         },
     );
     store.write_state(id, &run.to_text()).unwrap();
@@ -274,6 +278,8 @@ fn state_with_reported(id: &str, status: StageStatus, reported: &[&str]) -> Run 
             status,
             reported_outputs: paths(reported),
             detail: None,
+            iteration: 1,
+            passes: Vec::new(),
         }],
         checks: BTreeMap::new(),
         owner: Owner {

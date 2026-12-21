@@ -641,6 +641,7 @@ fn a_check_progress_write_adds_no_event() {
     let stage = |status| EventBody::StageState {
         stage: "build".to_string(),
         status,
+        iteration: None,
     };
     assert_eq!(
         bodies_of(project.path(), &ended.run),

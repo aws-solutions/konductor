@@ -26,6 +26,9 @@ pub const MAX_PARAM_CHARS: usize = 65_536;
 /// A rendered stage prompt, as the harness is given it, has at most this many bytes (100 KiB). A longer one is a usage
 /// error.
 pub const MAX_PROMPT_BYTES: usize = 102_400;
+/// A rendered prompt of a stage in a loop body has at most this many bytes, so the two lines of a repeat never take it
+/// past [`MAX_PROMPT_BYTES`]. The margin is [`crate::prompt::REPEAT_LINES_MAX_BYTES`], 8 KiB.
+pub const MAX_LOOP_PROMPT_BYTES: usize = MAX_PROMPT_BYTES - 8192;
 /// An output file is hashed only up to this many bytes (16 MiB). A larger file is judged by its size and time.
 pub const OUTPUT_HASH_FILE_BYTES: u64 = 16 * 1024 * 1024;
 /// The outputs of one stage are hashed up to this many bytes in all (64 MiB), before the session and again after it.

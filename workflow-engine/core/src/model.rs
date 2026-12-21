@@ -137,6 +137,29 @@ impl OnExhausted {
 }
 
 impl Workflow {
+    /// The bodies of the loops, each as the index of its entry and of its tail, in the order of the tails. A target that
+    /// names no stage at or before its tail is not a body: a checked workflow has none.
+    pub fn loop_bodies(&self) -> Vec<(usize, usize)> {
+        self.stages
+            .iter()
+            .enumerate()
+            .filter_map(|(tail, stage)| {
+                let rule = stage.on_fail.as_ref()?;
+                let entry = self.stages[..=tail]
+                    .iter()
+                    .position(|other| other.name == rule.target)?;
+                Some((entry, tail))
+            })
+            .collect()
+    }
+
+    /// Whether the stage at `index` is in the body of a loop.
+    pub fn in_loop_body(&self, index: usize) -> bool {
+        self.loop_bodies()
+            .iter()
+            .any(|(entry, tail)| (*entry..=*tail).contains(&index))
+    }
+
     /// The resolved workflow as JSON. Keys are sorted, except that the `outputs` of a stage keep the order of the
     /// file, as the stage prompt lists them. Nothing in it names a machine path, and the same workflow always gives
     /// the same bytes whatever order its other keys had in the file.

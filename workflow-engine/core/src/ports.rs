@@ -444,6 +444,23 @@ pub trait RunStore {
         let _ = (run_id, index, stage, text);
         Ok(())
     }
+    /// [`RunStore::write_stage_output`] for pass `iteration` of a stage in a loop body, from 1. Pass 1 is kept as
+    /// `write_stage_output` keeps it, and a later pass beside it. A store that keeps no pass after the first leaves the
+    /// default, which keeps none.
+    fn write_stage_pass_output(
+        &mut self,
+        run_id: &str,
+        index: usize,
+        stage: &str,
+        iteration: u32,
+        text: &str,
+    ) -> Result<(), PortError> {
+        if iteration <= 1 {
+            self.write_stage_output(run_id, index, stage, text)
+        } else {
+            Ok(())
+        }
+    }
     /// Removes the kept stage outputs of every run but the newest `keep` by run id, which is start order to the
     /// minute. Each run's state stays. Only the holder of the workspace lock calls it, so no run it touches is running.
     /// It is best effort: what cannot be removed now is tried again at the next start.

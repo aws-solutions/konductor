@@ -44,6 +44,8 @@ pub(crate) fn dead_run(project: &Path) -> String {
                 },
                 reported_outputs: Vec::new(),
                 detail: None,
+                iteration: 1,
+                passes: Vec::new(),
             })
             .collect(),
         checks: BTreeMap::new(),
@@ -108,6 +110,8 @@ pub(crate) fn write_run_on(
             },
             reported_outputs: Vec::new(),
             detail: None,
+            iteration: 1,
+            passes: Vec::new(),
         }],
         checks: BTreeMap::new(),
         owner: Owner {
@@ -371,6 +375,8 @@ pub(crate) fn put_run_with(
                 status,
                 reported_outputs: Vec::new(),
                 detail: None,
+                iteration: 1,
+                passes: Vec::new(),
             })
             .collect(),
         checks: BTreeMap::new(),
