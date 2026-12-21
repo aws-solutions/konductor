@@ -105,6 +105,47 @@ async function withWriterFiles(callback) {
   });
 }
 
+test('--config gives the target_sections the sets are checked against, and a bad settings file is a usage error', () =>
+  withWriterFiles(async (dir) => {
+    const settings = path.join(dir, 'other-settings.json');
+    const example = JSON.parse(
+      fs.readFileSync(path.join(dir, 'bench', 'config.json'), 'utf8'),
+    );
+    fs.writeFileSync(
+      settings,
+      JSON.stringify({
+        ...example,
+        target_sections: {
+          [SKILL]: { sections: ['No Such Label'], min_distinct: 1 },
+        },
+      }),
+    );
+    const listed = await run(
+      finish.main,
+      finishArgs(dir, ['--dry-run', '--config', settings]),
+      noVersion,
+    );
+    assert.equal(listed.code, 1, listed.out);
+    assert.match(
+      listed.err,
+      /target_sections\.[a-z-]+ names "No Such Label", which SKILL\.md does not list as a bullet label/,
+    );
+    // Without --config the checkout's own settings apply, whose target_sections is empty.
+    const own = await run(
+      finish.main,
+      finishArgs(dir, ['--dry-run']),
+      noVersion,
+    );
+    assert.equal(own.code, 0, own.err);
+    fs.writeFileSync(settings, '{}');
+    const bad = await run(
+      finish.main,
+      finishArgs(dir, ['--dry-run', '--config', settings]),
+      noVersion,
+    );
+    assert.equal(bad.code, 64);
+  }));
+
 test('a dry run writes nothing; a run writes the baseline and the manifest, which then pass the check', () =>
   withWriterFiles(async (dir) => {
     const folder = path.join(dir, 'bench', 'baselines', SKILL);

@@ -33,5 +33,6 @@
   "judge_concurrency": 3,
   "judge_concurrency_by_seat": {
     "xai": 12
-  }
+  },
+  "target_sections": {}
 }

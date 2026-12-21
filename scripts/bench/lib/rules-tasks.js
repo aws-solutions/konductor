@@ -143,7 +143,7 @@ function readBatch(layout, skill, batch) {
 
 /**
  * Everything the step needs for one skill: { skill, skillMd, rules, votes, table, policy }. `targetSections` is the
- * per-skill section list (rules-task-checks.js sectionPolicy). Throws TaskInputError when the rules, the vote or
+ * `target_sections` setting (rules-task-checks.js sectionPolicy). Throws TaskInputError when the rules, the vote or
  * the sections cannot make a valid set; the approval is checked by the caller (rules-approval.js).
  */
 function loadForTasks({ layout, skill, skillMd, targetSections = {} }) {
@@ -176,7 +176,7 @@ function loadForTasks({ layout, skill, skillMd, targetSections = {} }) {
     impossible.push('no kept guard rule; every task needs a guard item');
   if (policy.sections.length < policy.min)
     impossible.push(
-      `${policy.sections.length} section(s) to target; a set needs ${policy.min} distinct ones`,
+      `${policy.sections.length} section(s) to target; a set needs ${policy.min} distinct ones (the target_sections setting can list a skill's own bullet labels)`,
     );
   if (impossible.length)
     throw new TaskInputError(skill, [
