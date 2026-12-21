@@ -51,7 +51,7 @@ test('the example holds the expected default settings', () => {
     judge_max_output_tokens: 9000,
     judge_max_output_tokens_by_seat: { openai: 5000, xai: 37500 },
     judge_concurrency: 3,
-    judge_concurrency_by_seat: { xai: 12 },
+    judge_concurrency_by_seat: { xai: 4 },
     estimate_usd_per_call: {
       subject: 0.078125,
       judge: 0.0625,
@@ -657,7 +657,7 @@ test('judge concurrency: one width per seat, the default for the rest; an entry 
   const defaults = helpers.exampleConfig();
   assert.deepEqual(
     seatsOf(defaults).map((seat) => judgeConcurrency(defaults, seat)),
-    [3, 3, 12],
+    [3, 3, 4],
   );
   const config = helpers.exampleConfig({
     judge_concurrency: 2,

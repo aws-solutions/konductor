@@ -16,6 +16,7 @@
  *               `aws bedrock get-inference-profile` for an inference profile id (`us.`, `global.`, ...), else
  *               `aws bedrock get-foundation-model`. The subject model is a name the `claude` CLI resolves, so it is
  *               not checked here; the first run of stage 1 does
+ *   memory      the free memory holds the widest OpenCode job of the settings (checkMemory); under it is a warning
  *   out folder  bench/out can be written
  *   skills      with --skills: every name has a SKILL.md or is a control
  *
@@ -31,6 +32,7 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const { describeFailure } = require('./bench');
@@ -39,7 +41,12 @@ const {
   parseFlags,
   parseSkillSelection,
 } = require('./lib/cli-args');
-const { ConfigError, loadConfig, rubricWriterModel } = require('./lib/config');
+const {
+  ConfigError,
+  judgeConcurrency,
+  loadConfig,
+  rubricWriterModel,
+} = require('./lib/config');
 const { createLayout } = require('./lib/layout');
 const {
   CredentialError,
@@ -58,6 +65,10 @@ const AWS_TIMEOUT_MS = 60000;
 /** A session shorter than this is a warning: a run of many skills takes hours. */
 const SHORT_SESSION_HOURS = 4;
 const ERROR_CHARS = 300;
+/** The largest resident memory measured for one OpenCode judge or checklist call (its whole process tree). */
+const OPENCODE_CALL_GB = 2.2;
+/** Memory left for the system and the job itself on top of the OpenCode calls. */
+const MEMORY_HEADROOM_GB = 4;
 /** A Bedrock inference profile: an id with a region prefix (`us.anthropic.claude-...`) or an inference profile ARN. */
 const INFERENCE_PROFILE =
   /^(?:(?:us|eu|apac|jp|au|ca|global|us-gov)\.|arn:[^:]+:bedrock:[^:]*:[^:]*:(?:application-)?inference-profile\/)/;
@@ -70,7 +81,8 @@ const CALL_CONFIG = JSON.stringify({ maxTokens: 16 });
 const USAGE = `Usage: node scripts/bench/doctor.js [--config <file>] [--root <dir>] [--skills <a,b>] [--call]
 
 Checks that this host can run the benchmark: Node, the claude and opencode CLIs, the settings file, the AWS
-profile and how long its session lasts, the Bedrock models, and the bench/out folder. Free unless --call is given.
+profile and how long its session lasts, the Bedrock models, the free memory and the bench/out folder. Free unless
+--call is given.
 
   --config <file>  settings file to check instead of bench/config.json
   --root <dir>     repository root to read (default: this checkout)
@@ -295,6 +307,36 @@ async function checkModel({ model, uses, config, profile, run, env, call }) {
       );
 }
 
+/**
+ * Whether the free memory holds the widest OpenCode job of these settings. The judge job runs one OpenCode call per
+ * slot of each seat's pool at once, and the checklists job one per slot of its pool; the check counts the wider of
+ * the two, at OPENCODE_CALL_GB a call, the largest measured. It does not count:
+ *   - the subject runs of the pairs job, which are Claude Code sessions;
+ *   - two jobs running at once, on different skills or of different kinds (launch.js refuses only a job of the same
+ *     kind that shares a skill with a live one), which add up;
+ *   - memory the system would free on demand: os.freemem() is MemAvailable on Linux but free pages only on macOS,
+ *     so a Mac can read lower than it has.
+ */
+function checkMemory(config, freeBytes) {
+  const seats = Object.keys(config.models.judges);
+  const judgeCalls = seats.reduce(
+    (sum, seat) => sum + judgeConcurrency(config, seat),
+    0,
+  );
+  const calls = Math.max(judgeCalls, config.checklist_concurrency);
+  const needGb = calls * OPENCODE_CALL_GB + MEMORY_HEADROOM_GB;
+  const freeGb = freeBytes / 1024 ** 3;
+  const detail = `${freeGb.toFixed(0)} GB free; the widest job runs ${calls} OpenCode calls at once, about ${needGb.toFixed(0)} GB (judge and checklist calls only, not the subject runs)`;
+  return freeGb >= needGb
+    ? result('ok', 'memory', detail)
+    : result(
+        'WARN',
+        'memory',
+        detail,
+        'lower judge_concurrency, judge_concurrency_by_seat and checklist_concurrency in the settings file, or free memory; a host that swaps runs slower than one with narrower pools',
+      );
+}
+
 function checkOutFolder(layout) {
   // The nearest folder that exists is what a run would create bench/out under.
   let folder = layout.outDir;
@@ -357,7 +399,12 @@ async function main(
   argv,
   io,
   env = process.env,
-  { run = proc.run, nodeVersion = process.versions.node, now = Date.now } = {},
+  {
+    run = proc.run,
+    nodeVersion = process.versions.node,
+    now = Date.now,
+    freeMemory = os.freemem,
+  } = {},
 ) {
   try {
     const options = parseFlags(argv, {
@@ -413,6 +460,8 @@ async function main(
             }),
           );
     }
+    // After the models, as the header and the usage text list it; it needs valid settings only.
+    if (config) checks.push(checkMemory(config, freeMemory()));
     checks.push(checkOutFolder(layout));
     if (skills) checks.push(checkSkills(layout, skills));
     io.out(render(checks));
@@ -435,4 +484,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { main, USAGE, SHORT_SESSION_HOURS };
+module.exports = { main, USAGE, SHORT_SESSION_HOURS, OPENCODE_CALL_GB };

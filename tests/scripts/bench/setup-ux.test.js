@@ -23,6 +23,9 @@ const helpers = require('./helpers');
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
 const EXAMPLE = path.join(REPO_ROOT, 'bench', 'config.example.json');
+/** A setting's default, read from the example settings that upgrade-config copies a missing setting from. */
+const exampleValue = (name) =>
+  JSON.parse(fs.readFileSync(EXAMPLE, 'utf8'))[name];
 const SECRET = 'SECRETVALUEDONOTPRINT1234';
 
 function capture() {
@@ -104,6 +107,7 @@ const runDoctor = async (argv, deps) => {
     {
       nodeVersion: '22.11.0',
       now: () => Date.parse('2026-12-15T20:00:00Z'),
+      freeMemory: () => 256 * 1024 ** 3,
       ...deps,
     },
   );
@@ -139,6 +143,81 @@ test('doctor: every check passes, the models are listed for free, and no credent
       seen.some((call) => call.includes('get-inference-profile')),
       'an inference profile id is checked as one',
     );
+  }));
+
+test('doctor: free memory below the widest OpenCode job is a warning with a fix, and narrower pools clear it', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const { run } = fakeRun();
+    const gb = 1024 ** 3;
+    // The example panel at the example widths: the judge job is the widest, one call per slot of every seat.
+    const example = JSON.parse(fs.readFileSync(EXAMPLE, 'utf8'));
+    const judgeCalls = Object.keys(example.models.judges).reduce(
+      (sum, seat) =>
+        sum +
+        (example.judge_concurrency_by_seat[seat] ?? example.judge_concurrency),
+      0,
+    );
+    const needGb = judgeCalls * doctor.OPENCODE_CALL_GB + 4;
+    const low = await runDoctor(['--config', settingsFile(dir)], {
+      run,
+      freeMemory: () => (needGb - 1) * gb,
+    });
+    assert.equal(low.code, 0, 'a warning does not fail the check');
+    assert.match(
+      low.out,
+      new RegExp(
+        `^WARN  memory: ${Math.round(needGb - 1)} GB free; the widest job runs ${judgeCalls} OpenCode calls at once, about ${Math.round(needGb)} GB \\(judge and checklist calls only, not the subject runs\\)$`,
+        'm',
+      ),
+    );
+    assert.match(low.out, /fix: lower judge_concurrency/);
+    assert.match(low.out, /ready to run, with 1 warning\(s\)\./);
+    // The memory row comes after the last model row and before the out folder row, as the header lists them.
+    const labels = low.out
+      .split('\n')
+      .map((line) =>
+        line.match(/^(?:ok|WARN|FAIL) +(model|memory|out folder)\b/),
+      )
+      .filter(Boolean)
+      .map((match) => match[1]);
+    assert.deepEqual(labels.slice(-3), ['model', 'memory', 'out folder']);
+
+    const narrow = await runDoctor(
+      [
+        '--config',
+        settingsFile(dir, (config) => ({
+          ...config,
+          judge_concurrency: 2,
+          judge_concurrency_by_seat: {},
+          checklist_concurrency: 2,
+        })),
+      ],
+      { run, freeMemory: () => (needGb - 1) * gb },
+    );
+    assert.match(narrow.out, /^ok {4}memory: /m);
+
+    // Exactly enough free memory is enough.
+    const exact = await runDoctor(['--config', settingsFile(dir)], {
+      run,
+      freeMemory: () => needGb * gb,
+    });
+    assert.match(exact.out, /^ok {4}memory: /m);
+
+    // A checklist pool wider than the judge job is the widest job, and is what is counted: with one judge call per
+    // seat, 30 checklist calls need more than the narrow judge job does.
+    const wide = await runDoctor(
+      [
+        '--config',
+        settingsFile(dir, (config) => ({
+          ...config,
+          judge_concurrency: 1,
+          judge_concurrency_by_seat: {},
+          checklist_concurrency: 30,
+        })),
+      ],
+      { run, freeMemory: () => 30 * doctor.OPENCODE_CALL_GB * gb },
+    );
+    assert.match(wide.out, /^WARN  memory: .*runs 30 OpenCode calls at once/m);
   }));
 
 test('doctor: a missing CLI, a closed model and a short session are named with a fix, and the exit is 1', () =>
@@ -311,7 +390,10 @@ test('upgrade-config adds a missing setting with its default only with --write, 
       wrote.out,
     );
     const after = JSON.parse(fs.readFileSync(file, 'utf8'));
-    assert.equal(after.checklist_concurrency, 4);
+    assert.equal(
+      after.checklist_concurrency,
+      exampleValue('checklist_concurrency'),
+    );
     assert.equal(after.max_usd, 12);
     assert.equal(after.aws_profile, 'bench-test');
     assert.deepEqual(
@@ -344,7 +426,7 @@ test('upgrade-config --write on a symbolic link writes the file it points to, ke
     assert.ok(fs.lstatSync(link).isSymbolicLink(), 'the link stays a link');
     assert.equal(
       JSON.parse(fs.readFileSync(target, 'utf8')).checklist_concurrency,
-      4,
+      exampleValue('checklist_concurrency'),
     );
     assert.equal(fs.statSync(target).mode & 0o777, 0o644);
   }));

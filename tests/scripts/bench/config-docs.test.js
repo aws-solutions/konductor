@@ -17,6 +17,13 @@ const helpers = require('./helpers');
 const REPO_ROOT = path.join(__dirname, '..', '..', '..');
 const README = path.join(REPO_ROOT, 'scripts', 'bench', 'README.md');
 const EXAMPLE = JSON.parse(fs.readFileSync(EXAMPLE_CONFIG_FILE, 'utf8'));
+/** The pool widths the fixture settings pin, apart from the example's defaults. */
+const FIXTURE_WIDTHS = {
+  subject_concurrency: 6,
+  checklist_concurrency: 4,
+  judge_concurrency: 8,
+  judge_concurrency_by_seat: { xai: 12 },
+};
 const FIXTURE_SETTINGS = path.join(
   helpers.fixtureRoot(),
   'bench',
@@ -137,7 +144,20 @@ test('--help shows the example max_usd as the default of --max-usd', () => {
 test('the fixture repository has a committed bench/config.json with the key structure of the example', () => {
   const fixture = JSON.parse(fs.readFileSync(FIXTURE_SETTINGS, 'utf8'));
   assert.deepEqual(keyStructure(fixture), keyStructure(EXAMPLE));
-  assert.deepEqual(fixture, EXAMPLE, 'it holds the example values');
+  // The fixture pins its own pool widths, so the tests that count calls in flight or money held at once do not
+  // follow the example's defaults. Every other setting holds the example value.
+  assert.deepEqual(
+    { ...fixture, ...FIXTURE_WIDTHS },
+    { ...EXAMPLE, ...FIXTURE_WIDTHS },
+    'it holds the example values',
+  );
+  assert.deepEqual(
+    Object.fromEntries(
+      Object.keys(FIXTURE_WIDTHS).map((key) => [key, fixture[key]]),
+    ),
+    FIXTURE_WIDTHS,
+    'it pins the pool widths',
+  );
   // The root .gitignore entry for bench/config.json must not hide the fixture copy. A path that is not ignored
   // makes check-ignore exit 1.
   assert.throws(
