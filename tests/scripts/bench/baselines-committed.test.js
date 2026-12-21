@@ -51,10 +51,7 @@ const SKILLS_WITH_REFUSED_AGENT = [];
 
 // Skills whose rules.json was written from an older SKILL.md, so `plan` shows them as `rules stale`. A SKILL.md edit
 // that leaves another skill stale fails here: freeze that skill again from the rules writer, or add it to this list.
-const SKILLS_WITH_STALE_RULES = [
-  'frontend-review',
-  'non-functional-requirements',
-];
+const SKILLS_WITH_STALE_RULES = [];
 
 test('every committed baseline passes the per-skill format check against the live skills/', () => {
   const { problems, skillCount } = verifyBaselines(layout);

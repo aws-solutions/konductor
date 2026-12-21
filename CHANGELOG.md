@@ -30,11 +30,11 @@ reference.
   `plan` prices the dose ladder and adds both controls to a selection that names a skill (`--no-controls`,
   or `NO_CONTROLS=1` for `run-loop.sh`, leaves them out). The default `max_usd` is 50. The `vote` job
   refuses a skill that already has an `approval.json`.
-  44 skill baselines (36 stale skills and 8 skills `main` edited) were frozen again from the rules writer,
+  46 skill baselines (38 stale skills and 8 skills `main` edited) were frozen again from the rules writer,
   `trim` removed the easy tasks of 33 skills after trusted runs, and `bench/exclusions.json` is now empty.
-  55 of 57 baselines plan as ready; `frontend-review` and `non-functional-requirements` stay `rules stale`.
+  All 57 baselines plan as ready.
   The `target_sections` setting lists a skill's own sections (bullet labels of `SKILL.md`) when its
-  headings are too few for a task set; `finish-baseline.js` reads it from `--config` or `bench/config.json`.
+  headings are too few for a task set (`frontend-review` and `non-functional-requirements` use it); `finish-baseline.js` reads it from `--config` or `bench/config.json`.
   Run `upgrade-config.js --write` to add it to an existing settings file.
 
 ## [2.1.0] - 2026-12-07

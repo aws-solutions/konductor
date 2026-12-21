@@ -1,104 +1,104 @@
 {
   "format_version": 1,
   "skill": "frontend-review",
-  "skill_md_sha256": "cc3cc89a6fafd0ba8c88e939f1080ff945713d5c7aad6061fa2940561bebb48f",
-  "request_context": "A request to review a set of frontend code changes for design-system compliance, form handling patterns, type safety and test quality before they go to a teammate for approval.",
+  "skill_md_sha256": "37c83fda6462f2a40c42462b037f4dcc8dc54d159d9b9e73175e86ad2cdc89a6",
+  "request_context": "A request to review a set of React and TypeScript frontend changes built on the Cloudscape design system for problems before they go to a teammate for code review.",
   "rules": [
     {
       "id": "frontend-review-r01",
       "source_quote": "Native HTML element used instead of Cloudscape component",
       "class": "useful",
-      "outcome": "Flags raw HTML elements (generic containers, text spans, inputs, buttons, anchors) used where a design-system component exists as a blocking problem, and names the component that should replace each.",
-      "why": "Native elements bypass the design system's theming, accessibility and consistency, and they slip through if not called out.",
-      "scenario_hint": "Diff that renders layout or text with plain HTML containers and spans or native form controls."
+      "outcome": "Flags raw HTML elements such as div, button, input or table, used where a design-system component exists, as a blocking problem that must be fixed before approval.",
+      "why": "Raw elements break the consistent look, accessibility and theming that the design system provides.",
+      "scenario_hint": "Diff where a new settings page renders a plain div wrapper and a plain button for its actions."
     },
     {
       "id": "frontend-review-r02",
       "source_quote": "Inline style used (`style={{}}`)",
       "class": "useful",
-      "outcome": "Flags inline style attributes in components as a blocking problem and recommends design-system spacing or layout components instead.",
-      "why": "Inline styles break design-system consistency and are hard to theme or maintain.",
-      "scenario_hint": "Diff where a component sets margins or colors through inline style objects."
+      "outcome": "Flags any style object passed directly on a JSX element as a blocking problem, and points to the design system's layout and spacing components instead.",
+      "why": "Ad hoc inline styling drifts from the design system and breaks under theme or density changes.",
+      "scenario_hint": "Component change that sets margins and colors through a style object on JSX elements."
     },
     {
       "id": "frontend-review-r03",
       "source_quote": "Form state managed with `useState` instead of React Hook Form",
       "class": "useful",
-      "outcome": "Flags form values and validation tracked in hand-rolled component state or custom hooks, rather than the project's form library, as a blocking problem.",
-      "why": "Ad hoc form state duplicates library features and creates inconsistent, bug-prone validation and re-render behavior.",
-      "scenario_hint": "Diff adding a form whose fields are held in separate local state variables."
+      "outcome": "Flags form field values or form errors held in plain component state hooks rather than in React Hook Form as a blocking problem.",
+      "why": "Hand-rolled form state loses consistent validation, dirty tracking and shared context across form sections.",
+      "scenario_hint": "New form component that tracks each input's value and error message in separate local state hooks."
     },
     {
       "id": "frontend-review-r04",
-      "source_quote": "Zod validation used — not manual validation",
+      "source_quote": "`any` type in production code",
       "class": "useful",
-      "outcome": "Flags hand-written validation logic where a schema-based validation library should define the rules, and recommends moving the rules into a schema.",
-      "why": "Manual validation drifts from the schema and is inconsistent and untested.",
-      "scenario_hint": "Diff with if-statements checking field values and setting error messages by hand."
+      "outcome": "Flags use of TypeScript's unchecked catch-all type in non-test source code as a blocking problem and proposes a concrete type in its place.",
+      "why": "The catch-all type silently disables type checking and lets runtime errors through.",
+      "scenario_hint": "Diff where an API response handler's parameter is declared with the unchecked catch-all type."
     },
     {
       "id": "frontend-review-r05",
-      "source_quote": "`any` type in production code",
+      "source_quote": "Test passes only due to implementation detail coupling",
       "class": "useful",
-      "outcome": "Flags use of the untyped escape-hatch type in non-test code as a blocking problem and suggests a concrete type.",
-      "why": "It disables type checking and hides bugs that compile cleanly.",
-      "scenario_hint": "Diff where a handler or prop is typed as any in production code."
+      "outcome": "Flags tests that pass only because they inspect internal hook calls, mocks of internals or DOM structure, rather than user-visible behaviour, as a blocking problem.",
+      "why": "Such tests stay green when behaviour breaks and fail on harmless refactors.",
+      "scenario_hint": "Test file that asserts a form hook was called with certain arguments instead of checking what the user sees."
     },
     {
       "id": "frontend-review-r06",
       "source_quote": "Missing explicit type on `useForm` call",
       "class": "useful",
-      "outcome": "Notes form setup calls that lack an explicit form-values type argument as a should-fix issue, rather than relying on inference.",
-      "why": "Without explicit types, field names and values are not checked and type errors go unnoticed.",
-      "scenario_hint": "Diff creating a form instance without a generic type parameter."
+      "outcome": "Points out a React Hook Form setup call that has no explicit generic type for the form values, as a should-fix issue.",
+      "why": "Without an explicit form-value type, field names and values are not checked by the compiler.",
+      "scenario_hint": "Form component that initializes React Hook Form without declaring a type for its values."
     },
     {
       "id": "frontend-review-r07",
-      "source_quote": "Dynamic column count in `ColumnLayout` (causes layout shift)",
+      "source_quote": "Hardcoded validation message instead of constraint constant",
       "class": "useful",
-      "outcome": "Flags grid layouts whose column count changes with data or conditions as a should-fix issue because it shifts the layout, and recommends a fixed count.",
-      "why": "Variable columns cause visible layout jumps for users.",
-      "scenario_hint": "Diff where the number of columns is computed from the item count."
+      "outcome": "Points out validation error messages or limits written as literal strings or numbers inline, and recommends moving them to shared named constants, as a should-fix issue.",
+      "why": "Duplicated literal messages and limits drift apart and become inconsistent across forms.",
+      "scenario_hint": "Validation schema with inline error text such as 'Name must be under 50 characters' and a literal length limit."
     },
     {
       "id": "frontend-review-r08",
-      "source_quote": "Test assertions check existence but not actual values",
+      "source_quote": "Event handler not memoized (causes unnecessary re-renders)",
       "class": "useful",
-      "outcome": "Points out tests that only assert something is present or rendered without checking the actual content or values, and asks for assertions on real values.",
-      "why": "Existence-only assertions pass even when the output is wrong.",
-      "scenario_hint": "Diff adding component tests that only check an element is in the document."
+      "outcome": "Points out event handlers recreated on every render and passed to child components, recommends memoizing them, and explains the extra re-renders this causes.",
+      "why": "Unstable handler references re-render children needlessly and hurt performance in large forms and tables.",
+      "scenario_hint": "Table component that passes freshly defined inline arrow-function handlers to many row children."
     },
     {
       "id": "frontend-review-r09",
-      "source_quote": "Event handler not memoized (causes unnecessary re-renders)",
+      "source_quote": "Test assertions check existence but not actual values",
       "class": "useful",
-      "outcome": "Flags event handlers recreated on every render and passed to children as a should-fix issue, recommending memoization.",
-      "why": "Unstable handlers cause unnecessary re-renders.",
-      "scenario_hint": "Diff with inline arrow-function handlers passed to child components."
+      "outcome": "Points out tests that only assert an element or result is present or defined, without checking its concrete content or value, as a should-fix issue.",
+      "why": "Presence-only assertions pass even when the rendered or computed value is wrong.",
+      "scenario_hint": "Tests that only check that a rendered element exists or that a helper's return value is defined."
     },
     {
       "id": "frontend-review-r10",
-      "source_quote": "Error states tested",
+      "source_quote": "calls out pattern violations, unnecessary complexity, and missing test coverage",
       "class": "generic",
-      "outcome": "Notes when error and edge-case paths, such as validation failures, have no test coverage and recommends adding tests for them.",
-      "why": "Untested failure paths regress silently.",
-      "scenario_hint": "Any request to review frontend changes that include tests."
+      "outcome": "Gives a direct, candid assessment that names concrete problems with their file locations, including needless complexity and untested code, rather than softened or vague praise.",
+      "why": "A vague or flattering review lets real defects slip through to the teammate's review.",
+      "scenario_hint": "Any request to review frontend changes before they go to code review."
     },
     {
       "id": "frontend-review-r11",
-      "source_quote": "No unused code or imports",
-      "class": "generic",
-      "outcome": "Points out unused imports, variables, dead code and needless wrapper components that should be removed.",
-      "why": "Dead code adds noise and maintenance burden.",
-      "scenario_hint": "Any request to review frontend changes."
+      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
+      "class": "style",
+      "outcome": "Findings are grouped and ordered from most to least severe, with must-fix issues clearly separated from should-fix and optional improvements.",
+      "why": "",
+      "scenario_hint": "Any request to review frontend changes before they go to code review."
     },
     {
       "id": "frontend-review-r12",
-      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
+      "source_quote": "unless `scope_confirmed` is true, in which case report all the findings and leave fixing to the caller, without asking",
       "class": "style",
-      "outcome": "Findings are ordered from most to least severe, with blocking issues clearly separated from should-fix and optional ones.",
+      "outcome": "The review ends by asking whether the author wants the issues fixed, except when the requester has said they only want the report, in which case it lists all findings and does not ask.",
       "why": "",
-      "scenario_hint": "Any request to review frontend changes."
+      "scenario_hint": "Review request where the requester states up front that they only want the findings reported and will handle fixes themselves."
     }
   ]
 }

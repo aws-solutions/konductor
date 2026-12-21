@@ -1,21 +1,21 @@
 {
   "format_version": 1,
   "skill": "frontend-review",
-  "batch": "rules-c2",
+  "batch": "rules-w2",
   "rules": {
     "frontend-review-r01": {
       "class": "useful",
-      "kept": true,
+      "kept": false,
       "bucket": "value"
     },
     "frontend-review-r02": {
       "class": "useful",
-      "kept": true,
+      "kept": false,
       "bucket": "value"
     },
     "frontend-review-r03": {
       "class": "useful",
-      "kept": true,
+      "kept": false,
       "bucket": "value"
     },
     "frontend-review-r04": {
@@ -30,7 +30,7 @@
     },
     "frontend-review-r06": {
       "class": "useful",
-      "kept": false,
+      "kept": true,
       "bucket": "value"
     },
     "frontend-review-r07": {
@@ -45,7 +45,7 @@
     },
     "frontend-review-r09": {
       "class": "useful",
-      "kept": false,
+      "kept": true,
       "bucket": "value"
     },
     "frontend-review-r10": {
@@ -54,9 +54,9 @@
       "bucket": "guard"
     },
     "frontend-review-r11": {
-      "class": "generic",
+      "class": "style",
       "kept": true,
-      "bucket": "guard"
+      "bucket": "format"
     },
     "frontend-review-r12": {
       "class": "style",
@@ -68,7 +68,7 @@
     "frontend-review-rules-1": {
       "1": {
         "bucket": "value",
-        "rule_id": "frontend-review-r03"
+        "rule_id": "frontend-review-r04"
       },
       "2": {
         "bucket": "value",
@@ -76,29 +76,7 @@
       },
       "3": {
         "bucket": "value",
-        "rule_id": "frontend-review-r01"
-      },
-      "4": {
-        "bucket": "guard",
-        "rule_id": "frontend-review-r10"
-      },
-      "5": {
-        "bucket": "guard",
-        "rule_id": "frontend-review-r11"
-      }
-    },
-    "frontend-review-rules-2": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "frontend-review-r01"
-      },
-      "2": {
-        "bucket": "value",
-        "rule_id": "frontend-review-r02"
-      },
-      "3": {
-        "bucket": "value",
-        "rule_id": "frontend-review-r08"
+        "rule_id": "frontend-review-r06"
       },
       "4": {
         "bucket": "guard",
@@ -106,7 +84,33 @@
       },
       "5": {
         "bucket": "format",
-        "rule_id": "frontend-review-r12"
+        "rule_id": "frontend-review-r11"
+      }
+    },
+    "frontend-review-rules-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "frontend-review-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "frontend-review-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "frontend-review-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "frontend-review-r09"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "frontend-review-r10"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "frontend-review-r11"
       }
     },
     "frontend-review-rules-3": {
@@ -116,18 +120,48 @@
       },
       "2": {
         "bucket": "value",
-        "rule_id": "frontend-review-r08"
+        "rule_id": "frontend-review-r05"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "frontend-review-r08"
+        "rule_id": "frontend-review-r09"
       },
       "4": {
-        "bucket": "guard",
-        "rule_id": "frontend-review-r10"
+        "bucket": "value",
+        "rule_id": "frontend-review-r09"
       },
       "5": {
         "bucket": "guard",
+        "rule_id": "frontend-review-r10"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "frontend-review-r12"
+      }
+    },
+    "frontend-review-rules-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "frontend-review-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "frontend-review-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "frontend-review-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "frontend-review-r09"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "frontend-review-r10"
+      },
+      "6": {
+        "bucket": "format",
         "rule_id": "frontend-review-r11"
       }
     },
@@ -138,55 +172,37 @@
       },
       "2": {
         "bucket": "value",
-        "rule_id": "frontend-review-r08"
+        "rule_id": "frontend-review-r04"
       },
       "3": {
         "bucket": "value",
         "rule_id": "frontend-review-r08"
       },
       "4": {
+        "bucket": "value",
+        "rule_id": "frontend-review-r08"
+      },
+      "5": {
         "bucket": "guard",
         "rule_id": "frontend-review-r10"
       },
-      "5": {
+      "6": {
         "bucket": "format",
-        "rule_id": "frontend-review-r12"
+        "rule_id": "frontend-review-r11"
       }
     },
     "frontend-review-rules-6": {
       "1": {
         "bucket": "value",
-        "rule_id": "frontend-review-r01"
-      },
-      "2": {
-        "bucket": "value",
         "rule_id": "frontend-review-r05"
       },
-      "3": {
-        "bucket": "value",
-        "rule_id": "frontend-review-r03"
-      },
-      "4": {
-        "bucket": "guard",
-        "rule_id": "frontend-review-r11"
-      },
-      "5": {
-        "bucket": "format",
-        "rule_id": "frontend-review-r12"
-      }
-    },
-    "frontend-review-rules-7": {
-      "1": {
-        "bucket": "value",
-        "rule_id": "frontend-review-r02"
-      },
       "2": {
         "bucket": "value",
-        "rule_id": "frontend-review-r01"
+        "rule_id": "frontend-review-r09"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "frontend-review-r03"
+        "rule_id": "frontend-review-r09"
       },
       "4": {
         "bucket": "value",
@@ -194,29 +210,63 @@
       },
       "5": {
         "bucket": "guard",
+        "rule_id": "frontend-review-r10"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "frontend-review-r12"
+      }
+    },
+    "frontend-review-rules-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "frontend-review-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "frontend-review-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "frontend-review-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "frontend-review-r06"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "frontend-review-r10"
+      },
+      "6": {
+        "bucket": "format",
         "rule_id": "frontend-review-r11"
       }
     },
     "frontend-review-rules-8": {
       "1": {
         "bucket": "value",
-        "rule_id": "frontend-review-r05"
+        "rule_id": "frontend-review-r04"
       },
       "2": {
         "bucket": "value",
-        "rule_id": "frontend-review-r01"
+        "rule_id": "frontend-review-r04"
       },
       "3": {
         "bucket": "value",
-        "rule_id": "frontend-review-r08"
+        "rule_id": "frontend-review-r09"
       },
       "4": {
-        "bucket": "guard",
-        "rule_id": "frontend-review-r10"
+        "bucket": "value",
+        "rule_id": "frontend-review-r09"
       },
       "5": {
         "bucket": "guard",
-        "rule_id": "frontend-review-r11"
+        "rule_id": "frontend-review-r10"
+      },
+      "6": {
+        "bucket": "format",
+        "rule_id": "frontend-review-r12"
       }
     }
   }

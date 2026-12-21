@@ -1,0 +1,130 @@
+{
+  "format_version": 1,
+  "skill": "non-functional-requirements",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-21T07:46:04.800Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "d69574afaf2d2d53b16e5a130cb73bd96eeeeb80f7390d241429014c8c2cde32",
+  "scenarios": [
+    {
+      "id": "non-functional-requirements-rules-1",
+      "title": "Analytics dashboard API with slow CSV exports",
+      "target_section": "Performance",
+      "prompt": "QA wants to start writing load tests for Pulsewave next sprint, and they keep asking me what the targets are. Can you turn the design notes below into proper measurable targets they can test against?\n\n---\nPulsewave Campaign Analytics: design notes v0.3\n\nOverview: B2B marketing analytics. Customers log in to a dashboard to see campaign metrics and build audience segments.\n\nAPI surface:\n- GET /campaigns/{id}/metrics: dashboard tiles (impressions, CTR, spend). Served from Redis cache with Postgres fallback.\n- GET /segments/{id}: segment detail view.\n- POST /segments: create an audience segment from filter rules.\n- PATCH /segments/{id}: edit filters.\n\nTraffic: Monday 09:00 CET is our peak. We see roughly 1,200 req/s on the read endpoints and around 80 req/s on segment creates and edits.\n\nExports: users can request a CSV export of raw event data, up to 5 million rows. The request goes onto a queue, a worker builds the file in S3, and the user gets an email with a link. Today large exports sometimes take over an hour, and support gets complaints.\n\nNon-goals for v1: real-time streaming metrics.\n\nQuality notes from the PM: dashboards should feel snappy, segment saves should be quick, and exports shouldn't take forever.\n\nStack: ECS Fargate, Postgres 15 (RDS), Redis, SQS.\n---\n\nWe don't have hard numbers from product beyond the traffic figures, so fill the gaps sensibly.",
+      "rubric": [
+        "Gives separate latency targets for the dashboard read endpoints (metrics tiles, segment detail) and for the segment create/edit writes, each with both a median and a 99th-percentile figure in milliseconds.",
+        "States a throughput target for reads tied to the roughly 1,200 req/s Monday peak and a separate throughput target for writes tied to the roughly 80 req/s figure.",
+        "Gives the CSV export a completion-time percentile (for example, 95% of exports up to 5 million rows finish within a stated number of minutes) instead of treating it as a request latency.",
+        "For each performance target, names how it would be verified, such as a load test at the stated peak rate, a latency percentile metric from monitoring, or job start/finish timestamps for exports.",
+        "Latency and export-time numbers that the assistant chose itself are flagged as assumptions where they appear and each gets a short reason, while the 1,200 and 80 req/s figures are attributed to the design notes.",
+        "No target is left as \"snappy\", \"quick\", or \"shouldn't take forever\"; every target is a number with a unit."
+      ],
+      "why_skill_matters": "The notes describe interactive reads and writes with known peak rates alongside an asynchronous export job, and the only quality statements are vague adjectives from the PM. This makes it matter to split targets by operation type with percentiles and throughput, to give the export a completion percentile, to say how each target is tested, and to mark the latency numbers the assistant invents as assumptions, since the doc supplies only traffic figures."
+    },
+    {
+      "id": "non-functional-requirements-rules-2",
+      "title": "Nightly water-bill statement run after a merger",
+      "target_section": "Performance",
+      "prompt": "Need measurable NFRs for the statement run that I can drop into Thursday's design review deck. Keep it tight. Notes from the design doc:\n\nRivermark Water: Statement Generation Service\n\n- Every night we generate PDF statements for all active accounts and hand them to the print vendor.\n- Active accounts today: 2.4 million.\n- The run starts at 01:00 and has to be finished by 05:00. All of this is Europe/Berlin local time. The print vendor's truck collects at 05:30 and that slot is contractually fixed.\n- After the merger with Talbach Stadtwerke closes, account volume grows about 30% over the next two years.\n- Rendering uses a commercial PDF engine. We have licences for 8 render workers and procurement says no more licences this financial year.\n- Prototype test last month on the 8 workers: 180 statements per second sustained.\n- Failed statements get retried once at the end of the run.\n- Output goes to an SFTP drop for the vendor.\n\nDesign doc currently says \"statement run must be timely and robust\". My manager wants that replaced with real numbers.",
+      "rubric": [
+        "Gives the statement run a finish deadline of 05:00 and explicitly names the Europe/Berlin time zone.",
+        "States a required sustained rate in statements per second (or per hour) derived from 2.4 million accounts over the four-hour 01:00 to 05:00 window, roughly 167 per second.",
+        "Works out that after about 30% growth (roughly 3.1 million accounts) the run needs around 217 statements per second, which exceeds the 180 per second measured on 8 workers.",
+        "Keeps the 05:00 deadline and the 8-licence worker cap as given and raises the post-merger shortfall as an unresolved issue for the team, instead of moving the deadline, assuming extra workers, or inventing a faster rate.",
+        "Says how the deadline and the rate would be proven, for example run start/finish timestamps per night, a statements-per-second metric, or a full-volume rehearsal at post-merger size.",
+        "\"Timely and robust\" is not kept as a target; the deadline, rate and retry behaviour are expressed as numbers with units."
+      ],
+      "why_skill_matters": "The doc describes a nightly batch with a fixed window, a time zone, a current volume, a growth figure and a hard worker cap with a measured rate. Today's volume fits, but the post-merger volume does not. This makes it matter to state the deadline with its time zone and a required rate, to say how they are verified, and to check rate times window against grown volume, flagging the gap without altering the fixed limits."
+    },
+    {
+      "id": "non-functional-requirements-rules-3",
+      "title": "HR self-service portal that \"should be highly available\"",
+      "target_section": "Availability",
+      "prompt": "hey, our architecture board bounced the HR portal design because the quality section is basically empty. can you write up proper measurable targets from what we have? here's the whole thing, it's not much:\n\n\"PeopleDesk is the internal self-service portal for leave requests, payslips and bank detail changes. About 6,000 employees across the UK and India use it. Usage spikes on the 25th of each month when payroll cutoff happens, because people rush to submit leave and bank changes before the cutoff at 17:00 UK time.\n\nArchitecture: React frontend, Java Spring Boot backend on two VMs behind a load balancer, single Postgres instance. Nightly full backup at 02:00 UTC to object storage.\n\nQuality: The portal should be highly available. We need good logging. Logs go to CloudWatch and are kept for a while. We added OpenTelemetry to the backend but haven't really configured it yet.\"\n\nthat's literally it. the board said they want numbers they can hold us to.",
+      "rubric": [
+        "Gives PeopleDesk an uptime target as a percentage (possibly stricter around the 25th payroll cutoff) instead of \"highly available\".",
+        "Gives a recovery time target and a maximum data-loss target, and notes that a single nightly 02:00 UTC backup on one Postgres instance would allow up to about a day of lost bank-detail or leave changes unless the backup approach changes.",
+        "Names specific metrics to collect for the portal (for example, error rate, request latency, submissions during the payroll cutoff), a concrete retention period for the CloudWatch logs, and a percentage of requests to trace with OpenTelemetry.",
+        "Since the doc gives no figures, the uptime, recovery, data-loss, log retention and trace percentage values are each flagged at the point of use as the assistant's own assumption, with a one-line reason for each.",
+        "\"Highly available\", \"good logging\" and \"kept for a while\" are all replaced with numbers; none remain as targets."
+      ],
+      "why_skill_matters": "The design is sparse: it says only \"highly available\" and \"good logging\", mentions logs kept \"for a while\" and unconfigured OpenTelemetry, and gives a backup schedule that implies a large data-loss window. This makes it matter to express availability as a percentage with recovery and data-loss targets, to define metrics, log retention and trace sampling, and to mark every chosen number as an assumption since the doc offers none."
+    },
+    {
+      "id": "non-functional-requirements-rules-4",
+      "title": "EU telehealth booking app under GDPR and SOC 2",
+      "target_section": "Security",
+      "prompt": "We're a small team building CareSlot, a telehealth booking app. Our investor's security consultant reviewed the design and said the security part is \"aspirational, not testable\". Could you rewrite it as concrete, measurable targets? Here's the relevant part of the design doc:\n\n**CareSlot – Security & Compliance (draft)**\n\nCareSlot lets patients in Germany, Austria and the Netherlands book video consultations with licensed clinicians. Clinicians write consultation notes, which may include diagnoses and prescriptions. Patients can upload photos and documents (e.g. previous lab results).\n\nData stores:\n- Postgres (AWS eu-central-1) for accounts, bookings, consultation notes\n- S3 (eu-central-1) for uploaded files\n- Video sessions go through a third-party WebRTC provider; we don't store recordings\n\nUsers: ~40,000 patients, ~600 clinicians, 5 internal support staff with admin access.\n\nCurrent login: email + password for everyone. We're planning to \"add something stronger\" before launch.\n\nCompliance: we must comply with GDPR, since we process health data. We're aiming for a SOC 2 Type II report next year because hospital partners are asking for it.\n\nSecurity statement: \"All data will be secure and encrypted. Access will be appropriately restricted. We will respond to incidents promptly.\"\n\nPlease be specific enough that the consultant can't call it aspirational again.",
+      "rubric": [
+        "Names a concrete authentication method for each user group (patients, clinicians, the 5 admin support staff), for example OIDC with mandatory MFA for clinicians and admins, instead of leaving \"add something stronger\".",
+        "Specifies named encryption standards for the Postgres and S3 data at rest (for example AES-256 with KMS-managed keys) and for data in transit (for example TLS 1.2 or higher).",
+        "Ties GDPR duties to specific articles (for example Art. 9 for health data, Art. 32 security of processing, Art. 33 breach notification) and the SOC 2 goal to specific Trust Services Criteria identifiers (for example CC6.1, CC7.2).",
+        "Intervals the assistant picked, such as key rotation period, vulnerability scan frequency, session timeout, or access review cadence, are flagged as assumptions with a reason, while the 72-hour breach notification is cited to GDPR Art. 33 rather than presented as a design figure.",
+        "Each security target states how it is proven, such as a penetration test, a TLS configuration scan, an IAM/access review record, or SOC 2 auditor evidence.",
+        "\"Secure and encrypted\", \"appropriately restricted\" and \"promptly\" do not survive as targets; each is replaced with a concrete number, standard or control."
+      ],
+      "why_skill_matters": "The doc names GDPR and SOC 2, stores health data in Postgres and S3, has an undecided login method, and states security only in vague terms. This makes it matter to name the authentication and encryption standards, map each compliance regime to specific articles or criteria, give each target a verification method, and separate assistant-chosen intervals from figures that come from the regulation."
+    },
+    {
+      "id": "non-functional-requirements-rules-5",
+      "title": "Courier dispatch tiers with autoscaling and a compute budget",
+      "target_section": "Scalability",
+      "prompt": "Turn this into measurable NFRs, focus on scaling. Finance is watching the bill.\n\nDispatch platform (regional food delivery), arch summary:\n\nComponents\n1. Order API: ECS service, receives orders from restaurant tablets + customer app. ~0.5 vCPU tasks, approx $0.08/hour per task.\n2. Matching workers: consume order events from SQS, assign couriers. approx $0.05/hour per task.\n3. Live tracking: websocket service, pushes courier positions to customer apps. One open connection per active order. approx $0.08/hour per task. Each task tested fine with 2,000 connections.\n4. Redis cluster (fixed size): $600/month.\n\nLoad\n- Peak: Fri/Sat 19:00-21:00, ~900 orders/min\n- Off-peak: overnight, ~60 orders/min\n- Monthly volume ~1.1M orders\n\nBudget\n- Finance approved $14,000/month for all compute for this platform.\n\nScaling\n- Autoscaling enabled on all ECS services.\n- Should scale elastically with demand.\n\nThat's all the doc says.",
+      "rubric": [
+        "For the Order API, gives a lower and an upper bound on task count and the metric levels (for example CPU percentage or requests per task) at which tasks are added and at which they are removed.",
+        "Gives the matching workers and the live tracking service their own task bounds and add/remove triggers suited to them, such as SQS queue depth or message age for workers and open connections per task (relative to the tested 2,000) for tracking.",
+        "States the $14,000 monthly compute ceiling and a unit cost such as dollars per thousand orders based on the ~1.1M monthly orders.",
+        "Checks that the chosen maximum task counts at the given hourly prices, plus the $600 Redis, fit inside $14,000 a month, and says so explicitly.",
+        "Task bounds and trigger thresholds the assistant chose are flagged as assumptions where they appear, each with a short reason, since the doc only says autoscaling is enabled.",
+        "\"Scale elastically with demand\" is not left as the target; every scaling statement carries a number."
+      ],
+      "why_skill_matters": "The doc has three autoscaled tiers with per-task prices, peak and off-peak load, a tested connection limit and a monthly budget, but no scaling numbers. This makes it matter to give each tier its own bounds and up/down triggers, to set a budget and unit cost, to check that maximum capacity fits the budget, and to mark the invented thresholds as assumptions."
+    },
+    {
+      "id": "non-functional-requirements-rules-6",
+      "title": "Sneaker marketplace after an unnoticed checkout outage",
+      "target_section": "Observability",
+      "prompt": "Context: last month during a limited sneaker drop, checkout was failing for about 40 minutes before anyone noticed. A customer tweeted at us before any alert fired. The incident review flagged our design doc as having no measurable observability or scaling targets, and our SRE lead asked me to fix that. Here's the current architecture section:\n\n> **KickVault Marketplace: Architecture**\n>\n> Services (Go, on Kubernetes):\n> - catalog: product listings, search\n> - cart\n> - checkout: orchestrates order creation\n> - payments-adapter: talks to Adyen\n> - notifications: email/push\n>\n> Async: order events go through Kafka. The notifications and fulfilment consumers are autoscaled with KEDA based on consumer lag.\n>\n> Traffic: normal ~300 req/s; during drops we've seen ~3,000 req/s for 10–15 minutes.\n>\n> Ops: services log to Loki, and we have Jaeger set up for tracing. Grafana dashboards exist for some services. On-call gets paged via PagerDuty.\n\nCan you give me the targets section I should add? I'd like it to be something the SRE lead can actually check during the next game day.",
+      "rubric": [
+        "Lists specific metrics that must be collected for KickVault, including checkout error rate and payments-adapter latency or error rate, plus Kafka consumer lag.",
+        "Gives a concrete retention period for the Loki logs and a concrete sampling percentage for Jaeger traces (possibly higher for checkout or for errored requests).",
+        "Says how the observability targets are verified, for example a game-day test that injects checkout failures and confirms a PagerDuty page fires within a stated number of minutes, addressing the 40-minute gap.",
+        "For the KEDA-scaled notifications and fulfilment consumers, gives lower and upper replica counts and the consumer-lag levels that trigger adding and removing replicas.",
+        "States how the scaling targets would be proven, for example a load test replaying a ~3,000 req/s drop and checking lag stays under the stated threshold.",
+        "No target is phrased as \"good visibility\", \"comprehensive logging\" or \"alert quickly\"; detection time, retention, sampling and lag limits are all numbers."
+      ],
+      "why_skill_matters": "The architecture mentions Loki, Jaeger and KEDA only in passing, with no metrics, retention, sampling or scaling numbers, and a recent incident went undetected for 40 minutes. This makes it matter to define required metrics, log retention and trace sampling, to give the KEDA consumers bounds and lag triggers, and to say how each target is checked at the game day."
+    },
+    {
+      "id": "non-functional-requirements-rules-7",
+      "title": "Payment gateway whose unit cost overshoots the budget",
+      "target_section": "Cost",
+      "prompt": "I'm writing up the NFRs for our merchant payment gateway before the FinOps and architecture sign-off. Inputs below. Please produce measurable targets for performance and cost, they're the two areas the reviewers care about.\n\n**Gateway summary**\n- Small and mid-size merchants call us to authorise card payments.\n- POST /v2/authorize: authorises a card payment, writes a payment record.\n- GET /v2/payments/{id}: merchants poll payment status.\n- Card networks require us to return an authorisation response within 800 ms end to end, otherwise the network times out the transaction.\n- Peak load: ~2,500 authorisations/sec at Black Friday; status lookups run about 4x authorisation volume.\n\n**Volume and money**\n- Expected volume: 40 million authorisations per month by Q3.\n- Infra budget from the CFO: $18,000/month, all-in. This is a hard cap, already in the annual plan.\n- FinOps spreadsheet estimate for the current architecture: $0.55 per thousand authorisations (compute, DB, network, HSM calls).\n\n**Design doc wording today**\n\"The gateway must be fast and cost-efficient.\"",
+      "rubric": [
+        "States the $18,000 monthly ceiling and a target cost per thousand authorisations.",
+        "Multiplies the $0.55 per thousand estimate by 40 million authorisations to get about $22,000 a month and states that this exceeds the $18,000 cap.",
+        "Keeps both the $18,000 cap and the $0.55 estimate as given and raises the roughly $4,000 gap as an unresolved item for FinOps/architecture to decide, rather than quietly setting a lower unit-cost target to make it fit.",
+        "Gives authorize and status lookup their own latency targets (median and 99th percentile) with authorize kept within the 800 ms card-network limit, plus separate throughput targets (about 2,500/s for authorize and about 10,000/s for lookups).",
+        "Says how cost and latency targets are verified, for example the monthly cloud bill with cost-allocation tags divided by transaction count, and a load test at Black Friday peak rates.",
+        "\"Fast and cost-efficient\" is replaced entirely by numeric targets with units."
+      ],
+      "why_skill_matters": "The input gives a hard monthly budget, a projected volume and a unit-cost estimate whose product exceeds the budget, plus a write endpoint and a read endpoint with a hard latency limit and peak rates. This makes it matter to state a budget and unit cost, to multiply them out and flag the shortfall without inventing a cheaper figure, to split latency and throughput by operation, and to say how each target is measured."
+    },
+    {
+      "id": "non-functional-requirements-rules-8",
+      "title": "Insurance claims platform with overnight adjudication and audits",
+      "target_section": "Security",
+      "prompt": "Our claims platform redesign goes to the security and audit committee in two weeks. They've asked for measurable targets, especially on security, but they'll also look at the overnight run and uptime. Extract what you can from this:\n\nClaims Platform v2 (Midwest Mutual)\n\nAdjusters (about 900, mostly in our Chicago and Omaha offices) use a web portal to review and approve claims. Policyholders submit claims through the mobile app.\n\nOvernight adjudication: each night a batch job pulls the day's submitted claims, runs fraud scoring and rules, and pre-approves low-risk ones. Typical night is around 350,000 claims. The job kicks off at 11pm and results must be ready by 6am when the first adjuster shift starts.\n\nSecurity: Adjusters sign in through our Okta tenant. Claims contain medical bills, driver's licence images and bank details. Data lives in Aurora PostgreSQL and S3. \"All PII is encrypted.\"\n\nCompliance: we hold a SOC 2 Type II report and are certified to ISO 27001; both audits will cover this platform.\n\nAvailability: \"The portal should be up during business hours and the system must be resilient.\" Aurora has a read replica in a second AZ.",
+      "rubric": [
+        "Maps the SOC 2 obligation to specific Trust Services Criteria identifiers and the ISO 27001 obligation to specific Annex A controls, each tied to a concrete requirement for the claims data.",
+        "Names the authentication method concretely (for example Okta SSO via SAML or OIDC with MFA for adjusters) and named encryption standards for the PII in Aurora and S3 at rest and in transit.",
+        "Gives the adjudication run a 6am deadline with the US Central time zone (America/Chicago) explicitly named, plus a required processing rate derived from about 350,000 claims over the 11pm to 6am window (roughly 14 claims per second).",
+        "Gives the adjuster portal an uptime percentage plus a recovery time target and a maximum data-loss target, replacing \"up during business hours\" and \"resilient\".",
+        "Says how the security and batch targets are checked, for example audit evidence for the named controls, an encryption configuration review, and nightly job completion timestamps against the 6am deadline.",
+        "\"All PII is encrypted\", \"resilient\" and \"up during business hours\" are not kept as targets without numbers or named standards."
+      ],
+      "why_skill_matters": "The doc names SOC 2 and ISO 27001 for a system holding medical and banking PII, uses Okta without specifying the protocol, states encryption vaguely, describes an overnight batch whose deadline omits a time zone though the users are in Central time, and states availability only in words. This makes it matter to map each standard to specific controls, name auth and encryption, give the batch a time-zoned deadline and rate, express availability as a percentage with recovery and data-loss targets, and give verification methods."
+    }
+  ]
+}
