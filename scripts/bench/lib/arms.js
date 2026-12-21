@@ -577,6 +577,43 @@ function contextBlock(contextFiles, targetSkill) {
  * `with` arm. The checks that need no copied file run before the scratch folder is made. The copy and
  * assertOnlyTargetDiffers run after it, and a failure in either removes the folder.
  */
+/**
+ * The `--agents` texts of both arms from the agent's `spec`: the `without` arm's description and prompt lose every
+ * reference to `targetSkill`, and both prompts get the context block and ANSWER_STYLE_RULE (`with` then the load
+ * instruction when `explicitInstruction`). Throws AgentSpecError when the description would be empty, or when the cut
+ * takes another declared skill's instruction with it and `allowLostSkills` is false.
+ * Returns { agentsJson, strippedDescription, strippedPrompt, lostSkills }.
+ */
+function armTexts({ spec, agent, agentsDir, targetSkill, withoutNames, contextFiles, explicitInstruction, allowLostSkills }) {
+  const specFile = path.join(agentsDir, agent + SPEC_SUFFIX);
+  const strippedDescription = stripDescriptionReport(spec.description, targetSkill);
+  if (spec.description.trim() && !strippedDescription.text)
+    throw new AgentSpecError(
+      specFile,
+      `config.description: every clause names ${targetSkill}, so the without arm of ${agent} would have no description; reword it so part of it does not name the skill`,
+    );
+  const strippedPrompt = stripSkillReferencesReport(spec.prompt, targetSkill, PLUGIN, withoutNames);
+  const context = contextBlock(contextFiles, targetSkill);
+  const withoutPrompt = strippedPrompt.text + context.without + ANSWER_STYLE_RULE;
+  const lostSkills = lostSkillReferences(
+    [...strippedPrompt.dropped, ...strippedPrompt.cut, ...strippedDescription.dropped],
+    withoutNames,
+  );
+  // Taking the skill under test out of a line or sentence that also names another declared skill takes that skill's
+  // instruction out of the `without` arm, so the arms would differ by more than the skill. Refused unless acknowledged.
+  if (lostSkills.length && !allowLostSkills)
+    throw new AgentSpecError(
+      specFile,
+      `config.systemPrompt: removing every reference to ${targetSkill} for the without arm also removes the instruction about ${[...new Set(lostSkills.map((entry) => entry.skill))].join(', ')} (${JSON.stringify(lostSkills[0].text.slice(0, 120))}); reword the prompt so that skill has a line of its own`,
+    );
+  const withPrompt = spec.prompt + context.with + ANSWER_STYLE_RULE + (explicitInstruction ? loadInstruction(targetSkill) : '');
+  const agentsJson = {
+    with: JSON.stringify({ [agent]: { description: spec.description, prompt: withPrompt } }),
+    without: JSON.stringify({ [agent]: { description: strippedDescription.text, prompt: withoutPrompt } }),
+  };
+  return { agentsJson, strippedDescription, strippedPrompt, lostSkills };
+}
+
 function buildArms(
   targetSkill,
   {
@@ -610,49 +647,9 @@ function buildArms(
   const sources = { skillsDir, controlSkillsDir };
   for (const skill of skillNames) skillSourceDir(skill, sources);
   const withoutNames = skillNames.filter((skill) => skill !== targetSkill);
-  const strippedDescription = stripDescriptionReport(
-    spec.description,
-    targetSkill,
-  );
-  if (spec.description.trim() && !strippedDescription.text)
-    throw new AgentSpecError(
-      path.join(agentsDir, agent + SPEC_SUFFIX),
-      `config.description: every clause names ${targetSkill}, so the without arm of ${agent} would have no description; reword it so part of it does not name the skill`,
-    );
-  const strippedPrompt = stripSkillReferencesReport(spec.prompt, targetSkill, PLUGIN, withoutNames);
-  const withoutDescription = strippedDescription.text;
-  const context = contextBlock(contextFiles, targetSkill);
-  const withoutPrompt = strippedPrompt.text + context.without + ANSWER_STYLE_RULE;
-  const lostSkills = lostSkillReferences(
-    [
-      ...strippedPrompt.dropped,
-      ...strippedPrompt.cut,
-      ...strippedDescription.dropped,
-    ],
-    withoutNames,
-  );
-  // Taking the skill under test out of a line or sentence that also names another declared skill takes that skill's
-  // instruction out of the `without` arm, so the arms would differ by more than the skill. Refused unless acknowledged.
-  if (lostSkills.length && !allowLostSkills)
-    throw new AgentSpecError(
-      path.join(agentsDir, agent + SPEC_SUFFIX),
-      `config.systemPrompt: removing every reference to ${targetSkill} for the without arm also removes the instruction about ${[...new Set(lostSkills.map((entry) => entry.skill))].join(', ')} (${JSON.stringify(lostSkills[0].text.slice(0, 120))}); reword the prompt so that skill has a line of its own`,
-    );
-  const agentsJson = {
-    with: JSON.stringify({
-      [agent]: {
-        description: spec.description,
-        prompt:
-          spec.prompt +
-          context.with +
-          ANSWER_STYLE_RULE +
-          (explicitInstruction ? loadInstruction(targetSkill) : ''),
-      },
-    }),
-    without: JSON.stringify({
-      [agent]: { description: withoutDescription, prompt: withoutPrompt },
-    }),
-  };
+  const { agentsJson, strippedDescription, strippedPrompt, lostSkills } = armTexts({
+    spec, agent, agentsDir, targetSkill, withoutNames, contextFiles, explicitInstruction, allowLostSkills,
+  });
 
   const root = fs.mkdtempSync(
     path.join(path.resolve(tmpRoot), `${SCRATCH_PREFIX}${targetSkill}-`),
