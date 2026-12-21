@@ -53,7 +53,6 @@ const SKILLS_WITH_REFUSED_AGENT = [];
 // that leaves another skill stale fails here: freeze that skill again from the rules writer, or add it to this list.
 const SKILLS_WITH_STALE_RULES = [
   'frontend-review',
-  'iam-policy-design',
   'non-functional-requirements',
 ];
 

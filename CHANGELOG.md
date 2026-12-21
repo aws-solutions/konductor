@@ -30,9 +30,9 @@ reference.
   `plan` prices the dose ladder and adds both controls to a selection that names a skill (`--no-controls`,
   or `NO_CONTROLS=1` for `run-loop.sh`, leaves them out). The default `max_usd` is 50. The `vote` job
   refuses a skill that already has an `approval.json`.
-  43 skill baselines (35 stale skills and 8 skills `main` edited) were frozen again from the rules writer,
-  `trim` removed the easy tasks of 33 skills after trusted runs, and `bench/exclusions.json` is now empty. 54 of 57 baselines plan as ready; 3 (`frontend-review`,
-  `iam-policy-design` and `non-functional-requirements`) stay `rules stale`.
+  44 skill baselines (36 stale skills and 8 skills `main` edited) were frozen again from the rules writer,
+  `trim` removed the easy tasks of 33 skills after trusted runs, and `bench/exclusions.json` is now empty.
+  55 of 57 baselines plan as ready; `frontend-review` and `non-functional-requirements` stay `rules stale`.
 
 ## [2.1.0] - 2026-12-07
 

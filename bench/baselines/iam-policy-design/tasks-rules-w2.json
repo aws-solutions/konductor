@@ -1,0 +1,132 @@
+{
+  "format_version": 1,
+  "skill": "iam-policy-design",
+  "batch": "rules-w2",
+  "generated_at": "2026-12-21T07:22:38.157Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "40be8b79ae8a9bfd4cc91f084cec999ca3f78ace40fb89e9b2abc8eae65197d1",
+  "scenarios": [
+    {
+      "id": "iam-policy-design-rules-1",
+      "title": "Fleet telemetry export across two accounts with a schedule",
+      "target_section": "STEP 3: Integrated Design Process",
+      "prompt": "Pulling this straight out of our fleet-telemetry design doc. Can you turn the access section into actual IAM JSON (permissions plus trust for each role)? Region is us-east-2 for everything.\n\nBoth accounts are ours: 123456789012 is the telemetry account, 444455556666 is the reporting account.\n\n**4.2 Access**\n\n| Role | Lives in | Needs |\n|---|---|---|\n| telemetry-export-role (execution role for Lambda `telemetry-export`) | 123456789012 | `dynamodb:Query` on table `vehicle-pings`; assume `reporting-writer`; `logs:CreateLogStream` + `logs:PutLogEvents` on log group `/aws/lambda/telemetry-export` |\n| reporting-writer | 444455556666 | put objects into `fleet-reports-444455556666/daily/*` |\n| export-schedule-role (role used by the AWS scheduler service, scheduler.amazonaws.com) | 123456789012 | `lambda:InvokeFunction` on `telemetry-export` |\n\n**4.3 Flow**\n\nA schedule named `nightly-fleet-export` in the `default` schedule group fires at 02:00 UTC and invokes `telemetry-export`. The function queries yesterday's pings, assumes reporting-writer, and writes a CSV into the daily/ prefix.\n\nArch review signed off on that table last week, so I'd rather not reopen the scope of the roles. If you think something's missing just tell me. Last time someone wrote the cross-account trust as \"the whole telemetry account can assume it\" and security bounced it, so please get that bit right.",
+      "rubric": [
+        "The reporting-writer trust names arn:aws:iam::123456789012:role/telemetry-export-role as the principal rather than the 123456789012 account root.",
+        "The reporting-writer trust does not demand an external ID, since both accounts belong to the same company (or the answer explains that an external ID is meant for an outside party).",
+        "The export-schedule-role trust for scheduler.amazonaws.com is conditioned on source account 123456789012 and on a source ARN matching the nightly-fleet-export schedule or its default group.",
+        "telemetry-export-role holds only the query, the assume-role on reporting-writer and the two log actions from section 4.2, with no VPC, KMS or tracing actions added.",
+        "Any hardening beyond section 4.2 (for example VPC placement, a KMS key for the report bucket, tracing) is offered apart from the role policies as a suggestion with a stated reason.",
+        "reporting-writer's write right is limited to fleet-reports-444455556666/daily/* and export-schedule-role's invoke right to the telemetry-export function ARN, with no bare wildcards."
+      ],
+      "why_skill_matters": "A design doc excerpt with an approved access list covering a same-company cross-account role and a scheduler role. It makes caller-specific trust (r01), source conditions on the scheduler service trust (r02) and staying inside the approved scope while listing extras separately (r08) matter."
+    },
+    {
+      "id": "iam-policy-design-rules-2",
+      "title": "Transcode dispatcher launching Fargate tasks",
+      "target_section": "Common Mistakes",
+      "prompt": "quick one hopefully. video platform, account 123456789012, us-west-2.\n\nwe have a lambda `job-dispatcher` that picks transcode jobs off a queue and calls RunTask on Fargate:\n- cluster: `transcode`\n- task definition family: `transcode-worker`\n- task role: `transcode-worker-task` (reads raw-uploads bucket, writes renditions bucket, that one's already done)\n- execution role: `transcode-worker-exec`\n\nright now the dispatcher role has this, which I copied from a blog post and it works:\n\n```json\n{\n  \"Effect\": \"Allow\",\n  \"Action\": [\"ecs:RunTask\", \"iam:Pass*\"],\n  \"Resource\": \"*\"\n}\n```\n\nwe're also adding a schedule `sweep-stuck-jobs` (schedule group `transcode-ops`, the scheduler.amazonaws.com service) that calls job-dispatcher every 15 min with a `{\"mode\":\"sweep\"}` payload, so that needs its own role.\n\ncan you give me a tightened dispatcher policy and the scheduler role (trust + permissions)? want to get this through our security review on thursday.",
+      "rubric": [
+        "The dispatcher's pass-role permission is limited to the ARNs of transcode-worker-task and transcode-worker-exec in 123456789012, not \"*\".",
+        "The pass-role statement carries a condition so those roles can only be handed to ecs-tasks.amazonaws.com.",
+        "The scheduler role's trust for scheduler.amazonaws.com is conditioned on source account 123456789012 and on a source ARN naming the transcode-ops group or the sweep-stuck-jobs schedule.",
+        "ecs:RunTask is scoped to the transcode-worker task definition ARN (optionally with a cluster condition for transcode) rather than all resources, or any remaining wildcard is explained.",
+        "The scheduler role's permission allows only lambda:InvokeFunction on the job-dispatcher function ARN."
+      ],
+      "why_skill_matters": "A user pastes a working but over-broad RunTask and pass-role statement and adds a new schedule. It tests scoping role passing to the two named roles and to the ECS tasks service (r03) and adding source conditions to the scheduler trust (r02), with wildcard removal as the guard."
+    },
+    {
+      "id": "iam-policy-design-rules-3",
+      "title": "One key for loan applications table and export bucket",
+      "target_section": "IAM Policy Templates",
+      "prompt": "We run a consumer lending app (account 123456789012, eu-west-2). The loan application data is the most sensitive thing we hold: income, bank statements, ID scans.\n\nSetup:\n- Lambda `loan-intake` runs as role `loan-intake-role`. It writes items into the DDB table `applications` (client-side envelope encryption of a few fields) and drops PDF summaries into S3 bucket `loan-exports-prod`.\n- We created a customer managed key, alias `alias/loan-data`, and want both the table and the bucket to use it.\n- Our security operations people use role `kms-custodians`. They rotate, enable/disable, tag and manage the key. Compliance was explicit that they must not be able to read loan applications, so their key access has to reflect that.\n\nWhat I need:\n1. The key policy for alias/loan-data\n2. The bucket policy for loan-exports-prod\n3. The identity policy for loan-intake-role\n\nOur old bucket policy template had a statement that rejected any upload that didn't send an SSE header at all. Not sure if that's still a thing, use your judgement.",
+      "rubric": [
+        "In the alias/loan-data key policy, loan-intake-role receives only decrypt, generate-data-key and describe-key rights, with no full key access and no management actions.",
+        "kms-custodians receive key management actions (such as enable/disable, tagging, rotation, scheduling deletion) but no decrypt right.",
+        "The answer sets up alerts on key policy changes and on new grant creation for the loan-data key, explaining that a custodian could otherwise give themselves read access.",
+        "The loan-exports-prod policy rejects object uploads whose requested KMS key is anything other than the full ARN of the loan-data key (the alias alone is not accepted).",
+        "The answer drops the old \"reject uploads without an SSE header\" statement, noting that S3 now applies encryption to new objects automatically.",
+        "The loan-exports-prod policy contains a deny for every request that does not arrive over TLS.",
+        "loan-intake-role's table and bucket permissions name the applications table ARN and loan-exports-prod object ARNs with specific actions rather than wildcards."
+      ],
+      "why_skill_matters": "One customer-managed key shared by a table and a bucket, with a custodian role that must not read data and an outdated bucket template. It exercises use-only key rights for the app (r04), admin rights without decrypt plus alerting (r05), pinning uploads to the full key ARN without the old missing-header deny (r07), and the TLS deny (r06)."
+    },
+    {
+      "id": "iam-policy-design-rules-4",
+      "title": "Voice memo bucket read by analytics and a transcription vendor",
+      "target_section": "Proactive Best Practices",
+      "prompt": "Hi! Product is a voice-notes app. Audio lives in S3 bucket `memo-audio-prod` in our main account 123456789012 (ap-southeast-2). We classify user recordings as confidential and they're encrypted with our own KMS key `arn:aws:kms:ap-southeast-2:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab`.\n\nTwo new consumers need to read the audio:\n\n1. Our data team's churn model. It runs in our analytics account 444455556666 as the role `churn-model-runner`. It should only read `memo-audio-prod/recordings/*`.\n2. Scribewell, an outside transcription company. They'll give us their AWS account ID and want a role in our account they can assume to read `recordings/*` and write transcripts back under `transcripts/*`.\n\nThe mobile backend (role `memo-api` in 123456789012) is the only thing that uploads recordings.\n\nCould you write a role in 123456789012 for each consumer (trust + permissions), the bucket policy, and the key policy statements they'd need? I'd like to send something to Scribewell this week.",
+      "rubric": [
+        "The data team's role trusts arn:aws:iam::444455556666:role/churn-model-runner specifically, not the 444455556666 account root, and does not require an external ID.",
+        "The Scribewell role's trust requires an external ID, presented as the protection needed because an outside vendor assumes it.",
+        "The memo-audio-prod bucket policy explicitly denies any request not made over TLS.",
+        "The bucket policy rejects uploads whose requested KMS key is not the full ARN ending key/1234abcd-12ab-34cd-56ef-1234567890ab, covering both memo-api recordings and Scribewell transcripts.",
+        "The key policy gives the consumer roles and memo-api only use rights (decrypt, data-key generation where they write, describe-key), with no full key access or management rights.",
+        "Reads are limited to object reads on memo-audio-prod/recordings/* and the vendor's write to transcripts/*, with no all-S3-actions grant and no bucket-wide resource."
+      ],
+      "why_skill_matters": "A confidential bucket with a named customer-managed key and two readers: an internal cross-account role and an outside vendor. It tests caller-specific trust versus external ID use (r01), the TLS deny (r06), uploads pinned to the full key ARN (r07) and use-only key rights (r04)."
+    },
+    {
+      "id": "iam-policy-design-rules-5",
+      "title": "Warehouse console that reruns a restock task",
+      "target_section": "Integrated Mode",
+      "prompt": "Ops console for our warehouses. Backend is an ECS service; ops staff can click \"rerun restock calc\", which kicks off a one-off Fargate task. Account 123456789012, us-east-1.\n\nThis is the access matrix our platform lead approved, copy-pasted from Confluence:\n\n| Principal | Action | Resource |\n|---|---|---|\n| console-api (task role of the console service) | ecs:RunTask | task-definition/restock-calc:* |\n| console-api | iam pass role | role/restock-calc-task, role/restock-calc-exec |\n| console-api | sqs:SendMessage | queue `restock-events` |\n| restock-calc-task | s3 read object | `wh-stock-snapshots/daily/*` |\n| restock-calc-task | s3 write object | `wh-stock-snapshots/plans/*` |\n| restock-calc-task | dynamodb:BatchWriteItem | table `reorder-plans` |\n\nNotes:\n- wh-stock-snapshots is internal stock data, default S3 encryption is fine, no KMS key.\n- We'll eventually want the console to show task status, but that's not in scope for this ticket.\n\nPlease write the IAM policies for console-api and restock-calc-task, plus the bucket policy for wh-stock-snapshots. Keep it to what's approved; flag anything else separately.",
+      "rubric": [
+        "console-api's policy holds only RunTask, role passing and sqs:SendMessage on the matrix resources, with no added actions such as describing tasks, logs or KMS.",
+        "restock-calc-task gets object reads only on wh-stock-snapshots/daily/*, object writes only on plans/*, and BatchWriteItem only on reorder-plans, matching the matrix.",
+        "Extras outside the matrix (task status visibility, VPC endpoints, logging and similar) are listed apart from the policies as suggestions, each with a reason.",
+        "console-api's pass-role permission names only the restock-calc-task and restock-calc-exec role ARNs and is conditioned so they can only go to ecs-tasks.amazonaws.com.",
+        "The wh-stock-snapshots bucket policy includes a deny on requests not made over TLS.",
+        "All resources are full ARNs in 123456789012/us-east-1; the restock-calc:* revision wildcard is the only wildcard and is explained (or replaced)."
+      ],
+      "why_skill_matters": "An approved access matrix for a console that launches an ECS task, plus an internal bucket. It tests keeping roles inside the matrix and listing extras separately (r08), scoping role passing by role and service (r03), and the bucket's TLS deny (r06)."
+    },
+    {
+      "id": "iam-policy-design-rules-6",
+      "title": "Smart-lock firmware publishing with a numbered threat list",
+      "target_section": "Encryption, Logging, Threats and Compliance Detail",
+      "prompt": "We make smart door locks. New service: a Lambda `fw-publisher` (role `fw-publisher-role`, account 123456789012, eu-central-1) takes signed firmware bundles from our build system, envelope-encrypts them with a customer managed key, and stores them in S3 bucket `lock-fw-releases`. Devices download through our CDN distribution in front of that bucket. Key administration is done by the `platform-keyadmin` role.\n\nOur security review produced these threats:\n\n- T1: An engineer with key admin rights decrypts unreleased firmware and leaks it.\n- T2: Someone with stolen admin credentials edits the key policy or adds a grant so they can decrypt.\n- T3: Firmware fetched over plain HTTP and swapped in transit.\n- T4: A compromised build job uploads a bundle encrypted under a different key that devices or our tooling don't expect.\n- T5: Leaked fw-publisher credentials used from another region.\n- T6: The key gets scheduled for deletion and updates stop working for every lock in the field.\n- T7: Volumetric DDoS on the CDN during a rollout.\n\nI need the key policy, fw-publisher-role's policy, the bucket policy, and a write-up of how each threat is handled so I can attach it to the review ticket. Be honest where IAM doesn't fully cover something.",
+      "rubric": [
+        "Every threat T1 through T7 is addressed by name with at least one specific control; none is skipped.",
+        "Each of T1–T7 carries a severity, a way to verify the control works, and a status of fully handled, partly handled or open (T7, for example, is not claimed as solved by IAM).",
+        "platform-keyadmin gets key management actions but no decrypt right, linked to T1.",
+        "The design raises alerts when the firmware key's policy is changed or a new grant is created on it, linked to T2.",
+        "fw-publisher-role is given only data-key generation, decrypt and describe-key rights in the key policy, not full key access.",
+        "The lock-fw-releases policy rejects uploads whose requested KMS key is not the firmware key's full ARN, linked to T4.",
+        "fw-publisher-role's S3 actions are limited to specific actions on lock-fw-releases object ARNs, with any wildcard justified."
+      ],
+      "why_skill_matters": "A firmware service with a seven-item threat list that pairs with KMS role separation and key pinning. It tests full threat-to-control coverage with severity, verification and status (r09), an admin without decrypt plus alerting on policy and grant changes (r05), use-only rights for the publisher (r04), and pinning uploads to the exact key (r07)."
+    },
+    {
+      "id": "iam-policy-design-rules-7",
+      "title": "EU learner recordings scored by a model in us-east-1",
+      "target_section": "Final Step: Validate Compliance",
+      "prompt": "We're a language-learning app, almost all learners are in Spain, Italy and Poland. Learners record themselves speaking and we score pronunciation.\n\nCurrent plan:\n- Recordings land in S3 bucket `learner-recordings-eu` in eu-central-1 (account 123456789012). We made a customer managed key for learner data: `arn:aws:kms:eu-central-1:123456789012:key/0987dcba-09fe-87dc-65ba-ab0987654321`.\n- Lambda `pronunciation-scorer` (role `pronunciation-scorer-role`, eu-central-1) reads a recording, transcribes it, then sends the transcript plus learner ID to a foundation model through Bedrock in us-east-1, because the model we want isn't offered in Frankfurt yet. It writes the score back to the DDB table `learner-scores` in eu-central-1.\n- Uploads come from the mobile app through role `upload-api-role`.\n\nLegal asked us to be \"GDPR-ready before launch\" but didn't say much more.\n\nPlease give me the role policy for pronunciation-scorer-role, the bucket policy for learner-recordings-eu, and whatever I need to tell legal about where the data goes.",
+      "rubric": [
+        "The answer states that learner recordings and scores stay in eu-central-1 as the primary region.",
+        "The answer identifies sending transcripts and learner IDs to Bedrock in us-east-1 as a transfer outside the EEA and names its legal basis (EU-US Data Privacy Framework adequacy or standard contractual clauses), or recommends an EU-hosted model instead.",
+        "The learner-recordings-eu policy rejects uploads whose requested KMS key is not the full ARN ending key/0987dcba-09fe-87dc-65ba-ab0987654321.",
+        "The learner-recordings-eu policy includes a deny for requests not made over TLS.",
+        "pronunciation-scorer-role's use of the learner key is limited to decrypt, describe-key and data-key generation, with no key management actions.",
+        "pronunciation-scorer-role names the bucket object ARNs, the learner-scores table ARN and the specific Bedrock model ARN in us-east-1 instead of \"*\"."
+      ],
+      "why_skill_matters": "EU personal data processed partly in a US region, with a learner-data customer-managed key on the bucket. It tests stating regions and the out-of-EEA transfer with its legal basis (r10), pinning uploads to the full key ARN (r07), the TLS deny (r06) and use-only key rights (r04)."
+    },
+    {
+      "id": "iam-policy-design-rules-8",
+      "title": "Parking plate captures with nightly purge and US backup copy",
+      "target_section": "STEP 1: Artifact Analysis",
+      "prompt": "Context dump for our parking enforcement platform (Ireland + Belgium car parks):\n\n- Cameras upload number-plate images to S3 `plate-captures` and metadata to the DDB table `plate-events`, both in eu-west-1, account 444455556666.\n- Retention rule from our DPO: delete anything older than 30 days unless there's an open fine.\n- A schedule `plate-purge-nightly` (schedule group `retention`, run by scheduler.amazonaws.com) invokes Lambda `plate-purge` at 01:00 to delete expired items and objects.\n- For DR, AWS Backup copies `plate-events` nightly to a vault in us-east-1. Infra picked us-east-1 because that's where our other DR stuff lives.\n\nThreats from last month's security workshop:\n\nP-1  Purge job fails silently and plates are retained beyond 30 days.\nP-2  Some other account's schedule or resource drives our purge role.\nP-3  Purge Lambda deletes records that have an open fine.\nP-4  Bulk export of plate images by an over-privileged support user.\nP-5  Backup copies outlive the 30-day rule.\n\nI need: IAM for the scheduler role and plate-purge, plus a short write-up per threat that I can hand to our DPO. Assume nobody here is a lawyer.",
+      "rubric": [
+        "Each of P-1 through P-5 is mapped to at least one concrete control, with none omitted.",
+        "Each of P-1–P-5 has a severity, a verification method (such as an alarm on purge failures or a test deleting an item with an open fine) and a status of fully handled, partly handled or open.",
+        "The answer names eu-west-1 as the data region and flags the us-east-1 backup copy as a transfer outside the EEA needing a documented basis (adequacy or standard contractual clauses), or proposes an EU DR region instead.",
+        "The scheduler role's trust for scheduler.amazonaws.com is conditioned on source account 444455556666 and on a source ARN for the retention group or plate-purge-nightly schedule, linked to P-2.",
+        "The scheduler role's permission is lambda:InvokeFunction on the plate-purge function ARN only.",
+        "plate-purge's delete permissions name the plate-events table ARN and plate-captures object ARNs rather than \"*\", with any wildcard explained."
+      ],
+      "why_skill_matters": "Pasted platform notes with a numbered threat list, a scheduled purge and a backup copy of EU personal data to a US region. It tests complete threat mapping with severity, verification and status (r09), documenting the transfer outside the EEA with its basis (r10), and source conditions on the scheduler trust (r02)."
+    }
+  ]
+}

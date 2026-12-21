@@ -1,0 +1,127 @@
+{
+  "format_version": 1,
+  "skill": "iam-policy-design",
+  "batch": "rules-w1",
+  "generated_at": "2026-12-21T07:18:02.805Z",
+  "model": "us.anthropic.claude-opus-5-5",
+  "skills_version": "067bddbae66e3f8b810813eb737d4cd9dd85d1fb",
+  "rules_sha256": "40be8b79ae8a9bfd4cc91f084cec999ca3f78ace40fb89e9b2abc8eae65197d1",
+  "scenarios": [
+    {
+      "id": "iam-policy-design-rules-1",
+      "title": "Prod deploy role assumed from a CI tooling account",
+      "target_section": "Common Mistakes",
+      "prompt": "Need help finishing a deploy role. Setup:\n\n- Tooling account 123456789012. Our self-hosted GitHub Actions runners run as the IAM role `gha-runner` in that account.\n- Prod account 444455556666, region us-east-1. ECS cluster `prod-main`, service `orders-api`.\n- The pipeline registers a new task definition revision for family `orders-api`, then updates the `orders-api` service so it rolls out.\n- Task role is `orders-api-task`, execution role is `orders-ecs-exec`, both in prod.\n\nMy teammate started this and then went on leave. His draft trust policy for the prod role (`orders-deployer`) uses the tooling account root, `arn:aws:iam::123456789012:root`, as the principal, with an external ID condition set to `gha-deploy` \"for extra safety\". His permissions draft is a single allow statement: all ECS actions plus iam pass role, resource \"*\".\n\nCan you write out the final trust policy and permissions policy for `orders-deployer`, plus whatever the `gha-runner` side needs so it can assume it? Explain the choices briefly, our security lead will read it.",
+      "rubric": [
+        "The orders-deployer trust policy uses the gha-runner role ARN in tooling account 123456789012 as its principal, not the 123456789012 account root.",
+        "The answer does not rely on the \"gha-deploy\" external ID as the protection, explaining that external IDs are meant for outside vendors and do not restrict an account-root trust to one caller.",
+        "The pass role permission covers only the orders-api-task and orders-ecs-exec role ARNs in account 444455556666, not every resource.",
+        "That pass role permission carries a condition so those roles can only be handed to the ECS tasks service.",
+        "The all-ECS-actions grant is replaced by the specific actions the pipeline uses (registering the task definition, updating and describing the orders-api service), with the service update scoped to the orders-api service ARN and any action left on \"*\" given a stated reason."
+      ],
+      "why_skill_matters": "The request describes a teammate's draft that trusts an entire tooling account with an external ID, and grants all ECS actions plus pass role on every resource, for an in-house CI role that deploys ECS tasks with two named roles. This makes trusting the exact caller role (r01) and the narrowly scoped pass role grant (r03) matter, with the wildcard guard on the ECS actions."
+    },
+    {
+      "id": "iam-policy-design-rules-2",
+      "title": "Nightly billing state machine plus a vendor monitoring role",
+      "target_section": "STEP 3: Design IAM Policies",
+      "prompt": "hey, two roles to write for our billing account (123456789012, eu-west-1):\n\n1) A Step Functions state machine called `nightly-invoice-run`, started on a schedule at 02:00 UTC, runs a Fargate task from task definition family `invoice-batch` on cluster `billing` and waits for it to finish (.sync integration). The task uses task role `invoice-batch-task` and execution role `invoice-batch-exec`. I need the state machine's own execution role.\n\n2) We signed up with an external monitoring company. They want to pull metrics and read alarm state from our account. Their docs say their collector runs as `arn:aws:iam::444455556666:role/MetricsCollector` and they'll hand us a unique external ID at onboarding. Read only, nothing else.\n\nPlease give me trust policy + permissions policy JSON for both. Keep it tight, auditors look at this account every quarter.",
+      "rubric": [
+        "The state machine role's trust for states.amazonaws.com is conditioned on the source ARN of the nightly-invoice-run state machine in eu-west-1 and account 123456789012.",
+        "The same trust policy also requires the source account to be 123456789012.",
+        "The state machine role can pass only invoice-batch-task and invoice-batch-exec, and only to the ECS tasks service.",
+        "The vendor role trusts the MetricsCollector role ARN in 444455556666 rather than that account's root, and requires the vendor-supplied external ID because an outside company assumes it.",
+        "Running tasks is limited to the invoice-batch task definition on the billing cluster, and any metric or alarm read action left on \"*\" is explained (for example, those read calls not supporting resource-level scoping)."
+      ],
+      "why_skill_matters": "A scheduled state machine that launches an ECS task needs a role trusted by an AWS service that also hands task roles to ECS, and a third-party vendor needs cross-account read access. This makes the source ARN and source account conditions on the service trust (r02), the narrowly scoped pass role (r03), and trusting the vendor's exact role with its external ID (r01) matter, with the wildcard guard on the read actions."
+    },
+    {
+      "id": "iam-policy-design-rules-3",
+      "title": "Key policy for insurance claim documents",
+      "target_section": "STEP 4: Design Security Controls",
+      "prompt": "We're moving our claims service to a customer managed KMS key. Account 123456789012, us-east-2.\n\n- Lambda `claims-writer` (role `claims-writer-role`) uploads and reads scanned claim documents in S3 bucket `claims-docs` under `claims/`. Documents include policyholder names, claim amounts and adjuster notes.\n- The bucket will use SSE-KMS with a new key, alias `claims-data`.\n- Our platform security team manages keys through the role `KeyAdmins`. On our other keys they get every KMS action (\"kms star\") \"so they can troubleshoot anything\", and the app roles also get every KMS action because someone once hit an access denied error.\n\nWrite the key policy for `claims-data` and the IAM policy for `claims-writer-role`. Also tell me what we should be watching for on this key once it's live. Terraform for the key at the end would be nice.",
+      "rubric": [
+        "In the claims-data key policy, claims-writer-role may only decrypt, generate data keys and read the key's metadata, rather than every KMS action.",
+        "claims-writer-role receives no key management rights such as editing the key policy, disabling the key or scheduling its deletion.",
+        "The KeyAdmins statement lets that role manage claims-data but does not let it decrypt, breaking with the current \"troubleshoot anything\" practice.",
+        "The monitoring proposed for claims-data raises an alarm when someone edits its key policy and when someone creates a grant on it.",
+        "claims-writer-role's S3 permissions name specific object read and upload actions on claims-docs/claims/*, with no all-S3-actions grant and no \"*\" resource."
+      ],
+      "why_skill_matters": "The request describes a sensitive document bucket getting its own key with both a key-admin team and an application role, and states the current habit of giving both every KMS action. This makes the minimal application key actions (r04) and the admin separation with alarms on key policy edits and grants (r05) matter, plus the wildcard guard on the S3 policy."
+    },
+    {
+      "id": "iam-policy-design-rules-4",
+      "title": "Two HR upload buckets with different sensitivity",
+      "target_section": "Proactive Best Practices",
+      "prompt": "Our HR portal (account 123456789012, eu-west-1) writes to two S3 buckets and I need bucket policies for both, plus the app's IAM policy.\n\n`acme-site-assets` – images HR uploads for the public careers page (office photos, logos). Nothing sensitive. Default encryption is fine.\n\n`acme-hr-contracts` – signed employment contracts and offer letters as PDFs. Classified confidential internally. Legal wants these encrypted with our own KMS key, alias `hr-docs` (key id 1234abcd-12ab-34cd-56ef-1234567890ab), and nothing else.\n\nThe portal runs as role `hr-portal-app`. It uploads to `acme-site-assets/careers/` and uploads and reads under `acme-hr-contracts/contracts/`.\n\nA contractor wants us to put a statement on both buckets that he copied from an old blog post: it denies any upload that arrives without an encryption header. He says it's \"standard\".\n\nPlease write the two bucket policies, the hr-portal-app policy and the hr-docs key policy statement for the app.",
+      "rubric": [
+        "The acme-site-assets bucket policy has a Deny that rejects requests not sent over TLS.",
+        "The acme-hr-contracts bucket policy also has a Deny that rejects requests not sent over TLS.",
+        "acme-hr-contracts refuses uploads unless the request names the hr-docs key by its full ARN, arn:aws:kms:eu-west-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab, rather than by alias.",
+        "The contractor's deny-on-missing-encryption-header statement is not adopted, with the reason that S3 already encrypts every new object by default.",
+        "The hr-docs key policy statement for hr-portal-app allows only decrypting, generating data keys and reading key metadata.",
+        "hr-portal-app's S3 permissions name specific upload and read actions on the careers/ and contracts/ prefixes of the two buckets, with no all-S3-actions grant and no \"*\" resource."
+      ],
+      "why_skill_matters": "Two buckets of different sensitivity, one of which must use a specific key, plus an outdated blog-post statement that denies uploads without an encryption header. This makes the TLS deny on both buckets (r06), the exact-key-ARN upload condition without the obsolete deny (r07) and the minimal app actions in the key policy (r04) matter, with the wildcard guard on the app's S3 policy."
+    },
+    {
+      "id": "iam-policy-design-rules-5",
+      "title": "Ticket router roles from a design doc access table",
+      "target_section": "STEP 3: Integrated Design Process",
+      "prompt": "Pasting the relevant part of our design doc for \"ticket-router\". Write the IAM role policies and the bucket policy for this. Account 444455556666, us-west-2.\n\n---\n**4. Data flow**\nSupport emails are parsed by `ingest-fn`, pushed to SQS queue `tickets-in`, picked up by `router-fn`, which writes a record into DynamoDB table `tickets`. Once a day `reports-fn` writes a CSV summary to S3 bucket `ticket-reports` under `daily/`.\n\n**5. Access**\n\n| Role | Operations | Resource |\n|---|---|---|\n| ingest-fn-role | sqs:SendMessage | queue tickets-in |\n| router-fn-role | sqs:ReceiveMessage, sqs:DeleteMessage, sqs:GetQueueAttributes | queue tickets-in |\n| router-fn-role | dynamodb:PutItem | table tickets |\n| reports-fn-role | dynamodb:Query | table tickets |\n| reports-fn-role | S3 write object (put) | bucket ticket-reports, prefix daily/ |\n\n**6. Notes**\n- `tickets` table is encrypted with customer managed key `tickets-key`.\n- Functions are not in a VPC today; networking team wants to discuss that next quarter.\n- Reports are read by support managers through the console.\n---\n\nSecurity sign-off is next week so I want something we can hand them.",
+      "rubric": [
+        "Each role policy contains only the operations and resources from its rows in section 5 (for example reports-fn-role gets the query on tickets and writes under ticket-reports/daily/ and nothing on tickets-in).",
+        "The tickets-key access that router-fn and reports-fn may need for the encrypted table is raised as a separate recommendation with its reason, not quietly folded into the role policies.",
+        "Hardening beyond section 5, such as moving the functions into a VPC or adding tracing or extra log permissions, is offered apart from the role policies as a suggestion with a reason.",
+        "The ticket-reports bucket policy has a Deny that rejects requests not sent over TLS.",
+        "The role policies use the full ARNs of tickets-in, tickets and ticket-reports/daily/* in 444455556666 and us-west-2, with no wildcard actions and no \"*\" resources."
+      ],
+      "why_skill_matters": "The pasted design doc has an explicit role-to-operation table, a table key that the table leaves out, and a note about networking later. This makes keeping each role inside its table rows while offering additions separately with reasons (r08) matter, plus the TLS deny on the reports bucket (r06), with the specific-ARN guard."
+    },
+    {
+      "id": "iam-policy-design-rules-6",
+      "title": "Document intake pipeline with a numbered threat list",
+      "target_section": "Integrated Mode",
+      "prompt": "Building a document intake pipeline for a legal-tech client. Account 444455556666, us-east-1.\n\nFlow: clients upload PDFs to S3 bucket `intake-docs` (prefix `incoming/`) → S3 event notification publishes to SNS topic `intake-events` → SNS triggers Lambda `ocr-fn` → `ocr-fn` reads the PDF and writes extracted text to `intake-docs/processed/`.\n\nOur threat modeling session produced this:\n\n- TM-1 (High): Someone in another AWS account points their own bucket at `intake-events` and floods `ocr-fn` with fake events.\n- TM-2 (High): Documents intercepted in transit between the client tool and S3.\n- TM-3 (Medium): `ocr-fn` is compromised and used to read or delete other buckets in the account.\n- TM-4 (Medium): An operator turns off logging to hide access to client documents.\n- TM-5 (Low): Lambda invoked directly by something other than the SNS topic.\n- TM-6 (High): A processed file is overwritten by an attacker holding the upload credentials.\n\nPlease design the policies for this: the SNS topic policy, the Lambda permissions (resource policy and execution role), and the bucket policy. Tell me how each threat is handled.",
+      "rubric": [
+        "All six threats TM-1 through TM-6 appear, each tied to a concrete control in the design; none is skipped.",
+        "Each threat carries its severity, a way to verify that its control works, and whether it is fully handled, partly handled or unhandled (for example TM-4 or TM-6 shown as partly handled if residual risk remains).",
+        "The intake-events topic policy lets s3.amazonaws.com publish only when the source ARN is the intake-docs bucket and the source account is 444455556666, linked to TM-1.",
+        "The ocr-fn resource policy lets sns.amazonaws.com invoke it only when the source ARN is the intake-events topic, linked to TM-5.",
+        "The intake-docs bucket policy has a Deny that rejects requests not sent over TLS, linked to TM-2.",
+        "The ocr-fn execution role can only read under incoming/ and write under processed/ in intake-docs with specific S3 actions, with no all-S3-actions grant and no \"*\" resource, linked to TM-3."
+      ],
+      "why_skill_matters": "A numbered threat list comes with an S3 to SNS to Lambda pipeline in which AWS services are granted access to a topic and a function. This makes the complete threat-to-control mapping with severity, verification and status (r09), the source ARN and source account conditions on the service principals (r02) and the TLS deny on the bucket (r06) matter, with the wildcard guard on the Lambda role."
+    },
+    {
+      "id": "iam-policy-design-rules-7",
+      "title": "EU customer profiles replicated to a US analytics bucket",
+      "target_section": "Final Step: Validate Compliance",
+      "prompt": "Context: we're a subscription meal-kit company, customers in Germany, France and the Netherlands. Customer profiles (name, address, email, dietary preferences, which can reveal health info) live in DynamoDB in eu-central-1. Account 123456789012.\n\nNew requirement from the data team: a nightly export of the profiles table to S3 bucket `profiles-export-euc1`, with S3 replication into `profiles-export-use1` in us-east-1, because the analytics team and their Redshift cluster are in the US. The export must be encrypted with our own KMS key (multi-Region key `mrk-1234abcd12ab34cd56ef1234567890ab`, primary in eu-central-1, replica in us-east-1). The export job runs as role `profile-export-job`, Redshift reads with role `analytics-redshift`.\n\nWe're under GDPR. Our DPO asked that whatever we build is \"defensible\".\n\nI need: bucket policies for both buckets, the IAM policies for the two roles, and a write-up of how this holds up under GDPR. Short and to the point please.",
+      "rubric": [
+        "The answer states eu-central-1 as where the profiles are stored and identifies the us-east-1 replica and US analytics access as moving personal data out of the EEA.",
+        "The answer names the legal basis the US transfer needs (SCCs, or the EU–US Data Privacy Framework adequacy finding with certified recipients) and flags it as a gap if not yet in place.",
+        "Each bucket policy refuses uploads unless they name the full ARN of the multi-Region key in that bucket's own region (eu-central-1 for the source, us-east-1 for the replica).",
+        "Neither bucket policy adds a deny for uploads lacking an encryption header, or the answer says such a deny is unnecessary since S3 encrypts new objects by default.",
+        "Both bucket policies have a Deny that rejects requests not sent over TLS.",
+        "profile-export-job and analytics-redshift get specific actions on the named buckets and key (the export job writing to the source bucket, Redshift reading from the replica), with no all-S3 or all-KMS grants and no \"*\" resource."
+      ],
+      "why_skill_matters": "EU personal data stored in Frankfurt is replicated to a US bucket for analytics, encrypted with a specific multi-Region key, under GDPR. This makes stating the regions and the legal basis for the transfer out of the EEA (r10), the exact-key-ARN upload condition without the outdated unencrypted-upload deny (r07) and the TLS deny (r06) matter, with the wildcard guard on the two roles."
+    },
+    {
+      "id": "iam-policy-design-rules-8",
+      "title": "Payroll service spec with access table, threats and offshore support",
+      "target_section": "STEP 2: Automatic Security Requirement Extraction",
+      "prompt": "Below is the spec for our payroll service. Please produce the IAM and key design from it. Account 123456789012, eu-west-1 (Ireland).\n\n**Purpose**: Calculate and store monthly payslips for ~4,000 employees in Ireland and Spain.\n\n**Data**: salaries, bank IBANs, tax IDs. Stored in S3 bucket `payslips-ie` and RDS Postgres `payroll-db`. Both encrypted with our own KMS key, alias `payroll-key`.\n\n**Who needs what**\n\n| Principal | Needs | On |\n|---|---|---|\n| payroll-calc-role (ECS task) | write objects | payslips-ie/2026/* |\n| payroll-calc-role | rds-db:connect | payroll-db user `calc` |\n| payslip-portal-role (Lambda) | read objects | payslips-ie/2026/* |\n| SecOpsKeyAdmin | manage payroll-key | payroll-key |\n\n**Support**: Tier-2 payroll support is outsourced to a vendor team in Bangalore who will look up employee payslips through the portal when tickets come in.\n\n**Threats raised in review**\n- PT-1: Key admin decrypts payslips directly.\n- PT-2: Portal Lambda used to pull every employee's payslip.\n- PT-3: Payslips read by the support vendor without a ticket.\n- PT-4: Someone quietly widens the key policy to give themselves access.\n\nGive us the policies and tell us what's still missing before go-live.",
+      "rubric": [
+        "The payroll-key policy lets SecOpsKeyAdmin manage the key but not decrypt with it, and does not give it every KMS action, tied to PT-1.",
+        "The design adds an alarm whenever the payroll-key policy is edited or a grant is created on that key, tied to PT-4.",
+        "payroll-calc-role and payslip-portal-role hold only the actions and resources from their rows; the payroll-key use their S3 calls would need is raised as a separate recommendation with its reason rather than quietly added.",
+        "PT-1 through PT-4 are each mapped to a control with a severity, a way to verify it and a status, with PT-2 and PT-3 shown as partly handled or open if IAM alone cannot stop over-reading of individual payslips.",
+        "The answer states eu-west-1 as the storage region and identifies the Bangalore vendor's access as a transfer out of the EEA that needs SCCs (India has no EU adequacy finding), flagged as a gap before go-live.",
+        "No policy uses wildcard actions, and the S3 grants are limited to payslips-ie/2026/* rather than the whole bucket or \"*\"."
+      ],
+      "why_skill_matters": "The pasted spec combines a principal-to-operation table, a key admin role, four numbered threats, and an outsourced support team in India reaching Irish and Spanish employee data. This makes admin separation with alarms on key policy changes (r05), staying inside the access table (r08), full threat mapping with status (r09) and documenting the transfer out of the EEA with its legal basis (r10) matter, with the wildcard guard."
+    }
+  ]
+}
