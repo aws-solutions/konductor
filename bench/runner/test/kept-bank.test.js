@@ -10,14 +10,15 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { tmp, write } = require('./helpers.js');
-const { BASELINES_DIR } = require('../../cap/frozen.js');
 const { validateKept, loadChecked, MANIFEST_KEY } = require('../../cap/baselineformats.js');
 const { readSkillBaseline } = require('../../cap/baselineverify.js');
 const { scenariosOf, bankLabel, bankOf, trimArm, sameBank } = require('../../cap/keptbank.js');
 
 const SKILL = 'kiro-requirements-generation';
 const BATCH = 'rules-c1';
-const TASKS = JSON.parse(fs.readFileSync(path.join(BASELINES_DIR, SKILL, `tasks-${BATCH}.json`), 'utf8'));
+// The skill's baseline as at d93462fc2 (batches rules-c1 and rules-v2), before row 71 re-authored it: not the live store.
+const FIXTURE = path.join(__dirname, 'fixtures', 'keep-prune', `${SKILL}-baseline`);
+const TASKS = JSON.parse(fs.readFileSync(path.join(FIXTURE, `tasks-${BATCH}.json`), 'utf8'));
 const IDS = TASKS.scenarios.map((s) => s.id);
 const trim = (kept, extra = {}) => ({ run_id: 'run-2026-12-01', threshold: 4.5, min_per_batch: 5, date: '2026-12-01', kept, ...extra });
 const keptFile = (trims) => ({ format_version: 1, skill: SKILL, batch: BATCH, trims });
@@ -57,7 +58,7 @@ test('droppedTrims gives each trim as the tasks it dropped from the bank before 
 test('kept-<batch>.json is a baseline file: the manifest may list it and the loader reads it', () => {
   assert.match(`${SKILL}/kept-${BATCH}.json`, MANIFEST_KEY);
   const dir = tmp();
-  fs.cpSync(path.join(BASELINES_DIR, SKILL), path.join(dir, 'b', SKILL), { recursive: true });
+  fs.cpSync(FIXTURE, path.join(dir, 'b', SKILL), { recursive: true });
   const file = path.join(dir, 'b', SKILL, `kept-${BATCH}.json`);
   write(file, JSON.stringify(keptFile([trim(IDS.slice(0, 6))])));
   assert.equal(loadChecked('kept', file, { tasks: TASKS }).data.trims.length, 1);

@@ -7,16 +7,18 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const { mkScratch } = require('./scratch.js');
 
 const { treeAt, skillsDirOf } = require('../../cap/against.js');
-const { baselineStatus, BASELINES_DIR } = require('../../cap/frozen.js');
+const { baselineStatus } = require('../../cap/frozen.js');
 const { cmdBaselineStatus } = require('../../cap/baselinefreeze.js');
 const { checkArgs } = require('../lib/cli-flags.js');
 
 const PILOT = 'plan-review';
 const PILOT_SKILL = path.join(__dirname, 'fixtures', 'keep-prune', 'plan-review-SKILL.md');
+const PILOT_BASELINE = path.join(__dirname, 'fixtures', 'keep-prune', 'plan-review-baseline');
 const git = (repo, ...args) => {
   const r = spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
@@ -39,11 +41,11 @@ function twoVersionRepo(t) {
   git(repo, 'tag', 'new');
   const baselines = path.join(root, 'baselines');
   fs.mkdirSync(baselines);
-  fs.cpSync(path.join(BASELINES_DIR, PILOT), path.join(baselines, PILOT), { recursive: true });
-  const whole = JSON.parse(fs.readFileSync(path.join(BASELINES_DIR, 'MANIFEST.json'), 'utf8'));
-  const files = Object.fromEntries(Object.entries(whole.files).filter(([k]) => k.startsWith(`${PILOT}/`)));
-  const sources = whole.sources?.[PILOT] ? { [PILOT]: whole.sources[PILOT] } : undefined;
-  fs.writeFileSync(path.join(baselines, 'MANIFEST.json'), JSON.stringify({ format_version: whole.format_version, files, ...(sources ? { sources } : {}) }));
+  // The pilot's legacy baseline (no source), written from PILOT_SKILL, as at d93462fc2: not the live store, which row 71 re-authored.
+  fs.cpSync(PILOT_BASELINE, path.join(baselines, PILOT), { recursive: true });
+  const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(PILOT_BASELINE, f))).digest('hex');
+  const files = Object.fromEntries(fs.readdirSync(PILOT_BASELINE).sort().map((f) => [`${PILOT}/${f}`, sha(f)]));
+  fs.writeFileSync(path.join(baselines, 'MANIFEST.json'), JSON.stringify({ format_version: 1, files }));
   return { repo, baselines };
 }
 

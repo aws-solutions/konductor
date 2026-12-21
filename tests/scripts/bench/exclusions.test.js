@@ -84,7 +84,8 @@ test('the committed bench/exclusions.json passes the public exclusions reader an
   const rows = Object.entries(data.batches).flatMap(([batch, entry]) =>
     entry.scenarios.map((row) => ({ batch, ...row })),
   );
-  assert.equal(rows.length, 3);
+  // 12-21: none. The 3 records (security-test-generation rules-b7 and rules-c3) named tasks row 71 re-authored away.
+  assert.equal(rows.length, 0);
   for (const row of rows) {
     assert.deepEqual(Object.keys(row).sort(), [
       'batch',
@@ -98,14 +99,7 @@ test('the committed bench/exclusions.json passes the public exclusions reader an
     assert.match(row.reason, /checklist writer/);
     assert.match(row.id, new RegExp(`-rules-${row.batch.replace(/^rules-/, '')}-\\d+$`));
   }
-  assert.deepEqual(
-    rows.map((row) => `${row.batch}/${row.id}`),
-    [
-      'rules-b7/security-test-generation-rules-b7-1',
-      'rules-b7/security-test-generation-rules-b7-3',
-      'rules-c3/security-test-generation-rules-c3-8',
-    ],
-  );
+  assert.deepEqual(rows.map((row) => `${row.batch}/${row.id}`), []);
 });
 
 test('a malformed exclusions file is refused as a whole: the items scale, a missing reason, a bad date, a repeated id', () =>

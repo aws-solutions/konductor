@@ -186,10 +186,12 @@ test('rows 56a and 56-b1..b4 cover each skill once, run in order on the pinned m
     const today = { checkout: 'r56-skills', ref: '715c8f2d820585523534d5839d36cd46e3194183', prs: [] };
     const pins = { '56a': today, '56-b1': today, '56-b2': merged, '56-b3': merged, '56-b4': waits };
     assert.deepEqual(x.pinSkills, pins[id], `${id}: with-skill text from main`);
-    assert.equal(x.checkout, 'r56-bench');
+    // 12-21: 56-b3 runs from its own checkout at the head with the d475 sign-off; r56-bench (5f25c05f5) holds the old store.
+    const co = id === '56-b3' ? 'r56b3-bench' : 'r56-bench';
+    assert.equal(x.checkout, co);
     for (const e of x.each) {
       assert.match(arg(e, '--run'), /^k56-r[12]$/, `${id}: one run folder per rep, so every batch is read with the controls of 56a`);
-      assert.equal(arg(e, '--config'), `worktrees/r56-bench/bench/ops/row56/config-${id}.json`, 'one config a row: the same setup, with the caps added up to this row (the ledgers are shared)');
+      assert.equal(arg(e, '--config'), `worktrees/${co}/bench/ops/row56/config-${id}.json`, 'one config a row: the same setup, with the caps added up to this row (the ledgers are shared)');
     }
     const skills = skillsOf(x);
     assert.ok(skills.length >= 3 && skills.length <= 23, `${id}: ${skills.length} skills`);

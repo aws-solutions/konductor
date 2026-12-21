@@ -313,22 +313,16 @@ test('d475 leaves out a Claude-written baseline whose skill no longer ships (dyn
   assert.deepEqual(listed.slice(1), claudeWrittenParts().flat());
 });
 
-test('--set d475 --vote authors the 55 Claude-written baselines in priority order with the vote, cap 2750 (row 71)', (t) => {
+// 12-21: row 71/71b re-authored the 55 Claude-written baselines (parts 5, 43, 7, 0) and the owner signed and froze them,
+// so the set is now empty: --set d475 --vote authors no skill and spends nothing.
+test('--set d475 --vote authors no skill once all 55 Claude-written baselines are re-authored (row 71)', (t) => {
   const d = mkScratch('skill-review-');
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   const r = dry(d, ['--set', 'd475', '--vote']);
   if (pinnedMissing(r)) return t.skip('the pinned kiro-cli is not on this host');
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  const parts = claudeWrittenParts();
-  assert.deepEqual(parts.map((p) => p.length), [5, 43, 7, 0]);
-  assert.deepEqual(skillsOf(r), parts.flat());
-  for (const l of stubRuns(r)) {
-    assert.match(l, / --vote /);
-    assert.match(l, /--cap 2750 /);
-    assert.doesNotMatch(l, /--review-only|--from-source|--rewrite-gone|--reviewer/);
-  }
-  assert.match(r.stdout, /--set d475 --vote --cap-credits 2750/);
-  assert.match(r.stdout, /up to 3190 calls|3190 calls/, 'the dry run names the worst case, 58 calls a skill');
+  assert.deepEqual(claudeWrittenParts().map((p) => p.length), [0, 0, 0, 0]);
+  assert.deepEqual(skillsOf(r), []);
   assert.equal(fs.existsSync(path.join(d, 'w')), false);
 });
 
@@ -347,7 +341,7 @@ test('--set d475-1 to d475-4 run one part each, capped at its share plus the ear
   }
 });
 
-test('--vote is for author sets only, not with --rewrite-gone, and one skill of a voted set is capped at 870 (58 calls)', (t) => {
+test('--vote is for author sets only, not with --rewrite-gone, and a skill outside the now-empty d475 set is refused', (t) => {
   const d = mkScratch('skill-review-');
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
   for (const args of [['--set', 'pilot', '--vote'], ['--set', 'michael9', '--vote'], ['--set', 'd-rewrite', '--rewrite-gone', '--vote']]) {
@@ -355,11 +349,11 @@ test('--vote is for author sets only, not with --rewrite-gone, and one skill of 
     assert.equal(r.status, 64, `${args.join(' ')}: ${r.stdout}${r.stderr}`);
     assert.match(r.stderr, /--vote/);
   }
+  // 12-21: verification was re-authored and signed in row 71, so it has left the set.
   const one = dry(d, ['--set', 'd475', '--vote', '--skill', 'verification']);
   if (pinnedMissing(one)) return t.skip('the pinned kiro-cli is not on this host');
-  assert.equal(one.status, 0, one.stdout + one.stderr);
-  assert.deepEqual(skillsOf(one), ['verification']);
-  assert.match(stubRuns(one)[0], /--cap 870 /);
+  assert.equal(one.status, 64, one.stdout + one.stderr);
+  assert.match(one.stderr + one.stdout, /verification is not in set d475/);
   const novote = dry(d, ['--set', 'group-e', '--skill', 'app-discovery']);
   if (!pinnedMissing(novote)) assert.doesNotMatch(stubRuns(novote)[0], / --vote /, 'no --vote unless asked');
 });

@@ -49,17 +49,17 @@ test('each pilot draft is what cap skill-author makes from its source in bench/c
   }
 });
 
-test('each pilot baseline in the frozen folder is signed, byte for byte, and is the draft minus the tasks the second family dropped', () => {
+// 12-21: row 71 (D-475) re-authored all five pilots (their 12-07 tasks were Claude-written) and the owner signed and
+// froze the new ones; the frozen pilot files of the 12-07 sign-off (the draft minus the tasks the second family
+// dropped) are in git history at d93462fc2. The drafts stay the record of what was first drafted.
+test('each pilot baseline in the frozen folder is signed, byte for byte, and is no longer the 12-07 draft', () => {
   assert.notEqual(DRAFTS, BASELINES_DIR);
-  const ids = (dir, name, batch) => JSON.parse(fs.readFileSync(path.join(dir, name, `tasks-pilot-${batch}.json`), 'utf8')).scenarios.map((s) => s.id);
   for (const name of PILOT) {
     assert.equal(signoffWhy({ dir: BASELINES_DIR, skill: name }), null, `${name} is frozen with the signed bytes`);
     for (const batch of ['a', 'b']) {
-      const kept = ids(BASELINES_DIR, name, batch);
-      const drafted = ids(DRAFTS, name, batch);
-      assert.ok(kept.every((id) => drafted.includes(id)), `${name} ${batch}: the review adds no task`);
-      const dropped = drafted.length - kept.length;
-      assert.equal(dropped, name === 'verification' && batch === 'b' ? 3 : 0, `${name} ${batch}: tasks dropped by the review`);
+      assert.ok(fs.existsSync(path.join(DRAFTS, name, `tasks-pilot-${batch}.json`)), `${name} ${batch}: the draft stays`);
+      assert.ok(!fs.existsSync(path.join(BASELINES_DIR, name, `tasks-pilot-${batch}.json`)), `${name} ${batch}: replaced by row 71`);
+      assert.ok(fs.existsSync(path.join(BASELINES_DIR, name, `tasks-${batch}.json`)), `${name} ${batch}: row 71's batch`);
     }
   }
 });

@@ -50,7 +50,8 @@ function frozenTree(t, { set = SET } = {}) {
   const repo = path.join(root, 'repo');
   const baselinesDir = path.join(root, 'baselines');
   writePilotSkill(path.join(repo, 'skills'));
-  fs.cpSync(path.join(REPO, 'bench', 'baselines', PILOT), path.join(baselinesDir, PILOT), { recursive: true });
+  // The pilot's legacy baseline as at d93462fc2 (no source), not the live store, which row 71 re-authored on 12-21.
+  fs.cpSync(path.join(__dirname, 'fixtures', 'keep-prune', 'plan-review-baseline'), path.join(baselinesDir, PILOT), { recursive: true });
   fs.writeFileSync(path.join(baselinesDir, PILOT, 'selection.json'), `${JSON.stringify(set, null, 2)}\n`);
   const files = {};
   for (const f of fs.readdirSync(path.join(baselinesDir, PILOT)).sort()) files[`${PILOT}/${f}`] = sha(fs.readFileSync(path.join(baselinesDir, PILOT, f)));

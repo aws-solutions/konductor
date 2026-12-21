@@ -502,7 +502,14 @@ test('selection tasks run on trigger-docs, which holds every file and folder the
       const task = JSON.parse(fs.readFileSync(path.join(dir, `${taskId}.json`), 'utf8'));
       assert.equal(task.fixture, 'trigger-docs', taskId);
       assert.equal(task.prompt, query.text, 'the request text is the frozen one');
-      for (const p of namedPaths(task.prompt)) assert.ok(fs.existsSync(path.join(dir, 'fixtures', 'trigger-docs', p)), `${taskId} names ${p}, which the fixture lacks`);
+      // 12-21: a request that asks for a new file ("save to docs/design/shortener.md", "Put it in adr/0012-websockets.md",
+      // from row 71's re-authored sets) names a path that must not exist yet; every other named path must.
+      const outputs = [...task.prompt.matchAll(/(?:save (?:it )?to|put it in|write it to) (\S+?)[.,;]?(?=\s|$)/gi)].map((m) => m[1]);
+      for (const p of namedPaths(task.prompt)) {
+        const there = fs.existsSync(path.join(dir, 'fixtures', 'trigger-docs', p));
+        if (outputs.includes(p)) assert.ok(!there, `${taskId} asks for a new ${p}, which the fixture already has`);
+        else assert.ok(there, `${taskId} names ${p}, which the fixture lacks`);
+      }
     }
     assert.ok(fs.existsSync(path.join(dir, 'fixtures', 'trigger-docs', '.bench-answer-key.md')));
   }

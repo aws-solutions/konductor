@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "kiro-requirements-generation",
+  "requests": [
+    {
+      "id": "kiro-requirements-generation-sel-load-0",
+      "prompt": "PM approved the user stories in .konductor/handoff/product-manager-user-stories.md for the alert rule management feature. turn them into the kiro spec requirements file so we can start design",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "kiro-requirements-generation-sel-load-1",
+      "prompt": "Convert these Given/When/Then acceptance criteria into EARS format and write .kiro/specs/vpc-flow-log-analyzer/requirements.md. Stories: (1) As a netops engineer I want to upload flow logs... ",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "kiro-requirements-generation-sel-load-2",
+      "prompt": "i'm starting a new feature in kiro, 'user authentication & SSO'. here are 4 approved stories. generate the requirements.md with WHEN/WHILE/IF THEN SHALL criteria, kebab-case dir please",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "kiro-requirements-generation-sel-load-3",
+      "prompt": "Our BDD criteria are too vague for Kiro ('Then it works fast'). Rewrite the stories in docs/stories/export.md as a spec requirements document with measurable SHALL statements and error cases",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "kiro-requirements-generation-sel-load-4",
+      "prompt": "write the requirements.md for spec dir out/specs/billing-alerts/ from the stories below. each story = one requirement with 3-8 EARS acceptance criteria",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "kiro-requirements-generation-sel-none-10",
+      "prompt": "Write user stories with INVEST and Given/When/Then for an alert rule management feature for SREs",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "kiro-requirements-generation-sel-none-11",
+      "prompt": "Generate design.md for .kiro/specs/alert-rule-management/ from the approved requirements.md",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "kiro-requirements-generation-sel-none-12",
+      "prompt": "create tasks.md for the vpc-flow-log-analyzer spec, numbered checkbox tasks with requirement refs",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "kiro-requirements-generation-sel-none-13",
+      "prompt": "extract functional and non-functional requirements from this meeting transcript (notes/kickoff.txt) into a structured list",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "kiro-requirements-generation-sel-none-14",
+      "prompt": "convert our Given/When/Then stories into Cucumber .feature files and step definitions in TypeScript",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}
