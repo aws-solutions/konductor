@@ -724,6 +724,33 @@ async function runJudgeProcess({
 }
 
 /**
+ * Whether a finished judge call's reply can be used, and why not: { traceError, toolsRan, stoppedForLength, cutOff, ok }.
+ * @param {object} args { trace, result, usage, outputLimit, redactText }.
+ */
+function judgeOutcome({ trace, result, usage, outputLimit, redactText }) {
+  const traceError = trace.errors.length
+    ? redactText(trace.errors.map((entry) => entry.message).join(' | '), { maxChars: ERROR_CHARS })
+    : null;
+  // A tool that ran means the lockdown did not hold, so the reply is not used.
+  const toolsRan = trace.tool_calls.filter((call) => call.status === 'completed').length;
+  // The model stopped because it reached the output limit: the reply is cut off and is not used. A reply that used
+  // the whole limit but ended on its own is only flagged, since the reader of the reply (a strict parser) decides.
+  // The tokens are summed over the steps of the call, so a call of several steps can be flagged at less than the
+  // limit in one step.
+  const stoppedForLength = trace.finish_reason === 'length';
+  const cutOff = stoppedForLength || (usage ? usage.output_tokens >= outputLimit : false);
+  const ok =
+    result.code === 0 &&
+    !result.timedOut &&
+    !result.overflow &&
+    !traceError &&
+    !stoppedForLength &&
+    toolsRan === 0 &&
+    trace.response_text.trim().length > 0;
+  return { traceError, toolsRan, stoppedForLength, cutOff, ok };
+}
+
+/**
  * The rest of runJudgeProcess once the `--standalone` probe has answered: runs the call, reads the trace, settles
  * the reservation and builds the result.
  * @param {object} call the reservation, `state`, the probe's `standalone` and `env`, and what runJudgeProcess had.
@@ -764,30 +791,7 @@ async function judgeAfterProbe({
   const counted = await countedUsage({ trace, result, run, bin, sandbox, env, standalone });
   const { usage, reportedUsd } = counted;
   let { usageSource } = counted;
-  const traceError = trace.errors.length
-    ? redactText(trace.errors.map((entry) => entry.message).join(' | '), {
-        maxChars: ERROR_CHARS,
-      })
-    : null;
-  // A tool that ran means the lockdown did not hold, so the reply is not used.
-  const toolsRan = trace.tool_calls.filter(
-    (call) => call.status === 'completed',
-  ).length;
-  // The model stopped because it reached the output limit: the reply is cut off and is not used. A reply that used
-  // the whole limit but ended on its own is only flagged, since the reader of the reply (a strict parser) decides.
-  // The tokens are summed over the steps of the call, so a call of several steps can be flagged at less than the
-  // limit in one step.
-  const stoppedForLength = trace.finish_reason === 'length';
-  const cutOff =
-    stoppedForLength || (usage ? usage.output_tokens >= outputLimit : false);
-  const ok =
-    result.code === 0 &&
-    !result.timedOut &&
-    !result.overflow &&
-    !traceError &&
-    !stoppedForLength &&
-    toolsRan === 0 &&
-    trace.response_text.trim().length > 0;
+  const { traceError, toolsRan, stoppedForLength, cutOff, ok } = judgeOutcome({ trace, result, usage, outputLimit, redactText });
   let finalUsage = usage;
   if (usageSource === 'none' && ok) {
     finalUsage = estimateUsage(prompt, trace.response_text);
