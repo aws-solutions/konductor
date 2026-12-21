@@ -297,6 +297,35 @@ const emptiedRules = (before, after) =>
  * tasks. Each rewritten task file also gets its `trims` entry for this trim, dated `date` (YYYY-MM-DD). Throws
  * UsageError when a rule would have no item left in any batch of its skill.
  */
+/**
+ * The batch's kept file after this trim: its earlier trims (`kept`, or none) plus one that keeps `keptIds`. Throws when
+ * the result would not be a valid baseline (validateKept).
+ */
+function nextKeptRecord({ layout, skill, batch, kept, keptIds, threshold, minPerBatch, date, tasks }) {
+  const nextKept = {
+    format_version: 1,
+    skill,
+    batch,
+    trims: [
+      ...(kept ? kept.trims : []),
+      {
+        run_id: layout.runId,
+        threshold,
+        min_per_batch: minPerBatch,
+        date,
+        kept: keptIds,
+        // D-370: which arm's run did this trim. shortcut: always konductor, because runner.js runs every arm under a
+        // konductor agent and refuses one with none; take it from the run's arms when his runner gains a vanilla arm.
+        arm: 'konductor',
+      },
+    ],
+  };
+  const problems = validateKept(nextKept, { skill, batch, tasks }).errors;
+  if (problems.length)
+    throw new Error(`the trimmed ${skill} ${batch} would not be a valid baseline: ${problems[0]}`);
+  return nextKept;
+}
+
 function planTrim({
   layout,
   fresh,
@@ -364,29 +393,7 @@ function planTrim({
         ...(emptied.length ? { rules_emptied: emptied } : {}),
       };
       if (!decision.dropped.length) continue;
-      const nextKept = {
-        format_version: 1,
-        skill,
-        batch,
-        trims: [
-          ...(kept ? kept.trims : []),
-          {
-            run_id: layout.runId,
-            threshold,
-            min_per_batch: minPerBatch,
-            date,
-            kept: decision.kept,
-            // D-370: which arm's run did this trim. shortcut: always konductor, because runner.js runs every arm under a
-            // konductor agent and refuses one with none; take it from the run's arms when his runner gains a vanilla arm.
-            arm: 'konductor',
-          },
-        ],
-      };
-      const problems = validateKept(nextKept, { skill, batch, tasks }).errors;
-      if (problems.length)
-        throw new Error(
-          `the trimmed ${skill} ${batch} would not be a valid baseline: ${problems[0]}`,
-        );
+      const nextKept = nextKeptRecord({ layout, skill, batch, kept, keptIds: decision.kept, threshold, minPerBatch, date, tasks });
       // Only the kept file changes: the tasks and bucket files keep the full bank. `before` is null for a new file.
       files.push({
         file: keptFile,
