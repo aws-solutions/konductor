@@ -103,7 +103,8 @@ Read these before upgrading from 1.2.0.
     review gate).
 - **A custom cmux completion hook must read `KONDUCTOR_DONE_KEY`.** `cmux-dispatch` renamed the
   variable it exports to the pane. The bundled hook still falls back to `CMUX_WORKSPACE_ID`.
-- **A group- or world-writable dispatch registry is refused**, such as one created under umask 002. Run `chmod 700` on it.
+- **A group- or world-writable dispatch registry is refused**, such as one created under umask
+  002. Run `chmod 700` on it.
 - **Specialists no longer spawn other agents.** They finish their part and hand the next step,
   or a proposed parallel split, back to the orchestrator. Spawn tools are blocked for
   specialists on Kiro CLI v2, Kiro CLI v3 and Claude Code. A workflow that relied on a
@@ -384,14 +385,14 @@ Read these before upgrading from 1.2.0.
 - An "Install via Kiro Power" page in the user guide, and a matching section in `README.md`.
 - Manual setup docs for the AWS documentation-lookup MCP server and for Playwright.
 - A Claude Code plugin marketplace install path: `/plugin marketplace add
-aws-solutions/konductor` then `/plugin install konductor@konductor`. See [Install via the
+  aws-solutions/konductor` then `/plugin install konductor@konductor`. See [Install via the
   Claude Code plugin marketplace](docs/user-guide/tasks/install-claude-plugin-marketplace.md).
 - `tag-claude-plugin-release.yml` is a manually dispatched workflow, run after a human merges a
   plugin-candidate PR into `release/plugins`, that creates an immutable `claude-plugin-vX.Y.Z`
   tag on the merge commit -- so a `marketplace.json` entry can pin to a specific release instead
   of the branch's moving HEAD.
 - `konductor-setup`'s `run-update.sh` and `run-uninstall.sh` accept an optional `--harness
-<name>`, forwarded to `konductor update`/`uninstall`, for a target that tracks more than one
+  <name>`, forwarded to `konductor update`/`uninstall`, for a target that tracks more than one
   harness.
 
 ### Changed
