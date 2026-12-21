@@ -256,6 +256,33 @@ function bucketsFileOf({ skill, batch, table, tasks }) {
 }
 
 /**
+ * One batch's tasks file and buckets sidecar, as [{ name, text }], from its checked `tasks`; what the reader's
+ * validators say about them is appended to `problems`.
+ */
+function batchFiles({ entry, tasks, skill, rulesFile, rulesSha256, table, now, problems }) {
+  const { batch, model, skillsVersion } = entry;
+  const tasksFile = {
+    format_version: FORMAT_VERSION,
+    skill,
+    batch,
+    generated_at: timestampOf(entry.generatedAt || now()),
+    model,
+    skills_version: skillsVersion,
+    rules_sha256: rulesSha256,
+    scenarios: tasks.map(scenarioOf),
+  };
+  const bucketsFile = bucketsFileOf({ skill, batch, table, tasks });
+  problems.push(
+    ...validateTasks(tasksFile, { skill, batch, rules: rulesFile }).errors.map((message) => `tasks-${batch}.json: ${message}`),
+    ...validateBuckets(bucketsFile, { rules: rulesFile, tasks: tasksFile }).errors.map((message) => `tasks-${batch}.buckets.json: ${message}`),
+  );
+  return [
+    { name: `tasks-${batch}.json`, text: renderJson(tasksFile) },
+    { name: `tasks-${batch}.buckets.json`, text: renderJson(bucketsFile) },
+  ];
+}
+
+/**
  * Builds the files of one skill's baseline.
  *
  * `input`:
@@ -340,37 +367,8 @@ function emitBaseline(input, { now = () => new Date() } = {}) {
   const rulesSha256 = sha256(Buffer.from(rulesText, 'utf8'));
   const files = [{ name: 'rules.json', text: rulesText }];
 
-  for (const { entry, tasks } of checkedBatches) {
-    const { batch, model, skillsVersion } = entry;
-    const generatedAt = timestampOf(entry.generatedAt || now());
-    const scenarios = tasks.map(scenarioOf);
-    const tasksFile = {
-      format_version: FORMAT_VERSION,
-      skill,
-      batch,
-      generated_at: generatedAt,
-      model,
-      skills_version: skillsVersion,
-      rules_sha256: rulesSha256,
-      scenarios,
-    };
-    const bucketsFile = bucketsFileOf({ skill, batch, table, tasks });
-    problems.push(
-      ...validateTasks(tasksFile, {
-        skill,
-        batch,
-        rules: rulesFile,
-      }).errors.map((message) => `tasks-${batch}.json: ${message}`),
-      ...validateBuckets(bucketsFile, {
-        rules: rulesFile,
-        tasks: tasksFile,
-      }).errors.map((message) => `tasks-${batch}.buckets.json: ${message}`),
-    );
-    files.push(
-      { name: `tasks-${batch}.json`, text: renderJson(tasksFile) },
-      { name: `tasks-${batch}.buckets.json`, text: renderJson(bucketsFile) },
-    );
-  }
+  for (const { entry, tasks } of checkedBatches)
+    files.push(...batchFiles({ entry, tasks, skill, rulesFile, rulesSha256, table, now, problems }));
 
   // The manifest check at commit time refuses credential-shaped text, home paths and stray 12-digit numbers; finding
   // them here costs a repair call, finding them later costs a person.
