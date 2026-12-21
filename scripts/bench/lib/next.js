@@ -241,6 +241,62 @@ function tooLongReason({ step, pending, minutes, minutesLeft, maxMinutes }) {
 }
 
 /**
+ * The plan of the selected skills and the dose ladder, before any dry run: `{refused}` when either refuses (a plan
+ * refused for spend is not a refusal here, it is kept as `spendRefusal`), else `{spendRefusal, ladder}`.
+ * A limit stops a job that has work to do. A run with nothing left is done, whatever it has spent or however long it
+ * took, so a refusal for a limit waits until a job is pending, and the dry runs ignore the limits.
+ */
+function planAndLadder({ layout, config, selection }) {
+  let spendRefusal = null;
+  if (selection.skills.length) {
+    const plan = buildPlan({ layout, config, skills: selection.skills });
+    if (!plan.ok) {
+      if (planStopKind(plan) !== 'spend') return { refused: plan.refused.join('; ') };
+      spendRefusal = plan.refused.join('; ');
+    }
+  }
+  let ladder = null;
+  if (selection.ladder) {
+    try {
+      ladder = selectedLadder(layout);
+    } catch (error) {
+      if (!(error instanceof LadderError)) throw error;
+      return { refused: error.message };
+    }
+  }
+  return { spendRefusal, ladder };
+}
+
+/** The limit that stops a pending job, as `{kind, reason}`, or null: time used up, a spend refusal, the job's spend, or time left. */
+function limitStop({ layout, config, step, pending, usd, minutes, minutesLeft, maxMinutes, spendRefusal }) {
+  if (minutesLeft !== null && minutesLeft <= 0)
+    return { kind: 'time', reason: `max_minutes ${maxMinutes} is reached; finished work is kept, rerun to continue` };
+  if (spendRefusal) return { kind: 'spend', reason: spendRefusal };
+  // The limits the job and the ledger enforce, checked before naming the job, so `next` answers `stop` instead of
+  // naming a job that would refuse. `plan` covers the skills, but not the dose ladder, so this is what stops ladder work.
+  const spendStop = jobSpendStop({ layout, config, step, pending, usd });
+  if (spendStop) return spendStop;
+  if (minutesLeft !== null && minutes > minutesLeft)
+    return { kind: 'time', reason: tooLongReason({ step, pending, minutes, minutesLeft, maxMinutes }) };
+  return null;
+}
+
+/** The `next: job` answer for `step`, with its estimate and the command that runs it (`request`, as jobArguments takes it). */
+function jobAnswer({ step, head, pending, usd, minutes, request }) {
+  return {
+    next: 'job',
+    job: step.job,
+    ...(step.scale ? { scale: step.scale } : {}),
+    stage: step.stage,
+    ...head,
+    pending,
+    estimated_usd: roundUsd(usd),
+    estimated_minutes: minutes,
+    command: ['node', JOB_SCRIPT, ...jobArguments(request, { dryRun: false })],
+  };
+}
+
+/**
  * Works out the next step of a run. Options:
  *   layout, config, skills   as for the jobs (skills already checked to exist)
  *   provider                 'live' or 'stub', passed on to the job's command
@@ -271,27 +327,9 @@ async function nextStep({
   const selection = splitSelection(head.skills);
 
   const minutesLeft = minutesLeftOf({ maxMinutes, startedAtMs, now });
-
-  // A limit stops a job that has work to do. A run with nothing left is done, whatever it has spent or however long it
-  // took, so a refusal for a limit waits until a job is pending, and the dry runs below ignore the limits.
-  let spendRefusal = null;
-  if (selection.skills.length) {
-    const plan = buildPlan({ layout, config, skills: selection.skills });
-    if (!plan.ok) {
-      if (planStopKind(plan) !== 'spend')
-        return stop('refused', plan.refused.join('; '));
-      spendRefusal = plan.refused.join('; ');
-    }
-  }
-  let ladder = null;
-  if (selection.ladder) {
-    try {
-      ladder = selectedLadder(layout);
-    } catch (error) {
-      if (!(error instanceof LadderError)) throw error;
-      return stop('refused', error.message);
-    }
-  }
+  const pre = planAndLadder({ layout, config, selection });
+  if ('refused' in pre) return stop('refused', pre.refused);
+  const { spendRefusal, ladder } = pre;
 
   const context = {
     layout,
@@ -326,21 +364,8 @@ async function nextStep({
       totals.blocked += summary.blocked.length;
     }
     if (!pending) continue;
-    if (minutesLeft !== null && minutesLeft <= 0)
-      return stop(
-        'time',
-        `max_minutes ${maxMinutes} is reached; finished work is kept, rerun to continue`,
-      );
-    if (spendRefusal) return stop('spend', spendRefusal);
-    // The limits the job and the ledger enforce, checked before naming the job, so `next` answers `stop` instead of
-    // naming a job that would refuse. `plan` covers the skills, but not the dose ladder, so this is what stops ladder work.
-    const spendStop = jobSpendStop({ layout, config, step, pending, usd });
-    if (spendStop) return stop(spendStop.kind, spendStop.reason);
-    if (minutesLeft !== null && minutes > minutesLeft)
-      return stop(
-        'time',
-        tooLongReason({ step, pending, minutes, minutesLeft, maxMinutes }),
-      );
+    const limit = limitStop({ layout, config, step, pending, usd, minutes, minutesLeft, maxMinutes, spendRefusal });
+    if (limit) return stop(limit.kind, limit.reason);
     const request = {
       job: step.job,
       skills: [...stepSkills].sort(),
@@ -351,21 +376,7 @@ async function nextStep({
       scale: step.scale,
       provider,
     };
-    return {
-      next: 'job',
-      job: step.job,
-      ...(step.scale ? { scale: step.scale } : {}),
-      stage: step.stage,
-      ...head,
-      pending,
-      estimated_usd: roundUsd(usd),
-      estimated_minutes: minutes,
-      command: [
-        'node',
-        JOB_SCRIPT,
-        ...jobArguments(request, { dryRun: false }),
-      ],
-    };
+    return jobAnswer({ step, head, pending, usd, minutes, request });
   }
   return {
     next: 'done',
