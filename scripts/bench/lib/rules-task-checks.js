@@ -28,6 +28,7 @@
 'use strict';
 
 const { AWS_EXAMPLE_ACCOUNTS, printable } = require('./baseline-manifest');
+const { targetSectionProblems } = require('./config');
 const {
   BUCKET_OF_CLASS,
   LIMITS,
@@ -377,38 +378,9 @@ function sectionPolicy(
       override: false,
     };
   const where = `target_sections.${skill}`;
-  if (typeof entry !== 'object' || Array.isArray(entry))
-    throw new Error(
-      `${where} must be an object with sections and min_distinct`,
-    );
-  const unknownKeys = Object.keys(entry).filter(
-    (key) => !['sections', 'min_distinct', 'reason'].includes(key),
-  );
-  if (unknownKeys.length)
-    throw new Error(`${where} has unknown key(s): ${unknownKeys.join(', ')}`);
+  const shapeProblems = targetSectionProblems(skill, entry);
+  if (shapeProblems.length) throw new Error(shapeProblems.join('; '));
   const names = entry.sections;
-  if (
-    !Array.isArray(names) ||
-    !names.length ||
-    names.some((name) => typeof name !== 'string' || !name.trim()) ||
-    new Set(names).size !== names.length
-  )
-    throw new Error(
-      `${where}.sections must be a list of distinct, non-empty names`,
-    );
-  if (
-    !Number.isInteger(entry.min_distinct) ||
-    entry.min_distinct < 1 ||
-    entry.min_distinct > names.length
-  )
-    throw new Error(
-      `${where}.min_distinct must be a whole number from 1 to ${names.length}`,
-    );
-  if (
-    entry.reason !== undefined &&
-    (typeof entry.reason !== 'string' || !entry.reason.trim())
-  )
-    throw new Error(`${where}.reason must be a non-empty string when given`);
   const missing = names.filter(
     (name) =>
       !new RegExp(`^\\s*[-*]\\s+\\**${escapeRegExp(name)}\\**\\s*:`, 'mi').test(

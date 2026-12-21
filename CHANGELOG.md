@@ -32,7 +32,7 @@ reference.
   refuses a skill that already has an `approval.json`.
   46 skill baselines (38 stale skills and 8 skills `main` edited) were frozen again from the rules writer,
   `trim` removed the easy tasks of 33 skills after trusted runs, and `bench/exclusions.json` is now empty.
-  All 57 baselines plan as ready.
+  All 55 baselines plan as ready.
   The `target_sections` setting lists a skill's own sections (bullet labels of `SKILL.md`) when its
   headings are too few for a task set (`frontend-review` and `non-functional-requirements` use it); `finish-baseline.js` reads it from `--config` or `bench/config.json`.
   Run `upgrade-config.js --write` to add it to an existing settings file.

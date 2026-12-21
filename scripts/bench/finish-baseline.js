@@ -58,7 +58,11 @@ function targetSectionsOf(layout, configFile) {
     }).target_sections;
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error;
-    throw new UsageError(error.message);
+    // A file from an older version lacks settings this one has; upgrade-config.js adds them.
+    const hint = /: missing; copy it from/.test(error.message)
+      ? `\nnode scripts/bench/upgrade-config.js${configFile ? ` --config ${configFile}` : ''} --write adds the missing settings`
+      : '';
+    throw new UsageError(`${error.message}${hint}`);
   }
 }
 

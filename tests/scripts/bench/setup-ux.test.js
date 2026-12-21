@@ -130,6 +130,7 @@ test('doctor: every check passes, the models are listed for free, and no credent
       /model us\.anthropic\.claude-opus-5-5: \(judge anthropic, writer\) listed/,
     );
     assert.match(result.out, /ready to run\./);
+    assert.doesNotMatch(result.out, /target_sections/);
     assert.ok(!result.out.includes(SECRET) && !result.err.includes(SECRET));
     assert.ok(
       seen.every((call) => call[1] !== 'bedrock-runtime'),
@@ -139,6 +140,31 @@ test('doctor: every check passes, the models are listed for free, and no credent
       seen.some((call) => call.includes('get-inference-profile')),
       'an inference profile id is checked as one',
     );
+  }));
+
+test('doctor: a target_sections entry for a skill with no SKILL.md is a warning with a fix', () =>
+  helpers.withTmpAsync(async (dir) => {
+    const { run } = fakeRun();
+    const result = await runDoctor(
+      [
+        '--config',
+        settingsFile(dir, (config) => ({
+          ...config,
+          target_sections: {
+            ...config.target_sections,
+            'frontend-reveiw': { sections: ['Testing'], min_distinct: 1 },
+          },
+        })),
+      ],
+      { run },
+    );
+    assert.equal(result.code, 0, 'a warning does not fail the check');
+    assert.match(
+      result.out,
+      /^WARN {2}target_sections: no SKILL\.md under .+ for frontend-reveiw$/m,
+    );
+    assert.match(result.out, /fix: fix the skill name in the settings file/);
+    assert.match(result.out, /ready to run, with 1 warning\(s\)\./);
   }));
 
 test('doctor: a missing CLI, a closed model and a short session are named with a fix, and the exit is 1', () =>

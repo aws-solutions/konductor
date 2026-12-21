@@ -11,7 +11,7 @@
  * The known settings are the key structure of this package's own bench/config.example.json, not of the `--root`
  * repository. The settings file must have every known setting: a missing one is refused by name, and so is a
  * setting the example does not have, so a typo cannot pass silently. In overrides, objects merge key by key and
- * arrays replace. `models.judges`, `judge_timeout_ms_by_seat`, `judge_max_output_tokens_by_seat` and
+ * arrays replace. `models.judges`, `judge_timeout_ms_by_seat`, `judge_max_output_tokens_by_seat`,
  * `judge_concurrency_by_seat` and `target_sections` are open maps: they may hold any key, and in overrides a key set
  * to null is removed.
  * `judge_max_output_tokens` is one number for every judge; `judge_max_output_tokens_by_seat` gives the seats that
@@ -290,39 +290,48 @@ function checkTargetSections(targetSections, errors) {
     errors.push('target_sections: must be an object of skill names');
     return;
   }
-  for (const [skill, entry] of Object.entries(targetSections)) {
-    const where = `target_sections.${skill}`;
-    if (!SAFE_SEGMENT.test(skill)) errors.push(`${where}: not a skill name`);
-    if (!isPlainObject(entry)) {
-      errors.push(`${where}: must be an object with sections and min_distinct`);
-      continue;
-    }
-    const unknown = Object.keys(entry).filter(
-      (key) => !TARGET_SECTION_KEYS.includes(key),
-    );
-    if (unknown.length)
-      errors.push(`${where}: unknown key(s): ${unknown.join(', ')}`);
-    const { sections, min_distinct: minDistinct, reason } = entry;
-    const sectionsOk =
-      Array.isArray(sections) &&
-      sections.length > 0 &&
-      sections.every((name) => typeof name === 'string' && name.trim()) &&
-      new Set(sections).size === sections.length;
-    if (!sectionsOk)
-      errors.push(
-        `${where}.sections: must be a list of distinct, non-empty names`,
-      );
-    if (
-      !Number.isInteger(minDistinct) ||
-      minDistinct < 1 ||
-      (sectionsOk && minDistinct > sections.length)
-    )
-      errors.push(
-        `${where}.min_distinct: must be a whole number from 1 to the number of sections`,
-      );
-    if (reason !== undefined && (typeof reason !== 'string' || !reason.trim()))
-      errors.push(`${where}.reason: must be a non-empty string when given`);
+  for (const [skill, entry] of Object.entries(targetSections))
+    errors.push(...targetSectionProblems(skill, entry));
+}
+
+/**
+ * The shape problems of one `target_sections` entry, each naming its path: the settings reader and
+ * rules-task-checks.js sectionPolicy both use it, so the two cannot disagree on what a valid entry is.
+ */
+function targetSectionProblems(skill, entry) {
+  const where = `target_sections.${skill}`;
+  const problems = [];
+  if (!SAFE_SEGMENT.test(skill)) problems.push(`${where}: not a skill name`);
+  if (!isPlainObject(entry)) {
+    problems.push(`${where}: must be an object with sections and min_distinct`);
+    return problems;
   }
+  const unknown = Object.keys(entry).filter(
+    (key) => !TARGET_SECTION_KEYS.includes(key),
+  );
+  if (unknown.length)
+    problems.push(`${where}: unknown key(s): ${unknown.join(', ')}`);
+  const { sections, min_distinct: minDistinct, reason } = entry;
+  const sectionsOk =
+    Array.isArray(sections) &&
+    sections.length > 0 &&
+    sections.every((name) => typeof name === 'string' && name.trim()) &&
+    new Set(sections).size === sections.length;
+  if (!sectionsOk)
+    problems.push(
+      `${where}.sections: must be a list of distinct, non-empty names`,
+    );
+  if (
+    !Number.isInteger(minDistinct) ||
+    minDistinct < 1 ||
+    (sectionsOk && minDistinct > sections.length)
+  )
+    problems.push(
+      `${where}.min_distinct: must be a whole number from 1 to the number of sections${sectionsOk ? ` (${sections.length})` : ''}`,
+    );
+  if (reason !== undefined && (typeof reason !== 'string' || !reason.trim()))
+    problems.push(`${where}.reason: must be a non-empty string when given`);
+  return problems;
 }
 
 const deepFreeze = (object) => {
@@ -414,4 +423,5 @@ module.exports = {
   rubricWriterModel,
   seatsOf,
   judgeConcurrency,
+  targetSectionProblems,
 };
