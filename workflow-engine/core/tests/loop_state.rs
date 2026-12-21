@@ -213,6 +213,17 @@ fn a_stage_in_a_loop_body_keeps_its_prompt_under_the_limit_less_the_margin() {
     assert_eq!(stage, "write");
     assert!(*bytes > MAX_LOOP_PROMPT_BYTES && *bytes <= MAX_PROMPT_BYTES);
     assert!(error.message().contains("94208"), "{}", error.message());
+    // A prompt over the limit itself is refused with the loop limit too, since the stage is in a body.
+    let error = prepare(
+        workflow_with_a_loop(MAX_PROMPT_BYTES + 1),
+        None,
+        &BTreeMap::new(),
+    )
+    .unwrap_err();
+    assert!(
+        matches!(error, UsageError::LoopPromptTooLarge { .. }),
+        "{error:?}"
+    );
     // The stage after the body is held to the limit alone: it passes on its own with the same size.
     let mut outside = workflow_with_a_loop(10);
     outside.stages[2].prompt = Some("p".repeat(size));

@@ -1192,7 +1192,7 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 
 - **Adds:** the repeat context and its two prompt lines in the shared prompt text (the path with references and the path
   without), the prompt size margin, `iteration` and `passes` in the run state for a stage of a body, `iteration` on its
-  `stage_state` events, the `loop_repeat` event with the catch-up per stage and pass in `events::missing` and
+  `stage_state` events, the `loop_repeat` event with the catch-up per stage and pass in `events::missing_with_loops` and
   `Progress::replay`, and the stage record names `stages/<index>-<stage>.<k>.jsonl`, with the matching line in
   `workflow-engine/README.md`.
 - **Needs:** 4a.
@@ -1212,7 +1212,8 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
   stage is blocked unless a stage is `blocked` with a reason other than `LOOP_EXHAUSTED`; a test covers an exhausted `continue` loop followed by a
   later loop), the tail gate that runs every check (`gate_stage` in `core/src/checks.rs` returns the failed check
   ids and whether a check could not start), the reason `LoopExhausted` with the code `LOOP_EXHAUSTED` in
-  `core/src/result.rs`, a check that ran and failed set back to `deferred`, and fake harness scripts where a stage entry
+  `core/src/result.rs`, a check that ran and failed set back to `deferred`, the loop spans of `Workflow::loop_bodies` passed to
+  `missing_with_loops` by `append_missing` and the canvas events look, and fake harness scripts where a stage entry
   may be a list of replies, used in pass order with the last one repeating, while a plain entry keeps working. Stop,
   `resumeRun` and `flow verify` follow the spec.
 - **Needs:** 4a, 4b.

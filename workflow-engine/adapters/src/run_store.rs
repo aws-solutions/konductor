@@ -1134,7 +1134,6 @@ mod tests {
         (project, store, run_id, path)
     }
 
-    #[cfg(unix)]
     #[test]
     fn pass_one_of_a_stage_keeps_its_name_and_a_later_pass_adds_a_dot_and_its_number() {
         let (_project, mut store, run_id, first) = run_with_stage_path("workflow-run-store-pass");
@@ -1163,6 +1162,7 @@ mod tests {
         assert!(!first.exists() && !second.exists() && !third.exists());
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_stage_output_is_private_to_the_owner_and_replaced_whole() {
         use std::os::unix::fs::PermissionsExt;

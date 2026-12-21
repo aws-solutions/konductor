@@ -415,14 +415,15 @@ pub fn prepare(
                 stage: stage.name.clone(),
             });
         }
-        if prompt.len() > MAX_PROMPT_BYTES {
-            return Err(UsageError::PromptTooLarge {
+        // A stage in a loop body keeps room for the two lines of a repeat, so its limit is the lower one.
+        if workflow.in_loop_body(index) && prompt.len() > MAX_LOOP_PROMPT_BYTES {
+            return Err(UsageError::LoopPromptTooLarge {
                 stage: stage.name.clone(),
                 bytes: prompt.len(),
             });
         }
-        if workflow.in_loop_body(index) && prompt.len() > MAX_LOOP_PROMPT_BYTES {
-            return Err(UsageError::LoopPromptTooLarge {
+        if prompt.len() > MAX_PROMPT_BYTES {
+            return Err(UsageError::PromptTooLarge {
                 stage: stage.name.clone(),
                 bytes: prompt.len(),
             });

@@ -158,7 +158,7 @@ impl Progress {
             } => {
                 let at = |name: &str| self.stages.iter().position(|(stage, _)| stage == name);
                 if let (Some(first), Some(last)) = (at(entry), at(tail)) {
-                    for index in first..=last.max(first) {
+                    for index in first..=last {
                         self.stages[index].1 = StageStatus::Pending;
                         let name = self.stages[index].0.clone();
                         self.set_iteration(&name, Some(*iteration));
