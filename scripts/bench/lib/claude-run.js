@@ -356,6 +356,11 @@ async function subjectRun({
 
   const skillLoad = checkSkillLoad(trace, arms.plugin, skill);
   const problems = runProblems({ arm, trace, skillLoad, model, runner });
+  return subjectResult({ ok, problems, trace, skillLoad, usable, processResult, rawFile, sweep, redact });
+}
+
+/** The answer of subjectRun from the finished run: its text, trace facts, usage, timing and the redacted errors. */
+function subjectResult({ ok, problems, trace, skillLoad, usable, processResult, rawFile, sweep, redact }) {
   const error = ok ? null : failureReason(trace, processResult);
   return {
     ok,
