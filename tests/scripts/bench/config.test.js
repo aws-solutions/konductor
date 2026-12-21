@@ -60,7 +60,33 @@ test('the example holds the expected default settings', () => {
     runner_profile: 'legacy',
     subject_concurrency: 6,
     checklist_concurrency: 4,
-    target_sections: {},
+    target_sections: {
+      'frontend-review': {
+        sections: [
+          'Form patterns',
+          'Cloudscape compliance',
+          'Type safety',
+          'Component quality',
+          'Testing',
+        ],
+        min_distinct: 5,
+        reason:
+          'SKILL.md has four headings; its review checks are bullet labels under Review Workflow',
+      },
+      'non-functional-requirements': {
+        sections: [
+          'Performance',
+          'Availability',
+          'Security',
+          'Scalability',
+          'Observability',
+          'Cost',
+        ],
+        min_distinct: 5,
+        reason:
+          'SKILL.md has two headings; its targets are bullet labels under Execution',
+      },
+    },
   });
 });
 

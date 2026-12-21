@@ -34,5 +34,29 @@
   "judge_concurrency_by_seat": {
     "xai": 12
   },
-  "target_sections": {}
+  "target_sections": {
+    "frontend-review": {
+      "sections": [
+        "Form patterns",
+        "Cloudscape compliance",
+        "Type safety",
+        "Component quality",
+        "Testing"
+      ],
+      "min_distinct": 5,
+      "reason": "SKILL.md has four headings; its review checks are bullet labels under Review Workflow"
+    },
+    "non-functional-requirements": {
+      "sections": [
+        "Performance",
+        "Availability",
+        "Security",
+        "Scalability",
+        "Observability",
+        "Cost"
+      ],
+      "min_distinct": 5,
+      "reason": "SKILL.md has two headings; its targets are bullet labels under Execution"
+    }
+  }
 }

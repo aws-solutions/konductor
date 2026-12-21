@@ -102,7 +102,11 @@ const staleDefaults = (markdown) =>
   Object.entries(settingsTableDefaults(markdown))
     .map(([name, cell]) => [
       name,
-      leafTexts(exampleValue(name)).filter(
+      // target_sections holds whole section lists and reasons, so its cell names the skills and the example holds the rest.
+      (name === 'target_sections'
+        ? Object.keys(exampleValue(name))
+        : leafTexts(exampleValue(name))
+      ).filter(
         (text) =>
           !new RegExp(
             `(^|[^\\w.])${text.replace(/\./g, '\\.')}(?![\\w.])`,
