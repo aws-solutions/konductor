@@ -129,6 +129,62 @@ function leakProblemsOf(skill, data, skillMd, skillMdSha256) {
   );
 }
 
+/** The source_quote checks of one rule: present, long enough, a phrase of SKILL.md; a found quote is recorded by owner. */
+function checkQuote(rule, tag, { skillMdFlat, quoteOwners, errors }) {
+  if (isBlank(rule.source_quote)) errors.push(`${tag}: empty source_quote`);
+  else if (quoteLength(rule.source_quote) < LIMITS.minQuoteChars)
+    errors.push(
+      `${tag}: source_quote has ${quoteLength(rule.source_quote)} characters, the baseline reader needs at least ${LIMITS.minQuoteChars}; quote a longer phrase of SKILL.md`,
+    );
+  else if (!skillMdFlat.includes(collapseWhitespace(rule.source_quote)))
+    errors.push(
+      `${tag}: source_quote is not a substring of SKILL.md: "${clip(rule.source_quote)}"`,
+    );
+  else {
+    // Keyed on the collapsed quote: two quotes that differ only in whitespace are the same place in SKILL.md.
+    const key = collapseWhitespace(rule.source_quote);
+    quoteOwners.set(key, [...(quoteOwners.get(key) || []), tag]);
+  }
+}
+
+/**
+ * Checks rule number `index` (0-based) of the file. `seen` holds what the rules share: the skill, the flattened
+ * SKILL.md, the ids and quote owners so far, the class counts, and the errors and warnings it appends to.
+ */
+function checkOneRule(rule, index, seen) {
+  const { skill, seenIds, counts, errors, warnings } = seen;
+  const expectedId = ruleId(skill, index + 1);
+  if (!rule || typeof rule !== 'object' || Array.isArray(rule)) {
+    errors.push(`rule ${index + 1}: not an object`);
+    return;
+  }
+  const tag = isText(rule.id) && rule.id ? rule.id : expectedId;
+  if (rule.id !== expectedId) errors.push(`${tag}: expected id ${expectedId}`);
+  if (seenIds.has(rule.id)) errors.push(`${tag}: duplicate id`);
+  seenIds.add(rule.id);
+  for (const key of RULE_KEYS)
+    if (!isText(rule[key])) errors.push(`${tag}: ${key} is not a string`);
+  const extraKeys = Object.keys(rule).filter((key) => !RULE_KEYS.includes(key));
+  if (extraKeys.length)
+    errors.push(
+      `${tag}: unexpected key(s) ${extraKeys.join(', ')}; a rule has exactly ${RULE_KEYS.join(', ')}`,
+    );
+  if (!RULE_CLASSES.includes(rule.class))
+    errors.push(
+      `${tag}: bad class ${JSON.stringify(rule.class)}; use generic, useful or style`,
+    );
+  else counts[rule.class] += 1;
+  if (isBlank(rule.outcome)) errors.push(`${tag}: empty outcome`);
+  if (isBlank(rule.scenario_hint)) errors.push(`${tag}: empty scenario_hint`);
+  if (rule.class !== 'style' && isBlank(rule.why))
+    errors.push(`${tag}: empty why on a ${rule.class} rule`);
+  checkQuote(rule, tag, seen);
+  if (rule.class !== 'style' && isText(rule.outcome) && LAYOUT_WORDS.test(rule.outcome))
+    warnings.push(
+      `${tag}: outcome uses the layout word "${LAYOUT_WORDS.exec(rule.outcome)[0]}" but the rule is ${rule.class}; an outcome should be checkable in any format`,
+    );
+}
+
 /**
  * Checks a rules file as it would be written: { skill, skill_md_sha256, request_context, rules }. Returns
  * { ok, errors, warnings, counts: { useful, generic, style }, leak_problems }. `errors` is empty exactly when the file
@@ -171,59 +227,8 @@ function checkRulesData({ skill, data, skillMd }) {
     const seenIds = new Set();
     const quoteOwners = new Map();
     const skillMdFlat = collapseWhitespace(skillMd);
-    rules.forEach((rule, index) => {
-      const expectedId = ruleId(skill, index + 1);
-      if (!rule || typeof rule !== 'object' || Array.isArray(rule)) {
-        errors.push(`rule ${index + 1}: not an object`);
-        return;
-      }
-      const tag = isText(rule.id) && rule.id ? rule.id : expectedId;
-      if (rule.id !== expectedId)
-        errors.push(`${tag}: expected id ${expectedId}`);
-      if (seenIds.has(rule.id)) errors.push(`${tag}: duplicate id`);
-      seenIds.add(rule.id);
-      for (const key of RULE_KEYS)
-        if (!isText(rule[key])) errors.push(`${tag}: ${key} is not a string`);
-      const extraKeys = Object.keys(rule).filter(
-        (key) => !RULE_KEYS.includes(key),
-      );
-      if (extraKeys.length)
-        errors.push(
-          `${tag}: unexpected key(s) ${extraKeys.join(', ')}; a rule has exactly ${RULE_KEYS.join(', ')}`,
-        );
-      if (!RULE_CLASSES.includes(rule.class))
-        errors.push(
-          `${tag}: bad class ${JSON.stringify(rule.class)}; use generic, useful or style`,
-        );
-      else counts[rule.class] += 1;
-      if (isBlank(rule.outcome)) errors.push(`${tag}: empty outcome`);
-      if (isBlank(rule.scenario_hint))
-        errors.push(`${tag}: empty scenario_hint`);
-      if (rule.class !== 'style' && isBlank(rule.why))
-        errors.push(`${tag}: empty why on a ${rule.class} rule`);
-      if (isBlank(rule.source_quote)) errors.push(`${tag}: empty source_quote`);
-      else if (quoteLength(rule.source_quote) < LIMITS.minQuoteChars)
-        errors.push(
-          `${tag}: source_quote has ${quoteLength(rule.source_quote)} characters, the baseline reader needs at least ${LIMITS.minQuoteChars}; quote a longer phrase of SKILL.md`,
-        );
-      else if (!skillMdFlat.includes(collapseWhitespace(rule.source_quote)))
-        errors.push(
-          `${tag}: source_quote is not a substring of SKILL.md: "${clip(rule.source_quote)}"`,
-        );
-      else {
-        // Keyed on the collapsed quote: two quotes that differ only in whitespace are the same place in SKILL.md.
-        const key = collapseWhitespace(rule.source_quote);
-        quoteOwners.set(key, [...(quoteOwners.get(key) || []), tag]);
-      }
-      if (
-        rule.class !== 'style' &&
-        isText(rule.outcome) &&
-        LAYOUT_WORDS.test(rule.outcome)
-      )
-        warnings.push(
-          `${tag}: outcome uses the layout word "${LAYOUT_WORDS.exec(rule.outcome)[0]}" but the rule is ${rule.class}; an outcome should be checkable in any format`,
-        );
-    });
+    const seen = { skill, skillMdFlat, seenIds, quoteOwners, counts, errors, warnings };
+    rules.forEach((rule, index) => checkOneRule(rule, index, seen));
     for (const [quote, tags] of quoteOwners)
       if (tags.length > 1)
         warnings.push(

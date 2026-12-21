@@ -1,7 +1,6 @@
 {
   "_comment": "Functions over 100 lines in scripts/bench/ (the skill benchmark) that size-lint.test.js tolerates: code grade v21 (2026-12-21) counted these 14 for the first time; DEBT D-480 splits them. Made by bench/scripts/fn-sizes.js --over 100 scripts/bench, not by hand. It only shrinks: split a function under 100 lines, then remove its entry. lines is the count when it was listed, for reading only.",
   "functions": [
-    { "file": "../scripts/bench/lib/rules-extract-checks.js", "name": "checkRulesData", "lines": 118 },
     { "file": "../scripts/bench/lib/arms.js", "name": "buildArms", "lines": 117 },
     { "file": "../scripts/bench/lib/run-report.js", "name": "collectReport", "lines": 117 },
     { "file": "../scripts/bench/lib/claude-run.js", "name": "subjectRun", "lines": 109 },
