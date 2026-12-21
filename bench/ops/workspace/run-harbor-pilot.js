@@ -55,6 +55,9 @@ const KBIN = env.KBIN || PINS.kiroBin;
 const KSHA = env.KBIN_SHA || PINS.kiroSha256;
 const KONDUCTOR_DIR = env.HP_KONDUCTOR_DIR || PINS.konductorDir;
 const KONDUCTOR_SHA = env.HP_KONDUCTOR_SHA || PINS.konductorSha256;
+// v2.1.0's content for the konductor arm, built on the host from the local tag (stageKonductor), so a trial never fetches it.
+const KONDUCTOR_COMMIT = 'e2501685f439edef7321a1b2890fbe63aea0224d';
+const KONDUCTOR_SRC = env.HP_KONDUCTOR_SRC || path.join(DIR, `konductor-src-${KONDUCTOR_COMMIT.slice(0, 12)}`);
 const AUTH_DB = env.HP_AUTH_DB || defaultAuthDb();
 const DOCKER = env.HP_DOCKER || 'docker';
 // Docker Compose v5.8.1, the release's own docker-compose-linux-x86_64 and its published SHA-256: Harbor builds each task
@@ -110,7 +113,8 @@ function spendState() {
   for (const e of readLedger()) {
     if (e.type === 'settle') settles.push(e);
     else if (e.type === 'round') since = settles.length;
-    else if (e.type === 'void') for (let i = settles.length - 1; i >= 0; i -= 1) if (settles[i].id === e.id) { settles.splice(i, 1); if (i < since) since -= 1; }
+    // A void takes back its trial's settles in the current round only: an earlier round's charges stand.
+    else if (e.type === 'void') for (let i = settles.length - 1; i >= since; i -= 1) if (settles[i].id === e.id) settles.splice(i, 1);
   }
   return { spent: round(settles.reduce((s, e) => s + e.credits, 0)), largest: Math.max(0, ...settles.map((e) => e.credits)), done: new Set(settles.slice(since).filter((e) => !e.failed).map((e) => e.id)) };
 }
@@ -162,15 +166,53 @@ const reserveOf = (largest) => round(1.1 * Math.max(TRIAL_LIMIT, largest));
 /** The `harbor run` args of one trial; the sign-in copy goes to the agent by path only. */
 function harborArgs(t, { authCopy, sessions, dry }) {
   const kw = { kiro_pin_dir: path.dirname(KBIN), kiro_pin_sha256: KSHA, auth_copy: authCopy, arm: t.arm,
-    ...(t.arm === 'konductor' ? { konductor_dir: KONDUCTOR_DIR, konductor_sha256: KONDUCTOR_SHA } : {}) };
+    ...(t.arm === 'konductor' ? { konductor_dir: KONDUCTOR_DIR, konductor_sha256: KONDUCTOR_SHA, konductor_src: KONDUCTOR_SRC } : {}) };
   return ['run', '-d', t.dataset, ...(t.include ? ['-i', t.include] : []), '-a', AGENT, '-m', MODEL,
     ...Object.entries(kw).flatMap(([k, v]) => ['--ak', `${k}=${v}`]), '-n', '1', '--delete', '-o', path.join(DIR, 'jobs'), '--job-name', t.id,
     '--mounts', JSON.stringify([{ type: 'bind', source: sessions, target: SESSIONS_TARGET }]), ...(dry ? ['--dry-run'] : [])];
 }
 
+/** The MCP server SHA-256 of the staged konductor content when its ready mark matches the binary, else null. */
+function stagedMcp() {
+  try {
+    const ready = JSON.parse(fs.readFileSync(path.join(KONDUCTOR_SRC, '.ready'), 'utf8'));
+    const mcp = path.join(KONDUCTOR_SRC, 'mcp', 'target', 'release', 'skill-lookup-mcp');
+    return ready.commitSha === KONDUCTOR_COMMIT && fs.existsSync(mcp) && u.sha256(fs.readFileSync(mcp)) === ready.mcpSha256 ? ready.mcpSha256 : null;
+  } catch { return null; }
+}
+
+/**
+ * Stages konductor v2.1.0's content in KONDUCTOR_SRC once, free and with no network: `git archive` of the tag, its
+ * skill-lookup MCP server built offline (cargo), and `synth` by the pinned release binary; the konductor arm's trial
+ * uploads it and installs `--from` it. Returns the MCP server's SHA-256, or null when it cannot be built (the plan fails).
+ * HP_KONDUCTOR_STAGE_BUILD=0 never builds (tests).
+ */
+function stageKonductor() {
+  const ready = stagedMcp();
+  if (ready || env.HP_KONDUCTOR_STAGE_BUILD === '0') return ready;
+  const sb = require('../../runner/lib/sandbox.js');
+  const work = `${KONDUCTOR_SRC}.building`;
+  try {
+    fs.rmSync(work, { recursive: true, force: true });
+    sb.exportRef(REPO, KONDUCTOR_COMMIT, work);
+    sb.buildMcp(work, { cargoTarget: path.join(DIR, 'cargo-target'), cargoOnline: false });
+    sb.synthArm(path.join(KONDUCTOR_DIR, 'konductor'), work);
+    const mcpSha256 = u.sha256(fs.readFileSync(path.join(work, 'mcp', 'target', 'release', 'skill-lookup-mcp')));
+    fs.writeFileSync(path.join(work, '.ready'), `${JSON.stringify({ commitSha: KONDUCTOR_COMMIT, mcpSha256 })}\n`);
+    fs.rmSync(KONDUCTOR_SRC, { recursive: true, force: true });
+    fs.renameSync(work, KONDUCTOR_SRC);
+    return mcpSha256;
+  } catch (e) {
+    say(`konductor content: ${e.message.split('\n')[0].slice(0, 300)}`);
+    return null;
+  }
+}
+
 /** The checks of a start: `[label, pass]` pairs; `dry` adds `harbor run --dry-run` of each trial. */
 function checks(cap) {
   const out = [];
+  const mcp = stageKonductor();
+  out.push([`konductor v2.1.0 content staged from the local tag (${KONDUCTOR_COMMIT.slice(0, 12)}), mcp server SHA-256 ${mcp ? mcp.slice(0, 12) : 'missing'}, in ${KONDUCTOR_SRC}`, Boolean(mcp)]);
   const pin = fs.existsSync(KBIN) && u.sha256(fs.readFileSync(fs.realpathSync(KBIN))) === KSHA;
   out.push([`pinned Kiro CLI ${KBIN} has SHA-256 ${KSHA.slice(0, 12)}`, pin]);
   const kon = path.join(KONDUCTOR_DIR, 'konductor');
@@ -285,7 +327,8 @@ async function paid(cap) {
     // Harbor's trial record says whether the agent ever started; one that never did (12-18: the environment build
     // failed) spent nothing, so with no reading it settles at 0. Any other trial with no reading is charged its reserve.
     const trials = trialResults(jobDir);
-    const neverRan = trials.length > 0 && trials.every((r) => r.agent_setup == null && r.agent_execution == null);
+    // The model is only called in the agent's run, so a trial whose run never began (setup failed, as 12-21 15:28) spent 0.
+    const neverRan = trials.length > 0 && trials.every((r) => r.agent_execution == null);
     const exc = trials.map((r) => r.exception_info).find(Boolean);
     const agent = sessionAgent(path.join(DIR, 'records', t.id, 'session'));
     // An arm is only what it claims when its session ran the right agent: konductor in the konductor arm, not in vanilla.

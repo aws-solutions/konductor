@@ -74,10 +74,13 @@ exit 0
   const compose = w('docker-cli/cli-plugins/docker-compose', '#!/bin/sh\necho "Docker Compose version v5.8.1"\n', 0o755);
   const buildx = w('docker-cli/cli-plugins/docker-buildx', '#!/bin/sh\necho "github.com/docker/buildx ${FAKE_BUILDX_VERSION:-v0.39.1} 334b63f"\n', 0o755);
   const auth = w('home/.local/share/kiro-cli/data.sqlite3', 'SIGNIN-BYTES', 0o600);
+  // konductor v2.1.0's content as the launcher stages it (built from the local tag, never fetched): here a ready marker only.
+  const mcp = w('konductor-src/mcp/target/release/skill-lookup-mcp', 'MCP', 0o755);
+  w('konductor-src/.ready', JSON.stringify({ commitSha: 'e2501685f439edef7321a1b2890fbe63aea0224d', mcpSha256: sha(mcp) }));
   const log = path.join(dir, 'harbor-calls.log');
   const env = {
     PATH: process.env.PATH, HOME: path.join(dir, 'home'), KONDUCTOR_WS: dir, HP_DIR: path.join(dir, 'hp'), HP_HARBOR: harbor,
-    HP_KONDUCTOR_DIR: path.dirname(kon), HP_KONDUCTOR_SHA: sha(kon), KBIN: kbin, KBIN_SHA: sha(kbin), HP_AUTH_DB: auth, HP_DOCKER: docker,
+    HP_KONDUCTOR_DIR: path.dirname(kon), HP_KONDUCTOR_SHA: sha(kon), HP_KONDUCTOR_SRC: path.join(dir, 'konductor-src'), KBIN: kbin, KBIN_SHA: sha(kbin), HP_AUTH_DB: auth, HP_DOCKER: docker,
     HP_LOADAVG: w('load', '0.5 0.5 0.5 1/1 1\n'), HP_POLL_MS: '20', FAKE_LOG: log,
     HP_COMPOSE: compose, HP_COMPOSE_SHA: sha(compose), HP_BUILDX: buildx, HP_BUILDX_SHA: sha(buildx), FAKE_DOCKER_LOG: path.join(dir, 'docker-calls.log'),
   };
@@ -316,6 +319,14 @@ test('--again sets the old jobs and records aside with a note, books a round lin
   assert.equal(r.calls().filter(isTrial).length, 8, 'a plain rerun after the round resumes it and repeats nothing');
 });
 
+test('a void line after a round takes back only that round\'s settle of its trial; the earlier round still counts', () => {
+  const r = rig();
+  assert.equal(r.run(['--cap', '25']).code, 0);
+  const f = path.join(r.dir, 'hp', 'ledger.jsonl');
+  fs.appendFileSync(f, [{ type: 'round', note: 'x' }, { type: 'settle', id: 'hello-world-konductor', credits: 5.5, failed: true }, { type: 'void', id: 'hello-world-konductor', why: 'never ran' }].map((e) => JSON.stringify(e)).join('\n') + '\n');
+  assert.match(r.run(['--cap', '25', '--dry-run']).out, /spent \(now 8\)/);
+});
+
 test('under --again the old spend still counts against the cap', () => {
   const r = rig();
   assert.equal(r.run(['--cap', '25']).code, 0);
@@ -389,6 +400,39 @@ except ValueError: print("REFUSED")`;
   assert.doesNotMatch(chat, /KIRO_API_KEY/);
   assert.match(rm, /rm -f .*data\.sqlite3.*\/tmp\/konductor-bench-auth\.sqlite3/);
   assert.match(r.stdout, /REFUSED/);
+});
+
+// 12-21 15:28 row 70 --again: `konductor install` with no --from fetched the latest release's metadata from GitHub inside
+// the trial and got HTTP 403 (exit 64), so the konductor arm stopped in setup. It also never pinned v2.1.0's content.
+test('the konductor arm installs v2.1.0 from content staged on the host (--from), never from GitHub', () => {
+  const py = `import sys; sys.path.insert(0, ${JSON.stringify(path.dirname(STEPS))}); import container_steps as s
+print(s.konductor_install("a" * 64))`;
+  const r = spawnSync('python3', ['-c', py], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /konductor'? install --harness kiro-v3 --no-telemetry --from '?\/opt\/konductor-bench\/konductor-src'?\s*$/);
+  const agent = fs.readFileSync(path.join(path.dirname(STEPS), 'konductor_kiro.py'), 'utf8');
+  assert.match(agent, /upload_dir\(self\._konductor_src, steps\.KONDUCTOR_SRC\)/);
+  const t = rig();
+  const p = t.run(['--cap', '25']);
+  assert.equal(p.code, 0, p.out);
+  const runs = t.calls().filter(isTrial);
+  assert.equal(ak(runs[0]).konductor_src, t.env.HP_KONDUCTOR_SRC, 'the konductor arm gets the staged content');
+  assert.equal(ak(runs[1]).konductor_src, undefined, 'the vanilla arm gets none');
+  assert.match(t.run(['--cap', '25', '--dry-run']).out, /PASS {2}konductor v2\.1\.0 content staged from the local tag \(e2501685f439\), mcp server SHA-256 /);
+  fs.rmSync(path.join(t.env.HP_KONDUCTOR_SRC, '.ready'));
+  assert.match(t.run(['--cap', '25', '--dry-run'], { HP_KONDUCTOR_STAGE_BUILD: '0' }).out, /FAIL {2}konductor v2\.1\.0 content staged/);
+});
+
+// The same trial was charged its 5.5 reserve, though Harbor's record shows setup failed and the agent's run never began.
+test('a trial whose agent setup failed before the agent ran settles at 0, not its reserve', () => {
+  const r = rig();
+  const setupFail = FAKE_HARBOR.replace('split(credits);', `const t = path.join(f('-o'), f('--job-name'), 'trial-1'); fs.mkdirSync(t, { recursive: true });
+fs.writeFileSync(path.join(t, 'result.json'), JSON.stringify({ agent_setup: { started_at: 'a', finished_at: 'b' }, agent_execution: null, exception_info: { exception_type: 'NonZeroAgentExitCodeError', exception_message: 'Command failed (exit 64)' } }));
+process.exit(1);`);
+  const p = r.run(['--cap', '25'], { HP_HARBOR: r.w('setup-fail', setupFail, 0o755) });
+  assert.equal(p.code, 1, p.out);
+  assert.match(p.out, /trial hello-world konductor: 0 credits \(the agent never started: NonZeroAgentExitCodeError: Command failed \(exit 64\)\)/);
+  assert.deepEqual(r.ledger().filter((e) => e.type === 'settle').map((e) => e.credits), [0]);
 });
 
 test('the launcher prints no credential and reads the sign-in file only to copy it', () => {

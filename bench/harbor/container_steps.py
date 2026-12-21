@@ -11,6 +11,8 @@ import shlex
 # Where the pinned kiro-cli and the konductor release binary are put inside the container.
 PIN_DIR = "/opt/konductor-bench/kiro-cli"
 KONDUCTOR_DIR = "/opt/konductor-bench/konductor"
+# The konductor content (synthed tree with its built skill-lookup MCP server) that `konductor install --from` reads.
+KONDUCTOR_SRC = "/opt/konductor-bench/konductor-src"
 # The sign-in database Kiro reads in the agent's HOME (bench/runner/lib/sandbox.js kiroDataDir on Linux).
 AUTH_DB = "$HOME/.local/share/kiro-cli/data.sqlite3"
 # Where Harbor's upload (docker cp, a copy, not a mount) puts the trial's sign-in copy; place_auth moves it at once.
@@ -34,7 +36,12 @@ def pin_check(expected_sha256: str) -> str:
 
 
 def konductor_install(expected_sha256: str, harness: str = "kiro-v3") -> str:
-    """Checks the uploaded konductor binary's SHA-256, then installs konductor for Kiro with telemetry off."""
+    """Checks the uploaded konductor binary's SHA-256, then installs konductor for Kiro with telemetry off.
+
+    It installs from KONDUCTOR_SRC, the v2.1.0 content the launcher built from the local tag and uploaded. Without
+    --from, `konductor install` fetches the latest release from GitHub: unpinned, and refused with HTTP 403 (exit 64)
+    once the host's unauthenticated rate limit is spent (12-21 row 70).
+    """
     if len(expected_sha256) != 64 or any(c not in "0123456789abcdef" for c in expected_sha256):
         raise ValueError("expected_sha256 must be 64 lowercase hex characters")
     bin_path = f"{KONDUCTOR_DIR}/konductor"
@@ -43,7 +50,7 @@ def konductor_install(expected_sha256: str, harness: str = "kiro-v3") -> str:
         f"got=$(sha256sum {shlex.quote(bin_path)} | cut -d' ' -f1); "
         f'[ "$got" = {shlex.quote(expected_sha256)} ] || {{ echo "konductor sha256 $got is not the pinned one" >&2; exit 1; }}; '
         f"chmod 0755 {shlex.quote(bin_path)}; "
-        f"{shlex.quote(bin_path)} install --harness {shlex.quote(harness)} --no-telemetry"
+        f"{shlex.quote(bin_path)} install --harness {shlex.quote(harness)} --no-telemetry --from {shlex.quote(KONDUCTOR_SRC)}"
     )
 
 
