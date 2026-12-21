@@ -166,7 +166,7 @@ test('doctor: free memory below the widest OpenCode job is a warning with a fix,
     assert.match(
       low.out,
       new RegExp(
-        `^WARN  memory: ${Math.round(needGb - 1)} GB free; the widest job runs ${judgeCalls} OpenCode calls at once, about ${Math.round(needGb)} GB$`,
+        `^WARN  memory: ${Math.round(needGb - 1)} GB free; the widest job runs ${judgeCalls} OpenCode calls at once, about ${Math.round(needGb)} GB \\(judge and checklist calls only, not the subject runs\\)$`,
         'm',
       ),
     );

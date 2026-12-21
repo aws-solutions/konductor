@@ -22,6 +22,7 @@ const FIXTURE_WIDTHS = {
   subject_concurrency: 6,
   checklist_concurrency: 4,
   judge_concurrency: 8,
+  judge_concurrency_by_seat: { xai: 12 },
 };
 const FIXTURE_SETTINGS = path.join(
   helpers.fixtureRoot(),

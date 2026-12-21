@@ -326,7 +326,7 @@ function checkMemory(config, freeBytes) {
   const calls = Math.max(judgeCalls, config.checklist_concurrency);
   const needGb = calls * OPENCODE_CALL_GB + MEMORY_HEADROOM_GB;
   const freeGb = freeBytes / 1024 ** 3;
-  const detail = `${freeGb.toFixed(0)} GB free; the widest job runs ${calls} OpenCode calls at once, about ${needGb.toFixed(0)} GB`;
+  const detail = `${freeGb.toFixed(0)} GB free; the widest job runs ${calls} OpenCode calls at once, about ${needGb.toFixed(0)} GB (judge and checklist calls only, not the subject runs)`;
   return freeGb >= needGb
     ? result('ok', 'memory', detail)
     : result(

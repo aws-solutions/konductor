@@ -28,10 +28,10 @@
     "xai": 37500
   },
   "runner_profile": "legacy",
-  "subject_concurrency": 12,
-  "checklist_concurrency": 12,
-  "judge_concurrency": 12,
+  "subject_concurrency": 6,
+  "checklist_concurrency": 4,
+  "judge_concurrency": 3,
   "judge_concurrency_by_seat": {
-    "xai": 12
+    "xai": 4
   }
 }
