@@ -1,0 +1,132 @@
+{
+  "format_version": 1,
+  "skill": "design-quality-check",
+  "batch": "a",
+  "generated_at": "2026-12-19T01:55:06.511Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@7891ef72",
+  "rules_sha256": "6ef12ab13b670128da04dc95515b322fed63ffb21858654d84e34024e55135c3",
+  "scenarios": [
+    {
+      "id": "design-quality-check-a-1",
+      "title": "Technical ranges should not be flagged as hedge words",
+      "target_section": "Pitfalls",
+      "prompt": "Check the quality of this design document and report whether it is ready for review. Here is the document:\n\n# API Gateway Migration\n\n## Problem\nOur monolithic application handles 10,000 requests per second at peak. The current architecture cannot scale horizontally beyond a single instance, causing latency spikes during traffic bursts.\n\n## Solution Overview\nWe will migrate to an API gateway pattern using Kong. The gateway will handle authentication, rate limiting, and request routing. Lambda cold starts typically add 100-500ms to request latency for newly provisioned instances. Database query times generally range from 50-200ms depending on query complexity. We expect the migration to reduce p99 latency by approximately 40% based on similar migrations at comparable scale.\n\n## How It Works\nThe diagram below shows the request flow:\n\n```\n[Client] -> [API Gateway] -> [Service Mesh] -> [Microservices]\n```\n\nRequests pass through the gateway, which validates JWTs and routes to appropriate backend services.\n\n## Implementation Plan\nPhase 1: Deploy Kong in parallel with existing routing (2 weeks). Phase 2: Migrate 10% of traffic for testing (1 week). Phase 3: Full cutover (1 week).",
+      "rubric": [
+        "Does not flag 'typically add 100-500ms' as a hedge word",
+        "Does not flag 'generally range from 50-200ms' as a hedge word",
+        "Does not require an evidence URL for the qualitative claim about the migration approach",
+        "Flags the quantitative claim 'reduce p99 latency by approximately 40%' as unsupported if no evidence URL is provided",
+        "Scores the document based on completeness rather than length"
+      ],
+      "why_skill_matters": "This task tests that the skill correctly distinguishes accurate technical ranges from hedge words, preventing false positives that would unfairly penalize well-written technical documentation."
+    },
+    {
+      "id": "design-quality-check-a-2",
+      "title": "Only quantitative claims require evidence URLs",
+      "target_section": "Pitfalls",
+      "prompt": "Review this design document for quality and report if it is ready for adversarial review. Here is the document:\n\n# Caching Layer Implementation\n\n## Problem\nUser profile pages load in 3-4 seconds on average. Our analytics show that 60% of database queries are redundant profile data fetches. Memory utilization on our application servers peaks at 85% during high traffic periods.\n\n## Requirements\n- Profile page load time must be under 500ms\n- Cache hit ratio must exceed 80%\n- System must handle 5,000 requests per second\n\n## Solution Overview\nWe chose Redis as our caching layer because it provides sub-millisecond read times and integrates well with our existing Python stack. Redis is widely adopted, which means our team can become productive quickly. The in-memory architecture aligns with our performance requirements. We expect this implementation to cost approximately $2,000 per month in additional infrastructure based on our projected cache size of 50GB.\n\n## How It Works\nSee the architecture diagram in our internal wiki at /docs/architecture/cache-layer.\n\n## Implementation Plan\nWeek 1: Set up Redis cluster. Week 2: Implement cache-aside pattern in the profile service. Week 3: Load testing and optimization.",
+      "rubric": [
+        "Flags the '3-4 seconds' load time claim only if it lacks an evidence URL or measurement",
+        "Flags the '60% of database queries' claim only if it lacks an evidence URL or measurement",
+        "Flags the '85% memory utilization' claim only if it lacks an evidence URL or measurement",
+        "Flags the '$2,000 per month' cost estimate only if it lacks supporting evidence",
+        "Does not flag the qualitative rationale for choosing Redis (sub-millisecond, widely adopted, in-memory) as requiring evidence URLs",
+        "Does not flag the qualitative claim about team productivity as requiring evidence"
+      ],
+      "why_skill_matters": "This task ensures the skill correctly distinguishes quantitative assertions requiring evidence from qualitative design rationale that does not, preventing overzealous flagging of reasoned technical decisions."
+    },
+    {
+      "id": "design-quality-check-a-3",
+      "title": "Short complete documents score higher than verbose incomplete ones",
+      "target_section": "Pitfalls",
+      "prompt": "Evaluate this design document for quality and determine if it meets the threshold for review. Here is the document:\n\n# Event-Driven Order Processing\n\n## Problem\nOur synchronous order processing creates tight coupling between services. When the inventory service is slow, orders fail. When payment processing is delayed, the entire order flow blocks.\n\n## Requirements\n- Orders must process within 30 seconds under normal conditions\n- System must be resilient to individual service failures\n- Processing must be auditable end-to-end\n\n## Solution Overview\nWe will implement an event-driven architecture using Kafka. Each service will publish and consume events independently. This decouples services and allows independent scaling. If the inventory service is slow, the order event remains in the queue until processed.\n\n## How It Works\nThe event flow diagram shows orders entering through the API gateway, producing events to Kafka topics, and consumed by downstream services:\n\n```\n[API] -> [Order Service] -> [Kafka: order.created] -> [Inventory Service]\n                                                   -> [Payment Service]\n                                                   -> [Notification Service]\n```\n\n## Implementation Plan\nSprint 1: Deploy Kafka cluster and create topics. Sprint 2: Migrate order service to event publisher. Sprint 3: Migrate inventory and payment consumers. Sprint 4: Add notification consumer and monitoring.\n\n## Architecture Decision Records\n\n### ADR-001: Kafka over RabbitMQ\nChose Kafka for its durability, replay capability, and horizontal scalability. RabbitMQ was considered but rejected due to limited throughput at our expected scale of 100,000 events per day.",
+      "rubric": [
+        "Scores the document based on completeness of required sections, not word count",
+        "Does not penalize the document for being concise",
+        "Awards a higher score to this complete short document than it would to a longer document missing required sections",
+        "Counts only the seven defined issue types toward the numeric score",
+        "Identifies all required sections even without exact heading matches"
+      ],
+      "why_skill_matters": "This task validates that the skill rewards completeness over verbosity, ensuring concise but thorough documentation is not unfairly penalized for being brief."
+    },
+    {
+      "id": "design-quality-check-a-4",
+      "title": "Only defined issue types count toward the score",
+      "target_section": "Pitfalls",
+      "prompt": "Check this design document for quality issues and report whether it can advance to review. Here is the document:\n\n# Database Sharding Strategy\n\n## Problem\nOur users table contains 50 million rows and grows by 2 million rows per quarter. Read queries average 500ms, exceeding our 100ms SLA. Write contention causes deadlocks during peak hours, affecting 5% of transactions.\n\n## Requirements\n- Read queries must complete within 100ms\n- Write throughput must support 10,000 writes per second\n- System must remain available during shard maintenance\n\n## Solution Overview\nWe will implement horizontal sharding using a consistent hashing approach. The users table will be distributed across 16 shards based on user_id. Each shard will be a separate PostgreSQL instance. This approach provides linear scalability and eliminates the single-point-of-failure risk of our current monolithic database.\n\n## How It Works\nThe sharding architecture is illustrated in the following diagram (see /docs/diagrams/sharding-architecture.png):\n\n```\n[Application] -> [Shard Router] -> [Shard 1: users 1-3.1M]\n                              -> [Shard 2: users 3.1M-6.2M]\n                              -> [Shard 3: users 6.2M-9.3M]\n                              -> [... 13 more shards]\n```\n\n## Implementation Details\nThe shard router will be implemented as a library embedded in our application layer using the vitess Go client. Connection pooling will maintain 100 connections per shard. We will use vindexes to determine shard assignment.\n\n## Implementation Plan\nMonth 1: Deploy shard infrastructure and configure replication. Month 2: Implement shard router and migrate 5% of read traffic. Month 3: Migrate remaining reads and begin write migration. Month 4: Complete migration and decommission legacy database.\n\n## Architecture Decision Records\n\n### ADR-001: Consistent Hashing over Range-Based Sharding\nRange-based sharding was considered but rejected because it creates hotspots for sequential user registrations. Consistent hashing distributes load more evenly and allows adding shards without rehashing all data.",
+      "rubric": [
+        "Does not count missing diagram files toward the numeric score",
+        "Reports the missing diagram file as an unscored note rather than an IMPORTANT issue",
+        "Counts only filler_phrases, hedge_words, unsupported_claims, passive_voice_overuse, circular_reasoning, yagni_violation, and missing_section toward the score",
+        "Flags the '500ms' read query time as unsupported only if lacking evidence",
+        "Identifies required sections by their content rather than exact heading names"
+      ],
+      "why_skill_matters": "This task ensures the skill correctly limits scoring to the seven defined issue types and properly handles problems like missing diagrams that fall outside those categories."
+    },
+    {
+      "id": "design-quality-check-a-5",
+      "title": "Sections are identified by content not exact headings",
+      "target_section": "Pitfalls",
+      "prompt": "Review this design document for quality and determine if it meets the standard for review. Here is the document:\n\n# Real-Time Notification System\n\n## Context\nUsers currently refresh their dashboard to see new messages and alerts. This creates unnecessary server load and a poor user experience. Analytics show the average user refreshes 40 times per session, generating 4 million redundant requests per day.\n\n## What We Need\n- Notifications must appear within 2 seconds of the triggering event\n- The system must support 100,000 concurrent connections\n- Mobile push notifications must be delivered within 30 seconds\n\n## Our Approach\nWe will implement a WebSocket-based notification service using Socket.io. A dedicated notification server will maintain persistent connections with clients and push updates in real-time. The service will integrate with our existing authentication system and message queues.\n\n## How We Will Build It\nThe notification server will be a Node.js application running behind a load balancer with sticky sessions. Architecture diagram available at figma.com/file/notifications-arch.\n\n## Timeline\nWeek 1-2: Build notification server prototype. Week 3-4: Integrate with authentication and add reconnection logic. Week 5: Load testing with 100,000 simulated connections. Week 6: Production rollout to 10% of users.\n\n## Key Decisions\n\n### Why Socket.io over Raw WebSockets\nSocket.io provides automatic reconnection, fallback to HTTP long-polling, and room-based broadcasting out of the box. These features would require significant custom development with raw WebSockets. We estimate Socket.io will reduce development time by 3-4 weeks.\n\n### Why Node.js over Go\nNode.js has mature WebSocket libraries and our team has deep JavaScript expertise. Go would offer better raw performance but would require hiring or training. The expected connection capacity of 100,000 per server is achievable with Node.js.",
+      "rubric": [
+        "Identifies 'Context' as the Problem/Background section based on its content",
+        "Identifies 'What We Need' as the Requirements section based on its content",
+        "Identifies 'Our Approach' as the Solution Overview section based on its content",
+        "Identifies 'How We Will Build It' as the How It Works section based on its content",
+        "Identifies 'Key Decisions' as containing Architecture Decision Records based on its content",
+        "Does not flag missing sections that are present under different headings"
+      ],
+      "why_skill_matters": "This task validates that the skill identifies required sections by what they discuss rather than exact heading names, accommodating diverse documentation styles while maintaining structural completeness checks."
+    },
+    {
+      "id": "design-quality-check-a-6",
+      "title": "Filler phrases and hedge words are detected correctly",
+      "target_section": "Slop detection",
+      "prompt": "Analyze this design document for writing quality issues and report whether it is ready for review. Here is the document:\n\n# Microservices Extraction Plan\n\n## Problem\nIt is worth noting that our monolithic application has grown to over 500,000 lines of code. Needless to say, this has created maintenance challenges. In order to improve our deployment velocity, we need to break apart the monolith.\n\n## Requirements\n- Deployment frequency must increase from monthly to weekly\n- Individual services must be deployable independently\n- System availability must remain at 99.9%\n\n## Solution Overview\nWe might potentially extract the user management domain as our first microservice. This could possibly be followed by the payment processing domain. It should be noted that the notification domain is somewhat decoupled already. We believe the extraction will fairly improve our development velocity. The approach may or may not require additional infrastructure investment.\n\n## How It Works\nThe diagram below shows the target architecture:\n\n```\n[API Gateway] -> [User Service] -> [User DB]\n              -> [Payment Service] -> [Payment DB]\n              -> [Monolith] -> [Legacy DB]\n```\n\n## Implementation Plan\nSprint 1: Extract user service. Sprint 2: Extract payment service. Sprint 3: Optimize inter-service communication.\n\n## Architecture Decision Records\n\n### ADR-001: Strangler Fig Pattern\nWe chose the strangler fig pattern because it allows incremental extraction without a big-bang migration. This is the best approach for our situation because it is the best choice for incremental migration.",
+      "rubric": [
+        "Flags 'It is worth noting' as a filler phrase",
+        "Flags 'Needless to say' as a filler phrase",
+        "Flags 'In order to' as a filler phrase",
+        "Flags 'might potentially' as a hedge word",
+        "Flags 'It should be noted that' as a filler phrase",
+        "Flags 'somewhat' as a hedge word when used to avoid commitment",
+        "Flags 'may or may not' as a hedge word",
+        "Flags 'is the best approach because it is the best choice' as circular reasoning"
+      ],
+      "why_skill_matters": "This task ensures the skill correctly identifies and flags filler phrases and hedge words that weaken technical writing, helping authors produce clearer, more confident documentation."
+    },
+    {
+      "id": "design-quality-check-a-7",
+      "title": "YAGNI violations are detected for unjustified complexity",
+      "target_section": "Complexity scoring",
+      "prompt": "Evaluate this design document for quality issues and determine if it advances to review. Here is the document:\n\n# Authentication Service Modernization\n\n## Problem\nOur current authentication system uses a legacy LDAP directory that is no longer supported. Users must reset passwords every 90 days. Session management is handled in memory, causing issues during server restarts.\n\n## Requirements\n- Support OAuth 2.0 and SAML 2.0 for enterprise single sign-on\n- Session persistence must survive server restarts\n- Password policy must comply with NIST guidelines\n\n## Solution Overview\nWe will implement a modern authentication service using Keycloak. The service will support OAuth 2.0, SAML 2.0, and OpenID Connect out of the box. We will extend Keycloak with a custom plugin architecture that allows future authentication methods to be added without code changes. Additionally, we will implement a rules engine for dynamic password policy configuration, a user behavior analytics module for anomaly detection, and a plugin marketplace for third-party identity providers. We will also build a migration framework that can handle arbitrary legacy identity systems, not just LDAP.\n\n## How It Works\nThe authentication flow diagram is available in the internal wiki. Sessions will be stored in Redis for persistence across server restarts.\n\n## Implementation Plan\nMonth 1: Deploy Keycloak and configure OAuth 2.0. Month 2: Implement custom plugin architecture. Month 3: Build rules engine for password policies. Month 4: Implement analytics module. Month 5: Build plugin marketplace. Month 6: Create migration framework.\n\n## Architecture Decision Records\n\n### ADR-001: Keycloak over Custom Implementation\nKeycloak provides enterprise-grade authentication features and an active community. Building a custom solution would require 6+ months of development and ongoing security maintenance.",
+      "rubric": [
+        "Flags the custom plugin architecture as a YAGNI violation if not required by stated requirements",
+        "Flags the rules engine for dynamic password policy as a YAGNI violation if not required",
+        "Flags the user behavior analytics module as a YAGNI violation if not required",
+        "Flags the plugin marketplace as a YAGNI violation if not required",
+        "Flags the migration framework for arbitrary legacy systems as a YAGNI violation if only LDAP migration is needed",
+        "Counts yagni_violation issues toward the numeric score",
+        "Does not penalize Keycloak selection as it directly addresses the stated requirements"
+      ],
+      "why_skill_matters": "This task ensures the skill detects YAGNI violations where complexity is introduced without justification from requirements, preventing over-engineering that increases maintenance burden without delivering value."
+    },
+    {
+      "id": "design-quality-check-a-8",
+      "title": "Unsupported quantitative claims are flagged correctly",
+      "target_section": "Slop detection",
+      "prompt": "Check this design document for quality and report whether it meets the threshold for adversarial review. Here is the document:\n\n# Search Infrastructure Upgrade\n\n## Problem\nOur Elasticsearch cluster handles 10,000 queries per second but response times have degraded. The 50th percentile latency is 200ms, but the 99th percentile has risen to 3 seconds. Cluster health shows frequent garbage collection pauses lasting 500-800ms.\n\n## Requirements\n- p50 latency must be under 100ms\n- p99 latency must be under 500ms\n- Query throughput must support 15,000 queries per second\n- Indexing lag must be under 5 seconds\n\n## Solution Overview\nWe will upgrade to OpenSearch and implement a tiered caching layer using CloudFront. OpenSearch provides better performance for our use case with 30% faster query execution. CloudFront caching will reduce backend load by 60% based on our query pattern analysis. The migration will reduce our infrastructure costs by approximately $15,000 per month by consolidating nodes. We expect the new architecture to handle 25,000 queries per second, exceeding our requirement by 67%.\n\n## How It Works\nQuery flow: [Client] -> [CloudFront] -> [OpenSearch Load Balancer] -> [OpenSearch Nodes]. Cache misses proceed to the OpenSearch cluster; cache hits return immediately from edge locations.\n\n## Implementation Plan\nWeek 1: Deploy OpenSearch cluster in parallel. Week 2: Configure CloudFront with cache rules. Week 3: Migrate 10% of traffic. Week 4: Full cutover and decommission Elasticsearch.\n\n## Architecture Decision Records\n\n### ADR-001: OpenSearch over Elasticsearch\nOpenSearch provides equivalent functionality without licensing costs. The open-source governance model aligns with our infrastructure strategy.",
+      "rubric": [
+        "Flags '30% faster query execution' as unsupported if no evidence URL or measurement is provided",
+        "Flags 'reduce backend load by 60%' as unsupported if no evidence URL is provided",
+        "Flags 'reduce infrastructure costs by approximately $15,000 per month' as unsupported if no evidence is provided",
+        "Flags 'handle 25,000 queries per second' as unsupported if no evidence is provided",
+        "Does not flag 'exceeding our requirement by 67%' as this is derived from stated requirements",
+        "Does not flag the qualitative OpenSearch rationale (licensing, governance) as requiring evidence URLs",
+        "Counts unsupported_claims issues as IMPORTANT severity toward the score"
+      ],
+      "why_skill_matters": "This task ensures the skill correctly identifies quantitative performance, cost, and throughput claims that lack supporting evidence, distinguishing them from qualitative rationale that does not require citations."
+    }
+  ]
+}

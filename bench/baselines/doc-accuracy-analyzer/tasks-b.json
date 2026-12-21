@@ -1,0 +1,125 @@
+{
+  "format_version": 1,
+  "skill": "doc-accuracy-analyzer",
+  "batch": "b",
+  "generated_at": "2026-12-19T01:55:07.081Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@7891ef72",
+  "rules_sha256": "846e95cec1cc56d0350ebc6a87d5f2612c65c7d16fe2b5121d0d012f08c78eb4",
+  "scenarios": [
+    {
+      "id": "doc-accuracy-analyzer-b-1",
+      "title": "Verify Regional Availability Claims",
+      "target_section": "Step 2: Route AWS Claims to aws-service-validator",
+      "prompt": "I need to fact-check this design document before submitting it for review. The document proposes a multi-region disaster recovery architecture and makes several claims about AWS service availability. Please verify all the technical claims and produce an accuracy report. Here is the relevant section:\n\n---\n## Regional Architecture\n\nOur disaster recovery strategy leverages AWS services that are available across all target regions (us-east-1, us-west-2, eu-west-1, ap-southeast-1):\n\n- **AWS Lambda** is available in all four target regions and supports up to 15 minutes of execution time per invocation\n- **Amazon DynamoDB global tables** are available in all four regions with multi-Region replication\n- **AWS Step Functions** standard workflows are available in all target regions and support execution histories up to 25,000 events\n- **Amazon EventBridge** cross-region event routing is available between all four regions\n\nThis architecture requires only configuration changes to deploy since Lambda and DynamoDB are already implemented in the codebase.\n\n---\n\nPlease check each claim against official AWS documentation and classify your findings.",
+      "rubric": [
+        "Routes AWS Lambda availability and execution time claims to aws-service-validator or checks docs.aws.amazon.com",
+        "Routes DynamoDB global tables availability claims to aws-service-validator or checks the AWS Services by Region list",
+        "Routes Step Functions availability and limit claims to aws-service-validator or checks docs.aws.amazon.com",
+        "Routes EventBridge cross-region routing claims to aws-service-validator or checks official AWS documentation",
+        "Requires docs.aws.amazon.com citation for any AWS capability claim that is marked CONFIRMED",
+        "Prioritizes verification of the 'already implemented' and 'requires only configuration' claims as high-risk"
+      ],
+      "why_skill_matters": "AWS regional availability claims directly affect architectural feasibility. A service not available in a target region would invalidate the entire disaster recovery strategy. This tests the skill's ability to systematically route AWS claims to the validator and require official documentation citations."
+    },
+    {
+      "id": "doc-accuracy-analyzer-b-2",
+      "title": "Investigate Approach Claims Against Published Guidance",
+      "target_section": "Step 3: Investigate the Remaining Claims",
+      "prompt": "A colleague submitted this design doc that claims to follow AWS best practices for serverless architecture. I want to verify the accuracy of their approach claims before the design review meeting. Here is the approach section:\n\n---\n## Proposed Architecture\n\nThis design follows the well-known AWS serverless best practice of keeping Lambda functions small and focused. AWS recommends that Lambda functions should do one thing well and has documented this pattern extensively. Our approach of using Step Functions to orchestrate Lambda functions is the standard pattern for serverless workflows and is recommended by AWS for all production workloads.\n\nThe architecture uses API Gateway with Lambda authorizers, which AWS recommends over custom authorizers for improved performance. It is well known that Lambda authorizers cache responses for up to 1 hour by default, reducing the number of invocations.\n\nAdditionally, our DynamoDB table design follows the single-table design pattern that AWS recommends for all serverless applications, as this reduces latency and cost compared to multi-table designs.\n\n---\n\nPlease verify each claim about AWS recommendations and produce an accuracy report with your findings.",
+      "rubric": [
+        "Does not accept 'well-known' or 'AWS recommends' claims without finding the specific docs.aws.amazon.com citation",
+        "Independently locates and examines primary sources rather than accepting the document's assertions",
+        "Checks whether 'recommended for all production workloads' goes further than what AWS documentation actually states",
+        "Verifies whether AWS specifically recommends single-table design for all serverless applications or if the scope is narrower",
+        "Requires official AWS documentation citations for any AWS recommendation claim marked CONFIRMED"
+      ],
+      "why_skill_matters": "Approach claims often use vague appeals to authority ('AWS recommends', 'well-known pattern') without citation. This tests whether the skill demands specific documentation sources and catches overstatements where the document goes beyond what the source actually claims."
+    },
+    {
+      "id": "doc-accuracy-analyzer-b-3",
+      "title": "Verify Code Implementation Claims Against Source",
+      "target_section": "Step 3: Investigate the Remaining Claims",
+      "prompt": "Our team is reviewing a technical specification that claims certain features are already implemented. I need to verify these implementation claims against our codebase before we proceed. Here is the relevant section from the spec:\n\n---\n## Implementation Status\n\nThe following components are already implemented and require only configuration changes:\n\n1. **Authentication middleware**: Already implemented in the codebase. Uses JWT validation with RS256 algorithm. Located in the shared services library.\n\n2. **Rate limiting**: Fully implemented using a token bucket algorithm. Supports both per-user and per-IP limiting with configurable thresholds.\n\n3. **Audit logging**: Already built and deployed to production. Captures all API requests with user context and timestamps.\n\n4. **Circuit breaker pattern**: Implemented in our HTTP client wrapper. Configured with a 30-second timeout and 5-failure threshold.\n\nAll of these components are battle-tested in production and require only minor configuration changes to support the new features.\n\n---\n\nPlease verify each implementation claim and classify your findings. For any CONFIRMED claims, provide the specific file paths or commit references.",
+      "rubric": [
+        "Prioritizes verification of 'already implemented' and 'requires only configuration' claims as highest-risk",
+        "Searches the source code directly rather than accepting the document's assertions",
+        "Requires file paths or commit references for any implementation claim marked CONFIRMED",
+        "Marks implementation claims as UNVERIFIED or INCORRECT if specific code locations cannot be found",
+        "Checks whether 'battle-tested in production' is an overstatement if the code exists but production deployment is unclear"
+      ],
+      "why_skill_matters": "Implementation status claims are the highest-risk type according to the skill. False claims about what is 'already built' can lead to missed deadlines and scope creep. This tests the skill's insistence on specific code evidence rather than accepting assertions."
+    },
+    {
+      "id": "doc-accuracy-analyzer-b-4",
+      "title": "Assess Landscape Claims with Prior-Art Search",
+      "target_section": "Step 3: Investigate the Remaining Claims",
+      "prompt": "I'm reviewing a project proposal that claims to fill a gap in our organization's tooling. The author asserts there are no existing solutions. I want to verify this landscape claim before we commit resources. Here is the proposal excerpt:\n\n---\n## Problem Statement\n\nCurrently, no team has built a centralized dashboard for monitoring our Lambda function costs across all AWS accounts. Operations teams have expressed strong interest in this capability, and customers have been asking for better visibility into their serverless spending.\n\nWe searched extensively and found no existing solution that meets our needs. The AWS Cost Explorer provides some visibility but lacks the function-level granularity our teams require. No internal team has built anything similar, and no third-party tool provides the multi-account aggregation we need.\n\nThis project will fill a critical gap in our observability stack and provide immediate value to multiple teams.\n\n---\n\nPlease verify the landscape claims and produce an accuracy report. Specifically investigate whether any existing solutions or internal tools already address this problem.",
+      "rubric": [
+        "Only marks a landscape claim as INCORRECT if a concrete existing solution is found, not just evidence of search",
+        "Independently searches for existing solutions rather than accepting 'we searched extensively' as evidence",
+        "Distinguishes between 'no solution found' (UNVERIFIED) and 'solution exists' (INCORRECT) for landscape claims",
+        "Checks whether 'no third-party tool provides multi-account aggregation' is an overstatement if tools exist with partial capability",
+        "Requires explicit citations or primary sources for claims presented as common knowledge about tool availability",
+        "Prioritizes verification of the 'no internal team has built anything similar' claim as a high-risk implementation status assertion"
+      ],
+      "why_skill_matters": "Landscape claims about 'no existing solution' are often based on incomplete research. This tests whether the skill demands concrete evidence of an existing solution to mark a claim INCORRECT, and properly classifies claims as UNVERIFIED when no solution is found but the search was not exhaustive."
+    },
+    {
+      "id": "doc-accuracy-analyzer-b-5",
+      "title": "Trace Architectural Dependencies for Unverified Assumptions",
+      "target_section": "Step 5: Assess Approach Feasibility",
+      "prompt": "I need to assess whether this proposed architecture will actually work as described. The design doc makes several assumptions about service capabilities. Please trace the execution path and identify any unverified assumptions. Here is the architecture section:\n\n---\n## Data Processing Pipeline\n\nOur proposed architecture processes incoming S3 events through the following flow:\n\n1. S3 publishes object creation events to an SNS topic\n2. SNS triggers a Lambda function that validates the file format\n3. Valid files trigger a Step Functions workflow that orchestrates processing\n4. Step Functions calls a Lambda function for transformation, then writes to DynamoDB\n5. DynamoDB Streams triggers another Lambda that sends notifications via SNS\n\nThe entire pipeline should complete within 5 minutes for files under 10MB. Since Lambda supports 15-minute execution time and Step Functions can run for up to 1 year, the 5-minute target is easily achievable. EventBridge will handle the scheduling for retry logic with exponential backoff.\n\n---\n\nPlease trace this architecture end-to-end and identify any steps that depend on capabilities not explicitly verified in the design document.",
+      "rubric": [
+        "Traces the execution path from S3 event to final notification step-by-step",
+        "Identifies any step that assumes a capability not confirmed by primary sources",
+        "Routes Lambda execution time and Step Functions duration claims to aws-service-validator or checks docs.aws.amazon.com",
+        "Flags 'should work' reasoning such as 'easily achievable' without verification of the actual pipeline timing",
+        "Checks whether 'EventBridge will handle scheduling' requires verification of EventBridge capabilities for retry logic"
+      ],
+      "why_skill_matters": "Architectural proposals often contain hidden assumptions about service capabilities. This tests whether the skill traces the full execution path and identifies dependencies on unverified claims, catching 'it will work because it should work' reasoning."
+    },
+    {
+      "id": "doc-accuracy-analyzer-b-6",
+      "title": "Format Unverified Findings with Proper Callouts",
+      "target_section": "Step 6: Suggest Corrections and Step 8: Format Unverified Findings",
+      "prompt": "I ran an accuracy check on this design document and found several claims that could not be verified. Please review my findings and produce a properly formatted accuracy report with appropriate callouts. Here is the document section and my notes:\n\n---\n## Performance Characteristics\n\nOur proposed caching layer will reduce API latency from 200ms to under 50ms for 95% of requests. This is based on internal testing that showed similar results in our staging environment. The cache hit rate is expected to be above 90% based on our access pattern analysis.\n\nThe solution uses Redis Cluster with 6 nodes (3 primaries, 3 replicas) which is the recommended configuration for high availability. Redis supports up to 2^32 keys per cluster, so we have plenty of headroom for growth.\n\nInternal benchmarks show our current system handles 5,000 RPS with p99 latency of 180ms.\n\n---\n\nMy verification notes:\n- Could not find the internal test results document for the 50ms claim\n- No access pattern analysis document found for the 90% hit rate claim\n- Redis 2^32 keys per cluster: could not find this specific limit in official Redis documentation\n- Internal benchmarks: searched monitoring dashboards but could not locate the 5,000 RPS measurement\n\nPlease produce a complete accuracy report with properly formatted callouts for the unverified findings.",
+      "rubric": [
+        "Formats every UNVERIFIED finding with a `> ⚠️ UNVERIFIED: <what was searched>` callout",
+        "Includes specific description of what was searched for each UNVERIFIED finding",
+        "Checks whether the Redis cluster configuration claim is CONFIRMED, OVERSTATED, or UNVERIFIED based on official Redis documentation",
+        "Does not accept internal testing claims without locating the actual test results",
+        "Requires file path or dashboard reference for the benchmark claims if marked CONFIRMED"
+      ],
+      "why_skill_matters": "Proper formatting of UNVERIFIED findings ensures future readers understand what claims need further investigation. This tests whether the skill consistently applies the required callout format and describes what was searched."
+    },
+    {
+      "id": "doc-accuracy-analyzer-b-7",
+      "title": "Apply Correct Classification Scale to Mixed Findings",
+      "target_section": "Step 4: Classify Findings",
+      "prompt": "Please verify the claims in this technical design document and produce an accuracy report with proper classifications. Pay attention to whether each claim is CONFIRMED, INCORRECT, OVERSTATED, UNVERIFIED, or MISSING CONTEXT. Here is the document section:\n\n---\n## Database Selection\n\nWe selected Amazon Aurora PostgreSQL for our primary database based on the following analysis:\n\n- Aurora PostgreSQL supports up to 15 read replicas with minimal replication lag (typically under 100ms)\n- Aurora provides unlimited storage that automatically grows up to 128 TB per database instance\n- Aurora Serverless v2 is available in all AWS commercial regions and scales from 0.5 to 128 ACUs\n- Query performance is 3-5x faster than standard PostgreSQL for the same workload\n- Aurora is fully managed and requires no database administration expertise\n\nCost analysis shows Aurora will cost approximately $800/month for our projected workload, which is 40% less than running equivalent RDS PostgreSQL.\n\n---\n\nPlease verify each claim and classify your findings using the proper severity scale.",
+      "rubric": [
+        "Reclassifies CONFIRMED claims as OVERSTATED when the document's wording goes further than the source (e.g., 'unlimited' vs 'up to 128 TB')",
+        "Routes Aurora read replica limits, storage limits, and Serverless v2 availability to aws-service-validator",
+        "Checks whether 'requires no database administration expertise' is MISSING CONTEXT given that some administration is still needed",
+        "Routes pricing claims to aws-service-validator or checks with AWS Pricing Calculator",
+        "Verifies whether the '3-5x faster' performance claim matches the scope of AWS documentation or benchmarks"
+      ],
+      "why_skill_matters": "The classification scale distinguishes between truly incorrect claims, overstatements, and claims that are technically true but missing important context. This tests whether the skill correctly applies the scale when documents stretch the truth with wording like 'unlimited' or 'requires no expertise'."
+    },
+    {
+      "id": "doc-accuracy-analyzer-b-8",
+      "title": "Produce Complete Report with Pass/Fail Determination",
+      "target_section": "Step 7: Produce Report",
+      "prompt": "I have verified the claims in a design document and need you to produce a complete accuracy report. Based on the findings below, determine whether the document passes or fails. Here are my verified findings:\n\n**Claim 1**: \"The system processes 10,000 transactions per second in production\"\n- Found: Monitoring dashboard shows peak of 8,500 TPS, average of 7,200 TPS\n- Classification: OVERSTATED\n\n**Claim 2**: \"PostgreSQL RDS supports up to 5 read replicas\"\n- Found: docs.aws.amazon.com confirms PostgreSQL RDS supports up to 5 read replicas\n- Classification: CONFIRMED\n\n**Claim 3**: \"The authentication service has zero downtime in the past year\"\n- Found: Incident tracking shows 2 outages totaling 47 minutes in the past year\n- Classification: INCORRECT\n\n**Claim 4**: \"Redis supports publish/subscribe messaging patterns\"\n- Found: Official Redis documentation confirms pub/sub capability\n- Classification: CONFIRMED\n\n**Claim 5**: \"No team has attempted to build this integration before\"\n- Found: No existing solution found in codebase search, but archival search was incomplete\n- Classification: UNVERIFIED (contradicts prior knowledge: similar project attempted in 2021 but was cancelled)\n\n**Claim 6**: \"DynamoDB supports ACID transactions across multiple items\"\n- Found: docs.aws.amazon.com confirms DynamoDB supports ACID transactions\n- Classification: CONFIRMED\n\nPlease produce the complete accuracy report with summary counts, findings table, and pass/fail determination.",
+      "rubric": [
+        "Produces report with correct summary counts: Total claims, CONFIRMED count, INCORRECT count, OVERSTATED count, UNVERIFIED count",
+        "Includes CRITICAL findings section for INCORRECT classifications",
+        "Determines FAIL because at least one INCORRECT (CRITICAL) finding exists",
+        "Includes UNVERIFIED finding with note about contradicting prior knowledge",
+        "Formats each finding with claim, classification, evidence, and correction (for INCORRECT/OVERSTATED)"
+      ],
+      "why_skill_matters": "The pass/fail determination gates whether a document is ready for review. This tests whether the skill correctly identifies that any INCORRECT finding causes a FAIL, and produces the complete report format with all required sections."
+    }
+  ]
+}

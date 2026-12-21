@@ -1,0 +1,125 @@
+{
+  "format_version": 1,
+  "skill": "argumentation-reference",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:29.602Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "f767ef175e65669ee4e5d9c341ef85cd1d453a7fd7c44671a94888a86b015c6b",
+  "scenarios": [
+    {
+      "id": "argumentation-reference-a-1",
+      "title": "Analyze Argument Structure",
+      "target_section": "Toulmin Model",
+      "prompt": "Below is an argument I'm reviewing for a design document. Please analyze its structure by identifying each component: 'We should migrate to microservices (claim) because our deployment times have increased to 2 hours (data), and breaking into services would allow independent deployments (warrant), as demonstrated by Netflix and Amazon who reduced deploy times 90% (backing), though this assumes our teams can handle distributed systems complexity (rebuttal), and would presumably improve things within 6 months (qualifier).' Identify and label all six argument components present in this text, noting any that are missing or weak.",
+      "rubric": [
+        "Identifies the claim as the migration to microservices proposal",
+        "Identifies the data as the 2-hour deployment time increase",
+        "Identifies the warrant as the connection between services and independent deployments",
+        "Identifies the backing as the Netflix and Amazon examples",
+        "Identifies the rebuttal as the distributed systems complexity concern",
+        "Identifies the qualifier as 'presumably' and the 6-month timeframe"
+      ],
+      "why_skill_matters": "The Toulmin model provides the foundational vocabulary for argument analysis. Without systematically identifying all six components, reviewers cannot diagnose where arguments break down."
+    },
+    {
+      "id": "argumentation-reference-a-2",
+      "title": "Diagnose Weak Argument Structure",
+      "target_section": "Toulmin Model",
+      "prompt": "I received this argument in a proposal and need help understanding why it feels unconvincing: 'We should adopt Rust for all new backend services. Google and Microsoft use it. It has no garbage collector pauses.' The author seems to jump straight from a conclusion to some facts without explaining the connection. What is structurally wrong with this argument and what should the author add to strengthen it?",
+      "rubric": [
+        "Flags the missing warrant as a primary structural weakness",
+        "Identifies that the author omits the logical bridge between Rust features and the adoption decision",
+        "Identifies the claim as adopting Rust for backend services",
+        "Identifies data points as Google/Microsoft usage and no GC pauses",
+        "Recommends adding explicit warrant explaining why these facts support the claim"
+      ],
+      "why_skill_matters": "Real-world arguments often omit warrants and backing, making them feel weak without the reader understanding why. This skill helps pinpoint the exact structural gaps."
+    },
+    {
+      "id": "argumentation-reference-a-3",
+      "title": "Prioritize Coaching by Weakest Layer",
+      "target_section": "Scoring Rubric",
+      "prompt": "I'm coaching a junior engineer on their technical proposal. They wrote: 'We need to rewrite the entire authentication system because it has bugs.' When I asked for specifics, they couldn't provide details on what bugs exist, how many users are affected, or what evidence connects a full rewrite to bug reduction. The claim is clear but everything else is missing. How should I approach coaching them? Should I start by helping them address counterarguments about migration risk, or is there a better starting point?",
+      "rubric": [
+        "Advises starting with the weakest layer rather than advanced concerns like counterarguments",
+        "Recommends rebuilding from the claim by asking what evidence supports it",
+        "Identifies that evidence quality is absent or anecdotal",
+        "Identifies that the warrant is missing",
+        "Explains that fixing rebuttals is premature while evidence and warrant are missing"
+      ],
+      "why_skill_matters": "Coaching interventions should target the weakest criterion first. Teaching reviewers to address rebuttals when the claim itself lacks evidence wastes effort and confuses priorities."
+    },
+    {
+      "id": "argumentation-reference-a-4",
+      "title": "Score and Coach Mid-Range Argument",
+      "target_section": "Scoring Rubric",
+      "prompt": "Please score this technical argument and provide coaching feedback: 'We should implement connection pooling in our database layer (claim). Our current connection latency averages 200ms per request, and benchmark tests show pooling reduces this to 15ms (data). Pooling reuses connections rather than establishing new ones for each request (warrant). A 92% latency improvement would significantly enhance user experience, assuming our connection pool size is properly tuned (qualifier). The main risk is connection leaks if developers forget to release connections (rebuttal).' Score each criterion from 0-3 and provide a total, then suggest what the author should focus on improving.",
+      "rubric": [
+        "Scores claim clarity as 2 or 3 (clear and scoped)",
+        "Scores evidence quality as 2 or 3 (documented benchmark data)",
+        "Scores warrant validity as 2 or 3 (stated and logically sound)",
+        "Scores rebuttal acknowledgment as 2 (acknowledged but not fully addressed)",
+        "Flags the missing support for the warrant itself as a structural weakness",
+        "Asks the warrant-bridging question if score falls in 6-9 range, OR asks rebuttal question if score falls in 10-12 range"
+      ],
+      "why_skill_matters": "Mid-range arguments require targeted coaching. The skill provides specific questions keyed to score ranges, ensuring feedback addresses the most relevant improvement area."
+    },
+    {
+      "id": "argumentation-reference-a-5",
+      "title": "Identify Ad Hominem Fallacy",
+      "target_section": "Fallacy Taxonomy - Relevance",
+      "prompt": "In a recent architecture review meeting, one engineer argued against a proposal by saying: 'The VP of Engineering proposed this microservices approach, but she only joined six months ago from a startup that failed. She's never managed a system at our scale. We shouldn't adopt her architecture.' Another team member raised concerns about the actual technical merits. Is there a problem with how the first engineer structured their objection? How would you categorize it?",
+      "rubric": [
+        "Identifies the objection as a personal attack rather than addressing the argument",
+        "Labels this as an ad hominem fallacy",
+        "Does NOT misidentify this as a straw man fallacy",
+        "Identifies that the objection fails to address the actual proposal's merits",
+        "Notes that the engineer's experience level is irrelevant to whether the architecture itself is sound"
+      ],
+      "why_skill_matters": "Personal attacks derail technical discussions. Reviewers must recognize ad hominem arguments to redirect conversation toward substantive evidence and claims."
+    },
+    {
+      "id": "argumentation-reference-a-6",
+      "title": "Identify False Dichotomy Fallacy",
+      "target_section": "Fallacy Taxonomy - Presumption",
+      "prompt": "A project manager sent this message to the team: 'We either ship the feature by Friday with known bugs, or we cancel the entire project and lay off the engineering team. Those are your only options.' The engineering team feels trapped. Is there a logical problem with how the options are presented? What fallacy is being committed here?",
+      "rubric": [
+        "Identifies that the argument artificially limits options to only two",
+        "Labels this as a false dichotomy fallacy",
+        "Notes that additional options exist (delay ship, fix bugs first, reduce scope, etc.)",
+        "Identifies this as a presumption fallacy",
+        "Explains how this rhetorical device pressures the audience by eliminating consideration of alternatives"
+      ],
+      "why_skill_matters": "False dichotomies force premature decisions by hiding alternatives. Recognizing this fallacy allows teams to push back and explore the full solution space."
+    },
+    {
+      "id": "argumentation-reference-a-7",
+      "title": "Identify Affirming the Consequent",
+      "target_section": "Fallacy Taxonomy - Formal",
+      "prompt": "During a debugging session, an engineer argued: 'If the database is overloaded, then API response times increase. Our API response times have increased. Therefore, the database must be overloaded.' The team started scaling the database immediately. Later they discovered a network misconfiguration was the actual cause. What logical error led the team to the wrong conclusion?",
+      "rubric": [
+        "Identifies the formal logical error of inferring the cause from the effect",
+        "Labels this as affirming the consequent fallacy",
+        "Explains the formal structure: if P then Q; Q; therefore P is invalid",
+        "Notes that multiple causes could produce increased response times",
+        "Identifies this as a formal fallacy rather than an informal one"
+      ],
+      "why_skill_matters": "Formal fallacies are particularly dangerous because they appear logically sound on the surface. Engineers must recognize affirming the consequent to avoid false causal inferences in debugging."
+    },
+    {
+      "id": "argumentation-reference-a-8",
+      "title": "Identify Straw Man Fallacy",
+      "target_section": "Fallacy Taxonomy - Relevance",
+      "prompt": "In a discussion about API versioning, Engineer A said: 'I think we should support the old API version for 12 months to give customers time to migrate.' Engineer B responded: 'Engineer A wants us to maintain legacy code forever and never innovate. That approach would kill our competitiveness.' The discussion became heated. Did Engineer B characterize Engineer A's position accurately? If not, what fallacy occurred?",
+      "rubric": [
+        "Identifies that Engineer B misrepresented Engineer A's actual position",
+        "Labels this as a straw man fallacy",
+        "Notes the original position was a specific 12-month timeline, not 'forever'",
+        "Does NOT misidentify this as an ad hominem fallacy",
+        "Explains that attacking an extreme version of the argument avoids engaging with the actual proposal"
+      ],
+      "why_skill_matters": "Straw man arguments poison technical debates by forcing defenders to correct misrepresentations rather than discuss merits. Recognizing this fallacy helps keep discussions productive."
+    }
+  ]
+}

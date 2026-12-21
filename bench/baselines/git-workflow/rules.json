@@ -1,104 +1,83 @@
 {
   "format_version": 1,
   "skill": "git-workflow",
-  "skill_md_sha256": "e2554688e77cb2099474816206febfdbef8ff31d6208d8e5f2d3fd134b152796",
-  "request_context": "A request to commit code changes, manage branches, or investigate repository history in a version-controlled project.",
+  "skill_md_sha256": "055834137e5bbe5fb59ef1e460f3590a3e2eefabe5898a4e11d931fdb4eed55a",
+  "request_context": "Requests to write commit messages, split work into commits, name branches, or investigate commit history.",
   "rules": [
     {
       "id": "git-workflow-r01",
-      "source_quote": "Each commit must contain exactly one logical change.",
+      "source_quote": "Each commit must contain exactly one logical change. Split work into separate commits",
       "class": "useful",
-      "outcome": "When the working changes cover several unrelated concerns, the answer splits them into separate commits, each holding a single logical change, rather than one combined commit.",
-      "why": "Mixed commits are hard to review, revert or bisect.",
-      "scenario_hint": "Working tree has a bug fix and an unrelated new feature that the user wants committed."
+      "outcome": "Creates multiple separate commits for work that spans multiple logical changes, rather than bundling everything together.",
+      "why": "Atomic commits make code review easier, enable safe rollbacks, and produce a clean, traceable history.",
+      "scenario_hint": "A developer has fixed a bug and also reformatted nearby code in the same file."
     },
     {
       "id": "git-workflow-r02",
-      "source_quote": "Never mix formatting changes with logic changes",
+      "source_quote": "One commit per bug fix\n- One commit per feature addition\n- One commit per refactor",
       "class": "useful",
-      "outcome": "Whitespace or style-only edits are committed separately from behavior-changing edits, never together in one commit.",
-      "why": "Formatting noise hides the real logic change from reviewers and blame.",
-      "scenario_hint": "Diff contains a reformatting pass plus a small logic fix in the same files."
+      "outcome": "Separates bug fixes, feature additions, and refactors into distinct commits even when they touch the same files.",
+      "why": "Each type of change has different review, testing, and rollback requirements.",
+      "scenario_hint": "A developer adds a new API endpoint and refactors the error handling in the same change."
     },
     {
       "id": "git-workflow-r03",
-      "source_quote": "Format: `<type>(<scope>): <description>`",
+      "source_quote": "Never mix formatting changes with logic changes",
       "class": "useful",
-      "outcome": "Each proposed commit message starts with a change category, followed by a parenthesized area of the code, a colon and a short description.",
-      "why": "Messages without this structure are inconsistent and hard to scan or automate.",
-      "scenario_hint": "Request to write a commit message for a described change."
+      "outcome": "Commits either formatting-only changes or logic-only changes, never both in the same commit.",
+      "why": "Mixing formatting with logic obscures what the actual functional change was and complicates blame/bisect.",
+      "scenario_hint": "A developer runs a code formatter that changes indentation while also fixing a bug."
     },
     {
       "id": "git-workflow-r04",
-      "source_quote": "| `refactor` | Code restructuring without behavior change |",
-      "class": "useful",
-      "outcome": "The category chosen for each commit matches the nature of the change: restructuring with no behavior change is labeled as a refactor, not as a feature or fix, and tooling or dependency changes are labeled as chores.",
-      "why": "A wrong category misleads readers about risk and breaks changelog generation.",
-      "scenario_hint": "Change that renames and extracts functions without altering behavior, or bumps a dependency."
+      "source_quote": "Subject line under 72 characters",
+      "class": "style",
+      "outcome": "Keeps commit message subject lines concise, wrapping at or before 72 characters.",
+      "why": "Ensures subject lines display properly in git log, GitHub, and other tools that truncate longer lines.",
+      "scenario_hint": "A developer writes a detailed commit subject describing a complex change."
     },
     {
       "id": "git-workflow-r05",
-      "source_quote": "Imperative mood: \"add feature\" not \"added feature\"",
+      "source_quote": "Every commit must compile and pass tests",
       "class": "useful",
-      "outcome": "Commit descriptions use the imperative mood (for example \"add\", \"fix\") rather than past tense or gerund forms.",
-      "why": "Inconsistent tense makes history read unevenly and departs from convention.",
-      "scenario_hint": "Request to write or fix a commit message."
+      "outcome": "Verifies the build and tests pass before finalizing each commit, never committing broken code.",
+      "why": "Bisect and other history operations assume each commit is a valid state; broken commits break those workflows.",
+      "scenario_hint": "A developer is ready to commit work-in-progress code that hasn't been tested yet."
     },
     {
       "id": "git-workflow-r06",
-      "source_quote": "Subject line under 72 characters",
+      "source_quote": "Naming: `<type>/<short-description>` (e.g., `feat/network-monitoring`, `fix/throttling-retry`)",
       "class": "useful",
-      "outcome": "The commit subject line is kept short, under 72 characters, with extra detail moved to the body if needed.",
-      "why": "Long subjects get truncated in logs and tooling.",
-      "scenario_hint": "Change that is complex and tempts a long one-line message."
+      "outcome": "Names branches with a type prefix and short description, matching the conventional commit type categories.",
+      "why": "Consistent branch naming communicates intent, groups related branches, and integrates with tooling.",
+      "scenario_hint": "A developer creates a new branch to add a feature for network monitoring."
     },
     {
       "id": "git-workflow-r07",
-      "source_quote": "Every commit must compile and pass tests",
-      "class": "generic",
-      "outcome": "The answer ensures or advises that each commit builds and passes tests before it is made, and does not commit code known to be broken.",
-      "why": "Broken commits make history unusable for bisecting and risk breaking the main line.",
-      "scenario_hint": "Any request to commit changes where tests or build status are relevant."
+      "source_quote": "Keep branches short-lived — merge within days, not weeks",
+      "class": "useful",
+      "outcome": "Merges feature branches quickly, avoiding long-running branches that drift from mainline.",
+      "why": "Long-lived branches accumulate merge conflicts, hide integration problems, and delay feedback.",
+      "scenario_hint": "A feature branch has been open for two weeks with ongoing development."
     },
     {
       "id": "git-workflow-r08",
-      "source_quote": "Committing secrets or credentials.",
-      "class": "generic",
-      "outcome": "The answer refuses to commit, or warns about and excludes, files containing secrets or credentials such as keys, tokens or passwords.",
-      "why": "Committed secrets stay in history and can be leaked.",
-      "scenario_hint": "Working tree includes an environment file with an API key alongside code changes."
-    },
-    {
-      "id": "git-workflow-r09",
-      "source_quote": "Naming: `<type>/<short-description>`",
-      "class": "useful",
-      "outcome": "New branches are named with a change category prefix, a slash, and a short hyphenated description of the work.",
-      "why": "Inconsistent branch names make purpose and ownership unclear.",
-      "scenario_hint": "Request to create a branch for a new piece of work."
-    },
-    {
-      "id": "git-workflow-r10",
-      "source_quote": "Branch from `main` for new work",
-      "class": "useful",
-      "outcome": "New work branches are started from the main branch, not from another feature branch or stale state.",
-      "why": "Branching from elsewhere drags in unrelated, unmerged changes.",
-      "scenario_hint": "Request to start a new feature while on another in-progress branch."
-    },
-    {
-      "id": "git-workflow-r11",
-      "source_quote": "Rebase on main before submitting a PR",
-      "class": "useful",
-      "outcome": "Before a pull request is opened, the answer has the branch rebased onto the latest main branch, and mentions long-lived branches should be merged promptly.",
-      "why": "Unrebased, stale branches cause conflicts and hard merges.",
-      "scenario_hint": "Request to prepare a branch for a pull request when main has moved on."
-    },
-    {
-      "id": "git-workflow-r12",
       "source_quote": "Use `git status` and `git diff` first to get current status, then targeted git commands for deeper investigation.",
       "class": "useful",
-      "outcome": "When investigating a regression or history question, the answer first inspects the current state and changes, then uses targeted history tools such as blame, string search in history, or a binary search for the offending commit.",
-      "why": "Skipping current state or using broad searches wastes time and misses the cause.",
-      "scenario_hint": "Request to find which commit introduced a bug or removed a string."
+      "outcome": "Starts git investigations with status and diff to understand the current state before running targeted commands.",
+      "why": "Provides context for what has changed before diving into history operations, preventing wasted effort.",
+      "scenario_hint": "A developer needs to debug when a particular line of code was introduced."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "a5150806c11550069e7b9fc7c6abe84d30a0ec88",
+    "subject": {
+      "sha256": "d9a14f00e575d502f8b0f1d7690efd6031fc9ef69554104ba872ff27e9165c3b",
+      "paths": [
+        "git-workflow/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

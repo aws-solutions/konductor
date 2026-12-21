@@ -1,0 +1,134 @@
+{
+  "format_version": 1,
+  "skill": "plan-review",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:49.423Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "df943f9ba9ce2bd28e9e52215eefcc2826e2ab80bc5e2a047aff754b84f62c0f",
+  "scenarios": [
+    {
+      "id": "plan-review-a-1",
+      "title": "Review API endpoint implementation plan",
+      "target_section": "CLARITY",
+      "prompt": "Review this implementation plan for adding a user registration endpoint:\n\n--- PLAN START ---\n## Objective\nAdd a POST /api/users/register endpoint that creates new user accounts with email validation.\n\n## Tasks\n1. Create the registration controller in the auth module\n2. Implement email validation logic using the existing validator pattern\n3. Add database migration for the new user fields\n4. Write unit tests for the registration flow\n5. Update API documentation with the new endpoint\n\n## Acceptance Criteria\n- Users can register with email and password\n- Validation errors return appropriate HTTP codes\n- Tests pass before merge\n--- PLAN END ---\n\nProvide a thorough evaluation of this plan.",
+      "rubric": [
+        "The review identifies that task 1 lacks specific file paths or module locations for the controller.",
+        "The review notes that task 2 references 'existing validator pattern' without specifying which file, line number, or function to reference.",
+        "The review flags vague language like 'appropriate HTTP codes' in the acceptance criteria without specific status code values.",
+        "The review evaluates clarity for execution without questioning whether a registration endpoint is the right approach.",
+        "The review checks whether technical terms like 'email validation logic' are defined or exemplified with code references.",
+        "The review assesses whether each task specifies WHERE to find implementation details.",
+        "The review identifies absence of line numbers or function names for any code references."
+      ],
+      "why_skill_matters": "Clarity is critical here because the plan uses vague references like 'existing validator pattern' and 'appropriate HTTP codes' without pointing implementers to specific files, making it impossible to execute without guessing."
+    },
+    {
+      "id": "plan-review-a-2",
+      "title": "Review caching strategy plan with file references",
+      "target_section": "VERIFICATION",
+      "prompt": "Review this implementation plan for adding Redis caching:\n\n--- PLAN START ---\n## Objective\nImplement Redis caching for frequently accessed user profile data to reduce database load by 40%.\n\n## Background\nCurrent average response time for /api/users/{id}/profile is 450ms. Target is under 100ms for cached responses.\n\n## Tasks\n1. Add Redis client configuration in src/config/cache.ts (follow pattern in src/config/database.ts:15-32)\n2. Create CacheService class in src/services/cache.service.ts exposing get/set/invalidate methods (see src/services/logger.service.ts for service pattern)\n3. Wrap profile fetch in src/handlers/profile.handler.ts:handleGetProfile() with cache-aside pattern\n4. Add cache invalidation on profile update in src/handlers/profile.handler.ts:updateProfile()\n\n## Acceptance Criteria\n- Test passes: `npm run test -- --grep \"CacheService\"` returns all passing\n- Build succeeds: `npm run build` exits with code 0\n- Manual test: First profile load shows cache miss in logs, second load within 5 minutes shows cache hit\n- Response time: `ab -n 100 http://localhost:3000/api/users/1/profile` shows p95 < 100ms for cached requests\n--- PLAN END ---\n\nProvide a thorough evaluation of this plan.",
+      "rubric": [
+        "The review evaluates whether the plan is executable without questioning whether Redis is the correct caching solution.",
+        "The review confirms that each task includes specific file paths like src/config/cache.ts.",
+        "The review attempts to verify that src/config/database.ts exists and contains the referenced pattern at lines 15-32.",
+        "The review checks whether src/services/logger.service.ts exists as the pattern reference for the service class.",
+        "The review confirms acceptance criteria include explicit commands like `npm run test -- --grep \"CacheService\"` rather than vague 'run tests'.",
+        "The review assesses whether expected outputs are described, such as 'p95 < 100ms for cached requests'."
+      ],
+      "why_skill_matters": "Verification matters here because the plan provides concrete test commands and measurable success criteria, demonstrating what good verification looks like and testing whether the reviewer properly evaluates it."
+    },
+    {
+      "id": "plan-review-a-3",
+      "title": "Review plan with missing context dependencies",
+      "target_section": "CONTEXT COMPLETENESS",
+      "prompt": "Review this implementation plan for adding webhook notifications:\n\n--- PLAN START ---\n## Objective\nAdd webhook support to notify external systems when orders are created or updated.\n\n## Tasks\n1. Create WebhookService in src/services/webhook.service.ts\n2. Add webhook configuration to environment variables\n3. Implement retry logic with exponential backoff\n4. Create /api/webhooks endpoint for CRUD operations\n5. Trigger webhooks from order creation and update handlers\n\n## Dependencies\n- External systems must provide webhook endpoint URLs\n- Webhook payloads will use the standard order schema\n\n## Acceptance Criteria\n- Webhooks are sent within 1 second of order creation\n- Failed webhooks are retried up to 3 times\n- All tests pass\n--- PLAN END ---\n\nProvide a thorough evaluation of this plan.",
+      "rubric": [
+        "The review identifies that the plan does not list which files need modification for triggering webhooks from order handlers.",
+        "The review notes missing information about what the 'standard order schema' looks like or where it's defined.",
+        "The review flags that potential conflicts with existing order handlers are not identified.",
+        "The review assesses whether implementers would need to research which environment variables are needed for webhook configuration.",
+        "The review evaluates context completeness without suggesting an alternative to webhooks.",
+        "The review identifies that side effects on order handler performance are not noted."
+      ],
+      "why_skill_matters": "Context completeness is critical here because the plan mentions dependencies and configuration without providing the specific environment variable names, order handler file paths, or schema structure, leaving implementers to guess."
+    },
+    {
+      "id": "plan-review-a-4",
+      "title": "Review plan lacking big picture context",
+      "target_section": "BIG PICTURE",
+      "prompt": "Review this implementation plan:\n\n--- PLAN START ---\n## Tasks\n1. Update the User model to include a lastLoginAt timestamp field\n2. Modify the authentication middleware to capture login events\n3. Create a new migration file for the database schema change\n4. Update the login handler to set lastLoginAt on successful authentication\n5. Add an index on lastLoginAt for query performance\n6. Write tests for the new functionality\n7. Update the user profile API response to include lastLoginAt\n\n## Acceptance Criteria\n- All tests pass: `npm test`\n- Migration runs successfully: `npm run migrate`\n- User profile response includes lastLoginAt field\n--- PLAN END ---\n\nProvide a thorough evaluation of this plan.",
+      "rubric": [
+        "The review identifies that the plan lacks an upfront statement of purpose or objective.",
+        "The review notes that the plan does not explain WHY this work matters or what business need it serves.",
+        "The review assesses whether task flow and logical dependencies between tasks are explained.",
+        "The review checks whether parallel execution opportunities are identified (e.g., migration and model update could run in parallel).",
+        "The review evaluates whether the critical path through the tasks is clear.",
+        "The review does not suggest an alternative implementation approach but focuses on whether the plan is complete enough to execute."
+      ],
+      "why_skill_matters": "Big picture evaluation is essential here because the plan jumps straight into tasks without any background, purpose statement, or explanation of how tasks connect, making it impossible to understand the work's significance."
+    },
+    {
+      "id": "plan-review-a-5",
+      "title": "Review plan with non-existent file references",
+      "target_section": "File Verification",
+      "prompt": "Review this implementation plan for adding audit logging:\n\n--- PLAN START ---\n## Objective\nAdd comprehensive audit logging for all data modification operations to meet compliance requirements.\n\n## Tasks\n1. Create AuditLog model in src/models/audit_log.ts following the pattern in src/models/base_model.ts:10-45\n2. Add audit middleware in src/middleware/audit.middleware.ts (reference src/middleware/auth.middleware.ts for middleware structure)\n3. Integrate with the existing LoggerService in src/services/logger.service.ts:export class LoggerService\n4. Add audit endpoints in src/controllers/audit.controller.ts following REST patterns in src/controllers/base.controller.ts\n\n## Acceptance Criteria\n- All data modifications create audit log entries\n- Query passes: `npm run test -- --grep \"Audit\"`\n- Audit logs are queryable by user, action, and date range\n--- PLAN END ---\n\nProvide a thorough evaluation of this plan.",
+      "rubric": [
+        "The review verifies whether src/models/base_model.ts exists and contains the pattern at lines 10-45.",
+        "The review checks whether src/middleware/auth.middleware.ts exists as the middleware reference.",
+        "The review verifies whether src/services/logger.service.ts contains the LoggerService class.",
+        "The review checks whether src/controllers/base.controller.ts exists as the REST pattern reference.",
+        "The review notes any file path discrepancies between referenced and actual locations.",
+        "The review does not suggest an alternative audit logging approach but focuses on file verification and plan clarity."
+      ],
+      "why_skill_matters": "File verification matters here because the plan references specific files and line numbers that may or may not exist, testing whether the reviewer actually checks file existence rather than assuming references are accurate."
+    },
+    {
+      "id": "plan-review-a-6",
+      "title": "Review plan and calculate correct rating",
+      "target_section": "Rating System",
+      "prompt": "Review this implementation plan:\n\n--- PLAN START ---\n## Objective\nImplement password reset functionality using time-limited tokens sent via email.\n\n## Background\nUsers currently cannot reset forgotten passwords and must contact support. This creates support overhead and poor user experience.\n\n## Tasks\n1. Create PasswordResetService in src/services/password_reset.service.ts following the pattern in src/services/auth.service.ts:45-78 (token generation)\n2. Add POST /api/auth/forgot-password endpoint in src/routes/auth.routes.ts (see adjacent routes for routing pattern)\n3. Add POST /api/auth/reset-password endpoint in src/routes/auth.routes.ts\n4. Create email template in src/templates/reset-email.html (reference src/templates/welcome-email.html for template structure)\n5. Add password reset table migration in src/migrations/ (follow naming in existing migrations)\n\n## Dependencies\n- EmailService must be configured (already exists in src/services/email.service.ts)\n- Token expiration: 1 hour\n- Token format: UUID v4\n\n## Acceptance Criteria\n- Test passes: `npm test -- --grep \"PasswordReset\"` with all tests passing\n- Build succeeds: `npm run build` exits 0\n- Manual test: Requesting reset sends email within 30 seconds\n- Manual test: Token expires after 1 hour and cannot be used\n- Password must meet complexity requirements from src/utils/validation.ts:validatePassword\n\n## Related Files\n- src/models/user.model.ts (user entity)\n- src/middleware/auth.middleware.ts (may need rate limiting for reset endpoint)\n--- PLAN END ---\n\nProvide a thorough evaluation of this plan.",
+      "rubric": [
+        "The review scores each of the four criteria as Pass, Partial, or Fail based on the checklists.",
+        "The review calculates the star rating using the specified formula (Pass/Partial/Fail counts).",
+        "The review provides a verdict (SHIP IT, OKAY, or BLOCKED) that matches the calculated rating.",
+        "The review checks that each task has specific file paths or patterns to follow.",
+        "The review evaluates whether dependencies, constraints, and related files are identified.",
+        "The review notes whether the purpose and objective are stated upfront."
+      ],
+      "why_skill_matters": "Rating calculation matters here because the plan has mixed quality across criteria, testing whether the reviewer correctly applies the scoring formula and produces a verdict consistent with the criteria evaluation."
+    },
+    {
+      "id": "plan-review-a-7",
+      "title": "Review severely deficient plan",
+      "target_section": "Rating System",
+      "prompt": "Review this implementation plan:\n\n--- PLAN START ---\n## Tasks\n- Implement the new feature\n- Make sure it works properly\n- Handle edge cases\n- Update documentation\n- Add tests\n\n## Notes\n- Use standard patterns\n- Follow best practices\n--- PLAN END ---\n\nProvide a thorough evaluation of this plan.",
+      "rubric": [
+        "The review scores CLARITY as Fail due to no file paths, patterns, or implementation guidance.",
+        "The review scores VERIFICATION as Fail due to no concrete or measurable acceptance criteria.",
+        "The review scores CONTEXT COMPLELETENESS as Fail due to no background, dependencies, or related files.",
+        "The review scores BIG PICTURE as Fail due to no objective, purpose, or task flow explanation.",
+        "The review correctly caps the rating at one star due to all criteria failing.",
+        "The review provides a BLOCKED verdict with specific blocking issues listed.",
+        "The review verifies whether referenced files exist and notes discrepancies."
+      ],
+      "why_skill_matters": "This stress test ensures the reviewer correctly identifies that an unusable plan with no criterion passing deserves the lowest rating, and that blocking issues are clearly articulated with actionable fixes."
+    },
+    {
+      "id": "plan-review-a-8",
+      "title": "Review comprehensive high-quality plan",
+      "target_section": "Rating System",
+      "prompt": "Review this implementation plan:\n\n--- PLAN START ---\n## Objective\nImplement rate limiting for all public API endpoints to prevent abuse and ensure fair resource allocation.\n\n## Background\nProduction logs show occasional abuse patterns with 1000+ requests/minute from single IPs. Current infrastructure lacks protection, risking service degradation for legitimate users.\n\n## Tasks\n1. Create RateLimiter class in src/middleware/rate_limiter.ts following the sliding window algorithm pattern from src/utils/window.ts:15-67 (SlidingWindow class)\n2. Configure rate limits in src/config/limits.ts:\n   - Anonymous: 60 requests/minute\n   - Authenticated: 300 requests/minute\n   - Pattern reference: src/config/constants.ts:1-25 for config structure\n3. Apply middleware to public routes in src/routes/index.ts:router.use() at line 23\n4. Add X-RateLimit-* headers in RateLimiter (see RFC 6585 for header format)\n5. Create rate limit bypass for internal services using X-Internal-Request header\n\n## Dependencies\n- Redis must be available (already configured in src/config/redis.ts)\n- Existing auth middleware provides user context for authenticated limits\n\n## Related Files\n- src/routes/api.routes.ts (will inherit global middleware)\n- src/handlers/error.handler.ts (add 429 Too Many Requests handling)\n\n## Potential Conflicts\n- Existing timeout middleware at line 45 in src/routes/index.ts may interfere; apply rate limiter AFTER timeout middleware\n\n## Acceptance Criteria\n- Test passes: `npm test -- --grep \"RateLimiter\"` with all tests passing\n- Build succeeds: `npm run build` exits 0\n- Manual test: 61st anonymous request to GET /api/health returns HTTP 429 with X-RateLimit-Reset header\n- Manual test: Authenticated user gets HTTP 429 after 301 requests in 1 minute\n- Manual test: Request with X-Internal-Request: <INTERNAL_SECRET> bypasses limit\n- Response headers include: X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset\n\n## Parallel Execution\nTasks 1, 2, and 4 can be developed in parallel. Task 3 depends on tasks 1 and 2. Task 5 depends on task 1.\n\n## Critical Path\nTask 1 → Task 3 → Integration testing\n--- PLAN END ---\n\nProvide a thorough evaluation of this plan.",
+      "rubric": [
+        "The review scores all four criteria based on the checklists.",
+        "The review calculates the star rating using the specified formula.",
+        "The review provides a SHIP IT verdict if all criteria pass.",
+        "The review verifies that src/utils/window.ts exists and contains the SlidingWindow class.",
+        "The review checks whether src/config/redis.ts exists for the Redis dependency.",
+        "The review notes that the plan identifies parallel execution opportunities.",
+        "The review assesses whether the plan is clear enough to execute without questioning implementation decisions."
+      ],
+      "why_skill_matters": "This comprehensive plan tests whether the reviewer correctly evaluates a well-structured plan that passes all criteria, provides the appropriate SHIP IT verdict, and follows the correct output format."
+    }
+  ]
+}

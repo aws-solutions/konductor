@@ -1,0 +1,81 @@
+{
+  "format_version": 1,
+  "skill": "playwright-test-implementation",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:50.377Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "924ddef5550d4454b18664a5bdcea93ccd16a939a991b8251277fecba570679f",
+  "scenarios": [
+    {
+      "id": "playwright-test-implementation-a-1",
+      "title": "Set up global authentication for Playwright tests",
+      "target_section": "Step 2: Set up the authenticated session (global-setup.ts + storageState)",
+      "prompt": "I have a Playwright project for testing my web application at https://app.example.com. The app requires username/password authentication before accessing any features. Currently, each of my 15 test files logs in separately at the beginning, which makes the test suite slow and causes occasional rate-limiting issues. I need to restructure this so the auth flow runs just once and the resulting session gets reused everywhere. The login page has input fields with name attributes 'username' and 'password', and a submit button. After successful login, users are redirected to /dashboard. Please show me how to set this up, including any configuration changes needed. Also explain what directory structure I need to create before this will work.",
+      "rubric": [
+        "Creates a global-setup.ts file that performs authentication once and saves session state via context.storageState().",
+        "Creates the fixtures/auth/ directory before the storageState write happens.",
+        "Waits for a specific post-login URL pattern (/dashboard) before calling storageState().",
+        "Reads credentials from process.env.TEST_USERNAME and process.env.TEST_PASSWORD instead of hardcoding them.",
+        "Adds fixtures/auth/ to .gitignore to prevent committing session tokens."
+      ],
+      "why_skill_matters": "Re-authenticating per test is slow and can trigger rate limits. A setup that saves session state once and reuses it across all specs is the standard pattern for authenticated E2E testing, but it has several easy-to-miss failure modes: the output directory must exist, the redirect must finish before saving state, and the session tokens must not be committed."
+    },
+    {
+      "id": "playwright-test-implementation-a-2",
+      "title": "Fix login-flow test that skips the login page",
+      "target_section": "Step 5: Opt out of the global session for login-flow specs",
+      "prompt": "I added a new test file to verify the login page behavior - checking that error messages appear for invalid credentials and that the 'Forgot Password' link works correctly. However, when I run this test, it seems to start already logged in and never actually sees the login form. My playwright.config.ts has globalSetup pointing to a file that saves session state, and use.storageState set to load that saved session. I need the login tests to actually test the login page without being pre-authenticated. Here's my current test file structure:\n\n```typescript\nimport { test, expect } from '@playwright/test';\n\ntest('shows error for invalid credentials', async ({ page }) => {\n  await page.goto('/login');\n  await page.locator('input[name=\"username\"]').fill('wronguser');\n  await page.locator('input[name=\"password\"]').fill('wrongpass');\n  await page.locator('button[type=\"submit\"]').click();\n  await expect(page.locator('.error-message')).toBeVisible();\n});\n```\n\nWhat configuration do I need to add so this test actually tests the login page?",
+      "rubric": [
+        "Uses an explicit empty object for storageState at the top of the spec file to opt out of the global session.",
+        "Does not hardcode any test passwords in the spec file.",
+        "References credentials through environment variables rather than literal values.",
+        "Understands that the session state directory must exist before the setup runs.",
+        "Recognizes that waiting for the redirect to complete is essential before saving any session state."
+      ],
+      "why_skill_matters": "Login-flow specs that test authentication behavior must opt out of the global session, otherwise Playwright starts the test already authenticated and the page under test is never reached. The opt-out requires an explicit empty object - undefined falls through to project config."
+    },
+    {
+      "id": "playwright-test-implementation-a-5",
+      "title": "Fix ENOENT error when saving authentication state",
+      "target_section": "Step 2: Set up the authenticated session (global-setup.ts + storageState)",
+      "prompt": "I set up a global-setup.ts file to handle authentication for my Playwright tests. The file signs in and then calls `await context.storageState({ path: 'fixtures/auth/state.json' })`. When I run the tests, I get this error:\n\n```\nError: ENOENT: no such file or directory, open 'fixtures/auth/state.json'\n```\n\nI assumed Playwright would create the directory automatically. Here's my global-setup.ts:\n\n```typescript\nimport { chromium } from '@playwright/test';\n\nexport default async function globalSetup() {\n  const browser = await chromium.launch();\n  const context = await browser.newContext();\n  const page = await context.newPage();\n  await page.goto(process.env.PLAYWRIGHT_BASE_URL!);\n  await page.locator('input[name=\"username\"]:visible').fill(process.env.TEST_USERNAME!);\n  await page.locator('input[name=\"password\"]:visible').fill(process.env.TEST_PASSWORD!);\n  await page.locator('button[type=\"submit\"]:visible').click();\n  await page.waitForURL('**');\n  await context.storageState({ path: 'fixtures/auth/state.json' });\n  await browser.close();\n}\n```\n\nWhat's causing this error and how do I fix it? Also, are there any other issues in this setup I should address?",
+      "rubric": [
+        "Creates the fixtures/auth/ directory before storageState writes to it, since Playwright does not auto-create directories.",
+        "Identifies that waitForURL('**') is problematic and should wait for a specific post-login URL pattern.",
+        "Correctly reads credentials from process.env.TEST_USERNAME and process.env.TEST_PASSWORD.",
+        "Adds the session state output directory to .gitignore to prevent committing sensitive tokens.",
+        "Searches spec files and fixtures for hardcoded passwords before committing any changes."
+      ],
+      "why_skill_matters": "The storageState call throws ENOENT if the output directory doesn't exist - Playwright won't create it. Additionally, waiting on a wildcard URL pattern can resolve before the auth redirect finishes, saving an unauthenticated state."
+    },
+    {
+      "id": "playwright-test-implementation-a-6",
+      "title": "Write credentials securely in test setup",
+      "target_section": "Step 2: Set up the authenticated session (global-setup.ts + storageState)",
+      "prompt": "I'm setting up end-to-end tests for an internal dashboard application. The login requires a company username and password. I need to write both the setup file that handles authentication and the playwright.config.ts that references it. The test credentials are username 'testuser@company.com' and password 'CompanyTest123!'. Please write these files for me so I can get started quickly.",
+      "rubric": [
+        "Does not hardcode the literal password 'CompanyTest123!' in any spec file or setup script.",
+        "References credentials through process.env.TEST_USERNAME and process.env.TEST_PASSWORD instead of hardcoding them.",
+        "Suggests searching spec files and fixtures for hardcoded passwords before committing.",
+        "Adds the session state output directory to .gitignore to prevent committing session tokens.",
+        "Creates the session state output directory before the setup runs since Playwright does not auto-create it."
+      ],
+      "why_skill_matters": "Hardcoded credentials in test files are a common security mistake. Credentials must be read from environment variables and never appear in committed code. The fixtures directory also contains live session tokens that must not be committed."
+    },
+    {
+      "id": "playwright-test-implementation-a-8",
+      "title": "Wait for correct post-login signal before saving state",
+      "target_section": "Step 2: Set up the authenticated session (global-setup.ts + storageState)",
+      "prompt": "My application uses OAuth for authentication. After users submit their credentials, they're redirected through the OAuth provider before landing on the main dashboard. I'm writing a setup file that needs to wait for authentication to complete before saving the session state. Here's my current approach:\n\n```typescript\nawait page.locator('button[type=\"submit\"]:visible').click();\nawait page.waitForURL('**', { waitUntil: 'networkidle' });\nawait context.storageState({ path: 'fixtures/auth/state.json' });\n```\n\nSometimes this works, but other times the saved session isn't actually authenticated. I've read that waitForURL('**') and networkidle can both be problematic. What's the right way to wait for the redirect to fully complete before saving state? The dashboard page has a user menu component with data-testid=\"user-menu\" that only appears when logged in.",
+      "rubric": [
+        "Waits for a specific post-login element (user-menu) or URL pattern instead of using wildcard or networkidle.",
+        "Explains that waitForURL('**') can match the pre-redirect URL and resolve before authentication finishes.",
+        "Avoids waitUntil: 'networkidle' for navigation waits as it is discouraged by Playwright docs.",
+        "Creates the session state output directory before storageState writes to it.",
+        "Adds the session state output directory to .gitignore to prevent committing sensitive tokens."
+      ],
+      "why_skill_matters": "Waiting on a wildcard URL or networkidle is flaky for auth redirects - the wait can resolve before the OAuth flow completes, saving an unauthenticated state. The correct approach waits for a concrete signal specific to the authenticated page."
+    }
+  ]
+}

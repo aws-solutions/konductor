@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "design-doc-guidelines",
+  "requests": [
+    {
+      "id": "design-doc-guidelines-sel-load-0",
+      "prompt": "review my design doc in docs/design/rate-limiter.md. PM said she gave up reading after page 1. what's wrong with it structurally and how do i fix it",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "design-doc-guidelines-sel-load-1",
+      "prompt": "Tighten this spec: docs/rfc/tenant-isolation.md. It's full of 'it's important to note' and 'robust, scalable, and maintainable'. Also the regex rules and bash scripts are sitting in the middle of the How It Works section.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "design-doc-guidelines-sel-load-2",
+      "prompt": "is this too technical? I'm sending docs/design/sync-engine.md to the EM and PM for approval tomorrow. acronyms everywhere",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "design-doc-guidelines-sel-load-3",
+      "prompt": "Restructure our architecture proposal so it goes problem -> solution overview -> what we're asking approval for -> how it works -> impl details -> plan. Currently it starts with a 40-line table of config flags.",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "design-doc-guidelines-sel-load-4",
+      "prompt": "Write a design doc for the new feature-flag service. Audience is PMs and engineers. Use mermaid diagrams, keep implementation detail in its own section, phased plan at the end. Save to docs/design/feature-flags.md",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "design-doc-guidelines-sel-none-10",
+      "prompt": "Rewrite the README intro so it doesn't read like AI wrote it",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "design-doc-guidelines-sel-none-11",
+      "prompt": "do an adversarial review that challenges every architectural decision in docs/design/cache.md",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "design-doc-guidelines-sel-none-12",
+      "prompt": "Fact-check the latency and quota claims in docs/design/edge.md against the code and AWS docs",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "design-doc-guidelines-sel-none-13",
+      "prompt": "generate an architecture diagram PNG of our VPC, ALB, ECS and RDS layout",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "design-doc-guidelines-sel-none-14",
+      "prompt": "Write a design.md for Kiro with exactly the 6 required sections for the vpc-analyzer feature",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

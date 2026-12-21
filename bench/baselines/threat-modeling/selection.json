@@ -9,28 +9,28 @@
       "note": "skill-evals queries.json #0"
     },
     {
+      "id": "threat-modeling-sel-load-1",
+      "prompt": "AppSec review is in 3 weeks for the payments-ledger service. I need the security risk analysis doc they expect: scope, architecture, assets, threats by STRIDE category, mitigations, testing strategy.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
       "id": "threat-modeling-sel-load-2",
       "prompt": "what could go wrong security-wise with this architecture? webhooks come in from stripe to an ALB, then an ECS service writes to RDS and pushes to SQS. go component by component, spoofing tampering etc",
       "expect": "load",
       "note": "skill-evals queries.json #2"
     },
     {
+      "id": "threat-modeling-sel-load-3",
+      "prompt": "Identify the security threats for the new multi-tenant admin portal described in arch/admin-portal.md and document controls for each, with T-xxx and M-xxx numbering.",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
       "id": "threat-modeling-sel-load-4",
       "prompt": "We need to document trust boundaries, threat actors and baseline security controls for our compliance audit. The design is in docs/hld.md. Only the ingestion path is in scope.",
       "expect": "load",
       "note": "skill-evals queries.json #4"
-    },
-    {
-      "id": "threat-modeling-sel-load-5",
-      "prompt": "Run a STRIDE pass on our IoT telemetry pipeline (IoT Core -> Kinesis -> Lambda -> Timestream). Don't invent components that aren't in docs/iot-design.md.",
-      "expect": "load",
-      "note": "skill-evals queries.json #5"
-    },
-    {
-      "id": "threat-modeling-sel-load-9",
-      "prompt": "We added a public file-upload endpoint to the design. Update our risk analysis: new trust boundary, new threats, mitigations, and how we'd test them.",
-      "expect": "load",
-      "note": "skill-evals queries.json #9"
     },
     {
       "id": "threat-modeling-sel-none-10",
@@ -45,6 +45,12 @@
       "note": "skill-evals queries.json #11"
     },
     {
+      "id": "threat-modeling-sel-none-12",
+      "prompt": "Generate security test cases (OWASP top 10) for our REST API as pytest tests.",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
       "id": "threat-modeling-sel-none-13",
       "prompt": "Review src/auth/session.ts for security bugs: token handling, cookie flags, timing attacks.",
       "expect": "none",
@@ -55,12 +61,6 @@
       "prompt": "Check lib/stack.ts CDK for unencrypted buckets and wildcard IAM before we deploy.",
       "expect": "none",
       "note": "skill-evals queries.json #14"
-    },
-    {
-      "id": "threat-modeling-sel-none-17",
-      "prompt": "Explain what STRIDE stands for with one example each, for a lunch-and-learn slide.",
-      "expect": "none",
-      "note": "skill-evals queries.json #17"
     }
   ]
 }

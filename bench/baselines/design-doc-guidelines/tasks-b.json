@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "design-doc-guidelines",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:34.714Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "3df27cbf89082ddaf02374db197ebcc6d7d5a26aab34a7df320596abb5c2474a",
+  "scenarios": [
+    {
+      "id": "design-doc-guidelines-b-1",
+      "title": "Convert feature-first framing to problem-first framing",
+      "target_section": "Anti-patterns",
+      "prompt": "I'm writing a design doc for a new caching layer. Here's my draft opening:\n\n---\n## Problem\n\nThe new Distributed Cache Service (DCS) provides a high-performance caching solution for our microservices architecture. It implements a write-through cache with automatic invalidation and supports multiple eviction policies including LRU and LFU. The service exposes a REST API for cache operations and integrates with our existing service mesh.\n\n## Solution Overview\n\nDCS consists of three main components: a cache engine built on Redis, a proxy layer for request routing, and a management plane for configuration. The cache engine handles all data operations with sub-millisecond latency. The proxy layer provides load balancing and failover. The management plane allows operators to adjust cache policies in real-time.\n---\n\nMy reviewer said this reads like marketing material and doesn't actually state what problem we're solving. Can you rewrite this to focus on the actual pain points and frame features in terms of problems they solve?",
+      "rubric": [
+        "The problem section opens with specific, concrete pain examples (e.g., latency numbers, error rates, user impact) rather than describing the tool itself.",
+        "The first sentence states what's wrong (the problem) before describing the solution.",
+        "Features are framed as outcomes that solve stated problems, not as capabilities the tool provides.",
+        "The solution overview explains what outcome each feature enables, not what the feature does technically.",
+        "The rewritten content avoids feature-listing and instead presents the tool as the answer to a clearly articulated pain."
+      ],
+      "why_skill_matters": "Tool-first framing is a common anti-pattern that leaves reviewers wondering why this work matters. The skill teaches that features should be explained in terms of problems they solve, turning 'here's what we built' into 'here's the pain, and here's how we address it.'"
+    },
+    {
+      "id": "design-doc-guidelines-b-2",
+      "title": "Restructure document with proper layering",
+      "target_section": "Structure (outside-in)",
+      "prompt": "I have a design doc that mixes implementation details throughout. Engineers are complaining they have to read the whole thing, while my engineering manager says she can't quickly understand what we're approving. Here's the current structure:\n\n---\n## Background\nWe process ~50k events/sec through our event pipeline.\n\n## Design\nThe Event Processor uses a queue-based architecture. We implemented it in Go using the consumer group pattern. The code is in `pkg/processor/consumer.go` and uses the following struct:\n\n```go\ntype Consumer struct {\n    queue    *sqs.Queue\n    handler  Handler\n    maxBatch int\n}\n```\n\nThe consumer polls SQS every 100ms with a batch size of 10. When a message arrives, it deserializes the JSON payload using the schema in `schemas/event.json`:\n\n```json\n{\n  \"type\": \"object\",\n  \"properties\": {\"event_id\": {\"type\": \"string\"}}\n}\n```\n\nThis handles the core processing flow. After processing, results go to the Results Service.\n\n## Decision Requested\nApprove this design for the Event Processor v2.\n---\n\nHow should I restructure this so reviewers can understand the approach quickly while developers can still get the details they need?",
+      "rubric": [
+        "The document has a clear Problem section in the first 10 lines with concrete examples (not just background stats).",
+        "Implementation details (code snippets, file paths, schemas) are confined to a clearly labeled Implementation Details section that can be skipped.",
+        "A reviewer can understand the full approach from sections 1-4 (Problem, Solution Overview, Decision Requested, How It Works) without reading implementation details.",
+        "The Decision Requested is framed as user outcomes, not feature names or 'approve this design.'",
+        "The restructured document follows the outside-in order: Problem, Solution Overview, Decision Requested, How It Works, then Implementation Details."
+      ],
+      "why_skill_matters": "Layered structure is the core architectural principle of this skill. When layers are mixed, both reviewers and developers struggle — reviewers drown in details they don't need, and developers can't find the specs they do need. Proper layering solves both problems."
+    },
+    {
+      "id": "design-doc-guidelines-b-3",
+      "title": "Add diagrams before prose in How It Works",
+      "target_section": "Diagrams",
+      "prompt": "Here's my 'How It Works' section for a session management system:\n\n---\n## How It Works\n\nWhen a user initiates a session, the client sends a request to the Session Manager service. The Session Manager validates the request against the Auth Service, which checks the user's credentials and permissions. If valid, the Session Manager generates a unique session ID and stores session metadata in the Session Store (DynamoDB). The Session Manager then sends the session ID back to the client.\n\nMeanwhile, the Session Manager publishes a `session.created` event to the Event Bus. The Analytics Service subscribes to this event and records the session start in our metrics system. The Rate Limiter service also receives this event and initializes rate limit counters for the session.\n\nWhen the client makes subsequent requests, it includes the session ID in the header. The API Gateway extracts this ID and calls the Session Manager to validate the session. The Session Manager checks if the session exists and hasn't expired. If valid, the request proceeds to the target service.\n\nTo end a session, the client calls the logout endpoint. The Session Manager deletes the session from the store and publishes a `session.ended` event. Services that hold session-related state clean up their data upon receiving this event.\n---\n\nThis is hard to follow. Can you restructure it with proper diagrams before each subsection?",
+      "rubric": [
+        "Each 'How It Works' subsection opens with a Mermaid diagram, not prose.",
+        "Diagrams are labeled by what they answer (e.g., 'How a session starts', 'How session validation works').",
+        "No single diagram exceeds 10 nodes or has crossing arrows; complex flows are split into focused diagrams.",
+        "Diagrams are placed BEFORE the prose they illustrate, so readers can understand the flow from the diagram alone.",
+        "Each diagram focuses on a single flow or question rather than trying to show the entire system at once."
+      ],
+      "why_skill_matters": "Walls of text where diagrams would work is a documented anti-pattern. The skill requires diagrams for anything spatial or sequential, placed before prose, labeled by what question they answer. This makes the architecture visually parseable without wading through paragraphs."
+    },
+    {
+      "id": "design-doc-guidelines-b-4",
+      "title": "Frame Decision Requested as user outcomes",
+      "target_section": "Structure (outside-in)",
+      "prompt": "My design doc has this Decision Requested section:\n\n---\n## Decision Requested\n\nWe are requesting approval for the following:\n\n1. **Multi-Region Failover Feature** — Implement automatic failover across three AWS regions with configurable RTO and RPO targets.\n\n2. **Health Check Enhancement** — Add deep health checks that validate database connectivity, cache availability, and external API reachability.\n\n3. **Circuit Breaker Pattern** — Integrate circuit breakers on all outbound service calls with exponential backoff retry logic.\n\n4. **Metrics Dashboard** — Build a Grafana dashboard showing failover events, health check results, and circuit breaker states.\n\nPlease review and approve this design by Friday.\n---\n\nMy engineering manager said this doesn't tell her what business outcomes she's approving. Can you rewrite the Decision Requested section to frame these as user outcomes rather than feature names?",
+      "rubric": [
+        "The Decision Requested is framed as user outcomes (e.g., 'users experience <30s downtime during regional failures'), not feature names (e.g., 'approve Multi-Region Failover Feature').",
+        "Each approval item leads with the outcome/benefit, then optionally mentions the mechanism.",
+        "A reviewer understands what they're approving in terms of impact, not implementation details.",
+        "Feature names appear after the outcome description (if used at all), not as the headline of each item.",
+        "Outcomes are specific and measurable where possible (e.g., 'reduce downtime to under 30 seconds')."
+      ],
+      "why_skill_matters": "Feature-listing in Decision Requested is a specific anti-pattern. Approvers need to know what business outcomes they're signing off on, not what features will be built. This skill ensures decision requests answer 'what changes for users' not 'what are we building.'"
+    },
+    {
+      "id": "design-doc-guidelines-b-5",
+      "title": "Replace vague claims with specifics",
+      "target_section": "Writing Rules",
+      "prompt": "I have this section in my design doc, and my reviewer says it's full of vague claims:\n\n---\n## Performance Considerations\n\nThe new system significantly improves performance compared to our current implementation. It handles higher scale and provides better latency characteristics. The architecture is more maintainable and allows for faster development of new features.\n\nError handling has been enhanced to provide better reliability. The system gracefully handles failures and recovers quickly. Monitoring capabilities have been expanded to give better visibility into system behavior.\n\nThe caching strategy reduces database load considerably. Memory utilization is optimized for better resource efficiency. The design is flexible enough to accommodate future growth and changing requirements.\n---\n\nCan you rewrite this with specific, measurable claims instead of vague statements?",
+      "rubric": [
+        "Every performance claim includes specific numbers (e.g., 'cuts p99 latency from ~400ms to ~120ms') or concrete examples.",
+        "Claims about scale, reliability, or capacity include quantified targets (e.g., 'handles 10k writes/sec').",
+        "Vague words like 'significantly,' 'better,' 'improved,' 'enhanced' are replaced with specific measurements or deleted.",
+        "Each sentence provides new, testable information rather than gesturing at a benefit.",
+        "Claims that cannot be quantified are either removed or replaced with concrete examples of the improvement."
+      ],
+      "why_skill_matters": "'Show, don't gesture' is a core writing rule. Vague claims like 'improves performance' or 'handles scale' are filler that machines generate and tired humans accept. The skill demands specifics: numbers, examples, measurable outcomes that reviewers can actually evaluate."
+    },
+    {
+      "id": "design-doc-guidelines-b-6",
+      "title": "Cut AI slop and filler from design doc",
+      "target_section": "Cut the AI Slop",
+      "prompt": "Here's the opening of my design doc. It was drafted with AI assistance, and it shows:\n\n---\n## Introduction\n\nIn today's rapidly-evolving technological landscape, organizations are increasingly seeking robust solutions for their data processing needs. It is important to note that our current system, while functional, faces several challenges that impact operational efficiency.\n\n## Problem Statement\n\nWhen it comes to our data pipeline, there are multiple factors that contribute to the current situation. The system experiences periodic slowdowns during peak hours. Furthermore, the existing architecture presents maintainability concerns. Additionally, the team has observed that debugging issues requires significant time investment.\n\nIt is worth mentioning that not only does this affect developer productivity, but it also impacts our ability to respond to changing business requirements. At the end of the day, we need a more scalable solution that can handle our growing data volumes.\n\n## Goals\n\nOur objectives are threefold: we aim to build a fast, scalable, and maintainable system. This will enable us to process data more efficiently while providing better observability and faster recovery times.\n---\n\nCan you cut the AI slop and make this read like an actual engineering document?",
+      "rubric": [
+        "Filler openers like 'It is important to note that,' 'It is worth mentioning that,' 'When it comes to,' and 'At the end of the day' are deleted.",
+        "Inflated phrases like 'In today's rapidly-evolving technological landscape' are deleted.",
+        "Stacked transitions ('Furthermore,' 'Additionally') opening consecutive paragraphs are removed.",
+        "The rule-of-three reflex ('fast, scalable, and maintainable') is reduced to adjectives that can be defended with specifics or deleted.",
+        "Each sentence passes the test: deleting it would lose information; if not, it's gone."
+      ],
+      "why_skill_matters": "Machine-generated drafts have recognizable tics that undermine credibility. The skill provides a specific catalog of AI slop patterns to hunt down. This isn't about style for style's sake — it's about cutting the filler that makes readers stop trusting the document."
+    },
+    {
+      "id": "design-doc-guidelines-b-7",
+      "title": "Expand acronyms in early sections",
+      "target_section": "Writing Rules",
+      "prompt": "Here's the Problem and Goals sections of my design doc:\n\n---\n## Problem\n\nOur RPC layer uses gRPC for inter-service communication. Currently, the LB routes requests using round-robin, but this doesn't account for AZ locality. This causes cross-AZ traffic, increasing P99 latency and Egress costs. The SLA for critical path services is 50ms, but we're seeing 120ms during peak.\n\nAdditionally, our mTLS implementation requires certificate rotation every 30 days. The PKI integration with ACM is manual, creating operational overhead. The CSPM tool flags this as a compliance risk.\n\n## Goals\n\nWe will implement intelligent request routing that prioritizes Zonal locality. The system will integrate with our existing DSCv2 for service discovery. We'll use the EDS API from Envoy to push endpoint assignments dynamically.\n\nThis will reduce P99 latency to under 60ms, meeting our SLA. It will also enable automatic certificate rotation through SPIFFE integration with our existing CA infrastructure.\n---\n\nMy PM and EM both said they can't follow this. Can you fix the acronym usage so early sections are accessible to non-specialists?",
+      "rubric": [
+        "Every acronym in the Problem section is expanded on first use (e.g., 'RPC' becomes 'remote procedure call (RPC)').",
+        "Every acronym in the Goals section is expanded on first use, or if already expanded in Problem, used without re-expansion.",
+        "Technical terms that may not be obvious to non-engineers are briefly defined when they first appear.",
+        "The Problem section remains concrete and specific (latency numbers, compliance flags) after acronym expansion.",
+        "Jargon is handled with a budget: expanded or defined once, then used freely thereafter."
+      ],
+      "why_skill_matters": "Unexplained jargon in early sections causes readers to stop reading. The skill prescribes a budget, not a ban: expand every acronym once, define technical terms the first time they appear, then use them freely. This keeps the content precise without excluding readers."
+    },
+    {
+      "id": "design-doc-guidelines-b-8",
+      "title": "Verify diagram accuracy against actual flow",
+      "target_section": "Diagram Accuracy",
+      "prompt": "I created this sequence diagram for my design doc. A reviewer said it might not match what actually happens:\n\n---\n```mermaid\nsequenceDiagram\n    participant Client\n    participant API Gateway\n    participant Auth Service\n    participant Session Store\n    participant Event Bus\n    participant Analytics\n\n    Client->>API Gateway: POST /login\n    API Gateway->>Auth Service: validate credentials\n    Auth Service->>Session Store: create session\n    Session Store->>Event Bus: publish session.created\n    Event Bus->>Analytics: record session start\n    Analytics-->>Client: return session ID\n```\n\nThe diagram shows: client calls API Gateway, which calls Auth Service to validate credentials. Auth Service creates a session in the Session Store. The Session Store publishes an event to the Event Bus. Analytics receives the event and returns the session ID to the client.\n---\n\nI traced the actual code flow:\n- `api-gateway/handlers/login.go` calls `authClient.Validate()` then `sessionManager.Create()`\n- `sessionManager.Create()` generates a session ID, stores it in DynamoDB, and returns the ID\n- `sessionManager.Create()` also calls `eventBus.Publish()` before returning\n- The API Gateway returns the session ID to the client\n- `analytics-worker/main.go` subscribes to the event bus but runs as a separate process\n\nIs my diagram accurate? If not, fix it and explain what was wrong.",
+      "rubric": [
+        "The diagram correctly shows API Gateway (not Auth Service or Session Store) as the component that returns the session ID to the client.",
+        "Arrows represent actual trigger/send relationships: API Gateway triggers Auth Service, API Gateway triggers Session Manager (not Auth Service triggering Session Store).",
+        "The Event Bus flow is non-blocking and asynchronous — Analytics doesn't return data to the client or block the login flow.",
+        "Control flow matches the code: Gateway calls Auth, then Gateway calls SessionManager, then Gateway returns to Client.",
+        "Each participant in the diagram corresponds to an actual component in the traced code, with no imaginary connections."
+      ],
+      "why_skill_matters": "Inaccurate diagrams are worse than no diagrams — they mislead reviewers into approving designs that don't match reality. The skill requires tracing actual control flow and verifying that arrows represent real triggers, not imagined connections. This catches the common error of drawing components side-by-side and connecting them arbitrarily."
+    }
+  ]
+}

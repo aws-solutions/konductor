@@ -1,0 +1,230 @@
+{
+  "format_version": 1,
+  "skill": "frontend-development",
+  "batch": "b",
+  "rules": {
+    "frontend-development-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "frontend-development-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "frontend-development-r03": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "frontend-development-r04": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "frontend-development-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "frontend-development-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "frontend-development-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "frontend-development-r08": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "frontend-development-r09": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    }
+  },
+  "scenarios": {
+    "frontend-development-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r07"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "frontend-development-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r05"
+      }
+    },
+    "frontend-development-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r01"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "frontend-development-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r06"
+      }
+    },
+    "frontend-development-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r01"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "frontend-development-r09"
+      }
+    },
+    "frontend-development-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r05"
+      }
+    },
+    "frontend-development-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r02"
+      },
+      "3": {
+        "bucket": "guard",
+        "rule_id": "frontend-development-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r01"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "frontend-development-r09"
+      }
+    },
+    "frontend-development-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r01"
+      },
+      "3": {
+        "bucket": "guard",
+        "rule_id": "frontend-development-r08"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "frontend-development-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r02"
+      }
+    },
+    "frontend-development-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r05"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "frontend-development-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r02"
+      }
+    },
+    "frontend-development-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "frontend-development-r01"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "frontend-development-r09"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "frontend-development-r08"
+      }
+    }
+  }
+}

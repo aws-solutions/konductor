@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "kiro-task-generation",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:47.792Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "6958eead5af822cb1504d41addbb30143b8cb7b6976fddb3012de952e327c5f3",
+  "scenarios": [
+    {
+      "id": "kiro-task-generation-a-1",
+      "title": "Mechanism sub-task extraction",
+      "target_section": "Tasks",
+      "prompt": "Generate an implementation plan for a REST API feature that adds rate limiting to user registration endpoints. The design document specifies three mechanisms: a token bucket algorithm for tracking request counts per IP address, a sliding window counter for detecting burst patterns, and an exponential backoff response header for informing clients of retry timing. Each mechanism has specific correctness properties that need verification. The requirements ask for the rate limiter to block requests exceeding 100 per minute per IP, detect burst patterns within 10-second windows, and return Retry-After headers with calculated delays. Create the task list portion of the implementation plan that covers implementing these mechanisms and their tests.",
+      "rubric": [
+        "Creates a dedicated sub-task for the token bucket mechanism with its own test",
+        "Creates a dedicated sub-task for the sliding window counter mechanism with its own test",
+        "Creates a dedicated sub-task for the exponential backoff header mechanism with its own test",
+        "Maps the 100 requests per minute requirement to at least one implementation task",
+        "Maps the burst detection requirement to at least one implementation task"
+      ],
+      "why_skill_matters": "Design-specified mechanisms are implementation details most likely to be skipped or incorrectly folded into generic tasks. Dedicated sub-tasks ensure each mechanism gets proper attention and test coverage."
+    },
+    {
+      "id": "kiro-task-generation-a-2",
+      "title": "Optional task dependency independence",
+      "target_section": "Optional tasks",
+      "prompt": "Create an implementation plan for a data export feature. The design includes optional property tests for CSV format validation and JSON schema compliance, marked as optional for MVP but recommended for production. The core implementation tasks include: setting up the export queue processor, implementing the CSV formatter, implementing the JSON formatter, and creating the API endpoint. The property tests validate the correctness properties for format compliance. Determine the task ordering and dependencies, making sure the implementation can proceed regardless of whether the optional tests are run. Show the task list with requirement references and indicate which tasks are optional.",
+      "rubric": [
+        "No required implementation task lists an optional test task as a dependency",
+        "Core implementation tasks (queue processor, formatters, endpoint) are all marked required",
+        "Property test tasks are marked optional with asterisk notation",
+        "Includes only coding, testing, and checkpoint tasks without deployment or documentation",
+        "Each implementation task includes a Requirements reference line citing acceptance criteria"
+      ],
+      "why_skill_matters": "Optional tasks provide flexibility but must not block required implementation work. This ensures teams can ship MVP quickly while preserving the option for comprehensive testing."
+    },
+    {
+      "id": "kiro-task-generation-a-3",
+      "title": "Wave entries use leaf task IDs only",
+      "target_section": "Task Dependency Graph",
+      "prompt": "Generate the Task Dependency Graph section for a feature implementation plan with this task structure:\n\n## Tasks\n\n- [ ] 1. Set up database schema\n  - [ ] 1.1 Create users table\n  - [ ] 1.2 Create audit log table\n- [ ] 2. Implement user service\n  - [ ] 2.1 Create UserService class\n  - [ ] 2.2 Add authentication methods\n- [ ] 3. Checkpoint - data layer\n- [ ] 4. Build API routes\n  - [ ] 4.1 Implement GET /users\n  - [ ] 4.2 Implement POST /users\n- [ ] 5. Final checkpoint\n\nThe flowchart shows T1 (schema setup) flows to T2 (user service), T2 flows to T3 (checkpoint), T3 flows to T4 (API routes), and T4 flows to T5 (final checkpoint). Create the mermaid flowchart and the waves JSON that follows the wave placement rules.",
+      "rubric": [
+        "Waves JSON contains leaf task IDs like \"1.1\", \"1.2\", \"2.1\", etc., not parent IDs like \"1\" or \"2\"",
+        "Checkpoint task \"3\" appears as a leaf ID in waves since it has no sub-tasks",
+        "No parent task with sub-tasks appears in the waves array",
+        "Mermaid flowchart uses top-level task numbers T1, T2, T3, T4, T5 as node IDs",
+        "Waves JSON is valid JSON with an array of wave objects containing id and tasks fields"
+      ],
+      "why_skill_matters": "The wave system drives concurrent task execution in Kiro. Using only leaf task IDs ensures every executable work item is tracked and no parent placeholder creates confusion."
+    },
+    {
+      "id": "kiro-task-generation-a-4",
+      "title": "Checkpoint wave placement after optional tasks",
+      "target_section": "Task Dependency Graph",
+      "prompt": "Create the Task Dependency Graph section for a feature with the following task list:\n\n## Tasks\n\n- [ ] 1. Implement core data models\n- [ ] 2. Implement storage layer\n  - [ ] 2.1 Create database repository\n  - [ ]* 2.2 Write property tests for query correctness\n- [ ] 3. Checkpoint - storage layer\n- [ ] 4. Implement HTTP handlers\n  - [ ] 4.1 Create route handlers\n  - [ ]* 4.2 Write edge case tests\n- [ ] 5. Final checkpoint\n\nTasks 2.2 and 4.2 are optional property and edge case tests. The checkpoints verify the tests that ran. Generate the mermaid flowchart and the waves JSON, ensuring the checkpoint waves are placed correctly relative to the optional test tasks they check.",
+      "rubric": [
+        "Checkpoint 3 appears in a wave at least one higher than optional task 2.2",
+        "Final checkpoint 5 appears in a wave at least one higher than optional task 4.2",
+        "Each checkpoint is alone in its wave with no other tasks",
+        "Optional leaf tasks 2.2 and 4.2 each appear exactly once in waves",
+        "Required leaf tasks 1, 2.1, 4.1 each appear exactly once in waves"
+      ],
+      "why_skill_matters": "Checkpoints verify whichever optional tests ran, so they must be scheduled after those tests complete. Being alone in their wave ensures test results are finalized before moving on."
+    },
+    {
+      "id": "kiro-task-generation-a-5",
+      "title": "Valid waves JSON structure validation",
+      "target_section": "Task Dependency Graph",
+      "prompt": "Review and fix this Task Dependency Graph section for a user authentication feature:\n\n## Task Dependency Graph\n\n```mermaid\nflowchart TD\n    T1[1 User model] --> T2[2 Auth service]\n    T2 --> T3[3 Checkpoint]\n    T3 --> T4[4 API routes]\n    T4 --> T5[5 Final checkpoint]\n```\n\n```json\n{\n  \"waves\": [\n    {\"id\": 0, \"tasks\": [\"1\", \"2\"]},\n    {\"id\": 1, \"tasks\": [\"2.1\", \"2.2\"]},\n    {\"id\": 2, \"tasks\": [\"3\"]},\n    {\"id\": 3, \"tasks\": [\"4.1\"]},\n    {\"id\": 4, \"tasks\": [\"4.1\", \"5\"]}\n  ]\n}\n```\n\nThe task list shows task 2 has sub-tasks 2.1 and 2.2. Task 4 has sub-task 4.1. Identify and fix all issues with the waves JSON so it passes validation.",
+      "rubric": [
+        "Removes parent task \"2\" from wave 0 since it has sub-tasks 2.1 and 2.2",
+        "Removes parent task \"1\" from wave 0 if task 1 has sub-tasks, or keeps it if it is a leaf",
+        "Removes duplicate \"4.1\" that appears in both wave 3 and wave 4",
+        "Ensures checkpoint \"3\" is alone in its wave",
+        "Ensures final checkpoint \"5\" is alone in its wave, not sharing with 4.1"
+      ],
+      "why_skill_matters": "Invalid waves JSON causes Kiro's format check to fail and blocks the spec-driven workflow. Common errors include parent task IDs, duplicates, and incorrectly shared checkpoint waves."
+    },
+    {
+      "id": "kiro-task-generation-a-6",
+      "title": "Wave adjustment for file conflicts",
+      "target_section": "Task Dependency Graph",
+      "prompt": "Generate the waves JSON for this task list where tasks 2.1 and 2.2 both modify the same file `src/services/UserService.ts`:\n\n## Tasks\n\n- [ ] 1. Define user interfaces\n- [ ] 2. Implement user service\n  - [ ] 2.1 Create UserService class skeleton\n  - [ ] 2.2 Add authentication methods to UserService\n  - [ ] 2.3 Add user CRUD methods to UserService\n- [ ] 3. Checkpoint - service layer\n- [ ] 4. Implement API routes\n\nThe rule-based wave calculation would put 2.1, 2.2, and 2.3 in the same wave since they share parent 2. But they write to the same file. Adjust the waves to satisfy both the dependency rule and the file conflict rule, showing the final waves JSON.",
+      "rubric": [
+        "Places 2.1, 2.2, and 2.3 in different waves rather than the same wave",
+        "Moves tasks to later waves only, never earlier than rule-based calculation",
+        "Recalculates checkpoint 3's wave based on where 2.3 actually lands",
+        "Each leaf task 1, 2.1, 2.2, 2.3, and 4 appears in exactly one wave",
+        "Checkpoint 3 appears alone in its wave"
+      ],
+      "why_skill_matters": "Concurrent writes to the same file cause conflicts and race conditions. The wave adjustment rules ensure file safety while maintaining correct task ordering."
+    },
+    {
+      "id": "kiro-task-generation-a-7",
+      "title": "Requirements reference format",
+      "target_section": "Tasks",
+      "prompt": "Create implementation tasks for a password reset feature with these requirements from requirements.md:\n\n- 1.1 System shall send reset emails within 60 seconds of request\n- 1.2 System shall expire reset tokens after 24 hours\n- 2.1 System shall validate token before allowing password change\n- 2.2 System shall require new password to meet complexity rules\n- 3.1 System shall log all reset attempts for security auditing\n\nThe design.md includes correctness properties:\n- Property 1: Token expiration - tokens become invalid exactly 24 hours after creation\n- Property 2: Email timing - reset emails arrive within the SLA window\n\nWrite the task list showing how implementation tasks should reference requirements and how property test tasks should reference design properties.",
+      "rubric": [
+        "Each implementation task ends with an italicized _Requirements: X.Y_ line citing specific criterion numbers",
+        "Property test task includes bold **Property N: Title** line from design.md",
+        "Property test task includes bold **Validates: Requirements X.Y** line",
+        "Includes no deployment, documentation, or manual testing tasks",
+        "No implementation task depends on an optional task"
+      ],
+      "why_skill_matters": "Requirement references create traceability from implementation back to specifications. Property test references ensure correctness properties validate the intended requirements."
+    },
+    {
+      "id": "kiro-task-generation-a-8",
+      "title": "Task scope and content filtering",
+      "target_section": "Tasks",
+      "prompt": "Generate the task list for a payment processing feature. The requirements specify:\n\n- 1.1 Accept credit card payments via Stripe API\n- 1.2 Store transaction records in PostgreSQL\n- 1.3 Send email receipts to customers\n- 2.1 Handle payment failures with appropriate error messages\n- 2.2 Retry failed payments up to 3 times\n\nThe team mentions they will need deployment scripts, infrastructure documentation, and a runbook for on-call engineers. Create the implementation plan tasks, determining what belongs in the task list versus what should be excluded.",
+      "rubric": [
+        "Includes coding tasks for Stripe integration and transaction storage",
+        "Includes testing tasks for payment flows",
+        "Excludes deployment script creation from the task list",
+        "Excludes infrastructure documentation from the task list",
+        "Excludes runbook creation from the task list"
+      ],
+      "why_skill_matters": "Implementation plans should focus on coding and testing. Deployment, documentation, and operational tasks belong in separate workflows unless requirements explicitly ask for them."
+    }
+  ]
+}

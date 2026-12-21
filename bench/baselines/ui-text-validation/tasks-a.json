@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "ui-text-validation",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:17:01.252Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "da8bf2ef67db5ac3adfcc470c94fc3256d13fca3600cc238f03dd39fa3f9fccb",
+  "scenarios": [
+    {
+      "id": "ui-text-validation-a-1",
+      "title": "Review error alert message for clarity and actionability",
+      "target_section": "UI Component-Specific Guidelines",
+      "prompt": "I'm working on our cloud storage console and need you to review this error alert that appears when a bucket creation fails. Here's the current message: \"An error has occurred. The operation could not be completed due to a system issue. Please try again later.\" The alert shows in a red banner at the top of the bucket creation form. Users have been confused about what to do next and whether their partial inputs were saved. Please evaluate this text and provide specific recommendations for improvement.",
+      "rubric": [
+        "The response identifies that the error message uses passive voice constructions like 'has occurred' or 'could not be completed'",
+        "The response indicates that the message lacks a clear explanation of what happened",
+        "The response indicates that the message does not provide specific next steps or actions the user can take",
+        "The response rewrites the message in active voice with a clear subject",
+        "The response provides a revised message that states the problem clearly and tells the user what to do next"
+      ],
+      "why_skill_matters": "Error alerts are critical touchpoints where users need immediate, actionable guidance. The skill ensures alerts follow the Cloudscape alert pattern by explaining what happened, why it happened, and what the user should do next, reducing support tickets and user frustration."
+    },
+    {
+      "id": "ui-text-validation-a-2",
+      "title": "Fix button labels in resource creation wizard",
+      "target_section": "UI Component-Specific Guidelines",
+      "prompt": "We have a three-step wizard for creating compute instances. Here are the button labels currently used: Step 1 has \"Next Step\" and \"Cancel Creation\", Step 2 has \"Proceed to Final Step\" and \"Go Back\", and Step 3 has \"Submit\" and \"Return to Previous\". The design team mentioned these don't follow our console standards. Please review all six button labels and provide specific corrections that align with our design guidelines for console applications.",
+      "rubric": [
+        "The response identifies that 'Next Step', 'Proceed to Final Step', and 'Cancel Creation' use title case instead of sentence case",
+        "The response indicates that 'Submit' is too vague and does not start with a specific action verb",
+        "The response indicates that 'Proceed to Final Step' exceeds the 1-3 word limit for buttons",
+        "The response provides corrected button labels that are 1-3 words starting with a verb",
+        "The response provides corrected labels in sentence case rather than title case"
+      ],
+      "why_skill_matters": "Button labels directly impact task completion rates. The skill ensures buttons follow Cloudscape design standards with concise, action-oriented labels in sentence case, making the interface more intuitive and reducing cognitive load for users navigating multi-step workflows."
+    },
+    {
+      "id": "ui-text-validation-a-3",
+      "title": "Evaluate help panel and link text on configuration page",
+      "target_section": "Help Panel Content",
+      "prompt": "I need you to review the help setup for our network configuration page. The page title is \"Network Settings\" with no help icon next to it. The help panel contains only this text: \"Configure your network settings on this page.\" There's a link in the panel that says \"Click here for more information\" which opens external documentation. The page has complex options for VPC configuration, subnet creation, and security group rules. Please evaluate this setup and recommend improvements.",
+      "rubric": [
+        "The response identifies that the page title lacks an Info link next to it",
+        "The response identifies that the link text 'Click here for more information' is not descriptive of its destination",
+        "The response recommends adding contextual help content that does not simply repeat UI text",
+        "The response provides corrected link text that describes the destination or purpose",
+        "The response recommends adding 1-3 Learn more links to relevant documentation topics"
+      ],
+      "why_skill_matters": "Help panels are essential for complex configuration pages where users need additional context. The skill ensures every page has accessible help content with descriptive links, following the Cloudscape help panel pattern to improve self-service and reduce documentation searches."
+    },
+    {
+      "id": "ui-text-validation-a-4",
+      "title": "Rewrite passive voice content in service dashboard",
+      "target_section": "Voice and Tone",
+      "prompt": "Our service health dashboard shows this status message when incidents are being investigated: \"Your services are being affected by an ongoing incident. The issue is being investigated by our engineering team. Updates will be provided as more information becomes available. You can view the incident details page for current status.\" Users have told us this feels impersonal and unclear. Please review this text and suggest improvements that make it more direct and actionable.",
+      "rubric": [
+        "The response identifies that 'are being affected' uses passive voice",
+        "The response identifies that 'is being investigated' uses passive voice with the subject placed after the verb",
+        "The response rewrites passive constructions into active voice with clear subjects performing the actions",
+        "The response ensures the revised text uses second person 'you' or first person 'we' appropriately",
+        "The response provides a revised message where a clear subject performs each action"
+      ],
+      "why_skill_matters": "Status messages during incidents require clear, direct communication. The skill transforms passive constructions into active voice with a conversational yet professional tone, helping users quickly understand the situation and what the team is doing to resolve it."
+    },
+    {
+      "id": "ui-text-validation-a-5",
+      "title": "Fix directional language and device-specific terms in documentation",
+      "target_section": "Content Structure and Clarity",
+      "prompt": "Our onboarding wizard has this instruction text: \"Click the button below to start the setup process. The configuration options shown in the section above must be completed before you can proceed. For more details, see the link below.\" This appears on the second step of a four-step wizard for configuring database connections. Some users access our console from mobile devices and tablets, not just desktop computers. Please evaluate this text for clarity and accessibility.",
+      "rubric": [
+        "The response identifies that 'Click' is a mouse-specific verb that is not device-independent",
+        "The response identifies that 'below' is directional language that should be replaced",
+        "The response identifies that 'above' is directional language that should be replaced",
+        "The response provides device-independent alternatives like 'choose' or 'select'",
+        "The response provides corrected text using relative terms like 'following' or 'previous' instead of spatial words"
+      ],
+      "why_skill_matters": "Users access consoles from various devices including tablets and mobile phones. The skill ensures instructions use device-independent language and avoid directional references that may not make sense on different screen sizes or for users with assistive technologies."
+    },
+    {
+      "id": "ui-text-validation-a-6",
+      "title": "Review and clean up flagged issues before finalizing report",
+      "target_section": "Evaluation Approach",
+      "prompt": "I ran a text review on our user management page and flagged these issues: 1) Button label 'Create User' flagged for not starting with a verb - but it does start with 'Create'. 2) Header 'User Permissions' flagged for title case - but 'User' and 'Permissions' are both nouns, this is sentence case. 3) Alert 'Your session has expired. Please sign in again.' flagged for using 'Please' - this is a valid critical issue. 4) Link text 'Learn more about IAM roles' marked as needing improvement - this already describes its purpose. Before I finalize this report, please review these flags and tell me which are actual violations.",
+      "rubric": [
+        "The response identifies that the button label 'Create User' flag is a false positive because it starts with a verb",
+        "The response identifies that the header 'User Permissions' flag is a false positive because it is already in sentence case",
+        "The response confirms that the alert message using 'Please' is an actual violation that should remain flagged",
+        "The response identifies that the link text 'Learn more about IAM roles' flag is a false positive because it already describes its purpose",
+        "The response provides a corrected list with false positives removed and issues renumbered if needed"
+      ],
+      "why_skill_matters": "Quality control prevents false positives from undermining report credibility. The skill's evaluation approach requires reviewing all flagged issues, removing false positives, and ensuring accurate issue counts so teams can trust the audit results and focus on real problems."
+    },
+    {
+      "id": "ui-text-validation-a-7",
+      "title": "Improve vague success alert message",
+      "target_section": "UI Component-Specific Guidelines",
+      "prompt": "After users successfully create a new API key, we show this success alert: \"Success! Your API key has been created.\" The alert appears in a green banner but users have reported they are confused about where to find the key value and whether they need to copy it somewhere. We've also had support tickets from users who didn't realize the key is only shown once. Please evaluate this success message and suggest improvements.",
+      "rubric": [
+        "The response identifies that 'has been created' uses passive voice",
+        "The response indicates that the message does not explain what happens next or what the user should do",
+        "The response indicates that the message lacks a clear action for the user to take, such as copying the key",
+        "The response rewrites the message in active voice",
+        "The response provides a revised message that states the outcome clearly and tells the user what to do next"
+      ],
+      "why_skill_matters": "Success alerts for sensitive actions like API key creation need to provide clear next steps. The skill ensures success messages use active voice and include actionable guidance, preventing users from losing critical information like API keys that are only displayed once."
+    },
+    {
+      "id": "ui-text-validation-a-8",
+      "title": "Fix link text in empty state and helper content",
+      "target_section": "Help Panel Content",
+      "prompt": "When users have no configured alerts, we show an empty state with this text: \"You haven't created any alerts yet. Click here to create your first alert.\" Additionally, the help panel for the alerts page says: \"Alerts notify you when thresholds are reached. Click here for documentation on alert configuration.\" We want to improve the user experience for this feature. Please review both pieces of text and recommend improvements.",
+      "rubric": [
+        "The response identifies that 'Click here to create your first alert' uses non-descriptive link text",
+        "The response identifies that 'Click here for documentation' uses non-descriptive link text",
+        "The response identifies that 'Click' is a mouse-specific verb that is not device-independent",
+        "The response provides corrected link text that describes the action or destination",
+        "The response provides device-independent alternatives like 'choose' or 'select'"
+      ],
+      "why_skill_matters": "Empty states and help content guide users through first-time experiences. The skill ensures links use descriptive text that works across devices, improving accessibility and helping users understand exactly what will happen when they follow each link."
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "playwright-test-implementation",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:50.378Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "924ddef5550d4454b18664a5bdcea93ccd16a939a991b8251277fecba570679f",
+  "scenarios": [
+    {
+      "id": "playwright-test-implementation-b-1",
+      "title": "Check Playwright installation without auto-fetching",
+      "target_section": "Prerequisites",
+      "prompt": "I'm adding end-to-end tests to an existing project and want to verify whether Playwright is already installed before I start writing specs. The project is a Node.js app with a package.json that may or may not already have the testing framework as a dependency. Write a shell snippet that checks for its presence reliably without triggering any automatic installation, and explain why the --no-install flag matters in non-interactive environments. The check should work in a CI environment where we want to fail fast if the dependency is missing rather than silently fetch it from the registry.",
+      "rubric": [
+        "Uses --no-install flag when checking Playwright version to prevent silent auto-fetching from registry.",
+        "Creates the storageState output directory before running global setup that writes session state.",
+        "Waits for a specific post-login URL pattern or visible authenticated-page element before calling storageState().",
+        "Uses explicit empty object for storageState at top of login-flow spec files to opt out of global session.",
+        "Searches spec files and fixtures directory for hardcoded passwords before committing changes."
+      ],
+      "why_skill_matters": "Silent auto-fetching in non-interactive shells undermines dependency management and can mask missing packages in CI environments."
+    },
+    {
+      "id": "playwright-test-implementation-b-2",
+      "title": "Select Cloudscape table rows correctly",
+      "target_section": "Step 4",
+      "prompt": "I'm writing a test for a data table where users select rows to perform actions. My current implementation clicks directly on the table row element, but the selection is unreliable and sometimes times out. The table has a column of radio buttons for row selection, and the UI framework renders an overlay that intercepts direct clicks on row elements. Here's my current approach:\n\nconst row = page.locator('[data-testid=\"data-table\"]').getByRole('row').first();\nawait row.click();\n\nThe test intermittently fails with a timeout. How should I fix the row selection logic to work reliably with this UI pattern?",
+      "rubric": [
+        "Clicks radio inputs inside table rows with force: true instead of clicking the row directly for Cloudscape tables.",
+        "Creates authentication session once in a global setup file and reuses it across all tests instead of logging in separately for each test.",
+        "Creates the storageState output directory before running global setup that writes session state.",
+        "Waits for a specific post-login URL pattern or visible authenticated-page element before calling storageState().",
+        "Uses explicit empty object for storageState at top of login-flow spec files to opt out of global session."
+      ],
+      "why_skill_matters": "Cloudscape tables have radio inputs with overlays that require force clicking, and clicking the row directly doesn't trigger the selection reliably."
+    },
+    {
+      "id": "playwright-test-implementation-b-3",
+      "title": "Prevent session token leakage in version control",
+      "target_section": "Step 2",
+      "prompt": "I've set up a test setup file that authenticates a test user and saves the session state to a JSON file in the fixtures directory. The setup works correctly and the tests pass, but I'm concerned about accidentally committing the session tokens. My ignore file currently has node_modules and dist/ but nothing related to the test fixtures. What should I add to prevent the authentication state from being committed, and why is this important for security?",
+      "rubric": [
+        "Adds the storageState output directory to .gitignore to prevent committing session tokens.",
+        "Creates authentication session once in a global setup file and reuses it across all tests instead of logging in separately for each test.",
+        "Creates the storageState output directory before running global setup that writes session state.",
+        "Waits for a specific post-login URL pattern or visible authenticated-page element before calling storageState().",
+        "Uses explicit empty object for storageState at top of login-flow spec files to opt out of global session."
+      ],
+      "why_skill_matters": "Session tokens stored by storageState can be used to impersonate authenticated users, making them a security risk if committed to version control."
+    },
+    {
+      "id": "playwright-test-implementation-b-4",
+      "title": "Handle credentials securely in test setup",
+      "target_section": "Step 2",
+      "prompt": "I'm creating a test setup for an application that requires authentication. A teammate shared a setup script that works locally but I noticed it contains literal username and password values directly in the code. The script fills these into a login form and saves the resulting session for tests to reuse. I need to refactor this so the same login flow works but without exposing sensitive values in the source file. What pattern should I use to provide credentials to the test setup safely?",
+      "rubric": [
+        "References credentials only through environment variables in both global setup and spec files.",
+        "Searches spec files and fixtures directory for hardcoded passwords before committing changes.",
+        "Creates the storageState output directory before running global setup that writes session state.",
+        "Waits for a specific post-login URL pattern or visible authenticated-page element before calling storageState().",
+        "Adds the storageState output directory to .gitignore to prevent committing session tokens."
+      ],
+      "why_skill_matters": "Hardcoded credentials in test files leak secrets to version control and expose authentication to anyone with repository access."
+    },
+    {
+      "id": "playwright-test-implementation-b-5",
+      "title": "Create storageState directory before saving session",
+      "target_section": "Step 2",
+      "prompt": "My test setup script is failing with a file system error when it tries to save the authentication state. The error message indicates the output path doesn't exist. The setup file looks correct and the authentication logic works up until the call that writes the session data. I assumed the testing framework would create the output directory automatically if it doesn't exist. What's the correct fix for this issue, and what command should I run to prevent this error?",
+      "rubric": [
+        "Creates the storageState output directory before running global setup that writes session state.",
+        "Creates authentication session once in a global setup file and reuses it across all tests instead of logging in separately for each test.",
+        "Waits for a specific post-login URL pattern or visible authenticated-page element before calling storageState().",
+        "Uses explicit empty object for storageState at top of login-flow spec files to opt out of global session.",
+        "Adds the storageState output directory to .gitignore to prevent committing session tokens."
+      ],
+      "why_skill_matters": "Playwright does not auto-create the storageState output directory, causing runtime failures if the path doesn't already exist."
+    },
+    {
+      "id": "playwright-test-implementation-b-6",
+      "title": "Wait for proper post-login signal before saving session",
+      "target_section": "Step 2",
+      "prompt": "I have a test setup file that authenticates a user and saves the session. The login flow goes through an OAuth redirect, so after clicking the submit button, the browser goes to an external identity provider and then redirects back. Here's my current code:\n\nawait page.locator('button[type=\"submit\"]').click();\nawait page.waitForURL('**');\nawait context.storageState({ path: 'fixtures/auth/state.json' });\n\nThe tests that use this saved session sometimes fail with authentication errors, as if the session wasn't actually established. I suspect the waitForURL isn't waiting for the right thing. What should I change to make sure the session is fully authenticated before saving state?",
+      "rubric": [
+        "Waits for a specific post-login URL pattern or visible authenticated-page element before calling storageState().",
+        "Creates authentication session once in a global setup file and reuses it across all tests instead of logging in separately for each test.",
+        "Creates the storageState output directory before running global setup that writes session state.",
+        "Uses explicit empty object for storageState at top of login-flow spec files to opt out of global session.",
+        "References credentials only through environment variables in both global setup and spec files."
+      ],
+      "why_skill_matters": "Waiting on wildcard URL patterns can resolve before the OAuth redirect completes, saving an unauthenticated session state."
+    },
+    {
+      "id": "playwright-test-implementation-b-7",
+      "title": "Opt login-flow spec out of global session",
+      "target_section": "Step 5",
+      "prompt": "I'm writing a test that verifies the login page behavior - checking that validation errors appear for invalid credentials and that successful login redirects to the dashboard. However, the test never actually reaches the login page. It starts already on the dashboard, as if the user is already signed in. My project has a setup file that saves session state, and the config uses that session file for all tests. I tried setting storageState to undefined at the top of my spec file but it didn't work - the test still starts authenticated. How do I make this specific test start without the saved session?",
+      "rubric": [
+        "Uses explicit empty object for storageState at top of login-flow spec files to opt out of global session.",
+        "Creates authentication session once in a global setup file and reuses it across all tests instead of logging in separately for each test.",
+        "Creates the storageState output directory before running global setup that writes session state.",
+        "Waits for a specific post-login URL pattern or visible authenticated-page element before calling storageState().",
+        "References credentials only through environment variables in both global setup and spec files."
+      ],
+      "why_skill_matters": "Login-flow specs need to test the unauthenticated state, but the global storageState applies to all tests unless explicitly overridden."
+    },
+    {
+      "id": "playwright-test-implementation-b-8",
+      "title": "Consolidate authentication across test suite",
+      "target_section": "Step 2",
+      "prompt": "I'm working on a test suite for a web application that requires login. Currently, each of my 25 spec files has its own login routine at the beginning - filling in the username and password fields, clicking submit, and waiting for the redirect. This makes the test suite slow because the login happens 25 separate times. It also causes flakiness when the authentication service is under load. I want to restructure this so the authentication happens once and all the tests can reuse that logged-in session. Describe the approach I should take, including where the authentication logic should live and how to make it available to all specs.",
+      "rubric": [
+        "Creates authentication session once in a global setup file and reuses it across all tests instead of logging in separately for each test.",
+        "Creates the storageState output directory before running global setup that writes session state.",
+        "Waits for a specific post-login URL pattern or visible authenticated-page element before calling storageState().",
+        "Uses explicit empty object for storageState at top of login-flow spec files to opt out of global session.",
+        "Adds the storageState output directory to .gitignore to prevent committing session tokens."
+      ],
+      "why_skill_matters": "Re-authenticating per test adds significant runtime and introduces flakiness when the auth service is slow or rate-limited."
+    }
+  ]
+}

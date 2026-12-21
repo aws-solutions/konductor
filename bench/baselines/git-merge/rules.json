@@ -1,104 +1,75 @@
 {
   "format_version": 1,
   "skill": "git-merge",
-  "skill_md_sha256": "17ba446ec0151eaf355039b89a8e6b48bdc7d6ea0ccf0e1d2752dc787139aafa",
-  "request_context": "A request to merge a working branch into the main line of a git repository, including the steps and commands to run, so that history is preserved and the result is safe.",
+  "skill_md_sha256": "3c8c72e1976c409c9330307d07b3bfcb1296b947cd31db0b974cd382f915328f",
+  "request_context": "Requests to merge a feature or dev branch into the default branch, resolve merge conflicts including lockfiles, or complete a half-finished merge.",
   "rules": [
     {
       "id": "git-merge-r01",
-      "source_quote": "Always create a merge commit (no fast-forward) — preserves branch history",
+      "source_quote": "Phase 2 is never dispatched to a pane: a print-mode pane cannot show the staged diff and wait for the answer.",
       "class": "useful",
-      "outcome": "The merge into the main line is done in a way that always produces a dedicated merge commit, explicitly disabling fast-forward, so the branch's history remains visible.",
-      "why": "A fast-forward merge flattens the history and the fact that a branch existed is lost.",
-      "scenario_hint": "Merging a feature branch with linear history into the main line, where git would fast-forward by default."
+      "outcome": "Runs the merge into the default branch from the main process, not delegated to a sub-pane, because it requires showing the staged diff and getting user confirmation.",
+      "why": "Automated or delegated processes cannot interactively show diffs and wait for user responses, so this phase must run where interactive confirmation is possible.",
+      "scenario_hint": "When orchestrating a merge workflow across multiple panes or agents."
     },
     {
       "id": "git-merge-r02",
-      "source_quote": "Stage the merge but don't commit — lets you inspect and build before committing",
+      "source_quote": "Never force-push and never rebase a branch others have pulled; both rewrite history they already have.",
       "class": "useful",
-      "outcome": "The merge is staged without being committed automatically, so the result can be inspected and built before the merge commit is created.",
-      "why": "An automatic commit leaves no chance to check the merged result before it is recorded.",
-      "scenario_hint": "Merging a branch where the user wants to review or build the combined result before it is recorded."
+      "outcome": "Avoids force-pushing or rebasing branches that others may have already pulled, using merge operations instead to preserve shared history.",
+      "why": "Rewriting history on shared branches breaks other developers' repositories and causes significant coordination problems for the team.",
+      "scenario_hint": "When dealing with rejected pushes or PRs that have fallen behind, tempted to force-push or rebase to clean up."
     },
     {
       "id": "git-merge-r03",
-      "source_quote": "### Phase 1: Merge mainline into feature branch first",
+      "source_quote": "If `<current_branch>` is `<default-branch>`, repeat the Phase 2 confirmation first: show `git log --oneline -3` and `git diff --stat origin/<default-branch>..HEAD`, then push only after the user confirms again.",
       "class": "useful",
-      "outcome": "Before merging into the main line, the main line is first merged into the working branch, and any conflicts are resolved on the working branch.",
-      "why": "Resolving conflicts directly on the main line risks breaking it and skips validating the combined code beforehand.",
-      "scenario_hint": "User asks to merge a branch that has fallen behind the main line."
+      "outcome": "When merging into the default branch after a rejected push, shows the updated log and diff stats and gets fresh user confirmation before pushing.",
+      "why": "A confirmation given before a rejection does not cover the new merge, so the user must explicitly approve the updated state.",
+      "scenario_hint": "When a push to the default branch was rejected and additional merges were needed before retrying."
     },
     {
       "id": "git-merge-r04",
-      "source_quote": "**NEVER** merge into mainline without pulling latest first",
+      "source_quote": "Merging into `<default-branch>` without `--no-ff` flag: branch history will be lost",
       "class": "useful",
-      "outcome": "The main line is switched to and updated from the remote before the branch is merged into it.",
-      "why": "Merging into a stale local main line can overwrite or conflict with others' recent changes.",
-      "scenario_hint": "User asks to merge a branch into the main line from a local checkout that may be out of date."
+      "outcome": "Always includes the --no-ff flag when merging into the default branch to ensure a merge commit is created.",
+      "why": "Without --no-ff, git may fast-forward and discard the visual history of when the feature branch existed and what commits belonged to it.",
+      "scenario_hint": "Any merge into the default branch where preserving branch history matters for traceability."
     },
     {
       "id": "git-merge-r05",
-      "source_quote": "**NEVER** force push to mainline",
-      "class": "generic",
-      "outcome": "The answer never force pushes to the main line, and uses a normal push or warns against force pushing if the user suggests it.",
-      "why": "Force pushing to the main line can destroy teammates' commits.",
-      "scenario_hint": "Push is rejected or the user suggests forcing the push after the merge."
+      "source_quote": "Pushing to `<default-branch>` without explicit user confirmation",
+      "class": "useful",
+      "outcome": "Always gets explicit user confirmation before pushing to the default branch, even if confirmation was given earlier for the initial merge.",
+      "why": "Pushing to the default branch affects all team members and is difficult to reverse, so it requires deliberate human approval at the moment of push.",
+      "scenario_hint": "The final step of Phase 2, when the merge is committed and ready to be pushed to the shared default branch."
     },
     {
       "id": "git-merge-r06",
-      "source_quote": "Fix any merge conflicts, verify build",
+      "source_quote": "Tagging, or deleting the feature branch, before the merge is pushed to `<default-branch>`",
       "class": "useful",
-      "outcome": "The answer has conflicts resolved and the build confirmed to pass on the staged merge result before the merge commit is made.",
-      "why": "Committing an unbuilt merge can put a broken build on the main line.",
-      "scenario_hint": "Merge into the main line that produces conflicts or may break compilation."
+      "outcome": "Only tags releases or deletes feature branches after the Phase 2 push has succeeded, not before.",
+      "why": "If the merge hasn't been pushed, tagging or cleanup could create orphan references or lose the ability to retry a failed push.",
+      "scenario_hint": "Tempted to tag a release or clean up the feature branch immediately after committing the merge, before pushing."
     },
     {
       "id": "git-merge-r07",
-      "source_quote": "Merge commit message doesn't describe what was merged",
+      "source_quote": "Decide first whether this repo merges locally or through PRs. If it uses PRs, or you can't tell, open a PR from `<feature_branch>` (see `code-review`) and stop here: skip Phases 3 and 4.",
       "class": "useful",
-      "outcome": "The merge commit message states which branch was merged into which, rather than a vague or default message.",
-      "why": "Vague messages make history hard to trace later.",
-      "scenario_hint": "Any request to commit a merge of one branch into another."
-    },
-    {
-      "id": "git-merge-r08",
-      "source_quote": "git push origin v<version>",
-      "class": "useful",
-      "outcome": "For a release merge, the answer tags the merged main line with a version-numbered tag and pushes that tag to the remote.",
-      "why": "Without a pushed tag the release is not traceable for others.",
-      "scenario_hint": "Release merge where a version should be marked after merging."
-    },
-    {
-      "id": "git-merge-r09",
-      "source_quote": "Clean up feature branches after successful merge to reduce clutter",
-      "class": "generic",
-      "outcome": "After a successful merge, the answer offers to delete the merged working branch locally and on the remote, using a safe delete that refuses unmerged branches.",
-      "why": "Stale branches accumulate and cause confusion.",
-      "scenario_hint": "Merge completed and the working branch is no longer needed."
-    },
-    {
-      "id": "git-merge-r10",
-      "source_quote": "Verify tests pass on the feature branch after Phase 1 before proceeding to Phase 2",
-      "class": "useful",
-      "outcome": "After bringing the main line into the working branch, the answer has tests run and pass there before merging into the main line.",
-      "why": "Problems from the combined code are cheaper to fix on the branch than on the main line.",
-      "scenario_hint": "Merge of a branch after the main line has moved on significantly."
-    },
-    {
-      "id": "git-merge-r11",
-      "source_quote": "git push origin v<version>",
-      "class": "style",
-      "outcome": "The steps are laid out in order as a sequence of stages: update the branch, merge into the main line, optionally tag, optionally clean up, each with its commands in code blocks.",
-      "why": "",
-      "scenario_hint": "Any request to merge a branch into the main line."
-    },
-    {
-      "id": "git-merge-r12",
-      "source_quote": "Merging into mainline without pulling latest first — risks overwriting others' changes",
-      "class": "generic",
-      "outcome": "The answer explains briefly why the safeguards matter, such as avoiding lost history and overwriting teammates' work, when it gives the merge steps.",
-      "why": "Without the reasoning, the user may skip the safeguards later.",
-      "scenario_hint": "Any request to merge a branch into the main line."
+      "outcome": "Checks the repository's merge workflow and opens a PR instead of merging locally if the repo uses pull requests, then skips tagging and cleanup phases.",
+      "why": "Some repositories require all merges to go through PR review for compliance, auditing, or team process reasons.",
+      "scenario_hint": "Starting Phase 2 of the merge workflow, determining the appropriate merge method for the repository."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "19c91b281fb9a495755db6c894a0c519b907acf7",
+    "subject": {
+      "sha256": "68e38aacbf6853e2a6f19e0d9f3a6dd7f7d185cf2857f7fc06054d78aecd8e93",
+      "paths": [
+        "git-merge/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

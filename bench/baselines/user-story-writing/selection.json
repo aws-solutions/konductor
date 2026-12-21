@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "user-story-writing",
+  "requests": [
+    {
+      "id": "user-story-writing-sel-load-0",
+      "prompt": "convert the BRD for the returns portal (pasted below) into epics and user stories with acceptance criteria, MVP scope",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "user-story-writing-sel-load-1",
+      "prompt": "break this feature into sprint-ready stories: users can save searches, get email alerts when new listings match, and manage alert frequency",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "user-story-writing-sel-load-2",
+      "prompt": "need user stories for the admin audit log. personas are compliance officer and tenant admin. testable AC please",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "user-story-writing-sel-load-3",
+      "prompt": "PM gave me a one paragraph spec for bulk CSV import. turn it into an epic with 5-8 INVEST stories",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "user-story-writing-sel-load-4",
+      "prompt": "write acceptance criteria for these 6 existing stories, they're way too vague right now",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "user-story-writing-sel-none-10",
+      "prompt": "write the kiro requirements.md in EARS notation for the mobile check-in feature",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "user-story-writing-sel-none-11",
+      "prompt": "split the HLD into independent feature tracks for 4 engineers",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "user-story-writing-sel-none-12",
+      "prompt": "estimate story points for these 12 stories and plan the sprint",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "user-story-writing-sel-none-13",
+      "prompt": "write a PRFAQ for the returns portal",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "user-story-writing-sel-none-14",
+      "prompt": "create the tasks.md implementation plan from requirements.md and design.md",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

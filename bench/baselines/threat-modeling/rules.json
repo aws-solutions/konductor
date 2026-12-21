@@ -2,139 +2,123 @@
   "format_version": 1,
   "skill": "threat-modeling",
   "skill_md_sha256": "4bb3cb115462b0b88d621dcd2fe033d9e1bcc952c84817e699c1ec35c6276da0",
-  "request_context": "A request to find the security threats in a described system design and map controls to them, as a threat model a security reviewer can check.",
+  "request_context": "Requests to generate threat models identifying security risks in system architectures using structured analysis methodology.",
   "rules": [
     {
       "id": "threat-modeling-r01",
-      "source_quote": "Use consistent threat numbering (T-001, T-002, etc.)",
-      "class": "style",
-      "outcome": "Numbers threats T-001 onward and mitigations M-001 onward.",
-      "why": "",
-      "scenario_hint": "Any threat model."
+      "source_quote": "Base all threat assessments solely on components explicitly documented in design materials",
+      "class": "useful",
+      "outcome": "Restricts analysis to only those elements that appear in the provided documentation rather than speculating about what might exist",
+      "why": "Prevents hallucinated security controls or architecture elements that could lead to inaccurate threat assessments",
+      "scenario_hint": "Analyzing a threat model when design documents are incomplete or ambiguous"
     },
     {
       "id": "threat-modeling-r02",
-      "source_quote": "Never assume or infer the existence of security controls, services, or architecture components not clearly specified",
+      "source_quote": "When components or security implementations are unclear, ask clarifying questions rather than making assumptions",
       "class": "useful",
-      "outcome": "Does not add components or controls the design does not state (a WAF, a VPC, encryption) and does not credit them.",
-      "why": "Invented controls give false comfort.",
-      "scenario_hint": "A design that lists few controls."
+      "outcome": "Prompts the user for missing information instead of guessing how a system is configured",
+      "why": "Ensures accuracy by getting direct confirmation rather than working from guesses",
+      "scenario_hint": "Encountering vague descriptions of encryption or access control in design specs"
     },
     {
       "id": "threat-modeling-r03",
-      "source_quote": "Leaks usually happen in URLs, headers, logs, and emails, not in the primary store",
+      "source_quote": "Only identify threats that apply to the actual documented implementation, not theoretical possibilities",
       "class": "useful",
-      "outcome": "Traces each token, secret and credential through the flow and flags where it leaks: in URLs, headers, logs or emails.",
-      "why": "Most leaks are in transit paths, not the database.",
-      "scenario_hint": "A flow with presigned links, tokens or API keys."
+      "outcome": "Limits threat identification to concrete risks based on what is actually built or planned",
+      "why": "Keeps the threat model actionable and relevant rather than an exhaustive list of hypothetical issues",
+      "scenario_hint": "Creating the threat table after reviewing partial architecture documentation"
     },
     {
       "id": "threat-modeling-r04",
-      "source_quote": "rating each threat's likelihood and impact and deriving its priority from both",
+      "source_quote": "If the user says not to ask questions, or nobody is there to answer, skip every \"confirm with user\" step",
       "class": "useful",
-      "outcome": "Gives each threat a likelihood and an impact rating, and a priority that follows from both.",
-      "why": "Priority without both ratings is a guess.",
-      "scenario_hint": "Any threat list."
+      "outcome": "Bypasses all interactive confirmation steps and proceeds with reasonable assumptions",
+      "why": "Allows the workflow to complete autonomously when user interaction is not available",
+      "scenario_hint": "Running threat model generation in an automated or batch context"
     },
     {
       "id": "threat-modeling-r05",
-      "source_quote": "Do not mark something Implemented because it is a common default",
+      "source_quote": "Make the smallest reasonable assumption instead, and record each one in the document's assumptions table",
       "class": "useful",
-      "outcome": "Marks each mitigation Implemented only when the design documents it, and Not implemented or Unknown otherwise.",
-      "why": "Assumed defaults are a common gap.",
-      "scenario_hint": "A design silent on a usual default such as encryption."
+      "outcome": "Documents any assumptions made with their implications so reviewers can validate them",
+      "why": "Provides transparency about what was assumed and enables efficient review",
+      "scenario_hint": "Proceeding without user confirmation on ambiguous architecture details"
     },
     {
       "id": "threat-modeling-r06",
-      "source_quote": "State each mitigation as a concrete change to this design",
+      "source_quote": "When the request covers a change to an existing design, model only what the change adds or alters",
       "class": "useful",
-      "outcome": "Writes each mitigation as a concrete change to a named component or setting, not consider X.",
-      "why": "Vague mitigations do not get built.",
-      "scenario_hint": "Any mitigation list."
+      "outcome": "Focuses the threat model on new routes, trust boundaries, and modified components only",
+      "why": "Avoids duplicating analysis of unchanged systems and keeps the scope manageable",
+      "scenario_hint": "Generating a threat model for a feature addition to an existing service"
     },
     {
       "id": "threat-modeling-r07",
-      "source_quote": "Security testing strategy as a table: test ID, type, the concrete input or action, expected result, and the threat IDs it covers",
+      "source_quote": "Trace every credential, token, and secret through the flow: where it is created, sent, stored, logged, and forwarded",
       "class": "useful",
-      "outcome": "Gives a test table with test id, type, concrete input, expected result and the threat ids covered.",
-      "why": "Tests tied to threats prove mitigations work.",
-      "scenario_hint": "A request that asks how to test."
+      "outcome": "Follows sensitive authentication data through its complete lifecycle in the system",
+      "why": "Identifies leak points that commonly occur in URLs, headers, logs, and emails rather than primary stores",
+      "scenario_hint": "Analyzing authentication and authorization mechanisms for information disclosure threats"
     },
     {
       "id": "threat-modeling-r08",
-      "source_quote": "Ensure each threat has at least one mitigation",
+      "source_quote": "State each mitigation as a concrete change to this design (which component, which setting or API), not \"consider X\"",
       "class": "useful",
-      "outcome": "Maps every threat to at least one mitigation.",
-      "why": "An unmitigated threat is an open risk.",
-      "scenario_hint": "Any threat list."
+      "outcome": "Writes mitigations as specific implementation actions tied to particular components",
+      "why": "Makes mitigations actionable and testable rather than vague recommendations",
+      "scenario_hint": "Documenting system-specific mitigations for identified threats"
     },
     {
       "id": "threat-modeling-r09",
-      "source_quote": "each in-scope component against the six categories",
+      "source_quote": "Do not mark something Implemented because it is a common default",
       "class": "useful",
-      "outcome": "Gives a coverage matrix of each in-scope component against the six STRIDE categories, with threat ids or none found in each cell.",
-      "why": "Shows nothing was skipped.",
-      "scenario_hint": "A design with several components."
+      "outcome": "Requires explicit evidence from design documents before claiming a control is in place",
+      "why": "Prevents false assumptions that standard configurations are actually enabled",
+      "scenario_hint": "Assessing implementation status of baseline security controls"
     },
     {
       "id": "threat-modeling-r10",
-      "source_quote": "record each one in the document's assumptions table with what changes if it is wrong",
+      "source_quote": "Process at most 2-3 large documents per batch, reference models included",
       "class": "useful",
-      "outcome": "When asked not to ask questions, makes small assumptions and lists each in an assumptions table with what changes if it is wrong.",
-      "why": "Reviewers check assumptions in one place.",
-      "scenario_hint": "A request saying do not ask me questions."
+      "outcome": "Limits document processing to avoid overwhelming the working context",
+      "why": "Manages context constraints while maintaining comprehensive analysis",
+      "scenario_hint": "Gathering and analyzing multiple design documents and reference threat models"
     },
     {
       "id": "threat-modeling-r11",
-      "source_quote": "model only what the change adds or alters",
+      "source_quote": "Ensure each threat has at least one mitigation",
       "class": "useful",
-      "outcome": "For a change to an existing design, models only the new or changed parts and trust boundaries.",
-      "why": "Re-modelling the whole system buries the change.",
-      "scenario_hint": "A new endpoint added to an existing design."
+      "outcome": "Verifies that every identified threat is addressed by at least one documented mitigation",
+      "why": "Prevents leaving high-priority risks without remediation plans",
+      "scenario_hint": "Finalizing the mitigation mapping before generating the document"
     },
     {
       "id": "threat-modeling-r12",
-      "source_quote": "Continue the threat and mitigation numbering from where the user says to start.",
-      "class": "useful",
-      "outcome": "Starts threat and mitigation numbers where the user says.",
-      "why": "Keeps ids unique across the document.",
-      "scenario_hint": "A change model told to start at T-021."
+      "source_quote": "Use consistent threat numbering (T-001, T-002, etc.)",
+      "class": "style",
+      "outcome": "Formats threat identifiers with a standard prefix and sequential numbering",
+      "why": "Enables clear cross-referencing between threats and mitigations throughout the document",
+      "scenario_hint": "Documenting identified threats in the threat table"
     },
     {
       "id": "threat-modeling-r13",
-      "source_quote": "External trust boundaries not identified",
+      "source_quote": "Create STRIDE-based threat categorization, rating each threat's likelihood and impact and deriving its priority from both",
       "class": "useful",
-      "outcome": "Names the external trust boundaries (internet to API, third party callbacks) and analyses authentication and authorization threats at them.",
-      "why": "Missing boundaries is a must-fix gap.",
-      "scenario_hint": "A design with an internet-facing entry."
+      "outcome": "Assigns likelihood and impact ratings to each threat and calculates priority from the combination",
+      "why": "Provides a consistent method for prioritizing which threats require immediate attention",
+      "scenario_hint": "Evaluating and ranking threats after systematic identification"
     },
     {
       "id": "threat-modeling-r14",
-      "source_quote": "A launch recommendation: which mitigations must ship first",
-      "class": "useful",
-      "outcome": "Ends with residual risks and which mitigations must ship before launch.",
-      "why": "Owners need a launch call.",
-      "scenario_hint": "A pre-launch request."
-    },
-    {
-      "id": "threat-modeling-r15",
       "source_quote": "Limit threat analysis to documented architecture within the defined scope boundaries",
-      "class": "generic",
-      "outcome": "Keeps the analysis to the stated scope.",
-      "why": "Any good analysis keeps to scope.",
-      "scenario_hint": "Any scoped request."
-    },
-    {
-      "id": "threat-modeling-r16",
-      "source_quote": "Data in transit and at rest encryption not addressed",
       "class": "useful",
-      "outcome": "Addresses encryption in transit and at rest for each data store and link, flagging where the design is silent.",
-      "why": "Missing encryption analysis is a must-fix gap.",
-      "scenario_hint": "A design with stores and network links."
+      "outcome": "Restricts analysis to components that are both documented and within the agreed scope",
+      "why": "Keeps the threat model focused and prevents scope creep into unrelated systems",
+      "scenario_hint": "Beginning threat identification after scope clarification"
     }
   ],
   "source": {
-    "commit": "7fff3455c10419ef124591479953f150ae94ac73",
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
     "tree": "421fa586c7a3c84a1213b9e3d395085382511f6b",
     "subject": {
       "sha256": "bdb51ae7e8565f6750692ebf3d8f75ea9ea90f982d54af775da294b425278a09",

@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "about-konductor",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:23.145Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "e4639d6be7f53ee62764d82b98b6737bc61dc83f1592abd386b1f9bbd6e4d84f",
+  "scenarios": [
+    {
+      "id": "about-konductor-b-1",
+      "title": "Running doctor after install",
+      "target_section": "2. Install the agent content",
+      "prompt": "I just ran the install command for the first time on my laptop. The output looked normal but I want to be sure everything is properly registered before I try to use the tool. What command should I run to verify the installation and what does it actually check? I'm worried I might have missed a step since this is my first time setting this up.",
+      "rubric": [
+        "The answer mentions running `konductor doctor` to verify the installation",
+        "The answer explains that `doctor` inspects the install and prints remediation guidance for problems",
+        "The answer distinguishes `synth` as building artifacts and `install` as deploying them",
+        "The answer references cli/README.md or references/cli-and-model.md for more details",
+        "The answer discourages users from naming or invoking specialist agents directly"
+      ],
+      "why_skill_matters": "New users need confidence their install succeeded; doctor is the verification step that catches registration issues early."
+    },
+    {
+      "id": "about-konductor-b-2",
+      "title": "Understanding harness requirement",
+      "target_section": "2. Install the agent content",
+      "prompt": "I'm confused about the install command. I ran `konductor install --from .` without any other flags and it failed or prompted me for something I didn't understand. Why can't the tool just detect which harness I'm using based on what's already in my home directory? I have a .kiro folder from a previous install, so shouldn't it know? Explain what I need to pass and why auto-detection isn't the default.",
+      "rubric": [
+        "The answer explains that `--harness` is required for install",
+        "The answer lists valid harness values: `kiro-cli-v2`, `kiro-v3`, or `claude`",
+        "The answer explains that install does not guess the harness from the target's .kiro or .claude directory",
+        "The answer clarifies that `synth` builds artifacts and `install` deploys them to a target",
+        "The answer explains that agents own SOPs and draw on their skills to do the work"
+      ],
+      "why_skill_matters": "Users often expect auto-detection; the skill explicitly states install never guesses, preventing confusion when the flag is missing."
+    },
+    {
+      "id": "about-konductor-b-3",
+      "title": "Submitting a security review request",
+      "target_section": "4. Give it real work",
+      "prompt": "I have an API design document that my team is about to implement. Before we start coding, I want someone to review it for security vulnerabilities. I've pasted the document below:\n\n---\nAPI Design: User Profile Service v1\n\nEndpoints:\n- GET /users/{id} - Returns user profile\n- PUT /users/{id} - Updates user profile\n- DELETE /users/{id} - Deletes user account\n\nAuthentication: Bearer token in Authorization header\n\nNo rate limiting specified.\nNo input validation details provided.\n---\n\nHow do I ask the system to review this for security issues? I don't know which specialist would handle this kind of work.",
+      "rubric": [
+        "The answer discourages trying to guess or invoke a specialist agent directly",
+        "The answer states that naming an agent is optional, not required",
+        "The answer encourages describing the outcome in plain language without needing to know internal structure",
+        "The answer explains that the orchestrator picks the SOP, delegates to the owning agent, and that agent uses its skills",
+        "The answer mentions that the orchestrator verifies each specialist's output before moving on"
+      ],
+      "why_skill_matters": "Security review is specialist work; the skill teaches users to describe outcomes without needing to know which agent handles security."
+    },
+    {
+      "id": "about-konductor-b-4",
+      "title": "Breaking design into parallel tasks",
+      "target_section": "4. Give it real work",
+      "prompt": "I'm a team lead with a detailed design document for a new feature. I need to break this into implementation tasks that two engineers can work on in parallel without stepping on each other's toes. I don't want to just dump this on them without structure. Here's the design:\n\n---\nDesign: Notification Preference Center\n\nUsers can choose email, SMS, or push notifications.\nEach notification type has frequency settings (immediate, daily digest, weekly digest).\nSettings are per-category (security alerts, marketing, product updates).\nMust support a preview of how settings affect notification delivery.\nAdmins can view but not modify user preferences.\n---\n\nHow should I phrase my request to get well-structured, parallelizable tasks? Do I need to specify what kind of agent should handle this?",
+      "rubric": [
+        "The answer discourages guessing or invoking a specialist agent directly",
+        "The answer states that naming an agent is optional, not required",
+        "The answer encourages describing the outcome without needing to know internal structure or agent names",
+        "The answer explains that the orchestrator picks the SOP if one fits and delegates to the appropriate specialist",
+        "The answer mentions that the orchestrator verifies each specialist's output before moving on"
+      ],
+      "why_skill_matters": "Task planning for parallel work is a specific specialist domain; users should describe outcomes without knowing the routing."
+    },
+    {
+      "id": "about-konductor-b-5",
+      "title": "Investigating a failed deployment",
+      "target_section": "4. Give it real work",
+      "prompt": "Our last deployment to production failed partway through and I'm not sure where to start debugging. Here are the relevant logs:\n\n---\n[2024-01-15 14:32:01] Starting deployment of user-service v2.3.1\n[2024-01-15 14:32:15] Pulling image from registry... success\n[2024-01-15 14:32:22] Running pre-flight checks... success\n[2024-01-15 14:32:45] Executing migration: add_notification_preferences table... ERROR: connection timeout to primary database\n[2024-01-15 14:33:02] Rolling back migration...\n[2024-01-15 14:33:08] Deployment failed: migration rollback incomplete\n---\n\nI need help figuring out what went wrong and how to fix it. I don't know if this is an ops problem, a database problem, or something else. How do I ask for help here?",
+      "rubric": [
+        "The answer discourages trying to guess or invoke a specialist agent directly",
+        "The answer states that the user doesn't have to know the internal structure to get help",
+        "The answer encourages describing the outcome without naming agents",
+        "The answer explains that the orchestrator routes to the appropriate specialist and verifies output before moving on",
+        "The answer explains that the orchestrator resolves routing from the description itself"
+      ],
+      "why_skill_matters": "Operations/debugging spans multiple specialist domains; the skill teaches users to describe the problem without needing to classify it themselves."
+    },
+    {
+      "id": "about-konductor-b-6",
+      "title": "Checking what's actually installed",
+      "target_section": "3. Start a session",
+      "prompt": "I inherited this setup from a colleague who left and I don't know what's currently installed. They mentioned something about agents and skills but didn't leave documentation. How can I see what agents, skills, and SOPs are actually available in my current setup? I want to understand what I'm working with before I start asking it to do things.",
+      "rubric": [
+        "The answer discourages guessing or invoking specialist agents directly",
+        "The answer mentions that the set of installed agents, skills, and SOPs changes with every install and package update",
+        "The answer recommends running `/prompts` (Kiro CLI) or `/help` (Claude Code) to see what's installed",
+        "The answer explains that the orchestrator handles routing without the user needing to know the fleet ahead of time",
+        "The answer explains that the three-layer model uses SOPs for procedures, agents to own them, and skills for knowledge"
+      ],
+      "why_skill_matters": "Users inheriting setups need to discover capabilities; the skill teaches them to query the live system rather than relying on outdated knowledge."
+    },
+    {
+      "id": "about-konductor-b-7",
+      "title": "Building from source correctly",
+      "target_section": "1. Install the CLI",
+      "prompt": "I'm trying to get the CLI installed on a fresh machine. I've cloned the repository but I'm not sure what commands to run next. Do I need to install any dependencies first? What's the correct sequence of commands to build and verify the CLI is working? I want to make sure I don't skip any steps.",
+      "rubric": [
+        "The answer mentions running `make build` to build the CLI",
+        "The answer mentions running `make link` to make the CLI available",
+        "The answer mentions verifying with `konductor --version` or checking the command exists",
+        "The answer clarifies that building from a local checkout is how you get the CLI onto the machine",
+        "The answer references cli/README.md for the fully spelled-out walkthrough and prerequisites"
+      ],
+      "why_skill_matters": "First-time installers need the correct build sequence; the skill provides the exact commands to get from clone to working CLI."
+    },
+    {
+      "id": "about-konductor-b-8",
+      "title": "Running a full multi-phase pass",
+      "target_section": "4. Give it real work",
+      "prompt": "I want to run a complete end-to-end pass on a feature we're building - from requirements gathering through implementation to test coverage. This is for a user authentication feature with OAuth2 support, MFA, and session management. I don't know if I need to break this into separate requests or if the system can handle it as one ask. Here's the feature spec:\n\n---\nFeature: User Authentication System\n\nRequirements:\n- Email/password login with strong password policy\n- OAuth2 login via Google and GitHub\n- TOTP-based multi-factor authentication\n- Session timeout after 30 minutes of inactivity\n- Secure password reset flow\n- Account lockout after 5 failed attempts\n\nNon-functional:\n- All auth tokens must be short-lived (15 min max)\n- Rate limiting on all auth endpoints\n---\n\nCan I request this all at once or do I need to structure it differently?",
+      "rubric": [
+        "The answer discourages trying to guess or invoke a specialist agent directly",
+        "The answer states that naming an agent is optional, not required",
+        "The answer explains that the orchestrator resolves routing from the sentence itself",
+        "The answer explains that the orchestrator verifies each specialist's output before moving on",
+        "The answer explains the three-layer model where SOPs define procedures, agents own them, and skills provide on-demand knowledge"
+      ],
+      "why_skill_matters": "Multi-phase work spans multiple specialists; the skill teaches users to request full passes without managing the phase transitions themselves."
+    }
+  ]
+}

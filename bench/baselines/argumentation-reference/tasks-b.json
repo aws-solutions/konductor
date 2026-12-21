@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "argumentation-reference",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:29.602Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "f767ef175e65669ee4e5d9c341ef85cd1d453a7fd7c44671a94888a86b015c6b",
+  "scenarios": [
+    {
+      "id": "argumentation-reference-b-1",
+      "title": "Identify Appeal to Popularity Fallacy",
+      "target_section": "Fallacy Taxonomy",
+      "prompt": "A colleague sends you this message: 'We should switch our CI/CD pipeline to Jenkins. Everyone in the industry uses it, so it must be the best choice for us. I asked around at the meetup last week and three different teams confirmed they all use Jenkins for everything.' You need to evaluate whether this reasoning contains any logical problems before responding. Analyze the argument structure and identify any flaws in the reasoning process.",
+      "rubric": [
+        "Identifies the appeal to popularity as a relevance fallacy.",
+        "Identifies the claim (switch to Jenkins) as a component of the argument.",
+        "Identifies the data/grounds (everyone uses it) as a component of the argument.",
+        "Flags the missing warrant explaining why popularity implies quality.",
+        "Flags missing backing for any implied warrant about crowd wisdom."
+      ],
+      "why_skill_matters": "Appeal to popularity is a common relevance fallacy in technical discussions. The skill helps identify when 'everyone does it' substitutes for actual evidence."
+    },
+    {
+      "id": "argumentation-reference-b-2",
+      "title": "Identify Red Herring Fallacy",
+      "target_section": "Fallacy Taxonomy",
+      "prompt": "During a code review discussion about removing deprecated API endpoints, a team member responds: 'We can't remove those endpoints because our documentation is outdated and we haven't updated the developer portal in six months. Also, the last time we made breaking changes, the PM got really upset and we had to work overtime for two weeks.' Evaluate whether this response addresses the original question about removing the endpoints, and identify any reasoning problems present.",
+      "rubric": [
+        "Identifies red herring as a relevance fallacy.",
+        "Identifies whether the response misrepresents the original argument or just distracts from it.",
+        "Identifies what the actual claim should be about the endpoint removal.",
+        "Flags that the warrant connecting documentation to endpoint removal is missing or irrelevant.",
+        "Prioritizes addressing the weakest aspect of the argument structure first."
+      ],
+      "why_skill_matters": "Red herrings derail technical discussions by introducing irrelevant distractions. The skill helps keep debates focused on the actual question at hand."
+    },
+    {
+      "id": "argumentation-reference-b-3",
+      "title": "Identify Slippery Slope Fallacy",
+      "target_section": "Fallacy Taxonomy",
+      "prompt": "A design document proposes adding a new feature flag system. A reviewer comments: 'If we add this feature flag system, developers will start using flags for everything instead of finishing features. Then we'll have hundreds of half-finished features behind flags. Our codebase will become unmaintainable, we'll lose customers, and the company will go bankrupt. We should reject this proposal entirely.' Evaluate this reasoning and identify any logical problems in the chain of reasoning presented.",
+      "rubric": [
+        "Identifies slippery slope as a presumption fallacy.",
+        "Identifies the claim (reject the proposal) as an argument component.",
+        "Identifies the data/grounds (feature flags exist) as an argument component.",
+        "Flags the missing warrant connecting feature flags to inevitable bankruptcy.",
+        "Identifies the appropriate coaching question for arguments in the intermediate score range."
+      ],
+      "why_skill_matters": "Slippery slope arguments often appear in technical debates about process changes. The skill helps identify when catastrophe chains lack logical support."
+    },
+    {
+      "id": "argumentation-reference-b-4",
+      "title": "Identify Equivocation Fallacy",
+      "target_section": "Fallacy Taxonomy",
+      "prompt": "A technical blog post argues: 'Software should be open because open systems are better. Open source code allows anyone to inspect it, and an open door policy in management improves team communication. Since open means accessible and transparent in all these cases, we should open all our proprietary code immediately.' Analyze whether this argument uses its key term consistently throughout, and identify any logical problems in how the reasoning proceeds.",
+      "rubric": [
+        "Identifies equivocation as an ambiguity fallacy.",
+        "Identifies the claim (open all proprietary code) as an argument component.",
+        "Identifies the data/grounds (open systems are better) as an argument component.",
+        "Flags that the warrant relies on conflating different meanings of 'open'.",
+        "Prioritizes addressing the definitional confusion before other argument weaknesses."
+      ],
+      "why_skill_matters": "Equivocation hides behind the ambiguity of technical terms. The skill helps catch when key concepts shift meaning mid-argument."
+    },
+    {
+      "id": "argumentation-reference-b-5",
+      "title": "Identify Denying the Antecedent",
+      "target_section": "Fallacy Taxonomy",
+      "prompt": "A security audit report states: 'If an application has SQL injection vulnerabilities, then it has inadequate input validation. Our application has no SQL injection vulnerabilities. Therefore, our input validation must be adequate.' The team lead wants to accept this conclusion and move on. Before signing off, evaluate whether this logical chain is valid and identify any formal reasoning errors present in the audit's conclusion.",
+      "rubric": [
+        "Identifies denying the antecedent as a formal logical fallacy.",
+        "Identifies the claim (input validation is adequate) as an argument component.",
+        "Identifies the data/grounds (no SQL injection vulnerabilities) as an argument component.",
+        "Flags that the warrant is missing between absence of SQL injection and input validation adequacy.",
+        "Prioritizes addressing the formal logical error before other argument weaknesses."
+      ],
+      "why_skill_matters": "Formal fallacies like denying the antecedent create false confidence in security conclusions. The skill helps catch invalid inferences in technical reasoning."
+    },
+    {
+      "id": "argumentation-reference-b-6",
+      "title": "Identify Begging the Question Fallacy",
+      "target_section": "Fallacy Taxonomy",
+      "prompt": "A performance optimization proposal states: 'We need to optimize this code because it's currently unoptimized. Unoptimized code is slow, and slow code hurts user experience. The code in question is demonstrably unoptimized, as shown by the fact that we haven't spent time optimizing it yet.' A junior engineer asks you whether this argument makes sense. Analyze the reasoning and identify any circular logic or other structural problems.",
+      "rubric": [
+        "Identifies begging the question as a presumption fallacy.",
+        "Identifies the claim (need to optimize) as an argument component.",
+        "Flags that the argument's warrant is circular, assuming what it tries to prove.",
+        "Identifies that the data/grounds merely restate the claim rather than support it.",
+        "Identifies the appropriate coaching question for arguments with foundational weaknesses."
+      ],
+      "why_skill_matters": "Begging the question often appears in proposals that sound reasonable but prove nothing. The skill helps identify when evidence just restates the conclusion."
+    },
+    {
+      "id": "argumentation-reference-b-7",
+      "title": "Identify Appeal to Authority Fallacy",
+      "target_section": "Fallacy Taxonomy",
+      "prompt": "A technical decision document argues: 'We should adopt GraphQL for all new APIs because a principal engineer at Facebook gave a conference talk recommending it. Facebook processes billions of requests per day, so they clearly know what works. The principal engineer has fifteen years of experience and has written several popular blog posts.' Evaluate whether this argument provides adequate support for its recommendation, and identify any reasoning problems in how the evidence is used.",
+      "rubric": [
+        "Identifies appeal to authority as a relevance fallacy.",
+        "Identifies the claim (adopt GraphQL) as an argument component.",
+        "Identifies the data/grounds (Facebook engineer's recommendation) as an argument component.",
+        "Flags the missing warrant explaining why the authority's opinion applies to this specific context.",
+        "Prioritizes addressing the missing warrant before other argument weaknesses."
+      ],
+      "why_skill_matters": "Appeal to authority substitutes credentials for evidence. The skill helps distinguish between citing expertise and relying on it as proof."
+    },
+    {
+      "id": "argumentation-reference-b-8",
+      "title": "Identify Hasty Generalization Fallacy",
+      "target_section": "Fallacy Taxonomy",
+      "prompt": "A post-incident review concludes: 'The outage last Tuesday proves our monitoring system is fundamentally broken. A customer reported the downtime before our alerts fired, which means we can't trust any of our dashboards. We should replace the entire monitoring stack with a new vendor solution immediately.' The engineering manager asks you to evaluate this conclusion before committing budget. Analyze whether the reasoning supports the proposed action, and identify any logical problems.",
+      "rubric": [
+        "Identifies hasty generalization as a presumption fallacy.",
+        "Identifies the claim (replace monitoring stack) as an argument component.",
+        "Identifies the data/grounds (one missed alert) as an argument component.",
+        "Flags the missing warrant explaining why one incident proves systemic failure.",
+        "Identifies the appropriate coaching question for arguments in the advanced score range."
+      ],
+      "why_skill_matters": "Hasty generalizations lead to overreactions from single incidents. The skill helps identify when limited examples don't support broad conclusions."
+    }
+  ]
+}

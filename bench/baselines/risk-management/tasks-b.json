@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "risk-management",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:25:52.626Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "094a4ecf301f161458b75a469aff2be925522d603002546366517860d0aa8e42",
+  "scenarios": [
+    {
+      "id": "risk-management-b-1",
+      "title": "New Feature Launch Dependency Tracking",
+      "target_section": "Usage",
+      "prompt": "We are launching a new customer portal feature in 6 weeks and need to document what external factors we're relying on. The API team is providing authentication services, the infrastructure team is provisioning new servers, and a third-party vendor is delivering a payment integration. The API team has been reliable but is currently at 90% capacity. Infrastructure has missed two previous provisioning deadlines. The payment vendor is new to us and we have no track record with them. Create a comprehensive log of these external factors with appropriate probability and impact assessments so we can track them throughout the project.",
+      "rubric": [
+        "Assigns probability ratings using defined thresholds (>70% High, 30-70% Medium, <30% Low)",
+        "Assigns impact ratings using defined thresholds (>2w slip High, 1-2w Medium, <1w Low)",
+        "Flags any item missing probability or impact score as a critical issue",
+        "Ensures every issue has assigned ownership and a deadline",
+        "Triggers escalation based on specific conditions like dependency at risk",
+        "Recommends appropriate review cadence based on risk score"
+      ],
+      "why_skill_matters": "Dependencies are critical to track at project start because they represent external factors outside direct control that can derail timelines if not actively monitored."
+    },
+    {
+      "id": "risk-management-b-2",
+      "title": "Escalation Decision for Materialized Risk",
+      "target_section": "Escalation Criteria",
+      "prompt": "Our data migration project has a critical risk that just materialized into an issue: the legacy system API we depended on for data extraction is being deprecated 3 months earlier than expected by the vendor. This was previously scored as Medium probability and High impact. Our migration deadline is in 6 weeks and we now need an alternative data extraction method. The technical lead has been trying to find a workaround for 5 days with no success. The issue was due to be resolved by yesterday. Document this situation with proper escalation handling and explain what escalation path should be followed.",
+      "rubric": [
+        "Assigns probability and impact ratings using defined thresholds",
+        "Triggers escalation based on issue unresolved past due date",
+        "Triggers escalation based on mitigation failure",
+        "Follows the escalation path TPM → Program Lead → Director → VP",
+        "Ensures the issue has assigned ownership and a deadline",
+        "Requires a mitigation strategy for this High-severity situation"
+      ],
+      "why_skill_matters": "Knowing when and how to escalate is essential when risks materialize and existing mitigation plans fail, ensuring leadership can intervene before project failure."
+    },
+    {
+      "id": "risk-management-b-3",
+      "title": "Validating Project Assumptions",
+      "target_section": "RAID Log Format",
+      "prompt": "Our mobile app redesign project is based on several beliefs: users will adopt the new navigation pattern without training, the current backend can handle 40% more traffic without modification, and third-party analytics tools will integrate with our existing dashboard. We have not tested any of these beliefs yet. The project is 3 weeks from launch. Create a structured log that captures these assumptions with appropriate assessment of what happens if they prove wrong, and identify which ones need immediate validation attention before we proceed further.",
+      "rubric": [
+        "Assigns probability ratings using defined thresholds",
+        "Assigns impact ratings using defined thresholds",
+        "Flags any assumption without probability or impact score as critical",
+        "Selects a mitigation strategy category for each identified assumption-risk",
+        "Assigns an owner and defines trigger conditions for mitigation",
+        "Recommends review cadence based on risk scores"
+      ],
+      "why_skill_matters": "Assumptions are often the silent killers of projects because teams proceed without validating them until it's too late to adjust course."
+    },
+    {
+      "id": "risk-management-b-4",
+      "title": "Team Capacity Risk Assessment",
+      "target_section": "Probability × Impact Scoring",
+      "prompt": "Our development team is starting a new 4-month project to rebuild the inventory management system. The team consists of 5 developers, but 2 of them have mentioned they may need to take extended leave during the project (one for parental leave, one for a family situation). If both are out simultaneously, we would lose 40% of our capacity for potentially 6-8 weeks. The project has a hard deadline tied to a regulatory compliance requirement. We need to understand how likely this capacity loss is and what the impact would be, with proper documentation that we can present to leadership.",
+      "rubric": [
+        "Assigns probability rating using the threshold (>70% High, 30-70% Medium, <30% Low)",
+        "Assigns impact rating using the threshold (>2w slip High, 1-2w Medium, <1w Low)",
+        "Calculates combined probability × impact score correctly",
+        "Selects a mitigation strategy category (Avoid, Mitigate, Transfer, Accept)",
+        "Assigns an owner and defines trigger conditions for mitigation",
+        "Requires mitigation strategy for any High or Critical risks identified"
+      ],
+      "why_skill_matters": "Understanding and scoring capacity risks with proper thresholds ensures teams communicate resource constraints in terms leadership can act on."
+    },
+    {
+      "id": "risk-management-b-5",
+      "title": "Critical Risk Mitigation Planning",
+      "target_section": "Mitigation Strategies",
+      "prompt": "Our e-commerce platform is planning a major upgrade during the holiday shopping season. A key risk has been identified: if the payment gateway integration has issues, customers cannot complete purchases and we could lose significant revenue. This has been assessed as having High probability (we had similar issues last year) and High impact (could result in millions in lost sales). We need to develop a comprehensive mitigation plan for this situation with clear ownership and activation criteria, following proper categorization of the mitigation approach.",
+      "rubric": [
+        "Selects a mitigation strategy category from Avoid, Mitigate, Transfer, or Accept",
+        "Assigns an owner for the mitigation strategy",
+        "Defines trigger conditions for when mitigation activates",
+        "Ensures mitigation strategy exists for this High/Critical risk",
+        "Correctly uses probability and impact thresholds for scoring",
+        "Recommends weekly review cadence for Critical risks"
+      ],
+      "why_skill_matters": "High-probability, high-impact risks demand thorough mitigation planning with clear ownership and triggers to prevent catastrophic business outcomes."
+    },
+    {
+      "id": "risk-management-b-6",
+      "title": "Vendor Dependency Risk Assessment",
+      "target_section": "Escalation Criteria",
+      "prompt": "We are 8 weeks into a 12-week project to implement a new CRM system. Our implementation depends heavily on the vendor providing timely support for custom API development. Yesterday, we learned the vendor's lead developer assigned to our account has left the company. The vendor has not yet assigned a replacement and cannot guarantee timeline adherence. This dependency is now at significant risk. We need to document this situation properly and determine whether escalation is warranted and what the escalation path should be.",
+      "rubric": [
+        "Triggers escalation based on dependency at risk of not being met",
+        "Follows the escalation path TPM → Program Lead → Director → VP",
+        "Assigns probability and impact ratings using defined thresholds",
+        "Selects a mitigation strategy category for the risk",
+        "Assigns an owner and trigger conditions for mitigation",
+        "Flags any dependency missing probability or impact score"
+      ],
+      "why_skill_matters": "When dependencies become uncertain mid-project, rapid escalation ensures leadership can apply pressure or activate contingencies before the project fails."
+    },
+    {
+      "id": "risk-management-b-7",
+      "title": "Issue Resolution Tracking",
+      "target_section": "Quality Gate",
+      "prompt": "Three issues have materialized on our cloud migration project this week: 1) The database replication is experiencing 15% packet loss causing data inconsistencies, 2) The security audit found 3 critical vulnerabilities in our authentication flow, and 3) The load balancer configuration is causing intermittent 502 errors for 5% of users. Each of these needs proper documentation with ownership, timelines, and escalation criteria. The project go-live date is in 2 weeks and all issues must be resolved before then.",
+      "rubric": [
+        "Ensures every issue has assigned ownership",
+        "Ensures every issue has a due date/deadline",
+        "Assigns probability and impact ratings using defined thresholds",
+        "Triggers escalation for issues unresolved past due date",
+        "Follows the defined escalation path when criteria are met",
+        "Requires mitigation strategies for High or Critical issues"
+      ],
+      "why_skill_matters": "Issues require clear ownership and deadlines to ensure accountability and prevent them from lingering until they cause project failure."
+    },
+    {
+      "id": "risk-management-b-8",
+      "title": "Technology Stack Uncertainty Assessment",
+      "target_section": "Usage",
+      "prompt": "Our startup is beginning development of a new AI-powered recommendation engine. We are considering using a relatively new open-source ML framework that was released 6 months ago. While it promises 3x faster training times, we have concerns: the framework has limited community support, only 2 of our 8 engineers have experience with it, and the documentation is still incomplete. We need to document this uncertainty formally before committing to the technology choice, understanding both the potential upside and the risks of this decision.",
+      "rubric": [
+        "Performs risk assessment at project kickoff for the technology decision",
+        "Assigns probability and impact ratings using defined thresholds",
+        "Selects a mitigation strategy category for the technology risk",
+        "Assigns an owner and defines trigger conditions for mitigation",
+        "Flags any risk missing probability or impact score as critical",
+        "Recommends appropriate review cadence based on risk score"
+      ],
+      "why_skill_matters": "Technology choices made at project start carry long-term consequences, making early risk assessment essential before teams become locked into decisions."
+    }
+  ]
+}

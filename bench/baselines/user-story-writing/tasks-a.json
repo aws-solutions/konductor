@@ -1,0 +1,109 @@
+{
+  "format_version": 1,
+  "skill": "user-story-writing",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:17:02.168Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "cc9c850222ba420fc01ab39a07e6d6cd266a557db574f66b59aabb16792ed918",
+  "scenarios": [
+    {
+      "id": "user-story-writing-a-1",
+      "title": "Observable Acceptance Criteria",
+      "target_section": "Workflow",
+      "prompt": "I need user stories for a new password reset feature. Here's the requirement from our product manager: 'Users should be able to reset their password via email. They click a link, enter a new password, and get confirmed. The system should validate the password meets security requirements and update it securely in the database. The reset link should expire after some time for security. Send the email through our existing notification service and log the event for audit purposes.' Please write the user stories with acceptance criteria for this feature.",
+      "rubric": [
+        "Each acceptance criterion describes what the system does or what outcome results, not implementation details like database updates, service calls, or internal logging",
+        "No acceptance criterion mentions how the system validates, stores, or processes data internally",
+        "Acceptance criteria focus on user-observable behavior such as displayed messages, email delivery, and successful password changes",
+        "Criteria avoid technical terms like 'notification service', 'database', or 'audit log' unless describing what the user sees or experiences",
+        "Each criterion can be verified by a tester without knowledge of the codebase architecture"
+      ],
+      "why_skill_matters": "This task tests whether acceptance criteria describe observable outcomes rather than implementation, which is critical for writing testable stories that don't constrain technical solutions."
+    },
+    {
+      "id": "user-story-writing-a-2",
+      "title": "Preserve Source Values Without Invention",
+      "target_section": "Workflow",
+      "prompt": "Convert this feature specification into user stories with acceptance criteria:\n\n--- FEATURE SPEC ---\nPassword Reset Flow\n\nWhen a user requests a password reset, the system sends a reset email. The email contains a link that takes the user to a password reset page. The user enters a new password twice to confirm. The password must be at least 8 characters. After successful reset, the user sees a confirmation message and can log in with the new password.\n\nIf the user enters mismatched passwords, show an error. If the password is too short, show an error with the minimum length requirement.\n\nThe reset link is single-use. Once used, it cannot be used again.\n--- END SPEC ---\n\nPlease write the user stories with full acceptance criteria.",
+      "rubric": [
+        "All numerical values (8 characters minimum) come from the source document exactly as stated",
+        "The acceptance criteria do not invent an expiration time for the reset link since the source does not specify one",
+        "No invented business rules appear, such as maximum password length, password complexity requirements, or lockout attempts",
+        "Any criterion that needs a value the source doesn't provide is explicitly marked as an assumption",
+        "The single-use constraint from the source appears in the acceptance criteria"
+      ],
+      "why_skill_matters": "This task tests whether the writer preserves source values exactly and avoids inventing constraints the source never mentions, which prevents requirements creep and maintains traceability."
+    },
+    {
+      "id": "user-story-writing-a-3",
+      "title": "Handle Ambiguous Requirements",
+      "target_section": "Workflow",
+      "prompt": "I need user stories for a customer notification system. Here's what the stakeholder provided:\n\n'We want to notify customers about important account events. The system should send notifications through email and maybe SMS for urgent things. Customers should be able to manage their notification preferences. Some notifications are mandatory and can't be turned off. The system should handle high volumes during peak times like product launches.'\n\nWrite the user stories with acceptance criteria for this feature.",
+      "rubric": [
+        "The response explicitly names specific gaps such as which events trigger notifications, what 'urgent' means, which notifications are mandatory, and what 'high volumes' means",
+        "Reasonable assumptions are suggested for at least one ambiguous area (such as proposing example event types or volume thresholds)",
+        "Options are offered for areas where multiple approaches could work (such as SMS opt-in vs automatic for urgent)",
+        "Targeted questions are asked to clarify the ambiguities",
+        "The stories can still be written with clearly marked assumptions if the user prefers not to answer questions"
+      ],
+      "why_skill_matters": "This task tests handling ambiguous requirements by identifying gaps, proposing assumptions, offering options, and asking questions—critical for turning vague requests into actionable stories."
+    },
+    {
+      "id": "user-story-writing-a-4",
+      "title": "Flag When More Context Needed",
+      "target_section": "Workflow",
+      "prompt": "Write user stories for a real-time fraud detection system. The system should analyze transactions as they happen and flag suspicious ones for review. It needs to integrate with our existing payment processing pipeline. Machine learning models will score each transaction. High-risk transactions should be blocked automatically. Medium-risk ones go to a review queue. We want to minimize false positives while catching as much fraud as possible. The system needs to handle our transaction volume which varies throughout the day.",
+      "rubric": [
+        "The response explicitly states that more business context is needed to make sound recommendations about fraud rules, risk thresholds, and transaction volumes",
+        "The response identifies that architect input is needed for the real-time integration and ML model deployment",
+        "The response notes that acceptance criteria for ML model thresholds may be technically infeasible without domain expertise",
+        "The response either asks targeted questions or lists specific gaps that need clarification before stories can be properly written",
+        "The response does not simply write stories as if the requirements were complete and unambiguous"
+      ],
+      "why_skill_matters": "This task tests whether the writer recognizes and explicitly states when they lack sufficient context or expertise, rather than proceeding with incomplete information that would produce low-quality stories."
+    },
+    {
+      "id": "user-story-writing-a-6",
+      "title": "Observable Criteria for Reporting Feature",
+      "target_section": "Workflow",
+      "prompt": "Create user stories for a sales reporting dashboard. The requirements are:\n\n'Sales managers need to see how their team is performing. Show them revenue numbers, deal counts, and win rates. They should be able to filter by time period and sales rep. Export the data to Excel. The dashboard should load quickly even with lots of data. Show charts and graphs to visualize trends.'\n\nWrite the user stories with acceptance criteria.",
+      "rubric": [
+        "Acceptance criteria describe what the user sees on the dashboard (charts, numbers, filters) rather than backend implementation",
+        "Criteria about 'loading quickly' are expressed in measurable terms the user would experience, not as backend performance specifications",
+        "No invented numbers appear for what 'lots of data' means or specific load times, unless marked as assumptions",
+        "The source's vague terms like 'quickly' are either clarified with assumptions marked, or noted as gaps needing clarification",
+        "Export functionality is described in terms of what the user receives (file format, contents), not how it's generated"
+      ],
+      "why_skill_matters": "This task tests observable acceptance criteria for a feature with both functional and non-functional requirements, ensuring criteria focus on user experience rather than technical implementation."
+    },
+    {
+      "id": "user-story-writing-a-7",
+      "title": "Preserve Source Triggers and Timings",
+      "target_section": "Workflow",
+      "prompt": "Write user stories based on this specification for an automated subscription renewal system:\n\n--- SPECIFICATION ---\nSubscription Renewal Rules\n\n7 days before subscription expiry: Send renewal reminder email.\n3 days before expiry: Send second reminder with 10% discount offer.\n1 day before expiry: Send final reminder.\n\nOn expiry date: If auto-renewal is enabled, charge the payment method on file and extend subscription by 1 year. Send confirmation email within 1 hour of successful charge.\n\nIf charge fails, send payment failure notification immediately and retry every 24 hours for 3 days. After 3 failed attempts, suspend the account and notify the user.\n\nUsers with auto-renewal disabled receive an expiry notification on the expiry date.\n--- END SPECIFICATION ---\n\nWrite the user stories with acceptance criteria.",
+      "rubric": [
+        "All timing values (7 days, 3 days, 1 day, 24 hours, 3 days, 1 hour) appear exactly as specified in the source",
+        "The discount percentage (10%) is preserved exactly as stated",
+        "No invented timing or business rules appear (such as grace periods, refund windows, or reactivation rules not in the source)",
+        "The retry count (3 attempts) and timing (every 24 hours) match the source exactly",
+        "The subscription extension duration (1 year) matches the source exactly"
+      ],
+      "why_skill_matters": "This task tests precise preservation of timings, triggers, and numerical values from a detailed specification, which is essential for accurate requirements traceability and implementation."
+    },
+    {
+      "id": "user-story-writing-a-8",
+      "title": "Flag Technically Complex Stories",
+      "target_section": "Workflow",
+      "prompt": "Create user stories for a blockchain-based supply chain tracking system. The system should record every product movement on the blockchain for immutability. Suppliers, manufacturers, and retailers all need to scan products at each handoff point. Consumers can scan a QR code to see the full product journey. The system needs to integrate with IoT sensors for temperature and location tracking. Smart contracts should automatically trigger payments when products reach their destinations. Write the user stories with acceptance criteria.",
+      "rubric": [
+        "The response states that architect input is needed for blockchain integration, smart contract development, and IoT sensor connectivity",
+        "The response flags that some acceptance criteria may be technically infeasible without specialized blockchain and IoT expertise",
+        "The response identifies that the stories may be too large or complex and need further decomposition by domain experts",
+        "The response asks targeted questions or lists specific technical gaps that need clarification",
+        "The response does not write stories as if the technical complexity were straightforward"
+      ],
+      "why_skill_matters": "This task tests whether the writer recognizes when requirements involve technical complexity beyond typical domain knowledge and appropriately flags the need for specialized expertise."
+    }
+  ]
+}

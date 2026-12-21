@@ -1,0 +1,81 @@
+{
+  "format_version": 1,
+  "skill": "smithy-validation",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:55.965Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "df21da1a59f17d72c1f34ee3645879469d1ec8ba5f9c522c13eac4d250ad3c76",
+  "scenarios": [
+    {
+      "id": "smithy-validation-b-1",
+      "title": "Detect wire-breaking rename from earlier model version",
+      "target_section": "Step 5: Breaking Change Analysis",
+      "prompt": "Review this Smithy model for any issues before we finalize it for implementation. The service is already deployed in production, and there's an earlier version in the adjacent `previous-model/` directory that you should compare against. Here's the current model:\n\n```\n$version: \"2\"\n\nnamespace com.example.library\n\n/// A service for managing a library's book collection\nservice LibraryService {\n    version: \"2024-01-15\"\n    operations: [ListBooks, GetBook, CreateBook]\n}\n\n@readonly\noperation GetBook {\n    input: GetBookInput,\n    output: GetBookOutput\n}\n\nstructure GetBookInput {\n    @required\n    bookId: String\n}\n\nstructure GetBookOutput {\n    @required\n    bookDetails: Book\n}\n\nstructure Book {\n    @required\n    title: String\n    \n    @required\n    authorName: String\n    \n    isbn: String\n    \n    publishedYear: Integer\n}\n\n@readonly\noperation ListBooks {\n    output: ListBooksOutput\n}\n\nstructure ListBooksOutput {\n    books: BookList\n}\n\nlist BookList {\n    member: Book\n}\n\n@idempotent\noperation CreateBook {\n    input: CreateBookInput,\n    output: CreateBookOutput\n}\n\nstructure CreateBookInput {\n    @required\n    title: String\n    \n    @required\n    authorName: String\n}\n\nstructure CreateBookOutput {\n    @required\n    bookId: String\n}\n```\n\nAnd here's the previous model from `previous-model/library.smithy`:\n\n```\n$version: \"2\"\n\nnamespace com.example.library\n\n/// A service for managing a library's book collection\nservice LibraryService {\n    version: \"2024-01-15\"\n    operations: [ListBooks, GetBook, CreateBook]\n}\n\n@readonly\noperation GetBook {\n    input: GetBookInput,\n    output: GetBookOutput\n}\n\nstructure GetBookInput {\n    @required\n    bookId: String\n}\n\nstructure GetBookOutput {\n    @required\n    bookDetails: Book\n}\n\nstructure Book {\n    @required\n    title: String\n    \n    @required\n    author: String\n    \n    isbn: String\n    \n    publishedYear: Integer\n}\n\n@readonly\noperation ListBooks {\n    output: ListBooksOutput\n}\n\nstructure ListBooksOutput {\n    books: BookList\n}\n\nlist BookList {\n    member: Book\n}\n\n@idempotent\noperation CreateBook {\n    input: CreateBookInput,\n    output: CreateBookOutput\n}\n\nstructure CreateBookInput {\n    @required\n    title: String\n    \n    @required\n    author: String\n}\n\nstructure CreateBookOutput {\n    @required\n    bookId: String\n}\n```\n\nI think the naming is cleaner now. Let me know if there are any problems.",
+      "rubric": [
+        "Compares the current model against the earlier version in `previous-model/` before reviewing.",
+        "Identifies that `author` was renamed to `authorName` as a potential breaking change since the service is deployed.",
+        "Explains that member renames break wire compatibility with existing clients even though the JSON can be preserved with @jsonName.",
+        "Provides specific file and member locations for the rename finding.",
+        "Names the exact shapes affected: Book and CreateBookInput structures."
+      ],
+      "why_skill_matters": "This task tests whether the reviewer seeks out earlier model versions and correctly identifies member renames as wire-breaking changes when a deployed version exists, rather than treating them as mere naming improvements."
+    },
+    {
+      "id": "smithy-validation-b-3",
+      "title": "Verify code compilation for generated artifacts",
+      "target_section": "Step 4: Code Generation Test",
+      "prompt": "We're designing a Smithy model for our payment processing API and want to make sure it's ready for our team to generate client SDKs. We plan to generate TypeScript and Java clients from this model. Can you review it and tell us if there are any issues that might cause problems?\n\n```\n$version: \"2\"\n\nnamespace com.example.payment\n\n/// Payment processing API\nservice PaymentService {\n    version: \"2024-01-01\"\n    operations: [ProcessPayment, RefundPayment]\n}\n\n@idempotent\noperation ProcessPayment {\n    input: ProcessPaymentInput,\n    output: ProcessPaymentOutput,\n    errors: [PaymentDeclinedException]\n}\n\nstructure ProcessPaymentInput {\n    @required\n    amount: PaymentAmount\n    \n    @required\n    paymentMethodId: String\n    \n    description: String\n}\n\nstructure PaymentAmount {\n    @required\n    value: Long\n    \n    @required\n    currency: String\n}\n\nstructure ProcessPaymentOutput {\n    @required\n    transactionId: String\n    \n    @required\n    status: String\n}\n\n@error(\"client\")\n@httpError(402)\nstructure PaymentDeclinedException {\n    @required\n    message: String\n    \n    declineReason: String\n}\n\noperation RefundPayment {\n    input: RefundPaymentInput,\n    output: RefundPaymentOutput\n}\n\nstructure RefundPaymentInput {\n    @required\n    transactionId: String\n    \n    amount: PaymentAmount\n}\n\nstructure RefundPaymentOutput {\n    @required\n    refundId: String\n}\n```\n\nThe model validates with `smithy validate` without errors, so I think we're good.",
+      "rubric": [
+        "Verifies whether code generated from the model would compile in target languages.",
+        "Identifies any issues that would prevent successful code generation.",
+        "Points to specific shapes or operations that have generation-related issues.",
+        "Notes that unconstrained String types for status and currency may cause type safety issues in generated code.",
+        "Checks that all required shapes are properly defined and referenced for code generators."
+      ],
+      "why_skill_matters": "This task tests whether the reviewer considers code generation readiness, which is crucial since a model that validates but produces uncompilable code wastes developer time."
+    },
+    {
+      "id": "smithy-validation-b-4",
+      "title": "Provide specific locations with concrete code examples",
+      "target_section": "Interaction Guidelines",
+      "prompt": "I've built a Smithy model for a task management API. It's my first time using Smithy. Please review it for any issues.\n\n```\n$version: \"2\"\n\nnamespace com.example.tasks\n\nservice TaskService {\n    version: \"1\"\n    operations: [CreateTask, GetTask, ListTasks, DeleteTask]\n}\n\noperation CreateTask {\n    input: CreateTaskInput,\n    output: CreateTaskOutput\n}\n\nstructure CreateTaskInput {\n    title: String\n    description: String\n    assigneeId: String\n}\n\nstructure CreateTaskOutput {\n    taskId: String\n}\n\noperation GetTask {\n    input: GetTaskInput,\n    output: GetTaskOutput\n}\n\nstructure GetTaskInput {\n    taskId: String\n}\n\nstructure GetTaskOutput {\n    task: Task\n}\n\nstructure Task {\n    taskId: String\n    title: String\n    description: String\n    status: String\n    assigneeId: String\n    createdAt: Timestamp\n}\n\noperation ListTasks {\n    output: ListTasksOutput\n}\n\nstructure ListTasksOutput {\n    tasks: TaskList\n}\n\nlist TaskList {\n    member: Task\n}\n\noperation DeleteTask {\n    input: DeleteTaskInput,\n    output: DeleteTaskOutput\n}\n\nstructure DeleteTaskInput {\n    taskId: String\n}\n\nstructure DeleteTaskOutput {\n    success: Boolean\n}\n```\n\nI wasn't sure about all the traits and annotations, so I kept it simple.",
+      "rubric": [
+        "Points to exact shape names, member names, and operations for each finding.",
+        "Provides concrete code examples for every recommended fix.",
+        "Includes complete Smithy 2.0 code with use statements where needed.",
+        "Identifies CreateTaskInput.title and CreateTaskInput.taskId as missing @required traits.",
+        "Specifies that ListTasks operation lacks pagination support and shows the exact fix location."
+      ],
+      "why_skill_matters": "This task tests whether the reviewer provides specific, actionable feedback with exact locations and concrete examples, which is essential for developers to understand and fix issues efficiently."
+    },
+    {
+      "id": "smithy-validation-b-5",
+      "title": "Identify previous version in git for breaking change analysis",
+      "target_section": "Step 5: Breaking Change Analysis",
+      "prompt": "I'm updating our API model for the next release. We have a version in git history that I'd like you to compare against. Here's the current model I'm working on:\n\n```\n$version: \"2\"\n\nnamespace com.example.inventory\n\n/// Inventory tracking service\nservice InventoryService {\n    version: \"2024-02-01\"\n    operations: [GetItem, UpdateStock, ListItems]\n}\n\n@readonly\noperation GetItem {\n    input: GetItemInput,\n    output: GetItemOutput\n}\n\nstructure GetItemInput {\n    @required\n    sku: String\n}\n\nstructure GetItemOutput {\n    @required\n    item: InventoryItem\n}\n\nstructure InventoryItem {\n    @required\n    sku: String\n    \n    @required\n    productName: String\n    \n    quantityInStock: Integer\n    \n    reorderThreshold: Integer\n    \n    unitPrice: Double\n}\n\noperation UpdateStock {\n    input: UpdateStockInput,\n    output: UpdateStockOutput\n}\n\nstructure UpdateStockInput {\n    @required\n    sku: String\n    \n    @required\n    quantityChange: Integer\n}\n\nstructure UpdateStockOutput {\n    @required\n    newQuantity: Integer\n}\n\n@readonly\noperation ListItems {\n    output: ListItemsOutput\n}\n\nstructure ListItemsOutput {\n    items: ItemList\n}\n\nlist ItemList {\n    member: InventoryItem\n}\n```\n\nThe old version is on the `main` branch in git. I changed `name` to `productName` because I thought it was clearer. I also added the `reorderThreshold` and `unitPrice` fields. We already have clients using the API deployed from main.",
+      "rubric": [
+        "Acknowledges the need to compare against the git history version on `main` before reviewing.",
+        "Identifies that `name` to `productName` is a breaking change for deployed clients.",
+        "Explains the wire compatibility implications of the member rename.",
+        "Specifies the exact shape and member where the rename occurred.",
+        "Notes that new fields like reorderThreshold and unitPrice are safe additive changes."
+      ],
+      "why_skill_matters": "This task tests whether the reviewer seeks out previous model versions from git history and correctly identifies breaking changes when they exist, rather than treating renames as cosmetic improvements."
+    },
+    {
+      "id": "smithy-validation-b-7",
+      "title": "Validate code generation for multiple target languages",
+      "target_section": "Code Generation Readiness",
+      "prompt": "Our team is building a Smithy model that will be used to generate SDKs in TypeScript, Python, and Go. We need to make sure the model will work correctly for all three code generators. Here's our current model:\n\n```\n$version: \"2\"\n\nnamespace com.example.analytics\n\n/// Analytics data service\nservice AnalyticsService {\n    version: \"2024-01-01\"\n    operations: [TrackEvent, GetMetrics, QueryData]\n}\n\noperation TrackEvent {\n    input: TrackEventInput,\n    output: TrackEventOutput\n}\n\nstructure TrackEventInput {\n    @required\n    eventType: String\n    \n    @required\n    timestamp: Timestamp\n    \n    properties: Document\n    \n    userId: String\n}\n\nstructure TrackEventOutput {\n    @required\n    eventId: String\n}\n\n@readonly\noperation GetMetrics {\n    input: GetMetricsInput,\n    output: GetMetricsOutput\n}\n\nstructure GetMetricsInput {\n    @required\n    metricName: String\n    \n    @required\n    startDate: Timestamp\n    \n    @required\n    endDate: Timestamp\n}\n\nstructure GetMetricsOutput {\n    @required\n    dataPoints: DataPointList\n}\n\nlist DataPointList {\n    member: DataPoint\n}\n\nstructure DataPoint {\n    @required\n    timestamp: Timestamp\n    \n    @required\n    value: Double\n}\n\n@readonly\noperation QueryData {\n    input: QueryDataInput,\n    output: QueryDataOutput\n}\n\nstructure QueryDataInput {\n    @required\n    query: String\n}\n\nstructure QueryDataOutput {\n    results: Document\n}\n```\n\nThe model passes `smithy validate` with no errors. We want to be sure generated code will compile and work in all our target languages.",
+      "rubric": [
+        "Evaluates whether generated code would compile in the target languages mentioned.",
+        "Identifies any model features that might cause issues for specific code generators.",
+        "Provides specific examples of any generation-related concerns.",
+        "Notes that Document type usage may have different handling across TypeScript, Python, and Go generators.",
+        "Checks that operation naming follows conventions that work well across all target languages."
+      ],
+      "why_skill_matters": "This task tests whether the reviewer considers code generation compatibility across multiple languages, which is important for teams generating multi-language SDKs."
+    }
+  ]
+}

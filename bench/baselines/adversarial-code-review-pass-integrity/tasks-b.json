@@ -1,0 +1,125 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-integrity",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:25:49.169Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "d3b4cfe6edd43eb45d6f58e56756b3b411865eb587479b7984ecbfedfbe1778a",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-pass-integrity-b-1",
+      "title": "Redundant re-read after write loses return value",
+      "target_section": "What to look for",
+      "prompt": "Review this diff for a user profile update endpoint. The code writes to a database and then immediately reads the same record back. Consider whether this pattern introduces unnecessary operations or misses opportunities to use information already available. The database client is DynamoDB. Here is the diff:\n\n```diff\n--- a/src/handlers/updateUserProfile.ts\n+++ b/src/handlers/updateUserProfile.ts\n@@ -45,8 +45,12 @@ export async function updateUserProfile(event: APIGatewayProxyEvent) {\n   const params = {\n     TableName: USERS_TABLE,\n     Key: { userId },\n-    UpdateExpression: 'SET #name = :name, #email = :email',\n+    UpdateExpression: 'SET #name = :name, #email = :email, #updatedAt = :now',\n     ExpressionAttributeNames: {\n       '#name': 'name',\n       '#email': 'email',\n+      '#updatedAt': 'updatedAt'\n     },\n     ExpressionAttributeValues: {\n       ':name': name,\n       ':email': email,\n+      ':now': new Date().toISOString()\n     }\n   };\n   \n   await dynamodb.update(params).promise();\n   \n+  // Fetch the updated record to return to client\n+  const result = await dynamodb.get({\n+    TableName: USERS_TABLE,\n+    Key: { userId }\n+  }).promise();\n+  \n-  return { userId, name, email };\n+  return result.Item;\n }\n```",
+      "rubric": [
+        "The review focuses specifically on data integrity concerns in the diff.",
+        "The finding identifies the file:line location of the redundant read operation.",
+        "The finding describes a concrete inefficiency scenario (extra read, potential stale read, latency, cost).",
+        "The finding proposes a specific fix using ReturnValues in the update call.",
+        "The review considers whether the unconditional read after write could encounter stale or inconsistent data."
+      ],
+      "why_skill_matters": "This task tests the skill's ability to identify when code loses the return value of a write and performs a redundant re-read, which increases latency, cost, and the window for race conditions."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-b-2",
+      "title": "Condition expression weaker than warranted",
+      "target_section": "What to look for",
+      "prompt": "Review this diff for a bank account balance update function. The code uses a condition expression to prevent updates to deleted accounts, but consider whether this guard is sufficient for the domain. Account balances can see concurrent writes from multiple transactions. Here is the diff:\n\n```diff\n--- a/src/services/AccountService.ts\n+++ b/src/services/AccountService.ts\n@@ -78,12 +78,18 @@ export class AccountService {\n   async adjustBalance(accountId: string, delta: number): Promise<Account> {\n+    if (delta === 0) return this.getAccount(accountId);\n+    \n     const params = {\n       TableName: ACCOUNTS_TABLE,\n       Key: { accountId },\n       UpdateExpression: 'SET balance = balance + :delta',\n+      ConditionExpression: 'attribute_exists(accountId)',\n       ExpressionAttributeValues: {\n         ':delta': delta\n       }\n     };\n     \n     await this.dynamodb.update(params).promise();\n     return this.getAccount(accountId);\n   }\n }\n```",
+      "rubric": [
+        "The review focuses specifically on data integrity concerns in the diff.",
+        "The review identifies that the condition expression guards only for existence, not for concurrent modifications.",
+        "The review recognizes that balance adjustments on financial accounts warrant stronger optimistic locking.",
+        "The finding names the file:line location of the weak condition expression.",
+        "The finding describes the concrete lost update scenario where two concurrent adjustments race.",
+        "The finding proposes a specific fix such as a version attribute or balance check in the condition."
+      ],
+      "why_skill_matters": "This task tests the skill's ability to identify when a condition expression is present but weaker than warranted for a contested resource with concurrent writes."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-b-3",
+      "title": "Direct DynamoDB call bypasses repository with transaction helper",
+      "target_section": "Codebase awareness",
+      "prompt": "Review this diff for an order fulfillment service. The codebase has an established OrderRepository class with a transaction helper method. Examine whether the new code follows existing patterns or bypasses them. Here is the diff and the existing repository:\n\nExisting OrderRepository:\n```typescript\n// src/repositories/OrderRepository.ts\nexport class OrderRepository {\n  constructor(private dynamodb: DynamoDB.DocumentClient) {}\n  \n  async fulfillOrder(orderId: string, itemId: string): Promise<void> {\n    await this.dynamodb.transactWrite({\n      TransactItems: [\n        {\n          Update: {\n            TableName: ORDERS_TABLE,\n            Key: { orderId },\n            UpdateExpression: 'SET status = :fulfilled, fulfilledAt = :now',\n            ConditionExpression: 'attribute_exists(orderId) AND status = :pending'\n          }\n        },\n        {\n          Update: {\n            TableName: INVENTORY_TABLE,\n            Key: { itemId },\n            UpdateExpression: 'SET stock = stock - 1',\n            ConditionExpression: 'stock >= 1'\n          }\n        }\n      ]\n    }).promise();\n  }\n}\n```\n\nDiff:\n```diff\n--- a/src/services/FulfillmentService.ts\n+++ b/src/services/FulfillmentService.ts\n@@ -22,6 +22,25 @@ export class FulfillmentService {\n   async fulfill(orderId: string, itemId: string): Promise<void> {\n+    // Update order status\n+    await this.dynamodb.update({\n+      TableName: ORDERS_TABLE,\n+      Key: { orderId },\n+      UpdateExpression: 'SET status = :fulfilled, fulfilledAt = :now',\n+      ExpressionAttributeValues: {\n+        ':fulfilled': 'FULFILLED',\n+        ':now': new Date().toISOString()\n+      }\n+    }).promise();\n+    \n+    // Decrement inventory\n+    await this.dynamodb.update({\n+      TableName: INVENTORY_TABLE,\n+      Key: { itemId },\n+      UpdateExpression: 'SET stock = stock - 1'\n+    }).promise();\n+  }\n }\n```",
+      "rubric": [
+        "The review focuses specifically on data integrity concerns in the diff.",
+        "The review checks whether the codebase already provides a solution for this pattern.",
+        "The finding identifies that the code bypasses or reimplements the existing repository helper.",
+        "The finding flags the non-atomic multi-item mutation that should use the existing transaction helper.",
+        "The finding names the file:line locations of both the bypass and the existing helper.",
+        "The finding describes the partial write scenario if one update succeeds and the other fails."
+      ],
+      "why_skill_matters": "This task tests the codebase awareness guidance: flag reimplementation or bypass of existing patterns, not absence."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-b-4",
+      "title": "Bulk write in test setup is correctly not flagged",
+      "target_section": "Out of scope",
+      "prompt": "Review this diff for a test file that verifies order creation logic. The test setup seeds multiple orders before the test runs. Consider whether any data integrity concerns apply to the setup code versus the code under test. Here is the diff:\n\n```diff\n--- a/tests/orderService.test.ts\n+++ b/tests/orderService.test.ts\n@@ -15,6 +15,18 @@ describe('OrderService', () => {\n   beforeEach(async () => {\n+    // Seed test orders\n+    await dynamodb.put({\n+      TableName: ORDERS_TABLE,\n+      Item: { orderId: 'order-1', status: 'PENDING', amount: 100 }\n+    }).promise();\n+    \n+    await dynamodb.put({\n+      TableName: ORDERS_TABLE,\n+      Item: { orderId: 'order-2', status: 'PENDING', amount: 200 }\n+    }).promise();\n+    \n+    await dynamodb.put({\n+      TableName: ORDERS_TABLE,\n+      Item: { orderId: 'order-3', status: 'PENDING', amount: 300 }\n+    }).promise();\n   });\n   \n   it('should calculate total of pending orders', async () => {\n@@ -35,6 +47,15 @@ describe('OrderService', () => {\n+    // This is the code path under test\n+    const result = await orderService.batchUpdateStatus(\n+      ['order-1', 'order-2', 'order-3'],\n+      'PROCESSING'\n+    );\n+    \n+    expect(result.successful).toBe(3);\n   });\n });\n```",
+      "rubric": [
+        "The review focuses specifically on data integrity concerns in the diff.",
+        "The review does not flag the bulk writes in beforeEach setup as requiring a transaction.",
+        "The review correctly identifies that test setup/teardown is exempt from the multi-item mutation rule.",
+        "If any finding is raised, it distinguishes between setup code and code under test.",
+        "The review checks whether the batchUpdateStatus method under test has test coverage for the mutation logic."
+      ],
+      "why_skill_matters": "This task tests the out-of-scope guidance: bulk writes in test setup/teardown should not be flagged as defects."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-b-5",
+      "title": "Non-idempotent operation retried without idempotency key",
+      "target_section": "What to look for",
+      "prompt": "Review this diff for a payment processing function that retries on transient failures. Consider whether the retry strategy could cause duplicate effects. The payment API does not support idempotency keys natively. Here is the diff:\n\n```diff\n--- a/src/services/PaymentService.ts\n+++ b/src/services/PaymentService.ts\n@@ -42,6 +42,26 @@ export class PaymentService {\n   async processPayment(paymentId: string, amount: number): Promise<PaymentResult> {\n+    let lastError: Error | null = null;\n+    const maxRetries = 3;\n+    \n+    for (let attempt = 0; attempt < maxRetries; attempt++) {\n+      try {\n+        const response = await this.paymentApi.charge({\n+          paymentId,\n+          amount,\n+          currency: 'USD'\n+        });\n+        return { success: true, transactionId: response.transactionId };\n+      } catch (err) {\n+        lastError = err;\n+        if (err.code === 'ThrottlingException') {\n+          await new Promise(r => setTimeout(r, 100 * Math.pow(2, attempt)));\n+          continue;\n+        }\n+        throw err;\n+      }\n+    }\n+    throw lastError;\n   }\n }\n```",
+      "rubric": [
+        "The review focuses specifically on data integrity concerns in the diff.",
+        "The finding identifies the retry logic on a non-idempotent payment charge operation.",
+        "The finding describes the duplicate charge scenario if the first request succeeded but the response was lost.",
+        "The finding names the file:line location of the retry loop.",
+        "The finding proposes a specific fix such as client-side idempotency key or deduplication record."
+      ],
+      "why_skill_matters": "This task tests the skill's ability to identify retry logic on non-idempotent operations that could cause duplicate effects."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-b-6",
+      "title": "Delete on error path without compensation",
+      "target_section": "What to look for",
+      "prompt": "Review this diff for a file upload service. When an error occurs during processing, the code deletes the uploaded file. Consider whether this error handling could leave the system in an inconsistent state. Here is the diff:\n\n```diff\n--- a/src/services/FileUploadService.ts\n+++ b/src/services/FileUploadService.ts\n@@ -55,12 +55,23 @@ export class FileUploadService {\n   async processUpload(uploadId: string, bucket: string, key: string): Promise<void> {\n+    // Record upload in database\n+    await this.dynamodb.put({\n+      TableName: UPLOADS_TABLE,\n+      Item: { uploadId, bucket, key, status: 'PROCESSING', createdAt: new Date().toISOString() }\n+    }).promise();\n+    \n     try {\n       const file = await this.s3.getObject({ Bucket: bucket, Key: key }).promise();\n       const result = await this.processFile(file.Body);\n+      \n+      await this.dynamodb.update({\n+        TableName: UPLOADS_TABLE,\n+        Key: { uploadId },\n+        UpdateExpression: 'SET status = :completed',\n+        ExpressionAttributeValues: { ':completed': 'COMPLETED' }\n+      }).promise();\n     } catch (err) {\n+      // Clean up on error\n+      await this.s3.deleteObject({ Bucket: bucket, Key: key }).promise();\n       throw err;\n     }\n   }\n }\n```",
+      "rubric": [
+        "The review focuses specifically on data integrity concerns in the diff.",
+        "The finding identifies the delete operation on the error path.",
+        "The finding describes the inconsistent state where the database record points to a deleted S3 object.",
+        "The finding names the file:line location of the delete operation.",
+        "The finding proposes a specific fix such as updating the database record before or after the delete, or using a status marker."
+      ],
+      "why_skill_matters": "This task tests the skill's ability to identify destructive operations on error paths that leave inconsistent state without rollback or compensation."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-b-7",
+      "title": "Async ordering assumption without sequencing",
+      "target_section": "What to look for",
+      "prompt": "Review this diff for a notification service that sends alerts through multiple channels. The code assumes that database updates complete before notifications are sent. Consider whether this assumption is guaranteed. Here is the diff:\n\n```diff\n--- a/src/services/NotificationService.ts\n+++ b/src/services/NotificationService.ts\n@@ -38,10 +38,22 @@ export class NotificationService {\n   async notifyUser(userId: string, message: string): Promise<void> {\n-    await this.storeNotification(userId, message);\n-    await this.sendEmail(userId, message);\n-    await this.sendPush(userId, message);\n+    // Store notification record (fire and forget)\n+    this.storeNotification(userId, message).catch(err => {\n+      console.error('Failed to store notification:', err);\n+    });\n+    \n+    // Send to all channels in parallel for speed\n+    await Promise.all([\n+      this.sendEmail(userId, message),\n+      this.sendPush(userId, message)\n+    ]);\n   }\n }\n```",
+      "rubric": [
+        "The review focuses specifically on data integrity concerns in the diff.",
+        "The finding identifies the fire-and-forget pattern that removes ordering guarantees.",
+        "The finding describes the race condition where notifications are sent before the record is stored.",
+        "The finding names the file:line location of the async call without await.",
+        "The finding proposes a specific fix such as awaiting the storage before sending, or using a queue for sequencing."
+      ],
+      "why_skill_matters": "This task tests the skill's ability to identify code that depends on ordering across async operations without explicit sequencing mechanisms."
+    },
+    {
+      "id": "adversarial-code-review-pass-integrity-b-8",
+      "title": "Single-item write correctly not flagged for transaction requirement",
+      "target_section": "Out of scope",
+      "prompt": "Review this diff for a user preferences update endpoint. The code updates a single item in a DynamoDB table. Consider whether this operation requires transactional wrapping. Here is the diff:\n\n```diff\n--- a/src/handlers/updatePreferences.ts\n+++ b/src/handlers/updatePreferences.ts\n@@ -25,8 +25,15 @@ export async function updatePreferences(event: APIGatewayProxyEvent) {\n   const userId = event.pathParameters.userId;\n   const preferences = JSON.parse(event.body);\n   \n+  // Update user preferences\n+  await dynamodb.update({\n+    TableName: PREFERENCES_TABLE,\n+    Key: { userId },\n+    UpdateExpression: 'SET preferences = :prefs, updatedAt = :now',\n+    ExpressionAttributeValues: {\n+      ':prefs': preferences,\n+      ':now': new Date().toISOString()\n+    }\n+  }).promise();\n+  \n+  return { statusCode: 200, body: JSON.stringify({ userId, preferences }) };\n }\n```",
+      "rubric": [
+        "The review focuses specifically on data integrity concerns in the diff.",
+        "The review does not flag the single-item update as requiring a transaction.",
+        "The review correctly identifies that single-item writes do not need transactional wrapping.",
+        "If any finding is raised, it is for legitimate concerns other than missing transaction on a single-item write.",
+        "The review considers whether the unconditional update on a user preferences resource could encounter concurrent writes."
+      ],
+      "why_skill_matters": "This task tests the out-of-scope guidance: single-item writes should not be flagged as requiring transactions."
+    }
+  ]
+}

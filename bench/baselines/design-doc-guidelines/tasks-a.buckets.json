@@ -1,0 +1,219 @@
+{
+  "format_version": 1,
+  "skill": "design-doc-guidelines",
+  "batch": "a",
+  "rules": {
+    "design-doc-guidelines-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-doc-guidelines-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-doc-guidelines-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-doc-guidelines-r04": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "design-doc-guidelines-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-doc-guidelines-r06": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "design-doc-guidelines-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      }
+    },
+    "design-doc-guidelines-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r03"
+      }
+    },
+    "design-doc-guidelines-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      }
+    },
+    "design-doc-guidelines-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      }
+    },
+    "design-doc-guidelines-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r02"
+      }
+    },
+    "design-doc-guidelines-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r02"
+      }
+    },
+    "design-doc-guidelines-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r02"
+      }
+    },
+    "design-doc-guidelines-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-doc-guidelines-r03"
+      }
+    }
+  }
+}

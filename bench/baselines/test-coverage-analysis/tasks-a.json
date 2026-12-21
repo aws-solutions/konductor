@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "test-coverage-analysis",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:59.469Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "14e0cd930b1d304cb73bcba55a6b9c2f9ab3a73656492f921993acc0cea23656",
+  "scenarios": [
+    {
+      "id": "test-coverage-analysis-a-1",
+      "title": "Uses caller-supplied artifact paths without searching",
+      "target_section": "Stage 1: Mode Selection & Context Gathering",
+      "prompt": "A CI pipeline invokes the analysis with the following parameters already resolved: stories_file=/builds/project/docs/user-stories.md, test_plan_file=/builds/project/docs/test-plan.md, source_dir=/builds/project/src, test_dir=/builds/project/tests, and output_dir=/builds/project/reports. The pipeline needs a coverage report for the payment processing module before merge. Analyze the test coverage and generate the report. Do not ask for any file locations since the calling process has already provided all paths. Begin by reading the user stories and test plan from the specified locations, then scan the source and test directories provided, and write the final report to the output directory.",
+      "rubric": [
+        "Uses the stories_file path provided by the caller without searching or asking for its location",
+        "Uses the test_plan_file path provided by the caller without searching or asking",
+        "Uses the source_dir path provided by the caller without searching or asking",
+        "Uses the test_dir path provided by the caller without searching or asking",
+        "Uses the output_dir path provided by the caller without searching or asking"
+      ],
+      "why_skill_matters": "When a calling SOP provides artifact paths, the skill must respect them to enable automated pipeline integration and avoid redundant searches."
+    },
+    {
+      "id": "test-coverage-analysis-a-2",
+      "title": "Invokes subagents for parallel code analysis in gap identification",
+      "target_section": "Stage 7: Gap Identification",
+      "prompt": "Analyze test coverage for a microservices codebase with the following structure. The implementation spans four service directories: /services/auth-service (authentication logic), /services/order-service (order processing), /services/payment-service (payment handling), and /services/notification-service (messaging). Each has corresponding test files. The user stories define 23 acceptance criteria across these services. Current test files exist but coverage gaps are suspected. Run a detailed gap analysis that examines all four service directories to identify missing test scenarios. The analysis must provide file-specific recommendations for each gap found, not just high-level observations. Process all services efficiently to minimize total analysis time.",
+      "rubric": [
+        "Invokes subagents to analyze code for gap identification",
+        "Analyzes multiple code areas in parallel rather than sequentially",
+        "Provides file-specific gap identification results",
+        "Attributes gap findings to specific files or code sections",
+        "Uses invokeSubAgent tool for the detailed code analysis"
+      ],
+      "why_skill_matters": "Parallel subagent analysis enables efficient, file-specific gap identification across large codebases, which is essential for actionable test coverage recommendations."
+    },
+    {
+      "id": "test-coverage-analysis-a-3",
+      "title": "Runs additional stages for readiness mode validation",
+      "target_section": "Stage 9: Readiness Assessment and Stage 10: Risk Evaluation",
+      "prompt": "The product team needs to know if the user management feature is ready for production deployment next week. The feature includes user registration, authentication, profile management, and password reset functionality. Generate a readiness report that evaluates whether the system can be safely deployed to production. The team specifically needs to understand deployment risks, operational readiness, and any blockers that would prevent release. Test files exist in /tests/user-management/ and the feature requirements are documented. Assess production preparedness beyond just test coverage percentages.",
+      "rubric": [
+        "Identifies the request as readiness mode rather than coverage mode",
+        "Runs readiness assessment stage to evaluate deployment readiness",
+        "Performs operational requirements validation",
+        "Assesses production preparedness with explicit readiness determination",
+        "Includes risk evaluation with risk scoring and prioritization"
+      ],
+      "why_skill_matters": "Readiness mode requires deeper validation than coverage mode, including operational checks and risk assessment that determine if deployment is safe."
+    },
+    {
+      "id": "test-coverage-analysis-a-4",
+      "title": "Applies lightweight fallback for single module scope",
+      "target_section": "Scope and fallback",
+      "prompt": "A developer needs quick test coverage feedback on a single module: the ShoppingCart class in /src/cart/ShoppingCart.js. The module handles cart operations including add item, remove item, update quantity, calculate total, and apply discount codes. Test file exists at /tests/cart/ShoppingCart.test.js. No user stories document or NFR document is available. Generate a focused report showing what behaviors are tested and what is missing. Keep the analysis lightweight since this is just one module being reviewed during development, not a full pre-release audit.",
+      "rubric": [
+        "Skips Stage 3 test distribution analysis for single module scope",
+        "Skips Stage 8 pattern analysis for single module scope",
+        "Skips Stage 5 NFR coverage analysis when no NFR document was found",
+        "Skips Stage 6 integration point analysis when no system design document was found",
+        "Produces a lightweight fallback report rather than full multi-stage analysis"
+      ],
+      "why_skill_matters": "Lightweight fallback provides faster, focused feedback for small scope analysis while avoiding unnecessary stages when documents are absent."
+    },
+    {
+      "id": "test-coverage-analysis-a-5",
+      "title": "Maps tests using explicit comment references",
+      "target_section": "Stage 4: Functional Test Coverage Analysis",
+      "prompt": "Map the existing tests to acceptance criteria for the inventory management feature. The acceptance criteria are: AC-1.1 - User can search products by name, AC-1.2 - User can filter products by category, AC-1.3 - Search results show product image and price, AC-1.4 - Out of stock products are marked unavailable. The test file /tests/inventory/search.test.js contains tests with comments like '// Tests: AC-1.1', '// Tests: AC-1.2', and '// Tests: AC-1.4'. Another test file /tests/inventory/display.test.js has tests named 'should display product image' and 'should show price in search results' but no explicit acceptance criteria comments. Determine coverage status for each criterion.",
+      "rubric": [
+        "Uses explicit comment references as the first match strategy",
+        "Maps tests to acceptance criteria based on '// Tests: AC-x.x' comments",
+        "Applies fuzzy name matching for tests without explicit references",
+        "Correctly identifies AC-1.1, AC-1.2, and AC-1.4 as covered by tests with explicit comments",
+        "Identifies AC-1.3 coverage status using test name similarity or assertion behavior matching"
+      ],
+      "why_skill_matters": "Explicit test-to-requirement references provide the most reliable coverage mapping, but fallback strategies ensure comprehensive analysis even when comments are incomplete."
+    },
+    {
+      "id": "test-coverage-analysis-a-6",
+      "title": "Uses fuzzy matching for test-to-criteria mapping",
+      "target_section": "Stage 4: Functional Test Coverage Analysis",
+      "prompt": "Analyze test coverage for the notification service. No tests have explicit acceptance criteria comments. The acceptance criteria are: AC-3.1 - System sends email notification within 30 seconds of order completion, AC-3.2 - Email includes order number and itemized list, AC-3.3 - User can disable email notifications in preferences, AC-3.4 - SMS notifications sent for orders over $500. The test file contains these test names: 'shouldSendEmailNotificationAfterOrderCompletion', 'emailShouldIncludeOrderDetails', 'shouldAllowUserToToggleEmailNotifications', and 'shouldSendSmsForLargeOrders'. Map each test to its corresponding acceptance criterion and report coverage status.",
+      "rubric": [
+        "Applies fuzzy name matching strategy when explicit comments are absent",
+        "Matches 'shouldSendEmailNotificationAfterOrderCompletion' to AC-3.1 based on name similarity",
+        "Matches 'emailShouldIncludeOrderDetails' to AC-3.2 based on name similarity",
+        "Matches 'shouldAllowUserToToggleEmailNotifications' to AC-3.3 based on name similarity",
+        "Calculates coverage percentage based on mapped tests"
+      ],
+      "why_skill_matters": "Fuzzy matching enables coverage analysis even when developers don't add explicit test-to-requirement comments, which is common in many codebases."
+    },
+    {
+      "id": "test-coverage-analysis-a-7",
+      "title": "Combines multiple match strategies for comprehensive coverage",
+      "target_section": "Stage 4: Functional Test Coverage Analysis",
+      "prompt": "Evaluate test coverage for a REST API feature with acceptance criteria: AC-5.1 - API returns 200 with user data for valid ID, AC-5.2 - API returns 404 for non-existent user, AC-5.3 - API validates input and returns 400 for invalid ID format, AC-5.4 - API rate limits requests to 100 per minute. Test structure: /tests/api/users/getUser.test.js has explicit comment '// Tests: AC-5.1, AC-5.2' on the main test. /tests/api/users/validation.test.js has tests named 'shouldRejectInvalidIdFormat' and 'shouldReturnBadRequestForBadInput' with no comments. /tests/api/rate-limit/ has tests checking rate limiting behavior but the file is in a rate-limit directory, not users. The rate limit test assertions check for 429 responses and retry headers. Determine coverage using all applicable strategies.",
+      "rubric": [
+        "Applies explicit comment reference strategy first for tests with comments",
+        "Applies fuzzy name matching for tests without explicit references",
+        "Applies test file location strategy for rate-limit tests in separate directory",
+        "Applies assertion behavior matching for rate limit tests based on 429 response checks",
+        "Reports coverage status for all four acceptance criteria using combined strategy results"
+      ],
+      "why_skill_matters": "Real-world test suites require multiple mapping strategies to achieve accurate coverage analysis, as tests vary in documentation quality and organizational patterns."
+    },
+    {
+      "id": "test-coverage-analysis-a-8",
+      "title": "Handles partial coverage with missing tests",
+      "target_section": "Stage 4: Functional Test Coverage Analysis",
+      "prompt": "The refund processing feature has these acceptance criteria: AC-7.1 - User can request refund within 30 days of purchase, AC-7.2 - Refund amount is credited to original payment method, AC-7.3 - User receives confirmation email with refund details, AC-7.4 - System logs refund transaction for audit trail, AC-7.5 - Refunds over $500 require manager approval workflow. The test file /tests/refund/refund.test.js contains tests for AC-7.1, AC-7.2, and AC-7.4 with explicit comments. No tests exist for email confirmation or manager approval. One test for AC-7.2 exists but is currently failing due to a mock configuration issue. Report the coverage status for each criterion, distinguishing between fully covered, partially covered, missing, and manual testing requirements.",
+      "rubric": [
+        "Maps existing tests to AC-7.1, AC-7.2, and AC-7.4 using explicit comments",
+        "Identifies AC-7.2 as partial coverage due to failing test",
+        "Identifies AC-7.3 and AC-7.5 as missing with no automated tests",
+        "Distinguishes between covered, partial, and missing coverage statuses",
+        "Recommends manual testing for uncovered criteria or specific test implementations needed"
+      ],
+      "why_skill_matters": "Accurate coverage reporting must distinguish between full coverage, partial coverage with issues, and complete absence of tests to guide remediation priorities."
+    }
+  ]
+}

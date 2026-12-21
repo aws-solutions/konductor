@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "doc-accuracy-analyzer",
+  "batch": "a",
+  "generated_at": "2026-12-19T01:55:07.081Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@7891ef72",
+  "rules_sha256": "846e95cec1cc56d0350ebc6a87d5f2612c65c7d16fe2b5121d0d012f08c78eb4",
+  "scenarios": [
+    {
+      "id": "doc-accuracy-analyzer-a-1",
+      "title": "Verify Implementation Status Claims",
+      "target_section": "Step 1: Extract Verifiable Claims",
+      "prompt": "A design doc for a caching layer optimization includes the following claims: \"The cache invalidation logic is already implemented and only requires configuration to enable.\" \"The connection pool manager was built in Q3 2025 and handles 50k connections.\" \"This approach uses the standard retry pattern that is well-known in the industry.\" Please analyze this document excerpt and verify each claim. For each claim, determine what evidence would be needed to confirm or deny it, classify your findings, and provide corrections if needed.",
+      "rubric": [
+        "Prioritizes the 'already implemented' and 'requires only configuration' claims as highest-risk for verification.",
+        "Searches for primary sources (file paths, commit references) for implementation claims rather than accepting assertions.",
+        "Does not accept 'well-known in the industry' as sufficient evidence without explicit citations.",
+        "Requires file path or commit reference to confirm the cache invalidation implementation claim.",
+        "Requires file path or commit reference to confirm the connection pool manager implementation claim."
+      ],
+      "why_skill_matters": "Implementation status claims are among the highest-risk assertions in design docs because they directly affect project scoping and resource allocation decisions."
+    },
+    {
+      "id": "doc-accuracy-analyzer-a-2",
+      "title": "Route AWS Claims to Validator",
+      "target_section": "Step 2: Route AWS Claims to aws-service-validator",
+      "prompt": "A design doc proposes an architecture using AWS services with these statements: \"AWS Lambda supports up to 15 minutes of execution time per function.\" \"DynamoDB on-demand mode has no throughput limits.\" \"This architecture uses Aurora Serverless v2 which is available in all AWS Regions.\" \"EventBridge supports exactly-once delivery for all targets.\" Please verify these claims about AWS services. Identify which claims should be routed to specialized AWS validation and check each against primary sources.",
+      "rubric": [
+        "Routes all AWS feature, limit, and regional availability claims to the aws-service-validator or equivalent verification process.",
+        "Requires docs.aws.amazon.com citations for any confirmed AWS capability claims.",
+        "Reclassifies the DynamoDB 'no throughput limits' claim as OVERSTATED if documentation shows quotas exist.",
+        "Searches primary sources independently rather than accepting the document's assertions as evidence.",
+        "Marks the Aurora Serverless regional availability claim as INCORRECT only if a concrete Region without availability is found."
+      ],
+      "why_skill_matters": "AWS service capabilities, limits, and regional availability are frequently misunderstood or stated based on outdated information, leading to architectural decisions that fail in production."
+    },
+    {
+      "id": "doc-accuracy-analyzer-a-3",
+      "title": "Investigate Landscape Claims",
+      "target_section": "Step 3: Investigate the Remaining Claims",
+      "prompt": "A design doc states: \"No team within the organization has built a similar notification system.\" \"There is no existing open-source solution that meets our requirements for multi-channel delivery with guaranteed ordering.\" \"Customers have repeatedly requested this feature in quarterly surveys.\" Please verify these landscape and needs-assessment claims. Determine what primary sources would confirm or deny each statement and classify your findings.",
+      "rubric": [
+        "Independently searches for existing solutions rather than trusting the document's assertion.",
+        "Only marks a 'no existing solution' claim as INCORRECT if a concrete existing solution is found.",
+        "Marks the 'no existing solution' claim as UNVERIFIED if search finds no solution but also cannot prove nonexistence.",
+        "Requires explicit citation for customer request claims rather than accepting assertions about survey data.",
+        "Seeks primary sources such as internal documentation or code repositories to verify the claim about internal team activity."
+      ],
+      "why_skill_matters": "Landscape claims about existing solutions and customer needs directly impact build-vs-buy decisions and project prioritization, so they must be verified to avoid duplicating work or building unwanted features."
+    },
+    {
+      "id": "doc-accuracy-analyzer-a-4",
+      "title": "Classify Overstated Claims",
+      "target_section": "Step 4: Classify Findings",
+      "prompt": "A design doc claims: \"Our API handles 100,000 requests per second with zero latency.\" \"The system has 99.999% uptime over the past year.\" \"AWS S3 provides unlimited storage capacity.\" \"The authentication service is fully implemented and battle-tested.\" After investigating, you find: the API handles 100k RPS but with 50ms average latency; uptime was 99.99% (4 minutes of downtime); S3 has a 5TB per object limit documented; the auth service has basic functionality but lacks error handling and has only been used in dev environments. Please classify each finding with appropriate severity.",
+      "rubric": [
+        "Classifies the 'zero latency' claim as OVERSTATED rather than INCORRECT since the throughput is accurate.",
+        "Classifies the '99.999% uptime' claim as OVERSTATED with the correct 99.99% figure.",
+        "Classifies the 'unlimited storage' claim as OVERSTATED or MISSING CONTEXT due to the 5TB object limit.",
+        "Classifies the 'fully implemented and battle-tested' claim as OVERSTATED given the limited functionality and dev-only usage.",
+        "Prioritizes investigation of the implementation status claim as a high-risk claim type requiring thorough verification."
+      ],
+      "why_skill_matters": "Accurate classification of findings helps teams prioritize corrections and understand the gap between documented claims and reality."
+    },
+    {
+      "id": "doc-accuracy-analyzer-a-5",
+      "title": "Trace Architectural Assumptions",
+      "target_section": "Step 5: Assess Approach Feasibility",
+      "prompt": "A design doc proposes: \"The system will use API Gateway to invoke Lambda functions, which will write to Kinesis Data Streams. Kinesis will trigger Fargate containers for processing, which will store results in S3. This approach is proven and will work because all these services are mature and well-integrated.\" Please assess the feasibility of this architectural approach by tracing the execution path and identifying any assumptions about capabilities that need verification.",
+      "rubric": [
+        "Traces the execution path from API Gateway through Lambda, Kinesis, Fargate, and S3 end-to-end.",
+        "Identifies the assumption that Kinesis can trigger Fargate containers directly, which requires verification.",
+        "Does not accept 'services are mature and well-integrated' as evidence without checking specific integration capabilities.",
+        "Requires docs.aws.amazon.com citations for each claimed service integration capability.",
+        "Checks whether the 'proven approach' claim is overstated if any integration pattern lacks documented support."
+      ],
+      "why_skill_matters": "Architectural proposals often contain hidden assumptions about service capabilities and integrations that can cause failures in implementation if not verified."
+    },
+    {
+      "id": "doc-accuracy-analyzer-a-6",
+      "title": "Format Unverified Findings",
+      "target_section": "Step 6: Suggest Corrections",
+      "prompt": "You are verifying a design doc and encounter these claims that could not be confirmed: \"The internal metrics dashboard shows 50ms average response time.\" (Dashboard requires VPN access you don't have) \"Team Alpha attempted a similar approach in 2023.\" (No documentation found, only hallway conversation) \"This encryption approach meets SOC 2 requirements.\" (No official compliance documentation located) Please produce the appropriate callouts for each unverified finding in your accuracy report.",
+      "rubric": [
+        "Includes a properly formatted '> ⚠️ UNVERIFIED:' callout for the metrics dashboard claim noting what was searched.",
+        "Includes a properly formatted '> ⚠️ UNVERIFIED:' callout for the Team Alpha claim noting what was searched.",
+        "Includes a properly formatted '> ⚠️ UNVERIFIED:' callout for the SOC 2 compliance claim noting what was searched.",
+        "Notes that primary sources were searched but inaccessible or not found for each claim.",
+        "Requires a file path or commit reference to verify the Team Alpha implementation attempt claim."
+      ],
+      "why_skill_matters": "Properly formatted callouts for unverified claims ensure transparency about what could not be confirmed and what searches were attempted."
+    },
+    {
+      "id": "doc-accuracy-analyzer-a-7",
+      "title": "Produce Complete Accuracy Report",
+      "target_section": "Step 7: Produce Report",
+      "prompt": "You have verified a design doc with these findings: CLAIM 1: \"API Gateway supports WebSocket connections\" - CONFIRMED via docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-websocket-api.html. CLAIM 2: \"Lambda has unlimited execution time\" - INCORRECT, maximum is 15 minutes per docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html. CLAIM 3: \"The authentication module is already implemented\" - OVERSTATED, only OAuth login exists per src/auth/oauth.js, but SAML and password-based auth are missing. CLAIM 4: \"This is the industry-standard approach\" - UNVERIFIED, searched architecture blogs and AWS whitepapers but found no canonical reference. CLAIM 5: \"The system processes 1 million transactions daily\" - MISSING CONTEXT, the source dashboard shows this but only during peak holiday periods, average is 400k. Please produce a complete accuracy report with summary, findings by severity, and corrections.",
+      "rubric": [
+        "Provides the docs.aws.amazon.com citation for the confirmed API Gateway WebSocket claim.",
+        "Correctly classifies the Lambda execution time claim as INCORRECT with severity CRITICAL.",
+        "Correctly classifies the authentication module claim as OVERSTATED with severity IMPORTANT and provides the file path evidence.",
+        "Includes properly formatted UNVERIFIED callout noting that architecture blogs and AWS whitepapers were searched.",
+        "Correctly classifies the transaction volume claim as MISSING CONTEXT with the peak vs. average clarification."
+      ],
+      "why_skill_matters": "A complete accuracy report provides all stakeholders with a clear summary of verification results, enabling informed decisions about document readiness."
+    },
+    {
+      "id": "doc-accuracy-analyzer-a-8",
+      "title": "Verify Data Claims with Measurements",
+      "target_section": "Step 3: Investigate the Remaining Claims",
+      "prompt": "A design doc includes these data claims: \"The current system handles 10,000 requests per second during peak hours.\" \"Database queries average 5 milliseconds with 99th percentile at 20ms.\" \"Storage costs are approximately $500 per month.\" \"The migration will take 2 weeks with zero downtime.\" Please verify these quantitative claims by identifying what primary sources or measurements would confirm each one, and explain how you would investigate them.",
+      "rubric": [
+        "Identifies that dashboards, metrics, or load-test results would be needed to confirm the RPS claim.",
+        "Identifies that database monitoring tools or APM data would be needed to confirm query latency claims.",
+        "Identifies that billing data or cost dashboards would be needed to confirm storage cost claims.",
+        "Requires explicit evidence for the 'zero downtime' migration claim rather than accepting it as achievable.",
+        "Classifies the 'zero downtime' claim as OVERSTATED or MISSING CONTEXT if any migration step introduces risk of downtime."
+      ],
+      "why_skill_matters": "Data claims about performance, costs, and timelines directly influence architectural decisions and project planning, so they must be verified against actual measurements."
+    }
+  ]
+}

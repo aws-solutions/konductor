@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "git-workflow",
+  "requests": [
+    {
+      "id": "git-workflow-sel-load-0",
+      "prompt": "i have a messy working tree: a bug fix in src/auth/session.ts, a new feature in src/export/, and prettier reformatting all over. help me commit this properly as separate commits with good messages",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "git-workflow-sel-load-1",
+      "prompt": "What's the right branch name and commit message format for adding retry with backoff to the S3 uploader? I'm starting the work from main now.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "git-workflow-sel-load-2",
+      "prompt": "someone removed the `validateTenant` call at some point and now tenant checks are gone. how do i find which commit dropped that string from the repo history?",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "git-workflow-sel-load-3",
+      "prompt": "tests passed on v2.3.0 and fail on HEAD, about 140 commits apart. walk me through finding the commit that broke it efficiently",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "git-workflow-sel-load-4",
+      "prompt": "Before I open my PR, I want to clean up: rebase onto main, make sure each commit compiles, and fix commit subjects that are like 'wip' and 'fix stuff'. What's the procedure?",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "git-workflow-sel-none-10",
+      "prompt": "merge feat/billing-export into main, there will be conflicts in package-lock.json and src/billing/index.ts",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "git-workflow-sel-none-11",
+      "prompt": "create a draft PR on github for my branch with a description of what changed and how to test",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "git-workflow-sel-none-12",
+      "prompt": "review the diff on my branch for security bugs before i push it: git diff main...HEAD",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "git-workflow-sel-none-13",
+      "prompt": "set up a github actions workflow that runs npm test and eslint on every pull request",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "git-workflow-sel-none-14",
+      "prompt": "configure husky and lint-staged so prettier runs on staged files before every commit",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "task-decomposition",
+  "batch": "a",
+  "generated_at": "2026-12-19T01:55:07.638Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@7891ef72",
+  "rules_sha256": "fe4ac34f5bb9fe0ebe5ca4464f64274ca03098290354267f19ee86f7a090b2e4",
+  "scenarios": [
+    {
+      "id": "task-decomposition-a-1",
+      "title": "Feature-Based Grouping vs Technical Layers",
+      "target_section": "Usage",
+      "prompt": "Our product team has finalized the user stories for a customer order management system. Here are the approved stories: US-1: As a customer, I want to browse products by category so I can find items quickly. US-2: As a customer, I want to add products to a shopping cart so I can collect items before purchasing. US-3: As a customer, I want to complete checkout with payment so I can finalize my order. US-4: As a warehouse manager, I want to view incoming orders so I can prepare shipments. US-5: As a warehouse manager, I want to mark orders as shipped so customers receive tracking info. US-6: As a support agent, I want to look up customer orders so I can resolve inquiries. The system design includes a React frontend, Node.js API gateway, microservices for products, cart, orders, and shipping, plus a PostgreSQL database. Break this into work for a team of 4 engineers and list the tasks for each feature.",
+      "rubric": [
+        "Features are organized around cohesive product capabilities rather than being split into frontend, backend, and database layers",
+        "Each feature can be implemented independently by one engineer without waiting for other features to complete",
+        "Features that share data models or APIs either have a shared interface defined or are merged appropriately",
+        "No circular dependencies exist between features in the split",
+        "Cross-cutting concerns are scheduled tasks with owners, not open questions"
+      ],
+      "why_skill_matters": "This task tests the core principle of grouping by feature instead of technical layer, which is the fundamental output structure the skill provides for team coordination."
+    },
+    {
+      "id": "task-decomposition-a-2",
+      "title": "Circular Dependency Detection",
+      "target_section": "Quality Gate",
+      "prompt": "We have an e-learning platform with the following user stories ready for implementation: US-1: As a student, I want to enroll in courses so I can access learning content. US-2: As a student, I want to watch video lessons so I can learn at my own pace. US-3: As an instructor, I want to upload video content so students can access my lessons. US-4: As an instructor, I want to view student progress so I can track engagement. US-5: As an admin, I want to generate completion certificates so students get credentials. US-6: As a student, I want to download my certificates so I can share them. The HLD defines: Course Service (enrollment, content), Media Service (video upload, streaming), Progress Service (tracking, analytics), and Certificate Service (generation, download). The Course Service depends on Media for content, Media depends on Progress for tracking views, Progress depends on Course for enrollment status, and Certificate depends on both Progress and Course. Split this into features for 3 engineers and flag any dependency issues.",
+      "rubric": [
+        "Each feature is independently implementable by one engineer",
+        "Overlapping data models or APIs between features are identified and handled with shared interfaces or merging",
+        "The output explicitly identifies and rejects any circular dependencies between features",
+        "Features that would exceed 2 weeks for one engineer are split into smaller features",
+        "Cross-cutting concerns are scheduled as tasks with owners, not open questions"
+      ],
+      "why_skill_matters": "This task tests the critical quality gate for circular dependencies, which would create blocking situations that prevent independent implementation."
+    },
+    {
+      "id": "task-decomposition-a-3",
+      "title": "Large Feature Splitting",
+      "target_section": "Quality Gate",
+      "prompt": "Our startup is building a food delivery app. Here are the approved user stories: US-1: As a hungry user, I want to browse nearby restaurants so I can discover food options. US-2: As a hungry user, I want to filter restaurants by cuisine type so I can find what I am craving. US-3: As a hungry user, I want to view restaurant menus so I can see what is available. US-4: As a hungry user, I want to customize my order with special instructions so I get exactly what I want. US-5: As a hungry user, I want to place an order for delivery so food comes to me. US-6: As a hungry user, I want to track my delivery in real-time so I know when to expect it. US-7: As a hungry user, I want to rate my delivery experience so others know what to expect. US-8: As a restaurant owner, I want to manage my menu items so customers see current offerings. US-9: As a restaurant owner, I want to receive and confirm orders so I can prepare food. US-10: As a delivery driver, I want to see available deliveries so I can pick up orders. US-11: As a delivery driver, I want to mark deliveries as complete so I get paid. The engineering team has 2 people and 6 weeks. Break this into features, estimate each, and schedule across the 6 weeks.",
+      "rubric": [
+        "Features exceeding 2 engineer-weeks are split into smaller features with the total matching original estimates",
+        "Features are distributed across the 6 weeks with a clear indication of which week the first usable end-to-end version is ready",
+        "Each feature is independently implementable by one engineer",
+        "Overlapping concerns between features are identified and handled with shared interfaces or merging",
+        "Cross-cutting concerns are scheduled as tasks with owners, not open questions"
+      ],
+      "why_skill_matters": "This task tests the important quality gate for feature sizing and schedule generation, ensuring work is properly scoped for parallel execution."
+    },
+    {
+      "id": "task-decomposition-a-4",
+      "title": "Shared Interface Definition",
+      "target_section": "Splitting Criteria",
+      "prompt": "We are building a project management tool. Here are our user stories: US-1: As a project manager, I want to create projects so my team has workspaces. US-2: As a project manager, I want to invite team members to projects so they can collaborate. US-3: As a team member, I want to create tasks within projects so work can be tracked. US-4: As a team member, I want to assign tasks to myself or others so responsibilities are clear. US-5: As a team member, I want to comment on tasks so we can discuss details. US-6: As a team member, I want to attach files to tasks so we share relevant documents. US-7: As a project manager, I want to view project dashboards so I see progress at a glance. US-8: As a project manager, I want to generate project reports so I can present to stakeholders. The HLD shows that US-3, US-4, US-5, and US-6 all interact with the same Task data model and Task API endpoints, while US-7 and US-8 read from Task, Project, and User data. Split this into features for a team of 4 named engineers: Alex, Bailey, Cam, and Dana.",
+      "rubric": [
+        "The overlap between US-3, US-4, US-5, and US-6 on the Task data model triggers either merging or a shared interface definition",
+        "Each feature can be completed by one engineer without blocking on others",
+        "No circular dependencies exist between features",
+        "Features are sized appropriately for one engineer to complete independently",
+        "Cross-cutting concerns are scheduled as tasks with owners, not open questions"
+      ],
+      "why_skill_matters": "This task tests the splitting criteria for handling overlapping data models and APIs, which is essential for maintaining clean feature boundaries."
+    },
+    {
+      "id": "task-decomposition-a-5",
+      "title": "Conflicting Stories and Cross-Cutting Concerns",
+      "target_section": "Output Format",
+      "prompt": "Our healthcare app has these approved user stories: US-1: As a patient, I want to book appointments with doctors so I can get medical care. US-2: As a patient, I want to view my medical history so I understand my health journey. US-3: As a doctor, I want to see my upcoming appointments so I can prepare. US-4: As a doctor, I want to add notes to patient records after appointments. US-5: As a patient, I want to request deletion of my medical records for privacy. US-6: As a compliance officer, I want all data changes logged for audit purposes. US-7: As an admin, I want to ensure the app meets HIPAA accessibility requirements. Note that US-5 (delete records) conflicts with US-4 and US-6 which require keeping records. Break this into features for 3 engineers and address the conflicts and cross-cutting concerns.",
+      "rubric": [
+        "The conflict between US-5 (delete records) and US-4/US-6 (keep records) is identified as a scheduled task with an owner, not left as an open question",
+        "Cross-cutting audit logging from US-6 is scheduled as a task with an assigned owner",
+        "HIPAA accessibility compliance from US-7 is scheduled as a task with an assigned owner",
+        "Each feature can be independently implemented without blocking",
+        "Overlapping data models between features are identified and handled appropriately"
+      ],
+      "why_skill_matters": "This task tests handling of conflicting stories and cross-cutting concerns, ensuring they are treated as concrete scheduled work rather than discussion items."
+    },
+    {
+      "id": "task-decomposition-a-6",
+      "title": "Capacity Planning and Critical Path",
+      "target_section": "Quality Gate",
+      "prompt": "A fintech startup needs to build a peer-to-peer payment system. User stories: US-1: As a user, I want to link my bank account so I can send and receive money. US-2: As a user, I want to send money to friends using their phone number or email. US-3: As a user, I want to request money from friends so they can pay me back. US-4: As a user, I want to receive notifications when money arrives. US-5: As a user, I want to view my transaction history so I can track my spending. US-6: As a user, I want to set up recurring payments for subscriptions. US-7: As an admin, I want to monitor transaction volumes for fraud detection. US-8: As an admin, I want to generate regulatory compliance reports. The engineering manager says: We have Priya, Raj, and Sam available for 4 weeks. US-1 and US-2 each need about 1.5 weeks. US-3 and US-4 together need 1 week. US-5 needs 0.5 weeks. US-6 needs 1 week. US-7 and US-8 together need 1 week. Create a feature split, check if capacity is sufficient, identify the critical path, and tell us which week we will have a usable product.",
+      "rubric": [
+        "The output checks whether 3 engineers multiplied by 4 weeks equals 12 engineer-weeks of capacity is sufficient for the sum of estimates provided",
+        "The critical path in weeks is explicitly identified",
+        "The output specifies which week the first usable end-to-end version is ready",
+        "Features are sized appropriately and estimates match or add up to the user provided estimates",
+        "Each feature can be implemented independently by one engineer"
+      ],
+      "why_skill_matters": "This task tests the important quality gate for capacity planning and critical path analysis when concrete estimates and team constraints are provided."
+    },
+    {
+      "id": "task-decomposition-a-7",
+      "title": "Task Lists Within Features",
+      "target_section": "Usage",
+      "prompt": "We are building an internal employee onboarding platform. User stories: US-1: As an HR admin, I want to create onboarding checklists so new hires know what to complete. US-2: As an HR admin, I want to assign checklists to new hires so they get personalized tasks. US-3: As a new hire, I want to view my onboarding checklist so I know what to do. US-4: As a new hire, I want to mark checklist items as complete so I track my progress. US-5: As a manager, I want to see my team onboarding progress so I can support them. US-6: As an IT admin, I want to provision equipment for new hires so they have what they need. US-7: As an IT admin, I want to track equipment inventory so we know what is available. The team has 3 engineers for 3 weeks. Break this into features and give me the tasks inside each feature with estimates and done conditions.",
+      "rubric": [
+        "Features are grouped by cohesive capability, not by technical layer",
+        "Feature sizes are appropriate for the 3-week timeframe with 3 engineers",
+        "Each feature can be completed by one engineer independently",
+        "Overlapping concerns between features are identified and handled with shared interfaces or merging",
+        "Cross-cutting concerns are scheduled as tasks with owners, not open questions"
+      ],
+      "why_skill_matters": "This task tests the output format requirement for including task lists within features when the user requests tasks, estimates, or schedules."
+    },
+    {
+      "id": "task-decomposition-a-8",
+      "title": "Complete User Story Coverage",
+      "target_section": "Quality Gate",
+      "prompt": "A travel booking platform has these approved user stories from product: US-1: As a traveler, I want to search for flights by destination and date so I can find options. US-2: As a traveler, I want to filter flights by price and duration so I can choose the best option. US-3: As a traveler, I want to book a flight so I can secure my seat. US-4: As a traveler, I want to receive booking confirmation via email so I have proof. US-5: As a traveler, I want to manage my bookings so I can make changes if needed. US-6: As a hotel partner, I want to list my properties on the platform so travelers can book. US-7: As a hotel partner, I want to manage room availability so bookings are accurate. US-8: As a hotel partner, I want to view booking reports so I understand my business. US-9: As an admin, I want to moderate user reviews for inappropriate content. US-10: As a traveler, I want to read and write hotel reviews so I can make informed decisions. Split this into features for 5 engineers and ensure every story is accounted for.",
+      "rubric": [
+        "Each feature is independently implementable by one engineer",
+        "Overlapping concerns between features are identified and handled with shared interfaces or merging",
+        "No circular dependencies exist between features",
+        "Features are sized appropriately for one engineer to complete independently",
+        "Cross-cutting concerns are scheduled as tasks with owners, not open questions"
+      ],
+      "why_skill_matters": "This task tests the critical quality gate that every user story must be mapped to a feature, ensuring no requirements are lost during decomposition."
+    }
+  ]
+}

@@ -1,0 +1,142 @@
+{
+  "format_version": 1,
+  "skill": "security-remediation",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:54.013Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "fceb76cdfa9031549a2ed86c26dd60df2f05151951aeeb22567e64510abd87e3",
+  "scenarios": [
+    {
+      "id": "security-remediation-b-1",
+      "title": "XML External Entity Injection in Document Parser",
+      "target_section": "Remediation Planning",
+      "prompt": "A security scan flagged an XML External Entity (XXE) vulnerability in our document import feature. The scanner report shows that the application parses user-uploaded XML files without disabling external entity processing. The vulnerable code is in src/services/DocumentParser.java. Users upload XML documents through the /api/import endpoint, and the application extracts metadata from the uploaded files. The finding is rated HIGH severity. The scanner notes that an attacker could exploit this to read arbitrary files from the server filesystem or potentially make SSRF requests. I need a detailed remediation plan that explains the actual risk, provides specific code fixes with verification steps, and estimates the effort required to implement the fix. We use Java 11 with the built-in XML parsing libraries.",
+      "rubric": [
+        "The response explains what an attacker could do with this XXE vulnerability, such as reading server files or performing SSRF.",
+        "The response includes a specific verification command or test to confirm the XXE fix is effective.",
+        "The response provides a rollback plan in case the XML parsing changes cause issues with legitimate documents.",
+        "The response identifies the exact file and line numbers where the vulnerable XML parsing occurs.",
+        "The response includes an effort estimate (hours or S/M/L) for implementing the XXE remediation.",
+        "The response includes additional security considerations such as input validation or file size limits."
+      ],
+      "why_skill_matters": "XXE vulnerabilities can lead to sensitive data disclosure and SSRF attacks. Proper remediation requires understanding attacker impact, implementing verified fixes, and having rollback plans since XML parser configuration changes can break document processing."
+    },
+    {
+      "id": "security-remediation-b-2",
+      "title": "Hardcoded AWS Credentials in Application Configuration",
+      "target_section": "Finding Analysis",
+      "prompt": "During a code review, hardcoded AWS credentials were discovered in our application's configuration file. The credentials appear in config/production.yml at lines 45-46, with an access key ID and secret access key stored in plaintext. The application uses these credentials to access an S3 bucket for storing user uploads. The security team has classified this as CRITICAL severity because the repository is accessible to all developers and could be exposed if the code is ever made public or if a developer's machine is compromised. I need a comprehensive remediation plan that addresses the immediate credential rotation, code changes to use proper secrets management, verification that the old credentials no longer work, and steps to prevent this from happening again. The application runs on AWS ECS with access to AWS Secrets Manager.",
+      "rubric": [
+        "The response explains the concrete attacker impact of exposed credentials, such as unauthorized S3 access or data exfiltration.",
+        "The response includes verification steps to confirm the old credentials are deactivated and the new approach works.",
+        "The response includes a rollback plan in case the secrets manager integration fails.",
+        "The response cites the specific file and line numbers where the hardcoded credentials were found.",
+        "The response traces how the credentials are used throughout the application from configuration to AWS API calls.",
+        "The response includes an effort estimate for each remediation step.",
+        "The response includes additional defensive measures such as credential scanning in CI or AWS IAM policies."
+      ],
+      "why_skill_matters": "Hardcoded credentials are a critical security risk that can lead to unauthorized cloud resource access. Remediation must address immediate credential rotation, proper secrets management implementation, verification, and prevention of recurrence."
+    },
+    {
+      "id": "security-remediation-b-3",
+      "title": "Insecure Direct Object Reference in API Endpoint",
+      "target_section": "Finding Analysis",
+      "prompt": "A penetration test found an Insecure Direct Object Reference (IDOR) vulnerability in our invoice viewing API. The endpoint GET /api/invoices/{id} allows users to view any invoice by incrementing the ID parameter, regardless of whether they own the invoice. The vulnerable code is in src/controllers/InvoiceController.java around lines 78-95. The route handler accepts the invoice ID directly from the URL path, queries the database for that invoice, and returns the full invoice details without checking if the authenticated user has permission to view it. User IDs are stored in the invoice table as owner_id. The vulnerability allows any authenticated user to view all invoices in the system, potentially exposing sensitive billing information. I need a remediation plan that includes the authorization check, handles edge cases, and provides test coverage for the bypass variants.",
+      "rubric": [
+        "The response explains that an attacker can view any user's invoices and access sensitive billing information.",
+        "The response identifies the specific file path and line numbers of the vulnerable endpoint handler.",
+        "The response traces the invoice ID from the URL parameter through the database query to the response.",
+        "The response preserves the existing invoice viewing functionality while adding authorization checks.",
+        "The response includes tests for multiple IDOR bypass variants such as accessing other users' invoices and handling missing invoices.",
+        "The response provides an effort estimate for implementing the authorization fix.",
+        "The response suggests additional security measures such as audit logging or rate limiting."
+      ],
+      "why_skill_matters": "IDOR vulnerabilities expose sensitive user data and are common in applications with direct object references. Proper remediation requires understanding the full attack surface, implementing proper authorization, and testing for bypass variants."
+    },
+    {
+      "id": "security-remediation-b-4",
+      "title": "Timing Attack Vulnerability in Authentication",
+      "target_section": "Remediation Planning",
+      "prompt": "A security audit identified a timing attack vulnerability in our authentication mechanism. The login endpoint at POST /api/auth/login compares passwords using standard string equality (== operator) in src/services/AuthService.java line 142. This allows attackers to measure response times to progressively guess password characters, since string comparison short-circuits on the first mismatch. The audit report notes this is particularly concerning for our admin accounts. The application uses bcrypt for password hashing, but the comparison happens before the hash check in a separate code path for legacy accounts that still use plaintext passwords. I need a remediation plan that addresses this timing vulnerability, migrates any remaining legacy accounts, includes verification tests, and provides rollback guidance. We want to maintain backward compatibility during the migration period.",
+      "rubric": [
+        "The response explains how attackers can use timing differences to progressively guess password characters.",
+        "The response includes a specific test or command to verify that the timing attack is mitigated.",
+        "The response provides a rollback plan in case the constant-time comparison breaks compatibility.",
+        "The response identifies the exact file path and line number where the vulnerable comparison occurs.",
+        "The response traces the password from the login request through the comparison logic.",
+        "The response preserves existing authentication behavior while fixing the timing vulnerability.",
+        "The response includes effort estimates for the timing fix and legacy migration.",
+        "The response suggests additional security measures such as rate limiting or account lockout policies."
+      ],
+      "why_skill_matters": "Timing attacks can compromise authentication systems by allowing password enumeration. Remediation requires constant-time comparison implementation, careful migration planning, and verification that the fix actually eliminates timing differences."
+    },
+    {
+      "id": "security-remediation-b-5",
+      "title": "Server-Side Request Forgery in Webhook Feature",
+      "target_section": "Remediation Planning",
+      "prompt": "Our application's webhook testing feature allows users to specify a callback URL that the server will send a POST request to. A security researcher reported that this functionality can be used for Server-Side Request Forgery (SSRF) attacks. The vulnerable code is in src/services/WebhookService.java starting at line 67. The application accepts any URL from user input and makes an HTTP request to it without validation. The researcher demonstrated accessing internal services at http://localhost:8080/admin and http://169.254.169.254/latest/meta-data/ to retrieve AWS instance metadata. The vulnerability is rated HIGH severity. I need a remediation plan that implements URL validation, handles edge cases like redirect chains, and includes comprehensive tests for SSRF bypass techniques. The webhook feature must continue to work for legitimate external URLs.",
+      "rubric": [
+        "The response explains that attackers can access internal services, cloud metadata endpoints, or scan internal networks.",
+        "The response includes verification commands or tests to confirm SSRF mitigations are effective.",
+        "The response provides a rollback plan if URL validation breaks legitimate webhook integrations.",
+        "The response identifies the specific file path and line numbers where URLs are processed without validation.",
+        "The response traces the URL from user input through the HTTP client call.",
+        "The response maintains webhook functionality for legitimate external URLs while blocking SSRF attempts.",
+        "The response includes tests for SSRF bypass variants like IPv6 addresses, redirect chains, and alternate localhost representations.",
+        "The response provides effort estimates for implementing URL validation and allowlisting."
+      ],
+      "why_skill_matters": "SSRF vulnerabilities enable attackers to reach internal services and cloud metadata endpoints. Comprehensive remediation requires understanding the full range of bypass techniques and implementing robust URL validation while maintaining legitimate functionality."
+    },
+    {
+      "id": "security-remediation-b-6",
+      "title": "Log Injection Vulnerability in Audit System",
+      "target_section": "Finding Analysis",
+      "prompt": "A security review found that our audit logging system is vulnerable to log injection attacks. User-supplied data from request parameters is written directly to log files without sanitization in src/middleware/AuditLogger.java lines 34-52. The review demonstrated that an attacker could inject forged log entries by including newline characters in the username field, which could be used to hide malicious activity or create fake audit trails. This could complicate forensic investigations and allow attackers to cover their tracks. The logs are written in a structured format and consumed by a SIEM system for security monitoring. I need a remediation plan that addresses the log injection vulnerability while maintaining compatibility with our existing log format and SIEM integration. The plan should include verification that the sanitization works correctly and doesn't break log parsing.",
+      "rubric": [
+        "The response explains how attackers can inject forged log entries to hide malicious activity or create fake audit trails.",
+        "The response includes a verification test to confirm that newline characters and control characters are properly sanitized.",
+        "The response identifies the exact file path and line numbers where unsanitized user input is logged.",
+        "The response traces user input from request parameters through the logging calls.",
+        "The response preserves the existing log format and SIEM compatibility while adding sanitization.",
+        "The response includes an effort estimate for implementing log sanitization.",
+        "The response suggests additional security measures such as log integrity verification or centralized logging best practices."
+      ],
+      "why_skill_matters": "Log injection vulnerabilities undermine audit trail integrity and can be used to hide malicious activity. Proper remediation requires understanding the attack impact, implementing careful sanitization that preserves log utility, and verifying compatibility with downstream systems."
+    },
+    {
+      "id": "security-remediation-b-7",
+      "title": "Missing Authorization on Bulk Export Endpoint",
+      "target_section": "Finding Analysis",
+      "prompt": "An internal security assessment discovered that the bulk data export endpoint POST /api/export/users lacks proper authorization checks. The endpoint in src/controllers/ExportController.java lines 89-120 was intended for admin use only but has no role verification. Any authenticated user can trigger a full user data export, potentially exposing names, email addresses, and account metadata for all users in the system. The assessment also found that the export job status endpoint GET /api/export/{jobId}/status and the download endpoint GET /api/export/{jobId}/download have the same authorization gap. The application has a role-based access control system with an isAdmin flag on user objects. I need a remediation plan that adds proper authorization to all three endpoints, includes tests for authorization bypass attempts, and provides rollback guidance. The export functionality must remain available to legitimate admin users.",
+      "rubric": [
+        "The response explains that any authenticated user can export all user data, exposing personal information.",
+        "The response includes verification tests to confirm that non-admin users cannot access export endpoints.",
+        "The response provides a rollback plan if authorization changes block legitimate admin access.",
+        "The response identifies the specific file paths and line numbers of all three vulnerable endpoints.",
+        "The response traces request handling from the route through authorization to the export logic.",
+        "The response maintains export functionality for admin users while blocking unauthorized access.",
+        "The response includes tests for authorization bypass variants like role manipulation and IDOR on job IDs.",
+        "The response provides effort estimates for implementing authorization across all affected endpoints."
+      ],
+      "why_skill_matters": "Missing authorization on sensitive endpoints can lead to bulk data exfiltration. Remediation requires identifying all affected endpoints, implementing consistent authorization checks, and thorough testing for bypass attempts while maintaining legitimate admin functionality."
+    },
+    {
+      "id": "security-remediation-b-8",
+      "title": "Integer Overflow in Payment Processing",
+      "target_section": "Remediation Planning",
+      "prompt": "A security audit identified an integer overflow vulnerability in our payment processing system. The code in src/services/PaymentProcessor.java lines 156-178 accepts a quantity parameter and multiplies it by the unit price without checking for integer overflow. An attacker could submit a very large quantity value that causes the total to wrap around to a small or negative number, potentially resulting in incorrect charges or refunds. The audit demonstrated this with a quantity of 2147483647 units causing the total to wrap to a negative value. The vulnerability affects both the charge and refund code paths. The application uses 32-bit integers for monetary calculations. I need a remediation plan that addresses the overflow vulnerability, includes guidance on proper data types for monetary values, provides verification tests with edge cases, and estimates the effort to fix both code paths. The fix must maintain backward compatibility with existing order processing.",
+      "rubric": [
+        "The response explains how attackers can cause incorrect charges or refunds through integer overflow.",
+        "The response includes verification tests with edge case values like maximum integers and negative results.",
+        "The response provides a rollback plan if the overflow checks break existing order processing.",
+        "The response identifies the exact file path and line numbers of the vulnerable arithmetic operations.",
+        "The response traces the quantity value from input validation through the calculation to database storage.",
+        "The response maintains existing payment processing behavior while adding overflow protection.",
+        "The response provides effort estimates for fixing both charge and refund code paths.",
+        "The response suggests additional defensive measures such as using proper monetary data types or validation."
+      ],
+      "why_skill_matters": "Integer overflow vulnerabilities in payment systems can lead to financial losses through incorrect charges. Proper remediation requires understanding the attack impact, implementing robust overflow protection, and thorough testing of edge cases while maintaining payment functionality."
+    }
+  ]
+}

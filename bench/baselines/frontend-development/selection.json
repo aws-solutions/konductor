@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "frontend-development",
+  "requests": [
+    {
+      "id": "frontend-development-sel-load-0",
+      "prompt": "The CreateProject wizard (src/pages/CreateProject/) manages every field with useState and hand-written validation. Move it to react-hook-form with a zod schema and FormProvider, keep behavior the same.",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "frontend-development-sel-load-1",
+      "prompt": "fix the type errors in src/components/ResourceTable.tsx, there are like 6 `any`s in there and useForm isn't typed",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "frontend-development-sel-load-2",
+      "prompt": "Our Cloudscape app has raw <div style={{marginTop: 8}}> and <button> elements sprinkled in src/views/Settings.tsx. Replace them with the proper Cloudscape components.",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "frontend-development-sel-load-3",
+      "prompt": "Add a 'start date must be before end date' rule to the booking form in src/forms/BookingForm.tsx. It uses zod already.",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "frontend-development-sel-load-4",
+      "prompt": "Extract the repeated label+input+error block in src/pages/Profile.tsx into a reusable component wired to useFormContext, no prop drilling.",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "frontend-development-sel-none-10",
+      "prompt": "Review the frontend changes in my branch for Cloudscape compliance and any/typing problems. Don't change code, just report findings by severity.",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "frontend-development-sel-none-11",
+      "prompt": "Add a new Lambda handler POST /projects that validates input and writes to DynamoDB through the repository layer.",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "frontend-development-sel-none-12",
+      "prompt": "Write Playwright e2e tests for the CreateProject wizard flow against the staging URL.",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "frontend-development-sel-none-13",
+      "prompt": "Migrate our app from Create React App to Vite and fix the env variable references.",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "frontend-development-sel-none-14",
+      "prompt": "Design the visual mockups for the new billing page; I want 3 layout options in Figma-like ASCII.",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

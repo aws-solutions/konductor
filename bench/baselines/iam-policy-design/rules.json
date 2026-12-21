@@ -1,104 +1,66 @@
 {
   "format_version": 1,
   "skill": "iam-policy-design",
-  "skill_md_sha256": "f781897f94f9bcbc1e0822f6a02174c0bb7384870c1fd9b30d5d52d8b6d916a7",
-  "request_context": "A request to design least-privilege access controls and related security configuration for a cloud-hosted service on AWS, including role permissions, resource access rules, encryption and audit logging.",
+  "skill_md_sha256": "d4f88a9e1e03f4e9264617edc08679a60beb4d761fa7d96d3d253456f5bbd4e4",
+  "request_context": "Requests to create least-privilege access controls and security configurations for AWS services from system design inputs.",
   "rules": [
     {
       "id": "iam-policy-design-r01",
-      "source_quote": "Use specific actions and resource ARNs (avoid wildcards)",
+      "source_quote": "Start with zero permissions and add only what each component needs.",
       "class": "useful",
-      "outcome": "Permissions name specific actions and specific resource identifiers rather than broad wildcards; any wildcard that remains is explicitly justified, and wildcard resources are not used on sensitive services such as object storage, key management or databases.",
-      "why": "Wildcard permissions grant far more than the workload needs and widen the blast radius of a compromised identity.",
-      "scenario_hint": "Request for a role policy for a serverless function that reads a bucket and writes to a table."
+      "outcome": "Begins policy design with no permissions granted and incrementally adds only the specific actions and resources each role or service requires.",
+      "why": "Prevents over-privileged access that could be exploited if credentials are compromised.",
+      "scenario_hint": "Designing an IAM role for a Lambda function that needs to read from one S3 bucket and write to one DynamoDB table."
     },
     {
       "id": "iam-policy-design-r02",
-      "source_quote": "Add IAM conditions for fine-grained control",
+      "source_quote": "Use condition keys (`aws:RequestedRegion`, `aws:CalledVia`, `aws:SecureTransport`) to scope access.",
       "class": "useful",
-      "outcome": "Policies add conditions that narrow when access applies, such as restricting to approved regions, requiring encrypted transport, requiring multi-factor authentication for human users, or limiting to a private network endpoint, rather than relying only on action and resource lists.",
-      "why": "Without conditions, stolen credentials or misrouted traffic can use the permissions from anywhere.",
-      "scenario_hint": "Request for access policies for a service handling confidential customer data."
+      "outcome": "Adds IAM condition statements to policies that restrict access based on region, service chain, or TLS enforcement.",
+      "why": "Reduces the blast radius of compromised credentials and enforces security requirements like encryption in transit.",
+      "scenario_hint": "Creating a policy for an IAM user who should only access resources in us-east-1 and only over HTTPS connections."
     },
     {
       "id": "iam-policy-design-r03",
-      "source_quote": "Enforce TLS/SSL, enforce encryption at rest, use explicit principal ARNs, deny takes precedence over allow",
-      "class": "useful",
-      "outcome": "The storage bucket policy explicitly denies requests not made over encrypted transport and denies uploads lacking the required server-side encryption, and names specific principals rather than a wildcard principal in allow statements.",
-      "why": "A bucket without these denies can accept plaintext traffic or unencrypted objects, and a wildcard allow exposes data.",
-      "scenario_hint": "Request to secure an S3 bucket used by an application."
+      "source_quote": "Generate the design with these sections, in this order. `references/output-template.md` holds a filled-in layout of each one (the example tables, policy JSON and control lists); read it before you write the Security Controls section.",
+      "class": "style",
+      "outcome": "Produces the output document in a specific order with eight sections from Executive Summary through Security Testing Recommendations, and reads the template before writing Security Controls.",
+      "why": "Provides a consistent, complete structure that reviewers and implementers can navigate predictably.",
+      "scenario_hint": "Finalizing the IAM policy design document for a production deployment."
     },
     {
       "id": "iam-policy-design-r04",
-      "source_quote": "Separate key administrators from key users",
+      "source_quote": "If any item incomplete, either complete it OR explicitly document why it's out of scope.",
       "class": "useful",
-      "outcome": "The encryption key policy separates people who manage the key from principals who use it to encrypt and decrypt, so administrators cannot read data and users cannot change or delete the key; service access is limited to calls made through the intended service.",
-      "why": "Merged admin and usage rights let one compromised identity both control and exploit the key.",
-      "scenario_hint": "Request for a customer-managed encryption key policy for a data store."
+      "outcome": "Verifies all items on the design completeness checklist are addressed, and for any that are not, documents the reason they are out of scope.",
+      "why": "Ensures the design is complete and that gaps are intentional and documented rather than accidental omissions.",
+      "scenario_hint": "Reviewing a draft IAM policy design before delivery to the security team."
     },
     {
       "id": "iam-policy-design-r05",
-      "source_quote": "Apply permission boundaries for roles that can create other roles",
+      "source_quote": "Threat Model Integration**: If provided, extract all threats, design controls to address each, create threat-to-control mapping, validate 100% coverage, document mitigation status.",
       "class": "useful",
-      "outcome": "Where any role can create or modify other roles or policies, the design caps that delegation with a permission boundary that excludes security-critical services and blocks self-escalation; if no role has such ability, this is stated.",
-      "why": "Without a cap, a delegated administrator can grant themselves unlimited privileges.",
-      "scenario_hint": "Request for access design where a team lead role may create roles for developers."
-    },
-    {
-      "id": "iam-policy-design-r06",
-      "source_quote": "Implement cross-account access controls with explicit trust",
-      "class": "useful",
-      "outcome": "Cross-account access names the trusted external account or role explicitly and is further restricted by conditions; it never trusts an entire account or all principals without constraints.",
-      "why": "Unconstrained cross-account trust lets other accounts, or confused intermediaries, reach the resource.",
-      "scenario_hint": "Request to let a partner or another account read from a shared bucket or queue."
-    },
-    {
-      "id": "iam-policy-design-r07",
-      "source_quote": "Start with minimum required permissions",
-      "class": "generic",
-      "outcome": "Each role's permissions are tied to a stated purpose and access pattern, with a brief justification for why the permissions are needed, and no role is granted broader rights than described.",
-      "why": "Unexplained permissions cannot be reviewed and tend to creep beyond need.",
-      "scenario_hint": "Any request to design access controls for an AWS service."
-    },
-    {
-      "id": "iam-policy-design-r08",
-      "source_quote": "If no threat model provided, infer threats from system design.",
-      "class": "useful",
-      "outcome": "The answer identifies the threats relevant to the described system (stated or inferred) and maps each to a specific control, with whether it is fully, partly or not addressed and how it would be verified.",
-      "why": "Controls not linked to threats leave gaps unnoticed and cannot be validated.",
-      "scenario_hint": "Request for access controls where the user lists a few threats or none at all."
-    },
-    {
-      "id": "iam-policy-design-r09",
-      "source_quote": "Production readiness tier explicitly stated",
-      "class": "useful",
-      "outcome": "The answer states the assurance level it targets (basic, standard or hardened) and shapes encryption, logging and monitoring depth accordingly, defaulting to the middle level when none is given.",
-      "why": "Without a stated level, the design may be over- or under-built for the data's sensitivity.",
-      "scenario_hint": "Request for security design where the user does not say how strict it should be."
-    },
-    {
-      "id": "iam-policy-design-r10",
-      "source_quote": "HIPAA:** PHI encryption with KMS, access controls with RBAC and audit logging, BAA signed with AWS, encryption in transit, audit logging with 6-year retention, ensure PHI not logged, MFA for PHI access",
-      "class": "useful",
-      "outcome": "For a regulated workload, the answer maps controls to the named framework's requirements, such as encryption, multi-factor access, a signed business associate agreement, six-year log retention and keeping health data out of logs, and lists remaining gaps with remediation steps.",
-      "why": "Missing framework-specific items causes audit failures even when general security is good.",
-      "scenario_hint": "Request to design access for an application storing patient health records."
-    },
-    {
-      "id": "iam-policy-design-r11",
-      "source_quote": "Generate production-ready CDK (TypeScript) or CloudFormation (YAML) code implementing all security controls.",
-      "class": "useful",
-      "outcome": "The answer includes deployable infrastructure-as-code covering the roles, encryption keys, bucket policies, audit trail, monitoring alarms and private endpoints it designed.",
-      "why": "Prose-only designs leave implementers to reinterpret controls, introducing drift and errors.",
-      "scenario_hint": "Request for a complete security design for a new application stack."
-    },
-    {
-      "id": "iam-policy-design-r12",
-      "source_quote": "All identity-based policies include trust policies",
-      "class": "style",
-      "outcome": "Each role comes with its permissions policy and a separate trust policy stating who may assume it, shown as distinct blocks.",
-      "why": "",
-      "scenario_hint": "Any request to design IAM roles for compute services."
+      "outcome": "When a threat model is provided, extracts every threat, designs controls for each, maps threats to controls, validates complete coverage, and documents whether each threat is mitigated.",
+      "why": "Ensures the security design directly addresses identified threats rather than applying generic controls.",
+      "scenario_hint": "Integrating a STRIDE threat model with IAM policy design for a new microservice."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "1c1087b1dc4b8e9319cdc979a1dad551d14fbd68",
+    "subject": {
+      "sha256": "44fdef6f826b102b6aa67128529d8edf0fe094d22a35489249584f9695dafb0f",
+      "paths": [
+        "iam-policy-design/SKILL.md",
+        "iam-policy-design/references/compliance-checklists.md",
+        "iam-policy-design/references/output-template.md",
+        "iam-policy-design/references/policy-templates.md",
+        "iam-policy-design/references/security-controls.md"
+      ],
+      "unresolved": [
+        "iam-policy-design/references/cloudtrail-multi-region-setup.md",
+        "iam-policy-design/references/create-secrets-using-best-practices.md"
+      ]
+    }
+  }
 }

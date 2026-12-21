@@ -1,0 +1,245 @@
+{
+  "format_version": 1,
+  "skill": "backend-development",
+  "batch": "a",
+  "rules": {
+    "backend-development-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "backend-development-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "backend-development-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "backend-development-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "backend-development-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "backend-development-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "backend-development-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "backend-development-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "backend-development-r09": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "backend-development-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "backend-development-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "backend-development-r12": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "backend-development-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "backend-development-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "backend-development-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "backend-development-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "backend-development-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "backend-development-r07"
+      }
+    },
+    "backend-development-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "backend-development-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "backend-development-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "backend-development-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "backend-development-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "backend-development-r07"
+      }
+    },
+    "backend-development-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "backend-development-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "backend-development-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "backend-development-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "backend-development-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "backend-development-r04"
+      }
+    },
+    "backend-development-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "backend-development-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "backend-development-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "backend-development-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "backend-development-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "backend-development-r01"
+      }
+    },
+    "backend-development-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "backend-development-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "backend-development-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "backend-development-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "backend-development-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "backend-development-r03"
+      }
+    },
+    "backend-development-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "backend-development-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "backend-development-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "backend-development-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "backend-development-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "backend-development-r06"
+      }
+    },
+    "backend-development-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "backend-development-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "backend-development-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "backend-development-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "backend-development-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "backend-development-r04"
+      }
+    },
+    "backend-development-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "backend-development-r11"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "backend-development-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "backend-development-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "backend-development-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "backend-development-r10"
+      }
+    }
+  }
+}

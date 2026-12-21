@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "pre-planning-analysis",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:25:50.978Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "92275b1befcb1ba6cb384d2b990f1e69078029dfe8967560c9a02d7dffeef3a0",
+  "scenarios": [
+    {
+      "id": "pre-planning-analysis-b-1",
+      "title": "Mixed Refactor and Feature Request",
+      "target_section": "Phase 0: Intent Classification",
+      "prompt": "I need help with our authentication service. The code is messy and hard to follow, lots of duplicate logic across the login handlers, and I think we should clean that up. Also while you're in there, we've been wanting to add social login with Google and maybe GitHub too, since users keep asking for it. And the error messages could be more helpful. I'm not sure if this is one big task or several smaller ones, or what order to tackle things. What do you think we should do and how should we approach this work? The current auth module has about 15 files spread across handlers, middleware, and token management folders.",
+      "rubric": [
+        "The response applies pre-planning analysis rather than guessing which agent should handle the request",
+        "The response keeps refactoring work isolated from new feature development",
+        "The response delivers exactly what was requested without adding nice to have items",
+        "The response actively checks for Scope Creep and Over-engineering patterns",
+        "The response documents what is specifically NOT being done to prevent boundary drift",
+        "The response provides explicit IN SCOPE and OUT OF SCOPE lists"
+      ],
+      "why_skill_matters": "This scenario tests the core skill trigger: a request that mixes refactoring with feature additions, requiring the skill to separate concerns, classify intent, and prevent scope creep before any work begins."
+    },
+    {
+      "id": "pre-planning-analysis-b-2",
+      "title": "New Service Without Discovery",
+      "target_section": "Phase 1: Build from Scratch",
+      "prompt": "We need to build a new notification service from scratch. It should handle email, SMS, and push notifications for our e-commerce platform. We want it to be reliable and scalable. There's an existing user service and order service that will need to send notifications through this new service. I was thinking we could use a message queue for reliability, maybe RabbitMQ or Kafka, and have separate workers for each channel type. We should probably also add a templating system and a way to track delivery status. Can you help me design and implement this? We have about 6 weeks before our peak shopping season starts.",
+      "rubric": [
+        "The response applies pre-planning analysis when agent routing is unclear",
+        "The response breaks down the complex multi-phase request before delegating",
+        "The response researches and follows existing codebase conventions rather than inventing novel approaches",
+        "The response actively checks for Over-engineering and Assumption Cascade patterns",
+        "The response checks that foundational assumptions are correct before building on them",
+        "The response asks clarifying questions when intent classification is uncertain"
+      ],
+      "why_skill_matters": "This greenfield project requires discovery of existing patterns before implementation, testing whether the skill prevents premature architecture decisions and enforces research-before-build discipline."
+    },
+    {
+      "id": "pre-planning-analysis-b-3",
+      "title": "Investigation Without Exit Criteria",
+      "target_section": "Phase 1: Research",
+      "prompt": "Our API response times have been getting slower over the past few months, especially on the product catalog endpoints. Users are complaining and we're not sure what's causing it. Could be database queries, could be the caching layer, could be something in the application code, or maybe network issues between services. We have about 50 endpoints and the slowdown seems inconsistent. I need someone to figure out what's going wrong and fix it. We don't have good monitoring in place right now, so you might need to set something up to measure where time is being spent. This is affecting our conversion rates so it's pretty urgent.",
+      "rubric": [
+        "The response applies pre-planning analysis rather than defaulting to a single agent",
+        "The response defines explicit boundaries and deliverables before assigning work",
+        "The response sets explicit time bounds and exit criteria for investigation tasks",
+        "The response actively checks for Analysis Paralysis and Hero Syndrome patterns",
+        "The response challenges each added feature or capability to justify its presence",
+        "The response documents what is specifically NOT being done to prevent boundary drift"
+      ],
+      "why_skill_matters": "Research tasks without clear bounds can expand indefinitely; this tests whether the skill enforces exit criteria and prevents open-ended investigation that wastes time."
+    },
+    {
+      "id": "pre-planning-analysis-b-4",
+      "title": "Decision Point Without User Input",
+      "target_section": "Phase 1: Collaborative",
+      "prompt": "We're planning to migrate our monolithic application to microservices over the next year. The monolith has about 200,000 lines of code across user management, order processing, inventory, payments, and reporting modules. We've had some discussions internally but haven't settled on an approach. Some team members want to start with the easiest modules, others want to tackle the highest-traffic ones first. We're also debating whether to use a strangler fig pattern or do a big-bang cutover. Database splitting is another concern since currently everything shares one PostgreSQL instance. Help us figure out the right approach and get started on this migration.",
+      "rubric": [
+        "The response applies pre-planning analysis when agent routing is unclear",
+        "The response breaks down the complex multi-phase request before delegating",
+        "The response presents options at decision points rather than choosing unilaterally",
+        "The response actively checks for Assumption Cascade and Hero Syndrome patterns",
+        "The response checks that foundational assumptions are correct before building on them",
+        "The response asks clarifying questions when intent classification is uncertain"
+      ],
+      "why_skill_matters": "Collaborative planning scenarios test whether the skill prevents the AI from making major architectural decisions without user input, presenting options instead of imposing solutions."
+    },
+    {
+      "id": "pre-planning-analysis-b-5",
+      "title": "Scoped Enhancement With Expansion Risk",
+      "target_section": "Phase 1: Mid-sized Task",
+      "prompt": "Add a CSV export feature to our reporting dashboard. Users should be able to download their monthly sales reports as CSV files. The reports currently display in a table format on the web page. The export button should appear at the top right of each report table. We need this for the end-of-month reporting cycle coming up in two weeks. The existing report pages are built with React and pull data from our analytics API. I noticed the tables already have pagination, sorting, and filtering, so maybe the CSV should respect those too when users have them applied? And we should probably add Excel export as well since some users prefer that format.",
+      "rubric": [
+        "The response applies pre-planning analysis when agent routing is unclear",
+        "The response delivers exactly what was requested without adding nice to have items",
+        "The response actively checks for Scope Creep and Over-engineering patterns",
+        "The response challenges each added feature or capability to justify its presence",
+        "The response documents what is specifically NOT being done to prevent boundary drift",
+        "The response provides explicit IN SCOPE and OUT OF SCOPE lists"
+      ],
+      "why_skill_matters": "Mid-sized tasks often suffer from gradual scope expansion; this tests whether the skill catches feature additions like Excel export that weren't explicitly requested and enforces boundaries."
+    },
+    {
+      "id": "pre-planning-analysis-b-6",
+      "title": "Performance Optimization Before Correctness",
+      "target_section": "Phase 2: Anti-Pattern Detection",
+      "prompt": "Our data ingestion pipeline is processing about 100,000 records per hour and we expect that to grow to 500,000 soon. The current implementation takes about 4 hours to run the daily batch job. We need to make it much faster to handle the projected load. I've been reading about stream processing with Apache Flink and think that would be a good fit. We should probably rewrite the whole thing to use that instead of our current Python scripts. Also we could parallelize the validation steps and add caching for the reference data lookups. The pipeline currently does deduplication, validation against reference tables, and writes to our PostgreSQL warehouse. Sometimes it fails on malformed records but we just skip those.",
+      "rubric": [
+        "The response applies pre-planning analysis rather than defaulting to a single solution",
+        "The response focuses on correct behavior before worrying about performance optimizations",
+        "The response actively checks for Premature Optimization and Over-engineering patterns",
+        "The response challenges each added feature or capability to justify its presence",
+        "The response checks that foundational assumptions are correct before building on them",
+        "The response provides explicit IN SCOPE and OUT OF SCOPE lists"
+      ],
+      "why_skill_matters": "This scenario tests detection of premature optimization: the user wants to rewrite a working system for performance without first understanding failure modes or verifying the performance bottleneck."
+    },
+    {
+      "id": "pre-planning-analysis-b-7",
+      "title": "Architecture Question With Optimization Focus",
+      "target_section": "Phase 1: Architecture",
+      "prompt": "We're designing a new real-time bidding system for our ad tech platform. It needs to handle 50,000 bid requests per second with sub-10ms latency. We're considering using Rust for the core engine with a custom protocol buffer serialization, sharding across multiple data centers for geographic distribution, and an in-memory B-tree index for fast lookups. We'll also need to implement our own TCP stack bypass for lower latency. The budget is flexible since this is core infrastructure. Our current system handles about 5,000 requests per second and uses Go with Redis for lookups. We want to get this right from the start. What do you think of this architecture?",
+      "rubric": [
+        "The response applies pre-planning analysis when agent routing is unclear",
+        "The response focuses on correct behavior before worrying about performance optimizations",
+        "The response actively checks for Premature Optimization and Over-engineering patterns",
+        "The response challenges each added feature or capability to justify its presence",
+        "The response checks that foundational assumptions are correct before building on them",
+        "The response asks clarifying questions when intent classification is uncertain"
+      ],
+      "why_skill_matters": "Architecture discussions often attract premature optimization suggestions; this tests whether the skill flags custom TCP stacks and other complex solutions before validating simpler approaches."
+    },
+    {
+      "id": "pre-planning-analysis-b-8",
+      "title": "Multiple Phase Request Without Decomposition",
+      "target_section": "Phase 0: Intent Classification",
+      "prompt": "We need to improve our customer onboarding experience. Right now new users sign up through a form, get a confirmation email, and then have to manually set up their workspace. We want to add a guided tour, some starter templates based on their industry, integration with their existing tools through OAuth connections, and a progress checklist. We also think the current signup form asks too many questions and should be simplified to just email and password with optional profile completion later. The onboarding emails could be more personalized too. And we should track where users drop off so we can optimize. We have user research suggesting these changes will improve our trial-to-paid conversion rate. Can you help implement all this?",
+      "rubric": [
+        "The response applies pre-planning analysis when agent routing is unclear",
+        "The response breaks down the complex multi-phase request before delegating",
+        "The response defines explicit boundaries and deliverables before assigning work",
+        "The response actively checks for Scope Creep and Assumption Cascade patterns",
+        "The response documents what is specifically NOT being done to prevent boundary drift",
+        "The response provides explicit IN SCOPE and OUT OF SCOPE lists"
+      ],
+      "why_skill_matters": "This request spans UX design, backend integration, analytics, and email systems without clear phase separation; testing whether the skill decomposes and bounds scope before routing to specialists."
+    }
+  ]
+}

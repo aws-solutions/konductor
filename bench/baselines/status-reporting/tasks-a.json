@@ -1,0 +1,136 @@
+{
+  "format_version": 1,
+  "skill": "status-reporting",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:57.568Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "4c3a2052635a9b3dd90b71b2039ceee0e2795adb2238bd007b7843df4a045eba",
+  "scenarios": [
+    {
+      "id": "status-reporting-a-1",
+      "title": "Executive Summary for Program Review",
+      "target_section": "Output Format - Executive Summary",
+      "prompt": "I need to prepare a one-page executive summary for our quarterly leadership review happening this Friday. Our Customer Portal Modernization program has three workstreams: Frontend Redesign (about 75% complete, launched the new dashboard last week and users are adopting it well), Backend API Refactor (behind schedule due to unexpected database migration issues, currently at 45% and we've brought in a senior DBA to help resolve the problems), and Mobile App Development (on track at 60%, completed offline mode feature and now working on push notifications). The main blocker is the database migration that's affecting the API team. We need leadership to approve extending the Backend API timeline by 2 weeks. Can you draft an executive summary with RAG ratings that I can present to leadership?",
+      "rubric": [
+        "The response assigns a RAG status (Green, Amber, or Red) to each of the three workstreams.",
+        "Any Amber or Red rating includes a specific reason for that status.",
+        "Any Amber or Red rating includes a mitigation or escalation action being taken.",
+        "The response produces a concise executive summary format rather than a detailed report.",
+        "The summary includes key accomplishments, upcoming milestones, and blockers.",
+        "The blocker listed includes an owner or responsible party.",
+        "The blocker listed includes a mitigation approach."
+      ],
+      "why_skill_matters": "Executive summaries are the most common deliverable for TPMs preparing leadership updates. The skill ensures RAG ratings are properly justified and blockers have clear ownership, preventing vague status reports that leave leaders without actionable information."
+    },
+    {
+      "id": "status-reporting-a-2",
+      "title": "Detailed Status Report with Workstream Table",
+      "target_section": "Output Format - Detailed Report",
+      "prompt": "I'm putting together our bi-weekly program status report for the Data Platform Migration program. We have four workstreams I need to report on: Data Ingestion Pipeline (85% complete, on track, next milestone is production cutover on Jan 15 owned by Sarah Chen), Data Quality Framework (60% complete, at risk because the vendor API has rate limiting issues we're working through with the vendor success team, next milestone is automated validation rules on Jan 20 owned by Marcus Webb), Reporting Infrastructure (40% complete, off track due to two senior engineers leaving, we've escalated to HR for backfill approval and are engaging contractors, next milestone is BI tool migration on Jan 25 owned by Priya Sharma), and Security Compliance (70% complete, on track, final audit scheduled for Jan 18 owned by Alex Torres). Our sprint velocity has been 34 points average, down from 42 last month. We have 12 open blocker tickets. I need a detailed report that shows per-workstream status with RAG ratings, progress metrics, and action items with owners and due dates.",
+      "rubric": [
+        "The response assigns a RAG status to each of the four workstreams.",
+        "The Data Quality Framework rating includes the specific reason for its Amber/Risk status.",
+        "The Reporting Infrastructure rating includes the specific reason for its Red/Off-track status.",
+        "At-risk or off-track workstreams include mitigation or escalation actions.",
+        "The response creates a detailed report format with workstream-level information.",
+        "The report includes metrics such as sprint velocity or completion percentages.",
+        "The response includes action items with owners and due dates.",
+        "Any blockers listed include an owner and mitigation approach."
+      ],
+      "why_skill_matters": "Detailed reports are essential for program teams who need comprehensive status across workstreams. The skill ensures metrics are included and action items have clear accountability, enabling teams to track progress and follow up on commitments."
+    },
+    {
+      "id": "status-reporting-a-3",
+      "title": "Status Report with Missing Project Data",
+      "target_section": "Data Sources",
+      "prompt": "I've been asked to put together a status report for our Enterprise Integration program but I don't have access to our project management tools right now - our Jira instance is down for maintenance and won't be back until tomorrow. I need to report on two workstreams: API Gateway Implementation and Legacy System Decommission. I know the Gateway team has been making good progress and the Legacy team hit some snags with data archival, but I don't have the exact completion percentages or velocity numbers. Can you help me create a status update for my stakeholders? I'm not sure what format would be best.",
+      "rubric": [
+        "The response prompts the user to provide completed items for the current period.",
+        "The response prompts the user to provide planned items for the next period.",
+        "The response prompts the user to provide blockers.",
+        "The response prompts the user to provide risks.",
+        "If providing ratings, the response assigns a RAG status to each workstream.",
+        "Any Amber or Red rating would include a specific reason and mitigation action."
+      ],
+      "why_skill_matters": "TPMs often need to create reports when project management tools are unavailable or not configured. The skill guides them to gather essential information systematically rather than producing incomplete reports based on partial knowledge."
+    },
+    {
+      "id": "status-reporting-a-4",
+      "title": "Outcome-Focused Accomplishments",
+      "target_section": "Output Format - Executive Summary",
+      "prompt": "Here's what my team accomplished this sprint for the DevOps Automation program: We held daily standups, completed 47 story points, ran the CI/CD pipeline 23 times, conducted code reviews for 12 pull requests, had 3 planning meetings, deployed to staging environment 8 times, refactored the deployment scripts, updated documentation, and the automated testing coverage increased from 62% to 78%. I need an executive summary with accomplishments for our stakeholder update. The program has two workstreams: Infrastructure as Code (on track) and Pipeline Optimization (at risk due to legacy system dependencies, we're working with the platform team on a workaround).",
+      "rubric": [
+        "The response assigns a RAG status to each workstream.",
+        "The Pipeline Optimization rating includes the specific reason for its at-risk status.",
+        "The Pipeline Optimization rating includes a mitigation action.",
+        "The response produces an executive summary format.",
+        "Accomplishments are framed as outcomes achieved rather than activities performed.",
+        "Accomplishments describe results or value delivered rather than just work completed."
+      ],
+      "why_skill_matters": "Executive stakeholders care about outcomes and impact, not activity logs. The skill transforms activity-based updates into outcome-focused accomplishments that demonstrate value and support decision-making at the leadership level."
+    },
+    {
+      "id": "status-reporting-a-5",
+      "title": "RAG Justification for At-Risk Workstream",
+      "target_section": "Core Concepts",
+      "prompt": "I'm preparing a status update for the Mobile Banking Release program. We have one workstream, the iOS App Update, that I'd rate as Amber. The team has been working on the new biometric authentication feature but ran into integration issues with our third-party security provider. The vendor has been slow to respond to our support tickets. We've now escalated through our account manager and have a call scheduled for Thursday. The Android workstream is on track at 70% complete, and the Backend Services workstream is also on track at 80%. I need to draft a brief executive summary that properly justifies why iOS is Amber.",
+      "rubric": [
+        "The response assigns a RAG status to each of the three workstreams.",
+        "The iOS workstream rating includes the specific reason for its Amber status (integration issues with third-party security provider).",
+        "The iOS workstream rating includes a mitigation or escalation action (escalated through account manager, call scheduled).",
+        "The response produces an executive summary format with key accomplishments, milestones, and blockers.",
+        "Any blockers include an owner and mitigation approach."
+      ],
+      "why_skill_matters": "RAG ratings without justification leave stakeholders guessing about the true state of the program. The skill ensures every Amber or Red rating has a clear reason and action plan, enabling leadership to understand risk exposure and support mitigation efforts."
+    },
+    {
+      "id": "status-reporting-a-6",
+      "title": "Detailed Report with Action Items",
+      "target_section": "Output Format - Detailed Report",
+      "prompt": "I need a detailed status report for our Cloud Migration program. We have three workstreams: Application Migration (65% complete, on track, migrating the customer service app next week), Database Migration (40% complete, at risk because we discovered undocumented stored procedures that need manual review, we've assigned two senior DBAs to this and they're working through the backlog), and Network Setup (55% complete, on track, VPN tunnels configured). Our sprint velocity has been 28 points. We need the following action items captured: Finalize migration runbook (owner: Jamie Liu, due Jan 15), Complete stored procedure inventory (owner: Raj Patel, due Jan 12), and Schedule production cutover rehearsal (owner: Jamie Liu, due Jan 18). The main blocker is the stored procedure discovery work. Can you create a detailed report with the workstream table and action items?",
+      "rubric": [
+        "The response assigns a RAG status to each of the three workstreams.",
+        "The Database Migration rating includes the specific reason for its at-risk status.",
+        "The Database Migration rating includes a mitigation action.",
+        "The response creates a detailed report format with a workstream status table.",
+        "The response includes metrics (velocity and completion percentages).",
+        "The response includes action items with owners and due dates.",
+        "The blocker listed includes an owner and mitigation approach."
+      ],
+      "why_skill_matters": "Action items without owners and due dates are wishes, not commitments. The skill ensures detailed reports include accountability information that enables teams to track follow-through and maintain momentum on critical program activities."
+    },
+    {
+      "id": "status-reporting-a-7",
+      "title": "Blocker Documentation in Executive Summary",
+      "target_section": "Output Format - Executive Summary",
+      "prompt": "I'm writing an executive summary for our Payment Processing Upgrade program. We have two workstreams: Gateway Integration (on track, 80% complete) and Compliance Certification (off track, 35% complete). The Compliance workstream is blocked because we're waiting for PCI-DSS audit results and the auditor has delayed the final report by two weeks. Our compliance manager, David Park, has been working with the auditor's office daily and we've escalated to our CFO who knows the audit firm's managing partner. I need to make sure leadership understands the blocker and what we're doing about it. The main ask is that leadership approve extending the certification timeline by 3 weeks given the auditor delay.",
+      "rubric": [
+        "The response assigns a RAG status to each workstream.",
+        "The Compliance Certification rating includes the specific reason for its Red/off-track status.",
+        "The Compliance Certification rating includes a mitigation or escalation action.",
+        "The response produces an executive summary format.",
+        "The blocker includes an assigned owner.",
+        "The blocker includes a documented mitigation or escalation approach."
+      ],
+      "why_skill_matters": "Blockers without clear ownership and mitigation plans leave leaders unable to help. The skill ensures every blocker has an accountable person and a documented path to resolution, enabling leadership to provide support or escalate appropriately."
+    },
+    {
+      "id": "status-reporting-a-8",
+      "title": "Complete Program Status with Workstream Table",
+      "target_section": "Output Format - Detailed Report",
+      "prompt": "I'm preparing the monthly status report for our Digital Transformation Initiative. The program has four workstreams: Customer Portal (90% complete, on track, launching next Tuesday), Employee Dashboard (55% complete, at risk because the UI redesign received negative feedback in user testing and we're iterating on the designs with the UX team, target is to resolve by end of month), Analytics Platform (30% complete, off track due to data quality issues in the source systems, we've brought in a data quality specialist and paused new development while we fix the root cause, recovery timeline is 4 weeks), and Mobile Apps (70% complete, on track, beta testing underway). Our velocity this month was 52 points, up from 48 last month. We have a blocker on the Analytics workstream around data quality that needs leadership awareness. I need a detailed report showing per-workstream status with all the key details in a table format.",
+      "rubric": [
+        "The response assigns a RAG status to each of the four workstreams.",
+        "The Employee Dashboard rating includes the specific reason for its at-risk status.",
+        "The Analytics Platform rating includes the specific reason for its off-track status.",
+        "Both at-risk and off-track workstreams include mitigation actions.",
+        "The response creates a detailed report with per-workstream RAG ratings.",
+        "The report includes metrics such as velocity and completion percentages.",
+        "The response presents workstream information in a table or structured format.",
+        "The Analytics data quality blocker includes an owner and mitigation approach."
+      ],
+      "why_skill_matters": "Programs with multiple workstreams require structured reporting that enables stakeholders to quickly assess status across the portfolio. The skill ensures detailed reports include RAG justifications, metrics, and properly documented blockers, supporting informed decision-making at program reviews."
+    }
+  ]
+}

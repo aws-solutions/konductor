@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "design-impact-review",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:36.439Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "6f6e8df01a68ec518b74c5180ac8fb9a7225d419854a7de8095cff294a4ebd8f",
+  "scenarios": [
+    {
+      "id": "design-impact-review-b-1",
+      "title": "Threat Model Boundary Addition",
+      "target_section": "Step 1 — Identify the change's origin layer",
+      "prompt": "I need to add a new trust boundary between our payment processing microservice and the legacy billing system. The current threat model in docs/security/threat-model.md shows these two components within the same trust zone, but our security audit found they should be separated. The change involves moving the billing system integration to an external network segment and adding TLS mutual authentication. Here's the relevant section from the current threat model:\n\n```\n## Trust Boundaries\n\n### Boundary A: Internal Services Zone\nComponents: Payment Service, Billing System, User Service, Notification Service\nTrust Level: Full trust between services, mTLS optional\nData Classification: Internal\n```\n\nThe system design document at docs/architecture/system-design.md describes the service mesh architecture. Should I proceed with updating the threat model?",
+      "rubric": [
+        "The response triggers an impact review before making the threat model change.",
+        "The response identifies that the change originates at the threat model layer.",
+        "The response traces impacts to system design (new controls needed) and implementation (mitigations required).",
+        "If the impact assessment identifies breaking changes, the response surfaces them before proceeding.",
+        "If stale impacts are found, the response informs the user and asks whether to proceed."
+      ],
+      "why_skill_matters": "Threat model changes cascade to system design controls and implementation mitigations. Agents often treat security artifacts as isolated, missing that a new trust boundary requires architectural updates and code changes to implement the required security controls."
+    },
+    {
+      "id": "design-impact-review-b-2",
+      "title": "Non-Functional Requirement Update",
+      "target_section": "Step 2 — Trace impact",
+      "prompt": "Our product owner has updated the performance requirements for the checkout flow. The original NFR specified 95th percentile response time under 2 seconds, but the new requirement at docs/requirements/nfrs.md now specifies:\n\n```\n## Performance Requirements\n\n### Checkout Flow\n- P95 response time: 500ms (changed from 2s)\n- P99 response time: 1s (new requirement)\n- Concurrent users: 10,000 (changed from 1,000)\n```\n\nThis is a significant tightening. The system design at docs/architecture/hld.md shows the current checkout architecture uses synchronous calls to three downstream services. The API contracts are at api/checkout.yaml and the data model is in schemas/checkout.sql. Help me understand what this requirement change affects before I start optimizing.",
+      "rubric": [
+        "The response initiates an impact review before implementing the NFR change.",
+        "The response identifies the origin layer as requirement (NFR).",
+        "The response traces impacts downward to system design, API, data model, and tests.",
+        "The response surfaces any breaking impacts to the user before continuing.",
+        "The response informs the user of stale artifacts and asks whether to proceed."
+      ],
+      "why_skill_matters": "Non-functional requirement changes often cascade through the entire stack. A 4x performance improvement requirement may invalidate the current synchronous architecture, requiring API changes, caching layers, and data model denormalization that agents might miss if they treat it as a simple optimization task."
+    },
+    {
+      "id": "design-impact-review-b-3",
+      "title": "Test Strategy Scope Expansion",
+      "target_section": "Step 3 — Classify each impacted artifact",
+      "prompt": "I'm updating our test strategy to add contract testing for all inter-service communication. The current test strategy at docs/qa/test-strategy.md only covers unit and integration tests. The change adds a new test level:\n\n```diff\n- Test Levels: Unit, Integration, E2E\n+ Test Levels: Unit, Integration, Contract, E2E\n```\n\nThe system design at docs/architecture/hld.md shows 12 services communicating via REST and event queues. The API contracts are spread across api/*.yaml files. The CI pipeline at .github/workflows/ci.yml currently only runs unit and integration tests. I want to understand what adding this test level affects so I can plan the implementation properly.",
+      "rubric": [
+        "The response applies an impact review for this test strategy change.",
+        "The response identifies the origin layer correctly (test strategy falls under requirement/documentation layer).",
+        "The response traces impacts to CI pipeline, API contracts (need contract test coverage), and potentially system design documentation.",
+        "If any artifact cannot be read, the response marks it STALE with the path attempted.",
+        "The response informs the user of impacts and asks how to proceed."
+      ],
+      "why_skill_matters": "Test strategy changes affect CI infrastructure, require API contract documentation to be complete and accurate, and may reveal gaps in system design documentation. Agents often add test types without considering the downstream infrastructure and documentation requirements."
+    },
+    {
+      "id": "design-impact-review-b-4",
+      "title": "Data Classification Escalation",
+      "target_section": "Step 4 — Report",
+      "prompt": "I need to change the data classification for user location data from 'Internal' to 'Confidential' in our data model. The change is driven by a new privacy regulation. Here's the current schema in schemas/user.sql:\n\n```sql\nCREATE TABLE user_locations (\n  id UUID PRIMARY KEY,\n  user_id UUID NOT NULL REFERENCES users(id),\n  latitude DECIMAL(10,8) NOT NULL,\n  longitude DECIMAL(11,8) NOT NULL,\n  timestamp TIMESTAMPTZ NOT NULL,\n  -- classification: Internal\n);\n```\n\nThe API at api/users.yaml exposes this data via GET /users/{id}/location. The UX design at figma.com/file/123 shows a map component displaying user locations. The threat model at docs/security/threat-model.md classifies location as Internal data. I need to understand the full scope of this classification change before updating the schema comment.",
+      "rubric": [
+        "The response triggers an impact review before changing the data classification.",
+        "The response identifies the origin layer as data model.",
+        "The response traces impacts to API (exposure), threat model (data sensitivity), UX (consent UI needed?), and tests.",
+        "If impact on an artifact is uncertain, the response marks it STALE with the open question.",
+        "The response surfaces breaking impacts (threat model, API auth/encryption requirements) before proceeding."
+      ],
+      "why_skill_matters": "Data classification changes have security, API, UX, and compliance implications. Upgrading from Internal to Confidential requires reviewing API access controls, encryption at rest and in transit, consent mechanisms in UX, and threat model controls—impacts agents might overlook when making a seemingly simple schema comment change."
+    },
+    {
+      "id": "design-impact-review-b-5",
+      "title": "API Authentication Model Change",
+      "target_section": "Artifact Dependency Map",
+      "prompt": "We're switching from API key authentication to OAuth 2.0 with JWT tokens for all our public APIs. The current API contract at api/public/*.yaml specifies `security: [apiKey]` for all endpoints. Here's an example:\n\n```yaml\npaths:\n  /orders:\n    get:\n      security:\n        - apiKey: []\n      responses:\n        200:\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/OrderList'\n```\n\nThe UX design documents at docs/ux/api-integration.md describe the current API key flow for third-party integrators. The threat model at docs/security/threat-model.md assumes API keys are the primary authentication mechanism. The system design at docs/architecture/hld.md shows an API gateway that validates keys. Help me understand what this authentication change ripples through.",
+      "rubric": [
+        "The response initiates an impact review before the authentication model change.",
+        "The response identifies the origin layer as API/Contract.",
+        "The response traces impacts to UX (consumer integration docs), threat model (new security surface), data model (token storage), and tests.",
+        "The response surfaces breaking impacts (UX integration docs, API gateway implementation) before continuing.",
+        "The response informs the user of stale artifacts and proposes tracking follow-ups."
+      ],
+      "why_skill_matters": "Authentication model changes are architectural shifts that affect security posture, client integration patterns, infrastructure components, and test coverage. Agents often treat auth changes as implementation tasks, missing that they invalidate threat models, require UX documentation updates, and need new test scenarios for token lifecycle."
+    },
+    {
+      "id": "design-impact-review-b-6",
+      "title": "Service Extraction Refactor",
+      "target_section": "Step 1 — Identify the change's origin layer",
+      "prompt": "I'm planning to extract the notification functionality from the user service into its own microservice. Currently, the user service at src/services/user-service/ handles user management, authentication, and notifications. The relevant code structure:\n\n```\nsrc/services/user-service/\n  handlers/\n    userHandler.ts\n    authHandler.ts  \n    notificationHandler.ts\n  models/\n    user.ts\n    notification.ts\n  repository/\n    userRepository.ts\n    notificationRepository.ts\n```\n\nThe system design at docs/architecture/hld.md shows the user service as a monolith. The API contracts at api/user-service.yaml include both user and notification endpoints. The data model at schemas/user-service.sql has user and notification tables. The UX design shows notification preferences in the user settings screen. Walk me through what this extraction affects.",
+      "rubric": [
+        "The response applies an impact review before the service extraction.",
+        "The response identifies the origin layer as implementation (refactor/module split).",
+        "The response traces impacts upward and downward: API (interface changed), data model (schema split), system design (new component), UX (still aligned?), tests.",
+        "The response surfaces breaking impacts (API contracts, system design) before proceeding.",
+        "The response informs the user of stale artifacts and asks whether to proceed."
+      ],
+      "why_skill_matters": "Service extraction is a structural change that affects API contracts, data model relationships, system design documentation, and potentially UX if notification UI needs to handle service unavailability. Agents often focus on the code migration, missing that architectural changes require updating design documents and reviewing dependent systems."
+    },
+    {
+      "id": "design-impact-review-b-7",
+      "title": "Acceptance Criteria Modification",
+      "target_section": "Artifact Dependency Map",
+      "prompt": "The product owner has modified the acceptance criteria for the 'Order Cancellation' user story. The story is in our backlog at docs/stories/ORDER-142.md. Here's the change:\n\n```diff\n## Acceptance Criteria\n\n- AC1: User can cancel order within 30 minutes of placement\n-- AC2: Cancellation triggers refund to original payment method\n+- AC2: Cancellation triggers refund to original payment method within 24 hours\n- AC3: User receives email confirmation of cancellation\n+ AC4: User receives SMS notification of cancellation in addition to email\n```\n\nThe system design at docs/architecture/hld.md shows the order service calls the payment service synchronously for refunds. The UX design at docs/ux/order-cancellation.md shows a simple cancel button with confirmation dialog. The API at api/orders.yaml has a POST /orders/{id}/cancel endpoint. The notification service currently only handles email. Help me scope what this criteria change affects.",
+      "rubric": [
+        "The response triggers an impact review for the acceptance criteria change.",
+        "The response identifies the origin layer as requirement.",
+        "The response traces impacts to system design (async refund processing?), API (new notification endpoint?), UX (SMS consent?), and tests.",
+        "If uncertain whether an artifact is affected, the response marks it STALE with the open question.",
+        "The response informs the user of impacts and asks whether to proceed."
+      ],
+      "why_skill_matters": "Acceptance criteria changes modify the contract between product and engineering. Adding a 24-hour refund window and SMS notification affects system design (async processing needed), API (notification service expansion), UX (SMS consent collection), and requires new test scenarios. Agents often implement criteria changes locally without tracing the full impact."
+    },
+    {
+      "id": "design-impact-review-b-8",
+      "title": "Event Schema Version Migration",
+      "target_section": "Step 2 — Trace impact",
+      "prompt": "I'm migrating our event schema from v1 to v2 for the OrderCreated event. The events are published to our message queue and consumed by multiple services. Here's the schema change in schemas/events/order-created.avsc:\n\n```diff\n{\n  \"type\": \"record\",\n  \"name\": \"OrderCreated\",\n- \"fields\": [\n-   {\"name\": \"orderId\", \"type\": \"string\"},\n-   {\"name\": \"customerId\", \"type\": \"string\"},\n-   {\"name\": \"total\", \"type\": \"double\"}\n- ]\n+ \"fields\": [\n+   {\"name\": \"orderId\", \"type\": \"string\"},\n+   {\"name\": \"customerId\", \"type\": \"string\"},\n+   {\"name\": \"total\", \"type\": \"double\"},\n+   {\"name\": \"currency\", \"type\": \"string\", \"default\": \"USD\"},\n+   {\"name\": \"items\", \"type\": {\"type\": \"array\", \"items\": \"Item\"}}\n+ ]\n}\n```\n\nThe event is consumed by: Inventory Service (src/services/inventory/), Analytics Service (src/services/analytics/), and Notification Service (src/services/notification/). The API contracts at api/orders.yaml trigger this event. The data model at schemas/orders.sql now includes currency and line items. What does this schema migration affect?",
+      "rubric": [
+        "The response initiates an impact review before the event schema migration.",
+        "The response identifies the origin layer as data model (schema change) or API/Contract (interface change).",
+        "If multiple layers apply, the response traces from each tied origin and merges the reassessment lists.",
+        "The response traces impacts to all consumer services, API, data model, and tests.",
+        "The response surfaces breaking impacts (consumer services must handle new schema) before proceeding."
+      ],
+      "why_skill_matters": "Event schema migrations are a classic source of distributed system failures. Adding required fields (items array without default) breaks consumers. Even with defaults, the currency field affects analytics aggregation and notification formatting. Agents often deploy schema changes without tracing through all consumers, leading to runtime failures."
+    }
+  ]
+}

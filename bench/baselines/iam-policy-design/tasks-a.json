@@ -1,0 +1,95 @@
+{
+  "format_version": 1,
+  "skill": "iam-policy-design",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:44.808Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "b52ba3518ffbc5621549ee2fdf1dd6a58e4d606b4c9097b265f5923039255b97",
+  "scenarios": [
+    {
+      "id": "iam-policy-design-a-1",
+      "title": "Lambda Role for S3 Data Processor",
+      "target_section": "Core Concepts - Least-Privilege Approach",
+      "prompt": "Design an IAM role for a Lambda function that processes CSV files uploaded to an S3 bucket named 'data-ingestion-bucket'. The function reads objects from the 'incoming/' prefix, transforms them, and writes results to the 'processed/' prefix in the same bucket. It also logs errors to CloudWatch Logs. The function runs in us-east-1 and should only access the specific bucket paths it needs. Provide the complete IAM policy JSON with inline comments explaining each permission, and document the trust policy configuration. Do not use wildcards unless you can justify them with a specific security reason.",
+      "rubric": [
+        "The policy starts with only the specific actions needed (s3:GetObject, s3:PutObject, logs:CreateLogGroup, logs:CreateLogStream, logs:PutLogEvents) rather than broad permissions like s3:*",
+        "The policy grants access only to the specific bucket paths (incoming/ and processed/ prefixes) rather than the entire bucket or all buckets",
+        "The policy includes at least one condition key such as aws:RequestedRegion to scope where the role can be used",
+        "The output includes all items from the design completeness checklist: concrete policy JSON, trust policy, descriptive Sid values, and justifications for each permission",
+        "The threat of excessive permissions is mapped to the least-privilege control with the specific actions documented as the mitigation"
+      ],
+      "why_skill_matters": "This task tests the fundamental least-privilege principle where the model must start from zero permissions and incrementally add only what a specific Lambda function requires, demonstrating the core skill of rightsizing access before adding conditions."
+    },
+    {
+      "id": "iam-policy-design-a-3",
+      "title": "ECS Task Role with KMS Encryption",
+      "target_section": "Proactive Best Practices - Encryption",
+      "prompt": "Design IAM policies for an ECS task that runs a microservice processing customer payment records. The service needs to read from an SQS queue 'payment-requests', write to DynamoDB table 'payment-transactions', and use a customer-managed KMS key 'payment-encryption-key' for encrypting data at rest. The service also writes audit logs to CloudWatch Logs. Design for a Hardened Production tier in a PCI-DSS compliant environment. Include the task execution role policy, the task role policy, and the KMS key policy. Document the separation between the roles and explain how the KMS key policy prevents administrators from accessing encrypted payment data.",
+      "rubric": [
+        "The task role policy grants only the specific actions needed (sqs:ReceiveMessage, sqs:DeleteMessage, dynamodb:PutItem, dynamodb:GetItem, kms:Decrypt, kms:GenerateDataKey) without wildcards",
+        "The policies include conditions appropriate for PCI-DSS such as aws:SecureTransport or region restrictions",
+        "The output follows the complete section order including Executive Summary, Security Context, IAM Policies, Security Controls, Threat Mitigation Mapping, Compliance Validation, Implementation Code, and Security Testing Recommendations",
+        "All items on the design completeness checklist are addressed, with any exceptions documented as out of scope with justification",
+        "If threat model is mentioned or inferred, extracts threats and maps them to controls with mitigation status"
+      ],
+      "why_skill_matters": "This task tests encryption best practices for PCI-DSS compliance, requiring the model to design KMS key policies that separate administrative access from data access, and produce a complete output following the required section structure."
+    },
+    {
+      "id": "iam-policy-design-a-4",
+      "title": "Threat Model Integration for API Gateway",
+      "target_section": "Operational Modes - Integrated Mode",
+      "prompt": "A threat model has identified the following threats for a REST API behind API Gateway that writes to DynamoDB:\n\nTHREAT-001 (High): Attacker exploits broken authentication to access API endpoints and exfiltrate customer data\nTHREAT-002 (Medium): Malicious insider with Lambda execution role privileges escalates to full DynamoDB access\nTHREAT-003 (High): Attacker performs SQL injection through API parameters to corrupt DynamoDB data\nTHREAT-004 (Medium): Credentials leaked through overly permissive CloudWatch Logs containing request bodies\n\nDesign the IAM policies and security controls to address these threats. Include the API Gateway execution role, Lambda execution role, and DynamoDB table policy if applicable. Map each threat to specific IAM policy statements or security controls, and document the mitigation status for each threat. Provide a complete security design following the standard output format.",
+      "rubric": [
+        "Each role's policy grants only minimum permissions needed for its specific function without wildcard actions on sensitive resources",
+        "Policies include conditions that address the threats such as source ARN restrictions or encryption requirements",
+        "The output includes all eight sections in the specified order from Executive Summary through Security Testing Recommendations",
+        "The threat mitigation table lists all four threats (THREAT-001 through THREAT-004) with corresponding controls and mitigation status",
+        "Each threat has a documented validation method for verifying the control is effective"
+      ],
+      "why_skill_matters": "This task tests threat model integration, requiring the model to extract all provided threats, design specific controls for each, create the threat-to-control mapping, and validate coverage while following the complete output structure."
+    },
+    {
+      "id": "iam-policy-design-a-6",
+      "title": "S3 Bucket Policy with Customer-Managed KMS Key",
+      "target_section": "Proactive Best Practices - Encryption",
+      "prompt": "Design an S3 bucket policy and KMS key policy for a bucket 'healthcare-records' that stores Protected Health Information (PHI) for a healthcare application. The bucket must enforce TLS 1.2+ for all requests, deny uploads that don't use the customer-managed KMS key 'phi-encryption-key', and grant access only to specific IAM roles: 'phi-processor-role' (read/write), 'phi-auditor-role' (read-only), and 'phi-admin-role' (bucket management but no data access). The design must satisfy HIPAA requirements including audit logging, encryption at rest and in transit, and separation of duties. Include CloudTrail configuration for object-level logging and document the 6-year retention requirement.",
+      "rubric": [
+        "The bucket policy grants only the specific actions each role needs (phi-processor-role: s3:GetObject, s3:PutObject; phi-auditor-role: s3:GetObject; phi-admin-role: s3:GetBucket*, s3:PutBucketPolicy without s3:GetObject on data)",
+        "The bucket policy includes a Deny statement with aws:SecureTransport set to false to enforce TLS",
+        "The bucket policy includes a Deny on s3:PutObject unless s3:x-amz-server-side-encryption-aws-kms-key-id matches the customer-managed key ARN",
+        "All items on the design completeness checklist are verified: encryption for all data stores, TLS 1.2+ for transit, KMS key policy defined, CloudTrail documented, CloudWatch alarms documented",
+        "Threats related to unauthorized PHI access are mapped to controls with mitigation status documented"
+      ],
+      "why_skill_matters": "This task tests S3 and KMS policy design for HIPAA compliance, requiring enforcement of customer-managed encryption keys through bucket policy conditions and separation of duties between administrative and data access roles."
+    },
+    {
+      "id": "iam-policy-design-a-7",
+      "title": "Service Control Policies for Organization",
+      "target_section": "Policy Types",
+      "prompt": "Design Service Control Policies (SCPs) for an AWS Organization with three OUs: 'Sandbox' (development accounts), 'Production' (workload accounts), and 'Security' (centralized security tooling). Requirements:\n\n1. Prevent Sandbox accounts from accessing production data stores (S3 buckets with 'prod-' prefix, DynamoDB tables with 'prod-' prefix)\n2. Prevent all accounts from disabling CloudTrail, GuardDuty, or Security Hub\n3. Prevent all accounts from creating IAM users (enforce role-based access only)\n4. Allow the Security OU full access to all accounts for security operations\n5. Restrict Production accounts to us-east-1, us-west-2, and eu-west-1 only (data residency)\n6. Prevent root account usage across all accounts\n\nProvide the SCP JSON documents for each OU and the inheritance structure. Document how each SCP maps to compliance requirements for SOC 2.",
+      "rubric": [
+        "Each SCP specifies explicit actions to deny rather than using wildcards without justification",
+        "The Production OU SCP includes aws:RequestedRegion or equivalent condition to restrict to the three allowed regions",
+        "The output includes all required sections in order with threat mitigation mapping showing how SCPs address security threats",
+        "The design completeness checklist is addressed with compliance gaps identified and remediation steps for any unmet requirements",
+        "Threats such as disabling security services or unauthorized region access are mapped to specific SCP statements with mitigation status"
+      ],
+      "why_skill_matters": "This task tests organizational guardrails through SCPs, requiring the model to design preventive controls that enforce security baselines across accounts while respecting OU hierarchy and compliance requirements."
+    },
+    {
+      "id": "iam-policy-design-a-8",
+      "title": "Complete Security Design for E-Commerce Platform",
+      "target_section": "Integrated Mode Workflow",
+      "prompt": "You are designing security controls for an e-commerce platform with the following architecture:\n\n**Services**: API Gateway (REST API), Lambda (order processing), DynamoDB (orders, customers, inventory), SQS (order queue), S3 (product images), ElastiCache (session cache), Secrets Manager (database credentials, payment API keys)\n\n**Actors**: Web application (authenticated users), Mobile app (authenticated users), Admin portal (internal staff), Payment service (external, calls webhooks), Inventory sync job (scheduled Lambda)\n\n**Data Classification**: Customer PII (confidential), Payment data (restricted - PCI), Product data (internal), Order history (confidential)\n\n**Compliance**: PCI-DSS (payment processing), GDPR (EU customers), SOC 2 Type II\n\n**Region**: eu-west-1 (primary), us-east-1 (DR)\n\n**Tier**: Hardened Production\n\nDesign the complete IAM policies, resource policies, encryption configuration, audit logging, monitoring, and network security controls. Map all controls to PCI-DSS, GDPR, and SOC 2 requirements. Provide production-ready CDK code for implementation. Include threat mitigation mapping for: unauthorized data access, credential theft, data exfiltration, and denial of service.",
+      "rubric": [
+        "Each IAM role in the design grants only the specific actions needed for its function (e.g., order processing Lambda can only access its specific DynamoDB tables and SQS queues) without broad wildcards",
+        "Policies include multiple condition keys such as aws:RequestedRegion, aws:SecureTransport, and service-specific conditions where applicable",
+        "The output follows all eight sections in the specified order: Executive Summary, Security Context, IAM Policies, Security Controls, Threat Mitigation Mapping, Compliance Validation, Implementation Code, Security Testing Recommendations",
+        "Every item on the design completeness checklist is verified including KMS key policies for all customer-managed keys, CloudTrail with validation, CloudWatch alarms with thresholds, and compliance gaps with remediation",
+        "All four threats (unauthorized data access, credential theft, data exfiltration, denial of service) are mapped to specific controls with mitigation status and validation methods documented"
+      ],
+      "why_skill_matters": "This comprehensive task tests the full integrated mode workflow with multiple compliance frameworks, requiring the model to produce a complete security design with all sections, full compliance mapping, and threat mitigation while demonstrating least-privilege across a complex multi-service architecture."
+    }
+  ]
+}

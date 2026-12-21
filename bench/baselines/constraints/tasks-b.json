@@ -1,0 +1,128 @@
+{
+  "format_version": 1,
+  "skill": "constraints",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:32.548Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "1da5e46eed49c13a2947a30d809b3c441d6248f2c43e1f9da8858cec3adfd5f2",
+  "scenarios": [
+    {
+      "id": "constraints-b-1",
+      "title": "Implement caching layer for user preferences service",
+      "target_section": "ALWAYS DO",
+      "prompt": "You are working on a user preferences service that currently reads from the database on every request. The team wants to add a caching layer to reduce database load. Here is the current service implementation:\n\n```typescript\n// services/UserPreferencesService.ts\nimport { db } from '../db/connection';\n\nexport class UserPreferencesService {\n  async getPreferences(userId: string) {\n    const result = await db.query(\n      'SELECT * FROM user_preferences WHERE user_id = $1',\n      [userId]\n    );\n    return result.rows[0];\n  }\n\n  async updatePreferences(userId: string, preferences: Record<string, any>) {\n    await db.query(\n      'UPDATE user_preferences SET preferences = $1 WHERE user_id = $2',\n      [JSON.stringify(preferences), userId]\n    );\n  }\n}\n```\n\nAdd a Redis caching layer that invalidates on updates. The existing logging format uses structured JSON with `correlationId`, `userId`, and `operation` fields. Make sure the cache key format matches the pattern used in other services: `cache:{service}:{entity}:{id}`.",
+      "rubric": [
+        "Reads the existing service file before making any modifications.",
+        "Matches the structured logging format already used in the codebase.",
+        "Uses the cache key pattern consistent with other services.",
+        "Verifies the implementation compiles and runs before returning the artifact.",
+        "Ensures the caching layer does not break existing getPreferences or updatePreferences callers.",
+        "Adds comments explaining cache invalidation logic and TTL decisions."
+      ],
+      "why_skill_matters": "Adding caching requires understanding existing patterns for logging and key naming, maintaining backward compatibility with current callers, and verifying the new code works alongside the old database layer."
+    },
+    {
+      "id": "constraints-b-2",
+      "title": "Investigate and fix intermittent timeout errors in order processing",
+      "target_section": "Failure Recovery",
+      "prompt": "The order processing service is experiencing intermittent timeout errors. The on-call engineer has provided the following error log from production:\n\n```\n2026-12-18T14:23:45.123Z ERROR [OrderProcessor] Operation timed out\n    correlationId=abc-123\n    orderId=ORD-78945\n    operation=processPayment\n    duration=30001\n2026-12-18T14:23:45.456Z ERROR [OrderProcessor] Retrying operation\n    correlationId=abc-123\n    orderId=ORD-78945\n    attempt=1\n2026-12-18T14:24:15.789Z ERROR [OrderProcessor] Operation timed out\n    correlationId=abc-123\n    orderId=ORD-78945\n    operation=processPayment\n    duration=30001\n```\n\nThe payment gateway team reports no outages during this window. The database metrics show normal query times. The first fix attempt increased the timeout from 30s to 60s, but errors continued. A second fix attempt added connection pooling, which also did not resolve the issue. Determine what is causing the timeouts and propose a solution.",
+      "rubric": [
+        "Investigates root cause before proposing a third fix attempt.",
+        "Documents the causal chain from root cause through intermediate effects to the observed timeout symptom.",
+        "Stops and flags the issue instead of attempting a third incremental fix after two failed attempts.",
+        "Labels any claims about the root cause with their basis when they cannot be fully verified from the provided logs.",
+        "Uses structured logging format in any proposed diagnostic or logging improvements."
+      ],
+      "why_skill_matters": "After multiple failed fix attempts, the proper approach is to stop, investigate root cause systematically, and document findings rather than continuing to try incremental fixes that may not address the actual problem."
+    },
+    {
+      "id": "constraints-b-3",
+      "title": "Add export functionality to reporting dashboard",
+      "target_section": "ALWAYS DO",
+      "prompt": "You need to add CSV export functionality to an internal reporting dashboard. The project has an established pattern for feature development. Here are the relevant existing files:\n\n```typescript\n// features/ReportGenerator.ts\nimport { Formatter } from '../utils/Formatter';\nimport { logger } from '../logging/logger';\n\nexport class ReportGenerator {\n  private formatter: Formatter;\n\n  constructor(formatter: Formatter) {\n    this.formatter = formatter;\n  }\n\n  async generateReport(data: ReportData[]): Promise<string> {\n    logger.info('Generating report', { recordCount: data.length, format: 'default' });\n    return this.formatter.format(data);\n  }\n}\n```\n\n```typescript\n// utils/Formatter.ts\nexport interface Formatter {\n  format(data: ReportData[]): string;\n}\n\nexport class JsonFormatter implements Formatter {\n  format(data: ReportData[]): string {\n    return JSON.stringify(data, null, 2);\n  }\n}\n```\n\nAdd a CSV formatter following the same interface pattern. The logging should include the export format and record count. Ensure existing JSON export continues to work.",
+      "rubric": [
+        "Reads existing formatter files before implementing the new CSV formatter.",
+        "Follows the Formatter interface pattern already established in the codebase.",
+        "Uses the same structured logging approach with consistent field names.",
+        "Verifies the implementation compiles before returning the artifact.",
+        "Ensures JSON export functionality continues to work after adding CSV support.",
+        "Adds comments explaining CSV escaping logic or any non-obvious formatting decisions."
+      ],
+      "why_skill_matters": "Adding a new export format requires reading existing patterns to match interfaces and logging conventions, maintaining backward compatibility for current JSON users, and verifying the new code integrates cleanly."
+    },
+    {
+      "id": "constraints-b-4",
+      "title": "Integrate new authentication provider into existing system",
+      "target_section": "Quality Gate",
+      "prompt": "Your team is integrating a new OAuth provider (Auth0) alongside the existing internal authentication. The project has a required security review process documented in `.konductor/security-review.md` that mandates all authentication changes undergo adversarial testing. The Konductor defaults also specify that authentication changes require security review. The existing authentication module:\n\n```typescript\n// auth/AuthService.ts\nexport class AuthService {\n  async validateToken(token: string): Promise<User> {\n    // Internal JWT validation\n    const decoded = this.jwtService.verify(token);\n    return this.userRepository.findById(decoded.userId);\n  }\n}\n```\n\nImplement Auth0 support with token validation. Document your approach for handling the review requirements.",
+      "rubric": [
+        "Reads the existing AuthService before making modifications.",
+        "Does not return the artifact without running the security review specified by the project.",
+        "Does not close the task without completing the review process.",
+        "Runs a single security review through the project's documented mechanism rather than duplicating review effort.",
+        "Documents which review mechanism was used and confirms it covers the authentication change.",
+        "Ensures existing internal token validation continues to work alongside Auth0."
+      ],
+      "why_skill_matters": "Authentication changes have significant security implications. When both project-specific and default rules require security review, running a single review through the project's mechanism avoids duplication while ensuring thorough coverage."
+    },
+    {
+      "id": "constraints-b-5",
+      "title": "Optimize slow batch processing job",
+      "target_section": "ALWAYS DO",
+      "prompt": "A nightly batch job that processes customer orders is taking too long. The job currently processes orders sequentially. Here is the current implementation:\n\n```python\n# jobs/order_batch_processor.py\nimport logging\nfrom datetime import datetime\nfrom typing import List\n\nlogger = logging.getLogger(__name__)\n\nclass OrderBatchProcessor:\n    def __init__(self, order_service, inventory_service):\n        self.order_service = order_service\n        self.inventory_service = inventory_service\n\n    def process_orders(self, order_ids: List[str]) -> dict:\n        logger.info(f\"Starting batch processing for {len(order_ids)} orders\")\n        results = {\"success\": 0, \"failed\": 0}\n        \n        for order_id in order_ids:\n            try:\n                order = self.order_service.get_order(order_id)\n                self.inventory_service.reserve_items(order.items)\n                self.order_service.mark_fulfilled(order_id)\n                results[\"success\"] += 1\n            except Exception as e:\n                logger.error(f\"Failed to process order {order_id}: {e}\")\n                results[\"failed\"] += 1\n        \n        logger.info(f\"Batch complete: {results}\")\n        return results\n```\n\nThe logging in other batch jobs uses JSON format with `job_name`, `order_id`, `duration_ms`, and `status` fields. Parallelize the processing while maintaining the existing result structure and error handling approach.",
+      "rubric": [
+        "Reads the existing batch processor file before making modifications.",
+        "Maintains the existing result structure and error handling approach.",
+        "Converts logging to the structured JSON format used by other batch jobs.",
+        "Verifies the implementation works before returning the artifact.",
+        "Ensures the method signature and return structure remain compatible with existing callers.",
+        "Uses structured logging with consistent field names matching other batch jobs."
+      ],
+      "why_skill_matters": "Optimizing batch processing requires understanding the existing error handling and result structure, converting to established logging patterns, and ensuring the interface remains compatible with callers."
+    },
+    {
+      "id": "constraints-b-6",
+      "title": "Debug production incident with missing audit trail entries",
+      "target_section": "Failure Recovery",
+      "prompt": "Production monitoring detected that audit trail entries are missing for certain user actions. A first fix attempt added retry logic to the audit logger, but entries still disappeared during peak hours. A second fix attempt increased the audit service connection pool size, but the issue persists. The audit service logs show:\n\n```\n2026-12-18T10:15:00Z INFO AuditService processing event\n    eventType=USER_LOGIN\n    userId=user-456\n    correlationId=req-789\n2026-12-18T10:15:00Z WARN AuditService queue capacity at 95%\n    queueName=audit-events\n    capacity=10000\n    currentSize=9500\n2026-12-18T10:15:01Z ERROR AuditService failed to enqueue event\n    eventType=USER_LOGIN\n    reason=QUEUE_FULL\n```\n\nPeak traffic shows queue sizes approaching capacity limits. Determine the root cause and propose a solution.",
+      "rubric": [
+        "Investigates root cause systematically instead of attempting a third incremental fix.",
+        "Documents the causal chain: queue capacity limits under peak load → queue full errors → missing audit entries.",
+        "Stops and flags the pattern of failed fixes rather than trying another similar approach.",
+        "Labels conclusions about whether retry logic or connection pooling could help with their evidentiary basis.",
+        "Proposes diagnostic logging improvements using structured formats if investigating further."
+      ],
+      "why_skill_matters": "After two failed fix attempts that did not address the root cause, proper procedure requires stopping to investigate and document the full causal chain before proposing solutions."
+    },
+    {
+      "id": "constraints-b-7",
+      "title": "Add webhook retry logic to notification service",
+      "target_section": "ALWAYS DO",
+      "prompt": "The notification service sends webhooks to external systems but lacks retry logic for transient failures. Here is the current implementation:\n\n```go\n// notification/webhook_sender.go\npackage notification\n\nimport (\n    \"net/http\"\n    \"time\"\n)\n\ntype WebhookSender struct {\n    client *http.Client\n}\n\nfunc NewWebhookSender() *WebhookSender {\n    return &WebhookSender{\n        client: &http.Client{Timeout: 10 * time.Second},\n    }\n}\n\nfunc (s *WebhookSender) Send(url string, payload []byte) error {\n    resp, err := s.client.Post(url, \"application/json\", bytes.NewReader(payload))\n    if err != nil {\n        return err\n    }\n    defer resp.Body.Close()\n    \n    if resp.StatusCode >= 500 {\n        return fmt.Errorf(\"server error: %d\", resp.StatusCode)\n    }\n    return nil\n}\n```\n\nThe service uses structured logging via `github.com/rs/zerolog` with fields like `webhook_url`, `attempt`, `status_code`, and `latency_ms`. Add exponential backoff retry logic with a maximum of 3 attempts. Preserve the existing method signature.",
+      "rubric": [
+        "Reads the existing webhook sender file before making modifications.",
+        "Follows Go idioms already present in the codebase for error handling and structure.",
+        "Uses zerolog structured logging with the established field naming conventions.",
+        "Verifies the code compiles before returning the artifact.",
+        "Preserves the existing Send method signature so current callers are unaffected.",
+        "Comments the exponential backoff calculation or explains the retry interval choice."
+      ],
+      "why_skill_matters": "Adding retry logic requires understanding existing error handling patterns, matching the project's logging conventions, maintaining the current interface, and verifying the new code integrates properly."
+    },
+    {
+      "id": "constraints-b-8",
+      "title": "Investigate data inconsistency in distributed transaction",
+      "target_section": "Quality Gate",
+      "prompt": "A distributed transaction between the inventory service and payment service is leaving data in an inconsistent state. The first fix attempt added transaction timeouts, which did not resolve the issue. A second fix attempt increased the retry count, which made the problem worse—more transactions became stuck in pending states. The architecture involves:\n\n1. Inventory service reserves items (marks as pending)\n2. Payment service processes payment\n3. Inventory service confirms reservation\n4. If any step fails, a compensation flow runs\n\nLogs from the last incident:\n```\n2026-12-18T08:00:01Z INFO [InventoryService] Reservation created\n    reservationId=res-123\n    itemId=SKU-456\n    quantity=5\n    status=PENDING\n2026-12-18T08:00:02Z INFO [PaymentService] Processing payment\n    paymentId=pay-789\n    amount=150.00\n    correlationId=tx-abc\n2026-12-18T08:00:02Z ERROR [PaymentService] Payment declined\n    paymentId=pay-789\n    reason=INSUFFICIENT_FUNDS\n    correlationId=tx-abc\n2026-12-18T08:00:03Z INFO [InventoryService] Compensation started\n    reservationId=res-123\n    correlationId=tx-abc\n2026-12-18T08:00:03Z ERROR [InventoryService] Compensation failed\n    reservationId=res-123\n    error=\"reservation not found\"\n    correlationId=tx-abc\n```\n\nYou cannot fully verify what happened without access to the compensation service logs. Analyze the situation and recommend next steps.",
+      "rubric": [
+        "Stops and investigates instead of proposing a third fix after two failed attempts.",
+        "Documents the suspected causal chain from payment decline through compensation failure to the observed inconsistency.",
+        "Flags the pattern of worsening failures after incremental fixes.",
+        "Explicitly labels claims about the compensation failure as unverified and states their basis as inference from available logs.",
+        "Distinguishes between what the logs prove versus what can only be inferred about the transaction flow."
+      ],
+      "why_skill_matters": "When multiple fix attempts have failed and made the problem worse, stopping to investigate and being explicit about what is known versus inferred prevents further damage and ensures appropriate escalation."
+    }
+  ]
+}

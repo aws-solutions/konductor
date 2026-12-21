@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "smithy-modeling",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:55.009Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "cb28a931ef98186778c26318bcb9ab06f41508d688730e0767d5c5103d3444bd",
+  "scenarios": [
+    {
+      "id": "smithy-modeling-a-1",
+      "title": "User authentication API with password handling",
+      "target_section": "Validation and Constraints",
+      "prompt": "Design a Smithy model for a user authentication service. The service needs a Login operation that accepts an email and password, and returns a session token. The email must match a standard email pattern. The password field will contain user credentials that should be protected in logs and error messages. The session token returned should also be treated as sensitive data. Create the complete model with the service definition, operation, input/output structures, and appropriate validation traits.",
+      "rubric": [
+        "The model defines a Password shape with the @sensitive trait applied to the shape definition itself",
+        "The model defines a SessionToken shape with the @sensitive trait applied to the shape definition itself",
+        "The LoginInput structure uses the sensitive Password shape for the password member",
+        "The LoginOutput structure uses the sensitive SessionToken shape for the session token member",
+        "The @sensitive trait is not applied to any structure member directly"
+      ],
+      "why_skill_matters": "Properly marking sensitive data ensures credentials and tokens are redacted in logs, protecting user privacy and preventing credential leaks in debugging output and error messages."
+    },
+    {
+      "id": "smithy-modeling-a-2",
+      "title": "Payment processing API with card data",
+      "target_section": "Validation and Constraints",
+      "prompt": "Create a Smithy model for a payment processing service. The service needs a ProcessPayment operation that takes a credit card number, CVV code, and cardholder name, along with the payment amount. The credit card number and CVV are sensitive financial data that must be protected. The operation should return a transaction ID and confirmation. Include appropriate validation for the amount (must be positive) and model all the data structures with proper security considerations for the financial data.",
+      "rubric": [
+        "The model defines a CreditCardNumber shape with the @sensitive trait applied to the shape definition",
+        "The model defines a CVV shape with the @sensitive trait applied to the shape definition",
+        "The ProcessPaymentInput structure uses the sensitive shapes for card number and CVV members",
+        "The @sensitive trait is applied to shape definitions, not to structure members directly",
+        "The model includes appropriate validation such as @range for the payment amount"
+      ],
+      "why_skill_matters": "Credit card data is highly sensitive PII that must be marked properly to ensure PCI compliance and prevent exposure of financial information in logs, traces, and error messages."
+    },
+    {
+      "id": "smithy-modeling-a-3",
+      "title": "Healthcare patient API with medical records",
+      "target_section": "Validation and Constraints",
+      "prompt": "Design a Smithy model for a healthcare patient records service. The service needs a GetPatientRecord operation that retrieves a patient's medical information including their Social Security Number, medical record number, and health conditions. All patient identification numbers and health data are protected health information under privacy regulations. The operation takes a patient ID and returns the full patient record. Model this with proper protection for all PII and PHI fields.",
+      "rubric": [
+        "The model defines a SocialSecurityNumber shape with the @sensitive trait applied to the shape definition",
+        "The model defines a MedicalRecordNumber shape with the @sensitive trait applied to the shape definition",
+        "The PatientRecord structure uses the sensitive shapes for SSN and medical record number members",
+        "The @sensitive trait is not applied to any structure member directly",
+        "The model demonstrates understanding that patient identifiers are PII requiring protection"
+      ],
+      "why_skill_matters": "Healthcare data is subject to strict privacy regulations like HIPAA. Properly marking PHI ensures patient information is redacted in logs and debugging output, maintaining compliance and patient trust."
+    },
+    {
+      "id": "smithy-modeling-a-4",
+      "title": "API key management service",
+      "target_section": "Validation and Constraints",
+      "prompt": "Create a Smithy model for an API key management service. The service needs a CreateApiKey operation that generates and returns a new API key and secret for a given service name. The operation should also support a RegenerateSecret operation that takes an existing API key ID and returns a new secret. Both the API key and the secret token are sensitive credentials that should never be exposed in logs. Design the complete service with proper handling of these credential types.",
+      "rubric": [
+        "The model defines an ApiKey shape with the @sensitive trait applied to the shape definition",
+        "The model defines a SecretToken shape with the @sensitive trait applied to the shape definition",
+        "The output structures use the sensitive shapes for API key and secret members",
+        "The @sensitive trait is applied to shape definitions, not to structure members",
+        "All credential-like fields in the model use appropriately marked sensitive shapes"
+      ],
+      "why_skill_matters": "API keys and secrets are authentication credentials that must be protected to prevent unauthorized access. Marking them sensitive ensures they are redacted in logs and prevents accidental credential exposure."
+    },
+    {
+      "id": "smithy-modeling-a-5",
+      "title": "User profile service with personal data",
+      "target_section": "Validation and Constraints",
+      "prompt": "Design a Smithy model for a user profile management service. The service needs UpdateProfile and GetProfile operations. The profile contains the user's email, phone number, home address, and date of birth. The phone number and address are personally identifiable information that should be protected. The email needs format validation. Create the complete model with proper data types, validation for the email, and appropriate protection for the PII fields that could identify a specific individual.",
+      "rubric": [
+        "The model defines a PhoneNumber shape with the @sensitive trait applied to the shape definition",
+        "The model defines an Address shape with the @sensitive trait applied to the shape definition",
+        "The Profile structure uses the sensitive shapes for phone number and address members",
+        "The @sensitive trait is not applied to any structure member directly",
+        "The model includes @pattern validation for the email field"
+      ],
+      "why_skill_matters": "Phone numbers and addresses are PII that can identify specific individuals. Marking them sensitive protects user privacy and ensures compliance with data protection regulations like GDPR and CCPA."
+    },
+    {
+      "id": "smithy-modeling-a-6",
+      "title": "OAuth token service",
+      "target_section": "Validation and Constraints",
+      "prompt": "Create a Smithy model for an OAuth token service. The service needs an ExchangeAuthorizationCode operation that takes an authorization code and client credentials, and returns an access token, refresh token, and expiration time. The authorization code, access token, and refresh token are all sensitive OAuth credentials. The client needs to provide a client ID and client secret. Design the complete service with proper types for all OAuth-related fields and appropriate protection for all credentials involved in the OAuth flow.",
+      "rubric": [
+        "The model defines an AccessToken shape with the @sensitive trait applied to the shape definition",
+        "The model defines a RefreshToken shape with the @sensitive trait applied to the shape definition",
+        "The model defines a ClientSecret shape with the @sensitive trait applied to the shape definition",
+        "The model defines an AuthorizationCode shape with the @sensitive trait applied to the shape definition",
+        "The @sensitive trait is applied to shape definitions, not to structure members directly"
+      ],
+      "why_skill_matters": "OAuth tokens and secrets are security credentials that provide authentication and authorization. Marking them sensitive prevents exposure in logs and error messages, protecting the security of the OAuth flow."
+    },
+    {
+      "id": "smithy-modeling-a-7",
+      "title": "Banking account service with financial PII",
+      "target_section": "Validation and Constraints",
+      "prompt": "Design a Smithy model for a banking account service. The service needs a CreateAccount operation that takes a customer's full name, Social Security Number, date of birth, and initial deposit amount. It should return an account number and routing number. The GetAccountBalance operation takes an account number and returns the current balance. The SSN, account number, and routing number are all sensitive financial identifiers that must be protected. Model the complete service with proper security handling.",
+      "rubric": [
+        "The model defines an AccountNumber shape with the @sensitive trait applied to the shape definition",
+        "The model defines a RoutingNumber shape with the @sensitive trait applied to the shape definition",
+        "The model defines a SocialSecurityNumber shape with the @sensitive trait applied to the shape definition",
+        "The @sensitive trait is applied to shape definitions, not to structure members",
+        "All financial identifier types in the model use appropriately marked sensitive shapes"
+      ],
+      "why_skill_matters": "Bank account numbers, routing numbers, and SSNs are highly sensitive financial identifiers. Proper marking ensures they are redacted in logs, preventing financial fraud and maintaining regulatory compliance."
+    },
+    {
+      "id": "smithy-modeling-a-8",
+      "title": "Customer support ticket service with contact info",
+      "target_section": "Validation and Constraints",
+      "prompt": "Create a Smithy model for a customer support ticket system. The service needs CreateTicket and GetTicket operations. A ticket contains the customer's email, phone number for callback, a description of their issue, and a priority level. The customer may also provide an alternate contact email. Phone numbers are PII that should be protected. Create the model with an enum for priority levels, email validation, and proper handling of the phone number field as sensitive data.",
+      "rubric": [
+        "The model defines a PhoneNumber shape with the @sensitive trait applied to the shape definition",
+        "The Ticket structure uses the sensitive PhoneNumber shape for the callback phone member",
+        "The @sensitive trait is applied to the PhoneNumber shape definition, not to a structure member",
+        "The model includes @pattern validation for email fields",
+        "The model defines an enum shape for the priority level field"
+      ],
+      "why_skill_matters": "Customer phone numbers are PII that should be protected in support systems. Marking them sensitive ensures customer privacy is maintained in logs and debugging output during support operations."
+    }
+  ]
+}

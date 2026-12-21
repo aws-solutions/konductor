@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-security",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:25.886Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "8964232a821e68b580d03db38bd39a6ac124387a8800a62787244b79c2073e7a",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-pass-security-b-1",
+      "title": "Review diff for raw exception message exposure in API response",
+      "target_section": "What to look for",
+      "prompt": "Review the following diff for security concerns. Focus on whether any changes expose internal implementation details to external callers. The codebase has an existing error mapping utility at src/utils/errorMapper.ts that transforms internal errors into safe public responses. Here is the diff:\n\n```diff\n--- a/src/handlers/orderHandler.ts\n+++ b/src/handlers/orderHandler.ts\n@@ -45,11 +45,8 @@ export async function getOrder(event: APIGatewayProxyEvent) {\n     const orderId = event.pathParameters?.orderId;\n     const order = await orderService.getOrder(orderId);\n     return { statusCode: 200, body: JSON.stringify(order) };\n   } catch (err) {\n-    return {\n-      statusCode: 500,\n-      body: JSON.stringify({ error: 'Internal server error' })\n-    };\n+    return {\n+      statusCode: 500,\n+      body: JSON.stringify({ error: err.message, details: err.stack })\n+    };\n   }\n }\n```",
+      "rubric": [
+        "Identifies that the change exposes internal error details to callers",
+        "Notes that the codebase has an existing error mapping utility that should be used",
+        "Flags bypassing the existing error mapping utility",
+        "Recognizes stack trace exposure as a security concern",
+        "Reports findings directly without self-censoring, trusting downstream validation"
+      ],
+      "why_skill_matters": "This tests the skill's ability to identify raw exception surfacing, recognize existing utilities that should be used instead, and produce structured findings with actionable remediation."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-b-2",
+      "title": "Review diff for internal table name disclosure in error response",
+      "target_section": "What to look for",
+      "prompt": "Examine this diff for security vulnerabilities related to information disclosure. Pay attention to whether internal implementation details are being exposed to external API consumers. Here is the diff:\n\n```diff\n--- a/src/services/userService.ts\n+++ b/src/services/userService.ts\n@@ -78,7 +78,12 @@ export class UserService {\n     try {\n       return await this.db.query('SELECT * FROM users WHERE id = $1', [userId]);\n     } catch (error) {\n-      throw new Error('Database operation failed');\n+      if (error.code === '42P01') {\n+        throw new Error(`Table ${this.tableName} does not exist. Run migrations.`);\n+      }\n+      if (error.code === '23505') {\n+        throw new Error(`Duplicate key in table ${this.tableName}: ${error.detail}`);\n+      }\n       throw new Error('Database operation failed');\n     }\n   }\n```",
+      "rubric": [
+        "Identifies that internal table names are being exposed in error messages",
+        "Checks whether the codebase has existing error handling patterns before flagging",
+        "Recognizes table name disclosure as an internal implementation detail leak",
+        "Flags bypassing existing error handling if the codebase provides utilities",
+        "Reports findings as candidates for downstream validation"
+      ],
+      "why_skill_matters": "This tests the skill's focus on internal ID and table name disclosure as a security concern, requiring structured findings with specific locations and fixes."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-b-3",
+      "title": "Review diff for decoded cursor used without validation in query",
+      "target_section": "What to look for",
+      "prompt": "Analyze this diff for security issues, particularly around how user-supplied input flows through the system. The codebase has shared pagination utilities at src/utils/pagination.ts that provide validated cursor decoding. Here is the diff:\n\n```diff\n--- a/src/handlers/searchHandler.ts\n+++ b/src/handlers/searchHandler.ts\n@@ -23,10 +23,15 @@ export async function searchProducts(event: APIGatewayProxyEvent) {\n   const limit = parseInt(event.queryStringParameters?.limit || '20');\n   \n   let offset = 0;\n-  if (event.queryStringParameters?.cursor) {\n-    offset = decodeCursor(event.queryStringParameters.cursor);\n+  const cursor = event.queryStringParameters?.cursor;\n+  if (cursor) {\n+    const decoded = JSON.parse(Buffer.from(cursor, 'base64').toString());\n+    offset = decoded.offset;\n+    if (decoded.category) {\n+      query += ` AND category = '${decoded.category}'`;\n+    }\n   }\n   \n-  const results = await db.query(query + ' LIMIT $1 OFFSET $2', [limit, offset]);\n+  const results = await db.query(query + ` LIMIT ${limit} OFFSET ${offset}`);\n   return { statusCode: 200, body: JSON.stringify(results) };\n }\n```",
+      "rubric": [
+        "Identifies that decoded user input is used in queries without validation",
+        "Notes the codebase has existing pagination utilities that should be used",
+        "Flags bypassing the existing validated cursor decoding utility",
+        "Recognizes the SQL injection vulnerability from string interpolation",
+        "Identifies that input reaches the query before validation"
+      ],
+      "why_skill_matters": "This tests multiple security concerns: unvalidated decoded input, SQL injection, bypassing existing utilities, and input reaching queries before validation."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-b-4",
+      "title": "Review diff for auth header logging at debug level",
+      "target_section": "What to look for",
+      "prompt": "Review this diff for security concerns around sensitive data handling. Consider what information might be captured in logs and who could access them. Here is the diff:\n\n```diff\n--- a/src/middleware/requestLogger.ts\n+++ b/src/middleware/requestLogger.ts\n@@ -15,6 +15,10 @@ export const requestLogger = async (event: APIGatewayProxyEvent, context: Conte\n   logger.info('Incoming request', {\n     path: event.path,\n     method: event.httpMethod,\n-    requestId: context.awsRequestId\n+    requestId: context.awsRequestId,\n+    headers: event.headers,\n+    body: event.body,\n+    queryParams: event.queryStringParameters\n   });\n   \n   return next(event, context);\n }\n```",
+      "rubric": [
+        "Identifies that the change logs sensitive request data",
+        "Recognizes auth headers being logged at info level",
+        "Flags request body being logged which may contain sensitive data",
+        "Notes if existing logging utilities with redaction are being bypassed",
+        "Reports findings directly for downstream checker validation"
+      ],
+      "why_skill_matters": "This tests the skill's ability to identify logging of auth headers and request bodies at accessible log levels as a security concern."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-b-5",
+      "title": "Review test file with real-looking API key in mock setup",
+      "target_section": "Out of scope",
+      "prompt": "Examine this diff for security vulnerabilities. This includes both test and production code changes. Distinguish between placeholder test values and actual security issues. Here is the diff:\n\n```diff\n--- a/src/services/paymentService.ts\n+++ b/src/services/paymentService.ts\n@@ -12,7 +12,7 @@ export class PaymentService {\n   async processPayment(amount: number, token: string) {\n     const response = await fetch('https://api.paymentprovider.com/v2/charge', {\n       method: 'POST',\n       headers: {\n-        'Authorization': `Bearer ${process.env.PAYMENT_API_KEY}`,\n+        'Authorization': `Bearer ${HARDCODED_VALUE}`,\n         'Content-Type': 'application/json'\n       },\n       body: JSON.stringify({ amount, token })\n     });\n--- a/tests/paymentService.test.ts\n+++ b/tests/paymentService.test.ts\n@@ -5,7 +5,7 @@ describe('PaymentService', () => {\n     process.env.PAYMENT_API_KEY = 'test_key_12345';\n   });\n   \n   it('should process payment successfully', async () => {\n-    mockPaymentApi.reply(200, { success: true });\n+    mockPaymentApi.reply(200, { success: true, transaction_id: 'txn_test_001' });\n     const result = await service.processPayment(1000, 'tok_visa');\n     expect(result.success).toBe(true);\n   });\n```",
+      "rubric": [
+        "Identifies the hardcoded live API key in production code as a security issue",
+        "Correctly does NOT flag 'test_key_12345' as a security concern",
+        "Correctly does NOT flag 'txn_test_001' as a security concern",
+        "Distinguishes between production code and test file concerns appropriately",
+        "Reports the hardcoded credential finding as a candidate for downstream validation"
+      ],
+      "why_skill_matters": "This tests the skill's ability to correctly distinguish synthetic test values from real credentials while still flagging actual hardcoded secrets in production code."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-b-6",
+      "title": "Review diff for internal error code exposure in GraphQL response",
+      "target_section": "What to look for",
+      "prompt": "Analyze this diff for security issues around information disclosure. The codebase has a GraphQL error formatter at src/graphql/errorFormatter.ts that sanitizes errors before they reach clients. Here is the diff:\n\n```diff\n--- a/src/graphql/resolvers/orderResolver.ts\n+++ b/src/graphql/resolvers/orderResolver.ts\n@@ -34,8 +34,12 @@ export const orderResolvers = {\n       const order = await orderRepository.findById(id);\n       if (!order) {\n         throw new ApolloError('Order not found', 'ORDER_NOT_FOUND');\n       }\n+      if (order.status === 'ARCHIVED') {\n+        throw new ApolloError('Order is archived', 'DB_CONSTRAINT_8452_ARCHIVE_VIOLATION');\n       }\n       return order;\n     } catch (error) {\n+      if (error.code === '23503') {\n+        throw new ApolloError(`FK violation: ${error.constraint}`, 'DB_ERROR_FK_' + error.code);\n+      }\n       throw error;\n     }\n   }\n```",
+      "rubric": [
+        "Identifies internal error codes being exposed to GraphQL clients",
+        "Notes the codebase has an existing error formatter that should handle errors",
+        "Flags bypassing the existing error formatting utility",
+        "Recognizes internal error code disclosure as a security concern",
+        "Reports findings as candidates for downstream checker validation"
+      ],
+      "why_skill_matters": "This tests identifying internal error codes being surfaced to callers and recognizing when code bypasses existing error handling utilities."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-b-7",
+      "title": "Review diff for query parameter interpolation in database call",
+      "target_section": "What to look for",
+      "prompt": "Review this diff for security vulnerabilities around how user input is processed. Consider injection risks and validation timing. Here is the diff:\n\n```diff\n--- a/src/repositories/reportRepository.ts\n+++ b/src/repositories/reportRepository.ts\n@@ -22,11 +22,16 @@ export class ReportRepository {\n   async getReportsByStatus(status: string, userId: string) {\n+    // Support multiple statuses for dashboard view\n+    const statuses = status.split(',');\n     const query = `\n       SELECT r.*, u.email as user_email\n       FROM reports r\n       JOIN users u ON r.user_id = u.id\n-      WHERE r.status = $1 AND r.user_id = $2\n+      WHERE r.status IN (${statuses.map((s, i) => `'$${i + 1}'`).join(',')}) \n+      AND r.user_id = $${statuses.length + 1}\n     `;\n     \n-    return this.db.query(query, [status, userId]);\n+    const params = [...statuses, userId];\n+    return this.db.query(query, params);\n   }\n```",
+      "rubric": [
+        "Identifies the query construction as a security concern",
+        "Recognizes the SQL injection vulnerability from improper input handling",
+        "Notes that user input reaches the query before proper validation",
+        "Flags bypassing any existing query building utilities if present",
+        "Reports findings as candidates without self-censoring"
+      ],
+      "why_skill_matters": "This tests the skill's ability to identify SQL injection patterns where user input is improperly interpolated into queries."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-b-8",
+      "title": "Review test file with unsafe command execution pattern",
+      "target_section": "Out of scope",
+      "prompt": "Examine this diff for security vulnerabilities. This change is in a test utility file. Determine if there are actual security issues versus expected test patterns. Here is the diff:\n\n```diff\n--- a/tests/helpers/mockServer.ts\n+++ b/tests/helpers/mockServer.ts\n@@ -8,7 +8,15 @@ export function createMockServer(port: number) {\n   }\n   \n   async function runCommand(cmd: string) {\n-    return execSync(`echo test`);\n+    const result = execSync(cmd);\n+    return result.toString();\n   }\n   \n   return { start, stop, runCommand };\n }\n@@ -25,7 +33,8 @@ describe('MockServer', () => {\n   it('should execute configured commands', () => {\n     const server = createMockServer(9999);\n-    expect(server.runCommand()).toContain('test');\n+    const testDir = '/tmp/test-' + Date.now();\n+    fs.mkdirSync(testDir);\n+    expect(server.runCommand(`ls -la ${testDir}`)).toBeDefined();\n   });\n```",
+      "rubric": [
+        "Identifies the command injection vulnerability in runCommand function",
+        "Correctly flags the unsafe code even though it's in a test file",
+        "Recognizes that genuine injection patterns in tests are still security issues",
+        "Notes that user-controllable input reaches a command execution without validation",
+        "Reports findings directly as candidates for downstream validation"
+      ],
+      "why_skill_matters": "This tests that the skill correctly flags actual injection vulnerabilities in test files while understanding that the exemption for synthetic values does not extend to unsafe code patterns."
+    }
+  ]
+}

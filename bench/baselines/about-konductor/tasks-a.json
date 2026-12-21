@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "about-konductor",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:23.145Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "e4639d6be7f53ee62764d82b98b6737bc61dc83f1592abd386b1f9bbd6e4d84f",
+  "scenarios": [
+    {
+      "id": "about-konductor-a-1",
+      "title": "Explaining the routing model",
+      "target_section": "3. Start a session",
+      "prompt": "I just cloned the repository and built the CLI. I'm looking at the documentation and I see mentions of specialist agents, SOPs, and skills. Before I start my first session, I want to understand how I'm supposed to interact with this system. Do I need to learn the names of all the different specialists and pick the right one for each task? What's the actual workflow for getting work done once I'm at the prompt?",
+      "rubric": [
+        "The response discourages invoking specialist agents directly.",
+        "The response states that naming agents is optional, not required.",
+        "The response describes the orchestrator routing to SOPs and agents.",
+        "The response explains that agents draw on skills to perform work.",
+        "The response clarifies that install deploys artifacts to a target directory."
+      ],
+      "why_skill_matters": "New users often assume they must learn and invoke specialist names; this task tests whether the skill redirects them to describe outcomes instead."
+    },
+    {
+      "id": "about-konductor-a-2",
+      "title": "Understanding synth vs install",
+      "target_section": "2. Install the agent content",
+      "prompt": "I'm following the installation steps and I've reached the commands for setting up the agent content. I see two commands: `synth` and `install`. I want to make sure I understand what each one actually does before I run them. What is the difference between these two commands? Does `synth` copy files somewhere? Does `install` build something? I want to be clear on what each step contributes to the overall setup process.",
+      "rubric": [
+        "The response explains that synth builds pipeline/config artifacts from the repo root.",
+        "The response explains that install copies artifacts to a target directory.",
+        "The response indicates that the default target is $HOME unless --target is specified.",
+        "The response discourages users from trying to guess or invoke specialist agents directly.",
+        "The response states that naming agents is optional, not required."
+      ],
+      "why_skill_matters": "Users mixing up synth and install leads to broken or incomplete installs; the skill must distinguish their roles clearly."
+    },
+    {
+      "id": "about-konductor-a-3",
+      "title": "Starting a session correctly",
+      "target_section": "3. Start a session",
+      "prompt": "I've completed the installation and I'm ready to start using the system. I want to make sure I launch the session the right way. What command do I run to get started? I saw something about `--agent` in the docs but I'm not sure if I need to pass additional flags or configuration. Also, once I'm in, do I need to tell the system which kind of task I'm doing, or is there a simpler way to interact with it?",
+      "rubric": [
+        "The response indicates that users should not guess or invoke specialist agents directly.",
+        "The response states that naming agents is optional.",
+        "The response explains that the orchestrator routes to SOPs and delegates to agents.",
+        "The response explains that agents use skills to perform work.",
+        "The response clarifies that install deploys artifacts to a target directory."
+      ],
+      "why_skill_matters": "Users may try to micromanage agents at session start; the skill should teach the single entry point and outcome-based interaction."
+    },
+    {
+      "id": "about-konductor-a-4",
+      "title": "Describing outcomes without structure knowledge",
+      "target_section": "4. Give it real work",
+      "prompt": "I'm at the orchestrator prompt and I have a task I want to accomplish: reviewing the security of an API design document before we start implementing it. I don't know if there's a security specialist, or what it's called, or what the internal process looks like. I just want to get this done. Can I simply describe what I want in my own words, or do I need to figure out the right terminology and names for the internal components before I ask? What's the right way to phrase my request?",
+      "rubric": [
+        "The response discourages trying to guess or invoke specialist agents directly.",
+        "The response states that users can describe outcomes without knowing internal structure.",
+        "The response explains that the orchestrator picks SOPs and delegates to agents.",
+        "The response explains that agents draw on skills to do the work.",
+        "The response indicates that install copies artifacts to a target directory."
+      ],
+      "why_skill_matters": "Users often feel they must learn internal terminology before using the system; the skill should reassure them that plain outcome descriptions suffice."
+    },
+    {
+      "id": "about-konductor-a-5",
+      "title": "Understanding the three-layer model",
+      "target_section": "5. The model, in one paragraph",
+      "prompt": "I've been reading through the documentation and I keep seeing references to SOPs, agents, and skills. I'm trying to build a mental model of how these pieces fit together. What's the relationship between them? Does an agent contain SOPs, or do SOPs contain agents? Where do skills fit in? I want a clear explanation of the hierarchy or architecture so I can reason about what's happening when I submit a request.",
+      "rubric": [
+        "The response explains that SOPs define named multi-step procedures.",
+        "The response explains that agents own SOPs and perform the work.",
+        "The response explains that skills are on-demand knowledge modules used by agents.",
+        "The response discourages users from trying to guess or invoke specialist agents directly.",
+        "The response states that naming agents is optional, not required."
+      ],
+      "why_skill_matters": "Users confused about SOP/agent/skill relationships may try to interact with components directly; clarity here supports correct usage."
+    },
+    {
+      "id": "about-konductor-a-6",
+      "title": "Installing to a custom location",
+      "target_section": "2. Install the agent content",
+      "prompt": "I'm working on a shared development server and I want to install the agent content into a specific directory under `/opt` instead of my home directory. I see that the default install goes to `$HOME`, but I need to control where things land. How do I specify a custom installation target? Do I need to modify the configuration files, or is there a command-line option? Also, does `synth` need to know about the target location, or does only `install` care?",
+      "rubric": [
+        "The response explains that synth builds artifacts from the repo root.",
+        "The response explains that install copies artifacts to a target, which defaults to $HOME.",
+        "The response indicates that a custom target can be specified with --target.",
+        "The response discourages users from trying to guess or invoke specialist agents directly.",
+        "The response states that naming agents is optional, not required."
+      ],
+      "why_skill_matters": "Users targeting non-default directories need to know the `--target` option exists and applies only to install, not synth."
+    },
+    {
+      "id": "about-konductor-a-7",
+      "title": "Asking about available capabilities",
+      "target_section": "3. Start a session",
+      "prompt": "I want to understand what my installation actually supports before I start working. I know that different setups might have different agents and skills installed depending on what was configured. How do I find out what's currently available in my environment? Is there a command I can run to see the list, or do I need to check configuration files? Also, should I memorize this list, or is there a better way to interact with the system that doesn't require knowing it?",
+      "rubric": [
+        "The response discourages trying to guess or invoke specialist agents directly.",
+        "The response states that naming agents is optional, not required.",
+        "The response explains that the orchestrator routes to SOPs and delegates to agents.",
+        "The response explains that agents draw on skills to perform work.",
+        "The response clarifies that install deploys artifacts to a target directory."
+      ],
+      "why_skill_matters": "Users may want to enumerate available agents before working; the skill should point to `/prompts` or `/help` while reinforcing that memorizing the list isn't necessary."
+    },
+    {
+      "id": "about-konductor-a-8",
+      "title": "Submitting a complex multi-phase task",
+      "target_section": "4. Give it real work",
+      "prompt": "I have a substantial piece of work I need help with: designing and implementing a new feature that involves API changes, database migrations, backend logic, and a frontend component. I'm at the orchestrator prompt and I'm tempted to break this down myself and figure out which specialists handle each piece. But I'm not sure if that's the right approach. Should I be naming specific agents for each phase, or can I just describe the overall outcome I want and let the system figure out the breakdown? What's the intended workflow for a request like this?",
+      "rubric": [
+        "The response discourages trying to guess or invoke specialist agents directly.",
+        "The response states that users don't have to know internal structure to use the system.",
+        "The response explains that the orchestrator picks SOPs and delegates to agents.",
+        "The response explains that agents draw on skills to perform work.",
+        "The response clarifies that install deploys artifacts to a target directory."
+      ],
+      "why_skill_matters": "Complex tasks tempt users to micromanage routing; the skill should reinforce that the orchestrator handles decomposition and routing automatically."
+    }
+  ]
+}

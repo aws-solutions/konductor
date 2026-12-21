@@ -1,0 +1,128 @@
+{
+  "format_version": 1,
+  "skill": "design-quality-check",
+  "batch": "b",
+  "generated_at": "2026-12-19T01:55:06.511Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@7891ef72",
+  "rules_sha256": "6ef12ab13b670128da04dc95515b322fed63ffb21858654d84e34024e55135c3",
+  "scenarios": [
+    {
+      "id": "design-quality-check-b-1",
+      "title": "Accurate Technical Ranges Not Flagged",
+      "target_section": "Pitfalls",
+      "prompt": "A colleague asked me to review this design document section for quality issues. Please check it and report any problems you find with specific locations and types. Here's the document:\n\n---\n## Solution Overview\n\nWe will implement a caching layer using Redis. Based on our preliminary testing, Redis GET operations typically complete in 0.5-2ms under normal load conditions. The cache hit ratio generally falls between 80-95% for read-heavy workloads. Connection pool sizes of 10-50 connections usually provide optimal throughput for this pattern. Memory usage per cached item ranges from 100 bytes to 5KB depending on the data type.\n\nThe system will handle 1000-5000 requests per second during peak hours. Response times for cache hits should remain under 10ms in most cases. We expect the 95th percentile latency to be between 5-15ms when the cache is warm.\n\n---\n\nWhat quality issues exist in this document section?",
+      "rubric": [
+        "Does not flag 'typically complete in 0.5-2ms' as a hedge word issue",
+        "Does not flag 'generally falls between 80-95%' as problematic hedging",
+        "Does not flag 'usually provide' combined with a range as a hedge issue",
+        "Does not flag 'ranges from 100 bytes to 5KB' as hedging",
+        "Does not flag 'should remain under 10ms in most cases' as hedging when it provides a concrete threshold",
+        "Correctly identifies that technical ranges with qualifiers are not false hedging"
+      ],
+      "why_skill_matters": "This tests the critical distinction between problematic hedge words and legitimate technical uncertainty expressed as ranges, preventing false positives that would penalize accurate engineering communication."
+    },
+    {
+      "id": "design-quality-check-b-2",
+      "title": "Qualitative Rationale Needs No Evidence URLs",
+      "target_section": "Pitfalls",
+      "prompt": "I need a quality assessment of this design document. Please analyze it and list all issues with their types and locations. Here's the complete document:\n\n---\n# User Authentication Redesign\n\n## Problem\nOur current session-based authentication doesn't support mobile apps well and causes friction during password resets.\n\n## Solution Overview\nWe will migrate to JWT-based authentication because JWTs are stateless, work better with mobile clients, and simplify our microservices architecture. The self-contained nature of tokens eliminates database lookups on each request. This approach aligns with industry best practices for modern web applications.\n\n## How It Works\nThe system issues short-lived access tokens (15 minutes) and longer-lived refresh tokens (7 days). When an access token expires, the client uses the refresh token to obtain a new one.\n\n```\n[Client] -> [Auth Service] : Login\n[Auth Service] -> [Client] : Access + Refresh Tokens\n[Client] -> [API Gateway] : Request + Access Token\n[API Gateway] -> [Client] : Response\n```\n\n## Implementation Plan\nPhase 1: Build auth service (2 weeks)\nPhase 2: Migrate existing users (1 week)\nPhase 3: Deprecate old system (1 week)\n\n---\n\nWhat quality issues does this document have?",
+      "rubric": [
+        "Does not flag 'aligns with industry best practices' as an unsupported claim requiring evidence URL",
+        "Does not flag 'eliminates database lookups' as requiring evidence URL when it is qualitative rationale",
+        "Does not flag 'work better with mobile clients' as an unsupported quantitative claim",
+        "Correctly distinguishes qualitative design rationale from quantitative assertions",
+        "Does not require URLs or measurements for architectural justification statements"
+      ],
+      "why_skill_matters": "This tests that the checker correctly limits evidence requirements to quantitative claims only, avoiding false flags on legitimate qualitative design reasoning."
+    },
+    {
+      "id": "design-quality-check-b-3",
+      "title": "Complete Short Document Scores Well",
+      "target_section": "Pitfalls",
+      "prompt": "Please evaluate this design document for quality and provide a score with all issues identified. Here's the document:\n\n---\n# API Rate Limiting\n\n## Problem\nWe're experiencing abuse from a few clients overwhelming our API with requests, causing degraded performance for legitimate users.\n\n## Requirements\n- Limit requests per API key to 100/minute\n- Return 429 status when exceeded\n- Implement sliding window algorithm\n\n## Solution Overview\nUse Redis to track request counts per API key with TTL-based expiration. Implement sliding window as a sorted set of timestamps.\n\n## How It Works\n```\nRequest arrives -> Check Redis for key -> If count < limit, increment and proceed\n                                    -> If count >= limit, return 429\n```\n\n## Implementation Plan\n1. Add rate limiting middleware (3 days)\n2. Configure Redis keys (1 day)\n3. Add monitoring dashboard (2 days)\n\n---\n\nWhat is the quality score and what issues exist?",
+      "rubric": [
+        "Scores the document at 4 or 5 despite its brevity",
+        "Does not penalize the document for being concise",
+        "Recognizes all required sections are present based on content",
+        "Does not flag missing sections that are conditional or not required",
+        "Correctly identifies that completeness matters more than length"
+      ],
+      "why_skill_matters": "This tests the principle that brevity is not penalized, and a complete short document should score higher than a verbose incomplete one."
+    },
+    {
+      "id": "design-quality-check-b-4",
+      "title": "Non-Standard Headings Still Match Sections",
+      "target_section": "Pitfalls",
+      "prompt": "Check this design document for quality issues and provide a full assessment with score. Here's the document:\n\n---\n# Migration to Cloud Infrastructure\n\n## Context and Motivation\nOur on-premise datacenter is reaching end-of-life. We need to reduce operational overhead and improve scalability.\n\n## What We Need\n- Migrate 50 applications within 6 months\n- Achieve 99.9% uptime during migration\n- Reduce infrastructure costs by 30%\n\n## Proposed Approach\nWe will use a lift-and-shift strategy for 80% of applications, refactoring the remaining 20% for cloud-native patterns.\n\n## Technical Architecture\nSee diagram in our internal wiki showing network topology and data flow between regions.\n\n## Roadmap and Timeline\nQ1: Pilot migration (5 apps)\nQ2: Wave 1 (20 apps)\nQ3: Wave 2 (15 apps)\nQ4: Wave 3 (10 apps)\n\n---\n\nWhat quality issues exist and what is the score?",
+      "rubric": [
+        "Recognizes 'Context and Motivation' as the Problem/Background section",
+        "Recognizes 'What We Need' as Requirements section",
+        "Recognizes 'Proposed Approach' as Solution Overview section",
+        "Recognizes 'Technical Architecture' as How It Works section with diagram reference",
+        "Recognizes 'Roadmap and Timeline' as Implementation Plan section",
+        "Does not flag missing sections because all required sections are present under different headings"
+      ],
+      "why_skill_matters": "This tests that section matching works by content rather than exact heading names, correctly identifying required sections despite non-standard titles."
+    },
+    {
+      "id": "design-quality-check-b-5",
+      "title": "Only Defined Issue Types Affect Score",
+      "target_section": "Pitfalls",
+      "prompt": "Review this design document for quality and provide a score with issue breakdown. Here's the document:\n\n---\n# Payment Processing Service\n\n## Problem\nOur current payment system cannot handle the projected 3x growth in transaction volume next year.\n\n## Requirements\n- Process 10,000 transactions per second\n- Support 5 payment methods\n- PCI-DSS compliance\n\n## Solution Overview\nBuild a new microservice using Go for better performance. The service will use event sourcing for auditability.\n\n## How It Works\nThe payment flow is documented in FIGURE_PAYMENT_FLOW which shows the sequence from cart to confirmation.\n\n## Implementation Details\n- Core service: 6 weeks\n- Integration layer: 3 weeks\n- Testing: 2 weeks\n\n---\n\nWhat issues exist and what is the quality score?",
+      "rubric": [
+        "Reports the missing diagram as an unscored note, not an issue affecting the score",
+        "Does not count the missing figure reference as an IMPORTANT or SUGGESTION issue",
+        "Only counts defined issue types from step 3 toward the score",
+        "Correctly handles diagram reference problems as separate from the quality score",
+        "The score reflects only the seven defined issue types"
+      ],
+      "why_skill_matters": "This tests that only the explicitly defined issue types count toward the numeric score, while other problems are reported separately without affecting the score."
+    },
+    {
+      "id": "design-quality-check-b-6",
+      "title": "Circular Reasoning Detection",
+      "target_section": "Slop Detection",
+      "prompt": "Please assess the quality of this design document section and identify all issues. Here's the document:\n\n---\n# Search Service Redesign\n\n## Problem\nSearch latency is too high at 2-3 seconds per query.\n\n## Solution Overview\nWe chose Elasticsearch as our search engine because Elasticsearch is the best choice for search use cases. We considered alternatives but determined that Elasticsearch was the right option because it meets our search requirements well.\n\nFor the indexing strategy, we will use bulk indexing because bulk indexing is the recommended approach for indexing. The batch size will be 1000 documents because 1000 is an appropriate batch size.\n\n## How It Works\nData flows from the database to Elasticsearch through our indexing pipeline, which indexes data into Elasticsearch.\n\n---\n\nWhat quality issues exist in this document?",
+      "rubric": [
+        "Flags 'Elasticsearch is the best choice' as circular reasoning",
+        "Flags 'meets our search requirements well' as circular reasoning without specific justification",
+        "Flags 'bulk indexing is the recommended approach for indexing' as circular reasoning",
+        "Flags '1000 is an appropriate batch size' as circular reasoning without evidence",
+        "Correctly identifies circular reasoning as an IMPORTANT issue type",
+        "Provides concrete suggestions for resolving each circular reasoning instance"
+      ],
+      "why_skill_matters": "This tests detection of circular reasoning, a key slop type where justifications merely restate the claim without adding evidence or reasoning."
+    },
+    {
+      "id": "design-quality-check-b-7",
+      "title": "YAGNI Violation for Extensibility Abstractions",
+      "target_section": "Complexity Scoring",
+      "prompt": "Review this design document for quality issues and provide a score. Here's the document:\n\n---\n# Notification Service\n\n## Problem\nUsers need email notifications for order confirmations.\n\n## Requirements\n- Send order confirmation emails within 30 seconds\n- Support HTML and plain text formats\n- Include order details in notifications\n\n## Solution Overview\nWe will build a notification framework that supports email, SMS, push notifications, in-app messages, and webhook callbacks. The system uses a plugin architecture where each notification channel is a separate module. We're also building a template engine that supports 20+ variables even though we only need 5 currently. The event bus can handle 100 message types for future extensibility.\n\n## How It Works\n```\n[Order Service] -> [Event Bus] -> [Notification Router] -> [Channel Plugins] -> [Providers]\n```\n\n## Implementation Plan\n1. Build plugin framework (4 weeks)\n2. Create email plugin (1 week)\n3. Create SMS plugin for future use (1 week)\n4. Build template engine (2 weeks)\n\n---\n\nWhat quality issues exist and what is the score?",
+      "rubric": [
+        "Flags the SMS plugin as a YAGNI violation since no requirement calls for SMS notifications",
+        "Flags the push notification support as a YAGNI violation with no current requirement",
+        "Flags the webhook callback support as a YAGNI violation",
+        "Flags the template engine supporting 20+ variables as over-engineering when only 5 are needed",
+        "Flags the event bus handling 100 message types as unjustified complexity",
+        "Correctly identifies YAGNI violations as IMPORTANT issues"
+      ],
+      "why_skill_matters": "This tests detection of YAGNI violations where features, abstractions, or extensibility points are built without current requirements justifying them."
+    },
+    {
+      "id": "design-quality-check-b-8",
+      "title": "Unsupported Quantitative Claims Flagged",
+      "target_section": "Slop Detection",
+      "prompt": "Please evaluate this design document for quality and report all issues with the score. Here's the document:\n\n---\n# Database Migration Project\n\n## Problem\nOur MySQL database is struggling with current load.\n\n## Requirements\n- Handle 50,000 concurrent connections\n- Query response time under 100ms\n- 99.99% availability\n\n## Solution Overview\nWe will migrate to PostgreSQL because it offers 40% better query performance than MySQL. The migration will reduce our database costs by 60% based on internal analysis. Our benchmarks show PostgreSQL handles 3x more connections than MySQL with the same hardware. We expect a 25% reduction in storage requirements after migration.\n\n## How It Works\nThe migration uses pg_dump for schema and AWS DMS for ongoing replication.\n\n```\n[MySQL] -> [AWS DMS] -> [PostgreSQL]\n```\n\n## Implementation Plan\n1. Schema conversion (1 week)\n2. Data migration (2 weeks)\n3. Cutover (1 day)\n\n---\n\nWhat issues exist and what is the quality score?",
+      "rubric": [
+        "Flags '40% better query performance' as an unsupported claim without evidence URL",
+        "Flags 'reduce our database costs by 60%' as an unsupported claim",
+        "Flags 'handles 3x more connections' as an unsupported claim",
+        "Flags '25% reduction in storage requirements' as an unsupported claim",
+        "Correctly identifies unsupported quantitative claims as IMPORTANT issues",
+        "Provides suggestions to add benchmark URLs or measurement citations"
+      ],
+      "why_skill_matters": "This tests detection of unsupported quantitative claims - performance, cost, and throughput assertions that lack evidence URLs or measurements."
+    }
+  ]
+}

@@ -1,104 +1,89 @@
 {
   "format_version": 1,
   "skill": "test-coverage-analysis",
-  "skill_md_sha256": "8e817745d83de71e33a6f6a8df1a459a807fd02d1811f40a3cae028daab538d0",
-  "request_context": "A request to analyze how well an existing automated test suite covers a software project's requirements, find missing tests, and judge whether the project is ready to release.",
+  "skill_md_sha256": "fe67f5ccc1f74039475711a960a79734b9be8652824612077cae219a47006495",
+  "request_context": "Requests to evaluate test completeness against requirements and identify missing test scenarios before release.",
   "rules": [
     {
       "id": "test-coverage-analysis-r01",
-      "source_quote": "Always use test case count from test runner, not file count",
+      "source_quote": "If a calling SOP passed `stories_file`, `design_file`, `nfr_file`, `test_plan_file`, `source_dir`, `test_dir` or `output_dir`, You MUST use those values and skip the search for them.",
       "class": "useful",
-      "outcome": "Test totals and percentages are based on the number of individual test cases reported by actually running the test suite, not on the number of test files, and the answer makes clear which of the two is being quoted.",
-      "why": "One file holds many test cases, so counting files badly distorts totals and distribution percentages.",
-      "scenario_hint": "Project with many test files, each containing dozens of test cases, where the user wants coverage numbers."
+      "outcome": "Uses caller-supplied artifact paths without searching or asking when provided by a calling standard operating procedure.",
+      "why": "Avoids redundant questions and respects the caller's prior context and file location knowledge.",
+      "scenario_hint": "A CI pipeline invokes analysis with a known stories file path - the analysis uses it directly instead of searching."
     },
     {
       "id": "test-coverage-analysis-r02",
-      "source_quote": "The testing model determines what \"good coverage\" means.",
+      "source_quote": "CRITICAL:** Use Kiro's `invokeSubAgent` tool for detailed code analysis. This enables parallel analysis of different code types and provides file-level specificity.",
       "class": "useful",
-      "outcome": "The answer identifies the application's architecture (frontend, backend, serverless, microservices, full-stack) and chooses a matching testing approach, with a target split between unit, integration and end-to-end tests, before judging coverage.",
-      "why": "A single universal target misjudges suites; UI apps and backend APIs need different test balances.",
-      "scenario_hint": "React single-page app or Express API whose suite is dominated by one kind of test."
+      "outcome": "Invokes subagents to analyze code in parallel for gap identification, providing file-specific results.",
+      "why": "Parallel analysis handles large codebases efficiently and provides precise file paths for gaps.",
+      "scenario_hint": "Analyzing a microservices codebase with separate services requires concurrent analysis of each service's tests."
     },
     {
       "id": "test-coverage-analysis-r03",
-      "source_quote": "Compare Against Expected Distribution:",
+      "source_quote": "Readiness mode validates deployment readiness, checks operational requirements, and assesses production preparedness.",
       "class": "useful",
-      "outcome": "The answer compares the actual share of unit, integration and end-to-end tests with the target for that architecture, shows the differences, and says whether the suite is balanced or skewed, with advice on what to shift.",
-      "why": "Without the comparison, an imbalanced suite such as too many shallow component tests goes unnoticed.",
-      "scenario_hint": "Suite where most tests are unit-level but the application is a UI-heavy frontend."
+      "outcome": "In readiness mode, runs additional stages for deployment validation, operational checks, and production readiness assessment.",
+      "why": "Readiness mode goes beyond coverage to evaluate whether the system can safely deploy to production.",
+      "scenario_hint": "A team asks 'can we ship?' - the analysis includes release readiness gates beyond just test coverage."
     },
     {
       "id": "test-coverage-analysis-r04",
-      "source_quote": "For each acceptance criterion: find tests with matching requirement refs",
+      "source_quote": "for one module or one PR, skip Stages 3 and 8. Run Stage 5 only if Stage 1 recorded an NFR document, and Stage 6 only if Stage 1 recorded a system-design document",
       "class": "useful",
-      "outcome": "Each requirement's acceptance criteria are mapped to the specific tests that cover them, and the answer lists which criteria are covered, partially covered or have no automated test, with coverage percentages per feature.",
-      "why": "Aggregate numbers hide untested requirements that the release depends on.",
-      "scenario_hint": "User supplies user stories with acceptance criteria and asks what is not tested."
+      "outcome": "For single module or PR scope, skips distribution analysis and pattern analysis stages, only runs NFR and integration stages if documents were found.",
+      "why": "Lightweight fallback provides faster analysis for small scopes without the full multi-stage process.",
+      "scenario_hint": "Analyzing test coverage for a single feature PR doesn't require full distribution analysis across the entire codebase."
     },
     {
       "id": "test-coverage-analysis-r05",
-      "source_quote": "Performance NFRs with no load tests",
-      "class": "useful",
-      "outcome": "Non-functional requirements such as performance, security, reliability and scalability are each checked for a test of the appropriate kind, and gaps are called out, including cases where only a mismatched kind of test (e.g. a unit test for a latency target) exists.",
-      "why": "Functional tests do not prove quality targets, so these gaps would otherwise ship untested.",
-      "scenario_hint": "Project with a documented response-time or security requirement but only functional tests."
+      "source_quote": "Parse acceptance criteria from the user stories into `{ requirementId, userStory, acceptanceCriteria: [{ id, text, priority }] }`, with criteria IDs of requirement plus item (for example \"1.1\").",
+      "class": "style",
+      "outcome": "Structures parsed acceptance criteria with composite IDs combining requirement number and criterion item number.",
+      "why": "Consistent ID format enables reliable cross-referencing between criteria and tests throughout the analysis.",
+      "scenario_hint": "Parsing user stories with acceptance criteria requires a standard format for tracking coverage per criterion."
     },
     {
       "id": "test-coverage-analysis-r06",
-      "source_quote": "Integration tests use mocks instead of real services (not true integration tests)",
+      "source_quote": "Match strategies:\n1. Explicit refs in test comments (`// Tests: AC-1.1`)\n2. Test name similarity to criterion text (fuzzy match >70%)\n3. Test file location matching feature structure\n4. Test assertions matching expected behavior",
       "class": "useful",
-      "outcome": "Integration points between components and services are enumerated and each is checked for a test; the answer flags points with no test, tests covering only the success path, and tests that mock the very service they claim to integrate.",
-      "why": "Mocked or happy-path-only integration tests give false confidence about real system behavior.",
-      "scenario_hint": "Serverless or multi-service system with database, queue and auth integrations."
+      "outcome": "Uses four ordered strategies to map tests to acceptance criteria: explicit comments, fuzzy name matching, file location, and assertion behavior.",
+      "why": "Multiple strategies handle varying test documentation styles and maximize mapping coverage.",
+      "scenario_hint": "Tests may lack explicit criterion references but have names matching the requirement text."
     },
     {
       "id": "test-coverage-analysis-r07",
-      "source_quote": "Error scenarios with no negative tests",
-      "class": "useful",
-      "outcome": "The answer specifically looks for missing negative and error-path tests (invalid input, service failures, timeouts, boundary conditions) and names the places where they are absent.",
-      "why": "Happy-path-only suites miss the failures that most often hit production.",
-      "scenario_hint": "Service whose tests only exercise valid inputs and successful responses."
+      "source_quote": "Score quality from 0 to 100 as four parts of 0 to 25 each (structure, independence, assertions, patterns): Excellent 80 and up, Good 60 to 79, Fair 40 to 59, Poor below 40.",
+      "class": "style",
+      "outcome": "Calculates test quality score as sum of four 25-point categories and classifies into Excellent/Good/Fair/Poor bands.",
+      "why": "Quantified quality scoring enables objective comparison and trend tracking across test suites.",
+      "scenario_hint": "Evaluating test suite quality requires consistent scoring across multiple quality dimensions."
     },
     {
       "id": "test-coverage-analysis-r08",
-      "source_quote": "Rationale for why this test type is recommended",
-      "class": "useful",
-      "outcome": "Each gap comes with concrete advice: the file or function to test, the recommended kind of test and why, a sketch of the test, and a rough effort estimate; scenarios not worth automating get step-by-step manual test procedures.",
-      "why": "Vague advice like \"add more tests\" cannot be acted on.",
-      "scenario_hint": "Request to find missing tests and say what to write."
-    },
-    {
-      "id": "test-coverage-analysis-r09",
-      "source_quote": "Identify Low-Value Tests to Consider Removing",
-      "class": "useful",
-      "outcome": "The answer points out existing tests of little value, such as snapshot or rendering-only component tests, trivial getter tests, tests without assertions, or duplicates across levels, and suggests removing or converting them.",
-      "why": "Low-value tests inflate counts and maintenance cost without adding confidence.",
-      "scenario_hint": "Frontend suite with many shallow rendering and snapshot tests."
-    },
-    {
-      "id": "test-coverage-analysis-r10",
-      "source_quote": "No failing tests",
-      "class": "useful",
-      "outcome": "For a release-readiness question, the answer gives an explicit verdict (ready, at risk or not ready) justified by concrete conditions: failing tests, uncovered critical gaps, coverage versus targets, and test quality. Any failing test or critical gap is named as blocking.",
-      "why": "A release decision without stated gates or blockers is not actionable or defensible.",
-      "scenario_hint": "User asks \"can we ship?\" and the suite has one failing test and an untested login flow."
-    },
-    {
-      "id": "test-coverage-analysis-r11",
-      "source_quote": "Risk Score: Probability × Impact",
-      "class": "generic",
-      "outcome": "For a release assessment, the answer weighs the risks of the identified gaps by likelihood and impact and gives mitigations for the most serious ones, including what to do before release.",
-      "why": "Teams need to prioritize limited time on the gaps most likely to cause serious harm.",
-      "scenario_hint": "Any request to assess whether a project is ready for release based on its tests."
-    },
-    {
-      "id": "test-coverage-analysis-r12",
-      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
+      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION. Ask: \"Fix these issues? [y/n]\"",
       "class": "style",
-      "outcome": "Findings are ordered from most to least severe, with must-fix issues clearly separated from should-fix and optional ones, and the answer ends by asking whether the user wants the issues fixed.",
-      "why": "",
-      "scenario_hint": "Any request to analyze test coverage and report gaps."
+      "outcome": "Orders findings by severity category and prompts for confirmation to proceed with fixes.",
+      "why": "Severity ordering prioritizes critical issues and the confirmation prevents unwanted modifications.",
+      "scenario_hint": "After identifying coverage gaps, presents them in priority order and asks before making changes."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "5ef495d6b929f513c4eabe479e73bb514afd52be",
+    "subject": {
+      "sha256": "c2fa3a412bd01d2057160a99dba7df6014fc9c43c5d065f49eb5a344f9e6a895",
+      "paths": [
+        "test-coverage-analysis/SKILL.md",
+        "test-coverage-analysis/references/context-and-artifacts.md",
+        "test-coverage-analysis/references/gap-identification.md",
+        "test-coverage-analysis/references/pattern-and-readiness.md",
+        "test-coverage-analysis/references/report-templates.md",
+        "test-coverage-analysis/references/stage-details.md",
+        "test-coverage-analysis/references/usage-examples.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

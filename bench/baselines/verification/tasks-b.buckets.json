@@ -1,0 +1,234 @@
+{
+  "format_version": 1,
+  "skill": "verification",
+  "batch": "b",
+  "rules": {
+    "verification-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "verification-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "verification-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "verification-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "verification-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "verification-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "verification-r07": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "verification-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "verification-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "verification-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "verification-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "verification-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "verification-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "verification-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "verification-r06"
+      }
+    },
+    "verification-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "verification-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "verification-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "verification-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "verification-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "verification-r08"
+      }
+    },
+    "verification-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "verification-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "verification-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "verification-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "verification-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "verification-r09"
+      }
+    },
+    "verification-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "verification-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "verification-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "verification-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "verification-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "verification-r06"
+      }
+    },
+    "verification-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "verification-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "verification-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "verification-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "verification-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "verification-r06"
+      }
+    },
+    "verification-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "verification-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "verification-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "verification-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "verification-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "verification-r08"
+      }
+    },
+    "verification-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "verification-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "verification-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "verification-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "verification-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "verification-r06"
+      }
+    },
+    "verification-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "verification-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "verification-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "verification-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "verification-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "verification-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "verification-r06"
+      }
+    }
+  }
+}

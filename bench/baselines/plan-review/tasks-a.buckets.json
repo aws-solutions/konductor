@@ -1,0 +1,284 @@
+{
+  "format_version": 1,
+  "skill": "plan-review",
+  "batch": "a",
+  "rules": {
+    "plan-review-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "plan-review-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "plan-review-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "plan-review-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "plan-review-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "plan-review-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "plan-review-r07": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "plan-review-r08": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "plan-review-r09": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "plan-review-r10": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "plan-review-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "plan-review-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r11"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r11"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r11"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "plan-review-r02"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "plan-review-r11"
+      }
+    },
+    "plan-review-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r03"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "plan-review-r03"
+      }
+    },
+    "plan-review-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r01"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "plan-review-r03"
+      }
+    },
+    "plan-review-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r04"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "plan-review-r01"
+      }
+    },
+    "plan-review-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "plan-review-r01"
+      }
+    },
+    "plan-review-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r03"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "plan-review-r04"
+      }
+    },
+    "plan-review-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "plan-review-r05"
+      }
+    },
+    "plan-review-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "plan-review-r04"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "plan-review-r01"
+      }
+    }
+  }
+}

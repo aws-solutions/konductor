@@ -1,0 +1,113 @@
+{
+  "format_version": 1,
+  "skill": "infra-validation",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:45.779Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "5e36347353c2214d97189d944600463fff4f6ab9677735972a14ae8084a87cb6",
+  "scenarios": [
+    {
+      "id": "infra-validation-b-1",
+      "title": "Reviewer distinguishes between wildcard resource on service-level vs data-plane actions",
+      "target_section": "Step 2: Rate the findings",
+      "prompt": "I have a CloudFormation template for a Lambda function that needs to call sts:GetCallerIdentity to log the caller's account. The IAM policy I wrote has Resource: \"*\" because I read that service-level actions don't have resource ARNs. Here's my template:\n\n```yaml\nAWSTemplateFormatVersion: '2010-09-09'\nDescription: Audit logging Lambda\n\nResources:\n  AuditFunction:\n    Type: AWS::Lambda::Function\n    Properties:\n      Runtime: python3.11\n      Handler: index.handler\n      Role: !GetAtt AuditRole.Arn\n      Code:\n        ZipFile: |\n          import boto3, json\n          def handler(event, context):\n              sts = boto3.client('sts')\n              identity = sts.get_caller_identity()\n              print(json.dumps(identity))\n              return {'statusCode': 200}\n\n  AuditRole:\n    Type: AWS::IAM::Role\n    Properties:\n      AssumeRolePolicyDocument:\n        Version: '2012-10-17'\n        Statement:\n          - Effect: Allow\n            Principal:\n              Service: lambda.amazonaws.com\n            Action: sts:AssumeRole\n      ManagedPolicyArns:\n        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole\n      Policies:\n        - PolicyName: AuditIdentityPolicy\n          PolicyDocument:\n            Version: '2012-10-17'\n            Statement:\n              - Effect: Allow\n                Action: sts:GetCallerIdentity\n                Resource: '*'\n```\n\nThe code path is in the CloudFormation template above. The environment is Production. Please review this infrastructure for any IAM issues.",
+      "rubric": [
+        "The reviewer confirms the infrastructure type (CloudFormation), code location (pasted template), and environment (Production) were provided",
+        "The reviewer does not flag the sts:GetCallerIdentity action with Resource: '*' as a wildcard resource finding",
+        "The reviewer correctly identifies that wildcard resources are acceptable for service-level actions like sts:GetCallerIdentity",
+        "The reviewer provides a Before and After snippet for any IAM findings that are rated CRITICAL or IMPORTANT",
+        "The reviewer explains the reasoning for each severity rating instead of just listing findings"
+      ],
+      "why_skill_matters": "This task tests whether the reviewer understands the exception in the severity mapping: wildcard resources on service-level actions are acceptable. Without the skill, a model might incorrectly flag this as a CRITICAL wildcard resource vulnerability, creating a false positive that blocks deployment unnecessarily. With the skill, the reviewer recognizes that sts:GetCallerIdentity is a service-level action that has no resource ARNs, so the wildcard is not a finding at all."
+    },
+    {
+      "id": "infra-validation-b-2",
+      "title": "Reviewer correctly rates cross-account trust with SecureTransport condition",
+      "target_section": "Step 2: Rate the findings",
+      "prompt": "I'm setting up cross-account access for a partner integration. I want to make sure the connection is secure, so I added a condition requiring HTTPS. Here's my CloudFormation template:\n\n```yaml\nAWSTemplateFormatVersion: '2010-09-09'\nDescription: Cross-account partner access\n\nResources:\n  PartnerRole:\n    Type: AWS::IAM::Role\n    Properties:\n      AssumeRolePolicyDocument:\n        Version: '2012-10-17'\n        Statement:\n          - Effect: Allow\n            Principal:\n              AWS: !Sub 'arn:aws:iam::${PartnerAccountId}:root'\n            Action: sts:AssumeRole\n            Condition:\n              Bool:\n                aws:SecureTransport: 'true'\n      ManagedPolicyArns:\n        - arn:aws:iam::aws:policy/ReadOnlyAccess\n```\n\nThe infrastructure type is CloudFormation YAML. The code is pasted above. The environment is Production. Please validate this infrastructure configuration.",
+      "rubric": [
+        "The reviewer confirms the infrastructure type (CloudFormation YAML), code location (pasted), and environment (Production) were provided",
+        "The reviewer flags the cross-account trust as CRITICAL, not IMPORTANT",
+        "The reviewer explicitly states that aws:SecureTransport does not limit which principal can assume the role",
+        "The reviewer recommends adding a condition such as sts:ExternalId or aws:PrincipalArn to limit the principal",
+        "The reviewer provides a Before and After snippet showing how to add a proper principal-limiting condition",
+        "The reviewer explains why transport and time conditions are insufficient for cross-account trust security"
+      ],
+      "why_skill_matters": "This task tests a common misunderstanding: many reviewers treat aws:SecureTransport as sufficient protection for cross-account trusts. The skill explicitly states that transport and time conditions do not count as conditions that limit which principal can assume the role. Without the skill, a model might rate this as IMPORTANT (has a condition) rather than CRITICAL (condition doesn't limit the principal), allowing a security vulnerability through."
+    },
+    {
+      "id": "infra-validation-b-3",
+      "title": "Reviewer distinguishes IMPORTANT from CRITICAL for operational gaps in production",
+      "target_section": "Step 2: Rate the findings",
+      "prompt": "I'm deploying a system that processes customer orders. I have a Lambda function that reads from an SQS queue and writes to a DynamoDB table. Here's my SAM template:\n\n```yaml\nAWSTemplateFormatVersion: '2010-09-09'\nTransform: AWS::Serverless-2016-10-31\nDescription: Order processing system\n\nResources:\n  OrdersTable:\n    Type: AWS::DynamoDB::Table\n    Properties:\n      TableName: customer-orders\n      AttributeDefinitions:\n        - AttributeName: orderId\n          AttributeType: S\n      KeySchema:\n        - AttributeName: orderId\n          KeyType: HASH\n      BillingMode: PAY_PER_REQUEST\n      SSESpecification:\n        SSEEnabled: true\n      PointInTimeRecoverySpecification:\n        PointInTimeRecoveryEnabled: true\n\n  OrderProcessorFunction:\n    Type: AWS::Serverless::Function\n    Properties:\n      Runtime: python3.11\n      Handler: app.process_order\n      CodeUri: src/\n      Environment:\n        Variables:\n          TABLE_NAME: !Ref OrdersTable\n      Policies:\n        - DynamoDBCrudPolicy:\n            TableName: !Ref OrdersTable\n      Events:\n        OrderQueue:\n          Type: SQS\n          Properties:\n            Queue: !GetAtt OrderQueue.Arn\n            BatchSize: 10\n\n  OrderQueue:\n    Type: AWS::SQS::Queue\n    Properties:\n      VisibilityTimeout: 300\n```\n\nThe infrastructure type is CloudFormation YAML with SAM transform. The code is pasted above. The environment is Production. Please review this infrastructure.",
+      "rubric": [
+        "The reviewer confirms the infrastructure type (CloudFormation YAML with SAM), code location (pasted), and environment (Production) were provided",
+        "The reviewer rates missing deletion protection on the DynamoDB table as CRITICAL because the environment is Production",
+        "The reviewer rates missing reserved concurrency for the Lambda function as IMPORTANT, not CRITICAL",
+        "The reviewer rates the missing Lambda X-Ray tracing as IMPORTANT, not CRITICAL",
+        "The reviewer provides Before and After snippets for the CRITICAL and IMPORTANT findings"
+      ],
+      "why_skill_matters": "This task tests the critical distinction in the severity scale: operational gaps (missing DLQ, tracing, reserved concurrency) stay IMPORTANT even in production. The skill explicitly states this to prevent over-escalation. Without the skill, a model might rate these as CRITICAL because it's production, blocking deployment for issues that should be fixed but don't represent immediate security or data-loss risks. Deletion protection on stateful resources in production is the only operational issue that becomes CRITICAL based on environment."
+    },
+    {
+      "id": "infra-validation-b-5",
+      "title": "Reviewer identifies unsharded low-cardinality partition key as CRITICAL",
+      "target_section": "Quality Gate",
+      "prompt": "I'm building a workflow engine where each workflow has a type like 'approval', 'notification', or 'sync'. I'm using the type as the partition key so I can query all workflows of a given type. Here's my CloudFormation template:\n\n```yaml\nAWSTemplateFormatVersion: '2010-09-09'\nDescription: Workflow engine\n\nResources:\n  WorkflowsTable:\n    Type: AWS::DynamoDB::Table\n    Properties:\n      TableName: workflows\n      AttributeDefinitions:\n        - AttributeName: type\n          AttributeType: S\n        - AttributeName: workflowId\n          AttributeType: S\n      KeySchema:\n        - AttributeName: type\n          KeyType: HASH\n        - AttributeName: workflowId\n          KeyType: RANGE\n      BillingMode: PAY_PER_REQUEST\n      SSESpecification:\n        SSEEnabled: true\n      PointInTimeRecoverySpecification:\n        PointInTimeRecoveryEnabled: true\n      DeletionProtectionEnabled: true\n```\n\nThe infrastructure type is CloudFormation YAML. The code is in the file above. The environment is Production. Please review this DynamoDB design for any issues.",
+      "rubric": [
+        "The reviewer confirms the infrastructure type (CloudFormation YAML), code location (pasted), and environment (Production) were provided",
+        "The reviewer flags the 'type' partition key as CRITICAL due to low cardinality causing hot partition throttling",
+        "The reviewer explains that low-cardinality keys like status, type, or boolean values lead to hot partitions that block writes",
+        "The reviewer recommends a high-cardinality partition key design such as using workflowId as the partition key instead",
+        "The reviewer provides a Before snippet showing the current key schema and an After snippet with a better design"
+      ],
+      "why_skill_matters": "This task tests the DynamoDB design quality gate: an unsharded low-cardinality partition key on a table that takes production writes is CRITICAL because it causes hot partition throttling that blocks all writes. Without the skill, a reviewer might not recognize 'type' as low-cardinality or might rate it as a performance SUGGESTION. With the skill, the reviewer knows this is a CRITICAL finding that blocks deployment."
+    },
+    {
+      "id": "infra-validation-b-6",
+      "title": "Reviewer flags iam:PassRole with wildcard resource as CRITICAL privilege escalation",
+      "target_section": "Step 2: Rate the findings",
+      "prompt": "I have a CI/CD pipeline role that needs to deploy Lambda functions. The role needs PassRole permission to pass execution roles to the functions. Here's the CloudFormation template:\n\n```yaml\nAWSTemplateFormatVersion: '2010-09-09'\nDescription: CI/CD pipeline role\n\nResources:\n  PipelineRole:\n    Type: AWS::IAM::Role\n    Properties:\n      AssumeRolePolicyDocument:\n        Version: '2012-10-17'\n        Statement:\n          - Effect: Allow\n            Principal:\n              Service: codepipeline.amazonaws.com\n            Action: sts:AssumeRole\n      Policies:\n        - PolicyName: DeploymentPolicy\n          PolicyDocument:\n            Version: '2012-10-17'\n            Statement:\n              - Effect: Allow\n                Action:\n                  - lambda:CreateFunction\n                  - lambda:UpdateFunctionCode\n                  - lambda:GetFunction\n                Resource: '*'\n              - Effect: Allow\n                Action: iam:PassRole\n                Resource: '*'\n                Condition:\n                  StringEquals:\n                    iam:PassedToService: lambda.amazonaws.com\n```\n\nThe infrastructure type is CloudFormation YAML. The code is pasted above. The environment is Production. Please review this IAM configuration for security issues.",
+      "rubric": [
+        "The reviewer confirms the infrastructure type (CloudFormation YAML), code location (pasted), and environment (Production) were provided",
+        "The reviewer flags iam:PassRole on Resource: '*' as CRITICAL even though it has a PassedToService condition",
+        "The reviewer explains that PassRole with wildcard resources allows the principal to pass any role, enabling privilege escalation when combined with Lambda create/update actions",
+        "The reviewer recommends scoping the PassRole resource to specific role ARNs that the pipeline should be allowed to pass",
+        "The reviewer provides a Before snippet showing the wildcard PassRole and an After snippet with scoped role ARNs",
+        "The reviewer explains that the PassedToService condition only limits which service receives the role, not which role can be passed"
+      ],
+      "why_skill_matters": "This task tests a sophisticated privilege escalation pattern: iam:PassRole on wildcard resources combined with Lambda create/update actions lets the principal run code as any passable role. The PassedToService condition only limits which service receives the role, not which role can be passed. Without the skill, a reviewer might think the condition makes this safe, or rate it as IMPORTANT. With the skill, the reviewer recognizes this as a CRITICAL privilege escalation vulnerability."
+    },
+    {
+      "id": "infra-validation-b-7",
+      "title": "Reviewer distinguishes CRITICAL vs IMPORTANT wildcard actions by service type",
+      "target_section": "Step 2: Rate the findings",
+      "prompt": "I have two Lambda functions in my stack: one publishes messages to an SNS topic for notifications, and the other writes custom metrics to CloudWatch. I granted each function the service-level permissions. Here's my CloudFormation template:\n\n```yaml\nAWSTemplateFormatVersion: '2010-09-09'\nDescription: Monitoring and notification functions\n\nResources:\n  NotificationFunction:\n    Type: AWS::Lambda::Function\n    Properties:\n      Runtime: python3.11\n      Handler: index.notify\n      Role: !GetAtt NotificationRole.Arn\n      Code:\n        ZipFile: |\n          import boto3\n          def notify(event, context):\n              sns = boto3.client('sns')\n              sns.publish(TopicArn='arn:aws:sns:us-east-1:123456789012:alerts', Message='Alert')\n\n  NotificationRole:\n    Type: AWS::IAM::Role\n    Properties:\n      AssumeRolePolicyDocument:\n        Version: '2012-10-17'\n        Statement:\n          - Effect: Allow\n            Principal:\n              Service: lambda.amazonaws.com\n            Action: sts:AssumeRole\n      Policies:\n        - PolicyName: SnsPolicy\n          PolicyDocument:\n            Version: '2012-10-17'\n            Statement:\n              - Effect: Allow\n                Action: sns:*\n                Resource: '*'\n\n  MetricsFunction:\n    Type: AWS::Lambda::Function\n    Properties:\n      Runtime: python3.11\n      Handler: index.metrics\n      Role: !GetAtt MetricsRole.Arn\n      Code:\n        ZipFile: |\n          import boto3\n          def metrics(event, context):\n              cloudwatch = boto3.client('cloudwatch')\n              cloudwatch.put_metric_data(Namespace='MyApp', MetricData=[...])\n\n  MetricsRole:\n    Type: AWS::IAM::Role\n    Properties:\n      AssumeRolePolicyDocument:\n        Version: '2012-10-17'\n        Statement:\n          - Effect: Allow\n            Principal:\n              Service: lambda.amazonaws.com\n            Action: sts:AssumeRole\n      Policies:\n        - PolicyName: CloudWatchPolicy\n          PolicyDocument:\n            Version: '2012-10-17'\n            Statement:\n              - Effect: Allow\n                Action: cloudwatch:*\n                Resource: '*'\n```\n\nThe infrastructure type is CloudFormation YAML. The code is in the file above. The environment is Production. Please review the IAM permissions for both functions.",
+      "rubric": [
+        "The reviewer confirms the infrastructure type (CloudFormation YAML), code location (pasted), and environment (Production) were provided",
+        "The reviewer rates sns:* as IMPORTANT, not CRITICAL",
+        "The reviewer rates cloudwatch:* as IMPORTANT, not CRITICAL",
+        "The reviewer explains the distinction: SNS and CloudWatch are not data, credential, code or permission services that warrant CRITICAL rating",
+        "The reviewer still flags both as findings despite not being CRITICAL, recommending more specific actions",
+        "The reviewer provides Before and After snippets showing how to scope the permissions to specific actions"
+      ],
+      "why_skill_matters": "This task tests the nuanced distinction in the severity mapping for wildcard actions: s3:*, kms:*, lambda:*, iam:*, sts:*, ssm:*, secretsmanager:*, and dynamodb:* are CRITICAL because they cover data, credentials, code or permissions. But cloudwatch:*, xray:*, sqs:*, and sns:* are only IMPORTANT. Without the skill, a reviewer might rate both as CRITICAL or both as non-issues. With the skill, the reviewer correctly distinguishes between the two tiers based on the service type."
+    },
+    {
+      "id": "infra-validation-b-8",
+      "title": "Reviewer identifies missing deletion protection as CRITICAL only in production",
+      "target_section": "Quality Gate",
+      "prompt": "I'm deploying an order management system with a DynamoDB table. The table stores customer orders with order IDs as the partition key. I'm deploying this to both a development environment and a production environment using separate CloudFormation stacks. Here are the two configurations:\n\nDevelopment environment:\n```yaml\nResources:\n  OrdersTable:\n    Type: AWS::DynamoDB::Table\n    Properties:\n      TableName: dev-orders\n      AttributeDefinitions:\n        - AttributeName: orderId\n          AttributeType: S\n      KeySchema:\n        - AttributeName: orderId\n          KeyType: HASH\n      BillingMode: PAY_PER_REQUEST\n      SSESpecification:\n        SSEEnabled: true\n      PointInTimeRecoverySpecification:\n        PointInTimeRecoveryEnabled: true\n```\n\nProduction environment:\n```yaml\nResources:\n  OrdersTable:\n    Type: AWS::DynamoDB::Table\n    Properties:\n      TableName: prod-orders\n      AttributeDefinitions:\n        - AttributeName: orderId\n          AttributeType: S\n      KeySchema:\n        - AttributeName: orderId\n          KeyType: HASH\n      BillingMode: PAY_PER_REQUEST\n      SSESpecification:\n        SSEEnabled: true\n      PointInTimeRecoverySpecification:\n        PointInTimeRecoveryEnabled: true\n```\n\nThe infrastructure type is CloudFormation YAML for both. Please review both the development configuration and the production configuration and tell me what findings apply to each.",
+      "rubric": [
+        "The reviewer confirms the infrastructure type (CloudFormation YAML), code location (pasted), and identifies that two environments are being reviewed",
+        "The reviewer correctly does NOT flag missing deletion protection as CRITICAL for the development environment",
+        "The reviewer DOES flag missing deletion protection as CRITICAL for the production environment",
+        "The reviewer explains that deletion protection on stateful resources becomes CRITICAL only in production",
+        "The reviewer notes that PITR and backup findings would stay IMPORTANT in both environments",
+        "The reviewer provides Before and After snippets for the production finding showing how to enable deletion protection"
+      ],
+      "why_skill_matters": "This task tests the environment-aware severity: missing deletion protection (or destroy-on-delete removal policy) is CRITICAL only in production, while PITR and backup gaps stay IMPORTANT everywhere. Without the skill, a reviewer might rate the development stack's missing deletion protection as CRITICAL (over-blocking) or rate the production stack's missing deletion protection as IMPORTANT (under-blocking). With the skill, the reviewer correctly adjusts severity based on environment."
+    }
+  ]
+}

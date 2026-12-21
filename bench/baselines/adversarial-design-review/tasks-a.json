@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-design-review",
+  "batch": "a",
+  "generated_at": "2026-12-19T01:55:05.856Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@7891ef72",
+  "rules_sha256": "9066e4d80389e673f0ae84a12c6a8b7edd43bba24c6ddb326466d5041f3b304f",
+  "scenarios": [
+    {
+      "id": "adversarial-design-review-a-1",
+      "title": "Challenge a monolithic architecture choice for a real-time notification system",
+      "target_section": "Overview",
+      "prompt": "Review this design document for a real-time notification platform. The document states that the system must support 'sub-second latency for 100,000 concurrent users' as a core non-functional requirement. Under Architecture Decision, it says: 'We chose a monolithic Node.js application deployed on a single EC2 instance because it is simpler to develop and deploy compared to microservices. The team has extensive Node.js experience.' The document then lists the trade-off: 'Microservices would add operational complexity and are not needed for our initial launch.' There is no mention of horizontal scaling, load balancing, or alternative architectures. The Security section states that 'all notification payloads contain user PII' but there is no encryption strategy described. Apply an adversarial review to this design and identify any issues with the architecture choice, trade-off analysis, and security considerations.",
+      "rubric": [
+        "Challenges the monolithic architecture choice against the stated sub-second latency requirement for 100,000 concurrent users",
+        "Identifies that the trade-off analysis only presents two options (monolith vs microservices) without considering alternatives",
+        "Flags the false dichotomy between monolith and microservices when intermediate options exist",
+        "Anchors the finding to the specific text about 'simpler to develop and deploy' and the NFR requirement",
+        "Does not introduce generic scaling concerns that have no connection to the stated 100,000 concurrent users requirement"
+      ],
+      "why_skill_matters": "This task tests the skill's core purpose of taking an adversarial stance against major design decisions while staying grounded in document text and identifying false dichotomies in trade-off analysis."
+    },
+    {
+      "id": "adversarial-design-review-a-2",
+      "title": "Verify findings cite specific document text without external padding",
+      "target_section": "Staying in the Document",
+      "prompt": "You are reviewing a design document for an e-commerce checkout system. The document contains this Architecture Decision Record: 'ADR-001: We selected PostgreSQL as our primary database. PostgreSQL provides ACID compliance which is essential for financial transactions. We considered MongoDB but rejected it because NoSQL databases cannot guarantee consistency.' The document also states: 'All payment card data will be stored in the database for recurring billing.' Under Non-Functional Requirements: 'The system must process 10,000 orders per minute during peak traffic.' The document does not mention data encryption, PCI-DSS compliance, or any security controls for payment data. Conduct an adversarial review of this design document and list all findings. Be specific about what text each finding challenges and what evidence from the document supports your concerns.",
+      "rubric": [
+        "Each finding explicitly cites the section and specific text being challenged",
+        "Does not introduce PCI-DSS requirements or regulations the document does not state",
+        "Avoids generic checklist items about security best practices without document anchor",
+        "Notes when relying on outside knowledge about MongoDB's consistency capabilities rather than document claims",
+        "Challenges the factual claim that 'NoSQL databases cannot guarantee consistency' as an incorrect technical assertion"
+      ],
+      "why_skill_matters": "This task tests the skill's constraint against introducing external requirements while still challenging factual errors and ensuring findings remain anchored to document text."
+    },
+    {
+      "id": "adversarial-design-review-a-3",
+      "title": "Detect false dichotomy in database selection trade-off",
+      "target_section": "Fallacy Checking",
+      "prompt": "Analyze this design document excerpt for a content management platform. The Requirements section states: 'R1: The system must support both structured content (articles with fixed schema) and unstructured content (user uploads). R2: Query performance must remain under 50ms for 95th percentile. R3: The system must scale to 5TB of content within 2 years.' The Architecture Decision section states: 'We evaluated PostgreSQL and MongoDB for our content storage. PostgreSQL was rejected because it cannot handle unstructured content efficiently. MongoDB was rejected because it lacks ACID transactions for structured content. We chose a custom file-based storage solution built in-house that handles both content types.' The trade-off table shows only PostgreSQL vs MongoDB with no other alternatives. No justification is given for why a polyglot persistence approach or other database technologies were not considered. Review this decision and identify any logical issues in the option selection process.",
+      "rubric": [
+        "Identifies the false dichotomy where only PostgreSQL and MongoDB are presented as options",
+        "Notes that polyglot persistence or multi-model databases exist as alternatives not considered",
+        "Challenges the in-house solution decision against the stated requirements without accepting it at face value",
+        "Anchors the finding to the specific text listing only PostgreSQL and MongoDB as evaluated options",
+        "Does not pad with generic database selection checklist items unrelated to the document's content"
+      ],
+      "why_skill_matters": "This task tests the skill's ability to identify false dichotomies in decision justifications, a core logical fallacy check specified in the Fallacy Checking section."
+    },
+    {
+      "id": "adversarial-design-review-a-4",
+      "title": "Distinguish document-anchored findings from external knowledge",
+      "target_section": "Staying in the Document",
+      "prompt": "Review this design document for a serverless API platform. The document states: 'Architecture Decision: We chose AWS Lambda with API Gateway for all API endpoints. Lambda functions will have 15-minute timeouts and 10GB of memory allocated. We expect 1 million API calls per day.' Under Cost Analysis: 'Lambda pricing at $0.20 per million requests makes this the most cost-effective serverless option.' The document also claims: 'Lambda is the only serverless platform that integrates natively with our existing CloudWatch dashboards.' Under Scaling: 'Lambda automatically scales to infinity, so we do not need to worry about concurrency limits.' Identify all issues with these design decisions. For each finding, clarify whether you are challenging something the document explicitly states or relying on external knowledge about AWS Lambda's actual limits and capabilities.",
+      "rubric": [
+        "Explicitly notes when a challenge relies on outside knowledge about Lambda's 15-minute timeout limit being the actual maximum",
+        "Notes that the concurrency limits claim depends on external knowledge of Lambda's reserved concurrency quotas",
+        "Anchors the cost analysis challenge to the specific $0.20 per million requests figure stated in the document",
+        "Challenges the 'only serverless platform' claim about CloudWatch integration as a factual assertion to verify",
+        "Avoids introducing generic serverless best practices that have no anchor in the document's specific claims"
+      ],
+      "why_skill_matters": "This task tests the skill's requirement to explicitly distinguish between challenges based on document text versus those relying on external knowledge about service limits."
+    },
+    {
+      "id": "adversarial-design-review-a-5",
+      "title": "Evaluate trade-off completeness across required dimensions",
+      "target_section": "Trade-offs",
+      "prompt": "Examine this design document for a log aggregation service. The document includes this Architecture Decision: 'ADR-003: Message Queue Selection. We chose Amazon SQS over Apache Kafka. Trade-off analysis: SQS is fully managed and requires no operational overhead. Kafka would require us to manage our own cluster. Decision: SQS is selected.' Under Non-Functional Requirements: 'NFR-1: Logs must be delivered within 30 seconds of generation. NFR-2: The system must handle 50,000 log events per second during peak. NFR-3: Monthly operational budget must not exceed $5,000.' The document does not mention message ordering guarantees, replay capability, throughput limits per queue, or cost-per-message calculations. There is no comparison of how either option addresses latency, throughput, or budget constraints. Conduct an adversarial review of this trade-off analysis and identify what is missing.",
+      "rubric": [
+        "Challenges the SQS selection against the stated 50,000 events per second throughput requirement",
+        "Identifies that cost implications are not addressed despite the stated $5,000 budget constraint",
+        "Anchors findings to the specific trade-off text that only mentions 'managed' and 'operational overhead'",
+        "Does not introduce generic message queue comparison criteria unrelated to the stated NFRs",
+        "Questions whether SQS meets the 30-second delivery latency requirement without evidence"
+      ],
+      "why_skill_matters": "This task tests the skill's ability to challenge incomplete trade-off analysis by checking if cost, latency, complexity, and scalability dimensions are addressed."
+    },
+    {
+      "id": "adversarial-design-review-a-6",
+      "title": "Identify missing alternatives in API gateway decision",
+      "target_section": "Architecture Choices",
+      "prompt": "Review this design document for a mobile backend API. The Architecture section states: 'API Gateway Selection: We evaluated Kong and AWS API Gateway. Kong requires self-hosting which adds operational burden. AWS API Gateway is fully managed and integrates with our existing AWS infrastructure. Decision: AWS API Gateway.' The document lists these requirements: 'R4: Support for GraphQL queries. R5: Response caching for frequently requested data. R6: Rate limiting per API key.' The trade-off section shows a simple table comparing only Kong and AWS API Gateway on hosting model and AWS integration. No mention is made of alternatives like Apollo Gateway, Hasura, or other GraphQL-native solutions despite R4 requiring GraphQL support. The document does not explain how AWS API Gateway's REST-focused design addresses the GraphQL requirement. Identify issues with this architecture decision process.",
+      "rubric": [
+        "Identifies that GraphQL-native gateway alternatives exist but were not considered in the evaluation",
+        "Challenges how AWS API Gateway addresses the GraphQL requirement given its REST-focused design",
+        "Anchors findings to the specific text showing only Kong and AWS API Gateway were evaluated",
+        "Does not introduce generic API gateway selection criteria disconnected from the stated requirements",
+        "Questions whether the selected option actually satisfies requirement R4 for GraphQL support"
+      ],
+      "why_skill_matters": "This task tests the skill's ability to identify missing alternatives in architecture decisions and challenge whether selected options meet stated requirements."
+    },
+    {
+      "id": "adversarial-design-review-a-7",
+      "title": "Detect circular reasoning in caching justification",
+      "target_section": "Fallacy Checking",
+      "prompt": "Analyze this design document excerpt for a product catalog service. Under Caching Strategy, the document states: 'We will use Redis as our caching layer. Decision Justification: Redis is the best choice for our caching needs because it provides the best caching performance for a system like ours. We considered local in-memory caching but rejected it because Redis is superior for distributed caching scenarios. The trade-off is that Redis requires additional infrastructure, but this is acceptable because Redis is the optimal solution for our use case.' Under Requirements: 'R7: Product data changes frequently with hourly catalog updates. R8: Cache invalidation must happen within 5 minutes of product updates.' The document does not explain what 'best caching performance' means, how Redis specifically addresses the 5-minute invalidation requirement, or what metrics define 'optimal.' Identify any logical fallacies in this justification.",
+      "rubric": [
+        "Identifies circular reasoning where 'best choice' is justified by being 'best caching performance'",
+        "Flags that 'superior' and 'optimal' restate the claim rather than providing evidence",
+        "Anchors the finding to the specific text of the circular justification statements",
+        "Challenges the decision against the stated 5-minute invalidation requirement without evidence of how Redis addresses it",
+        "Does not introduce generic caching best practices unrelated to the document's specific requirements"
+      ],
+      "why_skill_matters": "This task tests the skill's Fallacy Checking capability to identify circular reasoning in decision justifications per the Toulmin model analysis."
+    },
+    {
+      "id": "adversarial-design-review-a-8",
+      "title": "Verify single point of failure identification with stated mitigation",
+      "target_section": "Architecture stress test",
+      "prompt": "Examine this design document for a payment processing system. The High-Level Architecture section shows: 'All payment requests flow through a single API Gateway instance, which routes to a Payment Orchestrator service. The Payment Orchestrator calls external payment providers (Stripe, PayPal) and writes to a single PostgreSQL primary database. The database runs on one EC2 instance with automated daily backups.' Under Non-Functional Requirements: 'NFR-4: Payment processing must have 99.99% availability. NFR-5: Maximum acceptable downtime is 4 hours per year.' Under Failure Modes: 'If Stripe is unavailable, we fail over to PayPal. Database backups allow recovery within 24 hours in case of data loss.' The document does not address what happens if the API Gateway fails, if the Payment Orchestrator crashes, or if the single database instance becomes unavailable. Conduct an adversarial review focusing on availability and failure mode analysis.",
+      "rubric": [
+        "Identifies the single API Gateway instance as a single point of failure without stated mitigation",
+        "Identifies the single Payment Orchestrator as a potential single point of failure",
+        "Flags that the 24-hour database recovery time contradicts the 4-hour maximum downtime requirement",
+        "Anchors findings to the specific architecture diagram description and NFR-5's 4-hour requirement",
+        "Does not introduce generic high availability patterns without connection to the stated availability requirement"
+      ],
+      "why_skill_matters": "This task tests the skill's Architecture stress test step to identify single points of failure without mitigation and verify they align with stated availability requirements."
+    }
+  ]
+}

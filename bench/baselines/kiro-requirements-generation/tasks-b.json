@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "kiro-requirements-generation",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:25:50.176Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "4cd0248f4a3a933fc9ce5ea88512a6b90d53a5fcb76354fd0e356d908231659f",
+  "scenarios": [
+    {
+      "id": "kiro-requirements-generation-b-1",
+      "title": "Convert Feature Split Stories to Requirements with Source IDs",
+      "target_section": "Step 4: Convert Each Story to EARS",
+      "prompt": "You are preparing a handoff document for a development team. Below is the feature split and the user stories file for a 'Shopping Cart Persistence' feature. Write the requirements document that the team will use for design. Feature split file (feature-split.md): '## Feature: Shopping Cart Persistence\n\n### Stories\n- SC-1: Cart survives session timeout\n- SC-2: Guest cart merges on login\n- SC-3: Cart syncs across devices'\n\nUser stories file (user-stories-extract.md): '## Story 1: Cart Survives Session Timeout\n**As a** returning shopper,\n**I want** my cart contents to persist across sessions,\n**So that** I don't lose items I've added.\n\n**Acceptance Criteria:**\n- Given I have items in my cart, When I close my browser and return after 24 hours, Then my cart shows the same items.\n- Given I have items in my cart, When I return after 30 days, Then my cart is empty and I see a message that items were removed.\n\n## Story 2: Guest Cart Merges on Login\n**As a** guest shopper with items in my cart,\n**I want** my cart to merge with my account cart when I log in,\n**So that** I don't lose items I added before signing in.\n\n**Acceptance Criteria:**\n- Given I am a guest with items in my cart, When I log into my existing account, Then my guest items are added to my account cart.\n- Given I am a guest with items that already exist in my account cart, When I log in, Then quantities are summed and duplicates removed.\n\n## Story 3: Cart Syncs Across Devices\n**As a** logged-in shopper,\n**I want** my cart to sync when I switch devices,\n**So that** I can continue shopping seamlessly.\n\n**Acceptance Criteria:**\n- Given I am logged in on Device A, When I add an item, Then my cart on Device B updates within 5 seconds.'",
+      "rubric": [
+        "Every acceptance criterion follows one of the six EARS patterns (Ubiquitous, Event-Driven, State-Driven, Optional, Unwanted, or Complex).",
+        "Every acceptance criterion contains the keyword SHALL.",
+        "Each requirement includes a Source line that cites the story ID from the feature split (SC-1, SC-2, or SC-3).",
+        "Each criterion's response includes specific values such as time limits, quantities, or message text rather than vague descriptions.",
+        "A Glossary section defines every system name and domain term used in the acceptance criteria."
+      ],
+      "why_skill_matters": "This task tests the core conversion workflow from user stories to EARS-format requirements, ensuring that feature split IDs are correctly propagated to the Source lines and that BDD-style criteria become precise, testable EARS statements."
+    },
+    {
+      "id": "kiro-requirements-generation-b-2",
+      "title": "Write Error Handling Requirements with Specific Error Codes",
+      "target_section": "Conversion Rules: BDD to EARS",
+      "prompt": "A product manager has provided the following user story for a payment processing service. Write the requirements section for this story, focusing on the error scenarios. User story: '**As a** customer making a payment,\n**I want** to receive clear error messages when my payment fails,\n**So that** I know what to do to complete my purchase.\n\n**Acceptance Criteria:**\n- Given my card is declined, When the payment is submitted, Then I see an error message and the order is not created.\n- Given the payment gateway is unavailable, When I submit payment, Then I see a retry message and my cart is preserved.\n- Given my card has insufficient funds, When payment is submitted, Then I see a specific insufficient funds message and can try another card.'",
+      "rubric": [
+        "Every acceptance criterion follows one of the six EARS patterns.",
+        "Every acceptance criterion contains the keyword SHALL.",
+        "Each criterion specifies concrete values such as status codes, error message identifiers, or timeout durations.",
+        "Error scenarios use the Unwanted pattern (IF...THEN THE system SHALL) with specific error codes or conditions.",
+        "Criteria triggered by payment submission use the Event-Driven pattern (WHEN...THE system SHALL)."
+      ],
+      "why_skill_matters": "Error handling requirements must use the Unwanted EARS pattern to clearly specify what happens when things go wrong, with enough specificity that developers can implement the exact behavior."
+    },
+    {
+      "id": "kiro-requirements-generation-b-3",
+      "title": "Handle Complex Preconditions in Multi-Factor Authentication",
+      "target_section": "EARS Format Reference",
+      "prompt": "Write requirements for a multi-factor authentication feature. The security team has provided this user story: '**As a** user with MFA enabled on my account,\n**I want** to receive a verification prompt when logging in from a new device,\n**So that** my account remains secure even if my password is compromised.\n\n**Acceptance Criteria:**\n- Given I have MFA enabled and I am logging in from an unrecognized device, When I enter correct credentials, Then I must complete a second factor challenge before accessing my account.\n- Given I have MFA enabled and I am logging in from a recognized device, When I enter correct credentials, Then I am logged in without additional verification.\n- Given I have MFA enabled and I fail the second factor challenge 3 times, When I attempt another login, Then my account is locked for 15 minutes.'",
+      "rubric": [
+        "Every acceptance criterion follows one of the six EARS patterns.",
+        "Every acceptance criterion contains the keyword SHALL.",
+        "Each criterion specifies concrete values such as the number of attempts and lockout duration.",
+        "Criteria that involve both a precondition and a trigger use the Complex pattern (WHILE...WHEN...THE system SHALL).",
+        "Criteria with explicit events like entering credentials use the Event-Driven pattern (WHEN...THE system SHALL)."
+      ],
+      "why_skill_matters": "Security requirements often involve both a state (MFA enabled) and an event (login attempt), requiring the Complex EARS pattern to accurately express the conditions under which the system must respond."
+    },
+    {
+      "id": "kiro-requirements-generation-b-4",
+      "title": "Write Bugfix Spec from Bug Report and Code",
+      "target_section": "Bugfix Mode",
+      "prompt": "A developer has reported a bug in the order discount calculation. Write the bugfix document for this issue. Bug report: '**ID:** BUG-1847\n**Title:** Discount not applied to items on sale\n**Reproduction:**\n1. Add a sale item (marked with red 'Sale' badge) to cart\n2. Apply discount code SAVE10\n3. View cart total\n\n**Expected:** 10% discount applied to all non-sale items, sale items unchanged\n**Actual:** Discount applied to all items including sale items, violating the promotion rules\n\n**Impact:** Customers getting double discounts, losing revenue estimated at $2000/week'\n\nThe relevant code from discountCalculator.ts: 'function applyDiscount(cart: Cart, code: DiscountCode): Cart {\n  const discount = code.percentage / 100;\n  return cart.items.map(item => ({\n    ...item,\n    finalPrice: item.originalPrice * (1 - discount)\n  }));\n}'",
+      "rubric": [
+        "Current Behavior items describe the defect without using SHALL and are reproducible from their conditions.",
+        "Expected Behavior items contain the keyword SHALL.",
+        "Unchanged Behavior items use SHALL CONTINUE TO with at least one item per changed code path.",
+        "The conditions reference actual inputs and states from the code (item.originalPrice, item.onSale, code.percentage).",
+        "Each Expected Behavior criterion specifies concrete values such as the discount percentage and price calculations."
+      ],
+      "why_skill_matters": "Bugfix specs must accurately describe the defect, the fix, and what must not change, with all conditions grounded in the actual code to ensure the fix is precise and testable."
+    },
+    {
+      "id": "kiro-requirements-generation-b-5",
+      "title": "Extract Optional Feature Requirements",
+      "target_section": "EARS Format Reference",
+      "prompt": "Write requirements for a premium analytics dashboard feature. The product team has provided: '**As a** enterprise customer with analytics premium tier enabled,\n**I want** to see real-time traffic analysis on my dashboard,\n**So that** I can respond quickly to traffic anomalies.\n\n**Acceptance Criteria:**\n- Given I have premium analytics enabled, When I view the dashboard, Then I see a real-time traffic panel updating every 5 seconds.\n- Given I have premium analytics disabled, When I view the dashboard, Then I see an upgrade prompt instead of the real-time panel.\n- Given I have premium analytics enabled, When real-time data is unavailable, Then I see the last cached data with a timestamp and warning icon.'",
+      "rubric": [
+        "Every acceptance criterion follows one of the six EARS patterns.",
+        "Every acceptance criterion contains the keyword SHALL.",
+        "Each criterion specifies concrete values such as the 5-second update interval and specific UI elements.",
+        "A Glossary section defines system terms such as real-time traffic panel and premium analytics.",
+        "Criteria with explicit events like viewing the dashboard use the Event-Driven pattern (WHEN...THE system SHALL)."
+      ],
+      "why_skill_matters": "Optional features require the Optional EARS pattern (WHERE feature included) to clearly distinguish behavior that only applies when the feature is enabled versus when it is not."
+    },
+    {
+      "id": "kiro-requirements-generation-b-6",
+      "title": "Convert BDD Criteria Without When Clause",
+      "target_section": "Conversion Rules: BDD to EARS",
+      "prompt": "Convert the following user story into properly structured requirements. Note that some acceptance criteria are missing explicit When clauses: '**As a** content moderator,\n**I want** offensive content to be automatically flagged,\n**So that** I can review it before it reaches users.\n\n**Acceptance Criteria:**\n- Given the content classifier is enabled, All uploaded images are scanned within 2 seconds of upload.\n- Given an image matches the offensive content threshold, It is flagged for review and not shown to other users.\n- Given an image does not match the offensive content threshold, It is published immediately.'",
+      "rubric": [
+        "Every acceptance criterion follows one of the six EARS patterns.",
+        "Every acceptance criterion contains the keyword SHALL.",
+        "Criteria with explicit events use the Event-Driven pattern (WHEN...THE system SHALL).",
+        "Criteria with preconditions but no explicit trigger use the State-Driven pattern (WHILE...THE system SHALL).",
+        "Each criterion specifies concrete values such as the 2-second scanning time limit."
+      ],
+      "why_skill_matters": "BDD criteria sometimes omit the When clause, requiring the writer to recognize when State-Driven (WHILE) versus Event-Driven (WHEN) is the correct EARS pattern based on what the Given clause describes."
+    },
+    {
+      "id": "kiro-requirements-generation-b-7",
+      "title": "Write Requirements from Design-First Spec",
+      "target_section": "Step 4: Convert Each Story to EARS",
+      "prompt": "You are working in a design-first workflow where the design document already exists. Derive requirements from both the user stories and the design. Design document (design.md): '## Components\n\n### Content_Delivery_API\nREST API that serves content items. Endpoints: GET /content/{id}, POST /content, DELETE /content/{id}.\n\n### Cache_Layer\nRedis-based cache with 5-minute TTL. Invalidates on content update.\n\n### Rate_Limiter\nLimits requests per API key: 100 requests/minute for standard tier, 1000 requests/minute for premium tier.'\n\nUser story: '**As a** content API consumer,\n**I want** predictable rate limiting,\n**So that** I can build reliable integrations.\n\n**Acceptance Criteria:**\n- Given I have a standard tier API key, When I exceed 100 requests per minute, Then I receive a 429 response.'\n\nWrite the requirements section. Note any design behavior not covered by the user story.",
+      "rubric": [
+        "Every acceptance criterion follows one of the six EARS patterns.",
+        "Every acceptance criterion contains the keyword SHALL.",
+        "Each requirement includes a Source line citing the user story ID.",
+        "A Glossary defines system terms from the design (Content_Delivery_API, Cache_Layer, Rate_Limiter).",
+        "Each criterion specifies concrete values from the design such as rate limits (100/1000 requests per minute) and cache TTL (5 minutes)."
+      ],
+      "why_skill_matters": "In design-first workflows, requirements must be derived from existing design components while still tracing back to user stories, ensuring the design meets user needs without losing the traceability link."
+    },
+    {
+      "id": "kiro-requirements-generation-b-8",
+      "title": "Write Complete Bugfix Spec with Preservation Properties",
+      "target_section": "Bugfix Mode",
+      "prompt": "Write a bugfix document for a pagination bug in the user list API. Bug report: '**ID:** BUG-2034\n**Title:** Pagination skips users when sorting by name\n**Reproduction:**\n1. Request GET /users?page=2&sort=name\n2. Note the users returned\n3. Request GET /users?page=3&sort=name\n4. Compare with page 2 results\n\n**Expected:** Pages 2 and 3 have no overlapping users, all users appear exactly once\n**Actual:** User 'Alice Chen' appears on both page 2 and page 3, user 'Bob Martinez' appears on neither\n\n**Impact:** Mobile app shows duplicate users and missing users, confusing administrators'\n\nCode from userService.ts: 'async function getPaginatedUsers(page: number, sort: string): Promise<UserPage> {\n  const pageSize = 20;\n  const offset = (page - 1) * pageSize;\n  // BUG: Using OFFSET with non-deterministic sort when names have duplicates\n  const users = await db.query(`SELECT * FROM users ORDER BY ${sort} LIMIT ? OFFSET ?`, [pageSize, offset]);\n  return { users, page, pageSize };\n}'",
+      "rubric": [
+        "Current Behavior items describe the defect without SHALL and are reproducible from their conditions.",
+        "Expected Behavior items contain the keyword SHALL.",
+        "Unchanged Behavior items use SHALL CONTINUE TO to preserve existing behavior such as page size and valid sort fields.",
+        "The Bug Condition defines isBugCondition that precisely identifies when the defect occurs (non-unique sort values with pagination).",
+        "Each Expected Behavior criterion specifies concrete values such as the page size of 20 and the guarantee of no duplicate users."
+      ],
+      "why_skill_matters": "Database pagination bugs require careful specification of what changes and what must stay the same, with the Bug Condition precisely capturing when the defect manifests so the fix can be verified."
+    }
+  ]
+}

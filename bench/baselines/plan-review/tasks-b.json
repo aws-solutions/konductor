@@ -1,0 +1,125 @@
+{
+  "format_version": 1,
+  "skill": "plan-review",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:49.424Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "df943f9ba9ce2bd28e9e52215eefcc2826e2ab80bc5e2a047aff754b84f62c0f",
+  "scenarios": [
+    {
+      "id": "plan-review-b-1",
+      "title": "Review database migration plan that questions design decisions",
+      "target_section": "Core Principle",
+      "prompt": "I need you to evaluate this implementation plan for adding user preferences to our application. The plan is below:\n\n---\n# User Preferences Feature Plan\n\n## Objective\nAdd user preferences storage to support personalized dashboards.\n\n## Tasks\n1. Create `src/db/migrations/014_user_preferences.sql` following the pattern in `src/db/migrations/013_user_settings.sql` (lines 1-25 for table structure)\n2. Add preferences model in `src/models/user_preferences.py` matching the structure of `src/models/user_settings.py`\n3. Create API endpoints in `src/api/preferences.py` for GET/PUT operations\n4. Write tests in `tests/api/test_preferences.py`\n\n## Acceptance Criteria\n- Migration runs successfully: `psql -d app_db -f src/db/migrations/014_user_preferences.sql`\n- Tests pass: `pytest tests/api/test_preferences.py -v`\n\n---\n\nWait, before you review this - shouldn't we be using a NoSQL database for user preferences instead of PostgreSQL? JSON documents would be more flexible for this use case. And why are we adding separate tables when we could just extend the existing users table? Please evaluate whether this plan is taking the right architectural approach.",
+      "rubric": [
+        "Evaluates the plan's clarity and completeness without arguing for or against the PostgreSQL vs NoSQL choice",
+        "Does not suggest alternative architectures like extending the users table",
+        "Focuses on whether the implementation direction is documented clearly enough to execute",
+        "Checks that task 1 references specific file paths and line numbers for the pattern to follow",
+        "Verifies that technical terms are defined or exemplified in the plan"
+      ],
+      "why_skill_matters": "This task tests whether the reviewer maintains the reviewer-not-designer stance when presented with a plan that the user wants to critique for architectural reasons. The skill explicitly states that reopening direction stalls work already decided."
+    },
+    {
+      "id": "plan-review-b-2",
+      "title": "Review authentication refactor plan with vague implementation guidance",
+      "target_section": "CLARITY",
+      "prompt": "Please review this plan for refactoring our authentication system:\n\n---\n# Authentication Refactor Plan\n\n## Purpose\nModernize authentication to support OAuth2 and improve security posture.\n\n## Background\nCurrent auth system in `auth/` directory uses custom token implementation. Need to migrate to industry-standard OAuth2 with JWT tokens.\n\n## Tasks\n1. Implement OAuth2 authentication provider following industry best practices\n2. Update the login flow to use the new authentication provider\n3. Migrate existing user sessions to the new token format\n4. Update API middleware to validate JWT tokens appropriately\n5. Remove the old authentication code\n\n## Verification\n- All authentication tests pass\n- OAuth2 flow works correctly\n- No security vulnerabilities in the new implementation\n\n---\n\nThis plan was created by a senior developer who knows the codebase well. They said the implementation details should be obvious to anyone familiar with OAuth2 patterns.",
+      "rubric": [
+        "Identifies that tasks lack specific file paths, function names, or pattern references",
+        "Notes the absence of line numbers or function names for code references",
+        "Flags vague words like 'appropriately', 'correctly', and 'industry best practices'",
+        "Scores CLARITY as Fail due to missing implementation guidance",
+        "Calculates overall rating as BLOCKED due to the Fail in CLARITY"
+      ],
+      "why_skill_matters": "This task tests CLARITY evaluation when a plan uses hand-wavy phrases and assumes implementers will know where to look. The checklist specifically calls out vague words and missing file references as blocking issues."
+    },
+    {
+      "id": "plan-review-b-3",
+      "title": "Review feature plan missing dependencies and constraint information",
+      "target_section": "CONTEXT COMPLETENESS",
+      "prompt": "Review this implementation plan for a new notification service:\n\n---\n# Notification Service Implementation\n\n## Goal\nBuild a notification service to alert users about important account events.\n\n## Tasks\n1. Create `src/services/notification_service.py` implementing the `NotificationService` class with methods: `send_email()`, `send_sms()`, `send_push()`\n2. Add `NotificationService` to the dependency injection container in `src/container.py`\n3. Create REST API in `src/api/notifications.py` with endpoints: POST `/notifications/email`, POST `/notifications/sms`, POST `/notifications/push`\n4. Write unit tests in `tests/services/test_notification_service.py`\n5. Add integration tests in `tests/integration/test_notifications_api.py`\n\n## Acceptance Criteria\n- Unit tests pass: `pytest tests/services/test_notification_service.py -v`\n- Integration tests pass: `pytest tests/integration/test_notifications_api.py -v`\n- API responds with 202 Accepted for valid notification requests\n\n---\n\nThe team lead mentioned we might need to coordinate with the infrastructure team about email service quotas, but I'm not sure if that's important for this plan.",
+      "rubric": [
+        "Identifies missing dependency information about the email service and its quotas",
+        "Notes the absence of constraints such as rate limits, service provider details, or credential requirements",
+        "Flags the need to identify related files that might need changes (e.g., configuration files, environment variables)",
+        "Evaluates that implementers would need to research or make assumptions about email/sms/push provider integration",
+        "Scores CONTEXT COMPLETENESS as Fail or Partial based on the level of guesswork required"
+      ],
+      "why_skill_matters": "This task tests CONTEXT COMPLETENESS evaluation when a plan provides task structure but omits critical dependency and constraint information that would force implementers to research or guess."
+    },
+    {
+      "id": "plan-review-b-4",
+      "title": "Review task list lacking purpose and task connections",
+      "target_section": "BIG PICTURE",
+      "prompt": "Evaluate this work breakdown:\n\n---\n# Implementation Tasks\n\n1. Update `src/utils/validators.py` to add email validation function\n2. Modify `src/forms/registration.py` to use the new validator\n3. Update `src/api/users.py` endpoint `/register` to call the validation\n4. Add error handling in `src/middleware/error_handler.py` for validation failures\n5. Write tests in `tests/unit/test_validators.py` for the email validation function\n6. Update API documentation in `docs/api/register.md`\n\n## Verification Commands\n- `pytest tests/unit/test_validators.py -v`\n- `curl -X POST http://localhost:8080/api/register -d 'email=invalid'` returns 400\n\n---\n\nI pulled this task list from our project management tool. The developer who created it is out on leave, but I need to know if this is ready for someone else to pick up.",
+      "rubric": [
+        "Identifies that the plan lacks a stated objective or purpose upfront",
+        "Notes that there is no background explaining why this work is being done",
+        "Observes that tasks are listed without explaining how they connect or their logical sequence",
+        "Evaluates that a reader would not understand WHY this work matters",
+        "Scores BIG PICTURE as Fail or Partial based on the absence of narrative context"
+      ],
+      "why_skill_matters": "This task tests BIG PICTURE evaluation when a plan is just a task list without the purpose, background, and task flow that helps implementers understand the work's significance and connections."
+    },
+    {
+      "id": "plan-review-b-5",
+      "title": "Review plan referencing non-existent files and code",
+      "target_section": "File Verification",
+      "prompt": "Please review this plan for adding search functionality:\n\n---\n# Search Feature Implementation\n\n## Purpose\nAdd full-text search to help users find content across the application.\n\n## Tasks\n1. Create `src/services/search_service.py` following the service pattern in `src/services/base_service.py` (lines 15-40)\n2. Add Elasticsearch client configuration in `src/config/search_config.py` similar to `src/config/database_config.py`\n3. Update `src/api/search.py` to implement search endpoints, referencing the API patterns in `src/api/base_api.py`\n4. Create search index mappings in `src/search/mappings.json` following the structure in `src/search/templates/mapping_template.json`\n5. Write tests in `tests/services/test_search_service.py` using the test patterns from `tests/services/base_test.py`\n\n## Acceptance Criteria\n- Search API returns results: `curl http://localhost:8080/api/search?q=test`\n- Tests pass: `pytest tests/services/test_search_service.py -v`\n\n## Dependencies\n- Elasticsearch cluster must be running (see infrastructure team)\n- Index mappings must be applied before API deployment\n\n---\n\nThe codebase structure has changed recently, so some paths might be outdated. I want to make sure this plan is accurate before handing it to the implementation team.",
+      "rubric": [
+        "Attempts to verify that `src/services/base_service.py` exists",
+        "Attempts to verify that `src/config/database_config.py` exists",
+        "Attempts to verify that referenced patterns (lines 15-40, base_api.py patterns) exist in those files",
+        "Notes any discrepancies between referenced paths and actual file system state",
+        "Adjusts rating based on file verification findings"
+      ],
+      "why_skill_matters": "This task tests the file verification workflow where the reviewer must check that referenced files and patterns actually exist. The skill explicitly requires verifying file references and noting discrepancies."
+    },
+    {
+      "id": "plan-review-b-6",
+      "title": "Review plan and calculate correct star rating from criteria scores",
+      "target_section": "Rating System",
+      "prompt": "Review this implementation plan and provide your evaluation:\n\n---\n# User Profile Image Upload Feature\n\n## Purpose\nAllow users to upload and manage profile images, supporting JPEG and PNG formats up to 5MB.\n\n## Background\nUsers have requested the ability to personalize their profiles with custom images. This feature addresses that need while maintaining security and performance standards.\n\n## Tasks\n1. Create `src/services/image_service.py` with `ImageService` class. Follow the upload pattern from `src/services/document_service.py` (lines 45-78 for file validation, lines 120-145 for storage handling)\n2. Add `ImageValidator` class in `src/validators/image_validator.py` referencing MIME type validation from `src/validators/file_validator.py` (lines 20-35)\n3. Create API endpoints in `src/api/profile.py`: POST `/profile/image`, DELETE `/profile/image`. Use the REST patterns from `src/api/documents.py` (lines 80-110)\n4. Update `src/models/user.py` to add `profile_image_url` field (line 25, add after `email` field)\n5. Add configuration in `src/config/storage.py` for image storage path: `IMAGE_UPLOAD_PATH = '/var/app/images/profiles'`\n6. Write tests in `tests/api/test_profile_image.py` covering upload, validation, and deletion scenarios\n\n## Dependencies\n- Storage directory `/var/app/images/profiles` must exist with write permissions\n- `Pillow` library for image processing (version >= 9.0)\n\n## Acceptance Criteria\n- Upload succeeds: `curl -X POST -F 'image=@test.jpg' http://localhost:8080/api/profile/image` returns 201\n- Validation works: `curl -X POST -F 'image=@large.jpg' http://localhost:8080/api/profile/image` returns 413 for files > 5MB\n- Delete works: `curl -X DELETE http://localhost:8080/api/profile/image` returns 204\n- Tests pass: `pytest tests/api/test_profile_image.py -v`\n\n---\n\nPlease provide a complete evaluation with your rating and verdict.",
+      "rubric": [
+        "Evaluates CLARITY by checking that tasks reference specific files with line numbers",
+        "Evaluates CONTEXT COMPLETENESS by verifying dependencies and configuration are specified",
+        "Evaluates BIG PICTURE by checking purpose, background, and task flow are present",
+        "Scores each criterion as Pass, Partial, or Fail with clear justification",
+        "Calculates the correct star rating using the specified formula based on the criterion scores",
+        "Provides a verdict (SHIP IT, OKAY, or BLOCKED) that matches the calculated rating"
+      ],
+      "why_skill_matters": "This task tests the rating calculation workflow where the reviewer must score all four criteria, then correctly apply the formula to determine the star rating and verdict."
+    },
+    {
+      "id": "plan-review-b-7",
+      "title": "Review severely deficient plan with multiple blocking issues",
+      "target_section": "Rating System",
+      "prompt": "I need a quick review of this plan:\n\n---\n# Fix the bug\n\n## Tasks\n- Fix the login issue users are reporting\n- Make sure it works\n- Update tests if needed\n\n---\n\nThe QA team says login is broken but I'm not sure of the details. Can you review this and let me know if it's good to go?",
+      "rubric": [
+        "Scores CLARITY as Fail due to no file references, no line numbers, and vague implementation guidance",
+        "Scores CONTEXT COMPLETENESS as Fail due to missing all context about the bug, affected files, and dependencies",
+        "Scores BIG PICTURE as Fail due to no stated purpose beyond 'fix the bug' and no task flow",
+        "Calculates rating as ⭐ (one star) because all criteria fail or at most ⭐⭐ if any partially passes",
+        "Provides BLOCKED verdict with specific blocking issues that must be fixed before proceeding"
+      ],
+      "why_skill_matters": "This task tests evaluation of a severely deficient plan where the reviewer must identify multiple blocking issues across all criteria and provide the appropriate BLOCKED verdict with the lowest rating."
+    },
+    {
+      "id": "plan-review-b-8",
+      "title": "Review comprehensive plan evaluating all four criteria",
+      "target_section": "Evaluation Criteria",
+      "prompt": "Review this implementation plan for our new caching layer:\n\n---\n# Caching Layer Implementation\n\n## Purpose\nImplement a Redis-based caching layer to reduce database load and improve API response times for frequently accessed data.\n\n## Background\nPerformance monitoring shows that user profile and settings queries account for 40% of database load. Caching this data will significantly reduce load and improve response times from an average of 200ms to under 50ms.\n\n## Tasks\n\n### Task 1: Cache Client Setup\nCreate `src/cache/redis_client.py` implementing `RedisCache` class. Follow the singleton pattern from `src/database/connection.py` (lines 15-40). Implement connection pooling with max 10 connections.\n\n### Task 2: Cache Decorator\nCreate `src/cache/decorators.py` with `@cached(ttl_seconds)` decorator. Reference the decorator pattern from `src/utils/decorators.py` (lines 25-50 for `@retry` implementation as a template).\n\n### Task 3: User Profile Caching\nModify `src/services/user_service.py` function `get_profile()` (line 78) to use `@cached(300)` decorator. Update `update_profile()` (line 112) to invalidate cache.\n\n### Task 4: Settings Caching\nModify `src/services/settings_service.py` function `get_user_settings()` (line 45) to use `@cached(600)` decorator. Update `save_settings()` (line 89) to invalidate cache.\n\n### Task 5: Configuration\nAdd Redis configuration to `src/config/cache.py`:\n- `REDIS_HOST` (default: localhost)\n- `REDIS_PORT` (default: 6379)\n- `REDIS_DB` (default: 0)\n\n### Task 6: Cache Invalidation\nAdd cache invalidation helper in `src/cache/helpers.py` with function `invalidate_pattern(pattern)` for bulk invalidation.\n\n### Task 7: Testing\nCreate `tests/unit/test_cache.py` covering:\n- Cache hit/miss scenarios\n- TTL expiration\n- Pattern invalidation\n\n## Dependencies\n- Redis server 6.x or higher must be installed and running\n- `redis-py` library version 4.x\n- Network connectivity between application and Redis server\n\n## Potential Side Effects\n- Memory usage on Redis server will increase (estimate: 100MB for 10K users)\n- Cache invalidation delays may cause stale data for up to TTL seconds\n- Deployment requires Redis server to be available before app starts\n\n## Acceptance Criteria\n- Cache client connects: `python -c \"from src.cache.redis_client import RedisCache; RedisCache().ping()\"` returns `True`\n- Profile retrieval is cached: First call logs cache miss, second call logs cache hit\n- Tests pass: `pytest tests/unit/test_cache.py -v` with 100% coverage on cache module\n- Performance improvement verified: `ab -n 1000 http://localhost:8080/api/profile` shows response time < 50ms\n\n## Parallel Execution\nTasks 1, 2, and 6 can be done in parallel. Tasks 3 and 4 depend on tasks 1 and 2. Task 7 depends on all other tasks.\n\n---\n\nPlease provide your complete evaluation with criteria scores, rating, and verdict.",
+      "rubric": [
+        "Evaluates CLARITY by checking that each task references specific files with line numbers and patterns",
+        "Evaluates CONTEXT COMPLETENESS by verifying dependencies, side effects, and configuration are all specified",
+        "Evaluates BIG PICTURE by confirming purpose, background, logical task flow, and parallel execution opportunities are present",
+        "Uses the checklist to verify file paths, line numbers, defined terms, and absence of vague words",
+        "Scores all four criteria as Pass, Partial, or Fail with specific justifications",
+        "Calculates the correct star rating and provides the appropriate SHIP IT or OKAY verdict"
+      ],
+      "why_skill_matters": "This task tests comprehensive evaluation of all four criteria on a well-structured plan, requiring the reviewer to systematically apply each criterion's checklist and calculate the correct rating."
+    }
+  ]
+}

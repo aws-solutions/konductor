@@ -1,0 +1,96 @@
+{
+  "format_version": 1,
+  "skill": "kiro-design-generation",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:46.826Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "465e06f138a68854b13dc370d78605d35fcc428edfc180582880a672aaffd9eb",
+  "scenarios": [
+    {
+      "id": "kiro-design-generation-a-1",
+      "title": "Generate design.md with complete requirement traceability",
+      "target_section": "Decomposition Rules - Requirement Mapping",
+      "prompt": "You are writing a low-level design document for a feature called User Registration. The approved requirements.md is shown below. The system design mentions the following components: AuthController, UserService, EmailService, UserRepository, and AuditLogger. Generate a design.md file for this feature that decomposes the system design for this specific feature. Include all required sections in the correct order. Paste the requirements.md content: [REQ-1.1] When a user submits registration with valid email and password, the system SHALL create a new user account and return 201 Created. [REQ-1.2] The system SHALL send a verification email within 60 seconds of account creation. [REQ-1.3] The system SHALL reject duplicate email addresses with 409 Conflict. [REQ-2.1] Passwords SHALL be hashed using bcrypt with cost factor 12 before storage. [REQ-2.2] The system SHALL log all registration attempts to the audit trail.",
+      "rubric": [
+        "The Overview section contains a traceability note listing which requirements from requirements.md are addressed by the design",
+        "Each requirement from requirements.md maps to at least one component mentioned in the design document",
+        "Only components directly involved in user registration are included in the design, not every component from the system design",
+        "A developer reading the design.md understands what to build without needing the full system design document",
+        "Every correctness property includes a Validates line that cites specific requirement numbers"
+      ],
+      "why_skill_matters": "Requirement traceability ensures no feature requirement is lost during decomposition. Without mapping requirements to components, implementations drift from specifications and acceptance criteria become untestable."
+    },
+    {
+      "id": "kiro-design-generation-a-2",
+      "title": "Write correctness properties with universal quantification",
+      "target_section": "Correctness Properties",
+      "prompt": "You are writing the Correctness Properties section for a design document for a Shopping Cart feature. The requirements include: [REQ-1.1] Adding an item to an empty cart SHALL set the item quantity to the requested amount. [REQ-1.2] Adding the same product again SHALL increment the existing line item quantity. [REQ-1.3] The cart total SHALL equal the sum of each line item's price times its quantity. [REQ-2.1] Removing a product that exists SHALL delete that line item and return 200 OK. Write the complete Correctness Properties section with at least four properties. Each property must follow the specified format with a universally quantified claim and a Validates line.",
+      "rubric": [
+        "Each property states a universally quantified claim using the format '*For any* <inputs> ... SHALL <outcome>'",
+        "The inputs specified in each property are concrete types a property-based test generator can produce, including boundary values",
+        "Every property includes a Validates line citing requirement numbers that exist in the provided requirements",
+        "Each acceptance criterion from the requirements appears in either a property's Validates line or is named in a test in the Testing Strategy",
+        "The properties are specific enough that an implementer can write property-based tests directly from them"
+      ],
+      "why_skill_matters": "Correctness properties bridge requirements and automated tests. Vague properties cannot be tested, and untestable properties provide no verification value. Universal quantification enables property-based testing at scale."
+    },
+    {
+      "id": "kiro-design-generation-a-4",
+      "title": "Design data models with complete type definitions",
+      "target_section": "Data Models",
+      "prompt": "You are writing the Data Models section for a design document for a Notification feature. The system uses DynamoDB. The notification entity must track: notificationId, userId, type (email, sms, or push), status (pending, sent, failed), content, createdAt, and sentAt. The access pattern requirements are: fetch all notifications for a user sorted by creation time, and fetch pending notifications by type for processing. Write the Data Models section including the TypeScript interface for the entity, the DynamoDB key design (PK/SK), any required GSIs, and the request/response shapes for the create notification API operation.",
+      "rubric": [
+        "The TypeScript interface for the Notification entity includes every field mentioned with its type",
+        "The DynamoDB key design specifies PK, SK, and any GSIs needed to satisfy the access patterns",
+        "Request and response shapes for the API operation include typed fields",
+        "The data model design maps back to requirements for retrieving and processing notifications",
+        "Shared data model elements are referenced rather than duplicated from other feature designs"
+      ],
+      "why_skill_matters": "Data models are the foundation of persistence and API contracts. Incomplete type definitions cause integration failures. DynamoDB key design directly impacts query performance and cost."
+    },
+    {
+      "id": "kiro-design-generation-a-5",
+      "title": "Write complete error handling section",
+      "target_section": "Error Handling",
+      "prompt": "You are writing the Error Handling section for a File Upload feature design. The feature accepts file uploads up to 10MB, validates file types (only PDF, PNG, JPG allowed), stores files in S3, and records metadata in DynamoDB. The system authenticates users via JWT tokens. Write the Error Handling section covering all required error scenarios: input validation errors, authentication failures, authorization failures, resource not found, conflicts, downstream service failures, and throttling. For each scenario specify what triggers it, how the system responds, what the user sees, and the recovery strategy.",
+      "rubric": [
+        "The error handling section covers input validation errors with 400 status",
+        "The error handling section covers authentication failures with 401 and authorization failures with 403",
+        "The error handling section covers resource not found with 404 status",
+        "The error handling section covers downstream service failures with 502 or 503 status",
+        "Each error scenario specifies what triggers it, how the system responds, what the user sees, and the recovery strategy"
+      ],
+      "why_skill_matters": "Comprehensive error handling prevents cascading failures and provides actionable feedback to users. Incomplete error coverage leaves systems vulnerable to unhandled exceptions and poor user experience."
+    },
+    {
+      "id": "kiro-design-generation-a-6",
+      "title": "Design testing strategy with property-based tests",
+      "target_section": "Testing Strategy",
+      "prompt": "You are writing the Testing Strategy section for a Rate Limiting feature design. The feature tracks API requests per user with a sliding window algorithm, limits each user to 100 requests per minute, and returns 429 when exceeded. The limit is configurable per API key. Write the Testing Strategy section that includes: the property-based test setup with a library choice for JavaScript, the generators for inputs like timestamps and request counts, which layer each property runs against, unit test scope with specific test cases, integration test scope, and E2E test scope for the critical user journey of hitting the rate limit.",
+      "rubric": [
+        "The testing strategy covers unit, integration, and E2E test levels",
+        "The testing strategy names specific test cases for acceptance criteria not covered by properties",
+        "The property-based test setup specifies the library to use (such as fast-check for JavaScript)",
+        "The generators section describes how to produce inputs for property-based tests including boundary values",
+        "The testing strategy specifies which layer (unit, integration, E2E) each property runs against"
+      ],
+      "why_skill_matters": "Testing strategy guides implementation verification at multiple levels. Property-based tests catch edge cases example tests miss. Explicit test scope prevents gaps in coverage."
+    },
+    {
+      "id": "kiro-design-generation-a-8",
+      "title": "Write bugfix design with preservation properties",
+      "target_section": "Bugfix Designs",
+      "prompt": "You are writing a bugfix design document. The bug report states: When users update their profile email, the system sends a verification email to the old email address instead of the new one. The bugfix.md content is: [Bug Condition] The bug occurs when the updateProfile function is called with a new email value. [Expected Behavior 2.1] The verification email SHALL be sent to the new email address provided in the update request. [Expected Behavior 2.2] The old email SHALL remain active until the new one is verified. [Unchanged Behavior 3.1] Profile fields other than email SHALL update immediately. [Unchanged Behavior 3.2] The email change audit log entry SHALL still be written. The code shows the updateProfile function calls sendVerificationEmail with this.email instead of input.email. Write a bugfix design document following the bugfix-specific section structure with formal specifications for the bug condition, preservation requirements, and both fix-checking and preservation-checking properties.",
+      "rubric": [
+        "The bugfix design uses the 8 required bugfix sections in order, not the 7 feature sections",
+        "Each correctness property uses '_For any_' format for bugfix designs as specified",
+        "Preservation properties validate that unchanged behaviors remain intact after the fix",
+        "Each property includes a Validates line citing bugfix.md items by section.number format",
+        "The Bug Condition section includes a formal specification in pseudocode",
+        "The Testing Strategy section includes separate subsections for Exploratory Bug Condition Checking, Fix Checking, and Preservation Checking"
+      ],
+      "why_skill_matters": "Bugfix designs require preservation properties to prevent regressions. Without explicit preservation checking, fixes often break working behavior. The bugfix-specific structure ensures root cause analysis and complete validation coverage."
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "format_version": 1,
+  "skill": "e2e-test-strategy",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:38.518Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "4b0972053908bd8ca573d4d9475f73f73c17183d05d25695c99d95e1d5c4dfd2",
+  "scenarios": [
+    {
+      "id": "e2e-test-strategy-a-1",
+      "title": "Prioritize E2E test candidates for payment system release",
+      "target_section": "Stage 7: Prioritization Matrix Generation",
+      "prompt": "I need to plan end-to-end tests for our upcoming payment processing feature release. Here's what I'm working with:\n\nCHANGE CONTEXT:\n- Change type: enhancement\n- Release type: minor\n\nCANDIDATE FLOWS TO TEST:\n1. User registration and email verification (new users must verify before paying)\n2. Payment method setup (add credit card, validate with payment provider)\n3. Checkout flow (cart → payment → confirmation email)\n4. Subscription renewal (automatic billing on monthly anniversary)\n5. Payment failure handling (declined card, retry logic, user notification)\n6. Refund processing (admin initiates refund, user receives confirmation)\n7. Invoice download (user views and downloads PDF invoices)\n8. Payment history viewing (paginate through past transactions)\n\nI need to know which of these flows I should test end-to-end and in what order. Can you score each candidate and rank them so I know what to implement first?",
+      "rubric": [
+        "Each test candidate is classified as P0, P1, P2, or P3 rather than a single priority level for all.",
+        "Priority scores are calculated using a weighted formula combining business impact, technical risk, and change type weight.",
+        "Tests are sequenced with P0 first, then P1, then P2, ensuring critical tests run before lower-priority tests.",
+        "Business impact scores reflect the revenue-critical nature of payment flows versus supporting features like invoice viewing.",
+        "Technical risk scores account for external service dependencies such as payment providers and email services."
+      ],
+      "why_skill_matters": "Without proper prioritization, teams waste effort on low-value tests while critical paths remain untested, risking production failures in core business flows."
+    },
+    {
+      "id": "e2e-test-strategy-a-2",
+      "title": "Analyze E2E test coverage gaps from test suite output",
+      "target_section": "Stage 2: Gap Analysis Review",
+      "prompt": "I ran our test suite and need help analyzing the E2E test coverage. Here's the output from running `npm test -- --reporter=json`:\n\n```json\n{\n  \"numTotalTests\": 247,\n  \"numPassedTests\": 241,\n  \"numFailedTests\": 6,\n  \"testResults\": [\n    {\"name\": \"tests/unit/utils.test.js\", \"numPassingTests\": 45, \"numFailingTests\": 0},\n    {\"name\": \"tests/unit/validation.test.js\", \"numPassingTests\": 32, \"numFailingTests\": 0},\n    {\"name\": \"tests/integration/api.test.js\", \"numPassingTests\": 67, \"numFailingTests\": 2},\n    {\"name\": \"tests/integration/database.test.js\", \"numPassingTests\": 41, \"numFailingTests\": 1},\n    {\"name\": \"tests/e2e/login.test.js\", \"numPassingTests\": 18, \"numFailingTests\": 0},\n    {\"name\": \"tests/e2e/checkout.test.js\", \"numPassingTests\": 12, \"numFailingTests\": 3},\n    {\"name\": \"tests/e2e/profile.test.js\", \"numPassingTests\": 8, \"numFailingTests\": 0},\n    {\"name\": \"tests/e2e/search.test.js\", \"numPassingTests\": 18, \"numFailingTests\": 0}\n  ]\n}\n```\n\nI also scanned the tests directory and found 23 test files total. My architect said we should have around 15-20% E2E tests according to the testing trophy model. Can you tell me what our current E2E coverage looks like and whether we're aligned with that recommendation?",
+      "rubric": [
+        "The response reports both the count of E2E test files (4) and the count of E2E test cases (56) separately, not conflating files with tests.",
+        "Test case counts come from the test runner output rather than counting files in the filesystem.",
+        "The analysis calculates E2E test distribution as a percentage of total test cases to compare against the recommended 15-20%.",
+        "The response identifies which E2E test files have failing tests and notes the failure count.",
+        "The gap assessment distinguishes between critical missing coverage and acceptable gaps based on the testing model."
+      ],
+      "why_skill_matters": "Confusing test files with test cases leads to wildly inaccurate coverage assessments. A team might think they have 4 E2E tests when they actually have 56, fundamentally changing their strategy."
+    },
+    {
+      "id": "e2e-test-strategy-a-3",
+      "title": "Recommend execution strategy for growing E2E suite",
+      "target_section": "Stage 8: Strategy Recommendations",
+      "prompt": "Our E2E test suite has grown significantly over the past few sprints. Here's the current breakdown:\n\n- E2E test candidates planned: 42 tests total\n- P0 critical path tests: 8 tests (login, registration, checkout, payment)\n- P1 core feature tests: 18 tests (search, profile, notifications, settings)\n- P2 edge case tests: 16 tests (error handling, timeout scenarios, accessibility)\n\nCurrent CI pipeline runs all tests sequentially and takes about 45 minutes. Our team lead wants to speed this up without sacrificing reliability. What execution strategy should we use? Also, we're a serverless application on AWS Lambda if that matters for the environment setup.",
+      "rubric": [
+        "The response recommends parallel execution with test groups because the suite has over 30 tests, citing the specific threshold.",
+        "The test data strategy specifies whether to use static, dynamic, or hybrid data and how it will be created, cleaned up, and isolated.",
+        "The recommendation includes specific size thresholds: under 10 sequential, 10-30 hybrid, over 30 parallel.",
+        "The execution order prioritizes P0 critical path tests before P1 and P2 tests even in a parallel configuration.",
+        "Environment recommendations address serverless architecture considerations such as dedicated test environments or ephemeral sandboxes."
+      ],
+      "why_skill_matters": "Wrong execution strategy wastes CI time or hides flaky tests. A 45-minute sequential run for 42 tests indicates inefficiency that proper parallelization could solve."
+    },
+    {
+      "id": "e2e-test-strategy-a-4",
+      "title": "Define test data strategy for write-heavy E2E tests",
+      "target_section": "Stage 8: Strategy Recommendations",
+      "prompt": "I'm implementing E2E tests for our order management system. The key flows I need to test are:\n\n1. Create new order (writes to orders table, inventory table, audit log)\n2. Update order status (writes status change, triggers notification)\n3. Cancel order (writes cancellation record, restores inventory, processes refund)\n4. Return items (writes return record, updates inventory, processes refund)\n\nEach test creates and modifies data in our PostgreSQL database. I'm concerned about:\n- Tests affecting each other if they run in parallel\n- Data buildup over time slowing down tests\n- Tests failing because of leftover data from previous runs\n\nWhat test data strategy should I use for these write-heavy tests? How should I handle data creation and cleanup?",
+      "rubric": [
+        "The response recommends dynamic test data for write-heavy tests rather than static data.",
+        "The strategy explicitly states how data will be created (e.g., factory methods, fixtures).",
+        "The strategy explicitly states how data will be cleaned up (e.g., transaction rollback, teardown scripts).",
+        "The strategy explicitly states how data will be isolated between tests (e.g., per-test databases, unique identifiers).",
+        "The execution order ensures tests that write critical data run before tests that depend on that state."
+      ],
+      "why_skill_matters": "Without explicit data strategies, E2E tests become flaky and slow. Tests that write data without cleanup accumulate cruft, and parallel tests without isolation corrupt each other's state."
+    },
+    {
+      "id": "e2e-test-strategy-a-5",
+      "title": "Determine E2E test candidates from integration architecture",
+      "target_section": "Stage 6: E2E Test Candidate Identification",
+      "prompt": "Here's our system architecture and I need to know which flows require end-to-end tests:\n\nARCHITECTURE:\n- Frontend: React SPA\n- Backend: Node.js REST API\n- Database: PostgreSQL\n- External Services: Stripe (payments), SendGrid (email), Auth0 (authentication)\n- AWS Services: S3 (file uploads), CloudFront (CDN)\n\nUSER FLOWS:\n1. User logs in via Auth0 → accesses dashboard\n2. User uploads profile photo → stored in S3 → served via CloudFront\n3. User subscribes to plan → Stripe processes payment → SendGrid sends confirmation\n4. User searches products → query hits PostgreSQL → results displayed\n5. Admin generates report → database aggregation → CSV uploaded to S3\n6. Background job runs nightly → cleans expired sessions → logs to CloudWatch\n\nWhich of these flows need E2E tests versus integration tests? What's the rationale for each?",
+      "rubric": [
+        "Each identified E2E test candidate is classified as P0, P1, P2, or P3.",
+        "Priority scores are calculated using the weighted formula with business impact, technical risk, and change type weight.",
+        "Business impact scores differentiate revenue-generating flows like subscriptions from utility flows like searching.",
+        "Technical risk scores account for external service dependencies such as payment providers and authentication services.",
+        "The response sequences identified candidates with critical tests prioritized for implementation."
+      ],
+      "why_skill_matters": "Testing every integration point end-to-end is wasteful. Teams need clear criteria for what warrants E2E versus what integration tests cover, to avoid both over-testing and coverage gaps."
+    },
+    {
+      "id": "e2e-test-strategy-a-6",
+      "title": "Plan E2E tests for security-focused release",
+      "target_section": "Stage 5: Change Impact Assessment",
+      "prompt": "We're releasing a security patch next week. Here are the details:\n\nCHANGE CONTEXT:\n- Change type: security\n- Release type: patch\n- Vulnerability: CVE-2024-12345 - Authentication bypass in JWT token validation\n\nAFFECTED COMPONENTS:\n- Login endpoint (/api/auth/login)\n- Token refresh endpoint (/api/auth/refresh)\n- Protected API routes (all routes requiring authentication)\n\nREMEDIATION:\n- Updated JWT library to patched version\n- Added additional token signature verification\n- Implemented token revocation on password change\n\nUSER JOURNEYS AFFECTED:\n1. User login (email + password → JWT token)\n2. Token refresh (expired token → new token)\n3. Password reset (email link → new password → old tokens invalidated)\n4. Account deletion (user deletes account → all tokens revoked)\n\nWhat E2E tests do we need for this security patch? How should the security change type affect our test prioritization?",
+      "rubric": [
+        "Security change type receives the maximum weight (10) in the priority score calculation.",
+        "E2E test candidates for authentication flows are classified as P0 given the critical security nature.",
+        "Test execution order prioritizes P0 authentication tests before lower-priority tests.",
+        "Business impact scores reflect the critical nature of authentication security vulnerabilities.",
+        "Technical risk scores account for the severity of authentication bypass vulnerabilities in the scoring formula."
+      ],
+      "why_skill_matters": "Security changes demand the highest test priority. A team that treats a security patch like a minor enhancement could ship a regression that reopens the vulnerability."
+    },
+    {
+      "id": "e2e-test-strategy-a-7",
+      "title": "Gather missing inputs efficiently for E2E strategy",
+      "target_section": "Stage 1: Context Gathering",
+      "prompt": "I want to create an E2E test strategy for my project. I can provide:\n- Test gap analysis: located at `docs/testing/gap-analysis.md`\n- User stories: located at `docs/requirements/user-stories.md`\n- System design: located at `docs/architecture/system-design.md`\n- Feature plan: located at `docs/implementation/feature-plan.md`\n- Change type: enhancement\n\nI'm not sure about the release type yet (could be minor or major depending on scope decisions). Also, where should I save the output strategy document? What else do you need from me to proceed?",
+      "rubric": [
+        "The response asks for release type and output file path in a single prompt rather than asking repeatedly throughout the workflow.",
+        "The response confirms the provided artifact paths and validates that they are readable before proceeding.",
+        "The response uses the supplied change type value without re-asking for it.",
+        "The response does not ask for any already-provided inputs such as gap analysis location or user stories path.",
+        "The response offers to search the workspace if any of the provided paths do not exist."
+      ],
+      "why_skill_matters": "Iterative prompting for missing inputs frustrates users and slows down workflows. Gathering all missing inputs at once enables efficient, uninterrupted execution."
+    },
+    {
+      "id": "e2e-test-strategy-a-8",
+      "title": "Apply quality gate findings to incomplete strategy",
+      "target_section": "Quality Gate",
+      "prompt": "I drafted an E2E test strategy but I'm not sure it's complete. Here's what I have:\n\nPRIORITIZATION MATRIX:\n- E2E-001: User Login (P0, Score: 8.5)\n- E2E-002: Checkout Flow (P0, Score: 8.2)\n- E2E-003: Search Products (P1, Score: 6.1)\n- E2E-004: Update Profile (P2, Score: 4.6)\n\nEXECUTION APPROACH:\n- Run tests sequentially in CI pipeline after deployment\n\nFRAMEWORK:\n- Using Playwright for all E2E tests\n\nENVIRONMENT:\n- Tests run against staging environment\n\nWhat am I missing? Can you review this and flag any issues?",
+      "rubric": [
+        "The response identifies the missing test data strategy as an IMPORTANT finding because the strategy lacks data creation and cleanup specifications.",
+        "The response identifies the missing execution strategy justification as an IMPORTANT finding because sequential execution for 4 tests is acceptable but larger suites need different approaches.",
+        "The response identifies that test execution order is not specified, which is needed to ensure P0 tests run before P1 and P2 tests.",
+        "The response identifies the missing CI/CD integration timing as a gap, noting whether tests run pre-merge, post-merge, or pre-deployment.",
+        "The response asks whether to fix the identified issues in a single confirmation prompt.",
+        "The response presents findings ordered by severity with critical issues listed before important ones."
+      ],
+      "why_skill_matters": "Without a quality gate, incomplete strategies get implemented. Missing test data strategy or environment specifications cause implementation delays that could have been caught earlier."
+    }
+  ]
+}

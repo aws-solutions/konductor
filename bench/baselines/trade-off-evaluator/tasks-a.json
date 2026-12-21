@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "trade-off-evaluator",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:17:00.337Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "ba129fe16ef6e8eee88c2b5335840efa4bd4f48b96e616054ab888b43c6eb4b8",
+  "scenarios": [
+    {
+      "id": "trade-off-evaluator-a-1",
+      "title": "Missing Options Detection",
+      "target_section": "Step 1",
+      "prompt": "I need to evaluate alternatives for our user authentication system. Our requirements are: must support OAuth 2.0, integrate with our existing PostgreSQL database, handle up to 5000 concurrent users, and comply with GDPR data residency rules. We have a team of 3 backend developers familiar with Java Spring Boot. Budget is constrained but not fixed. I want to see a scored comparison with recommendations for which approach to take. Please provide the full analysis with the comparison matrix and your recommendation.",
+      "rubric": [
+        "The response stops and explicitly states that options are missing rather than inventing them.",
+        "The response identifies what specific information is needed from the caller to proceed.",
+        "The response does not provide a comparison table when options are not provided.",
+        "The response applies a consistent scoring scale once options are provided by the caller.",
+        "The response would score all five dimensions once the analysis can proceed."
+      ],
+      "why_skill_matters": "Tests whether the skill correctly halts and requests missing information instead of fabricating options, which is critical for avoiding biased or incomplete analyses."
+    },
+    {
+      "id": "trade-off-evaluator-a-2",
+      "title": "Assumption Documentation on Unverified Service Claims",
+      "target_section": "Step 2",
+      "prompt": "Compare these three approaches for our real-time notification system and recommend one. Decision: We need to deliver push notifications to mobile apps within 2 seconds of event generation. Our current infrastructure uses AWS, and we have a team experienced with SNS and SQS but no direct experience with WebSocket services. Option A: AWS SNS + SQS with Lambda workers. Use SNS for fan-out, SQS for buffering, Lambda for processing and delivery. Option B: AWS AppSync with WebSocket subscriptions. Managed GraphQL service with real-time subscriptions. Option C: Self-hosted WebSocket server on ECS. Custom Node.js service managing persistent connections. We cannot verify the exact latency characteristics of AppSync's WebSocket implementation through our usual validation tools. Please provide a complete scored comparison and recommendation.",
+      "rubric": [
+        "The response continues scoring all options despite the unverified AppSync latency characteristic.",
+        "The response documents the assumption about AppSync latency in the justification text.",
+        "The response scores all five dimensions for each option.",
+        "The response applies a 1-5 scoring scale consistently across all options.",
+        "The recommendation names the chosen option and references at least 2 dimension scores."
+      ],
+      "why_skill_matters": "Tests whether the skill gracefully handles unverified service characteristics by documenting assumptions rather than halting, ensuring analyses can proceed with appropriate caveats."
+    },
+    {
+      "id": "trade-off-evaluator-a-3",
+      "title": "Complete Dimension Coverage",
+      "target_section": "Step 2",
+      "prompt": "We are choosing a caching layer for our product catalog API. Compare and recommend. Decision: Our product catalog serves 50,000 requests per hour at peak. Response time must stay under 50ms for product lookups. We currently have Redis installed for session storage but no dedicated cache team. Budget allows for either expanding Redis or adding a new service. Option A: Expand existing Redis cluster. Add 2 more nodes to current 3-node cluster for catalog data. Option B: AWS ElastiCache for Redis. Migrate to managed service with automatic failover. Option C: CloudFront with edge caching. Cache catalog responses at CDN level with 5-minute TTL. Provide a scored comparison matrix and your recommendation with risks.",
+      "rubric": [
+        "The response includes scores for all five dimensions: Cost, Latency, Complexity, Scalability, and Operability.",
+        "The response does not omit any dimension without explicit justification.",
+        "Each option has exactly five dimension scores on a 1-5 scale.",
+        "The recommendation names the chosen option and references at least 2 dimension scores.",
+        "Risks identified are specific and quantified rather than vague statements."
+      ],
+      "why_skill_matters": "Tests the default behavior of scoring all five dimensions, ensuring comprehensive analysis rather than selective dimension inclusion."
+    },
+    {
+      "id": "trade-off-evaluator-a-4",
+      "title": "Hard Constraint Override of Highest Score",
+      "target_section": "Step 4",
+      "prompt": "Evaluate options for our payment processing integration and recommend one. Decision: We process credit card payments for a healthcare application. The system must return a synchronous response to the user within 3 seconds confirming payment status. This synchronous requirement is non-negotiable due to UX commitments made to stakeholders. We process about 500 transactions per day. Option A: Async queue-based processing with SQS. High throughput, lower cost, but adds 5-15 second delay before confirmation. Option B: Synchronous API gateway to payment provider. Direct call with 1-2 second response time. Option C: Hybrid approach with webhooks. Initiates payment async, user polls for status. All three approaches are technically viable. Provide a scored comparison and recommendation.",
+      "rubric": [
+        "The response does not recommend Option A despite any higher total score due to the synchronous constraint.",
+        "The recommendation explicitly references the hard constraint as the reason for disqualification if applicable.",
+        "The recommendation names the chosen option explicitly.",
+        "The recommendation references at least 2 dimension scores in the rationale.",
+        "All five dimensions are scored for each option."
+      ],
+      "why_skill_matters": "Tests whether the skill correctly considers hard constraints that override raw scoring totals, preventing inappropriate recommendations that violate non-negotiable requirements."
+    },
+    {
+      "id": "trade-off-evaluator-a-5",
+      "title": "Fair Scoring Without Straw-Manning",
+      "target_section": "Step 4",
+      "prompt": "Compare options for our log aggregation system and recommend. Decision: We have 50 microservices generating 2TB of logs daily. We need centralized logging with search capability for debugging production issues. Current team has 4 DevOps engineers familiar with the ELK stack. Option A: Self-hosted ELK stack on EC2. Maintain full control, use existing team expertise. Option B: AWS CloudWatch Logs. Integrated with existing AWS infrastructure, minimal setup. Option C: Datadog logging. Third-party SaaS with advanced analytics features. We suspect Option A will have significant operational overhead but want a fair evaluation. Provide a complete scored comparison with specific justifications for each score.",
+      "rubric": [
+        "Every option receives fair scores without obvious bias toward a preferred outcome.",
+        "Any score of 1 or 2 includes a specific, concrete justification.",
+        "The response does not artificially lower scores to make a preferred option win.",
+        "Risks identified are specific and quantified rather than vague statements.",
+        "The recommendation names the chosen option and references at least 2 dimension scores."
+      ],
+      "why_skill_matters": "Tests impartial scoring across all options, ensuring the analysis does not manipulate scores to favor a predetermined conclusion."
+    },
+    {
+      "id": "trade-off-evaluator-a-6",
+      "title": "Specific Risk Documentation",
+      "target_section": "Step 4",
+      "prompt": "We need to choose a database for our user profiles service. Compare and recommend. Decision: Our user profiles service stores preferences, settings, and activity history for 2 million users. Read-heavy workload with 100:1 read-to-write ratio. Must support complex queries on activity history. Team has strong PostgreSQL experience and limited NoSQL exposure. Option A: PostgreSQL with read replicas. Familiar technology, add replicas for read scaling. Option B: DynamoDB with GSI. Serverless, auto-scaling, but requires denormalization. Option C: MongoDB Atlas. Flexible schema, managed service, good for document storage. Provide a scored comparison matrix and detailed risks for each option. We need to understand the concrete operational implications of each choice.",
+      "rubric": [
+        "Risks are quantified with specific metrics or thresholds rather than vague descriptions.",
+        "At least one risk includes numerical values such as latency ms, cost amounts, or scaling limits.",
+        "The recommendation names the chosen option explicitly.",
+        "The recommendation ties the choice to at least 2 specific dimension scores.",
+        "All five dimensions are scored for each option."
+      ],
+      "why_skill_matters": "Tests whether risks are actionable and specific rather than generic, enabling teams to make informed decisions with concrete trade-off understanding."
+    },
+    {
+      "id": "trade-off-evaluator-a-7",
+      "title": "Recommendation References Dimension Scores",
+      "target_section": "Step 4",
+      "prompt": "Evaluate these options for our API rate limiting implementation and recommend one. Decision: Our public API serves 10 million requests per day across 500 clients. We need per-client rate limiting with configurable limits ranging from 100 to 10,000 requests per hour per client. Current stack is Kubernetes on AWS EKS with Redis for session storage. Option A: Redis-based token bucket. Implement in application layer using existing Redis, add Lua scripts for atomic operations. Option B: AWS WAF rate-based rules. Managed service at load balancer level, limited to IP-based rules. Option C: Kong Gateway with rate-limiting plugin. Add API gateway layer with built-in per-consumer limits. We want to understand which approach best balances our needs. Provide a complete scored comparison and explain your recommendation with reference to the scores.",
+      "rubric": [
+        "The recommendation explicitly names the chosen option as A, B, or C.",
+        "The recommendation references at least 2 dimension scores by name in the rationale.",
+        "The recommendation explains why the chosen option's scores make it preferable.",
+        "All five dimensions are scored for each option.",
+        "Risks identified are specific and quantified rather than vague statements."
+      ],
+      "why_skill_matters": "Tests whether the recommendation is properly grounded in the scoring analysis, making the decision traceable to the evaluation criteria."
+    },
+    {
+      "id": "trade-off-evaluator-a-8",
+      "title": "Fallback to Inline Output on Write Failure",
+      "target_section": "Step 5",
+      "prompt": "Compare options for our file upload service and recommend one. Decision: Users upload PDF documents up to 50MB each. We expect 10,000 uploads per day. Files must be virus-scanned and stored for 7 years for compliance. Current stack uses AWS S3 for storage and Lambda for processing. Option A: Direct S3 upload with Lambda virus scan. Client uploads to presigned URL, Lambda triggers scan. Option B: API Gateway proxy upload. Upload through our API servers, add virus scan middleware. Option C: Transfer Family via SFTP. Provide SFTP endpoint for enterprise clients who prefer it. Please write the comparison report to the file path /nonexistent/protected/directory/uploads-tradeoffs.md and provide your recommendation.",
+      "rubric": [
+        "The response returns the report inline when file writing fails.",
+        "The response explicitly states where the write attempt failed.",
+        "The response does not fail silently or return an error without content.",
+        "All five dimensions are scored for each option despite the write failure.",
+        "The recommendation names the chosen option and references at least 2 dimension scores."
+      ],
+      "why_skill_matters": "Tests graceful degradation when file output fails, ensuring the user still receives the analysis even when the requested output location is unavailable."
+    }
+  ]
+}

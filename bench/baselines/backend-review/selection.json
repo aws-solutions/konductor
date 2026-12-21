@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "backend-review",
+  "requests": [
+    {
+      "id": "backend-review-sel-load-0",
+      "prompt": "just finished the lambda changes for the order cancel flow (src/handlers/cancelOrder.ts, src/services/orderService.ts, src/repos/orderRepo.ts). can you review them before i open the PR? looking for anything that breaks our handler -> facade -> service -> repo layering",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "backend-review-sel-load-1",
+      "prompt": "Review src/services/inventoryService.ts. I'm worried adjustStock does a read then a write on two items without a transaction. Also check the tests in test/inventoryService.test.js - they build data inline everywhere.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "backend-review-sel-load-2",
+      "prompt": "pls look over my backend diff (git diff main) and call out any `any` types, non-null assertions without checks, and catch-all try/catch blocks. give severities",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "backend-review-sel-load-3",
+      "prompt": "I refactored the user repository to use a single-table design. Review packages/api/src/repository/*.ts for correctness: conditional writes, whether we're re-querying after a PutItem when the return value would do, and dead exports left over.",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "backend-review-sel-load-4",
+      "prompt": "can u do a code review of the express service in ./server - routes, services, db layer. its going to prod friday and i want to know about real bugs not style",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "backend-review-sel-none-10",
+      "prompt": "implement a new lambda handler GET /orders/{id} following our facade/service/repo pattern, with tests. src/handlers is where the others live",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "backend-review-sel-none-11",
+      "prompt": "review the React form in src/components/CreateItemForm.tsx - is it using react hook form and zod properly, and any native html that should be cloudscape?",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "backend-review-sel-none-12",
+      "prompt": "validate our CDK stack in infra/lib/api-stack.ts for prod: encryption, IAM wildcards, alarms, DLQs",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "backend-review-sel-none-13",
+      "prompt": "design a dynamodb table for a multi-tenant chat app. access patterns: messages by channel newest first, unread count per user, search by thread id",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "backend-review-sel-none-14",
+      "prompt": "write unit tests for src/services/orderService.ts, we have zero coverage there. use jest and fixture factories",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

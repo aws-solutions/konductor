@@ -1,104 +1,123 @@
 {
   "format_version": 1,
   "skill": "adversarial-code-review-pass-security",
-  "skill_md_sha256": "63a031e06e7bb70cc85440a9bdd6dd1097f2b6f8ca39ce1ee561e5af63dca1ec",
-  "request_context": "A request to review a code change (diff) for security problems such as data exposure, authorization gaps, injection and leaked credentials before it is merged.",
+  "skill_md_sha256": "882593b17d51304a7075028e000ef2efe44a2ebd18a5f9607b74e85e22eaa602",
+  "request_context": "Requests to review a diff for security concerns including information disclosure, authorization issues, injection vulnerabilities, and secrets exposure.",
   "rules": [
     {
       "id": "adversarial-code-review-pass-security-r01",
-      "source_quote": "Surface stack traces, internal IDs, table names, partition keys, or raw exception messages to the caller",
+      "source_quote": "Reviews a diff through the lens of security concerns: information disclosure, authorization, injection, secrets.",
       "class": "useful",
-      "outcome": "Flags code that returns stack traces, internal identifiers, table or key names, or raw exception text to the caller, and rates it as a top-severity issue.",
-      "why": "Leaked internals help attackers map the system and are easy to miss in review.",
-      "scenario_hint": "Diff with an error handler that returns the caught exception message or internal record ID in the API response."
+      "outcome": "Focuses the review specifically on security-related issues rather than style, correctness, or other concerns.",
+      "why": "Security issues have different risk profiles and require specialized attention distinct from other code quality concerns.",
+      "scenario_hint": "When reviewing a pull request that modifies API endpoints, authentication logic, or data handling code."
     },
     {
       "id": "adversarial-code-review-pass-security-r02",
-      "source_quote": "Log request payloads, response bodies, or auth headers at info or debug level",
+      "source_quote": "Do not flag synthetic/fake values in test fixtures as hardcoded secrets, keys, or tokens — synthetic account IDs, synthetic credentials, and synthetic internal IDs are expected in test data and are not real secrets.",
       "class": "useful",
-      "outcome": "Flags logging of request bodies, response bodies or authorization headers at routine log levels as a notable risk, since logs are widely readable and retained.",
-      "why": "Sensitive data in logs spreads to systems with weaker access controls.",
-      "scenario_hint": "Diff that adds a log line dumping the full incoming request or headers."
+      "outcome": "Distinguishes between real credentials that pose security risks and placeholder values used in test fixtures.",
+      "why": "Flagging test fixtures as secrets creates noise and wastes reviewer time on non-issues.",
+      "scenario_hint": "When encountering strings like 'test-api-key-123' or 'fake-password' in test files."
     },
     {
       "id": "adversarial-code-review-pass-security-r03",
-      "source_quote": "Decode a pagination token, opaque cursor, or user-supplied ID and use it in a query without validation",
+      "source_quote": "Before flagging a missing implementation, check whether the codebase already provides it.",
       "class": "useful",
-      "outcome": "Flags decoding of a client-supplied pagination token, cursor or ID that is then used in a query without validating its contents, and explains how a tampered value could read or break other data.",
-      "why": "Tampered tokens can enable injection or access to other users' records.",
-      "scenario_hint": "Diff adding a list endpoint that base64-decodes a next-page token straight into a database query."
+      "outcome": "Investigates existing code patterns and utilities before reporting something as missing or incorrect.",
+      "why": "Avoids false positives that would suggest changes already handled by existing infrastructure.",
+      "scenario_hint": "When noticing direct exception handling that might bypass a shared error-mapping layer."
     },
     {
       "id": "adversarial-code-review-pass-security-r04",
-      "source_quote": "Introduce a new authorization path without checking existing middleware or authorizer wiring",
+      "source_quote": "Findings produced by this pass are candidates, not verdicts. The coordinator forwards them to a different-persona checker",
       "class": "useful",
-      "outcome": "Flags new routes or access paths that are not covered by the existing authentication and authorization layer, naming the route that is left unprotected.",
-      "why": "An unprotected route is directly exploitable by unauthenticated or unauthorized callers.",
-      "scenario_hint": "Diff adding a new endpoint handler that is registered without the authorizer used by sibling routes."
+      "outcome": "Reports findings directly without self-censoring or softening, trusting a downstream checker to validate.",
+      "why": "Maintains separation between detection and validation, preventing premature filtering of potential issues.",
+      "scenario_hint": "When uncertain whether a finding is severe enough to report."
     },
     {
       "id": "adversarial-code-review-pass-security-r05",
-      "source_quote": "Accept input used in a query, path, or command before validation runs",
-      "class": "useful",
-      "outcome": "Flags user input that reaches a query, file path or shell command before it has been validated or sanitized, as a top-severity issue with the injection scenario described.",
-      "why": "Unvalidated input in queries, paths or commands allows injection and path traversal.",
-      "scenario_hint": "Diff that concatenates a request parameter into a SQL string or file path."
+      "source_quote": "for each concern, name the file:line, the concrete failure scenario (what an attacker or unlucky caller would do), and a specific fix.",
+      "class": "style",
+      "outcome": "Provides structured findings with precise locations, exploitable scenarios, and actionable remediation steps.",
+      "why": "Developers need specific, actionable feedback to understand and fix security issues efficiently.",
+      "scenario_hint": "When documenting any security finding from the review."
     },
     {
       "id": "adversarial-code-review-pass-security-r06",
-      "source_quote": "Include a hardcoded secret, API key, credential, or embedded token",
+      "source_quote": "This exempts specific synthetic VALUES, not test files as a category: a genuine injection pattern, an actual unvalidated-input path, or unsafe code that happens to live in a test file is still in scope and must be flagged.",
       "class": "useful",
-      "outcome": "Flags real-looking hardcoded secrets, keys or credentials in code and recommends loading them from a secrets store or parameter store, rated as top severity.",
-      "why": "Committed credentials are exposed to everyone with repository access and are hard to rotate.",
-      "scenario_hint": "Diff that embeds an API key or password literal in service code."
+      "outcome": "Reviews test files for actual security vulnerabilities like injection or unsafe patterns while ignoring fake credentials.",
+      "why": "Test code can still introduce vulnerabilities; the exemption is narrow and specific to synthetic values.",
+      "scenario_hint": "When a test file contains SQL string concatenation with user input."
     },
     {
       "id": "adversarial-code-review-pass-security-r07",
-      "source_quote": "Widen an IAM policy, grant, or trust relationship",
+      "source_quote": "Flag bypassing an existing utility, not the absence of one",
       "class": "useful",
-      "outcome": "Flags broadened permissions, wildcard grants or loosened trust relationships, especially on production roles, and says what the extra access would allow.",
-      "why": "Over-broad permissions enlarge the blast radius of any compromise.",
-      "scenario_hint": "Diff to infrastructure code changing a role policy to use wildcard actions or resources."
+      "outcome": "Reports when code reimplements or circumvents existing security utilities rather than noting they don't exist.",
+      "why": "Focuses on actionable gaps where the codebase already has a solution that should be used.",
+      "scenario_hint": "When code decodes pagination tokens inline instead of using a shared utility."
     },
     {
       "id": "adversarial-code-review-pass-security-r08",
-      "source_quote": "Do not flag synthetic/fake values in test fixtures as hardcoded secrets, keys, or tokens",
+      "source_quote": "Surface stack traces, internal IDs, table names, partition keys, internal error codes, or raw exception messages to the caller",
       "class": "useful",
-      "outcome": "Does not report obviously fake account IDs, credentials or tokens in test data as leaked secrets, yet still reports genuine injection or unvalidated-input problems that sit in test files.",
-      "why": "Flagging fixtures creates noise, while ignoring real unsafe code in tests misses actual defects.",
-      "scenario_hint": "Diff containing test fixtures with dummy credentials plus a test helper that builds a query from raw input."
+      "outcome": "Identifies when error responses leak internal implementation details to external callers.",
+      "why": "Exposed internals help attackers understand system architecture and craft targeted attacks.",
+      "scenario_hint": "When a catch block returns the full exception message in an API response."
     },
     {
       "id": "adversarial-code-review-pass-security-r09",
-      "source_quote": "Flag bypassing an existing utility, not the absence of one",
+      "source_quote": "Log request payloads, response bodies, or auth headers at info or debug level",
       "class": "useful",
-      "outcome": "When the codebase already has a shared error mapper, token encode/decode helper, auth middleware or secrets store, the review flags code that bypasses it and points to the existing mechanism instead of asking for a new one.",
-      "why": "Asking for something that exists wastes effort, while unflagged bypasses undermine established protections.",
-      "scenario_hint": "Diff that reimplements pagination token decoding inline although a shared helper exists."
+      "outcome": "Flags logging statements that capture sensitive request/response data at accessible log levels.",
+      "why": "Logged sensitive data persists in log storage and may be accessible to unauthorized users.",
+      "scenario_hint": "When debug logging is added that captures the full request body including passwords."
     },
     {
       "id": "adversarial-code-review-pass-security-r10",
-      "source_quote": "name the file:line, the concrete failure scenario (what an attacker or unlucky caller would do), and a specific fix",
-      "class": "generic",
-      "outcome": "Each finding gives the location in the code, a concrete scenario of how it could be exploited or fail, and a specific suggested fix.",
-      "why": "Vague findings cannot be verified or acted on by the author.",
-      "scenario_hint": "Any request to review a diff for security issues."
+      "source_quote": "Decode a pagination token, opaque cursor, or user-supplied ID and use it in a query without validation",
+      "class": "useful",
+      "outcome": "Detects unsafe use of decoded user input in database queries or other sensitive operations.",
+      "why": "Decoded tokens can contain malicious payloads; validation prevents injection attacks.",
+      "scenario_hint": "When a base64-encoded cursor is decoded and directly used in a SQL WHERE clause."
     },
     {
       "id": "adversarial-code-review-pass-security-r11",
-      "source_quote": "Do not soften findings for the checker — produce your honest read",
+      "source_quote": "Introduce a new authorization path without checking existing middleware or authorizer wiring",
       "class": "useful",
-      "outcome": "Findings are stated at their honest severity and strength without hedging or downplaying to pre-empt a later filter, and the review does not invent issues when none are present.",
-      "why": "Softened findings lose real risks, and the later filtering step cannot recover what was never reported.",
-      "scenario_hint": "Diff with a clear security flaw reviewed as a first-stage pass before another reviewer validates."
+      "outcome": "Verifies that new endpoints or functions connect to existing authorization mechanisms.",
+      "why": "Unprotected authorization paths allow unauthorized access to functionality or data.",
+      "scenario_hint": "When adding a new public API endpoint that doesn't pass through auth middleware."
     },
     {
       "id": "adversarial-code-review-pass-security-r12",
-      "source_quote": "[SEVERITY] Security — file:line",
-      "class": "style",
-      "outcome": "Each finding is a short entry with a severity rating and location on a heading line, followed by a problem description and a suggested fix as separate labeled parts.",
-      "why": "",
-      "scenario_hint": "Any request to review a diff for security issues."
+      "source_quote": "Accept input used in a query, path, or command before validation runs",
+      "class": "useful",
+      "outcome": "Identifies code paths where user input reaches sensitive operations before validation completes.",
+      "why": "Unvalidated input enables injection attacks, path traversal, and command execution vulnerabilities.",
+      "scenario_hint": "When request parameters are concatenated into a database query before schema validation."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-r13",
+      "source_quote": "Widen an IAM policy, grant, or trust relationship",
+      "class": "useful",
+      "outcome": "Reviews changes to IAM configurations that expand permissions or trust boundaries.",
+      "why": "Widened IAM policies can grant unintended access to resources or allow privilege escalation.",
+      "scenario_hint": "When an IAM role's trust policy is updated to allow additional principals to assume it."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "a8b6d9a5de9a423211a5dd79789c0f080d7fd9bf",
+    "subject": {
+      "sha256": "78e877443378210a453bf9d4407d4270886c3a61ed7811e5bdf6e43dbf342a9e",
+      "paths": [
+        "adversarial-code-review-pass-security/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

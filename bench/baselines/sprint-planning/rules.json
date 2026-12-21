@@ -1,104 +1,92 @@
 {
   "format_version": 1,
   "skill": "sprint-planning",
-  "skill_md_sha256": "b875cd18aec04b717b3b489d422f0f209a9ffea8671b3251b62dcf510ee788ee",
-  "request_context": "A request to plan a team work cycle from tickets, documents or conversation, sizing the work, organizing it into a hierarchy, and tracking how much fits in the available capacity.",
+  "skill_md_sha256": "e2b57330840908d1a1bbb8d0f3860db1b1e3f198516397c3e7b2cf7da4ffbe0a",
+  "request_context": "Requests to organize work into sprints, assign story point estimates, monitor team capacity, and move unfinished items between sprint cycles.",
   "rules": [
     {
       "id": "sprint-planning-r01",
-      "source_quote": "Confirm sprint parameters with user:",
+      "source_quote": "Split any item above 5 points that goes into the sprint into leaf tasks of 5 or fewer, even when you have to propose the split boundaries yourself. Say the split is a proposal.",
       "class": "useful",
-      "outcome": "Before planning begins, the answer states the assumed capacity, duration and the day-equivalent of one point, and asks the user to confirm or change them.",
-      "why": "Planning against unconfirmed capacity or duration yields a plan that does not fit the team's real availability.",
-      "scenario_hint": "User starts planning a new sprint without stating capacity or length."
+      "outcome": "Breaks down any sprint item estimated over 5 points into smaller tasks, each 5 points or less, and labels the split as a proposal.",
+      "why": "Large items are risky and block parallel work; splitting enables estimation accuracy and team collaboration.",
+      "scenario_hint": "An 8-point task is scheduled for the current sprint."
     },
     {
       "id": "sprint-planning-r02",
-      "source_quote": "Sprint capacity: **10 points** (default)",
+      "source_quote": "Only **Tasks and Subtasks** get assigned to a sprint — Initiatives/Epics/Stories spanning multiple sprints should NOT be sprint-assigned",
       "class": "useful",
-      "outcome": "When the user gives no figures, the plan assumes ten points of capacity over a two-week period, with one point equal to one working day.",
-      "why": "Without sensible defaults the plan has no baseline to measure against.",
-      "scenario_hint": "User asks to plan a sprint and gives no capacity numbers."
+      "outcome": "Assigns only leaf-level work items to a sprint, keeping parent containers like epics and initiatives unassigned.",
+      "why": "Parent items span multiple sprints; assigning them to one sprint breaks capacity tracking and rollup logic.",
+      "scenario_hint": "Creating a sprint plan that includes an epic with multiple stories."
     },
     {
       "id": "sprint-planning-r03",
-      "source_quote": "Create parents first, nest children via task management tool with parent task ID",
+      "source_quote": "Unless the user asked you to estimate it, do not guess a size for a task the user did not size. Mark it `needs estimate`, leave it out of the capacity tally, label the tally `partial - known estimates only`, and do not say the sprint fits until every in-scope task has an estimate",
       "class": "useful",
-      "outcome": "Higher-level items are created before their children, and each child is placed under its parent so the nesting is explicit.",
-      "why": "Creating children first leaves orphaned items or broken nesting.",
-      "scenario_hint": "User wants a goal broken into larger items, stories and tasks created together."
+      "outcome": "Does not fabricate estimates for unsized tasks; excludes them from capacity calculations and marks the tally as partial.",
+      "why": "Prevents false confidence in sprint plans that include unestimated work.",
+      "scenario_hint": "User lists tasks for a sprint but only provides estimates for some of them."
     },
     {
       "id": "sprint-planning-r04",
-      "source_quote": "Only **Tasks and Subtasks** get assigned to a sprint",
+      "source_quote": "Count time off against capacity: a person with 3 days off has 7 points.",
       "class": "useful",
-      "outcome": "Only the small, executable work items and their sub-items are assigned to the sprint; larger containers such as initiatives, epics and stories that span several sprints are left unassigned.",
-      "why": "Assigning multi-sprint containers inflates the sprint's load and misrepresents what can be finished.",
-      "scenario_hint": "Plan includes an epic or story that will take several sprints."
+      "outcome": "Reduces individual team member capacity proportionally when they have time off during the sprint.",
+      "why": "Accurate capacity tracking must account for availability, not just headcount.",
+      "scenario_hint": "A team member has vacation days during the sprint being planned."
     },
     {
       "id": "sprint-planning-r05",
-      "source_quote": "When adding a task to a sprint, all nested subtasks are auto-added",
+      "source_quote": "Present the full create plan for batch approval before executing writes. Users can approve the batch rather than being prompted for each individual write operation.",
       "class": "useful",
-      "outcome": "When a task with sub-items is put in the sprint, the answer treats its sub-items as included too and counts them once, without separately re-adding or double-counting them.",
-      "why": "Double-counting or omitting sub-items distorts the sprint's workload.",
-      "scenario_hint": "Task with several subtasks is added to a sprint."
+      "outcome": "Shows all planned writes as a single numbered list for one approval, rather than requesting permission for each item.",
+      "why": "Reduces approval friction when creating many tasks; gives user visibility into the full scope before any changes.",
+      "scenario_hint": "Creating a sprint plan with 15 tasks in a project management tool."
     },
     {
       "id": "sprint-planning-r06",
-      "source_quote": "Always set explicit type — never leave as None. Default to **Task**.",
+      "source_quote": "Write each sprint item tracker-ready: title, one-line description, acceptance criteria, what must land first, and a risk line when the change is hard to undo or touches live systems or saved data",
       "class": "useful",
-      "outcome": "Every created item has an explicit type; items with no obvious level are treated as ordinary tasks rather than left untyped.",
-      "why": "Untyped items break hierarchy and sprint-assignment rules.",
-      "scenario_hint": "Creating items from a loose list of tickets with no stated levels."
+      "outcome": "Formats each task with title, description, acceptance criteria, dependencies, and a risk line for high-stakes changes.",
+      "why": "Tasks created without these details require rework; capturing them upfront saves time and improves clarity.",
+      "scenario_hint": "Drafting tasks from tickets or user requests for sprint inclusion."
     },
     {
       "id": "sprint-planning-r07",
-      "source_quote": "Tasks above 5 points should be broken down",
+      "source_quote": "Items you defer stay whole in the backlog. Do not create placeholder subtasks for work that is not in this sprint.",
       "class": "useful",
-      "outcome": "Work estimated above five points, such as multi-service integrations or major migrations, is flagged as too large and proposed to be split into smaller pieces.",
-      "why": "Oversized items are unpredictable and often spill across sprints.",
-      "scenario_hint": "Ticket describing a major migration or multi-service integration."
+      "outcome": "Keeps deferred backlog items intact without manufacturing subtasks for work outside the current sprint.",
+      "why": "Prevents backlog clutter with premature decomposition of work not yet scheduled.",
+      "scenario_hint": "A large item is deferred to the backlog rather than included in the sprint."
     },
     {
       "id": "sprint-planning-r08",
-      "source_quote": "Set the **Estimate** attribute for story points — never put estimates in description",
+      "source_quote": "Use the user's estimate as given. If the user sized a parent item, keep that number on the parent and do not replace it with child numbers you made up. Offer a split only as an option, or when the item is over 5 points.",
       "class": "useful",
-      "outcome": "Each estimate is recorded in the item's dedicated estimate field, not written into its description text.",
-      "why": "Estimates buried in descriptions cannot be summed or tracked.",
-      "scenario_hint": "Creating sized tasks in a project tool."
+      "outcome": "Preserves user-provided estimates exactly, even on parent items, and only proposes splits when the item exceeds 5 points.",
+      "why": "Respects user expertise and avoids overwriting their judgment with fabricated numbers.",
+      "scenario_hint": "User says an epic is 13 points and wants it in the sprint."
     },
     {
       "id": "sprint-planning-r09",
-      "source_quote": "| 3      | Medium    | New API endpoint with tests, refactor module, investigate+fix bug   |",
-      "class": "generic",
-      "outcome": "Estimates use a small scale of values (1, 2, 3, 5, 8) that match the work's scope, with trivial changes at the bottom and large features near the top.",
-      "why": "Inconsistent sizing makes totals meaningless.",
-      "scenario_hint": "Any request to estimate work with story points."
-    },
-    {
-      "id": "sprint-planning-r10",
-      "source_quote": "Warn when approaching capacity (≥80%)",
-      "class": "useful",
-      "outcome": "The answer warns the user when the planned load is nearing the sprint's capacity, before it is reached.",
-      "why": "Without an early warning the sprint is overloaded before anyone notices.",
-      "scenario_hint": "Adding tasks pushes the total close to the capacity limit."
-    },
-    {
-      "id": "sprint-planning-r11",
-      "source_quote": "Alert when exceeding capacity",
-      "class": "generic",
-      "outcome": "When the planned points exceed capacity, the answer clearly says so and states by how much.",
-      "why": "Silent overcommitment leads to missed commitments.",
-      "scenario_hint": "Tasks added total more than the sprint's capacity."
-    },
-    {
-      "id": "sprint-planning-r12",
-      "source_quote": "Display remaining capacity after each task added",
+      "source_quote": "In a tracker with a task type field, always set the type, defaulting to **Task",
       "class": "style",
-      "outcome": "After each task is added, a line shows points used, total capacity and points remaining.",
-      "why": "",
-      "scenario_hint": "Any request to plan a sprint by adding tasks incrementally."
+      "outcome": "Sets the task type field when creating tasks, using Task as the default when no other type is specified.",
+      "why": "Consistent task typing enables filtering, reporting, and workflow automation.",
+      "scenario_hint": "Creating a new task in a project management tool that has a type field."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "e3b032ff2a18263ad0df76a801d43fffd95e87c9",
+    "subject": {
+      "sha256": "444c8f3cb3a5d74947f32cda61ff5625dac4e5d40282b8ee9e485e3b3a9ff977",
+      "paths": [
+        "sprint-planning/SKILL.md",
+        "sprint-planning/references/asana.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

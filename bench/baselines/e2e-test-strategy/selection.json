@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "e2e-test-strategy",
+  "requests": [
+    {
+      "id": "e2e-test-strategy-sel-load-0",
+      "prompt": "We just got the test gap analysis back (qa/test-gap-analysis.md) and we have the user stories in reqs/stories.md. Which end-to-end flows should we automate first for the 2.0 release? Need a prioritized plan, not test code.",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "e2e-test-strategy-sel-load-1",
+      "prompt": "plan our e2e coverage for the checkout redesign. it's a minor release, enhancement. rank the user journeys P0-P3 and tell me what can run in parallel in CI",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "e2e-test-strategy-sel-load-2",
+      "prompt": "Security fix release (patch) for the password reset token bug. What E2E tests do we need to add or re-run, and in what priority? Our system design is in design/auth.md.",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "e2e-test-strategy-sel-load-3",
+      "prompt": "I'm the QA lead and need a doc that maps our critical user journeys to E2E tests with a priority score, effort estimate, test data strategy and which framework to use (we're a React + Lambda shop). Inputs are in docs/qa/",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "e2e-test-strategy-sel-load-4",
+      "prompt": "coverage report says we have 0 end-to-end tests on the onboarding and payment flows. help me decide what to automate end to end vs leave at integration level",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "e2e-test-strategy-sel-none-10",
+      "prompt": "Write the Playwright test for logging in and creating a task in tests/e2e/login.spec.ts",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "e2e-test-strategy-sel-none-11",
+      "prompt": "Analyze our jest coverage report and tell me which modules are under-tested",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "e2e-test-strategy-sel-none-12",
+      "prompt": "Implement Cypress tests for the checkout flow using data-testid selectors",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "e2e-test-strategy-sel-none-13",
+      "prompt": "my cypress e2e test for the signup page is flaky on CI, it times out waiting for the confirmation toast. fix it",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "e2e-test-strategy-sel-none-14",
+      "prompt": "generate security tests (authz bypass, IDOR, injection) for the /orders API",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "about-konductor",
+  "requests": [
+    {
+      "id": "about-konductor-sel-load-0",
+      "prompt": "i just cloned this repo, what is konductor exactly and how do I get it running in kiro cli",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "about-konductor-sel-load-1",
+      "prompt": "How do I install the konductor agents for Claude Code instead of Kiro? Do I need some harness flag?",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "about-konductor-sel-load-2",
+      "prompt": "what's the difference between an agent, a skill and a SOP in this framework? when would I use each",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "about-konductor-sel-load-3",
+      "prompt": "I installed konductor but the orchestrator doesn't seem to have the threat modeling stuff. how do I check what's actually installed and fix it?",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "about-konductor-sel-load-4",
+      "prompt": "New to this. After `make build` what are the next commands to get to a working orchestrator session?",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "about-konductor-sel-none-10",
+      "prompt": "Write a new skill for this repo that teaches agents how to paginate DynamoDB queries",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "about-konductor-sel-none-11",
+      "prompt": "Fix the Rust compile error in cli/konductor-rs/src/cli/install/registry.rs",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "about-konductor-sel-none-12",
+      "prompt": "author an AGENTS.md for this repo with build/test commands and context loading",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "about-konductor-sel-none-13",
+      "prompt": "Add a new agent spec for a data-engineering specialist with these 5 skills",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "about-konductor-sel-none-14",
+      "prompt": "which SDLC phase am I in and what should I do next given I have approved user stories but no design?",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

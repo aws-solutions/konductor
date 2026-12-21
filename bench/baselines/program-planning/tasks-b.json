@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "program-planning",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:25:51.785Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "caf6ff6da25c6229252bea497b4885b78fbc565c726d29865881fca30ad80e66",
+  "scenarios": [
+    {
+      "id": "program-planning-b-1",
+      "title": "Milestone Validation and Exit Criteria Review",
+      "target_section": "Milestone Definition",
+      "prompt": "A program manager has drafted the following milestones for a cloud migration project and wants feedback on their quality. Review these milestones and provide a structured assessment: 1) 'Infrastructure Ready' - Target: March 15, Owner: Platform Team, Dependencies: None, Exit Criteria: Infrastructure is set up and working. 2) 'Data Migration Complete' - Target: April 1, Owner: Data Engineering, Dependencies: Infrastructure Ready, Exit Criteria: All data moved to new environment. 3) 'User Acceptance Testing' - Target: April 15, Owner: QA Team, Dependencies: Data Migration Complete, Exit Criteria: Users have tested the system. 4) 'Go-Live' - Target: May 1, Owner: Program Team, Dependencies: UAT Complete, Exit Criteria: System is live in production. Please identify any issues with these milestone definitions and suggest improvements.",
+      "rubric": [
+        "The response checks whether each milestone includes a name, target date, exit criteria, owning team, and dependencies.",
+        "The response evaluates whether exit criteria are Specific, Measurable, Achievable, Relevant, and Time-bound.",
+        "The response flags milestones that have exit criteria which cannot be objectively measured or verified.",
+        "The response identifies the sequence of dependent milestones that determines the minimum duration for completing all milestones.",
+        "The response recommends adding appropriate buffer time to the milestone estimates based on the complexity and uncertainty of the work involved."
+      ],
+      "why_skill_matters": "Well-defined milestones with measurable exit criteria are essential for tracking progress and making go/no-go decisions. Vague criteria lead to scope creep and missed deadlines."
+    },
+    {
+      "id": "program-planning-b-2",
+      "title": "Dependency Classification and Risk Assessment",
+      "target_section": "Dependency Mapping",
+      "prompt": "You are reviewing a dependency map for a new product launch program. The program manager has listed these dependencies without classification or risk levels: 'Vendor API integration depends on contract signature', 'Mobile app depends on backend API completion', 'Backend API depends on database schema freeze', 'Training materials depend on UX finalization', 'Security audit depends on infrastructure provisioning', 'Beta launch depends on security audit and mobile app completion'. The mobile app team and backend team are separate teams within the same organization. The UX team is internal but in a different department. The vendor is an external payment processing company. Classify each dependency and identify any potential risks in this dependency structure.",
+      "rubric": [
+        "The response categorizes each dependency as internal, cross-team, or external based on the teams and vendors involved.",
+        "The response checks for and identifies any circular dependencies in the dependency structure.",
+        "The response verifies that each milestone involved in the dependencies has clearly defined ownership and measurable exit criteria.",
+        "The response traces the dependency chains to identify the longest sequence that would determine the minimum program duration.",
+        "The response identifies which milestones in the dependency structure have no scheduling flexibility and are critical to the timeline."
+      ],
+      "why_skill_matters": "Properly classified dependencies help identify which stakeholders to coordinate with and where communication breakdowns are likely to occur. Circular dependencies can deadlock a program."
+    },
+    {
+      "id": "program-planning-b-3",
+      "title": "Critical Path Analysis for Mobile App Launch",
+      "target_section": "Critical Path",
+      "prompt": "A mobile app development program has these milestones with durations: 'Requirements Finalized' (1 week, no dependencies), 'Design Approved' (2 weeks, depends on Requirements), 'Backend Development' (4 weeks, depends on Requirements), 'Frontend Development' (3 weeks, depends on Design Approved), 'API Integration' (2 weeks, depends on Backend Development), 'Testing Phase' (2 weeks, depends on Frontend Development and API Integration), 'App Store Submission' (1 week, depends on Testing), 'Launch' (1 week, depends on App Store Submission). The target launch date is exactly 12 weeks from now. Determine whether the program can meet this target date and identify which milestones have no flexibility in their scheduling.",
+      "rubric": [
+        "The response identifies the longest sequence of dependent milestones that determines the minimum program duration.",
+        "The response marks milestones on the critical path that have zero float and cannot be delayed without affecting the end date.",
+        "The response flags whether the target launch date is earlier than the calculated critical path duration as a critical error if applicable.",
+        "The response classifies dependencies between milestones as internal, cross-team, or external based on the teams responsible for each milestone.",
+        "The response considers whether appropriate buffer time has been included in the milestone duration estimates."
+      ],
+      "why_skill_matters": "Understanding the critical path allows program managers to focus resources on the work that directly impacts the schedule and identify where delays will cascade to the end date."
+    },
+    {
+      "id": "program-planning-b-4",
+      "title": "Timeline Estimation with Uncertainty Factors",
+      "target_section": "Timeline Estimation",
+      "prompt": "A software development team has provided these T-shirt size estimates for a new feature development program: User authentication (M, well-understood, similar to previous project), Payment integration (L, novel, integrating with new payment provider never used before), Dashboard redesign (S, well-understood, designer has done similar work), API rate limiting (XS, straightforward, standard implementation), Notification system (M, somewhat uncertain, requirements still evolving), Data export feature (L, complex, involves regulatory compliance review). The team of 5 people starts on January 6th, 2026. Using the standard T-shirt to calendar conversion and appropriate buffer, calculate the timeline for this work. Explain your buffer choices for each item.",
+      "rubric": [
+        "The response applies at minimum a 20% buffer to all estimates, with 40% buffer for items identified as novel, complex, or uncertain.",
+        "The response would flag estimates that lack any buffer as an issue if such estimates were present or proposed.",
+        "The response accounts for holidays and team availability when calculating the overall timeline duration.",
+        "The response identifies the critical path through the feature dependencies to determine the minimum overall duration.",
+        "The response classifies dependencies between features as internal, cross-team, or external where applicable."
+      ],
+      "why_skill_matters": "Realistic estimates with appropriate buffers prevent the common pattern of optimistic planning followed by deadline misses. Different work requires different levels of contingency."
+    },
+    {
+      "id": "program-planning-b-5",
+      "title": "Team Availability Impact on Sprint Planning",
+      "target_section": "Timeline Estimation",
+      "prompt": "A 6-person engineering team is planning a 12-week program starting January 5th, 2026. The program manager needs to understand how team availability affects the timeline. Here is the team calendar: Two team members are taking the last week of January off for vacation (5 days). One senior engineer has jury duty for 2 weeks starting February 9th. The company observes Martin Luther King Jr. Day (January 19th), Presidents Day (February 16th), and a company-wide shutdown the last week of December which does not affect this program since it starts in January. One engineer is on-call for production support every other week, which reduces their effective capacity by 30% during on-call weeks (starting January 5th, then alternating). Calculate the effective working days and adjusted capacity for this 12-week program period.",
+      "rubric": [
+        "The response adjusts timeline calculations to account for holidays, on-call rotations, and scheduled time off.",
+        "The response would flag resource over-allocation if the planned work exceeds adjusted team capacity.",
+        "The response ensures that buffer is applied to estimates even after accounting for reduced team availability.",
+        "The response considers how the reduced team capacity affects the critical path and minimum program duration.",
+        "The response identifies which milestones or tasks have zero float given the adjusted team capacity."
+      ],
+      "why_skill_matters": "Ignoring team availability is a common cause of schedule slips. Programs must account for real-world constraints like vacations, on-call duties, and holidays to create achievable plans."
+    },
+    {
+      "id": "program-planning-b-6",
+      "title": "Program End Date Feasibility Check",
+      "target_section": "Quality Gate",
+      "prompt": "A stakeholder has requested that a new program be completed in 8 weeks. The program involves these sequential milestones: Requirements gathering (1 week), Architecture design (2 weeks, depends on Requirements), Development phase (5 weeks, depends on Architecture), Testing and QA (3 weeks, depends on Development), Deployment preparation (1 week, depends on Testing), Production deployment (1 week, depends on Deployment prep). There is one parallel workstream: Documentation (2 weeks, can start after Architecture design, must complete before Deployment prep). The stakeholder says they need the program done in 8 weeks to meet a regulatory deadline. Assess whether this target is achievable and identify any issues with the proposed timeline.",
+      "rubric": [
+        "The response calculates the critical path as the longest dependency chain to determine minimum program duration.",
+        "The response flags that an 8-week end date is shorter than the calculated critical path duration as a critical error.",
+        "The response verifies that appropriate buffer has been added to the milestone duration estimates.",
+        "The response would flag any milestone estimates that lack buffer as an important issue.",
+        "The response checks that each milestone has measurable exit criteria defined."
+      ],
+      "why_skill_matters": "Stakeholders often request aggressive timelines without understanding the work required. The quality gate catches impossible schedules before the program commits to an unachievable deadline."
+    },
+    {
+      "id": "program-planning-b-7",
+      "title": "Resource Allocation Validation for Platform Migration",
+      "target_section": "Resource Allocation",
+      "prompt": "A platform migration program has the following team assignments: Sarah (Senior Engineer, 100% allocated): Database migration, API refactoring, Performance testing. Mike (Engineer, 100% allocated): Backend services migration, Integration testing. Jenny (Engineer, 100% allocated): Frontend updates, User documentation. David (QA Engineer, 100% allocated): Test planning, Integration testing support, UAT coordination, Regression testing. Lisa (DevOps, 100% allocated): Infrastructure setup, CI/CD pipeline, Monitoring setup, Security hardening. Carlos (TPM, 50% allocated): Program coordination, Stakeholder communication, Risk management, Status reporting, Vendor management. Review this resource allocation and identify any concerns that should be addressed before program kickoff.",
+      "rubric": [
+        "The response reviews whether each assigned work item has a clear owner and defined dependencies.",
+        "The response flags any team member whose assigned work exceeds 100% utilization as an important issue.",
+        "The response classifies the dependencies between work items as internal, cross-team, or external.",
+        "The response identifies the critical path through the work items based on their dependencies.",
+        "The response notes which work items are on the critical path and have zero scheduling flexibility."
+      ],
+      "why_skill_matters": "Over-allocated team members become bottlenecks that delay multiple workstreams simultaneously. Early identification allows for resource rebalancing or scope adjustment before problems occur."
+    },
+    {
+      "id": "program-planning-b-8",
+      "title": "Complete Plan Quality Review with Multiple Issues",
+      "target_section": "Quality Gate",
+      "prompt": "Review this program plan for a customer portal redesign and identify any issues: Program: Customer Portal Redesign, Sponsor: VP of Customer Success, TPM: Alex Chen, Duration: 10 weeks starting March 2026. Milestones: M1 - Requirements Done (Week 2, Owner: Product, Exit Criteria: Requirements gathered, Dependencies: None). M2 - Design Complete (Week 4, Owner: UX, Exit Criteria: Designs approved, Dependencies: M1). M3 - Development Done (Week 7, Owner: Engineering, Exit Criteria: Features built, Dependencies: M2). M4 - Testing Done (Week 9, Owner: QA, Exit Criteria: Testing finished, Dependencies: M3). M5 - Launch (Week 10, Owner: Program, Exit Criteria: Portal live, Dependencies: M4). Estimates used: Requirements 2 weeks, Design 2 weeks, Development 3 weeks, Testing 2 weeks, Launch prep 1 week. Team: 3 engineers, 1 designer, 1 QA (all at 100%). The design team also has another project consuming 50% of their time during weeks 3-6.",
+      "rubric": [
+        "The response checks whether exit criteria like 'Requirements gathered' and 'Features built' are measurable or too vague.",
+        "The response flags milestones with exit criteria that cannot be objectively verified as a critical issue.",
+        "The response checks whether appropriate buffer was applied to the timeline estimates.",
+        "The response flags that estimates appear to have no buffer applied as an important issue.",
+        "The response flags the designer's over-allocation during weeks 3-6 as an important issue."
+      ],
+      "why_skill_matters": "This comprehensive review tests the quality gate's ability to catch multiple issues across different categories: vague exit criteria, missing buffers, and resource over-allocation. Real plans often have multiple problems that compound."
+    }
+  ]
+}

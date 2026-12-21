@@ -1,104 +1,51 @@
 {
   "format_version": 1,
   "skill": "program-decision-docs",
-  "skill_md_sha256": "50bbd4b60a8bf4ed15e58ef7fe64d7769eb71d3f3a1dfdb32a69047550232e34",
-  "request_context": "A request to write up a formal program-level decision document that compares options, weighs trade-offs and recommends a course of action for stakeholders.",
+  "skill_md_sha256": "cebb9bc2c68931c7838b8c71d60324f9be508f180caa5ed38bfb8455de0e9d02",
+  "request_context": "Requests to create program-level decision documents with options analysis, weighted scoring, and recommendations for choices like vendor selection, scope cuts, timeline trades, or build vs buy decisions.",
   "rules": [
     {
       "id": "program-decision-docs-r01",
-      "source_quote": "Include a \"do nothing\" option as baseline.",
+      "source_quote": "Use this skill when a program-level choice (vendor, scope cut, timeline trade, build vs buy) needs a decision doc with options, a weighted scoring matrix, a recommendation and a decision record.",
       "class": "useful",
-      "outcome": "Among the options compared is an explicit option of taking no action or keeping the current state, analysed like the others and serving as the baseline for comparison.",
-      "why": "Without a status-quo baseline, readers cannot judge whether any change is worth its cost and risk.",
-      "scenario_hint": "Request to document a decision between two or more proposed changes to a program."
+      "outcome": "Creates a structured decision document with options, weighted scoring matrix, recommendation, and decision record for program-level choices.",
+      "why": "Ensures program-level decisions are documented systematically with all required components for stakeholder review.",
+      "scenario_hint": "A program manager needs to decide between multiple vendors for a critical system component."
     },
     {
       "id": "program-decision-docs-r02",
-      "source_quote": "Assign weights (must sum to 100%).",
+      "source_quote": "Every decision doc starts with: what decision is needed, why now (trigger/urgency), who are the stakeholders, what constraints exist (budget, timeline, compliance), and what happens if no decision is made (default outcome).",
       "class": "useful",
-      "outcome": "The weights given to the evaluation criteria add up to exactly the whole (all of the importance), and the arithmetic is consistent.",
-      "why": "Weights that do not add up distort the weighted totals and undermine the ranking.",
-      "scenario_hint": "Request for a scored comparison of options against weighted criteria such as cost, time and risk."
+      "outcome": "Structures the decision context section with all required elements: decision needed, trigger, stakeholders, constraints, and default outcome.",
+      "why": "Provides complete context so decision-makers understand the urgency, constraints, and consequences of inaction.",
+      "scenario_hint": "A team needs to document why a vendor decision must be made before the end of Q2."
     },
     {
       "id": "program-decision-docs-r03",
-      "source_quote": "Score each option per criterion (1-5). Calculate weighted score.",
+      "source_quote": "Include a \"do nothing\" option as baseline. \"Do nothing\" counts as an option: minimum 2 options including it, maximum 5.",
       "class": "useful",
-      "outcome": "Each option is scored on every criterion using a small fixed numeric scale, and a weighted total per option is calculated and shown so the ranking can be verified.",
-      "why": "Unscored or uncalculated comparisons are subjective and cannot be checked.",
-      "scenario_hint": "Request to compare several options quantitatively before a recommendation."
+      "outcome": "Always includes a 'do nothing' baseline option and keeps total options between 2 and 5.",
+      "why": "Ensures the baseline of maintaining status quo is evaluated alongside active choices and prevents option overload.",
+      "scenario_hint": "A program manager wants to compare three vendors but hasn't considered what happens if no vendor is selected."
     },
     {
       "id": "program-decision-docs-r04",
-      "source_quote": "Recommendation contradicts evaluation matrix without stated rationale",
+      "source_quote": "After decision is made, record: decision date, decision maker(s), option selected, rationale (why this over alternatives), dissenting opinions (if any), revisit conditions (what would trigger reconsideration), and expiry date (when to review regardless).",
       "class": "useful",
-      "outcome": "The recommended option is the one with the highest weighted score, or, if it differs, the answer explicitly states the overriding factors that justify departing from the scores.",
-      "why": "A recommendation that silently contradicts its own analysis destroys trust in the document.",
-      "scenario_hint": "Request where a qualitatively appealing option scores lower than another in the analysis."
-    },
-    {
-      "id": "program-decision-docs-r05",
-      "source_quote": "what happens if no decision is made (default outcome)",
-      "class": "useful",
-      "outcome": "The background states what will happen by default if no decision is taken, along with why the decision is needed now and the constraints such as budget, timeline or compliance.",
-      "why": "Without the cost of inaction and the trigger, urgency and constraints are unclear to decision makers.",
-      "scenario_hint": "Request to document a decision that has a deadline or a trigger event."
-    },
-    {
-      "id": "program-decision-docs-r06",
-      "source_quote": "Each option has: description, pros, cons, effort estimate (T-shirt size), risk level",
-      "class": "useful",
-      "outcome": "Every option has a description, both advantages and disadvantages, a rough effort size (small to large) and a risk rating, with none left blank for any option.",
-      "why": "Missing pros, cons, effort or risk for an option makes the comparison lopsided.",
-      "scenario_hint": "Request to lay out several candidate approaches with their trade-offs."
-    },
-    {
-      "id": "program-decision-docs-r07",
-      "source_quote": "Minimum 2 options, maximum 5.",
-      "class": "useful",
-      "outcome": "The document analyses a manageable number of alternatives, at least two and no more than five, rather than a single option or a sprawling list.",
-      "why": "One option is not a decision, and too many options dilute the analysis.",
-      "scenario_hint": "Request where many possible approaches exist and must be narrowed for decision makers."
-    },
-    {
-      "id": "program-decision-docs-r08",
-      "source_quote": "revisit conditions (what would trigger reconsideration), and expiry date (when to review regardless)",
-      "class": "useful",
-      "outcome": "The record states what circumstances would trigger reconsidering the decision and a date by which it will be reviewed regardless.",
-      "why": "Decisions made under assumptions go stale if there is no trigger or date for revisiting them.",
-      "scenario_hint": "Request to record a decision that rests on assumptions likely to change."
-    },
-    {
-      "id": "program-decision-docs-r09",
-      "source_quote": "Decision record missing decision maker or date",
-      "class": "generic",
-      "outcome": "The decision record names who made the decision and the date, together with the option selected and its rationale, and notes any dissenting views.",
-      "why": "An unattributed, undated decision cannot be audited or relied on later.",
-      "scenario_hint": "Any request to document a decision that has been made."
-    },
-    {
-      "id": "program-decision-docs-r10",
-      "source_quote": "Stakeholders not identified (DACI)",
-      "class": "useful",
-      "outcome": "Stakeholders are identified by role: who decides, who is consulted, who is informed, and who drives the process.",
-      "why": "Unclear ownership leaves it ambiguous who may decide and who must be heard.",
-      "scenario_hint": "Request for a decision document involving several teams or leaders."
-    },
-    {
-      "id": "program-decision-docs-r11",
-      "source_quote": "**Decision Title & Status** — Draft / Under Review / Decided / Superseded",
-      "class": "style",
-      "outcome": "The document opens with a title and a current status showing whether it is a draft, under review, decided or replaced.",
-      "why": "",
-      "scenario_hint": "Any request to produce a formal program decision document."
-    },
-    {
-      "id": "program-decision-docs-r12",
-      "source_quote": "Options Table** — columns: Option, Description, Pros, Cons, Effort, Risk",
-      "class": "style",
-      "outcome": "Options are shown in a table with a row per option and columns for description, advantages, disadvantages, effort and risk, followed by a separate scoring table with totals.",
-      "why": "",
-      "scenario_hint": "Any request to produce a formal program decision document."
+      "outcome": "Records the decision with date, decision maker, selected option, rationale, dissenting opinions, revisit conditions, and expiry date.",
+      "why": "Creates an auditable record showing who decided what, why, and when it should be reconsidered.",
+      "scenario_hint": "Documenting a vendor selection decision for compliance and future reference."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "24bba94ff552c76f62fff61d9412affcecf4bfa4",
+    "subject": {
+      "sha256": "324fd38d659d435ac8417ccd89763393fdbe6892514aa3a9c44010f6bb85b50e",
+      "paths": [
+        "program-decision-docs/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

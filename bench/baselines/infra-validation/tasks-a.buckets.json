@@ -1,0 +1,183 @@
+{
+  "format_version": 1,
+  "skill": "infra-validation",
+  "batch": "a",
+  "rules": {
+    "infra-validation-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "infra-validation-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "infra-validation-r03": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "infra-validation-r04": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "infra-validation-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r01"
+      }
+    },
+    "infra-validation-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r01"
+      }
+    },
+    "infra-validation-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      }
+    },
+    "infra-validation-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      }
+    },
+    "infra-validation-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r01"
+      }
+    },
+    "infra-validation-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      }
+    },
+    "infra-validation-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "infra-validation-r02"
+      }
+    }
+  }
+}

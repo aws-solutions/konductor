@@ -1,0 +1,127 @@
+{
+  "format_version": 1,
+  "skill": "program-planning",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:25:51.785Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "caf6ff6da25c6229252bea497b4885b78fbc565c726d29865881fca30ad80e66",
+  "scenarios": [
+    {
+      "id": "program-planning-a-1",
+      "title": "Milestone Definition with Complete Elements",
+      "target_section": "Milestone Definition",
+      "prompt": "I'm starting a new initiative to migrate our customer data platform from our legacy on-premise Oracle database to a cloud-native Snowflake architecture. The VP of Engineering is the sponsor and we have a target completion of Q3 2026. We have three engineering teams (Platform, Data, and Analytics) with about 15 engineers total. I need to establish the key milestones for this migration program. Please create a milestones table with at least 5 major milestones that cover the full migration journey from planning through production cutover. Each milestone needs to be properly structured so teams know exactly what they're accountable for and when. The program starts January 15, 2026 and we need to be fully operational by September 30, 2026.",
+      "rubric": [
+        "Every milestone includes a name identifying the phase or deliverable.",
+        "Every milestone has a target date specifying when it should be completed.",
+        "Every milestone defines measurable exit criteria that can be objectively verified.",
+        "Every milestone identifies an owning team responsible for delivery.",
+        "Every milestone lists its dependencies on other milestones or external factors.",
+        "Exit criteria use SMART characteristics making them specific and verifiable."
+      ],
+      "why_skill_matters": "Complete milestone definition with all required elements ensures accountability and clarity. Without measurable exit criteria, teams cannot objectively determine when milestones are complete, leading to scope creep and missed deadlines."
+    },
+    {
+      "id": "program-planning-a-2",
+      "title": "Dependency Classification and Mapping",
+      "target_section": "Dependency Mapping",
+      "prompt": "Our company is launching a new mobile payment feature that integrates with multiple external systems. The program involves our Mobile App team, Backend Services team, Security team, and partnerships with two external payment processors (Stripe and Adyen). We also depend on the Finance team's new accounting system being ready. I've identified these dependencies but I'm not sure how to properly categorize and document them for our program plan. Here's what I know: the Mobile App needs the Backend APIs ready first, Backend needs Security's authentication service, Security needs contracts from both payment processors, and everyone needs Finance's accounting integration. Please create a comprehensive dependency map that shows how all these pieces connect and categorizes each dependency appropriately. The program runs from February 2026 through August 2026.",
+      "rubric": [
+        "Each dependency is classified as internal, cross-team, or external.",
+        "Internal dependencies within the program are distinguished from cross-team dependencies.",
+        "External vendor and partner dependencies are properly identified.",
+        "The dependency map contains no circular dependency chains.",
+        "Any circular dependencies that would exist are flagged as a critical issue."
+      ],
+      "why_skill_matters": "Proper dependency classification helps teams understand the nature and risk of each dependency. Internal dependencies are easier to manage, while external dependencies carry higher risk and require different mitigation strategies."
+    },
+    {
+      "id": "program-planning-a-3",
+      "title": "Critical Path Identification",
+      "target_section": "Critical Path",
+      "prompt": "I'm managing a product launch program with the following milestone sequence and durations: Product Design (3 weeks), then Prototyping (4 weeks) which depends on Design, then Manufacturing Setup (6 weeks) which depends on Prototyping, and finally Launch (2 weeks) which depends on Manufacturing. We also have a parallel Marketing track: Marketing Strategy (2 weeks) starts with Design, Creative Development (3 weeks) depends on Strategy, and Campaign Launch (1 week) depends on Creative and also depends on the main track's Prototyping milestone. The final Launch milestone depends on both Campaign Launch and the Manufacturing Setup. We're targeting a 14-week total program duration. Please analyze this program and identify which milestones are on the critical path, show me the total minimum duration, and flag any scheduling issues.",
+      "rubric": [
+        "The critical path is identified as the longest chain of dependent milestones.",
+        "The minimum program duration is calculated from the critical path length.",
+        "Milestones with zero float are flagged as critical path items.",
+        "The program end date is validated against the critical path minimum duration.",
+        "Any end date that is shorter than critical path duration is flagged as a critical error."
+      ],
+      "why_skill_matters": "Critical path analysis is essential for understanding the true minimum timeline and identifying which milestones cannot slip without delaying the entire program. Without this analysis, teams may focus on the wrong priorities."
+    },
+    {
+      "id": "program-planning-a-4",
+      "title": "Timeline Estimation with Buffer",
+      "target_section": "Timeline Estimation",
+      "prompt": "I'm planning a website redesign project and my team has given me these T-shirt size estimates for the main work items: User Research (S), Information Architecture (M), Wireframing (S), Visual Design (M), Frontend Development (L), Backend API Updates (M), Content Migration (L), QA Testing (S), and Deployment (XS). The Frontend Development and Backend API Updates can happen in parallel after Visual Design is done. Content Migration can start once Information Architecture is complete. This is mostly familiar work for our team, though the new design system we're implementing is something we haven't done before and adds some uncertainty to the Frontend Development phase. We have a company-wide shutdown the last week of December and two senior engineers will be on parental leave for 3 weeks in January. Please create a realistic timeline that accounts for these factors.",
+      "rubric": [
+        "All estimates include at least the minimum 20% buffer.",
+        "The Frontend Development phase with uncertainty receives a larger buffer.",
+        "The timeline accounts for the company shutdown in December.",
+        "The timeline adjusts for team member unavailability due to parental leave.",
+        "Any estimates lacking buffer are flagged as an important issue."
+      ],
+      "why_skill_matters": "Realistic timeline estimation with proper buffer prevents the common pattern of missed deadlines due to optimistic assumptions. Accounting for holidays and team availability ensures the plan reflects actual working capacity."
+    },
+    {
+      "id": "program-planning-a-5",
+      "title": "Quality Gate Enforcement on Plan Issues",
+      "target_section": "Quality Gate",
+      "prompt": "I've drafted a program plan for our Q2 2026 infrastructure modernization effort and I need you to review it for quality issues. Here's what I have:\n\nMilestones:\n1. Architecture Review - Target: March 1 - Owner: Platform Team - Dependencies: None - Exit Criteria: Complete the review\n2. Vendor Selection - Target: March 15 - Owner: Procurement - Dependencies: M1 - Exit Criteria: Vendor chosen\n3. Infrastructure Setup - Target: April 1 - Owner: Platform Team - Dependencies: M2 - Exit Criteria: Setup done\n4. Data Migration - Target: April 15 - Owner: Data Team - Dependencies: M3, M5 - Exit Criteria: Migration completed\n5. Testing - Target: April 20 - Owner: QA Team - Dependencies: M4 - Exit Criteria: Tests pass\n\nThe critical path is M1 → M2 → M3 → M4 → M5, giving us a total duration of 7 weeks with our April 20 target. I haven't added any buffer to the estimates since the team is very experienced. Please review this plan and identify any issues that need to be fixed before we finalize it.",
+      "rubric": [
+        "Milestones with non-measurable exit criteria are flagged as critical issues.",
+        "The vague exit criteria like 'complete the review' and 'setup done' are identified as needing measurable criteria.",
+        "The circular dependency between M4 depending on M5 is flagged as a critical issue.",
+        "The April 20 end date vs 7-week duration from March 1 is validated for correctness.",
+        "The lack of buffer on all estimates is flagged as an important issue."
+      ],
+      "why_skill_matters": "The quality gate catches critical planning errors before they propagate into execution failures. Circular dependencies, vague exit criteria, and missing buffers are common issues that derail programs if not caught early."
+    },
+    {
+      "id": "program-planning-a-6",
+      "title": "Resource Allocation Validation",
+      "target_section": "Resource Allocation",
+      "prompt": "I'm running a data platform consolidation program with three workstreams running in parallel: Data Migration, Analytics Pipeline Setup, and Reporting Dashboard Development. We have 4 engineers: Alex (backend specialist), Jordan (full-stack), Sam (data engineer), and Taylor (frontend specialist). I'm thinking of allocating them as follows: Alex works 100% on Data Migration, Jordan splits 60% on Data Migration and 50% on Analytics Pipeline, Sam works 100% on Analytics Pipeline, and Taylor splits 50% on Analytics Pipeline and 60% on Dashboard Development. The program runs 12 weeks from March through May 2026. Please create a resource allocation matrix and let me know if you see any issues with this plan.",
+      "rubric": [
+        "Resource over-allocation exceeding 100% utilization is flagged as an important issue.",
+        "Jordan's 110% total allocation is specifically identified as a problem.",
+        "Taylor's 110% total allocation is specifically identified as a problem.",
+        "The resource allocation matrix shows utilization percentages by team member and workstream.",
+        "Timeline estimates include appropriate buffer time for the work complexity."
+      ],
+      "why_skill_matters": "Resource over-allocation is a leading cause of program delays when team members burn out or work cannot be completed as planned. Identifying over-allocation early allows for rebalancing before execution begins."
+    },
+    {
+      "id": "program-planning-a-7",
+      "title": "Complete Program Plan Generation",
+      "target_section": "Output Format",
+      "prompt": "I need a comprehensive program plan for our API Modernization Initiative. Here are the details: We're modernizing 15 legacy SOAP APIs to REST/GraphQL over 6 months starting February 2026. The sponsor is our CTO, I'm the TPM, and we have two backend teams (8 engineers each) plus one QA team (4 engineers). The major phases are: Discovery & Assessment (estimate 3 weeks), API Design (4 weeks), Development - this is the largest phase with 8 weeks estimated, Testing (3 weeks), and Production Migration (2 weeks). We have dependencies on our cloud infrastructure team for the new API gateway setup and on our security team for authentication updates. The development phase has some uncertainty since we're still determining the complexity of each legacy API. There's a company offsite in March that will affect availability for one week. Please generate a complete program plan following the standard format.",
+      "rubric": [
+        "All milestones include the five required elements: name, target date, measurable exit criteria, owner, and dependencies.",
+        "Dependencies on the cloud infrastructure team and security team are properly classified.",
+        "The development phase with uncertainty receives an appropriate buffer.",
+        "All estimates include at minimum a 20% buffer.",
+        "The timeline accounts for the company offsite affecting team availability.",
+        "The critical path through the milestone dependencies is identified.",
+        "Milestones on the critical path with zero float are flagged."
+      ],
+      "why_skill_matters": "Generating a complete program plan demonstrates the skill's ability to synthesize all planning elements into a coherent, actionable document. Missing any required element would reduce the plan's usefulness for execution."
+    },
+    {
+      "id": "program-planning-a-8",
+      "title": "Holiday and Leave Impact on Timeline",
+      "target_section": "Timeline Estimation",
+      "prompt": "We're planning a security compliance program to achieve SOC 2 Type II certification. The program runs from November 2026 through February 2027 (4 months). Our team of 6 engineers and 2 compliance specialists will be working on this. Key considerations: November has the US Thanksgiving holiday (2 company holidays), December has winter shutdown from December 23 through January 2, January has our annual company all-hands (3 days), and one of our senior engineers will be out for 2 weeks in January for medical leave. The main work phases are: Gap Assessment (M size), Policy Documentation (M size), Control Implementation (L size), Evidence Collection (M size), and Audit Period (XL size). The Control Implementation work is well-understood from our previous ISO certification. Please create a timeline that properly accounts for all these calendar constraints.",
+      "rubric": [
+        "The November Thanksgiving holidays are accounted for in the timeline.",
+        "The December-January winter shutdown period is factored into working days.",
+        "The January company all-hands event availability impact is included.",
+        "The senior engineer's 2-week medical leave is reflected in resource availability.",
+        "All estimates include at least the minimum 20% buffer.",
+        "The Control Implementation phase with prior ISO experience receives the standard buffer."
+      ],
+      "why_skill_matters": "Calendar constraints significantly impact actual working time in programs spanning multiple months. Failing to account for holidays and leave leads to unrealistic plans that cannot be executed as designed."
+    }
+  ]
+}

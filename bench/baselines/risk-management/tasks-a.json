@@ -1,0 +1,113 @@
+{
+  "format_version": 1,
+  "skill": "risk-management",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:25:52.626Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "094a4ecf301f161458b75a469aff2be925522d603002546366517860d0aa8e42",
+  "scenarios": [
+    {
+      "id": "risk-management-a-1",
+      "title": "Initial Program Risk Assessment",
+      "target_section": "Usage",
+      "prompt": "I'm kicking off a new program to migrate our legacy CRM system to a cloud-based solution. The program is expected to take 9 months with a team of 12 people across 3 time zones. We have executive sponsorship and a fixed budget of $1.2M. Key dependencies include: vendor selection completing by month 2, data migration toolkit delivery from a separate internal team, and API access approval from the security team. Some stakeholders are skeptical about the timeline given past failed migration attempts. I need to understand what could go wrong and how to prepare for it before we officially launch next week. Can you help me think through the uncertainties we're facing and how we should track them?",
+      "rubric": [
+        "The response performs an initial risk assessment appropriate for program kickoff.",
+        "Each identified risk is assigned a probability rating using the High/Medium/Low thresholds.",
+        "Each identified risk is assigned an impact rating using the High/Medium/Low thresholds.",
+        "Each risk is assigned one of the four mitigation strategy categories (Avoid, Mitigate, Transfer, Accept).",
+        "Each mitigation includes an assigned owner.",
+        "The response recommends appropriate review cadence based on risk scores."
+      ],
+      "why_skill_matters": "New programs require proactive risk identification and scoring before execution begins to prevent surprises and establish governance."
+    },
+    {
+      "id": "risk-management-a-2",
+      "title": "Scoring Risks with Defined Thresholds",
+      "target_section": "Probability × Impact Scoring",
+      "prompt": "Our infrastructure modernization program has identified several potential problems. The database migration might fail during the cutover weekend - we estimate about a 40% chance based on similar past projects. If it fails, we'd need to rollback and try again, probably losing 3 weeks. The API gateway vendor we selected is a startup and there's maybe a 20% chance they could go out of business or get acquired during our 18-month program, which would force us to find a replacement and could delay us by 4-6 weeks. We also have a resource risk - our lead architect is planning to retire in about 8 months, and we're not sure if we'll have a replacement trained in time. That feels like a 60% probability and would impact the timeline by 2-3 weeks. Help me understand how to prioritize these and document them properly.",
+      "rubric": [
+        "The database migration risk is rated Medium probability (30-70%).",
+        "The database migration risk is rated High impact (>2 week schedule slip).",
+        "The vendor risk is rated Low probability (<30%).",
+        "The vendor risk is rated High impact (>2 week schedule slip).",
+        "The architect retirement risk is rated Medium probability (30-70%).",
+        "The architect retirement risk is rated Medium impact (1-2 week slip)."
+      ],
+      "why_skill_matters": "Consistent probability and impact scoring using defined thresholds enables objective prioritization across the program portfolio."
+    },
+    {
+      "id": "risk-management-a-3",
+      "title": "Mitigation Strategy Selection",
+      "target_section": "Mitigation Strategies",
+      "prompt": "I'm managing the rollout of a new patient portal for our healthcare system. We've identified that the patient enrollment deadline might not be met if our marketing team can't get the awareness campaign launched in time. Our legal team is concerned about HIPAA compliance gaps in the third-party chat feature - we haven't received their formal sign-off yet. The integration with the legacy billing system is proving more complex than estimated, and we're worried about data integrity issues. Additionally, our contact center staff haven't been trained on the new system yet, and the training team is already overbooked through the end of the quarter. For each of these situations, I need to determine the right approach to handle them and who should be responsible for executing the response.",
+      "rubric": [
+        "Each identified risk is assigned one of the four mitigation categories (Avoid, Mitigate, Transfer, Accept).",
+        "Each mitigation strategy includes a named or role-based owner.",
+        "Each mitigation strategy includes a trigger condition defining when it activates.",
+        "Any risk lacking probability or impact scores is flagged as a critical issue.",
+        "Mitigation strategies are required for any risks assessed as High or Critical severity."
+      ],
+      "why_skill_matters": "Structured mitigation strategies with clear ownership ensure risks are actively managed rather than passively observed."
+    },
+    {
+      "id": "risk-management-a-5",
+      "title": "RAID Log Quality Review",
+      "target_section": "Quality Gate",
+      "prompt": "I've inherited a program from a colleague who left abruptly. Here's what I found in their tracking document:\n\n| ID | Type | Description | Prob | Impact | Mitigation | Owner | Due | Status |\n|-----|------|-------------|------|--------|------------|-------|-----|--------|\n| R1 | Risk | Cloud provider may increase pricing | Medium | Medium | Negotiate enterprise agreement | TBD | - | Open |\n| R2 | Risk | API rate limits could block integration | High | High | - | - | - | Open |\n| I1 | Issue | Staging environment unstable | - | High | Add monitoring | DevOps | - | Open |\n| I2 | Issue | SSO configuration incomplete | Medium | High | Coordinate with IT | - | 2024-03-15 | Open |\n| D1 | Dep | Finance approval for budget | Low | High | None | PM | 2024-02-01 | Open |\n\nI'm preparing for a steering committee meeting and need to make sure this is in good shape. Can you review this and let me know what needs to be fixed?",
+      "rubric": [
+        "R1 is flagged because it lacks a probability or impact score (both are present, so check passes).",
+        "I1 is flagged as critical for missing probability score.",
+        "R2 is flagged as critical for having no mitigation strategy despite being High impact.",
+        "I1 is flagged as critical for missing due date.",
+        "I2 is flagged as critical for missing owner."
+      ],
+      "why_skill_matters": "Quality gates ensure RAID logs maintain minimum standards for actionable risk management and don't become stale documentation."
+    },
+    {
+      "id": "risk-management-a-6",
+      "title": "Review Cadence by Risk Score",
+      "target_section": "Output Format",
+      "prompt": "I'm setting up the governance rhythm for our program. We've got the following items in our log after our initial assessment session:\n\n- Risk R-101: Single point of failure in payment gateway - probability 80%, impact would be 4-week delay\n- Risk R-102: Scope creep from additional stakeholder requests - probability 50%, impact 10-day delay\n- Risk R-103: Key developer turnover - probability 25%, impact 1-week delay\n- Issue I-201: Production incident from last release still unresolved\n- Dependency D-301: Waiting on security audit completion from external team\n\nThe program director wants to know how often we should be reviewing these items in our regular governance meetings. We don't want to over-burden the team but also can't let things slip through the cracks. What's the right cadence?",
+      "rubric": [
+        "R-101 is correctly scored as High probability and High impact.",
+        "R-101 (Critical score) is assigned weekly review cadence.",
+        "R-102 (High score) is assigned bi-weekly review cadence.",
+        "R-103 (Medium score) is assigned monthly review cadence.",
+        "D-301 is identified as potentially requiring escalation if at risk of not being met."
+      ],
+      "why_skill_matters": "Appropriate review cadence ensures critical risks get frequent attention while lower-priority items don't waste meeting time."
+    },
+    {
+      "id": "risk-management-a-7",
+      "title": "Issue Management with Ownership",
+      "target_section": "Quality Gate",
+      "prompt": "Our QA team has reported several problems that are currently impacting the program:\n\n1. The test automation framework has intermittent failures causing false negatives - this has been ongoing for 3 weeks and is consuming 2 FTEs of manual verification effort daily.\n\n2. The performance test environment is undersized and can't handle the load testing we need - we're waiting on infrastructure to provision additional capacity.\n\n3. The API documentation from the vendor is outdated and causing integration delays - the vendor has acknowledged but hasn't provided an update timeline.\n\n4. A critical security vulnerability was discovered in a third-party library we're using - it requires immediate patching and regression testing.\n\nThese are all active problems affecting our current sprint. Help me document these properly so we can track resolution and communicate status to leadership.",
+      "rubric": [
+        "Each issue is assigned a specific owner responsible for resolution.",
+        "Each issue is assigned a due date for resolution.",
+        "Any issue missing probability or impact assessment is flagged.",
+        "The response recommends appropriate review cadence for active issues.",
+        "Issues unresolved past their due date are identified as candidates for escalation."
+      ],
+      "why_skill_matters": "Issues require clear ownership and deadlines to drive accountability and prevent them from becoming chronic blockers."
+    },
+    {
+      "id": "risk-management-a-8",
+      "title": "Comprehensive RAID Log Creation",
+      "target_section": "RAID Log Format",
+      "prompt": "I've just taken over as the technical program manager for a supply chain optimization initiative. Here's what I know about the program context:\n\nThe program runs January through September. We're implementing a new demand forecasting engine using machine learning, integrating with 4 warehouse management systems, and replacing the legacy inventory tracking module. Budget is $2.1M approved. Team is 8 engineers, 2 data scientists, 1 business analyst.\n\nWhat I'm worried about:\n- The ML model accuracy requirements (95%+) are aggressive and the data scientists are concerned about training data quality\n- Two of the WMS systems are running unsupported versions and the vendors may not help with integration\n- The business analyst just gave notice and we don't have a backfill plan\n- The CFO has made comments about potentially cutting budgets across all IT programs\n- Our architecture review board only meets monthly and we need their approval before we can start the integration phase\n\nI also found out the warehouse operations team assumed we'd handle their change management and training, but that wasn't in our scope. And there's a critical issue: the staging environment has been down for 4 days and we can't test anything.\n\nHelp me organize all of this into a proper tracking structure so I can present it to leadership.",
+      "rubric": [
+        "The response creates an initial assessment organizing identified concerns into a structured format.",
+        "Each risk is assigned probability and impact ratings using defined thresholds.",
+        "Each risk is assigned one of the four mitigation strategy categories.",
+        "Each mitigation includes an owner and trigger condition.",
+        "The staging environment issue is assigned an owner and due date.",
+        "The response identifies escalation triggers for high-severity items.",
+        "The response recommends appropriate review cadence based on risk scores."
+      ],
+      "why_skill_matters": "New TPMs inheriting programs need to quickly establish structured risk tracking to understand program health and communicate effectively with stakeholders."
+    }
+  ]
+}

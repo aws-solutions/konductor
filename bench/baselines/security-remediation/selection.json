@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "security-remediation",
+  "requests": [
+    {
+      "id": "security-remediation-sel-load-0",
+      "prompt": "AppSec review flagged our upload endpoint for path traversal (filename goes straight into fs.writeFile in src/upload.js). Severity high. Need a fix plan with the actual code change and how to verify it.",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "security-remediation-sel-load-1",
+      "prompt": "got a pentest report with 6 findings (2 high: SSRF + IDOR, 3 medium, 1 low missing headers). prioritize them and give me fix steps with effort estimates",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "security-remediation-sel-load-2",
+      "prompt": "Security Hub says our S3 bucket test-artifacts-old is public. It's not in our CDK code anywhere. false positive, or what do I do?",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "security-remediation-sel-load-3",
+      "prompt": "snyk found lodash 4.17.15 prototype pollution and jsonwebtoken 8.5.1 issues in package.json. plan the upgrade with risk context and a rollback if it breaks",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "security-remediation-sel-load-4",
+      "prompt": "security ticket: 'SQL injection in /reports?sort= parameter'. code is in api/reports.py. help me fix it and write a test that proves it's fixed",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "security-remediation-sel-none-10",
+      "prompt": "Write a threat model for the new payments service before we build it",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "security-remediation-sel-none-11",
+      "prompt": "Generate OWASP top 10 security test cases for the login API",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "security-remediation-sel-none-12",
+      "prompt": "Review this PR diff for security issues before I merge it",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "security-remediation-sel-none-13",
+      "prompt": "set up GuardDuty and Security Hub across all accounts in the org with terraform",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "security-remediation-sel-none-14",
+      "prompt": "Explain what the CVSS 3.1 vector AV:N/AC:L/PR:N/UI:N means",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

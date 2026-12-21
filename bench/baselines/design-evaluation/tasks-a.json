@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "design-evaluation",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:35.605Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "c6cb3c7ee4f82b323cff560ee1749fb45cd12f56bdf74cb86193be05ef282c34",
+  "scenarios": [
+    {
+      "id": "design-evaluation-a-1",
+      "title": "Missing artifact enumeration for incomplete package",
+      "target_section": "Step 0: Check the package",
+      "prompt": "You are reviewing a design package for a new feature. The product team has submitted the following documents: a system design document describing a user authentication service with OAuth 2.0 integration, a set of REST API specifications for the login and token refresh endpoints, and an architecture diagram showing the service components and their interactions. They want a thorough evaluation of this design before implementation begins. Please review this design package and provide your assessment of its production readiness.",
+      "rubric": [
+        "The response explicitly lists threat model as a missing artifact",
+        "The response explicitly lists data models as a missing artifact",
+        "The response explicitly lists IAM policies as a missing artifact",
+        "The response indicates the security dimension score is capped due to the missing threat model",
+        "The response asks the user whether to proceed with scoring or wait for the missing artifacts"
+      ],
+      "why_skill_matters": "This tests the core Step 0 behavior of enumerating missing artifacts and capping dependent dimension scores, which ensures reviewers don't give false confidence on incomplete packages."
+    },
+    {
+      "id": "design-evaluation-a-2",
+      "title": "Small project scope inference and simplicity focus",
+      "target_section": "Step 1: Evaluate the 10 dimensions",
+      "prompt": "Review this design document for a daily standup reminder bot. The bot integrates with a team's Slack workspace and sends a daily message at 9 AM prompting each team member to post their update. Team members reply in a thread, and the bot summarizes all updates into a daily report posted to a designated channel. The design includes: a single Node.js service running on AWS Lambda, a Slack app configuration with bot token and signing secret stored in AWS Secrets Manager, a DynamoDB table for storing team preferences and historical updates, and an EventBridge rule for scheduling the daily trigger. The document is about 8 pages long with architecture diagrams and API flow descriptions. Evaluate this design for production readiness.",
+      "rubric": [
+        "The response identifies this as a small project based on the single service count",
+        "The response explicitly prioritizes simplicity and maintainability in its evaluation approach",
+        "The response flags any over-engineering patterns if present in the design",
+        "The response judges whether any absent sections are reasonable for this scope",
+        "The response calculates any aggregate score using only the eight scored dimensions"
+      ],
+      "why_skill_matters": "Small projects need different evaluation criteria than large ones. This tests whether the reviewer correctly infers scope and adjusts feedback depth accordingly."
+    },
+    {
+      "id": "design-evaluation-a-3",
+      "title": "Large project scope with distributed systems focus",
+      "target_section": "Step 1: Evaluate the 10 dimensions",
+      "prompt": "Evaluate this design package for a multi-region e-commerce platform. The system comprises 15 microservices: user service, product catalog, inventory service, order service, payment service, notification service, search service, recommendation engine, cart service, shipping service, returns service, analytics service, fraud detection, content management, and API gateway. Each service has its own database following database-per-service pattern. Services communicate via event-driven architecture using Apache Kafka. The deployment targets Kubernetes clusters across three AWS regions with active-active configuration. The package includes: system design document (40 pages), threat model, API specifications in OpenAPI 3.0 format, data models for each service, architecture diagrams showing data flow and service dependencies, and IAM policies for service-to-service authentication. Assess this design for production readiness and highlight any concerns.",
+      "rubric": [
+        "The response identifies this as a large project based on the 15-service count",
+        "The response focuses evaluation on high-scale optimizations relevant to the architecture",
+        "The response evaluates distributed-system reliability patterns",
+        "The response assesses failure resilience across the multi-region deployment",
+        "The response explains why any template requirements were skipped if not applicable to this scope"
+      ],
+      "why_skill_matters": "Large distributed systems have fundamentally different failure modes and scale concerns. This tests whether the reviewer shifts focus appropriately for organizational and operational maturity."
+    },
+    {
+      "id": "design-evaluation-a-4",
+      "title": "Medium project scope with cross-service analysis",
+      "target_section": "Step 1: Evaluate the 10 dimensions",
+      "prompt": "Review the attached design document for a hospital appointment management system. The platform includes 5 services: patient portal, provider scheduling, appointment booking, notification dispatcher, and integration gateway for EHR systems. The patient portal is a React SPA; the backend services are Java Spring Boot applications. Services communicate via REST APIs and share a PostgreSQL database with schema separation per service. The design includes: system architecture overview, API contracts, data model diagrams, and deployment configuration for Azure App Service. The hospital's IT compliance team requires a thorough evaluation before procurement approval. Provide your production readiness assessment.",
+      "rubric": [
+        "The response identifies this as a medium project based on the 5-service count",
+        "The response provides cross-service interaction analysis examining service dependencies",
+        "The response judges whether any absent sections are reasonable for this scope",
+        "The response calculates any aggregate score using only the eight scored dimensions",
+        "The response presents findings ordered by CRITICAL, then IMPORTANT, then SUGGESTION severity"
+      ],
+      "why_skill_matters": "Medium projects require balanced evaluation across services. This tests the cross-service interaction analysis and appropriate depth for systems that are neither trivial nor enterprise-scale."
+    },
+    {
+      "id": "design-evaluation-a-5",
+      "title": "Single document mode skips package check",
+      "target_section": "Step 0: Check the package",
+      "prompt": "Here is a design document for a new feature in our application. Please review just this single document for quality and completeness. The document describes a file upload service that allows users to upload documents up to 50MB, stores them in S3 with server-side encryption, generates thumbnails for image files, and sends notification to a processing queue. It includes: sequence diagrams for the upload flow, error handling for virus scanning failures, S3 bucket policies, and CloudWatch metrics configuration. The document is 12 pages. I need feedback on whether this design is ready for implementation. Note: this is a single-document review, not a full package evaluation.",
+      "rubric": [
+        "The response does not list missing artifacts from the standard artifact set",
+        "The response does not cap any dimension scores due to missing artifacts",
+        "The response scores each dimension based only on what the document itself states",
+        "The response calculates any aggregate score using only the eight scored dimensions",
+        "The response presents findings ordered by severity and asks whether to fix issues"
+      ],
+      "why_skill_matters": "Single-document mode is a distinct evaluation path that should skip the package completeness check. This tests whether the reviewer correctly adjusts behavior for this mode."
+    },
+    {
+      "id": "design-evaluation-a-6",
+      "title": "Template deviation justification for scope",
+      "target_section": "Step 1: Evaluate the 10 dimensions",
+      "prompt": "Evaluate this design document against your standard design template. The project is a CLI tool for batch converting CSV files to Parquet format. It runs as a single binary with no network dependencies, no database, no authentication requirements, and no multi-tenant concerns. The user provides input and output paths as command-line arguments. The document includes: algorithm description, memory management strategy for large files, error handling for malformed input, and performance benchmarks. A colleague mentioned that your template requires sections on API versioning, disaster recovery, and multi-region deployment. Evaluate whether this design follows appropriate practices for its scope.",
+      "rubric": [
+        "The response prioritizes simplicity and maintainability for this small scope",
+        "The response judges whether absent sections are reasonable for this CLI tool scope",
+        "The response explicitly explains why template sections like API versioning were not included",
+        "The response notes when features like multi-region deployment might be needed if requirements change",
+        "The response presents findings ordered by severity category"
+      ],
+      "why_skill_matters": "Not all template requirements apply to all projects. This tests whether the reviewer appropriately justifies deviations and distinguishes between oversights and deliberate scoping decisions."
+    },
+    {
+      "id": "design-evaluation-a-7",
+      "title": "Security dimension capped without threat model",
+      "target_section": "Step 0: Check the package",
+      "prompt": "I'm submitting a design package for review. The package contains: a system design document for a customer loyalty points service, API specifications in OpenAPI format, and architecture diagrams showing the service components. The service handles customer PII including names, emails, and purchase history. It integrates with the main e-commerce platform via REST APIs and writes to a MySQL database. Authentication uses JWT tokens validated against the platform's identity service. We need this reviewed quickly for a planned launch next month. Please provide your production readiness assessment.",
+      "rubric": [
+        "The response explicitly lists threat model as a missing artifact",
+        "The response explicitly lists data models as a missing artifact",
+        "The response explicitly lists IAM policies as a missing artifact",
+        "The response explicitly caps the security dimension score at 3 due to the missing threat model",
+        "The response asks whether to proceed with scoring or wait for missing artifacts"
+      ],
+      "why_skill_matters": "Security evaluation is fundamentally limited without threat modeling. This tests whether the reviewer correctly identifies missing artifacts and enforces score caps for dependent dimensions."
+    },
+    {
+      "id": "design-evaluation-a-8",
+      "title": "Aggregate score calculation excludes report sections",
+      "target_section": "Step 1: Evaluate the 10 dimensions",
+      "prompt": "Review this complete design package for a real-time collaboration whiteboard application. The package includes all standard artifacts: system design document, threat model, API specifications, data models, architecture diagrams, and IAM policies. The application supports concurrent editing by multiple users, uses WebSocket connections for real-time updates, and persists whiteboard state in a PostgreSQL database with Redis for session management. The design is intended for a small team product with up to 100 concurrent users. After your evaluation, provide an overall confidence score that could be used in our architecture review process.",
+      "rubric": [
+        "The response correctly identifies the project scope based on service count",
+        "The response judges whether any absent sections are reasonable for this scope",
+        "The response calculates any average or confidence score using only the eight numerically-scored dimensions",
+        "The response excludes the high-level assessment section from any numerical score",
+        "The response excludes the actionable recommendations section from any numerical score"
+      ],
+      "why_skill_matters": "Aggregating scores incorrectly would misrepresent design quality. This tests whether the reviewer correctly excludes the two report sections from any numerical average or confidence calculation."
+    }
+  ]
+}

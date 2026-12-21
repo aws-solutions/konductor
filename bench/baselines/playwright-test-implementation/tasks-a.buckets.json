@@ -1,0 +1,164 @@
+{
+  "format_version": 1,
+  "skill": "playwright-test-implementation",
+  "batch": "a",
+  "rules": {
+    "playwright-test-implementation-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "playwright-test-implementation-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "playwright-test-implementation-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "playwright-test-implementation-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "playwright-test-implementation-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "playwright-test-implementation-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "playwright-test-implementation-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "playwright-test-implementation-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "playwright-test-implementation-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "playwright-test-implementation-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r08"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r09"
+      }
+    },
+    "playwright-test-implementation-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r04"
+      }
+    },
+    "playwright-test-implementation-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r07"
+      }
+    },
+    "playwright-test-implementation-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r03"
+      }
+    },
+    "playwright-test-implementation-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "playwright-test-implementation-r09"
+      }
+    }
+  }
+}

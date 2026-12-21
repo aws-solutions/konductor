@@ -30,13 +30,15 @@ const writeJson = (f, v) => fs.writeFileSync(f, `${JSON.stringify(v, null, 2)}\n
 /** The pilot's SKILL.md as its frozen baseline was written from (fixtures/keep-prune), so a pilot tree stays fresh after main edits the skill. */
 const PILOT_SKILL = path.join(__dirname, 'fixtures', 'keep-prune', 'plan-review-SKILL.md');
 const writePilotSkill = (skillsDir) => { fs.mkdirSync(path.join(skillsDir, PILOT), { recursive: true }); fs.copyFileSync(PILOT_SKILL, path.join(skillsDir, PILOT, 'SKILL.md')); };
+/** The pilot's legacy frozen baseline (no source; as at d93462fc2, before row 71 re-authored plan-review), so these tests do not follow the live store. */
+const PILOT_BASELINE = path.join(__dirname, 'fixtures', 'keep-prune', 'plan-review-baseline');
 /** A baselines folder with the pilot alone and a skills folder with the pilot's skill alone. */
 function pilotTree(t) {
   const root = tmp(t);
   const dir = path.join(root, 'baselines');
   const skillsDir = path.join(root, 'repo', 'skills');
   fs.mkdirSync(dir, { recursive: true });
-  fs.cpSync(path.join(BASELINES_DIR, PILOT), path.join(dir, PILOT), { recursive: true });
+  fs.cpSync(PILOT_BASELINE, path.join(dir, PILOT), { recursive: true });
   writePilotSkill(skillsDir);
   rehash(dir);
   return { root, dir, skillsDir, repo: path.dirname(skillsDir) };
@@ -73,7 +75,8 @@ test('80 baselines (52 of Michael Lin\'s, 5 signed pilot ones, 23 of row 46b) pa
   // Michael Lin's (7 files), so 452. 12-17 14:37: and cmux-dispatch (6 files), after the overnight 46b pass.
   // 15:15: and mux-dispatch (6 files): all 23 of row 46b's group-e signed.
   assert.equal(v.skillCount, 80);
-  assert.equal(v.fileCount, 464); // 185 files + 39 kept-<batch>.json (his trims, shared store) + 105 of his #485 folders, less 8 kept files the 2026-12-07 sign-off froze away, plus 6 selection.json, plus 138 of row 46b, less 1 of row 46c
+  // 12-21: the owner signed and froze row 71/71b's 55 re-authored baselines (D-475): 246 old files out, 263 in.
+  assert.equal(v.fileCount, 481); // 464 before (185 files + 39 kept-<batch>.json + 105 of his #485 folders, less 8 kept files the 2026-12-07 sign-off froze away, plus 6 selection.json, plus 138 of row 46b, less 1 of row 46c), less 246, plus 263
   const status = baselineStatus({ skillsDir: SKILLS });
   const by = Object.fromEntries(status.map((s) => [s.skill, s.status]));
   // K-7 (owner yes, 2026-11-24): the folded asana-sprint-planning and adr-generator baselines are retired; the merged
@@ -81,12 +84,12 @@ test('80 baselines (52 of Michael Lin\'s, 5 signed pilot ones, 23 of row 46b) pa
   assert.equal(by['asana-sprint-planning'], undefined);
   assert.equal(by['adr-generator'], undefined);
   assert.equal(by['dynamodb-validation'], 'removed');
-  assert.equal(by['sprint-planning'], 'stale');
   const count = (s) => status.filter((x) => x.status === s).length;
   assert.equal(count('fresh') + count('stale') + count('folded') + count('removed'), 80);
-  // Michael Lin's #485 folders came in stale against main and unsigned (DEBT D-428): none may count as fresh here.
-  for (const skill of ['about-konductor', 'dynamodb-design', 'smithy-modeling'])
-    assert.equal(by[skill], 'stale', skill);
+  // 12-21: every shipped skill's baseline is fresh again; the stale #485 folders (DEBT D-428) were re-authored in row 71.
+  assert.equal(count('fresh'), 79);
+  for (const skill of ['sprint-planning', 'about-konductor', 'dynamodb-design', 'smithy-modeling'])
+    assert.equal(by[skill], 'fresh', skill);
 });
 
 test('the verifier refuses an unlisted file, a missing listed file, invalid rules and a repeated key', (t) => {

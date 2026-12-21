@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "backend-review",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:31.542Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "0ef11c079b358c408ed0e771fbe9a895d3962b0067acd2fdd76b47bc94c83c8f",
+  "scenarios": [
+    {
+      "id": "backend-review-b-1",
+      "title": "Missing conditional write enables lost update race condition",
+      "target_section": "DynamoDB Operations",
+      "prompt": "Review this diff for a Lambda handler that updates a user's account balance. The README states: 'Account balances must never go below zero. All balance modifications must be atomic to prevent concurrent updates from causing inconsistencies.' The change adds a new endpoint for crediting accounts. Tell me what issues you find and rank them by severity.\n\n```diff\n+export const handler = async (event: APIGatewayProxyEvent) => {\n+  const userId = event.pathParameters?.userId!;\n+  const amount = JSON.parse(event.body!).amount;\n+\n+  const current = await ddb.get({\n+    TableName: 'Users',\n+    Key: { pk: `USER#${userId}` }\n+  }).promise();\n+\n+  const newBalance = current.Item!.balance + amount;\n+\n+  await ddb.put({\n+    TableName: 'Users',\n+    Item: { pk: `USER#${userId}`, balance: newBalance }\n+  }).promise();\n+\n+  return { statusCode: 200, body: JSON.stringify({ balance: newBalance }) };\n+};\n```",
+      "rubric": [
+        "Identifies the missing ConditionExpression that allows concurrent requests to cause lost updates",
+        "Notes the documented invariant about non-negative balances is not enforced under concurrent writes",
+        "Flags the non-null assertion on current.Item without a null check",
+        "Catches the implicit any from JSON.parse without type validation",
+        "Identifies that the get-then-put pattern is not atomic and should use transactions or conditional writes"
+      ],
+      "why_skill_matters": "Race conditions in financial operations can cause data corruption and lost money. The skill's focus on conditional writes and documented invariants prevents these bugs."
+    },
+    {
+      "id": "backend-review-b-2",
+      "title": "Unused imports and dead code after service extraction",
+      "target_section": "Dead Code",
+      "prompt": "Review this refactoring that extracts user validation logic from a handler into a dedicated service. The developer says they moved all the validation functions but want to make sure nothing was missed. Check for any cleanup needed.\n\n```diff\n import { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';\n-import { validateEmail, validatePhone, formatUser, sanitizeInput } from './validators';\n+import { validateEmail, validatePhone, sanitizeInput } from './validators';\n+import { UserValidator } from './services/user-validator';\n import { DynamoDB } from 'aws-sdk';\n \n export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> => {\n   const body = JSON.parse(event.body || '{}');\n   const validator = new UserValidator();\n-  const sanitized = sanitizeInput(body);\n-  const email = validateEmail(sanitized.email);\n-  const phone = validatePhone(sanitized.phone);\n-  const formatted = formatUser({ email, phone });\n+  const result = await validator.validateUser(body);\n+  \n   await saveUser(result);\n   return { statusCode: 200, body: JSON.stringify({ success: true }) };\n };\n \n-function formatUser(data: { email: string; phone: string }) {\n-  return { ...data, createdAt: new Date().toISOString() };\n-}\n-\n async function saveUser(user: User) {\n   await dynamo.put({ TableName: 'Users', Item: user }).promise();\n }\n```",
+      "rubric": [
+        "Identifies that sanitizeInput and validateEmail/validatePhone are imported but no longer used in the handler",
+        "Notes that formatUser was deleted from the handler but check if it's called elsewhere",
+        "Evaluates whether extracting a class for simple validation is over-engineering",
+        "Checks for any types that should be explicit rather than inferred",
+        "Verifies that the deleted formatUser function has no remaining callers in the codebase"
+      ],
+      "why_skill_matters": "Dead imports and unused functions create maintenance burden and confusion. The skill's dead code detection keeps codebases clean after refactoring."
+    },
+    {
+      "id": "backend-review-b-3",
+      "title": "Type assertions bypass null safety on optional fields",
+      "target_section": "Type Safety",
+      "prompt": "Review this handler that processes webhook payloads from an external payment provider. The code extracts several fields from the incoming request and stores them in DynamoDB. Identify any issues with how the data is handled.\n\n```typescript\ninterface PaymentWebhook {\n  transactionId: string;\n  amount: number;\n  currency?: string;\n  metadata?: {\n    customerId?: string;\n    source?: string;\n  };\n}\n\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  const payload: PaymentWebhook = JSON.parse(event.body!);\n  \n  const transactionId = payload.transactionId;\n  const amount = payload.amount;\n  const currency = payload.currency!;\n  const customerId = payload.metadata!.customerId!;\n  const source = payload.metadata!.source!;\n  \n  await dynamoDB.put({\n    TableName: 'Transactions',\n    Item: {\n      pk: `TXN#${transactionId}`,\n      amount,\n      currency,\n      customerId,\n      source,\n      processedAt: new Date().toISOString()\n    }\n  }).promise();\n  \n  return { statusCode: 200, body: JSON.stringify({ received: true }) };\n};\n```",
+      "rubric": [
+        "Identifies non-null assertions on optional fields currency, metadata, customerId, and source without null checks",
+        "Flags the implicit any from JSON.parse being cast to PaymentWebhook without runtime validation",
+        "Notes that accessing nested optional properties without null checks will throw at runtime",
+        "Could mention that writes without validation could store null/undefined values incorrectly",
+        "Identifies that the type cast from JSON.parse to PaymentWebhook bypasses runtime type checking"
+      ],
+      "why_skill_matters": "Non-null assertions on optional fields cause runtime crashes when external systems send incomplete payloads. The skill's type safety checks catch these before they hit production."
+    },
+    {
+      "id": "backend-review-b-4",
+      "title": "Generic Error type obscures failure modes in service layer",
+      "target_section": "Error Handling",
+      "prompt": "Review this diff that adds error handling to an order processing service. The team wants to ensure errors are properly surfaced for debugging. Check if the error handling follows best practices.\n\n```diff\n export class OrderService {\n   async processOrder(orderId: string): Promise<OrderResult> {\n-    const order = await this.getOrder(orderId);\n-    const validated = await this.validateOrder(order);\n-    const result = await this.submitOrder(validated);\n-    return result;\n+    try {\n+      const order = await this.getOrder(orderId);\n+      const validated = await this.validateOrder(order);\n+      const result = await this.submitOrder(validated);\n+      return result;\n+    } catch (error) {\n+      console.error('Order processing failed', { orderId, error });\n+      throw new Error(`Failed to process order ${orderId}`);\n+    }\n   }\n \n   private async validateOrder(order: Order): Promise<ValidatedOrder> {\n-    if (!order.items || order.items.length === 0) {\n-      throw new Error('Order has no items');\n+    if (!order.items || order.items.length === 0) {\n+      throw new ValidationError('Order must contain at least one item');\n+    }\n+    if (order.total < 0) {\n+      throw new ValidationError('Order total cannot be negative');\n+    }\n+    return { ...order, validated: true };\n   }\n }\n+\n+class ValidationError extends Error {\n+  constructor(message: string) {\n+    super(message);\n+    this.name = 'ValidationError';\n+  }\n+}\n```",
+      "rubric": [
+        "Identifies the catch-all error handler that catches ValidationError and rethrows a generic Error, losing specificity",
+        "Notes that different error types from getOrder and submitOrder are all converted to generic Error",
+        "Could check if there are documented error types that should be used instead",
+        "Flags that the catch block discards the original error type information that callers might need",
+        "Notes that the error parameter has implicit any type and should be properly typed"
+      ],
+      "why_skill_matters": "Catch-all handlers that convert specific errors to generic ones hide failure causes and make production debugging much harder. The skill's error handling focus preserves diagnostic information."
+    },
+    {
+      "id": "backend-review-b-5",
+      "title": "Transaction wraps unrelated operations bypassing atomicity requirement",
+      "target_section": "DynamoDB Operations",
+      "prompt": "Review this implementation that records a user action and updates statistics. The documentation states: 'User action recording and statistics updates must succeed or fail together - partial success would corrupt the analytics data.' Check if the implementation meets this requirement.\n\n```typescript\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  const userId = event.pathParameters?.userId!;\n  const action = JSON.parse(event.body!).action;\n  const timestamp = Date.now();\n\n  // Record the user action\n  await dynamoDB.transactWrite({\n    TransactItems: [\n      {\n        Put: {\n          TableName: 'UserActions',\n          Item: { pk: `ACTION#${userId}#${timestamp}`, action, timestamp }\n        }\n      },\n      {\n        Update: {\n          TableName: 'UserStats',\n          Key: { pk: `STATS#${userId}` },\n          UpdateExpression: 'ADD actionCount :inc',\n          ExpressionAttributeValues: { ':inc': 1 }\n        }\n      }\n    ]\n  }).promise();\n\n  // Also notify the analytics service\n  await fetch('https://analytics.example.com/track', {\n    method: 'POST',\n    body: JSON.stringify({ userId, action, timestamp })\n  });\n\n  return { statusCode: 200, body: JSON.stringify({ recorded: true }) };\n};\n```",
+      "rubric": [
+        "Verifies the transactWrite correctly wraps the related action and stats updates atomically",
+        "Identifies that the analytics HTTP call is outside the transaction and could fail after the transaction succeeds",
+        "Notes the lack of condition expression on the stats update could cause issues with concurrent updates",
+        "Evaluates whether the documented invariant about atomic success/failure holds with the external HTTP call",
+        "Flags the non-null assertion on event.pathParameters?.userId without proper null check"
+      ],
+      "why_skill_matters": "Partial failures in distributed systems cause data inconsistencies. The skill's focus on transaction boundaries and documented invariants catches when external calls break atomicity guarantees."
+    },
+    {
+      "id": "backend-review-b-6",
+      "title": "Repository interface bypassed by direct DynamoDB call in handler",
+      "target_section": "Architectural Patterns",
+      "prompt": "The codebase has a UserRepository interface that all data access should go through. Review this new endpoint that retrieves user profiles. Check if it follows the established patterns.\n\n```typescript\n// Existing repository that other handlers use\nexport class UserRepository {\n  async getUser(id: string): Promise<User | null> {\n    const result = await dynamoDB.get({\n      TableName: 'Users',\n      Key: { pk: `USER#${id}` }\n    }).promise();\n    return result.Item as User | null;\n  }\n\n  async updateUser(id: string, updates: Partial<User>): Promise<void> {\n    // ... implementation\n  }\n}\n\n// New handler being added\nexport const getProfileHandler = async (event: APIGatewayProxyEvent) => {\n  const userId = event.pathParameters?.userId!;\n  \n  const result = await dynamoDB.get({\n    TableName: 'Users',\n    Key: { pk: `USER#${userId}` }\n  }).promise();\n  \n  if (!result.Item) {\n    return { statusCode: 404, body: JSON.stringify({ error: 'User not found' }) };\n  }\n  \n  const user = result.Item as User;\n  const profile = {\n    id: user.id,\n    name: user.name,\n    email: user.email,\n    createdAt: user.createdAt\n  };\n  \n  return { statusCode: 200, body: JSON.stringify(profile) };\n};\n```",
+      "rubric": [
+        "Identifies the direct DynamoDB get call that bypasses the existing UserRepository interface",
+        "Notes other handlers use UserRepository.getUser but this handler duplicates the logic",
+        "Catches the type assertion 'as User' without null verification on result.Item",
+        "Could evaluate if the repository pattern is appropriate for the codebase scale",
+        "Flags the non-null assertion on event.pathParameters?.userId without checking if it exists"
+      ],
+      "why_skill_matters": "Bypassing repository layers creates inconsistency and duplicated query logic. The skill's architectural pattern checks ensure all data access follows the established structure."
+    },
+    {
+      "id": "backend-review-b-7",
+      "title": "Documented limit exceeded without validation error",
+      "target_section": "Stated Rules",
+      "prompt": "Review this endpoint that creates batch exports of user data. The API documentation states: 'Batch exports support at most 100 user IDs per request. Requests exceeding this limit receive a 400 error with code BATCH_LIMIT_EXCEEDED.' Check if the implementation matches this specification.\n\n```typescript\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  const body = JSON.parse(event.body || '{}');\n  const userIds: string[] = body.userIds || [];\n  \n  const results = [];\n  for (const userId of userIds) {\n    const user = await fetchUser(userId);\n    if (user) {\n      results.push({\n        id: user.id,\n        email: user.email,\n        name: user.name,\n        data: user.data\n      });\n    }\n  }\n  \n  return {\n    statusCode: 200,\n    body: JSON.stringify({\n      exported: results.length,\n      users: results\n    })\n  };\n};\n```\n\nThe README section on rate limits and quotas says: 'All batch endpoints enforce documented limits and return structured error responses when limits are exceeded.'",
+      "rubric": [
+        "Identifies the missing validation that checks if userIds.length exceeds 100",
+        "Notes the documented 400 status code with BATCH_LIMIT_EXCEEDED error is not implemented",
+        "Compares the documented behavior against the actual implementation which silently accepts any array size",
+        "Evaluates whether the invariant about enforcing limits on all batch endpoints holds",
+        "Flags the implicit any from JSON.parse without runtime type validation of the request body"
+      ],
+      "why_skill_matters": "Missing documented validations allow abuse and violate API contracts. The skill's focus on checking code against stated rules catches these spec violations."
+    },
+    {
+      "id": "backend-review-b-8",
+      "title": "SQL injection via string concatenation in query builder",
+      "target_section": "Input and Access",
+      "prompt": "Review this endpoint that searches for users by email domain. The handler constructs a query dynamically based on user input. Identify any security or correctness issues.\n\n```typescript\nexport const handler = async (event: APIGatewayProxyEvent) => {\n  const domain = event.queryStringParameters?.domain || '';\n  \n  // Using DynamoDB with a filter expression to find users by email domain\n  const params = {\n    TableName: 'Users',\n    FilterExpression: `begins_with(email, '${domain}')`,\n    ExpressionAttributeNames: {\n      '#email': 'email'\n    }\n  };\n  \n  const result = await dynamoDB.scan(params).promise();\n  \n  return {\n    statusCode: 200,\n    body: JSON.stringify({\n      count: result.Count,\n      users: result.Items\n    })\n  };\n};\n```",
+      "rubric": [
+        "Identifies the string concatenation in FilterExpression that allows injection of arbitrary expressions",
+        "Notes that ExpressionAttributeValues should be used for the domain parameter instead of string interpolation",
+        "Could note the implicit any on result.Items without proper typing",
+        "Ranks the injection vulnerability as CRITICAL due to potential for data exposure or manipulation",
+        "Flags that queryStringParameters access uses default empty string but the parameter could be null"
+      ],
+      "why_skill_matters": "String concatenation in queries enables injection attacks even in NoSQL databases. The skill's focus on bound parameters catches security vulnerabilities before they reach production."
+    }
+  ]
+}

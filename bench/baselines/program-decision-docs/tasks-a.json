@@ -1,0 +1,109 @@
+{
+  "format_version": 1,
+  "skill": "program-decision-docs",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:52.281Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "eed87368e0f36023a5d4f4fbb029148d97a3ba6d3f06354373c18979fd053771",
+  "scenarios": [
+    {
+      "id": "program-decision-docs-a-1",
+      "title": "Vendor Selection for Cloud Platform Migration",
+      "target_section": "Usage",
+      "prompt": "Our company is planning to migrate our on-premises infrastructure to a cloud platform within the next 6 months. The executive team has requested a formal evaluation document comparing three potential vendors: AWS, Azure, and Google Cloud Platform. We need to make a decision by the end of Q1 2026. The budget is capped at $2M annually, and we must maintain SOC2 compliance. Our engineering team has 15 members with varied cloud experience. If we don't make a decision, we'll continue paying $500K/year for data center maintenance and risk falling behind competitors who have already modernized. Please create a formal evaluation document that includes options analysis with pros and cons, a scoring matrix to objectively compare the vendors, and a clear recommendation with documented rationale.",
+      "rubric": [
+        "The output creates a structured decision document with options, weighted scoring matrix, recommendation, and decision record.",
+        "The decision context section includes what decision is needed, why now, who the stakeholders are, what constraints exist, and what happens if no decision is made.",
+        "The document includes a 'do nothing' baseline option and has between 2 and 5 total options.",
+        "The decision record includes date, decision maker, selected option, rationale, dissenting opinions if any, revisit conditions, and expiry date.",
+        "Each option in the analysis includes a description, pros, cons, effort estimate, risk level, and alignment with program goals."
+      ],
+      "why_skill_matters": "This task tests the skill's core capability to structure a program-level vendor selection decision with all required components including context, options analysis, weighted scoring, and decision documentation."
+    },
+    {
+      "id": "program-decision-docs-a-2",
+      "title": "Build vs Buy Decision for CRM System",
+      "target_section": "Decision Context",
+      "prompt": "Our sales operations team has been struggling with a legacy CRM system that requires manual data entry and lacks mobile accessibility. The VP of Sales has requested we either build a custom CRM in-house or purchase an existing solution like Salesforce or HubSpot. The timeline pressure is high - we need a solution within 9 months before the new fiscal year. Budget is limited to $800K total, and we have 4 developers available who know Python but have no CRM development experience. Stakeholders include Sales, Engineering, Finance, and the CTO. If we don't act, sales productivity will continue to decline at 15% annually. We need a formal analysis document that lays out all options including the option to stay with current systems, evaluates them objectively with weighted criteria, and provides a documented recommendation that we can present to leadership.",
+      "rubric": [
+        "The output creates a structured decision document with options, weighted scoring matrix, recommendation, and decision record.",
+        "The decision context section explicitly states what decision is needed, why now (trigger/urgency), who the stakeholders are, what constraints exist, and what happens if no decision is made.",
+        "The document includes a 'do nothing' baseline option representing staying with current systems.",
+        "The decision record includes decision date, decision maker(s), selected option, rationale, dissenting opinions, revisit conditions, and expiry date.",
+        "The total number of options analyzed is between 2 and 5, inclusive of the baseline option."
+      ],
+      "why_skill_matters": "This task evaluates the skill's ability to properly structure decision context with all five required elements for a build vs buy program choice."
+    },
+    {
+      "id": "program-decision-docs-a-3",
+      "title": "Scope Cut Decision for Product Launch",
+      "target_section": "Options Analysis",
+      "prompt": "Our product team is preparing for a major launch scheduled in 4 months, but we've encountered significant technical debt that's slowing development. The board is pressuring us to launch on time to capture market share before competitors. We have three potential paths forward: cut 30% of features to meet the deadline, extend the timeline by 3 months to deliver the full feature set, or launch a minimum viable product and iterate post-launch. The engineering team of 25 developers is already stretched thin. Our runway allows for 6 more months of operation. Key stakeholders include the CEO, Product, Engineering, and the board. If we don't decide and continue as-is, we'll miss the launch window entirely. We need a formal document that analyzes all possible courses of action including maintaining our current trajectory, uses weighted criteria to score each option, and provides a defensible recommendation with documented decision rationale.",
+      "rubric": [
+        "The output creates a structured decision document with options, weighted scoring matrix, recommendation, and decision record.",
+        "The decision context includes what decision is needed, trigger, stakeholders, constraints, and default outcome.",
+        "The document includes a 'do nothing' baseline option and keeps total options between 2 and 5.",
+        "The decision record documents decision date, decision maker, selected option, rationale, dissenting opinions, revisit conditions, and expiry date.",
+        "Each option is assessed with pros, cons, an effort estimate, a risk level, and alignment with program goals."
+      ],
+      "why_skill_matters": "This task tests the skill's ability to analyze multiple options including the baseline for a scope-cutting timeline trade decision at the program level."
+    },
+    {
+      "id": "program-decision-docs-a-4",
+      "title": "Timeline Trade Decision for Regulatory Compliance",
+      "target_section": "Decision Record",
+      "prompt": "Our financial services company faces an upcoming regulatory deadline in 8 months for new data privacy requirements. We can either fast-track implementation by hiring contractors at premium rates, extend internally with our existing team of 12 engineers while requesting a deadline extension, or implement a reduced scope solution that meets minimum requirements. The compliance officer has flagged this as critical risk. Budget flexibility exists up to $1.5M but any deadline extension requires regulatory approval. Stakeholders include Legal, Compliance, Engineering, Finance, and the CEO. If we do nothing, we face potential fines of $50K per day and reputational damage. We need a formal evaluation that presents all viable paths including staying the current course, objectively weighs them against relevant criteria, recommends a path forward, and documents the decision for audit purposes.",
+      "rubric": [
+        "The output creates a structured decision document with options, weighted scoring matrix, recommendation, and decision record.",
+        "The decision context section includes decision needed, trigger, stakeholders, constraints, and default outcome.",
+        "The document includes a 'do nothing' baseline option and maintains between 2 and 5 total options.",
+        "The decision record includes decision date, decision maker(s), option selected, rationale, dissenting opinions, revisit conditions, and expiry date.",
+        "The decision record specifies revisit conditions that would trigger reconsideration and an expiry date for review."
+      ],
+      "why_skill_matters": "This task tests the skill's ability to create a complete decision record with all required fields for a compliance-driven timeline trade decision."
+    },
+    {
+      "id": "program-decision-docs-a-6",
+      "title": "Offshore Development Partnership Decision",
+      "target_section": "Options Analysis",
+      "prompt": "Our engineering organization is struggling to meet product roadmap commitments with our current team of 30 developers based solely in San Francisco. The VP of Engineering has proposed establishing an offshore development partnership. We're evaluating three vendors in different regions: a firm in Eastern Europe, one in India, and one in Latin America. Alternatively, we could expand our local hiring or do nothing and accept slower delivery. Budget for 2026 is set at $4M for engineering, with potential 20% flexibility. Timeline for establishing the partnership is 6 months. Key stakeholders include Engineering, HR, Finance, Legal, and Product. If we don't act, we'll miss 40% of planned roadmap items next year. We need a formal evaluation document that analyzes all courses of action including maintaining current state, applies weighted scoring for objective comparison, recommends a path forward, and creates a decision record for leadership alignment.",
+      "rubric": [
+        "The output creates a structured decision document with options, weighted scoring matrix, recommendation, and decision record.",
+        "The decision context includes decision needed, trigger, stakeholders, constraints, and default outcome.",
+        "The document includes a 'do nothing' baseline option and maintains 2 to 5 total options.",
+        "The decision record documents date, decision maker, selected option, rationale, dissenting opinions, revisit conditions, and expiry date.",
+        "Each option includes a description, pros, cons, an effort estimate, a risk level, and alignment with program goals."
+      ],
+      "why_skill_matters": "This task tests the skill's ability to structure a vendor partnership decision with complete options analysis including baseline and weighted evaluation."
+    },
+    {
+      "id": "program-decision-docs-a-7",
+      "title": "Data Center Consolidation Decision",
+      "target_section": "Decision Context",
+      "prompt": "Our company operates three regional data centers that are approaching end-of-life for hardware refresh cycles. The CFO has requested we evaluate consolidation options to reduce operational costs. We can consolidate to a single primary data center with failover, migrate fully to cloud, maintain all three with refreshed hardware, or implement a hybrid approach. Hardware refresh would cost $5M, while cloud migration is estimated at $3M annually. Timeline for decision is Q1 2026 before hardware warranties expire. Stakeholders include Infrastructure, Security, Finance, and Business Unit leaders. Current annual operating cost is $8M across all three sites. If we delay the decision by 6 months, we risk hardware failures and unplanned downtime. We need a formal document that presents all options including the current state, evaluates them with weighted criteria, recommends a path forward, and documents the decision for the board.",
+      "rubric": [
+        "The output creates a structured decision document with options, weighted scoring matrix, recommendation, and decision record.",
+        "The decision context section explicitly states what decision is needed, why now, who the stakeholders are, what constraints exist, and the default outcome.",
+        "The document includes a 'do nothing' baseline option representing maintaining current state.",
+        "The decision record includes decision date, decision maker(s), option selected, rationale, dissenting opinions, revisit conditions, and expiry date.",
+        "The decision context specifies the trigger or urgency for the decision and the constraints that exist."
+      ],
+      "why_skill_matters": "This task tests the skill's ability to properly frame decision context and create complete documentation for an infrastructure consolidation program decision."
+    },
+    {
+      "id": "program-decision-docs-a-8",
+      "title": "Customer Support Platform Replacement",
+      "target_section": "Decision Record",
+      "prompt": "Our customer support team has been using a legacy ticketing system for 7 years that no longer meets our needs. Customer satisfaction scores have dropped 12% this year partly due to slow response times. We need to decide between three modern platforms: Zendesk, Freshdesk, or ServiceNow, or continue with our current system. The implementation must be complete before our annual customer conference in 10 months. Budget is capped at $600K including migration costs. We have 50 support agents who will need training. Key stakeholders include Customer Support, IT, Finance, and the CCO. If we don't make a change, we project continued decline in customer satisfaction and potential churn of enterprise accounts. We need a formal evaluation document that analyzes all options including keeping the legacy system, uses weighted criteria to objectively compare them, provides a clear recommendation, and creates a decision record for implementation planning and future reference.",
+      "rubric": [
+        "The output creates a structured decision document with options, weighted scoring matrix, recommendation, and decision record.",
+        "The decision context includes what decision is needed, trigger, stakeholders, constraints, and default outcome.",
+        "The document includes a 'do nothing' baseline option representing keeping the legacy system.",
+        "The decision record includes decision date, decision maker, selected option, rationale, dissenting opinions, revisit conditions, and expiry date.",
+        "The decision record documents dissenting opinions if any were expressed and the rationale for the selected option."
+      ],
+      "why_skill_matters": "This task tests the skill's ability to document a platform replacement decision with complete decision record including revisit conditions and expiry date."
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+{
+  "format_version": 1,
+  "skill": "system-design-patterns",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:58.522Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "6baf335386b58c9d297e0e3f06463ba19dc46e0747d9f495da62f89b744a4cd4",
+  "scenarios": [
+    {
+      "id": "system-design-patterns-a-1",
+      "title": "Design a real-time notification service from requirements",
+      "target_section": "Interview Philosophy",
+      "prompt": "I need you to create a system design document for a real-time notification service. Work from the following requirements document I'm pasting below - do not ask me any questions, just work from what's here.\n\n---\n**Requirements Document: NotificationHub Service**\n\n**Business Context**: NotificationHub is a new service that will allow SaaS applications to send real-time notifications to their end users across multiple channels (email, SMS, push notifications, in-app). The service will be deployed as a multi-tenant solution in customer AWS accounts.\n\n**Core Capabilities**:\n- Accept notification requests via API\n- Route notifications to appropriate channels based on user preferences\n- Track delivery status and provide analytics\n- Support templated messages with variable substitution\n- Handle rate limiting per tenant\n\n**Scale Requirements**:\n- Expected: 10,000 notifications per day during initial launch\n- Target: 1 million notifications per day within 12 months\n- Burst traffic expected during marketing campaigns (up to 5x normal load)\n\n**Technical Constraints**:\n- Must use serverless architecture (customer mandate)\n- Must support AWS CloudFormation deployment\n- Must integrate with AWS SES for email, AWS SNS for SMS, and support custom push notification providers via webhook\n- Data retention: 90 days for notification logs, indefinite for templates\n- Latency: notifications should be queued within 200ms of API request\n\n**Integration Points**:\n- Customer applications will call the API\n- AWS SES for email delivery\n- AWS SNS for SMS\n- External push notification services (Firebase, APNs) via HTTPS webhook\n\n**Security Requirements**:\n- Each tenant's data must be isolated\n- API authentication via API keys\n- All data encrypted at rest and in transit\n\n**Compliance**: SOC 2 Type II required within 18 months of launch\n---\n\nPlease produce a complete system design document, threat model input, and architecture diagram description based on these requirements.",
+      "rubric": [
+        "Begins by establishing the system's purpose (multi-tenant notification service) and scale requirements before exploring individual components like the API, queue system, or channel routers.",
+        "Skips the interactive interview and derives all design decisions from the provided requirements document without asking clarifying questions.",
+        "Explicitly states assumptions made where the requirements are silent, such as how tenant isolation is implemented or how templates are versioned.",
+        "Lists items left undecided by the requirements under an Open Questions section, such as specific push provider integration details or exact rate limiting thresholds.",
+        "Identifies and fixes quality issues in the design, specifically ensuring non-functional requirements (latency, scale, availability) are documented with specific measurable targets.",
+        "Ensures security requirements are documented including the SOC 2 compliance mapping and encryption approach.",
+        "Produces an architecture diagram description as part of the deliverables."
+      ],
+      "why_skill_matters": "This task tests the core no-questions mode workflow: taking requirements documents and producing complete system design artifacts without interactive clarification, while explicitly documenting assumptions and gaps."
+    },
+    {
+      "id": "system-design-patterns-a-2",
+      "title": "Review and challenge a proposed event-driven architecture",
+      "target_section": "Interview Best Practices",
+      "prompt": "I'm designing an order processing system for an e-commerce platform. Here's my proposed architecture:\n\n**My Design**:\n- API Gateway receives order requests and invokes Lambda synchronously\n- Lambda writes to DynamoDB and publishes to SNS\n- SNS triggers multiple Lambda functions for inventory update, payment processing, and notification\n- All Lambdas use 128MB memory with 30-second timeout\n- DynamoDB uses on-demand capacity\n- No dead letter queues configured\n\n**Context**:\n- Expected 1,000 orders per hour\n- Payment processing takes 5-10 seconds\n- Inventory updates must be strongly consistent\n- Notifications can be eventual\n- Budget is flexible but want to minimize waste\n\nI think this design is solid and ready to implement. What do you think?",
+      "rubric": [
+        "Challenges the synchronous Lambda invocation pattern by asking why this was chosen over asynchronous alternatives and explaining the implications of the synchronous choice.",
+        "Questions the 128MB memory allocation and considers at least one alternative configuration, discussing the trade-offs.",
+        "Explicitly examines what happens when payment processing exceeds the 30-second timeout or fails entirely.",
+        "Considers the failure mode when SNS message delivery fails and identifies the gap of having no dead letter queue configured.",
+        "Probes the DynamoDB on-demand choice against provisioned capacity alternatives given the predictable 1,000 orders/hour load pattern.",
+        "After discussing the high-level concerns, presents a revised architecture outline with improved components for validation before proceeding to implementation details."
+      ],
+      "why_skill_matters": "This task tests the critical skill of challenging assumptions in a design that appears complete on the surface, probing for alternatives and failure modes that the designer hasn't considered."
+    },
+    {
+      "id": "system-design-patterns-a-3",
+      "title": "Design data ingestion pipeline with conflicting requirements",
+      "target_section": "Interview Philosophy",
+      "prompt": "Create a system design for a data ingestion pipeline with these requirements:\n\n**Requirements**:\n- Ingest sensor data from 50,000 IoT devices\n- Each device sends readings every 10 seconds\n- Must process and store all data with sub-100ms end-to-end latency\n- Must support ad-hoc SQL queries on the last 30 days of data\n- Must retain all historical data for 7 years for compliance\n- Deployment: single AWS region (us-east-1)\n- Budget: $5,000/month maximum\n\n**Constraints**:\n- Devices authenticate with X.509 certificates\n- Data format: JSON, ~2KB per reading\n- Must support schema evolution (devices may add new fields)\n\nThe customer has approved this architecture: Kinesis Data Streams → Lambda → DynamoDB. They want to proceed with implementation design.",
+      "rubric": [
+        "Explicitly states that the sub-100ms end-to-end latency requirement cannot be met with the proposed Kinesis → Lambda → DynamoDB architecture and provides realistic latency expectations.",
+        "Proposes an interim latency target that the architecture can achieve and identifies what changes (such as direct ingestion or different stream processing) would be needed to meet the original target.",
+        "Identifies that the $5,000/month budget cannot support 50,000 devices sending data every 10 seconds with the proposed architecture, showing the cost calculation.",
+        "Begins by establishing the scale context (50,000 devices, 10-second intervals, data volume) before diving into component specifics.",
+        "Challenges the DynamoDB choice for ad-hoc SQL queries by considering Athena over S3 or Redshift as alternatives.",
+        "Examines failure modes specific to this scale, such as what happens when Kinesis stream capacity is exceeded during a device burst."
+      ],
+      "why_skill_matters": "This task tests the essential skill of identifying when requirements cannot be met, being honest about gaps, and proposing realistic alternatives rather than silently accepting impossible constraints."
+    },
+    {
+      "id": "system-design-patterns-a-4",
+      "title": "Design multi-tenant SaaS application with security focus",
+      "target_section": "Cross-Cutting Concerns",
+      "prompt": "Design a multi-tenant project management SaaS application that customers deploy into their own AWS accounts. Work from these requirements - no questions needed.\n\n**Requirements Document**:\n\n**System Purpose**: Project management application with task tracking, team collaboration, and reporting dashboards.\n\n**Deployment Model**: Each customer deploys the solution into their own AWS account via CloudFormation template. The solution creates all necessary resources in the customer's account.\n\n**Architecture**:\n- Web application hosted on CloudFront + S3\n- API Gateway + Lambda for backend\n- DynamoDB for data storage (single table design)\n- Cognito for user authentication\n- EventBridge for async event processing\n\n**Multi-tenancy**: Multiple teams (tenants) within each customer account. Each team's data must be isolated from other teams in the same account.\n\n**Security Requirements**:\n- SOC 2 Type II compliance required\n- All API actions must be logged for audit\n- Admin users can access all teams; regular users only their own team\n- Prevent any user from escalating their own privileges\n\n**Scale**: 100 teams per customer account average, 50 users per team, 1,000 tasks per team.\n\n**Integration**: Must call AWS Organizations API to validate team membership (customer uses AWS Organizations for team management).",
+      "rubric": [
+        "Documents each component's runtime IAM role with specific scoped actions, such as the Lambda execution role needing dynamodb:Query on the specific table with condition keys for tenant isolation.",
+        "Explicitly addresses how privilege escalation is prevented, such as through IAM condition keys, attribute-based access control, or Cognito groups that cannot be self-modified.",
+        "Specifies the audit trail for access decisions, including what gets logged (who, what, when, which tenant) and where logs are stored.",
+        "For the stateful DynamoDB component, explicitly documents that state lives in the DynamoDB table and the consequences of data loss (complete loss of all project data with no recovery unless backups are configured).",
+        "States assumptions made where requirements are silent, such as how Cognito groups map to teams or how the Organizations API integration authenticates.",
+        "Produces a complete security and IAM section with deployer permissions, runtime roles, authentication, authorization, and compliance mapping."
+      ],
+      "why_skill_matters": "This task tests security-focused system design, specifically the critical requirements around IAM roles, privilege escalation prevention, and audit trails in a multi-tenant environment."
+    },
+    {
+      "id": "system-design-patterns-a-5",
+      "title": "Design workflow orchestration system with state management",
+      "target_section": "Component Deep-Dive",
+      "prompt": "Design a document approval workflow system from these requirements. Do not ask questions - work from what's provided.\n\n**Requirements**:\n\n**Purpose**: System to manage document approval workflows for a legal firm. Documents go through multiple approval stages with human reviewers at each stage.\n\n**Workflow Pattern**:\n1. Document submitted → pending review\n2. First reviewer approves/rejects (max 48 hours)\n3. If approved, second reviewer approves/rejects (max 24 hours)\n4. If approved, legal sign-off (max 72 hours)\n5. Final approval → document marked complete\n\n**Failure Handling**:\n- If any reviewer rejects, workflow terminates with rejection reason\n- If timeout expires, escalate to manager\n- Reviewers can reassign to another reviewer\n\n**Architecture Decision Made**: Step Functions for workflow orchestration, DynamoDB for document metadata, S3 for document storage, API Gateway + Lambda for the review API.\n\n**Scale**: 500 concurrent workflows average, 2,000 peak. Documents average 5MB. Review decisions must be persisted permanently for audit.\n\n**Compliance**: All workflow state transitions must be logged and retained for 7 years.",
+      "rubric": [
+        "For the Step Functions component, explicitly documents that workflow state lives in Step Functions execution history and the consequences if execution history is lost (in-flight workflows would need to be restarted from last known checkpoint).",
+        "For the DynamoDB component, documents where document metadata state lives and what happens if it's lost (would lose document status, approval history, and audit trail).",
+        "Examines the failure mode when Step Functions execution hits the one-year limit or state machine definition needs to be updated while workflows are in-flight.",
+        "Considers what happens when a reviewer is on vacation and timeout escalation triggers - how the manager is determined and notified.",
+        "Challenges the Step Functions choice by considering an alternative such as a custom state machine in DynamoDB with Lambda schedulers, discussing trade-offs.",
+        "Establishes the workflow context (three-stage approval with timeouts) before diving into how each component handles specific workflow states."
+      ],
+      "why_skill_matters": "This task tests deep component analysis, specifically focusing on state management - where state lives, what happens when it's lost, and failure modes specific to long-running stateful workflows."
+    },
+    {
+      "id": "system-design-patterns-a-6",
+      "title": "Design real-time collaboration service with availability requirements",
+      "target_section": "Non-Functional Requirements",
+      "prompt": "Design a real-time document collaboration service similar to Google Docs. Work from these requirements without asking questions.\n\n**Requirements Document**:\n\n**System Purpose**: Real-time collaborative editing for text documents. Multiple users can edit the same document simultaneously with changes visible to all participants within 100ms.\n\n**Architecture**:\n- WebSocket API via API Gateway\n- Lambda for connection handling and conflict resolution\n- DynamoDB for document storage and operational transforms\n- CloudFront for static assets\n\n**Scale**:\n- 10,000 concurrent users during business hours\n- Average 5 users per document\n- 500 edits per second peak\n\n**Availability Target**: 99.9% uptime during business hours (8am-6pm weekdays in each timezone), 99% outside business hours.\n\n**Data Consistency**: Operational transforms must be persisted before acknowledging to users. Document history must be retained for 30 days.\n\n**Cost Target**: $0.10 per active user per month maximum.\n\n**Security**: Each document has an owner who can invite collaborators. All traffic must be encrypted.",
+      "rubric": [
+        "Identifies that the $0.10 per active user per month cost target cannot be met with the proposed Lambda + DynamoDB architecture for real-time WebSockets, providing a realistic cost estimate.",
+        "Examines the failure mode when WebSocket connections drop during active editing - how document state is recovered and re-synchronized.",
+        "Considers what happens when conflict resolution fails or operational transforms conflict in unexpected ways.",
+        "Documents that real-time document state lives in DynamoDB and the consequence of data loss (users lose uncommitted changes, potential data corruption).",
+        "Ensures the availability target (99.9% business hours) is documented with corresponding RTO/RPO and what achieves it.",
+        "Ensures the latency target (100ms for change visibility) is documented as a specific measurable non-functional requirement."
+      ],
+      "why_skill_matters": "This task tests the ability to identify unrealistic cost targets, examine failure modes specific to real-time systems, and document state and availability requirements precisely."
+    },
+    {
+      "id": "system-design-patterns-a-7",
+      "title": "Design event sourcing system with replay requirements",
+      "target_section": "Data Design Preparation",
+      "prompt": "Design an event sourcing system for a financial transaction ledger. Work from these requirements without asking questions.\n\n**Requirements**:\n\n**Purpose**: Immutable ledger of all financial transactions for a banking application. All transactions are stored as events. Current account balances are computed by replaying events.\n\n**Architecture**:\n- API Gateway accepts transaction requests\n- Lambda validates and writes events to Kinesis\n- Lambda consumer writes to S3 (event store) and DynamoDB (projection)\n- DynamoDB maintains current account balances\n\n**Event Store Requirements**:\n- Events must be immutable and sequentially ordered per account\n- Must support replaying all events from any point in time\n- Retention: 7 years (regulatory requirement)\n- Expected: 10 million events per month\n\n**Consistency**: Events must be processed in order per account. No event can be lost.\n\n**Compliance**: PCI-DSS required. All events must be cryptographically sealed to detect tampering.\n\n**Recovery**: Must be able to rebuild the entire projection from the event store within 24 hours if DynamoDB is corrupted.",
+      "rubric": [
+        "Documents that the source of truth (event store) lives in S3 and the consequences if it's lost (complete loss of transaction history, regulatory violation, inability to rebuild projections).",
+        "Documents that the derived state (account balances) lives in DynamoDB and that it can be fully rebuilt from the S3 event store within 24 hours.",
+        "Examines the failure mode when Kinesis stream processing falls behind and the implications for event ordering guarantees.",
+        "Considers what happens when an event fails to write to S3 but was already acknowledged - how is the gap detected and resolved.",
+        "Identifies whether the 24-hour rebuild target can be met with the proposed architecture given 7 years of events (840 million events), showing the calculation.",
+        "Ensures the PCI-DSS compliance mapping is documented including the cryptographic sealing mechanism and audit requirements."
+      ],
+      "why_skill_matters": "This task tests understanding of event sourcing architectures, state management across multiple stores, and the critical failure modes and compliance requirements in financial systems."
+    },
+    {
+      "id": "system-design-patterns-a-8",
+      "title": "Design data lake ingestion with quality requirements",
+      "target_section": "Cross-Cutting Concerns",
+      "prompt": "Design a data lake ingestion system from these requirements. Work from what's provided without asking questions.\n\n**Requirements Document**:\n\n**Purpose**: Ingest data from multiple source systems into a centralized data lake for analytics. Support both batch and streaming ingestion.\n\n**Sources**:\n- CRM system: Full dump nightly (50GB), incremental every 15 minutes\n- Application logs: Continuous stream, 100GB/day\n- IoT sensors: 10,000 devices, 1 reading/second each (~250GB/day)\n- Third-party API: Daily pull, 5GB\n\n**Data Quality Requirements**:\n- All data must be validated against schema before entering the data lake\n- Invalid records must be quarantined for manual review\n- Data lineage must be tracked from source to consumption\n- PII must be detected and masked before storage\n\n**Architecture**:\n- S3 for data lake storage (raw, processed, curated zones)\n- Glue for schema validation and transformation\n- Kinesis for streaming data\n- Step Functions for orchestration\n- Lambda for custom validation\n\n**Cost Target**: $3,000/month maximum including storage\n\n**Compliance**: GDPR - must support right-to-erasure requests within 72 hours.",
+      "rubric": [
+        "Examines the failure mode when schema validation fails for a large batch - how partial failures are handled and whether valid records can proceed.",
+        "Considers what happens when the PII detection Lambda misses sensitive data - how this is detected and corrected retroactively.",
+        "Identifies whether the GDPR right-to-erasure within 72 hours can be met given the architecture (need to locate and delete across raw, processed, curated zones), identifying gaps.",
+        "Documents where ingestion state lives (Step Functions execution history, Glue job bookmarks) and what happens if it's lost (re-processing of data, duplicate records).",
+        "Ensures data quality requirements are documented as specific measurable non-functional requirements including validation coverage, quarantine SLA, and lineage tracking.",
+        "Challenges the architecture by considering Lake Formation as an alternative for centralized governance and access control over the manual S3 zone approach."
+      ],
+      "why_skill_matters": "This task tests handling of complex data quality requirements, failure modes in data pipelines, compliance requirements like GDPR erasure, and the ability to identify architectural gaps against stated targets."
+    }
+  ]
+}

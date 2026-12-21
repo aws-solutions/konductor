@@ -1,0 +1,249 @@
+{
+  "format_version": 1,
+  "skill": "risk-management",
+  "batch": "a",
+  "rules": {
+    "risk-management-r01": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "risk-management-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "risk-management-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "risk-management-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "risk-management-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "risk-management-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "risk-management-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "risk-management-r08": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "risk-management-r09": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "risk-management-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "risk-management-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "risk-management-r12": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "risk-management-r13": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "risk-management-r14": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "risk-management-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "risk-management-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "risk-management-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "risk-management-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "risk-management-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "risk-management-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "risk-management-r10"
+      }
+    },
+    "risk-management-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "risk-management-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "risk-management-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "risk-management-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "risk-management-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "risk-management-r03"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "risk-management-r03"
+      }
+    },
+    "risk-management-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "risk-management-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "risk-management-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "risk-management-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "risk-management-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "risk-management-r12"
+      }
+    },
+    "risk-management-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "risk-management-r11"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "risk-management-r11"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "risk-management-r12"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "risk-management-r13"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "risk-management-r13"
+      }
+    },
+    "risk-management-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "risk-management-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "risk-management-r10"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "risk-management-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "risk-management-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "risk-management-r06"
+      }
+    },
+    "risk-management-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "risk-management-r13"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "risk-management-r13"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "risk-management-r11"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "risk-management-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "risk-management-r06"
+      }
+    },
+    "risk-management-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "risk-management-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "risk-management-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "risk-management-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "risk-management-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "risk-management-r13"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "risk-management-r06"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "risk-management-r10"
+      }
+    }
+  }
+}

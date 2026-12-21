@@ -1,0 +1,142 @@
+{
+  "format_version": 1,
+  "skill": "non-functional-requirements",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:48.588Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "92d9ce0e36f8afa4d098bed37b8d18f9986c8429d3d5dfc12fd40c0dee0aee9e",
+  "scenarios": [
+    {
+      "id": "non-functional-requirements-a-1",
+      "title": "Extract measurable NFRs from e-commerce platform design",
+      "target_section": "Execution",
+      "prompt": "Below is the architecture design document for ShopStream, an e-commerce platform. Please extract the non-functional requirements from this document, making sure all targets are measurable and properly documented.\n\n---\n# ShopStream Platform Architecture\n\n## Overview\nShopStream is a B2C e-commerce platform handling product catalog browsing, shopping cart, checkout, and order management. The system must support 50,000 concurrent users during peak shopping events.\n\n## System Components\n- Web frontend (React SPA)\n- API Gateway\n- Product Catalog Service (read-heavy)\n- Cart Service (read-write)\n- Order Service (write-heavy)\n- Payment Processing Service\n- Search Service (Elasticsearch)\n- nightly batch job for inventory sync\n- weekly batch job for sales reporting\n\n## Current Performance Notes\nThe product team wants pages to load quickly and checkout to feel snappy. Search should be responsive. The batch jobs should complete before business hours.\n\n## Availability Expectations\nThe platform should be highly reliable with minimal downtime. If something goes wrong, we need to recover quickly without losing customer orders.\n\n## Security\nCustomers log in with email and password. We store credit cards for repeat buyers. We need to comply with payment card industry rules. All data should be encrypted.\n\n## Infrastructure\nWe run on AWS with auto-scaling groups. The product catalog service currently runs 3-10 instances. Cart service runs 2-6 instances.\n\n## Monitoring\nWe track key metrics and want to be alerted on issues. Logs should be kept for troubleshooting.\n---",
+      "rubric": [
+        "Performance targets separate interactive reads (product catalog, search) from interactive writes (cart updates, checkout) with p50/p99 latency and requests/second",
+        "Async jobs (inventory sync, sales reporting) specify time-to-complete percentiles rather than latency metrics",
+        "Batch runs (nightly inventory, weekly reports) have completion deadlines with timezone and throughput requirements",
+        "No vague terms like 'quickly', 'snappy', 'responsive', or 'minimal' appear in the final NFRs without concrete numeric replacements",
+        "Availability target includes uptime percentage, RTO in minutes or hours, and RPO in minutes or hours",
+        "Credit card storage and payment processing requirements map to specific PCI DSS clause numbers",
+        "Auto-scaling groups specify scale-out thresholds (when to add instances) and scale-in thresholds (when to remove instances) for each service"
+      ],
+      "why_skill_matters": "This task tests the core execution skill of extracting measurable NFRs from a design document that uses vague language, requiring the model to distinguish operation types, replace subjective terms with numbers, document assumptions, and map compliance to standards."
+    },
+    {
+      "id": "non-functional-requirements-a-2",
+      "title": "Document all assumption tags for inferred NFR values",
+      "target_section": "Execution",
+      "prompt": "Given this design document for DataPump, a data pipeline service, extract the non-functional requirements. The design has many gaps that require reasonable assumptions.\n\n---\n# DataPump Architecture v2\n\n## Purpose\nDataPump ingests customer event data from multiple sources, transforms it, and loads it into analytics systems.\n\n## Workload\n- Real-time event ingestion: receives events from web trackers and mobile SDKs\n- Transformation jobs: run continuously to normalize and enrich events\n- Daily aggregation batch: runs each night to create summary tables\n\n## Current Scale\nProcessing approximately 10 million events per day. Expected to grow to 50 million within 2 years.\n\n## Infrastructure\nRunning on Kubernetes with horizontal pod autoscaling. The ingestion service scales between 5 and 50 pods. Transformation workers scale between 3 and 20 pods.\n\n## Reliability\nThe service needs to be available for customers. Event data is critical and should not be lost.\n\n## Cost\nOperations want to keep cloud spending predictable. Currently spending around $8,000 per month.\n\n## Security\nAPI keys authenticate event sources. Data should be encrypted. Need to meet SOC2 requirements.\n---",
+      "rubric": [
+        "Every inferred numeric value including scale thresholds, error rates, and key rotation intervals has an inline assumption tag (e.g., [A1], [A2])",
+        "Each assumption tag is listed after the NFRs with a one-line rationale explaining why that value was chosen",
+        "Unit cost per 1,000 events times projected volume fits within the stated monthly budget, with the calculation shown",
+        "If the budget calculation reveals a conflict (e.g., growth to 50M events exceeds budget), it is recorded as an open issue rather than silently adjusted",
+        "Scale-out threshold (e.g., CPU percentage or request rate) and scale-in threshold are specified for each autoscaled component",
+        "Observability requirements include trace sampling rate as a numeric percentage or ratio"
+      ],
+      "why_skill_matters": "This task tests the skill's handling of assumption documentation when the design document lacks specific numbers, ensuring all inferred values are tagged, justified, and validated for consistency."
+    },
+    {
+      "id": "non-functional-requirements-a-3",
+      "title": "Map compliance requirements to specific standard clauses",
+      "target_section": "Quality Gate",
+      "prompt": "Extract non-functional requirements from this healthcare platform design, paying special attention to regulatory compliance.\n\n---\n# MedConnect Patient Portal Architecture\n\n## Overview\nMedConnect is a patient-facing portal for viewing medical records, scheduling appointments, and secure messaging with providers.\n\n## User Operations\n- Patients view lab results and visit summaries (read operations)\n- Patients send messages to care team (write operations)\n- Appointment booking involves checking availability and confirming slots (mixed)\n- Monthly statement generation runs on the 1st of each month\n\n## Scale\nServing 200,000 patients across 15 clinics. Average 5,000 concurrent users during business hours.\n\n## Performance Needs\nLab results pages should load without delay. Message sending should be quick. Statements must be ready by 6 AM local time.\n\n## Availability\nTargeting high availability for patient access. Must maintain access during clinic hours (7 AM - 7 PM local time).\n\n## Security and Compliance\n- Patients authenticate with username/password plus SMS verification\n- All patient data is Protected Health Information\n- Must comply with healthcare privacy regulations (self-hosted, US-based)\n- Annual security assessments required\n- Encryption for data at rest and in transit\n- Audit logging of all access to patient records\n\n## Infrastructure\n- Web application on AWS Fargate (2-8 containers)\n- API layer on AWS Fargate (4-16 containers)\n- Database on RDS PostgreSQL with Multi-AZ\n\n## Budget\n$15,000 monthly operational budget\n---",
+      "rubric": [
+        "PHI handling requirements map to specific HIPAA clauses (e.g., HIPAA 164.312 for access controls, HIPAA 164.311 for transmission security)",
+        "Authentication requirements (multi-factor, SMS) map to specific HIPAA or NIST 800-63 clause numbers",
+        "Numbers taken from HIPAA standards (e.g., audit log retention) cite the specific HIPAA requirement number",
+        "Read operations (viewing lab results, visit summaries) have p50/p99 latency and requests/second targets separate from write operations",
+        "The monthly statement generation batch job has a completion deadline with timezone and throughput requirement",
+        "Availability target includes uptime percentage, RTO, and RPO with measurable values",
+        "Vague terms like 'without delay', 'quick', and 'high availability' are replaced with specific numeric targets"
+      ],
+      "why_skill_matters": "This task tests compliance mapping for healthcare systems where HIPAA requirements must be traced to specific clauses, while also handling operation type separation and vague term elimination."
+    },
+    {
+      "id": "non-functional-requirements-a-4",
+      "title": "Validate cost and throughput consistency across NFRs",
+      "target_section": "Execution",
+      "prompt": "Extract non-functional requirements from this financial reporting platform and check for internal consistency.\n\n---\n# FinReport Platform Design\n\n## System Purpose\nFinReport generates financial reports for enterprise clients. The platform handles:\n- Report generation requests (async jobs triggered by user action)\n- Scheduled batch reports (daily, weekly, monthly)\n- Real-time dashboard data (read operations)\n\n## Workload\n- 500 report generation requests per hour during business hours\n- Daily batch: 2,000 reports generated starting at 2 AM UTC\n- Weekly batch: 10,000 reports generated starting Saturday 3 AM UTC\n- Monthly batch: 50,000 reports generated starting 1st of month at 1 AM UTC\n- Dashboard queries: 10,000 per minute peak\n\n## Performance\nReports should complete in reasonable time. Dashboards should be responsive.\n\n## Availability\nPlatform should be reliable. Daily reports must be available by market open (9:30 AM ET on weekdays).\n\n## Infrastructure\n- Report generation workers: 10-100 instances\n- Dashboard API: 5-20 instances\n- Database: Primary + 2 read replicas\n\n## Cost\nBudget: $50,000 per month\nCurrent average: $0.015 per report generated\n\n## Security\nClients access via SAML SSO. Reports contain sensitive financial data. Must meet SOC2 Type II requirements.\n---",
+      "rubric": [
+        "Cost per report ($0.015) times monthly volume fits within the $50,000 budget, with explicit calculation shown",
+        "Daily batch throughput (reports per hour) times the time window (2 AM to 9:30 AM ET) covers the 2,000 report volume, with calculation verified",
+        "If the monthly batch (50,000 reports) cannot complete in the available window given throughput constraints, the conflict is recorded as an open issue",
+        "Real-time dashboard reads have p50/p99 latency and requests/second separate from async report generation jobs",
+        "Report generation (async jobs) specify time-to-complete percentiles rather than single latency values",
+        "Batch runs (daily, weekly, monthly) have completion deadlines with timezone and throughput requirements",
+        "SOC2 compliance requirements map to specific SOC2 trust service criteria (e.g., CC6.1, CC6.6) rather than generic statements"
+      ],
+      "why_skill_matters": "This task tests internal consistency validation where cost calculations and throughput feasibility must be checked, with conflicts flagged as open issues rather than silently resolved."
+    },
+    {
+      "id": "non-functional-requirements-a-5",
+      "title": "Define scale thresholds for autoscaled components",
+      "target_section": "Quality Gate",
+      "prompt": "Extract non-functional requirements from this video streaming platform design, focusing on measurable scaling and availability targets.\n\n---\n# StreamMax Platform Architecture\n\n## Overview\nStreamMax is a video streaming service with live streaming and video-on-demand capabilities.\n\n## Traffic Patterns\n- Video-on-demand: steady traffic throughout day, peaks in evening (6-11 PM)\n- Live streaming: unpredictable spikes during major events\n- Content upload: steady flow from content creators\n\n## Current Metrics\n- 100,000 concurrent viewers average\n- 500,000 concurrent viewers during major events\n- 10,000 content uploads per day\n- Video library: 50,000 titles\n\n## Infrastructure\n- Streaming servers: auto-scaling group 20-200 instances\n- Transcoding workers: auto-scaling group 5-50 instances\n- Upload handlers: auto-scaling group 3-30 instances\n- CDN for video delivery\n- Origin servers in 3 regions\n\n## Performance Expectations\nVideo playback should start quickly and not buffer. Upload progress should be visible. Live streams should have minimal delay.\n\n## Availability\nPlatform must be reliable for viewers and creators. Targeting 24/7 operation with minimal disruption.\n\n## Cost\nBudget: $200,000 per month\nCurrent CDN cost: $0.01 per GB delivered\nAverage stream: 2 GB per hour\n---",
+      "rubric": [
+        "Streaming servers scale-out threshold specifies the metric (e.g., concurrent connections or CPU) and the value that triggers adding instances",
+        "Streaming servers scale-in threshold specifies the metric and value that triggers removing instances",
+        "Transcoding workers have defined scale-out and scale-in thresholds with specific metrics and values",
+        "Availability target specifies uptime percentage (e.g., 99.9% or 99.95%), RTO in minutes, and RPO in minutes",
+        "Video-on-demand viewing (read operation) has p50/p99 latency for playback start time and concurrent stream capacity",
+        "Content upload (write operation) has p50/p99 latency and throughput targets separate from viewing operations",
+        "Vague terms like 'quickly', 'minimal delay', and 'minimal disruption' are replaced with measurable targets",
+        "Observability requirements include trace sampling rate for debugging distributed streaming operations"
+      ],
+      "why_skill_matters": "This task tests scale threshold definition for a platform with multiple autoscaled components handling different traffic patterns, while also addressing availability precision and vague term elimination."
+    },
+    {
+      "id": "non-functional-requirements-a-6",
+      "title": "Extract NFRs with proper assumption documentation for greenfield project",
+      "target_section": "Execution",
+      "prompt": "A startup is building a new SaaS product. Extract non-functional requirements from this early-stage design document, documenting all assumptions.\n\n---\n# TaskFlow SaaS Platform - Initial Design\n\n## Product Vision\nTaskFlow is a project management and task tracking SaaS for small to medium businesses. Teams can create projects, assign tasks, track progress, and generate reports.\n\n## Core Operations\n- Task creation and updates (users editing tasks throughout the day)\n- Board views (kanban, list, calendar - high read frequency)\n- Search across tasks and projects\n- Dashboard with team metrics\n- Daily email digest generation\n- Weekly analytics report generation\n\n## Anticipated Scale\n- Starting with 100 teams in first year\n- Each team averages 15 members\n- Average 50 tasks per team member\n- Expecting 10x growth over 3 years\n\n## Performance Goals\nThe interface should feel snappy and responsive. Search should return results instantly. Reports should generate in a timely manner.\n\n## Reliability\nUsers expect the service to be available during business hours. Some teams work across time zones so near-24/7 availability preferred.\n\n## Security\n- Email/password authentication\n- Team admins can enable SSO (SAML)\n- Data encrypted at rest\n- Annual penetration testing\n- Need SOC2 compliance within 2 years\n\n## Infrastructure\n- Planning AWS deployment\n- Multi-tenant architecture\n- Considering serverless for background jobs\n- Cost-conscious startup budget\n\n## Budget\nTarget: $5,000 per month initially, scaling to $20,000 at full capacity\n---",
+      "rubric": [
+        "All inferred numeric values including latency targets, error rates, scale thresholds, and cost per user have inline assumption tags",
+        "Each assumption tag is listed with one-line rationale after the NFRs",
+        "Cost per user or per team times projected volume fits within the stated budget at each stage, with calculations shown",
+        "Board views and dashboard (read operations) have p50/p99 latency and requests/second targets separate from task updates (write operations)",
+        "Daily email digest and weekly report generation (async jobs) have time-to-complete percentiles or deadlines",
+        "Vague terms like 'snappy', 'responsive', 'instantly', and 'timely manner' are replaced with specific numeric targets",
+        "SOC2 compliance requirements map to specific SOC2 trust service criteria clauses",
+        "Observability requirements include trace sampling rate for the serverless background jobs"
+      ],
+      "why_skill_matters": "This task tests comprehensive assumption documentation for a greenfield project where the design document provides minimal specifics, requiring the model to infer reasonable values across all NFR categories while maintaining consistency with the budget constraints."
+    },
+    {
+      "id": "non-functional-requirements-a-7",
+      "title": "Extract NFRs for system with multiple compliance requirements",
+      "target_section": "Quality Gate",
+      "prompt": "Extract non-functional requirements from this payment processing platform design that must comply with multiple regulatory frameworks.\n\n---\n# PayGateway Architecture\n\n## Overview\nPayGateway processes payments for online merchants, handling credit cards, bank transfers, and digital wallets.\n\n## Transaction Types\n- Authorization requests (real-time, must respond quickly)\n- Capture requests (real-time, must respond quickly)\n- Refund requests (async processing)\n- Settlement batch (daily, processes all completed transactions)\n- Reconciliation batch (daily, matches against bank records)\n\n## Scale\n- 100,000 transactions per hour peak\n- Average transaction value: $75\n- Settlement batch: averages 2 million transactions\n- Operating in US, EU, and UK markets\n\n## Performance\nAuthorizations must complete fast for good checkout experience. Settlement must complete before banking cutoff times.\n\n## Availability\nPayment processing must be highly reliable. Downtime directly impacts merchant revenue.\n\n## Security and Compliance\n- PCI DSS Level 1 compliance required\n- GDPR for EU customers\n- UK data protection regulations for UK customers\n- SOC2 Type II for enterprise customers\n- All card data encrypted\n- Tokenization for stored payment methods\n- Fraud detection on all transactions\n- Audit logging of all operations\n\n## Infrastructure\n- API layer: 10-50 instances across 3 regions\n- Fraud engine: 5-20 instances\n- Settlement workers: 5-30 instances\n- Database: Primary with cross-region replicas\n\n## Cost\n$75,000 monthly budget\n---",
+      "rubric": [
+        "PCI DSS requirements map to specific clause numbers (e.g., PCI DSS 3.2.1 for cardholder data protection, PCI DSS 10.2 for audit logging)",
+        "GDPR requirements map to specific GDPR article numbers (e.g., GDPR Article 32 for security of processing, Article 17 for right to erasure)",
+        "SOC2 requirements map to specific trust service criteria (e.g., SOC2 CC6.1 for logical access, CC7.2 for system monitoring)",
+        "Numbers derived from PCI DSS standards (e.g., log retention period) cite the specific PCI DSS requirement",
+        "Authorization and capture (real-time read/write operations) have p50/p99 latency and requests/second separate from async refund processing",
+        "Settlement and reconciliation batches have completion deadlines with timezone and throughput requirements",
+        "Availability target includes uptime percentage, RTO in minutes, and RPO in minutes",
+        "Transaction throughput and batch completion times are validated against stated performance targets with any conflicts flagged"
+      ],
+      "why_skill_matters": "This task tests multi-standard compliance mapping where PCI DSS, GDPR, and SOC2 requirements must each be traced to specific clauses, while also handling operation type separation and consistency validation."
+    },
+    {
+      "id": "non-functional-requirements-a-8",
+      "title": "Extract observability requirements with complete metrics",
+      "target_section": "Quality Gate",
+      "prompt": "Extract non-functional requirements from this distributed microservices platform design, ensuring complete observability coverage.\n\n---\n# MicroHub Event Processing Platform\n\n## Architecture\nMicroHub is an event-driven platform using multiple microservices:\n- Event Ingestion Service (receives events from clients)\n- Event Router Service (routes events to appropriate handlers)\n- Event Processor Service (transforms and enriches events)\n- Notification Service (sends alerts and webhooks)\n- Analytics Service (aggregates metrics for dashboards)\n- Scheduler Service (triggers scheduled jobs)\n\n## Message Flow\nEvents flow through Kafka queues between services. Each service maintains its own database.\n\n## Operations\n- Real-time event processing (millions of events per hour)\n- Scheduled job execution (hundreds of jobs per day)\n- Dashboard queries (thousands per minute)\n- Webhook deliveries (variable volume)\n\n## Performance\nEvent processing latency should be low. Webhooks should deliver within reasonable time. Dashboards should load fast.\n\n## Availability\nIndividual service failures should not bring down the platform. Each service should recover quickly.\n\n## Observability Goals\nWe need visibility into the distributed system for debugging. Operations team needs alerts on issues. Logs should be aggregated. Metrics should cover key indicators.\n\n## Infrastructure\n- Kubernetes cluster with 50-200 pods total\n- Kafka cluster (3-10 brokers)\n- PostgreSQL databases (primary + replicas per service)\n- Redis for caching\n\n## Security\n- mTLS between services\n- API key authentication for clients\n- Secrets in HashiCorp Vault\n---",
+      "rubric": [
+        "Observability requirements specify trace sampling rate as a numeric percentage or ratio (e.g., 1% or 1/1000 requests)",
+        "Required metrics are listed with specific names and collection intervals (e.g., request latency p99 collected every 10 seconds)",
+        "Log retention period is specified in days or months with a numeric value",
+        "Real-time event processing (read/write operations) has p50/p99 latency and events/second throughput separate from dashboard queries",
+        "Kubernetes pod autoscaling specifies scale-out threshold (e.g., CPU or memory percentage) and scale-in threshold for the cluster",
+        "Kafka broker autoscaling or partition scaling thresholds are defined if dynamic scaling applies",
+        "Availability target for the overall platform includes uptime percentage, RTO, and RPO",
+        "Vague terms like 'low latency', 'reasonable time', 'fast', and 'quickly' are replaced with measurable numeric targets"
+      ],
+      "why_skill_matters": "This task tests comprehensive observability requirements extraction for a distributed system where trace sampling, metrics, and log retention must all be specified with measurable values, while also addressing the distributed nature of availability and scaling."
+    }
+  ]
+}

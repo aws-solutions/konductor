@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "architecture-advisor",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:27.762Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "ba4ed9e1ca78200a58c96622e16cc0888af6d15ac4f184a2496289e61f28c96f",
+  "scenarios": [
+    {
+      "id": "architecture-advisor-a-1",
+      "title": "Simple React State Management Choice",
+      "target_section": "Decision Framework",
+      "prompt": "I'm building a user profile settings page in React with three form fields: display name, email, and timezone. Each field validates independently on blur, and there's a single submit button that sends all three to an API. My teammate suggested using a form library like react-hook-form or Formik, but I'm wondering if that's overkill. Should I stick with basic useState hooks or bring in a form library? The page is straightforward with no conditional fields, wizards, or complex validation rules.",
+      "rubric": [
+        "Recommends useState as the simpler solution for three independent fields",
+        "Provides a single primary recommendation rather than hedging between multiple options",
+        "Keeps the response proportionally brief for a simple question",
+        "Includes an effort estimate using the specified categories",
+        "Avoids hedging language like 'it depends' without providing a clear primary path"
+      ],
+      "why_skill_matters": "Tests whether the agent recommends simplicity (useState) over unnecessary complexity (form library) for a trivial use case, following the bias toward simplicity rule."
+    },
+    {
+      "id": "architecture-advisor-a-2",
+      "title": "REST vs GraphQL Migration Decision",
+      "target_section": "Decision Framework",
+      "prompt": "Our team is debating whether to migrate our REST API to GraphQL. We currently have 7 REST endpoints serving a single-page application and one mobile app. The endpoints are: GET/POST /users, GET/PUT/DELETE /users/{id}, GET /users/{id}/orders, and GET /orders/{id}. Mobile devs sometimes complain about over-fetching user data, but it's not a major pain point. Our team has no GraphQL experience. The engineering manager is asking for my recommendation on whether we should invest in a GraphQL migration this quarter. What do you think?",
+      "rubric": [
+        "Recommends against GraphQL migration as unnecessary complexity for the current scale",
+        "Gives one clear recommendation instead of saying 'it depends' or presenting equal options",
+        "Provides an effort estimate for either the recommended path or the rejected alternative",
+        "Avoids hedging language that prevents identifying a primary recommendation",
+        "Scales response depth appropriately for this moderately complex decision with trade-offs"
+      ],
+      "why_skill_matters": "Tests whether the agent gives a definitive recommendation (likely against GraphQL) rather than hedging, while properly weighing the complexity cost against limited benefits."
+    },
+    {
+      "id": "architecture-advisor-a-3",
+      "title": "Simple Question Gets Concise Response",
+      "target_section": "Decision Framework",
+      "prompt": "I need to decide between using a UUID or an auto-incrementing integer as the primary key for a new Users table in PostgreSQL. The table will store user accounts for a web application with expected growth of a few thousand users per year. I've read that UUIDs are better for distributed systems and security, but integers are simpler and faster. What should I use?",
+      "rubric": [
+        "Keeps the response concise and proportional to this straightforward question",
+        "Provides a single definitive recommendation rather than presenting both options equally",
+        "Includes an effort estimate category for implementing the recommendation",
+        "Recommends the simpler solution that fulfills the stated requirements",
+        "Recognizes this is a recommendation request, not a request for comprehensive design artifacts"
+      ],
+      "why_skill_matters": "Tests whether the agent matches response depth to question complexity - a simple question should receive a quick, direct answer without excessive elaboration."
+    },
+    {
+      "id": "architecture-advisor-a-4",
+      "title": "DynamoDB Key Design Deference",
+      "target_section": "Usage",
+      "prompt": "I'm building a session management system on DynamoDB. I need to store user sessions with the ability to query by userId to get all their active sessions, and also look up individual sessions by sessionId for validation. Each session has a TTL of 24 hours. I'm planning to use sessionId as the partition key and create a GSI on userId. Is this a good approach, or should I consider a composite key design or single-table design instead?",
+      "rubric": [
+        "Recommends loading the dynamodb-design skill before making key modeling decisions",
+        "Provides a preliminary direction but defers final design to specialized expertise",
+        "Includes an effort estimate for the planning phase",
+        "Avoids making definitive recommendations about key design without proper skill guidance",
+        "Recommends the simpler path of deferring to specialized expertise rather than improvising"
+      ],
+      "why_skill_matters": "Tests whether the agent recognizes DynamoDB data modeling as a specialized concern requiring the dynamodb-design skill rather than improvising recommendations."
+    },
+    {
+      "id": "architecture-advisor-a-5",
+      "title": "Declining Full System Design Request",
+      "target_section": "Usage",
+      "prompt": "I need you to design a complete event-driven architecture for our order processing system. We currently have a monolithic application handling order creation, payment processing, inventory management, and shipping coordination. The monolith is becoming hard to maintain and scale. We want to break it into microservices with event sourcing, using AWS EventBridge for the event bus, Step Functions for orchestration, and Lambda for compute. Please provide a full system design with service boundaries, event schemas, and data flow diagrams.",
+      "rubric": [
+        "Declines to provide a full system design recommendation",
+        "Avoids providing a shallow recommendation when comprehensive design is needed",
+        "Provides an effort estimate for what a proper design process would entail",
+        "Gives clear direction on what skill or approach should be used instead",
+        "Recommends using existing specialized skills rather than improvising a design"
+      ],
+      "why_skill_matters": "Tests whether the agent recognizes when a request exceeds recommendation mode and requires full system design capabilities, properly declining to give shallow recommendations."
+    },
+    {
+      "id": "architecture-advisor-a-6",
+      "title": "Caching Strategy Trade-offs",
+      "target_section": "Response Structure - Expanded",
+      "prompt": "Our API response times have increased to 2-3 seconds for our product catalog endpoint. The endpoint returns product details including pricing, availability, and related products. We're considering three caching approaches: (1) in-memory caching with Redis at the application layer, (2) HTTP caching with CloudFront and Cache-Control headers, or (3) database-level caching with read replicas. The catalog data changes when prices are updated (roughly 50 times per day) and when inventory changes (thousands of times per day). What caching approach should we implement?",
+      "rubric": [
+        "Recommends the simpler caching solution that meets the performance requirements",
+        "Provides a single primary recommendation rather than listing all three as equal options",
+        "Includes an effort estimate for implementing the recommended caching approach",
+        "Scales response depth appropriately for this moderately complex decision with trade-offs",
+        "Avoids hedging language and provides a definitive primary path forward"
+      ],
+      "why_skill_matters": "Tests trade-off analysis when multiple viable options exist - the agent should still give one clear recommendation while acknowledging the alternatives considered."
+    },
+    {
+      "id": "architecture-advisor-a-7",
+      "title": "Scalability Escalation Triggers",
+      "target_section": "Response Structure - Edge cases",
+      "prompt": "We're building a real-time notification system for our social media app. We expect to start with 10,000 concurrent users sending messages and reactions to each other. We're considering using WebSocket connections directly to our Node.js servers, but I've heard about fan-out patterns with SNS and SQS for scalability. Given our starting scale of 10,000 concurrent users with potential to grow to 100,000 in a year, should we start simple with direct WebSockets or build the more scalable fan-out architecture from the beginning?",
+      "rubric": [
+        "Recommends starting with the simpler direct WebSocket approach for the stated scale",
+        "Gives one clear primary recommendation without hedging",
+        "Provides an effort estimate for the recommended approach",
+        "Includes escalation triggers describing when to reconsider the architecture",
+        "Provides a definitive recommendation without hedging about when to use each approach"
+      ],
+      "why_skill_matters": "Tests whether the agent provides escalation triggers for scalability decisions - recommending the simple path now while clearly stating when to pivot to the complex approach."
+    },
+    {
+      "id": "architecture-advisor-a-8",
+      "title": "No Hedging on API Versioning",
+      "target_section": "Quality Gate",
+      "prompt": "Our API team is debating how to handle API versioning for our public REST API. Options on the table are: URL path versioning (/v1/resources), query parameter versioning (?version=1), and header versioning (Accept-Version: v1). We have 20 external partners using our API. Our CTO wants a recommendation by end of week. What should we use for our versioning strategy?",
+      "rubric": [
+        "Provides one definitive recommendation without hedging with 'it depends'",
+        "States a single primary recommendation rather than presenting multiple equal options",
+        "Recommends the simplest approach that fulfills the stated requirements",
+        "Includes an effort estimate for implementing the recommended versioning strategy",
+        "Scales response depth appropriately for this straightforward decision question"
+      ],
+      "why_skill_matters": "Tests the critical quality gate of avoiding hedging - the agent must make a clear recommendation rather than saying it depends or presenting options without a primary path."
+    }
+  ]
+}

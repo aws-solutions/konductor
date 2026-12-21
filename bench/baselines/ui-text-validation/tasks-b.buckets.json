@@ -1,0 +1,240 @@
+{
+  "format_version": 1,
+  "skill": "ui-text-validation",
+  "batch": "b",
+  "rules": {
+    "ui-text-validation-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "ui-text-validation-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "ui-text-validation-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "ui-text-validation-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "ui-text-validation-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "ui-text-validation-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "ui-text-validation-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "ui-text-validation-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "ui-text-validation-r09": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "ui-text-validation-r10": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "ui-text-validation-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "ui-text-validation-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r06"
+      }
+    },
+    "ui-text-validation-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r04"
+      }
+    },
+    "ui-text-validation-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r05"
+      }
+    },
+    "ui-text-validation-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r07"
+      }
+    },
+    "ui-text-validation-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r08"
+      }
+    },
+    "ui-text-validation-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r07"
+      }
+    },
+    "ui-text-validation-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r03"
+      }
+    },
+    "ui-text-validation-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r11"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r11"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r11"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "ui-text-validation-r07"
+      }
+    }
+  }
+}

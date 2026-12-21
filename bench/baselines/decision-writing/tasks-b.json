@@ -1,0 +1,125 @@
+{
+  "format_version": 1,
+  "skill": "decision-writing",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:33.616Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "cdb34803def3aa56cf68ffa89cadb533c2e1854f847dbf43bd2ce78f63b955a4",
+  "scenarios": [
+    {
+      "id": "decision-writing-b-1",
+      "title": "Draft ADR for message queue selection",
+      "target_section": "ADR Format",
+      "prompt": "Our order processing system currently uses synchronous HTTP calls between services, which has caused cascading failures during traffic spikes. Last Black Friday, the payment service timeout caused the order service to back up, and we lost 2,300 orders over a 47-minute window (incident report INC-2847). The VP of Engineering has mandated we move to async messaging for all inter-service communication by Q2 2026. We have 8 backend engineers, 4 of whom have Kafka experience from previous jobs. Our current infrastructure is on AWS. The team lead has proposed using Amazon SQS because it's fully managed and integrates with our existing Lambda-based order validation. However, the principal engineer argues for Kafka because our projected throughput is 15,000 messages/second at peak and we need message replay capability for audit compliance. Please draft a decision record documenting the choice between these options. The team has decided to go with Amazon MSK (Managed Streaming for Kafka) because it provides the throughput and replay capabilities we need while still being managed, avoiding the operational burden of self-hosted Kafka.",
+      "rubric": [
+        "The document contains exactly one sentence that states what was decided.",
+        "At least two viable alternatives are presented with genuine strengths and weaknesses for each.",
+        "Consequences are organized into Good, Bad, and Neutral categories.",
+        "Quantitative claims include source citations or supporting reasoning.",
+        "The decision documented is architecturally significant with non-trivial implications."
+      ],
+      "why_skill_matters": "This task tests the core ADR structure—single-sentence decision, genuine alternatives, consequence categorization, and evidence-based claims—for a high-stakes infrastructure choice with real operational impact."
+    },
+    {
+      "id": "decision-writing-b-2",
+      "title": "Complete an ADR missing alternatives section",
+      "target_section": "Alternatives Section",
+      "prompt": "Below is an architecture decision record that our team started but never finished. The decision was made 6 months ago to use Redis as a session store, but the Alternatives Considered section is incomplete. Please complete the ADR by filling in the missing alternatives section with viable options that were actually discussed at the time.\n\n### ADR-4: Session Storage Strategy\n\n**Status:** Accepted\n\n#### Context\n\nOur e-commerce platform runs on 12 application servers behind a load balancer. User sessions were previously stored in local server memory, which caused users to lose their carts when servers were removed from rotation during deployments (approximately 3% of users affected per deployment, measured over 14 deployments in Q1 2025). We needed a centralized session store that could survive server rotation. Our average session size is 2KB, peak concurrent users is 45,000 during sales events, and our p99 latency budget for session reads is 5ms. Budget constraint: $500/month maximum for session infrastructure.\n\n#### Decision\n\nWe will use Redis as our session store because it meets our latency requirements and fits within budget.\n\n#### Alternatives Considered\n\n| Option | Pros | Cons | Why Not Chosen |\n| ------ | ---- | ---- | -------------- |\n| Redis (chosen) | Sub-millisecond reads, $89/month for cache.t3.medium, team has 3 engineers with Redis ops experience | Single point of failure without clustering, requires backup configuration | — |\n| [INCOMPLETE] | | | |\n\n#### Consequences\n\n**Good:**\n- Session persistence across deployments eliminates cart loss\n- p99 read latency of 1.2ms measured in staging (under 5ms target)\n\n**Bad:**\n- Added infrastructure dependency; Redis outage would prevent logins\n- $89/month ongoing cost\n\n**Neutral:**\n- Monitoring dashboard needed for Redis metrics\n- Runbook update required for Redis failure scenarios",
+      "rubric": [
+        "At least two viable alternatives are listed with specific pros and cons.",
+        "Each alternative has genuine strengths that a reasonable advocate would support.",
+        "The 'Why Not Chosen' column provides specific, evidence-based rationale for each rejected option.",
+        "Any quantitative claims in the alternatives include sources or supporting reasoning.",
+        "The alternatives represent architecturally meaningful choices, not straw men."
+      ],
+      "why_skill_matters": "This task tests whether the model can generate genuine, fairly-represented alternatives with specific pros/cons rather than straw-man options that exist only to be rejected."
+    },
+    {
+      "id": "decision-writing-b-3",
+      "title": "Fix vague consequences in a draft ADR",
+      "target_section": "Consequences Section",
+      "prompt": "A junior engineer on our team drafted this ADR for our database migration decision. The team has reviewed it and flagged the Consequences section as too vague to be useful. Please rewrite the Consequences section to be specific and measurable, keeping the same decision context.\n\n### ADR-7: Database Migration from MySQL to PostgreSQL\n\n**Status:** Accepted\n\n#### Context\n\nOur analytics platform has outgrown MySQL 5.7, which reaches end-of-life in October 2023. Our largest tables exceed 500M rows, and complex analytical queries regularly time out at the 30-second limit. We evaluated PostgreSQL 15 for its advanced analytical capabilities and JSON support. Team consists of 6 backend engineers, 2 of whom have PostgreSQL experience. Migration must complete by August 2023 to allow testing before the EOL deadline.\n\n#### Decision\n\nWe will migrate to PostgreSQL 15 because its CTE optimization and parallel query execution will reduce our analytical query times by an estimated 60%.\n\n#### Alternatives Considered\n\n| Option | Pros | Cons | Why Not Chosen |\n| ------ | ---- | ---- | -------------- |\n| PostgreSQL 15 | Better analytical query performance, JSONB support, active community | Migration effort, team learning curve | — (chosen) |\n| MySQL 8.0 | No migration needed, team expertise, familiar tooling | Analytical queries still slow (tested 40s for our largest report), doesn't address core problem | Performance testing showed 40s runtime for monthly summary report vs. 8s on PostgreSQL with identical data |\n| CockroachDB | Horizontal scalability, PostgreSQL-compatible | $12,000/year license exceeds budget, overkill for our scale | Cost prohibitive; our 500M row tables don't require horizontal sharding yet |\n\n#### Consequences\n\n**Good:**\n- This will improve performance significantly.\n- Better JSON support will be useful.\n- Team will learn new skills.\n\n**Bad:**\n- Migration will take a lot of time.\n- There might be some compatibility issues.\n- Team needs training.\n\n**Neutral:**\n- CI/CD pipeline needs updates.\n- Documentation needs to be changed.",
+      "rubric": [
+        "Consequences are split into Good, Bad, and Neutral categories.",
+        "Good consequences include specific, measurable outcomes with data or qualifiers.",
+        "Bad consequences include specific costs, risks, or constraints with supporting details.",
+        "Neutral consequences describe specific process or tooling changes.",
+        "Each consequence is significant enough to matter for the decision."
+      ],
+      "why_skill_matters": "This task tests whether the model can transform vague hand-waving into specific, measurable consequences that would actually help a future reader understand the real impact of the decision."
+    },
+    {
+      "id": "decision-writing-b-4",
+      "title": "Add evidence citations to an ADR with unsupported claims",
+      "target_section": "Data and Evidence",
+      "prompt": "Our principal engineer wrote this ADR but didn't include sources for the performance claims. The document has been flagged during design review because the quantitative statements lack citations. Please add appropriate source citations and supporting reasoning to the quantitative and qualitative claims in this decision record.\n\n### ADR-12: API Gateway Selection\n\n**Status:** Accepted\n\n#### Context\n\nOur microservices architecture has grown to 23 services, and we need an API gateway for unified authentication, rate limiting, and request routing. Current pain points: authentication logic is duplicated across 14 services, and we have no centralized rate limiting, which caused a downstream service outage last quarter when one client overwhelmed the inventory service. We serve an average of 8,000 requests/second with peaks of 25,000 requests/second during flash sales. Latency budget for gateway overhead is 10ms p99. Team has 5 backend engineers with Go experience.\n\n#### Decision\n\nWe will implement a custom gateway using Envoy because it provides the flexibility we need for our authentication protocol and adds less than 2ms p99 latency.\n\n#### Alternatives Considered\n\n| Option | Pros | Cons | Why Not Chosen |\n| ------ | ---- | ---- | -------------- |\n| Envoy (custom) | Low latency (under 2ms p99), extensible filters, Go support in control plane | Must build and operate ourselves, no managed offering | — (chosen) |\n| Kong | Feature-rich, plugins for auth, managed and self-hosted options | Adds 8-12ms p99 latency per request, heavier resource footprint | Latency testing showed 11ms overhead, exceeding our 10ms budget; would consume 40% more memory |\n| AWS API Gateway | Fully managed, integrates with our AWS infrastructure, built-in throttling | Higher latency (15-25ms p99), vendor lock-in, $3.50 per million requests cost | Latency too high; cost would be $27,000/month at our scale |\n\n#### Consequences\n\n**Good:**\n- Gateway overhead under 2ms p99 meets our latency budget\n- Unified authentication removes code duplication across 14 services\n- Custom filters allow us to implement our proprietary auth protocol\n\n**Bad:**\n- 3-4 weeks development effort for initial implementation\n- On-call burden for gateway infrastructure (estimated 2-3 incidents/month initially)\n- No vendor support; issues require in-house debugging\n\n**Neutral:**\n- New monitoring dashboards required for gateway metrics\n- CI/CD pipeline extension for gateway deployment\n- Documentation for gateway configuration and troubleshooting",
+      "rubric": [
+        "Every quantitative claim (latency numbers, throughput, costs) includes a source citation or supporting reasoning.",
+        "Qualitative claims about complexity, effort, or risk include supporting reasoning.",
+        "AWS service claims (API Gateway latency, pricing) are noted as requiring validation before use as rationale.",
+        "Sources are described so the reader knows what they will find when following the citation.",
+        "Evidence supports an architecturally significant decision about infrastructure."
+      ],
+      "why_skill_matters": "This task tests the model's ability to recognize unsupported quantitative claims and add appropriate citations, including flagging AWS claims that need validation."
+    },
+    {
+      "id": "decision-writing-b-5",
+      "title": "Determine if a technical choice warrants an ADR",
+      "target_section": "ADR Mode",
+      "prompt": "Our team is debating whether to document the following technical decisions as architecture decision records. For each decision, explain whether it warrants a formal decision record and why or why not.\n\n**Decision A:** We are changing the variable naming convention in our Python codebase from `camelCase` to `snake_case` to follow PEP 8 standards. This affects approximately 4,200 variable names across 340 files.\n\n**Decision B:** We are switching our CI/CD runner from GitHub-hosted runners to self-hosted runners on AWS EC2. GitHub runners cost us $0.008 per minute and we run approximately 600,000 build minutes per month. Self-hosted runners on c6i.2xlarge instances would cost approximately $3,400/month including maintenance overhead, compared to $4,800/month for GitHub runners. The migration requires infrastructure-as-code setup, security hardening, and a 2-week transition period with dual runners.\n\n**Decision C:** We are pinning the `lodash` library version to 4.17.21 in our package.json to address a security vulnerability (CVE-2021-23337). No code changes required.\n\n**Decision D:** We are removing direct database access from our frontend application and requiring all data access to go through a new BFF (Backend for Frontend) service. This affects 47 API endpoints, requires building a new Node.js service, and changes our security posture by moving database credentials out of the client application.",
+      "rubric": [
+        "Decision A is correctly identified as NOT requiring an ADR because it is a code style change without architectural impact.",
+        "Decision B is correctly identified as requiring an ADR because it has cost, infrastructure, and operational implications.",
+        "Decision C is correctly identified as NOT requiring an ADR because it is a routine security patch without architectural implications.",
+        "Decision D is correctly identified as requiring an ADR because it changes system topology and security posture.",
+        "The explanation for each classification references the significance criteria (cost, latency, complexity, reversibility, etc.)."
+      ],
+      "why_skill_matters": "This task tests whether the model can distinguish routine implementation details from architecturally significant decisions that warrant permanent documentation."
+    },
+    {
+      "id": "decision-writing-b-6",
+      "title": "Fix ADR numbering and cross-references in a design document",
+      "target_section": "ADR Format",
+      "prompt": "Below is an excerpt from a design document with multiple ADRs. The document has numbering and cross-referencing issues. Please fix the ADR numbering and add appropriate cross-references from the relevant sections.\n\n---\n\n## Solution Overview\n\nWe will implement a distributed caching layer using Redis Cluster to reduce database load. The cache will store user preference data with a TTL of 24 hours. This addresses the database CPU saturation we observed during peak hours (90% CPU utilization on primary, per datadog dashboard from March 2025).\n\nThe caching strategy employs a write-through pattern to ensure consistency. Cache invalidation will be triggered by a message on our Kafka cluster when preferences are updated.\n\n## Architecture Decision Records\n\n### ADR-2: Cache Invalidation Strategy\n\n**Status:** Accepted\n\n#### Context\n\nUser preferences change approximately 12 times per second at peak. Stale preference data can persist for up to 24 hours with our current polling-based refresh, causing users to see outdated settings. We need near-real-time invalidation.\n\n#### Decision\n\nWe will use Kafka-based event-driven cache invalidation because it provides sub-second propagation with minimal coupling between services.\n\n#### Alternatives Considered\n\n| Option | Pros | Cons | Why Not Chosen |\n| ------ | ---- | ---- | -------------- |\n| Kafka events (chosen) | Sub-second propagation, decoupled from cache service, existing infrastructure | Operational complexity, message ordering requires partition key design | — |\n| TTL-only expiration | Simple, no additional infrastructure | Up to 24-hour staleness, poor user experience | Does not meet sub-second consistency requirement |\n| Direct cache API calls | Synchronous invalidation, simple mental model | Tight coupling, 47 services would need to call cache API, retry complexity | Coupling violates our service independence principle |\n\n#### Consequences\n\n**Good:**\n- Sub-second preference propagation (measured 300ms p99 in staging tests)\n- Decoupled invalidation logic from preference service\n\n**Bad:**\n- Kafka partition key design required for ordering guarantees\n- Additional topic increases Kafka storage by ~50GB/month\n\n**Neutral:**\n- Monitoring needed for invalidation lag\n- Runbook entry for Kafka-to-cache sync failures\n\n### ADR-1: Caching Technology Selection\n\n**Status:** Accepted\n\n#### Context\n\nDatabase CPU utilization reached 90% during peak hours in March 2025 (datadog dashboard). Query analysis shows 68% of queries are preference reads that change infrequently. We need a caching layer to reduce database load by at least 50%.\n\n#### Decision\n\nWe will use Redis Cluster as our distributed cache because it provides the throughput and availability we need with horizontal scalability.\n\n#### Alternatives Considered\n\n| Option | Pros | Cons | Why Not Chosen |\n| ------ | ---- | ---- | -------------- |\n| Redis Cluster (chosen) | 100k+ reads/second per node, automatic failover, horizontal scaling | More complex than single-node, 6-node minimum for production | — |\n| Memcached | Simple, proven, low memory overhead | No built-in replication, no persistence, would require 12 nodes for same throughput | Lacks high availability; single-node failure causes cache stampede |\n| Application-level cache | No infrastructure, simplest option | Does not survive server rotation, cache stampede on deployment | Only 1 of 8 servers would have cached data, ineffective for our load-balanced architecture |\n\n#### Consequences\n\n**Good:**\n- Expected 60% reduction in database read load (based on 68% read ratio, assuming 90% cache hit rate)\n- Horizontal scalability for future growth\n\n**Bad:**\n- $340/month infrastructure cost for 6-node cluster\n- Additional operational complexity (cluster monitoring, rebalancing)\n\n**Neutral:**\n- Redis client library upgrade required\n- Connection pool configuration for cluster mode",
+      "rubric": [
+        "ADR-1 is numbered as the first ADR (it was incorrectly listed as ADR-2).",
+        "ADR-2 is numbered as the second ADR (it was incorrectly listed as ADR-1).",
+        "A cross-reference to ADR-1 is added in the Solution Overview where the caching technology is first discussed.",
+        "A cross-reference to ADR-2 is added in the Solution Overview where cache invalidation is first discussed.",
+        "Cross-references follow the format _(See ADR-N)_ or equivalent."
+      ],
+      "why_skill_matters": "This task tests whether the model can correctly identify and fix ADR numbering issues and add cross-references at the appropriate locations in a design document."
+    },
+    {
+      "id": "decision-writing-b-7",
+      "title": "Draft ADR with AWS claims requiring validation",
+      "target_section": "ADR Format",
+      "prompt": "Our team is designing a new file processing pipeline and needs to decide between AWS Lambda and AWS Fargate for the compute layer. The principal engineer has proposed Lambda because she believes it can handle files up to 10GB with the extended invocation time, and that Fargate would cost significantly more. The SRE argues for Fargate because he believes Lambda has a 15-minute timeout limit and our largest files take 20+ minutes to process on our current infrastructure. They also disagree on whether Lambda supports EFS mounts for accessing files in S3 without downloading the entire file first. Please draft an ADR for this decision, but before using any AWS service capability claims as rationale, note which claims need to be validated through the appropriate verification process. Assume the team has decided on Fargate because the processing time exceeds Lambda's limits.\n\nContext details: We process approximately 15,000 files per day, ranging from 10MB to 8GB. Current processing runs on EC2 instances that are underutilized (15% CPU average). We want to move to serverless/containerized compute. Budget is $8,000/month. Team has 4 engineers with AWS experience. Files are stored in S3 and must be processed within 30 minutes of upload.",
+      "rubric": [
+        "The ADR identifies that the Lambda timeout limit claim (15 minutes vs. extended) requires validation before being used as rationale.",
+        "The ADR identifies that Lambda EFS mount capability claims require validation before being used as rationale.",
+        "The ADR identifies that cost comparison claims between Lambda and Fargate require validation.",
+        "The ADR contains exactly one sentence stating the decision.",
+        "The ADR presents at least two viable alternatives with genuine pros and cons.",
+        "The ADR organizes consequences into Good, Bad, and Neutral categories."
+      ],
+      "why_skill_matters": "This task tests whether the model can draft an ADR while properly flagging AWS service claims that must be validated before being used as decision rationale."
+    },
+    {
+      "id": "decision-writing-b-8",
+      "title": "Review and improve straw-man alternatives",
+      "target_section": "Alternatives Section",
+      "prompt": "A team member wrote this ADR for selecting an authentication provider, but the alternatives section has obvious straw-man options that exist only to be rejected. Please rewrite the Alternatives Considered section to present genuine, fairly-represented alternatives that a reasonable person would advocate for.\n\n### ADR-5: Authentication Provider Selection\n\n**Status:** Accepted\n\n#### Context\n\nOur SaaS application serves 50,000 monthly active users across 800 enterprise customers. We currently have a custom-built authentication system that requires significant maintenance (approximately 40 engineering hours per month for security patches, user management features, and MFA support). Our authentication-related support tickets average 120 per month, mostly around password resets and account lockouts. We need to reduce auth maintenance burden and improve the user experience. Budget is $15,000/year for authentication services. Team has 6 engineers, none with deep security expertise.\n\n#### Decision\n\nWe will migrate to Auth0 because it provides enterprise SSO, MFA, and reduces our maintenance burden to near-zero.\n\n#### Alternatives Considered\n\n| Option | Pros | Cons | Why Not Chosen |\n| ------ | ---- | ---- | -------------- |\n| Auth0 (chosen) | Enterprise SSO, MFA, excellent documentation, $9,000/year fits budget | Migration effort, vendor lock-in | — |\n| Build our own auth | Free | No security expertise on team, would take 6 months, 120 support tickets/month continue, no SSO, no MFA | Obviously infeasible given our constraints |\n| Auth with no features | Free | Does not solve any of our problems | Does not address our requirements |\n\n#### Consequences\n\n**Good:**\n- 40 engineering hours/month freed up for product development\n- Enterprise SSO expected to reduce sales friction (3 deals currently blocked by SSO requirement)\n- MFA included at no extra cost\n- Support tickets expected to drop by 70% based on Auth0's self-service dashboard\n\n**Bad:**\n- $9,000/year recurring cost\n- Migration requires 3-4 weeks of engineering effort\n- Vendor lock-in; migration would be costly\n\n**Neutral:**\n- Application code needs auth library integration\n- Runbook for Auth0 outage scenarios needed",
+      "rubric": [
+        "At least two alternatives are presented with genuine strengths that a reasonable advocate would support.",
+        "Each alternative's strengths are fairly described, not dismissively characterized.",
+        "Each rejected alternative has a specific, evidence-based 'Why Not Chosen' rationale, not vague dismissal.",
+        "The alternatives represent meaningful architectural choices, not obviously infeasible options.",
+        "Quantitative claims about alternatives include supporting reasoning or sources.",
+        "The alternatives address an architecturally significant decision about security infrastructure."
+      ],
+      "why_skill_matters": "This task tests whether the model can recognize and rewrite straw-man alternatives into genuine options with fair representation, which is essential for a credible decision record."
+    }
+  ]
+}

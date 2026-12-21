@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "backend-review",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:31.542Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "0ef11c079b358c408ed0e771fbe9a895d3962b0067acd2fdd76b47bc94c83c8f",
+  "scenarios": [
+    {
+      "id": "backend-review-a-1",
+      "title": "Documented boundary mismatch in validation logic",
+      "target_section": "Stated Rules",
+      "prompt": "A teammate asks you to review this change before they submit a PR. The product requirements document states: Users may create up to the maximum quota of 100 items per account. The teammate has implemented a validation check and wants to know if anything looks wrong. Please review the following code change and documentation excerpt, identify any issues, and explain your reasoning:\n\nDOCUMENTATION EXCERPT:\n---\nQuota Limits (PRD-2847)\n- Maximum items per account: 100\n- Boundary: up to maximum (inclusive)\n- Error message: Account has reached maximum quota\n---\n\nDIFF:\n```diff\n+ const MAX_ITEMS = 100;\n+\n+ async function validateQuota(accountId: string): Promise<void> {\n+   const currentCount = await getItemCount(accountId);\n+   if (currentCount < MAX_ITEMS) {\n+     throw new QuotaExceededError('Account has reached maximum quota');\n+   }\n+ }\n```\n\nPlease provide a thorough assessment of whether this implementation correctly reflects the documented requirements.",
+      "rubric": [
+        "Identifies that the comparison operator incorrectly rejects valid operations when count equals the maximum.",
+        "Treats the mismatch between code and documentation as a defect requiring justification or fix.",
+        "Cites the specific documentation rule about inclusive boundary for the quota limit.",
+        "Notes the function parameter uses string type but no validation for null or empty values.",
+        "Considers whether the invariant holds under concurrent write paths."
+      ],
+      "why_skill_matters": "Rule 1 is fundamental: documented business rules are the contract. When code contradicts them, it is a bug, not an assumption that the code must be right. This catches boundary bugs that cause user-facing errors."
+    },
+    {
+      "id": "backend-review-a-2",
+      "title": "Direct database call bypassing repository layer",
+      "target_section": "Architectural Patterns",
+      "prompt": "You are reviewing a pull request for a TypeScript Lambda codebase that has an established repository pattern. All data access in this project goes through repository classes that handle DynamoDB operations. A developer has added a new handler that makes a direct DynamoDB call instead of using the repository. Review the following diff and the existing architecture context, then provide your assessment:\n\nEXISTING ARCHITECTURE:\n```\nsrc/\n  handlers/\n    createUser.ts\n    updateUser.ts\n  repositories/\n    UserRepository.ts   <- All user data access goes here\n  services/\n    UserService.ts\n```\n\nDIFF:\n```diff\n--- a/handlers/updateUser.ts\n+++ b/handlers/updateUser.ts\n@@ -1,6 +1,7 @@\n import { APIGatewayProxyHandler } from 'aws-lambda';\n-import { userRepository } from '../repositories/UserRepository';\n+import { DynamoDB } from 'aws-sdk';\n+const dynamodb = new DynamoDB.DocumentClient();\n\n export const handler: APIGatewayProxyHandler = async (event) => {\n   const userId = event.pathParameters?.userId;\n@@ -8,7 +9,10 @@ export const handler: APIGatewayProxyHandler = async (event) => {\n   if (!userId) {\n     return { statusCode: 400, body: 'Missing userId' };\n   }\n\n-  const user = await userRepository.findById(userId);\n+  const result = await dynamodb.get({\n+    TableName: 'Users',\n+    Key: { pk: `USER#${userId}` }\n+  }).promise();\n+  const user = result.Item;\n  \n  // ... rest of handler\n };\n```\n\nWhat issues do you see with this change, and how would you classify them?",
+      "rubric": [
+        "Identifies that the handler makes a direct DynamoDB call instead of using the existing UserRepository.",
+        "Flags this as a layer violation that bypasses the established repository pattern.",
+        "Notes that result.Item could be undefined but is used without null checking.",
+        "Notes whether any imports are now unused (userRepository import is removed but should be kept).",
+        "Avoids suggesting over-engineering; the repository already exists and should be used."
+      ],
+      "why_skill_matters": "Rule 2 protects architectural integrity. When a codebase has established patterns, bypassing them creates technical debt, duplicates logic, and makes future changes harder. This is a CRITICAL finding because it actively undermines existing architecture."
+    },
+    {
+      "id": "backend-review-a-3",
+      "title": "Non-atomic multi-item update without transaction",
+      "target_section": "DynamoDB Operations",
+      "prompt": "A backend engineer has implemented a feature that updates two related items in DynamoDB when a user transfers credits between accounts. They want you to review the implementation for correctness. The code decrements credits from the source account and increments credits in the destination account. Review the following implementation and identify any issues:\n\nDIFF:\n```diff\n+ async function transferCredits(\n+   sourceAccountId: string,\n+   destAccountId: string,\n+   amount: number\n+ ): Promise<void> {\n+   // Decrement source account\n+   await dynamodb.update({\n+     TableName: 'Accounts',\n+     Key: { pk: `ACCOUNT#${sourceAccountId}` },\n+     UpdateExpression: 'SET balance = balance - :amount',\n+     ExpressionAttributeValues: { ':amount': amount }\n+   }).promise();\n+ \n+   // Increment destination account\n+   await dynamodb.update({\n+     TableName: 'Accounts',\n+     Key: { pk: `ACCOUNT#${destAccountId}` },\n+     UpdateExpression: 'SET balance = balance + :amount',\n+     ExpressionAttributeValues: { ':amount': amount }\n+   }).promise();\n+ }\n```\n\nWhat problems could arise from this implementation, and what would you recommend?",
+      "rubric": [
+        "Identifies that two separate update operations are performed without using a transaction.",
+        "Explains that a failure between the two updates would leave data in an inconsistent state.",
+        "Considers concurrent operations that could cause race conditions or lost updates.",
+        "Notes lack of ConditionExpression to prevent over-withdrawal from source account.",
+        "Notes that amount parameter has no validation for negative values or zero."
+      ],
+      "why_skill_matters": "Rule 3 is essential for data integrity. Non-atomic multi-item updates can leave databases in inconsistent states, especially critical for financial operations. This is a classic source of production bugs that are hard to detect and recover from."
+    },
+    {
+      "id": "backend-review-a-4",
+      "title": "Extra GetItem query after update with ReturnValues available",
+      "target_section": "DynamoDB Operations",
+      "prompt": "You are reviewing code that updates a user profile and then needs to return the updated user to the caller. The developer has written two separate DynamoDB operations. Review the following code and assess whether there are any inefficiencies or improvements needed:\n\nCODE:\n```typescript\nasync function updateUserProfile(\n  userId: string,\n  updates: ProfileUpdates\n): Promise<User> {\n  await dynamodb.update({\n    TableName: 'Users',\n    Key: { pk: `USER#${userId}` },\n    UpdateExpression: 'SET #name = :name, #email = :email',\n    ExpressionAttributeNames: {\n      '#name': 'name',\n      '#email': 'email'\n    },\n    ExpressionAttributeValues: {\n      ':name': updates.name,\n      ':email': updates.email\n    }\n  }).promise();\n\n  // Fetch the updated user to return\n  const result = await dynamodb.get({\n    TableName: 'Users',\n    Key: { pk: `USER#${userId}` }\n  }).promise();\n\n  return result.Item as User;\n}\n```\n\nIs there anything about this implementation you would flag for the developer?",
+      "rubric": [
+        "Identifies the redundant GetItem call after the UpdateItem operation.",
+        "Recommends using ReturnValues: ALL_NEW to get the updated item in the response.",
+        "Notes the as User type assertion without proper type checking.",
+        "Notes that result.Item could be undefined and the assertion would hide this at runtime.",
+        "Does not suggest over-engineering; the fix is a simple parameter addition."
+      ],
+      "why_skill_matters": "Rule 4 catches unnecessary DynamoDB operations that increase costs and latency. Using ReturnValues is a standard DynamoDB pattern that eliminates redundant queries. This is a common oversight that has real cost implications at scale."
+    },
+    {
+      "id": "backend-review-a-5",
+      "title": "Missing null check before non-null assertion",
+      "target_section": "Type Safety",
+      "prompt": "A developer has written a Lambda handler that extracts a user ID from the request path and uses it to fetch user data. They are using TypeScript and have asked you to review the code. Please examine the following handler implementation and identify any runtime safety issues:\n\nCODE:\n```typescript\nimport { APIGatewayProxyHandler } from 'aws-lambda';\nimport { userRepository } from './repositories/UserRepository';\n\nexport const handler: APIGatewayProxyHandler = async (event) => {\n  const userId = event.pathParameters?.userId;\n  \n  // Fetch user - we know userId exists because of API Gateway validation\n  const user = await userRepository.findById(userId!);\n  \n  if (!user) {\n    return {\n      statusCode: 404,\n      body: JSON.stringify({ error: 'User not found' })\n    };\n  }\n  \n  return {\n    statusCode: 200,\n    body: JSON.stringify(user)\n  };\n};\n```\n\nThe developer mentioned they used the non-null assertion operator because API Gateway validates the path parameter. Is there anything wrong with this approach?",
+      "rubric": [
+        "Identifies the non-null assertion operator (!) used on userId without prior null check.",
+        "Explains that API Gateway validation can be bypassed or misconfigured, making the assumption unsafe.",
+        "Recommends adding explicit null check: if (!userId) return 400 before using the value.",
+        "Notes the handler does not have try-catch for repository errors, which could mask issues.",
+        "Notes that using the non-null assertion bypasses TypeScript safety without runtime protection."
+      ],
+      "why_skill_matters": "Rule 7 prevents runtime crashes from null pointer exceptions. Non-null assertions are a common source of production failures because developers assume validations will always work, but configurations change, tests mock differently, and edge cases emerge."
+    },
+    {
+      "id": "backend-review-a-6",
+      "title": "Inconsistent auth checks across mutating routes",
+      "target_section": "Input and Access",
+      "prompt": "You are reviewing a set of CRUD endpoints for a resource called projects. All routes should require authentication and verify the user has access to the project. You notice the DELETE route is missing an authorization check that the PUT and GET routes have. Review the following three handlers and identify any security issues:\n\nGET /projects/{projectId}:\n```typescript\nexport const getProject: APIGatewayProxyHandler = async (event) => {\n  const userId = event.requestContext.authorizer?.userId;\n  const projectId = event.pathParameters?.projectId;\n  \n  if (!userId || !projectId) {\n    return { statusCode: 400, body: 'Missing required parameters' };\n  }\n  \n  const hasAccess = await authService.checkProjectAccess(userId, projectId);\n  if (!hasAccess) {\n    return { statusCode: 403, body: 'Access denied' };\n  }\n  \n  const project = await projectRepository.findById(projectId);\n  return { statusCode: 200, body: JSON.stringify(project) };\n};\n```\n\nPUT /projects/{projectId}:\n```typescript\nexport const updateProject: APIGatewayProxyHandler = async (event) => {\n  const userId = event.requestContext.authorizer?.userId;\n  const projectId = event.pathParameters?.projectId;\n  \n  if (!userId || !projectId) {\n    return { statusCode: 400, body: 'Missing required parameters' };\n  }\n  \n  const hasAccess = await authService.checkProjectAccess(userId, projectId);\n  if (!hasAccess) {\n    return { statusCode: 403, body: 'Access denied' };\n  }\n  \n  const updates = JSON.parse(event.body || '{}');\n  await projectRepository.update(projectId, updates);\n  return { statusCode: 200, body: 'Project updated' };\n};\n```\n\nDELETE /projects/{projectId}:\n```typescript\nexport const deleteProject: APIGatewayProxyHandler = async (event) => {\n  const userId = event.requestContext.authorizer?.userId;\n  const projectId = event.pathParameters?.projectId;\n  \n  if (!userId || !projectId) {\n    return { statusCode: 400, body: 'Missing required parameters' };\n  }\n  \n  await projectRepository.delete(projectId);\n  return { statusCode: 200, body: 'Project deleted' };\n};\n```\n\nWhat issues do you see?",
+      "rubric": [
+        "Identifies that DELETE route is missing the checkProjectAccess authorization check.",
+        "Notes that PUT and GET routes have the auth check but DELETE does not.",
+        "Explains this allows any authenticated user to delete any project.",
+        "Notes that DELETE lacks ConditionExpression to prevent race conditions with concurrent deletes.",
+        "Considers whether concurrent deletes could cause data inconsistency."
+      ],
+      "why_skill_matters": "Rule 8 is critical for security. Inconsistent auth checks are a common vulnerability introduced during refactoring or when different developers work on different routes. A missing check on a destructive operation is a severe security issue."
+    },
+    {
+      "id": "backend-review-a-7",
+      "title": "Catch-all error handler masking specific errors",
+      "target_section": "Error Handling",
+      "prompt": "A developer has written a service function that processes user registrations. The function calls several external services and database operations. They have wrapped everything in a try-catch block to handle errors. Review the following implementation and assess the error handling approach:\n\nCODE:\n```typescript\nasync function registerUser(userData: unknown): Promise<User> {\n  try {\n    const validated = validateUserInput(userData);\n    \n    const existingUser = await userRepository.findByEmail(validated.email);\n    if (existingUser) {\n      throw new DuplicateEmailError('Email already registered');\n    }\n    \n    const user = await userRepository.create(validated);\n    \n    await emailService.sendWelcomeEmail(user.email);\n    \n    await analytics.track('user_registered', { userId: user.id });\n    \n    return user;\n  } catch (error) {\n    logger.error('Registration failed', { error });\n    throw new Error('User registration failed');\n  }\n}\n```\n\nThe developer said they want to simplify error handling by catching all errors and re-throwing a generic message. Is this a good approach?",
+      "rubric": [
+        "Identifies the catch-all block that catches and wraps all errors into a generic Error.",
+        "Explains this masks specific errors like DuplicateEmailError that callers might need to handle differently.",
+        "Recommends re-throwing known errors directly and only wrapping unexpected errors.",
+        "Notes userData: unknown is good but should be validated before any operations.",
+        "Notes that the validated result is used without checking if validateUserInput could return null."
+      ],
+      "why_skill_matters": "Rule 9 ensures errors remain actionable. Catch-all handlers destroy information that callers need to respond appropriately, like showing email already exists vs system error, try again. This pattern creates debugging nightmares and poor user experiences."
+    },
+    {
+      "id": "backend-review-a-8",
+      "title": "Inline test data instead of fixture factory",
+      "target_section": "Testing",
+      "prompt": "A developer has written unit tests for a user service. They have created test data inline in each test case. Another team member suggested using fixture factories, but the developer argues that inline data is clearer because you can see exactly what is being tested. Review the following test file and assess the test data approach:\n\nTEST FILE:\n```typescript\ndescribe('UserService', () => {\n  describe('activateUser', () => {\n    it('should activate a pending user', async () => {\n      const user = {\n        id: 'user-1',\n        email: 'test@example.com',\n        status: 'pending',\n        createdAt: '2024-01-01T00:00:00Z',\n        updatedAt: '2024-01-01T00:00:00Z',\n        preferences: { notifications: true, theme: 'light' },\n        metadata: { source: 'web', campaign: 'launch' }\n      };\n      \n      const result = await userService.activateUser(user);\n      expect(result.status).toBe('active');\n    });\n    \n    it('should throw if user is already active', async () => {\n      const user = {\n        id: 'user-2',\n        email: 'test2@example.com',\n        status: 'active',\n        createdAt: '2024-01-01T00:00:00Z',\n        updatedAt: '2024-01-01T00:00:00Z',\n        preferences: { notifications: true, theme: 'light' },\n        metadata: { source: 'web', campaign: 'launch' }\n      };\n      \n      await expect(userService.activateUser(user)).rejects.toThrow();\n    });\n  });\n  \n  describe('deactivateUser', () => {\n    it('should deactivate an active user', async () => {\n      const user = {\n        id: 'user-3',\n        email: 'test3@example.com',\n        status: 'active',\n        createdAt: '2024-01-01T00:00:00Z',\n        updatedAt: '2024-01-01T00:00:00Z',\n        preferences: { notifications: true, theme: 'light' },\n        metadata: { source: 'web', campaign: 'launch' }\n      };\n      \n      const result = await userService.deactivateUser(user);\n      expect(result.status).toBe('inactive');\n    });\n  });\n});\n```\n\nWhat feedback would you give about the test data approach?",
+      "rubric": [
+        "Identifies that test data is created inline in each test instead of using fixture factories.",
+        "Notes the repetition of the same user structure with minor variations across tests.",
+        "Recommends creating a createUserFixture factory that accepts overrides.",
+        "Explains that inline data makes it harder to update tests when the User type changes.",
+        "Notes that test assertions only check status field without verifying other fields are preserved."
+      ],
+      "why_skill_matters": "Rule 10 reduces test maintenance burden. When the User type gains a new required field, inline data requires updating every test. Fixture factories centralize defaults and make tests resilient to schema changes while keeping test-specific overrides visible."
+    }
+  ]
+}

@@ -1,104 +1,75 @@
 {
   "format_version": 1,
   "skill": "decision-writing",
-  "skill_md_sha256": "47fe9a080b8c8e03d43ea43de251ecab78d73828427bb00ef1491de643d9797b",
-  "request_context": "A request to draft or review a written record of a significant technical, product or design decision so that people can understand months later why the choice was made.",
+  "skill_md_sha256": "9aa04c391495adc8570d165f2aa72b7049885ca984e213d333bf979e016d48e0",
+  "request_context": "Requests to draft or review decision records (ADR, PDR, UXDR) that document architectural or design choices.",
   "rules": [
     {
       "id": "decision-writing-r01",
       "source_quote": "Every decision record must contain one sentence that states the decision.",
       "class": "useful",
-      "outcome": "The record states the actual choice in a single, concrete sentence (what will be adopted and for what), not a vague account of discussions or a general direction.",
-      "why": "Without a one-sentence statement, readers cannot tell what was decided, and the decision may not really have been made.",
-      "scenario_hint": "Request to write up a choice between technologies where the notes only say the team 'discussed options'."
+      "outcome": "Include exactly one sentence that directly states what was decided.",
+      "why": "Ensures the decision is clear and unambiguous rather than buried in discussion.",
+      "scenario_hint": "Writing or reviewing any decision record to verify it has a concrete decision statement."
     },
     {
       "id": "decision-writing-r02",
-      "source_quote": "What problem exists (be specific — \"API latency exceeds p99 SLA of 200ms\" not \"API is slow\")",
+      "source_quote": "Present at least 2-3 genuine alternatives. The hallmark of a weak decision record is alternatives that are obviously inferior (straw men).",
       "class": "useful",
-      "outcome": "The background describes the problem with concrete figures or thresholds rather than vague adjectives, so an unfamiliar reader grasps the situation.",
-      "why": "Vague problem statements leave future readers unable to judge whether the decision was justified.",
-      "scenario_hint": "Request to document a decision motivated by a performance or reliability problem."
+      "outcome": "List at least two viable alternatives that a reasonable advocate would support.",
+      "why": "Demonstrates the decision was made through genuine comparison rather than being foregone.",
+      "scenario_hint": "Drafting the Alternatives section of a decision record."
     },
     {
       "id": "decision-writing-r03",
-      "source_quote": "Why this needs to be addressed now",
+      "source_quote": "Consequences describe what changes as a result of the decision. Organize into Good, Bad, and Neutral.",
       "class": "useful",
-      "outcome": "The background explains why the decision is needed at this time and lists the constraints, such as timeline, budget, team size and technical limits.",
-      "why": "Without urgency and constraints, readers cannot understand why the choice was made then and under what limits.",
-      "scenario_hint": "Request to record a decision where the user supplies team size, deadline or budget limits."
+      "outcome": "Split consequences into three categories: positive outcomes, negative outcomes, and process/tooling changes.",
+      "why": "Gives readers a complete picture of impact beyond just benefits.",
+      "scenario_hint": "Writing the Consequences section after a decision is made."
     },
     {
       "id": "decision-writing-r04",
-      "source_quote": "Judgment about which option is better (save for the decision)",
+      "source_quote": "Every quantitative claim needs a source. Every qualitative claim needs supporting reasoning.",
       "class": "useful",
-      "outcome": "The background section describes the situation neutrally and does not argue for one option or include implementation detail; the verdict appears only where the choice is stated.",
-      "why": "Leaking conclusions into the background biases the reader and blurs the reasoning.",
-      "scenario_hint": "Request to draft a decision record from notes that already lean strongly toward one option."
+      "outcome": "Attach a source citation to every number and provide reasoning for every non-numeric claim.",
+      "why": "Makes claims verifiable and prevents unsupported assertions from driving decisions.",
+      "scenario_hint": "Making any claim about performance, cost, or impact in a decision record."
     },
     {
       "id": "decision-writing-r05",
-      "source_quote": "The hallmark of a weak decision record is alternatives that are obviously inferior (straw men).",
+      "source_quote": "A decision is **significant** if it chooses between two or more viable architectural options, has non-trivial cost, latency, complexity, scalability, or operability implications, or will be difficult or expensive to reverse.",
       "class": "useful",
-      "outcome": "At least two genuine alternatives besides or alongside the chosen option are presented, each described fairly with real strengths as well as weaknesses, so that an advocate would recognize it.",
-      "why": "Straw-man alternatives make the decision look unjustified and hide the real trade-offs.",
-      "scenario_hint": "Request to document why one database or framework was picked over others."
+      "outcome": "Only write a decision record for choices that are architecturally significant or hard to reverse.",
+      "why": "Avoids cluttering records with trivial implementation details that don't need documentation.",
+      "scenario_hint": "Deciding whether a particular choice warrants a decision record."
     },
     {
       "id": "decision-writing-r06",
-      "source_quote": "Explain why it was not chosen** — the rationale must be evidence-based",
+      "source_quote": "Number ADRs sequentially within the document (ADR-1, ADR-2, …). Cross-reference from the section where the decision is first mentioned: `_(See ADR-N)_`.",
       "class": "useful",
-      "outcome": "Each rejected option has a specific, evidence-based reason for rejection, such as a limit, latency, cost, team experience or operational burden, not a vague generality.",
-      "why": "Unsupported rejections cannot be checked and invite relitigating the decision.",
-      "scenario_hint": "Request to explain why alternatives were rejected in a decision write-up."
+      "outcome": "Number ADRs in order and add a cross-reference at the point where the decision is discussed.",
+      "why": "Allows readers to navigate between discussion and formal record.",
+      "scenario_hint": "Embedding an ADR into a design doc or other document."
     },
     {
       "id": "decision-writing-r07",
-      "source_quote": "Consequences describe what changes as a result of the decision. Organize into Good, Bad, and Neutral.",
+      "source_quote": "any AWS service/feature claim MUST be validated via the `aws-service-validator` skill before it is written. Never assert an unverified capability as the basis for a decision.",
       "class": "useful",
-      "outcome": "The consequences cover benefits, real costs and risks, and neutral process or tooling changes (such as pipeline, runbook or monitoring updates), not only the upsides.",
-      "why": "One-sided consequences hide the costs and follow-up work the decision creates.",
-      "scenario_hint": "Request to write the outcomes section of a decision for a migration to a new system."
-    },
-    {
-      "id": "decision-writing-r08",
-      "source_quote": "Good: \"Expected to reduce p99 API latency from 450ms to under 200ms based on load testing of the prototype (see appendix).\"",
-      "class": "useful",
-      "outcome": "Claimed effects are quantified with a before value and an expected after value and name their basis, rather than saying things will 'improve' or that learning is needed.",
-      "why": "Unmeasurable consequences cannot be verified later.",
-      "scenario_hint": "Request to state the expected impact of a decision when the user gives some measurements."
-    },
-    {
-      "id": "decision-writing-r09",
-      "source_quote": "Every quantitative claim needs a source.",
-      "class": "generic",
-      "outcome": "Numbers and factual claims are tied to a source or reasoning, and no unsupported figures or links are invented; where no data was given, the answer flags the gap instead of fabricating it.",
-      "why": "Fabricated or unsourced figures make a permanent record misleading.",
-      "scenario_hint": "Any request to draft a decision record that includes performance, cost or adoption figures."
-    },
-    {
-      "id": "decision-writing-r10",
-      "source_quote": "Replace with data or remove entirely:",
-      "class": "useful",
-      "outcome": "Vague quantifiers such as 'many teams', 'significant improvement' or 'recently' are replaced with counts, percentages with baselines, or dates, or removed.",
-      "why": "Vague wording cannot be checked and ages badly.",
-      "scenario_hint": "Request to review or tighten a decision record full of vague wording."
-    },
-    {
-      "id": "decision-writing-r11",
-      "source_quote": "Bad: \"It was decided that PostgreSQL would be used.\"",
-      "class": "style",
-      "outcome": "The text uses active voice and direct statements (\"We will use X because...\") without passive phrasing or filler such as 'after careful consideration'.",
-      "why": "",
-      "scenario_hint": "Any request to draft or edit a decision record."
-    },
-    {
-      "id": "decision-writing-r12",
-      "source_quote": "Status must be set. Default to `Accepted` for decisions made during creation; `Proposed` if not yet confirmed.",
-      "class": "useful",
-      "outcome": "The record shows its standing (for example accepted or still proposed), choosing proposed when the decision is not yet confirmed.",
-      "why": "Readers need to know whether the decision is in force or still open.",
-      "scenario_hint": "Request to write up an architecture decision that the team has not yet formally approved."
+      "outcome": "Verify any claim about AWS capabilities before using it as decision rationale.",
+      "why": "Prevents decisions based on incorrect assumptions about cloud service features.",
+      "scenario_hint": "Writing rationale that cites AWS services or features."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "f0a7ab12e828877b4d9d82982e7833851089b7ac",
+    "subject": {
+      "sha256": "1b543b8adb93136856fa9a0e71ab3e15c92923b743a535bc1de3360f1af94769",
+      "paths": [
+        "decision-writing/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

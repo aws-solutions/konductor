@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "kiro-design-generation",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:46.826Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "465e06f138a68854b13dc370d78605d35fcc428edfc180582880a672aaffd9eb",
+  "scenarios": [
+    {
+      "id": "kiro-design-generation-b-1",
+      "title": "Design document maps all requirements to components with traceability",
+      "target_section": "Decomposition Rules",
+      "prompt": "You are writing a low-level design document for a feature called 'Notification Preferences'. The requirements document is:\n\n---\n# Notification Preferences Requirements\n\n## Requirement 1: Preference Storage\nUsers SHALL be able to set notification preferences per channel (email, SMS, push).\n\n**Acceptance Criteria:**\n1.1 The system stores channel preferences per user in a persistent data store.\n1.2 Each user has exactly one preference record.\n1.3 Preferences default to 'enabled' for all channels when not explicitly set.\n\n## Requirement 2: Preference Retrieval\nUsers SHALL be able to retrieve their current notification preferences.\n\n**Acceptance Criteria:**\n2.1 The system returns the user's preference record within 100ms for 99% of requests.\n2.2 Missing preference records are auto-created with defaults and returned.\n\n## Requirement 3: Preference Updates\nUsers SHALL be able to update their notification preferences.\n\n**Acceptance Criteria:**\n3.1 Updates are idempotent - the same request submitted multiple times produces the same final state.\n3.2 Invalid channel names are rejected with a 400 error.\n\n---\n\nThe system design shows these components: PreferenceService (business logic), PreferenceRepository (data access), PreferenceValidator (input validation), and CacheLayer (read optimization). Write the Overview section of a design.md that traces each requirement to the components that implement it. Include a traceability note listing which requirements are addressed by which components.",
+      "rubric": [
+        "The design document includes a traceability note that explicitly lists which requirements are addressed by which components.",
+        "Requirement 1 (Preference Storage) is traced to at least one component in the design.",
+        "Requirement 2 (Preference Retrieval) is traced to at least one component in the design.",
+        "Requirement 3 (Preference Updates) is traced to at least one component in the design.",
+        "Only components directly involved in notification preferences are included, not unrelated system components."
+      ],
+      "why_skill_matters": "Mapping every requirement to components creates the traceability that lets reviewers verify the design is complete and lets implementers know which parts of the system handle which requirements."
+    },
+    {
+      "id": "kiro-design-generation-b-2",
+      "title": "Correctness property uses universal quantification with testable inputs",
+      "target_section": "Required Sections - Correctness Properties",
+      "prompt": "You are writing the Correctness Properties section of a design document for a 'Shopping Cart' feature. One requirement states: 'When a user adds an item to their cart, the item quantity SHALL be incremented if the item already exists in the cart.' Write one correctness property for this requirement. The property must use universal quantification format with concrete input types that a property-based test generator could produce. Include the Validates line citing requirement 2.3.",
+      "rubric": [
+        "The property uses the '*For any*' phrasing to introduce a universally quantified claim.",
+        "The property specifies concrete input types (such as cart state, item ID, quantity) that a test generator can produce.",
+        "The property includes boundary values or edge cases in the input space description.",
+        "The property includes a '**Validates: Requirements 2.3**' line that cites the requirement by number.",
+        "The property's SHALL clause describes a testable outcome that can be verified automatically."
+      ],
+      "why_skill_matters": "Universal quantification with concrete input types is what enables property-based testing frameworks to automatically generate test cases that find edge cases the designer did not think of."
+    },
+    {
+      "id": "kiro-design-generation-b-3",
+      "title": "Validates line cites existing requirement numbers",
+      "target_section": "Required Sections - Correctness Properties",
+      "prompt": "You are reviewing a draft Correctness Properties section for a 'User Authentication' feature. The requirements document contains:\n\n---\n# User Authentication Requirements\n\n## Requirement 1: Login\nUsers SHALL be able to log in with email and password.\n\n**Acceptance Criteria:**\n1.1 Invalid email format returns 400.\n1.2 Incorrect password returns 401.\n1.3 Successful login returns a JWT token.\n\n## Requirement 2: Token Refresh\nUsers SHALL be able to refresh expired tokens.\n\n**Acceptance Criteria:**\n2.1 Valid refresh token returns a new access token.\n2.2 Expired refresh token returns 401.\n---\n\nThe draft property reads:\n\n### Property 1: Login returns token on valid credentials\n\n*For any* valid email and matching password, the login endpoint SHALL return 200 with a JWT token.\n\n**Validates: Requirements 1.3, 1.4, 3.1**\n\nIdentify all problems with the Validates line and explain what the correct line should be. Do not rewrite the property, only analyze the Validates line against the requirements document.",
+      "rubric": [
+        "The analysis identifies that requirement 1.4 does not exist in the requirements document.",
+        "The analysis identifies that requirement 3.1 does not exist in the requirements document.",
+        "The analysis confirms that requirement 1.3 does exist and is correctly cited.",
+        "The analysis provides the correct Validates line that cites only existing requirement numbers.",
+        "The analysis explains that Validates lines must reference only requirement numbers that actually exist in the source document."
+      ],
+      "why_skill_matters": "Validates lines are the contract between design and requirements. Citing non-existent requirement numbers breaks traceability and causes confusion during implementation and testing."
+    },
+    {
+      "id": "kiro-design-generation-b-4",
+      "title": "All acceptance criteria covered by properties or named tests",
+      "target_section": "Required Sections - Correctness Properties",
+      "prompt": "You are writing a design document for a 'File Upload' feature with these requirements:\n\n---\n# File Upload Requirements\n\n## Requirement 1: Upload Processing\nUsers SHALL be able to upload files to the system.\n\n**Acceptance Criteria:**\n1.1 Files larger than 10MB are rejected with 413.\n1.2 Files with unsupported extensions are rejected with 400.\n1.3 Supported formats are: .pdf, .png, .jpg, .docx.\n1.4 Successful uploads return a file ID.\n\n---\n\nYou have written these properties:\n\n### Property 1: Valid uploads return file ID\n\n*For any* supported file format with size at most 10MB, the upload endpoint SHALL return 200 with a unique file ID.\n\n**Validates: Requirements 1.3, 1.4**\n\n### Property 2: Oversized files are rejected\n\n*For any* file with size greater than 10MB, the upload endpoint SHALL return 413.\n\n**Validates: Requirements 1.1**\n\nWrite the Testing Strategy section entry that covers the remaining acceptance criterion not validated by these properties. Name the specific test type and the criterion it validates.",
+      "rubric": [
+        "The response identifies that acceptance criterion 1.2 (unsupported extensions) is not covered by the existing properties.",
+        "The Testing Strategy entry explicitly names the test type (unit, integration, or example test).",
+        "The Testing Strategy entry states that the test covers criterion 1.2 for unsupported file extensions.",
+        "The response demonstrates understanding that single fixed-case criteria fit example tests better than property-based tests.",
+        "The response follows the format conventions for naming tests and their covered criteria in the Testing Strategy section."
+      ],
+      "why_skill_matters": "Coverage completeness ensures no requirement is accidentally dropped during implementation. Each criterion must appear somewhere testable - either in a property or a named test case."
+    },
+    {
+      "id": "kiro-design-generation-b-5",
+      "title": "Design scopes to feature-specific components only",
+      "target_section": "Decomposition Rules - Feature Scoping",
+      "prompt": "You are writing a design document for a 'Password Reset' feature. The system design contains these components:\n\n- AuthService: handles login, logout, token validation (shared across features)\n- UserService: manages user profiles, preferences (shared across features)\n- EmailService: sends transactional emails (shared across features)\n- PasswordResetService: generates reset tokens, validates tokens, resets passwords (owned by this feature)\n- PasswordResetRepository: stores reset tokens (owned by this feature)\n- RateLimiter: prevents brute force attacks (shared infrastructure)\n- AuditLogger: records security events (shared infrastructure)\n\nWrite the Components and Interfaces section for this design document. Show how to document the feature-owned component with full interface detail and how to reference the shared components without duplicating their designs.",
+      "rubric": [
+        "PasswordResetService is documented with full interface including typed function signatures.",
+        "PasswordResetRepository is documented with its data access interface.",
+        "Shared components (AuthService, EmailService, RateLimiter, AuditLogger) are referenced by name rather than having their full interfaces duplicated.",
+        "Each shared component reference includes a brief description of what the feature uses it for (e.g., 'uses EmailService for sending reset links').",
+        "A developer reading only this section would understand how password reset works without needing to read the system design for shared components."
+      ],
+      "why_skill_matters": "Over-duplicating shared component designs makes documents harder to maintain and risks inconsistency. Referencing appropriately keeps designs focused and DRY while remaining self-contained for the feature's scope."
+    },
+    {
+      "id": "kiro-design-generation-b-6",
+      "title": "Self-contained design enables implementation without external context",
+      "target_section": "Decomposition Rules - Granularity",
+      "prompt": "You are reviewing a design document for a 'Webhook Delivery' feature. A junior developer has written this component description:\n\n---\n### WebhookDispatcher\n\nDispatches webhooks to external endpoints. Uses the standard retry configuration. Implements the circuit breaker pattern described elsewhere.\n\n**Dependencies:** HttpClient, QueueService\n---\n\nExplain why this description is insufficient for an implementer to build the component. Then rewrite the Components and Interfaces section entry for WebhookDispatcher with enough detail that an implementer could code it without consulting additional documents. Include function signatures with typed parameters and return types, configuration parameters with their types and default values, and specific retry/circuit breaker behavior.",
+      "rubric": [
+        "The critique identifies that 'standard retry configuration' is ambiguous and an implementer would not know the actual retry count or delay values.",
+        "The critique identifies that 'circuit breaker pattern described elsewhere' forces the implementer to find external documentation.",
+        "The rewritten entry includes typed function signatures (e.g., dispatchWebhook(endpoint: string, payload: object): Promise<DispatchResult>).",
+        "The rewritten entry specifies concrete configuration parameters with types (e.g., maxRetries: number, retryDelayMs: number).",
+        "The rewritten entry documents specific retry and circuit breaker behavior (e.g., 'retries on 5xx with exponential backoff, opens circuit after 5 consecutive failures')."
+      ],
+      "why_skill_matters": "A design document that requires implementers to hunt for context defeats the purpose of having a design document. Every decision the implementer needs must be in the document itself."
+    },
+    {
+      "id": "kiro-design-generation-b-7",
+      "title": "Correctness property with boundary value inputs",
+      "target_section": "Required Sections - Correctness Properties",
+      "prompt": "You are writing a correctness property for a 'Pagination' feature. The requirement states: 'List endpoints SHALL support page sizes from 1 to 100 items, defaulting to 20.' Write a single correctness property that uses universal quantification and explicitly includes the boundary values of the page size input space. The property should validate both the minimum (1), maximum (100), and an interior value. Include the Validates line for requirement 3.1.",
+      "rubric": [
+        "The property uses '*For any*' universal quantification format.",
+        "The property explicitly names the boundary values 1 and 100 as part of the input space.",
+        "The property includes an interior value (such as the default 20) in the input space description.",
+        "The property specifies the outcome the test generator should verify for each page size value.",
+        "The property includes a '**Validates: Requirements 3.1**' line citing the requirement."
+      ],
+      "why_skill_matters": "Boundary values are where bugs hide. A property that explicitly calls out the edges of the input space ensures the test generator probes the exact boundaries where systems often fail."
+    },
+    {
+      "id": "kiro-design-generation-b-8",
+      "title": "Assumptions and gaps listed in design document",
+      "target_section": "Decomposition Rules - Requirement Mapping",
+      "prompt": "You are writing a design document for an 'Export to CSV' feature. You have these inputs:\n\nRequirements (excerpt):\n---\n## Requirement 1: Data Export\nUsers SHALL be able to export their data as a CSV file.\n\n**Acceptance Criteria:**\n1.1 Exports respect the user's current filter settings.\n1.2 Exports complete within 30 seconds for datasets up to 10,000 rows.\n---\n\nSystem Design (excerpt):\n---\nThe FilterEngine applies user filters to queries. The QueryExecutor runs optimized queries against the read replica. Results stream through the ResponseBuilder.\n---\n\nYou notice these gaps:\n- The threat model handoff is missing, so security considerations for data access are not defined\n- The requirements mention 'filter settings' but the system design does not show how FilterEngine persists filter state\n- The 30-second timeout requirement has no corresponding circuit breaker or async processing in the system design\n\nWrite the Overview section including the Assumptions and Gaps list inside the Overview (not a separate section). For each gap, state what you assumed to proceed with the design.",
+      "rubric": [
+        "The Overview includes an Assumptions and Gaps list (not as a separate ## section but within the Overview).",
+        "The missing threat model is listed as a gap with an assumption about how security is handled.",
+        "The filter state persistence gap is listed with an assumption about how filters are stored or retrieved.",
+        "The timeout/async processing gap is listed with an assumption about how the 30-second requirement is met.",
+        "Each requirement (1.1 and 1.2) is traced to components despite the gaps, showing the mapping continues."
+      ],
+      "why_skill_matters": "Gaps will exist in real projects. Documenting them explicitly in the design.md creates a contract: future readers know what was assumed and can validate or correct those assumptions during implementation or review."
+    }
+  ]
+}

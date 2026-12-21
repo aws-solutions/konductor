@@ -1,0 +1,205 @@
+{
+  "format_version": 1,
+  "skill": "about-konductor",
+  "batch": "b",
+  "rules": {
+    "about-konductor-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "about-konductor-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "about-konductor-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "about-konductor-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "about-konductor-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r01"
+      }
+    },
+    "about-konductor-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r03"
+      }
+    },
+    "about-konductor-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r03"
+      }
+    },
+    "about-konductor-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r03"
+      }
+    },
+    "about-konductor-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r03"
+      }
+    },
+    "about-konductor-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r03"
+      }
+    },
+    "about-konductor-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r04"
+      }
+    },
+    "about-konductor-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "about-konductor-r03"
+      }
+    }
+  }
+}

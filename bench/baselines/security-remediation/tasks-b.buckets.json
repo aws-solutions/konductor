@@ -1,0 +1,311 @@
+{
+  "format_version": 1,
+  "skill": "security-remediation",
+  "batch": "b",
+  "rules": {
+    "security-remediation-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-remediation-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-remediation-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-remediation-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-remediation-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-remediation-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-remediation-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-remediation-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-remediation-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-remediation-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "security-remediation-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r09"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r10"
+      }
+    },
+    "security-remediation-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r09"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r10"
+      }
+    },
+    "security-remediation-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r07"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r09"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r10"
+      }
+    },
+    "security-remediation-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r06"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r09"
+      },
+      "8": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r10"
+      }
+    },
+    "security-remediation-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r06"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r07"
+      },
+      "8": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r09"
+      }
+    },
+    "security-remediation-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r06"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r09"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r10"
+      }
+    },
+    "security-remediation-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r06"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r07"
+      },
+      "8": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r09"
+      }
+    },
+    "security-remediation-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r06"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r09"
+      },
+      "8": {
+        "bucket": "value",
+        "rule_id": "security-remediation-r10"
+      }
+    }
+  }
+}

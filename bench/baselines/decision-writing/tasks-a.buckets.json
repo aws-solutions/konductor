@@ -1,0 +1,224 @@
+{
+  "format_version": 1,
+  "skill": "decision-writing",
+  "batch": "a",
+  "rules": {
+    "decision-writing-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "decision-writing-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "decision-writing-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "decision-writing-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "decision-writing-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "decision-writing-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "decision-writing-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "decision-writing-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r06"
+      }
+    },
+    "decision-writing-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r06"
+      }
+    },
+    "decision-writing-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r03"
+      }
+    },
+    "decision-writing-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r03"
+      }
+    },
+    "decision-writing-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r05"
+      }
+    },
+    "decision-writing-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r03"
+      }
+    },
+    "decision-writing-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r07"
+      }
+    },
+    "decision-writing-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "decision-writing-r03"
+      }
+    }
+  }
+}

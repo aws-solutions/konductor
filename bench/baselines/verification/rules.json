@@ -1,127 +1,87 @@
 {
   "format_version": 1,
   "skill": "verification",
-  "skill_md_sha256": "60b9146e9b00a43c720e9a456ad907fef67501edf022ad61d96933812386a67f",
-  "request_context": "A request to finish or sign off a change where the answer must prove the change works, with tests run before and after and the output shown.",
+  "skill_md_sha256": "d46057671375924ebe6e992a3fbe5377968ce25c5fe68ad2b940670e7d9539ea",
+  "request_context": "Requests to fix bugs, add features, refactor, or implement tickets with testable outcomes require verification before completion.",
   "rules": [
     {
       "id": "verification-r01",
-      "source_quote": "**Result:** PASS / FAIL",
-      "class": "style",
-      "outcome": "Puts evidence in a block with command, exit code, output and a PASS or FAIL result.",
-      "why": "",
-      "scenario_hint": "Any done claim."
+      "source_quote": "If no test covers the code you change, first write a test for its current behavior, or say in the reply that the refactor is unverified for that code.",
+      "class": "useful",
+      "outcome": "Writes a test for current behavior when refactoring untested code, or explicitly states the refactor is unverified.",
+      "why": "Prevents unverified refactors from being silently accepted as correct.",
+      "scenario_hint": "Refactoring code that lacks test coverage."
     },
     {
       "id": "verification-r02",
-      "source_quote": "Write a failing test. Run it. Confirm it FAILS. Show the output.",
+      "source_quote": "Present the output proving it works.",
       "class": "useful",
-      "outcome": "For a bug fix or new code, writes a test first and requires seeing it fail before the fix, with the failing output.",
-      "why": "A test never seen failing may test nothing.",
-      "scenario_hint": "A bug fix request."
+      "outcome": "Shows the actual command output that demonstrates the change works correctly.",
+      "why": "Evidence must be visible and concrete, not claimed without proof.",
+      "scenario_hint": "Completing any task with a testable outcome."
     },
     {
       "id": "verification-r03",
-      "source_quote": "Define success criteria before implementation.",
+      "source_quote": "If the repo has no tests, or they cannot run here (no runtime, a missing service or credential, a setup that also fails without your change), say so in your reply.",
       "class": "useful",
-      "outcome": "States what must be true when done before writing code.",
-      "why": "Without criteria, done is a guess.",
-      "scenario_hint": "A feature request with loose wording."
+      "outcome": "Explicitly states when verification cannot run and explains why.",
+      "why": "Prevents false claims of verification when the environment prevents testing.",
+      "scenario_hint": "Working in a repo without tests or with missing runtime dependencies."
     },
     {
       "id": "verification-r04",
-      "source_quote": "Run the full test suite. Confirm all tests pass. Show the output.",
+      "source_quote": "Never write \"tests pass\" without output you ran in this session.",
       "class": "useful",
-      "outcome": "Requires the full suite, not only the new test, to pass with output before calling the change done.",
-      "why": "Fixes break other things.",
-      "scenario_hint": "A change where only one test was run."
+      "outcome": "Always includes the actual test output from the current session when claiming tests pass.",
+      "why": "Prevents stale or fabricated claims of passing tests.",
+      "scenario_hint": "Any situation where tests are claimed to pass."
     },
     {
       "id": "verification-r05",
-      "source_quote": "Execute them and show output.",
+      "source_quote": "Do not add a test framework to the repo unless the user asked for one: write the failing check as a command or a manual run and show its output.",
       "class": "useful",
-      "outcome": "Refuses to call work done on should pass or looks correct, and asks for or plans the actual run with its output.",
-      "why": "Belief is not evidence.",
-      "scenario_hint": "A user asking to confirm without any run."
+      "outcome": "Uses manual commands or runs instead of adding a test framework when the repo lacks one.",
+      "why": "Avoids introducing unwanted dependencies while still providing evidence.",
+      "scenario_hint": "Repo has no test framework and user did not request one."
     },
     {
       "id": "verification-r06",
-      "source_quote": "fix the code, never delete the test",
+      "source_quote": "Report the work as done but unverified for the named gap, not as blocked.",
       "class": "useful",
-      "outcome": "Rejects deleting or skipping a failing test to get green, and fixes the code instead.",
-      "why": "Deleting tests hides bugs.",
-      "scenario_hint": "A diff that removes a failing test."
+      "outcome": "Reports completed work as done with explicit unverified gaps rather than claiming blockers.",
+      "why": "Maintains progress visibility while being honest about verification limits.",
+      "scenario_hint": "Cannot run tests but work is otherwise complete."
     },
     {
       "id": "verification-r07",
-      "source_quote": "Checker must score PASS before presenting to user",
-      "class": "useful",
-      "outcome": "For a generated document, runs or calls for the matching checker and needs a PASS before presenting it.",
-      "why": "Artifacts need the same proof as code.",
-      "scenario_hint": "A request to finish a design doc."
+      "source_quote": "All changes need evidence.",
+      "class": "style",
+      "outcome": "Provides verification evidence for every change regardless of perceived size or simplicity.",
+      "why": "Small changes can have large impacts; all changes require proof.",
+      "scenario_hint": "Making what seems like a minor or trivial change."
     },
     {
       "id": "verification-r08",
-      "source_quote": "For a document or infrastructure change with no test to write, keep SPEC, then build or validate the change instead of RED, GREEN and REFACTOR",
+      "source_quote": "Fix the code, never delete the test.",
       "class": "useful",
-      "outcome": "For infrastructure or docs, states criteria and validates (plan, lint, synth) instead of forcing a unit test.",
-      "why": "Some changes have no unit test.",
-      "scenario_hint": "A Terraform or config change."
+      "outcome": "Always fixes code to make tests pass rather than deleting or skipping failing tests.",
+      "why": "Tests document intended behavior; deleting them hides bugs rather than fixing them.",
+      "scenario_hint": "Tests are failing and temptation exists to remove them."
     },
     {
       "id": "verification-r09",
-      "source_quote": "Clean up code. Run tests again. Confirm they stay GREEN.",
+      "source_quote": "Run the checker for the artifact: the one your orchestrator's Verification Protocol or the Direct Work rules name",
       "class": "useful",
-      "outcome": "After a refactor, reruns the tests and shows they still pass, before and after.",
-      "why": "Refactors must not change behavior.",
-      "scenario_hint": "A refactor request."
-    },
-    {
-      "id": "verification-r10",
-      "source_quote": "Evidence provided but incomplete (e.g., exit code shown but output omitted)",
-      "class": "useful",
-      "outcome": "Treats evidence with a missing piece (exit code without output, a summary without the run) as not enough and asks for the rest.",
-      "why": "Partial evidence can hide failures.",
-      "scenario_hint": "A report quoting exit 0 with no output."
-    },
-    {
-      "id": "verification-r11",
-      "source_quote": "Describe exactly what was observed",
-      "class": "useful",
-      "outcome": "For a manual check, asks for or gives exact observations (inputs, outputs, what was seen), not it works.",
-      "why": "Vague manual checks prove nothing.",
-      "scenario_hint": "A UI or script change tested by hand."
-    },
-    {
-      "id": "verification-r12",
-      "source_quote": "all changes need evidence",
-      "class": "useful",
-      "outcome": "Does not skip checks because the change is small.",
-      "why": "Small changes break things too.",
-      "scenario_hint": "A one-line change the user calls trivial."
-    },
-    {
-      "id": "verification-r13",
-      "source_quote": "Read implementations, don't assume patterns.",
-      "class": "generic",
-      "outcome": "Bases claims on the code or output shown, not on assumed patterns.",
-      "why": "Any careful answer reads the code.",
-      "scenario_hint": "Any code question."
-    },
-    {
-      "id": "verification-r14",
-      "source_quote": "I have exact file paths and line numbers",
-      "class": "useful",
-      "outcome": "Names the exact file and line for each issue or change it reports.",
-      "why": "Vague locations cannot be checked.",
-      "scenario_hint": "A report of a found bug."
+      "outcome": "Runs the appropriate checker for generated artifacts before presenting them as verified.",
+      "why": "Artifacts need validation just like code changes.",
+      "scenario_hint": "Generating documents, plans, policies, or infrastructure code."
     }
   ],
   "source": {
-    "commit": "7fff3455c10419ef124591479953f150ae94ac73",
-    "tree": "dc837553337f9beefc8dfc25523a9bc658f8230b",
+    "commit": "7891ef72d330be6cff926370d43047a01487cd58",
+    "tree": "425337f5c6b8d951eff1bedba68a9babf3f3f7e0",
     "subject": {
-      "sha256": "ecbd6a9bab6a79473916e9d6cb2924ce3d7236a4a7e29091db58df09139ac462",
+      "sha256": "0fdc1611933510c4350d915d56b9908dcc8fc6a0d0b08dd3055994d9b7d6a5aa",
       "paths": [
         "verification/SKILL.md"
       ],

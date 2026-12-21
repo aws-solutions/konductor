@@ -2,107 +2,99 @@
   "format_version": 1,
   "skill": "kiro-requirements-generation",
   "skill_md_sha256": "023e5352b065f45e61ff9217a802bf930fa4c70ab51a187ef56ce21be216da73",
-  "request_context": "A request to turn approved user stories for one feature into a requirements document that a design and build team can work from, with testable acceptance criteria.",
+  "request_context": "Requests to write a requirements document with EARS-format acceptance criteria from approved user stories, or a bugfix analysis document from a bug report.",
   "rules": [
     {
       "id": "kiro-requirements-generation-r01",
-      "source_quote": "No vague terms without measurable values",
+      "source_quote": "Every acceptance criterion MUST use one of these patterns.",
       "class": "useful",
-      "outcome": "Vague qualities such as fast, many or secure are replaced with measurable values (a time, a count, a status code), and any value the source stories did not supply is marked as an assumption to confirm.",
-      "why": "A criterion without a number cannot be tested, and an invented number looks like a commitment.",
-      "scenario_hint": "The user stories say things like 'the page should load fast' and 'support many users'."
+      "outcome": "Checks each criterion against the six allowed patterns and rejects or rewrites any that do not match.",
+      "why": "Ensures consistency and testability across all requirements; unstructured criteria are ambiguous.",
+      "scenario_hint": "A user provides acceptance criteria written in free-form prose that need conversion to a standard format."
     },
     {
       "id": "kiro-requirements-generation-r02",
-      "source_quote": "Add edge case criteria that may not be in the original stories (error handling, boundary conditions, concurrent access)",
+      "source_quote": "Every criterion MUST contain the keyword `SHALL`",
       "class": "useful",
-      "outcome": "Beyond the happy path in the stories, the requirements cover relevant failure cases and boundaries, such as invalid input, empty states and simultaneous changes to the same item.",
-      "why": "Stories usually describe success; the build team still has to decide the rest.",
-      "scenario_hint": "The stories describe only the successful flow of creating and editing records."
+      "outcome": "Verifies the presence of the mandatory keyword in every acceptance criterion before finalizing the document.",
+      "why": "The keyword transforms a suggestion into a binding requirement that can be verified.",
+      "scenario_hint": "Reviewing a draft requirements document before delivery to stakeholders."
     },
     {
       "id": "kiro-requirements-generation-r03",
-      "source_quote": "Missing error/failure scenarios for a requirement that involves external calls or user input",
+      "source_quote": "Each requirement maps to one user story and names it on its `**Source:**` line.",
       "class": "useful",
-      "outcome": "Every requirement that takes user input or calls an outside service also states what the system does when the input is invalid or the outside service fails.",
-      "why": "Unspecified failure behaviour gets decided ad hoc during implementation.",
-      "scenario_hint": "A story where users upload a file that is then sent to a third-party scanning service."
+      "outcome": "Adds a Source line to every requirement that cites the ID of the user story it derives from.",
+      "why": "Maintains traceability from implementation back to the original product intent.",
+      "scenario_hint": "Converting a set of approved user stories into formal requirements."
     },
     {
       "id": "kiro-requirements-generation-r04",
-      "source_quote": "Preserve the original user story statement",
+      "source_quote": "Make the response more specific than the original Then — add concrete values, status codes, timeouts, and identifiers",
       "class": "useful",
-      "outcome": "The original who, what and why of each user story is kept with its requirement, not rewritten or dropped.",
-      "why": "Readers can see the intent behind each requirement and check it against the source.",
-      "scenario_hint": "Several approved stories are supplied, each written as a role, a wanted capability and a benefit."
+      "outcome": "Expands vague Then-clauses with measurable details like exact numbers, named errors, and time limits.",
+      "why": "Transforms untestable prose into verifiable, implementation-ready specifications.",
+      "scenario_hint": "A user story's acceptance criterion says 'the system responds quickly' without defining 'quickly'."
     },
     {
       "id": "kiro-requirements-generation-r05",
-      "source_quote": "Each requirement maps to one user story",
-      "class": "useful",
-      "outcome": "Each requirement traces back to one source story, and every in-scope story ends up in some requirement.",
-      "why": "Traceability both ways shows what is covered and what was invented.",
-      "scenario_hint": "Three to five stories are supplied and the user wants a complete requirements document."
+      "source_quote": "Feature directory name is kebab-case",
+      "class": "style",
+      "outcome": "Formats the directory name using only lowercase letters, numbers, and hyphens.",
+      "why": "Establishes a consistent naming convention for file system paths across artifacts.",
+      "scenario_hint": "Creating the output directory for a new feature named 'User Authentication & SSO'."
     },
     {
       "id": "kiro-requirements-generation-r06",
-      "source_quote": "filter to only those in scope for this invocation's feature before continuing",
+      "source_quote": "Write the Glossary: every system name and domain term the criteria use",
       "class": "useful",
-      "outcome": "When the supplied stories belong to several features, only the stories for the feature being specified are turned into requirements, and the others are left out or noted for separate documents.",
-      "why": "Mixing features makes the document unusable as a single source of truth for one design.",
-      "scenario_hint": "The user pastes stories for two different features but asks for the requirements of one of them."
+      "outcome": "Defines each capitalized term used in acceptance criteria in a central glossary section.",
+      "why": "Eliminates ambiguity by establishing a single definition for each term used throughout the document.",
+      "scenario_hint": "Acceptance criteria reference 'the Monitoring Service' and 'baseline configuration record' without prior definitions."
     },
     {
       "id": "kiro-requirements-generation-r07",
-      "source_quote": "Acceptance criteria describe implementation details instead of observable behavior",
+      "source_quote": "WHEN [event], THE [system] SHALL [response]",
       "class": "useful",
-      "outcome": "Criteria describe behaviour that an outside observer can see or test, not how it should be built internally (no choice of table, class or framework).",
-      "why": "Implementation choices belong in the design and constrain it too early here.",
-      "scenario_hint": "The stories mention a specific database and queue technology in passing."
+      "outcome": "Writes acceptance criteria triggered by external events using the event-driven EARS template.",
+      "why": "Separates the trigger from the required behavior, making the cause-and-effect relationship explicit.",
+      "scenario_hint": "Describing system behavior that initiates when a user submits a form or an external signal arrives."
     },
     {
       "id": "kiro-requirements-generation-r08",
-      "source_quote": "Untestable criteria — no measurable outcome or observable behavior",
-      "class": "generic",
-      "outcome": "Each criterion names a condition and an observable result, so a tester can say clearly whether it is met.",
-      "why": "Acceptance criteria exist to be checked.",
-      "scenario_hint": "Any request to write requirements from user stories."
+      "source_quote": "WHILE [precondition], WHEN [trigger], THE [system] SHALL [response]",
+      "class": "useful",
+      "outcome": "Combines a precondition with a trigger using the complex EARS pattern for requirements that need both.",
+      "why": "Captures requirements that only apply when a state holds and an event occurs within that state.",
+      "scenario_hint": "A requirement applies only while the system is in maintenance mode and a user attempts an operation."
     },
     {
       "id": "kiro-requirements-generation-r09",
-      "source_quote": "Every criterion MUST contain the keyword `SHALL`",
-      "class": "style",
-      "outcome": "Each acceptance criterion states the required behaviour as a firm obligation using the word 'shall'.",
-      "why": "",
-      "scenario_hint": "Any request to write requirements from user stories."
+      "source_quote": "IF the API rate limit is exceeded, THEN THE system SHALL return a 429 status code with a Retry-After header indicating the reset time in seconds",
+      "class": "useful",
+      "outcome": "Structures error-handling requirements using the unwanted behavior EARS pattern with specific codes.",
+      "why": "Provides a concrete example of mapping a failure scenario to a precise, testable specification.",
+      "scenario_hint": "Defining how the system must behave when an external service rejects a request due to throttling."
     },
     {
       "id": "kiro-requirements-generation-r10",
-      "source_quote": "Every criterion uses one of the 6 EARS patterns",
-      "class": "style",
-      "outcome": "Each criterion has a consistent shape: an optional leading condition (an event, a state, an option or a failure) followed by the required response.",
-      "why": "",
-      "scenario_hint": "Any request to write requirements from user stories."
+      "source_quote": "Every Unchanged Behavior item uses `SHALL CONTINUE TO`, with at least one per changed code path",
+      "class": "useful",
+      "outcome": "Writes regression-prevention items that explicitly preserve existing correct behavior alongside the fix.",
+      "why": "Protects nearby functionality from unintended side effects when fixing the reported bug.",
+      "scenario_hint": "A bug fix modifies a shared validation function; the unchanged behavior section must specify that other callers still work."
     },
     {
       "id": "kiro-requirements-generation-r11",
-      "source_quote": "Directory names MUST be kebab-case",
-      "class": "style",
-      "outcome": "The requirements are saved in a per-feature location whose folder name is a short, lowercase, hyphen-separated name derived from the feature.",
-      "why": "",
-      "scenario_hint": "The feature is called 'Network Monitoring Dashboard' and the user does not give a path."
-    },
-    {
-      "id": "kiro-requirements-generation-r12",
-      "source_quote": "2-4 sentence summary of the feature, its purpose, and the primary user persona it serves",
-      "class": "style",
-      "outcome": "The document opens with a few sentences on what the feature is for and who mainly uses it, and says which source stories it came from.",
-      "why": "",
-      "scenario_hint": "Any request to write requirements from user stories."
+      "source_quote": "Read the code the report names before writing, so each condition names real inputs and states.",
+      "class": "useful",
+      "outcome": "Examines the actual source code referenced in a bug report before writing the bugfix document.",
+      "why": "Ensures bugfix criteria reference actual variable names, types, and code paths rather than assumptions.",
+      "scenario_hint": "A bug report states that a function fails on empty input; checking the code reveals the actual parameter name and type."
     }
   ],
   "source": {
-    "commit": "1c7e0d1f5d60350a19b49625bdb8b4b93414fb96",
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
     "tree": "a85c146f7a221ad6a2ad4ecfe0b49bf215e169fb",
     "subject": {
       "sha256": "02d602f886fb83fdfee513350f05b471fada5009e87e97424e5eceea5836fa98",

@@ -15,22 +15,22 @@
       "note": "skill-evals queries.json #1"
     },
     {
+      "id": "design-quality-check-sel-load-2",
+      "prompt": "Run a quality gate on design/search-reindex.md: structural completeness (problem, requirements, solution overview, how it works, implementation plan, ADRs), plus KISS/YAGNI. Give a 1-5 score.",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
       "id": "design-quality-check-sel-load-3",
       "prompt": "I think my design doc over-engineers things, there's a plugin system nobody asked for. Check docs/payments-v2-design.md for unjustified complexity and anything else that'd block review.",
       "expect": "load",
       "note": "skill-evals queries.json #3"
     },
     {
-      "id": "design-quality-check-sel-load-6",
-      "prompt": "Our team requires a doc quality score of at least 3 before design review. Grade docs/design/audit-log.md against that and tell me what's dragging it down, with a suggestion per issue.",
+      "id": "design-quality-check-sel-load-4",
+      "prompt": "Score this doc's writing quality: hedge words, passive voice, circular reasoning like 'we chose X because X is best'. file is architecture/ingest-pipeline.md",
       "expect": "load",
-      "note": "skill-evals queries.json #6"
-    },
-    {
-      "id": "design-quality-check-sel-load-8",
-      "prompt": "is docs/design/feature-flags.md review-ready? I want an objective score, not a rewrite.",
-      "expect": "load",
-      "note": "skill-evals queries.json #8"
+      "note": "skill-evals queries.json #4"
     },
     {
       "id": "design-quality-check-sel-none-10",

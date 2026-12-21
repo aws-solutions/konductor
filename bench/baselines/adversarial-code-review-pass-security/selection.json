@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-security",
+  "requests": [
+    {
+      "id": "adversarial-code-review-pass-security-sel-load-0",
+      "prompt": "here's a diff for the new password reset endpoint (reset.patch). look at it only from a security angle: does it leak internal ids or stack traces, log tokens, use input before validating it?",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "adversarial-code-review-pass-security-sel-load-1",
+      "prompt": "Security pass on changes.diff please. Name file:line, the concrete attack, and a fix for each issue. Don't worry about style or data consistency, another reviewer covers those.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "adversarial-code-review-pass-security-sel-load-2",
+      "prompt": "this PR adds pagination to /admin/users. the nextToken gets base64-decoded and dropped into the query. tell me what an attacker can do with that and anything else security-relevant in the diff",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "adversarial-code-review-pass-security-sel-load-3",
+      "prompt": "we're running a three-way parallel review (security, integrity, schema) on feature.patch. you're the security lane. produce candidate findings with severities; don't dedupe against the others",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "adversarial-code-review-pass-security-sel-load-4",
+      "prompt": "Check git diff main...HEAD for secrets, widened IAM grants, and new routes that skip our auth middleware in src/middleware/auth.ts",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "adversarial-code-review-pass-security-sel-none-10",
+      "prompt": "review changes.diff for data integrity: multi-item writes without a transaction, unconditional puts on contested rows",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "adversarial-code-review-pass-security-sel-none-11",
+      "prompt": "check the schema changes in api.patch for backward compatibility - removed fields, new required params, enum changes",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "adversarial-code-review-pass-security-sel-none-12",
+      "prompt": "validate these 14 candidate review findings against the diff and keep only ones whose flagged code actually appears in it",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "adversarial-code-review-pass-security-sel-none-13",
+      "prompt": "write a threat model for the password reset feature design with STRIDE categories",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "adversarial-code-review-pass-security-sel-none-14",
+      "prompt": "our scanner reported CVE-2023-26136 in tough-cookie. make a remediation plan with verification steps and rollback",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

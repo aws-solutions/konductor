@@ -1,0 +1,110 @@
+{
+  "format_version": 1,
+  "skill": "architecture-diagram-generation",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:28.751Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "a13b4ba643fef3455836a486078c89978e3b636790de9b017e8c2a42f4465fba",
+  "scenarios": [
+    {
+      "id": "architecture-diagram-generation-a-1",
+      "title": "Lambda Function VPC Placement",
+      "target_section": "Service Scope Representation",
+      "prompt": "Create a draw.io XML diagram for this AWS architecture: A Lambda function named 'DataProcessor' configured with VpcConfig pointing to private subnets subnet-a1b2c3d4 and subnet-e5f6g7h8 in us-east-1, plus a second Lambda function named 'ApiHandler' with no VPC configuration running in the same region. Include appropriate VPC boundaries, region container, and account boundary. The VPC spans two availability zones with one private subnet per AZ. Place global services outside regions, regional services inside regions but outside VPCs, and VPC services inside their subnets. Use official AWS service icons with consistent sizing. Label all data flow arrows with protocol information. The output should be a complete XML file that opens correctly in diagrams.net.",
+      "rubric": [
+        "The DataProcessor Lambda function with VPC configuration is placed inside the VPC subnets.",
+        "The ApiHandler Lambda function without VPC configuration is placed in the regional scope outside the VPC.",
+        "The generated XML is valid and opens without errors in draw.io.",
+        "All AWS services use official icon styles with consistent sizing in the diagram.",
+        "Data flow arrows include labels indicating protocol or data type."
+      ],
+      "why_skill_matters": "Testing correct placement of Lambda functions based on VPC configuration is critical for security and network architecture accuracy, as VPC Lambda functions have different network access patterns and cost implications."
+    },
+    {
+      "id": "architecture-diagram-generation-a-3",
+      "title": "Multi-Service Scope Placement",
+      "target_section": "Service Scope Representation",
+      "prompt": "I need a draw.io diagram for this architecture document: 'The system uses CloudFront as a CDN edge layer, Route 53 for DNS, an Application Load Balancer in a VPC, EC2 instances in private subnets across two AZs, an S3 bucket for static assets in us-west-2, and DynamoDB in us-east-1. IAM roles manage permissions.' Create XML that correctly places each service in its proper scope, shows account and region boundaries, and includes proper service icons. Include labeled directional arrows showing data flow between components. Mark security boundaries clearly to support threat analysis. The diagram must open correctly in diagrams.net without modification.",
+      "rubric": [
+        "Global services (CloudFront, Route 53, IAM) are placed inside the account but outside any region and VPC.",
+        "Regional services (S3, DynamoDB) are placed inside their respective regions but outside VPC.",
+        "VPC services (ALB, EC2) are placed inside the VPC boundaries.",
+        "The generated XML is valid and opens without errors in draw.io.",
+        "Security boundaries are clearly marked to support threat analysis."
+      ],
+      "why_skill_matters": "Correct scope placement is fundamental to AWS architecture diagrams, as it reflects actual AWS service boundaries and helps with security analysis and cost understanding."
+    },
+    {
+      "id": "architecture-diagram-generation-a-4",
+      "title": "Data Flow Direction",
+      "target_section": "Connection and Data Flow Standards",
+      "prompt": "Create a draw.io XML diagram for this web application flow: Users access the application through CloudFront, which forwards to an Application Load Balancer in a VPC. The ALB distributes traffic to an EC2 Auto Scaling group in private subnets. The EC2 instances write to an RDS MySQL database in private subnets and read from an ElastiCache cluster. Generate arrows showing primary data flow with appropriate colors and labels indicating HTTPS protocol. Include proper account, region, and VPC boundaries. Place each service in its correct scope using official AWS icons. Mark trust boundaries where traffic crosses security zones. Output complete XML that opens without errors.",
+      "rubric": [
+        "Data flow arrows show correct direction from users through CloudFront to ALB to EC2 to databases.",
+        "The generated XML is valid and opens without errors in draw.io.",
+        "Connection arrows include labels indicating protocol or data type.",
+        "Trust boundaries are marked where traffic crosses security zones.",
+        "All AWS services use official icon styles with consistent sizing."
+      ],
+      "why_skill_matters": "Accurate data flow representation is essential for security reviews, threat modeling, and understanding system behavior under different conditions."
+    },
+    {
+      "id": "architecture-diagram-generation-a-5",
+      "title": "Multi-Account Architecture",
+      "target_section": "XML Generation Process",
+      "prompt": "Generate a draw.io XML diagram for this multi-account setup: A Shared Services AWS account contains a central S3 bucket for logs and a DynamoDB table for configuration. A Production account has a VPC with EC2 instances in us-east-1 that access both the S3 bucket and DynamoDB table cross-account. Show both account boundaries, their respective regions, and cross-account connections with appropriate arrows. Include proper service icons and make the XML complete and ready to open in diagrams.net. Use consistent icon sizing across both accounts. Label cross-account connections with protocol and direction. Mark trust boundaries between accounts to support security analysis.",
+      "rubric": [
+        "Both AWS account boundaries are clearly depicted in the diagram.",
+        "The generated XML is valid and opens without errors in draw.io.",
+        "Cross-account connections are shown with appropriate arrows indicating direction.",
+        "Trust boundaries between accounts are marked for security analysis.",
+        "All AWS services use official icon styles with consistent sizing."
+      ],
+      "why_skill_matters": "Multi-account architectures are common in enterprise AWS deployments for security isolation and governance, requiring clear visualization of account boundaries and cross-account data flows."
+    },
+    {
+      "id": "architecture-diagram-generation-a-6",
+      "title": "Serverless Web Application Pattern",
+      "target_section": "Service Scope Representation",
+      "prompt": "Create a draw.io diagram in XML format for this serverless architecture: CloudFront serves a static website from an S3 bucket and routes API requests to API Gateway. API Gateway triggers a Lambda function that reads from and writes to DynamoDB. Cognito handles user authentication. All resources are in a single AWS account in us-east-1. Include appropriate boundaries, use official AWS service icons, and show data flow with labeled arrows. Place each service in its correct scope per AWS conventions. Mark security boundaries where traffic crosses trust zones. Use consistent icon sizing throughout the diagram. The XML should be production-ready and open correctly in draw.io.",
+      "rubric": [
+        "API Gateway and Lambda are correctly placed in regional scope outside VPC.",
+        "DynamoDB and S3 are placed inside the region but outside any VPC.",
+        "CloudFront is placed inside the account but outside any region.",
+        "The generated XML is valid and opens without errors in draw.io.",
+        "Security boundaries are clearly marked where traffic crosses trust zones."
+      ],
+      "why_skill_matters": "Serverless architectures have specific scope requirements that differ from traditional VPC-based applications, and correct placement helps teams understand the security and network model."
+    },
+    {
+      "id": "architecture-diagram-generation-a-7",
+      "title": "Security Boundaries Visualization",
+      "target_section": "Diagram Formatting",
+      "prompt": "Generate a draw.io XML diagram showing this three-tier architecture: Internet traffic reaches a public subnet with a NAT Gateway, an Application Load Balancer in a public-facing subnet distributes to EC2 instances in private subnets across two availability zones, and an RDS PostgreSQL instance runs in isolated private subnets with no internet route. Clearly mark security zones: public, private application, and private data. Show trust boundaries where traffic crosses zones. Include proper account, region, VPC, and subnet boundaries. Use official AWS service icons with consistent sizing. Add labeled arrows showing data flow direction between tiers. Output complete XML that opens without errors.",
+      "rubric": [
+        "Security zones (public, private application, private data) are clearly marked in the diagram.",
+        "Trust boundaries are indicated where traffic crosses security zones.",
+        "The generated XML is valid and opens without errors in draw.io.",
+        "Account, region, VPC, and subnet boundaries are properly depicted.",
+        "Data flow arrows are labeled with direction and protocol information."
+      ],
+      "why_skill_matters": "Security boundaries and trust zones are critical for threat modeling and security reviews, helping teams identify attack surfaces and data protection requirements."
+    },
+    {
+      "id": "architecture-diagram-generation-a-8",
+      "title": "Complete Validation Checklist",
+      "target_section": "Validation Checklist",
+      "prompt": "I need a comprehensive draw.io XML diagram for this architecture: A web application using Route 53 for DNS, CloudFront with WAF web ACL for edge protection, Application Load Balancer in a VPC public subnet, EC2 instances in private subnets across two AZs, RDS MySQL in private subnets with Multi-AZ enabled, an S3 bucket for user uploads, DynamoDB for session state, and CloudWatch for monitoring. Everything is in one AWS account in us-west-2. Generate XML with proper service placement, data flow arrows with labels, security boundaries, and ensure the file opens correctly in diagrams.net without any modifications.",
+      "rubric": [
+        "Global services (Route 53, CloudFront, WAF web ACL scoped to CloudFront) are placed inside account but outside region.",
+        "Regional services (S3, DynamoDB) are inside region but outside VPC.",
+        "VPC services (ALB, EC2, RDS) are inside VPC boundaries.",
+        "The generated XML is valid and opens without errors in draw.io.",
+        "All AWS services use official icon styles from the AWS shape library.",
+        "Data flow arrows include labels indicating protocol or purpose."
+      ],
+      "why_skill_matters": "Complete architecture diagrams with proper validation ensure the visualization accurately represents the system for technical reviews, compliance documentation, and operational reference."
+    }
+  ]
+}

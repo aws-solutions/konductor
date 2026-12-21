@@ -1,0 +1,133 @@
+{
+  "format_version": 1,
+  "skill": "architecture-diagram-generation",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:28.751Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "a13b4ba643fef3455836a486078c89978e3b636790de9b017e8c2a42f4465fba",
+  "scenarios": [
+    {
+      "id": "architecture-diagram-generation-b-1",
+      "title": "Event-Driven Order Processing with Lambda VPC Placement",
+      "target_section": "XML Generation Process",
+      "prompt": "Generate a draw.io XML diagram for this event-driven order processing system. The system uses API Gateway to receive order requests, which trigger a Lambda function that processes orders and writes to DynamoDB. The Lambda function has VPC configuration with subnets in us-east-1a and us-east-1b within a VPC named 'orders-vpc' (10.0.0.0/16). The Lambda needs VPC access to connect to an RDS PostgreSQL instance in private subnets for order validation. API Gateway is regional, DynamoDB is in us-east-1, and the architecture spans a single AWS account. Show proper service placement based on their networking scope.",
+      "rubric": [
+        "The Lambda function with VPC configuration is placed inside its subnets within the VPC boundary",
+        "The generated XML is valid and opens in draw.io without errors",
+        "RDS PostgreSQL is placed inside the VPC in private subnets",
+        "API Gateway is placed in the regional scope outside the VPC",
+        "DynamoDB is placed in the regional scope outside the VPC"
+      ],
+      "why_skill_matters": "This task tests the critical distinction between VPC-configured and non-VPC Lambda placement, ensuring the model correctly identifies which services belong in which scope based on their networking configuration."
+    },
+    {
+      "id": "architecture-diagram-generation-b-2",
+      "title": "Static Website with CloudFront and S3 Origin",
+      "target_section": "Service Scope Representation",
+      "prompt": "Create a draw.io XML diagram for a static website hosting architecture. The setup includes a CloudFront distribution with an S3 bucket origin hosting static assets (HTML, CSS, JS). The S3 bucket named 'company-website-assets' is in us-west-2 region. CloudFront uses an origin access control (OAC) to securely access the S3 bucket. Route 53 hosts the public hosted zone for the domain, and an ACM certificate in us-east-1 enables HTTPS. WAF is attached to the CloudFront distribution for protection. This is a single AWS account architecture. Generate XML that properly represents all services in their correct scopes.",
+      "rubric": [
+        "The generated XML is valid and opens in draw.io without errors",
+        "CloudFront is placed inside the account boundary but outside any region (global scope)",
+        "Route 53 is placed inside the account boundary but outside any region (global scope)",
+        "WAF web ACL scoped to CloudFront is placed in the global scope inside the account",
+        "S3 bucket is placed inside the us-west-2 region but outside the VPC",
+        "All AWS services use official AWS icons with appropriate sizing"
+      ],
+      "why_skill_matters": "This task tests understanding of global service placement (CloudFront, Route 53, CloudFront-scoped WAF) versus regional service placement (S3), which is critical for accurate architecture documentation."
+    },
+    {
+      "id": "architecture-diagram-generation-b-3",
+      "title": "Three-Tier Web Application with Private Database",
+      "target_section": "Connection and Data Flow Standards",
+      "prompt": "Generate a draw.io XML diagram for a three-tier web application. Users access the application through an Application Load Balancer in public subnets across two AZs. The ALB routes traffic to an ECS cluster running in private subnets, which connects to an RDS MySQL database in database subnets. The VPC is 10.1.0.0/16 with public subnets (10.1.1.0/24, 10.1.2.0/24), private subnets (10.1.3.0/24, 10.1.4.0/24), and database subnets (10.1.5.0/24, 10.1.6.0/24). Show user traffic in blue arrows flowing from internet through ALB to ECS to RDS. Include return traffic indicators. Label connections with protocols and ports (HTTPS:443 for user to ALB, HTTP:8080 for ALB to ECS, TCP:3306 for ECS to RDS). Single account architecture.",
+      "rubric": [
+        "The generated XML is valid and opens in draw.io without errors",
+        "User request data flow uses blue arrows showing direction from internet to ALB to ECS to RDS",
+        "Return traffic is indicated with dashed arrows",
+        "Connection labels include protocols and port numbers (HTTPS:443, HTTP:8080, TCP:3306)",
+        "ALB is placed in public subnets within the VPC",
+        "RDS is placed in database subnets within the VPC"
+      ],
+      "why_skill_matters": "This task tests the data flow visualization standards, ensuring arrows use correct colors, directions are properly indicated, return traffic is shown with dashed lines, and connections are labeled with protocols and ports for security analysis."
+    },
+    {
+      "id": "architecture-diagram-generation-b-4",
+      "title": "EKS Cluster with Monitoring Pipeline",
+      "target_section": "Connection and Data Flow Standards",
+      "prompt": "Create a draw.io XML diagram for an EKS-based container platform with centralized monitoring. The architecture includes an EKS cluster in a VPC with worker nodes in private subnets. Applications run as pods and send logs to CloudWatch Logs and metrics to CloudWatch. An ALB in public subnets routes external traffic to the EKS services. A Prometheus server scrapes metrics from pods (green arrows). Alert notifications flow to an SNS topic (red arrows). CloudWatch sends monitoring data to a monitoring dashboard (orange arrows). Include connection labels showing protocols and indicate data flow direction. Use color-coded arrows as specified: blue for primary data flow, green for internal service communication, red for alert flows, orange for monitoring data.",
+      "rubric": [
+        "The generated XML is valid and opens in draw.io without errors",
+        "Primary user data flow from internet through ALB to EKS uses blue arrows",
+        "Internal service communication from Prometheus to pods uses green arrows",
+        "Alert flows to SNS use red arrows",
+        "Monitoring/logging data to CloudWatch uses orange arrows",
+        "Connection labels include protocols where relevant"
+      ],
+      "why_skill_matters": "This task tests proper use of color-coded arrows for different data flow types, ensuring the model distinguishes primary flows, internal communication, alerts, and monitoring data as specified in the skill standards."
+    },
+    {
+      "id": "architecture-diagram-generation-b-5",
+      "title": "Multi-Region Active-Active Deployment",
+      "target_section": "Diagram Formatting",
+      "prompt": "Generate a draw.io XML diagram for a multi-region active-active web application. The architecture spans us-east-1 and eu-west-1 regions. Each region has an ALB in public subnets, EC2 instances in private subnets, and an RDS PostgreSQL database with cross-region read replicas. Route 53 routes users to the nearest region with health checks. Data replication flows between the two RDS instances. Use blue arrows for us-east-1 traffic flows and red arrows for eu-west-1 traffic flows to distinguish multi-region patterns. Show cross-region database replication with labeled dashed lines. Include a descriptive diagram title positioned at the top. Each region should be clearly bounded with proper spacing and alignment.",
+      "rubric": [
+        "The generated XML is valid and opens in draw.io without errors",
+        "A descriptive diagram title is positioned at the top of the diagram",
+        "Color-coded relationships distinguish multi-region traffic (blue for us-east-1, red for eu-west-1)",
+        "Regional boundaries are clearly depicted with proper spacing",
+        "Cross-region database replication is shown with dashed lines and labels",
+        "Each region contains its VPC with public and private subnets"
+      ],
+      "why_skill_matters": "This task tests the use of color-coded relationships for complex multi-region scenarios and ensures proper diagram formatting with clear titles, regional separation, and labeled cross-region connections."
+    },
+    {
+      "id": "architecture-diagram-generation-b-6",
+      "title": "Microservices with API Gateway and Service Mesh",
+      "target_section": "Architecture Organization",
+      "prompt": "Create a draw.io XML diagram for a microservices architecture. The system uses API Gateway as the entry point, routing to multiple Lambda functions and ECS services. The microservices communicate via an AWS App Mesh service mesh. The architecture includes: Order Service (ECS in private subnets), Payment Service (Lambda with VPC config in private subnets), Inventory Service (Lambda without VPC, regional), and Notification Service (Lambda without VPC, regional). Each service has its own logical grouping with intermittent line boxes. Show clear account and VPC boundaries. Mark the trust boundary where external traffic enters via API Gateway. Use proper spacing and alignment for professional formatting. Single AWS account in us-east-1.",
+      "rubric": [
+        "The generated XML is valid and opens in draw.io without errors",
+        "Account boundary is clearly depicted even for single account",
+        "VPC boundary is clearly shown",
+        "Logical grouping of services is shown with boxes and intermittent lines",
+        "Payment Service Lambda with VPC config is placed inside private subnets",
+        "Inventory and Notification Service Lambdas without VPC are placed in regional scope",
+        "Trust boundary is marked where external traffic enters via API Gateway"
+      ],
+      "why_skill_matters": "This task tests architecture organization standards including account boundaries, VPC boundaries, logical service grouping, and trust boundary identification for security analysis."
+    },
+    {
+      "id": "architecture-diagram-generation-b-7",
+      "title": "Hybrid Architecture with Direct Connect",
+      "target_section": "Security Boundaries Visualization",
+      "prompt": "Generate a draw.io XML diagram for a hybrid cloud architecture connecting on-premises data center to AWS. The setup includes a Direct Connect gateway and a Direct Connect connection to a VPC in us-east-1. The VPC (10.0.0.0/16) has public subnets with a NAT Gateway, private subnets with EC2 instances, and a Site-to-Site VPN as backup. An on-premises data center (192.168.1.0/24) connects via Direct Connect. Clearly mark security boundaries: internet boundary at the VPC internet gateway, the Direct Connect link, and the VPN connection. Show trust boundaries where data crosses between on-premises and AWS. Label all connections with protocols and indicate data flow direction. The diagram should support threat modeling workflows.",
+      "rubric": [
+        "The generated XML is valid and opens in draw.io without errors",
+        "Security boundaries are clearly marked (internet boundary, Direct Connect, VPN)",
+        "Trust boundaries are clearly marked where data crosses between on-premises and AWS",
+        "All connections are labeled with protocols",
+        "Data flow direction is indicated with arrows",
+        "VPC contains public subnets with NAT Gateway and private subnets with EC2 instances"
+      ],
+      "why_skill_matters": "This task tests security boundary visualization, ensuring the model marks trust boundaries and security zones to support threat modeling workflows for hybrid architectures."
+    },
+    {
+      "id": "architecture-diagram-generation-b-8",
+      "title": "Data Lake with Analytics Pipeline",
+      "target_section": "Validation Checklist",
+      "prompt": "Create a draw.io XML diagram for a data lake architecture on AWS. Raw data lands in an S3 bucket (us-east-1) via Kinesis Data Firehose. AWS Glue crawlers catalog the data in the Glue Data Catalog. Athena queries the data, and QuickSight visualizes results. A Lambda function triggers Glue ETL jobs when new data arrives - this Lambda has VPC configuration in private subnets to access an RDS metadata store. Step Functions orchestrates the ETL pipeline. CloudTrail logs API calls. Generate complete XML that includes all required elements: valid structure, official AWS icons for all services, proper scope placement (S3 regional, Glue regional, Lambda VPC in subnets, Step Functions regional, CloudTrail global), clear data flow arrows with labels, proper boundaries, and professional formatting. The diagram should open in draw.io without errors.",
+      "rubric": [
+        "The generated XML is valid and opens in draw.io without errors",
+        "All AWS services use official icons with consistent sizing",
+        "Lambda with VPC config is placed inside private subnets",
+        "S3, Glue, Athena, Step Functions are placed in regional scope outside VPC",
+        "CloudTrail is placed in global scope inside account but outside region",
+        "Data flow arrows show correct direction with labels",
+        "All IDs in the XML are unique",
+        "Proper parent-child relationships are maintained in the XML structure"
+      ],
+      "why_skill_matters": "This task tests comprehensive validation of all output requirements, ensuring the model produces complete, valid XML with proper service placement, official icons, unique IDs, and correct parent-child relationships."
+    }
+  ]
+}

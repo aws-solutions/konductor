@@ -1,0 +1,280 @@
+{
+  "format_version": 1,
+  "skill": "system-design-patterns",
+  "batch": "b",
+  "rules": {
+    "system-design-patterns-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "system-design-patterns-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "system-design-patterns-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "system-design-patterns-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "system-design-patterns-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "system-design-patterns-r06": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "system-design-patterns-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "system-design-patterns-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "system-design-patterns-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "system-design-patterns-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "system-design-patterns-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "system-design-patterns-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r09"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r11"
+      }
+    },
+    "system-design-patterns-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r08"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r10"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r11"
+      }
+    },
+    "system-design-patterns-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r09"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r10"
+      }
+    },
+    "system-design-patterns-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r08"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r11"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r04"
+      }
+    },
+    "system-design-patterns-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r11"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r07"
+      }
+    },
+    "system-design-patterns-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r10"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r11"
+      }
+    },
+    "system-design-patterns-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r08"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r11"
+      }
+    },
+    "system-design-patterns-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r07"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r10"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "system-design-patterns-r11"
+      }
+    }
+  }
+}

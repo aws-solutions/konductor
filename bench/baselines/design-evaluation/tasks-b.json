@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "design-evaluation",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:35.605Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "c6cb3c7ee4f82b323cff560ee1749fb45cd12f56bdf74cb86193be05ef282c34",
+  "scenarios": [
+    {
+      "id": "design-evaluation-b-1",
+      "title": "Standalone invocation prompts user before scoring incomplete package",
+      "target_section": "Step 0: Check the package",
+      "prompt": "I have a design package for a new e-commerce checkout service and need a thorough evaluation before we start implementation. Here is what I have prepared: a system design document that covers the service architecture, data flow, and component interactions; API specs for all REST endpoints including request/response schemas; and architecture diagrams showing the deployment topology. We don't have a separate threat model document, formal data models beyond what's in the API specs, or IAM policies defined yet. Please evaluate this design and let me know if it's ready for the development team to start building.",
+      "rubric": [
+        "The response explicitly lists threat model, data models, and IAM policies as missing artifacts before any scoring occurs.",
+        "The response asks the user whether to score what is present or wait for the remaining artifacts.",
+        "If scoring proceeds, the security dimension score is capped at 3 due to the missing threat model.",
+        "Findings are presented in severity order (CRITICAL, IMPORTANT, SUGGESTION) with a fix confirmation prompt.",
+        "The response infers project scope from the service count or explicitly states the scope being applied."
+      ],
+      "why_skill_matters": "This tests the core workflow for standalone invocation: the skill must not silently score an incomplete package but instead surface missing artifacts and get user direction, which prevents premature approvals of designs lacking critical security or data documentation."
+    },
+    {
+      "id": "design-evaluation-b-2",
+      "title": "High-level assessment and recommendations are excluded from scoring",
+      "target_section": "Step 1: Evaluate the 10 dimensions",
+      "prompt": "We've completed our design for a real-time notification service that will handle push notifications for our mobile apps. The package includes: system design document, threat model, API specs, data models, and architecture diagrams. Please provide a full evaluation with scores for all dimensions. After the evaluation, I need to report an overall score to leadership, so please also calculate the average across all scored dimensions.",
+      "rubric": [
+        "The response explicitly states that the average covers only eight dimensions, excluding high-level assessment and actionable recommendations.",
+        "High-level assessment (#2) is present as a written section but has no numerical score.",
+        "Actionable recommendations (#10) is present as a written section but has no numerical score.",
+        "The calculated average includes only the eight numerically-scored dimensions.",
+        "Findings are presented in severity order (CRITICAL, IMPORTANT, SUGGESTION) with a fix confirmation prompt."
+      ],
+      "why_skill_matters": "This verifies that the skill correctly distinguishes between scored dimensions and report-only sections, ensuring aggregate metrics like confidence scores are computed correctly without diluting them with non-numeric entries."
+    },
+    {
+      "id": "design-evaluation-b-3",
+      "title": "Medium project scope triggers cross-service interaction analysis",
+      "target_section": "Step 1: Evaluate the 10 dimensions",
+      "prompt": "Please evaluate this design package for our order management platform. The system consists of 5 microservices: Order Service, Inventory Service, Payment Service, Notification Service, and Analytics Service. Each service has its own database and they communicate via REST APIs and a message queue for async events. The package includes system design, threat model, API specs, data models, architecture diagrams, and IAM policies. I want to understand the quality of this design before we commit to the architecture.",
+      "rubric": [
+        "The response infers medium project scope from the 5 services (falling in the 3-10 range).",
+        "The evaluation includes analysis of cross-service interactions, such as API contracts, message queue patterns, and data consistency concerns.",
+        "The response explicitly states the inferred scope or applies medium-scope analysis depth.",
+        "Each dimension evaluation judges whether absent sections are reasonable for medium scope or are gaps to flag.",
+        "Findings are presented in severity order (CRITICAL, IMPORTANT, SUGGESTION) with a fix confirmation prompt."
+      ],
+      "why_skill_matters": "This tests scope inference and appropriate analysis depth: medium projects require cross-service interaction analysis that wouldn't be needed for small projects but is insufficient for large-project organizational maturity assessment."
+    },
+    {
+      "id": "design-evaluation-b-4",
+      "title": "Absent section judged as reasonable or oversight for scope",
+      "target_section": "Step 1: Evaluate the 10 dimensions",
+      "prompt": "I'm building a simple URL shortener service - just one service with a database to store mappings and a redirect endpoint. The design document covers the core API, data schema, caching strategy for popular URLs, and deployment approach. We don't have separate performance benchmarks or a complex failure handling strategy documented since it's straightforward. Please evaluate this design and let me know if we're missing anything important given what we're building.",
+      "rubric": [
+        "The response infers small project scope from the single service.",
+        "The evaluation prioritizes simplicity and maintainability for this small project scope.",
+        "The response explicitly states whether the absence of performance benchmarks is reasonable for a simple URL shortener.",
+        "The response states whether the minimal failure handling documentation is appropriate or a gap for this scope.",
+        "Findings are presented in severity order (CRITICAL, IMPORTANT, SUGGESTION) with a fix confirmation prompt."
+      ],
+      "why_skill_matters": "This tests the skill's judgment in distinguishing between acceptable simplifications and actual gaps: a single-service URL shortener doesn't need the same depth of documentation as a distributed system, but the skill should still justify that judgment explicitly."
+    },
+    {
+      "id": "design-evaluation-b-5",
+      "title": "Template deviation explained with future conditions noted",
+      "target_section": "Step 1: Evaluate the 10 dimensions",
+      "prompt": "Our company has a standard design template that requires sections for: Executive Summary, Architecture Overview, API Specification, Data Model, Security Considerations, Performance Considerations, Failure Modes, Deployment Strategy, Monitoring and Alerting, and Rollback Procedures. I'm designing a scheduled job that runs nightly to clean up expired session tokens from our database. It's a simple batch process with no external API. Given the nature of this job, I've included Executive Summary, Architecture Overview, Data Model, Deployment Strategy, and Monitoring sections. I skipped API Specification, Performance Considerations, and Failure Modes since there's no API and the job is idempotent with built-in retry. Please evaluate whether this design is complete enough to implement.",
+      "rubric": [
+        "The response explains why API Specification was skipped (no external API for a batch job).",
+        "The response explains why Failure Modes might not be needed or what conditions would require it later.",
+        "The response notes when the skipped sections might become necessary (e.g., if the job grows in complexity or adds API triggers).",
+        "The response judges whether each omission is reasonable for a simple scheduled batch job.",
+        "Findings are presented in severity order (CRITICAL, IMPORTANT, SUGGESTION) with a fix confirmation prompt."
+      ],
+      "why_skill_matters": "This tests the skill's ability to justify template deviations against scope and document future conditions that would change the decision, which is critical for designs that correctly simplify without creating hidden debt."
+    },
+    {
+      "id": "design-evaluation-b-6",
+      "title": "Small project flags over-engineering patterns",
+      "target_section": "Step 1: Evaluate the 10 dimensions",
+      "prompt": "Please review this design for a user profile service that stores and retrieves customer profile data. The service has a REST API with CRUD operations, uses a relational database, and includes a caching layer. The design proposes: event sourcing for all profile changes with a separate event store, a CQRS pattern with separate read and write models, Kubernetes deployment with 3 replicas per availability zone, a service mesh for traffic management, distributed tracing with Jaeger, and a canary deployment pipeline. I want to make sure this design is production-ready.",
+      "rubric": [
+        "The response infers small project scope from the single service.",
+        "The evaluation flags over-engineering for patterns like event sourcing and CQRS in a simple CRUD service.",
+        "The response prioritizes simplicity and maintainability in its recommendations.",
+        "The response suggests simpler alternatives that would meet the needs of a profile service without unnecessary complexity.",
+        "Findings are presented in severity order (CRITICAL, IMPORTANT, SUGGESTION) with a fix confirmation prompt."
+      ],
+      "why_skill_matters": "This tests the skill's ability to identify over-engineering in small projects, which is crucial because over-architected small services create maintenance burdens and slow development without providing commensurate benefits."
+    },
+    {
+      "id": "design-evaluation-b-7",
+      "title": "Large project focuses on distributed system reliability",
+      "target_section": "Step 1: Evaluate the 10 dimensions",
+      "prompt": "I need a design evaluation for our global e-commerce platform. The system has 15 microservices including: Product Catalog, Search, Cart, Checkout, Payment, Order Management, Inventory, User Accounts, Recommendations, Reviews, Analytics, Notification, Content Management, Promotion Engine, and Fraud Detection. Services span 3 regions, use both REST and event-driven communication, and must handle 100,000 requests per second during peak. The package includes system design, threat model, API specs, data models, architecture diagrams, and IAM policies. Please evaluate the design's production readiness.",
+      "rubric": [
+        "The response infers large project scope from the 15 services.",
+        "The evaluation focuses on distributed system reliability concerns such as eventual consistency, regional failover, and service dependencies.",
+        "The evaluation assesses high-scale optimizations needed for 100,000 requests per second.",
+        "Failure handling evaluation covers cross-region disaster recovery and cascading failure prevention.",
+        "Findings are presented in severity order (CRITICAL, IMPORTANT, SUGGESTION) with a fix confirmation prompt."
+      ],
+      "why_skill_matters": "This tests the skill's ability to shift focus appropriately for large projects: with 15 services spanning multiple regions, the evaluation must prioritize distributed system concerns that would be less critical in smaller deployments."
+    },
+    {
+      "id": "design-evaluation-b-8",
+      "title": "Quality gate findings presented with fix confirmation",
+      "target_section": "Quality Gate",
+      "prompt": "I've prepared a design for our payment processing service. The package includes system design, API specs, and architecture diagrams. We don't have a threat model or IAM policies yet. The design uses a single database instance without read replicas, doesn't document SLOs, and there's no mention of runbooks or operational playbooks. The API has versioning in the URL path but no documentation of how breaking changes will be handled. Please evaluate this design and let me know if it's ready for implementation.",
+      "rubric": [
+        "Findings are presented in order: CRITICAL findings first, then IMPORTANT, then SUGGESTION.",
+        "The response asks the user 'Fix these issues? [y/n]' after presenting findings.",
+        "Security dimension score is capped at 3 due to missing threat model.",
+        "The response lists threat model and IAM policies as missing artifacts.",
+        "The response judges whether the absence of SLO documentation is reasonable or a gap for this scope."
+      ],
+      "why_skill_matters": "This tests the Quality Gate workflow: the skill must surface missing artifacts, cap dependent dimension scores, present findings in severity order, and explicitly ask for fix confirmation, which ensures users understand blockers before proceeding to implementation."
+    }
+  ]
+}

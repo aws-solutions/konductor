@@ -1,0 +1,244 @@
+{
+  "format_version": 1,
+  "skill": "constraints",
+  "batch": "a",
+  "rules": {
+    "constraints-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "constraints-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "constraints-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "constraints-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "constraints-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "constraints-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "constraints-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "constraints-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "constraints-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "constraints-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "constraints-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "constraints-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "constraints-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "constraints-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "constraints-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "constraints-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "constraints-r09"
+      }
+    },
+    "constraints-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "constraints-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "constraints-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "constraints-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "constraints-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "constraints-r11"
+      }
+    },
+    "constraints-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "constraints-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "constraints-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "constraints-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "constraints-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "constraints-r10"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "constraints-r11"
+      }
+    },
+    "constraints-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "constraints-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "constraints-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "constraints-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "constraints-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "constraints-r08"
+      }
+    },
+    "constraints-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "constraints-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "constraints-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "constraints-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "constraints-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "constraints-r11"
+      }
+    },
+    "constraints-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "constraints-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "constraints-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "constraints-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "constraints-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "constraints-r11"
+      }
+    },
+    "constraints-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "constraints-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "constraints-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "constraints-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "constraints-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "constraints-r09"
+      }
+    },
+    "constraints-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "constraints-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "constraints-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "constraints-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "constraints-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "constraints-r11"
+      }
+    }
+  }
+}

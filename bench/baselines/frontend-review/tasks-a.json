@@ -1,0 +1,139 @@
+{
+  "format_version": 1,
+  "skill": "frontend-review",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:40.233Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "86f326d35b8dbfdb4833b20aaa366b7d66daf61d69fe3b67c097f3191ac5576f",
+  "scenarios": [
+    {
+      "id": "frontend-review-a-1",
+      "title": "Native HTML input instead of Cloudscape component",
+      "target_section": "Quality Gate",
+      "prompt": "Review the following React component diff for a user profile form. The developer has implemented a simple email input field that updates local state when changed. Assess whether this implementation follows our team's component library standards and identify any concerns about the approach used for the input element itself. The diff shows a new file being added to handle user email collection during onboarding.\n\n```diff\n+import React, { useState } from 'react';\n+\n+interface UserProfileFormProps {\n+  onSubmit: (email: string) => void;\n+}\n+\n+export function UserProfileForm({ onSubmit }: UserProfileFormProps) {\n+  const [email, setEmail] = useState('');\n+\n+  const handleSubmit = (e: React.FormEvent) => {\n+    e.preventDefault();\n+    onSubmit(email);\n+  };\n+\n+  return (\n+    <form onSubmit={handleSubmit}>\n+      <label htmlFor=\"email\">Email Address</label>\n+      <input\n+        id=\"email\"\n+        type=\"email\"\n+        value={email}\n+        onChange={(e) => setEmail(e.target.value)}\n+        placeholder=\"Enter your email\"\n+      />\n+      <button type=\"submit\">Continue</button>\n+    </form>\n+  );\n+}\n```",
+      "rubric": [
+        "The response identifies that native HTML input and button elements are used instead of Cloudscape components.",
+        "The response identifies that inline styles are not present in the code.",
+        "The response confirms that no any types are used in the production code.",
+        "The response does not flag test assertions since no tests are provided in the diff.",
+        "The response confirms there are no redundant type assertions in the code.",
+        "The response notes that no tests exist for the component.",
+        "The response does not comment on test behavior since no tests are provided."
+      ],
+      "why_skill_matters": "This task tests the core rule that native HTML elements must not be used when Cloudscape components are required. A reviewer must catch this fundamental violation that blocks approval."
+    },
+    {
+      "id": "frontend-review-a-2",
+      "title": "Inline styles applied to component elements",
+      "target_section": "Quality Gate",
+      "prompt": "A developer has added styling to a card component to customize its appearance for a dashboard widget. Review the changes below and evaluate whether the styling approach is appropriate for our codebase standards. Consider if there are any concerns about maintainability or consistency with our design system when examining how spacing and visual properties are applied.\n\n```diff\n+import React from 'react';\n+import { Box, Button, SpaceBetween } from '@cloudscape-design/components';\n+\n+interface DashboardCardProps {\n+  title: string;\n+  onAction: () => void;\n+}\n+\n+export function DashboardCard({ title, onAction }: DashboardCardProps) {\n+  return (\n+    <Box padding=\"l\">\n+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>\n+        <h2 style={{ fontSize: '18px', fontWeight: '600', color: '#000716' }}>{title}</h2>\n+        <Button\n+          onClick={onAction}\n+          style={{ padding: '8px 16px', borderRadius: '4px' }}\n+        >\n+          Take Action\n+        </Button>\n+      </div>\n+      <div style={{ borderTop: '1px solid #e9ebed', paddingTop: '12px' }}>\n+        <SpaceBetween direction=\"vertical\" size=\"s\">\n+          <span style={{ color: '#5f6b7a', fontSize: '14px' }}>Card content goes here</span>\n+        </SpaceBetween>\n+      </div>\n+    </Box>\n+  );\n+}\n```",
+      "rubric": [
+        "The response notes that native HTML elements like div, h2, and span are used alongside Cloudscape components.",
+        "The response identifies multiple instances of inline style attributes applied to elements including the wrapper div, heading, button, and content container.",
+        "The response confirms no any types appear in the code.",
+        "The response does not flag test assertions since no tests are in the diff.",
+        "The response confirms there are no redundant type assertions.",
+        "The response notes absence of tests for the component.",
+        "The response does not comment on test behavior since no tests are provided."
+      ],
+      "why_skill_matters": "Inline styles are a critical violation that undermines design system consistency. This task verifies the reviewer catches all instances of the style attribute pattern across multiple elements."
+    },
+    {
+      "id": "frontend-review-a-3",
+      "title": "Any type used in production form handler",
+      "target_section": "Quality Gate",
+      "prompt": "Review the following TypeScript file that handles form submission for a settings page. The developer needed to handle various field types and wrote flexible type definitions to accommodate different form structures. Evaluate the type safety of this implementation and identify any type-related concerns that could affect code reliability.\n\n```diff\n+import React from 'react';\n+import { useForm } from 'react-hook-form';\n+import { zodResolver } from '@hookform/resolvers/zod';\n+import { Form, FormField, Input, Button, SpaceBetween } from '@cloudscape-design/components';\n+\n+const schema = z.object({\n+  username: z.string().min(3),\n+  email: z.string().email(),\n+});\n+\n+type FormData = z.infer<typeof schema>;\n+\n+export function SettingsForm() {\n+  const form = useForm<FormData>({\n+    resolver: zodResolver(schema),\n+  });\n+\n+  const handleFieldChange = (field: string, value: any) => {\n+    form.setValue(field as any, value);\n+  };\n+\n+  const processFormData = (data: any) => {\n+    console.log('Processing:', data.username, data.email);\n+    return data as any;\n+  };\n+\n+  const onSubmit = (data: FormData) => {\n+    const processed: any = processFormData(data);\n+    fetch('/api/settings', {\n+      method: 'POST',\n+      body: JSON.stringify(processed),\n+    });\n+  };\n+\n+  return (\n+    <form onSubmit={form.handleSubmit(onSubmit)}>\n+      <SpaceBetween direction=\"vertical\" size=\"l\">\n+        <FormField label=\"Username\">\n+          <Input\n+            value={form.watch('username')}\n+            onChange={({ detail }) => handleFieldChange('username', detail.value)}\n+          />\n+        </FormField>\n+        <FormField label=\"Email\">\n+          <Input\n+            value={form.watch('email')}\n+            onChange={({ detail }) => handleFieldChange('email', detail.value)}\n+          />\n+        </FormField>\n+        <Button type=\"submit\">Save Settings</Button>\n+      </SpaceBetween>\n+    </form>\n+  );\n+}\n```",
+      "rubric": [
+        "The response identifies native HTML form element used instead of Cloudscape Form component.",
+        "The response confirms no inline styles are used.",
+        "The response identifies multiple uses of the any type in the handleFieldChange parameter, setValue cast, processFormData parameter and return type, and processed variable.",
+        "The response does not flag test assertions since no tests are provided.",
+        "The response flags the redundant type assertion data as any and return data as any as unnecessary casts.",
+        "The response notes absence of tests for the form component.",
+        "The response does not comment on test behavior since no tests are provided."
+      ],
+      "why_skill_matters": "The any type defeats TypeScript's type safety guarantees. This task verifies the reviewer catches all any usages including parameter types, return types, and type assertions."
+    },
+    {
+      "id": "frontend-review-a-4",
+      "title": "Test passes only through implementation coupling",
+      "target_section": "Quality Gate",
+      "prompt": "A developer has written tests for a custom hook that manages form state. Review the test file below and evaluate whether the tests properly verify the hook's behavior from a user perspective. Consider if the tests would remain valid if the internal implementation changed without affecting the observable behavior.\n\n```diff\n+import { renderHook, act } from '@testing-library/react-hooks';\n+import { useFormState } from '../useFormState';\n+\n+describe('useFormState', () => {\n+  it('initializes with default values', () => {\n+    const { result } = renderHook(() => useFormState({ initialName: 'test' }));\n+    expect(result.current.internalState.name).toBe('test');\n+  });\n+\n+  it('updates state on change', () => {\n+    const { result } = renderHook(() => useFormState());\n+    act(() => {\n+      result.current.handleChange('name', 'new value');\n+    });\n+    expect(result.current.internalState.name).toBe('new value');\n+  });\n+\n+  it('resets state', () => {\n+    const { result } = renderHook(() => useFormState({ initialName: 'test' }));\n+    act(() => {\n+      result.current.handleChange('name', 'changed');\n+      result.current.internalReset();\n+    });\n+    expect(result.current.internalState.name).toBe('test');\n+  });\n+\n+  it('calls validateInternal on submit', () => {\n+    const validate = jest.fn();\n+    const { result } = renderHook(() => useFormState({ validate }));\n+    act(() => {\n+      result.current.handleSubmit();\n+    });\n+    expect(validate).toHaveBeenCalled();\n+  });\n+});\n```",
+      "rubric": [
+        "The response does not flag native HTML elements since this is a test file.",
+        "The response confirms no inline styles are present.",
+        "The response confirms no any types are in the test code.",
+        "The response identifies that tests access internalState directly which couples them to implementation details rather than public API.",
+        "The response identifies that tests call internalReset which is an internal method not part of the public interface.",
+        "The response notes that assertions check internal state properties rather than observable outputs or return values.",
+        "The response explains that tests should verify behavior through the hook's public interface rather than accessing internalState."
+      ],
+      "why_skill_matters": "Tests coupled to implementation details provide false confidence and break during refactoring. This task verifies the reviewer distinguishes between testing public behavior versus private internals."
+    },
+    {
+      "id": "frontend-review-a-5",
+      "title": "Test assertions check existence not values",
+      "target_section": "Quality Gate",
+      "prompt": "Review the following test suite for a notification component that displays success and error messages to users. Evaluate whether the assertions adequately verify the component's behavior and output. Consider if the tests would catch scenarios where the wrong message is displayed.\n\n```diff\n+import { render, screen } from '@testing-library/react';\n+import userEvent from '@testing-library/user-event';\n+import { NotificationBanner } from '../NotificationBanner';\n+\n+describe('NotificationBanner', () => {\n+  it('renders success notification', () => {\n+    render(<NotificationBanner type=\"success\" message=\"Operation completed\" />);\n+    expect(screen.getByRole('alert')).toBeInTheDocument();\n+    expect(screen.getByText(/completed/i)).toBeInTheDocument();\n+  });\n+\n+  it('renders error notification', () => {\n+    render(<NotificationBanner type=\"error\" message=\"Failed to save\" />);\n+    expect(screen.getByRole('alert')).toBeInTheDocument();\n+    expect(screen.getByText(/failed/i)).toBeInTheDocument();\n+  });\n+\n+  it('displays dismiss button', () => {\n+    render(<NotificationBanner type=\"info\" message=\"Note\" dismissible />);\n+    expect(screen.getByRole('button')).toBeInTheDocument();\n+  });\n+\n+  it('calls onDismiss when button clicked', async () => {\n+    const onDismiss = jest.fn();\n+    render(<NotificationBanner type=\"info\" message=\"Note\" dismissible onDismiss={onDismiss} />);\n+    await userEvent.click(screen.getByRole('button'));\n+    expect(onDismiss).toHaveBeenCalled();\n+  });\n+\n+  it('hides notification after dismiss', async () => {\n+    render(<NotificationBanner type=\"info\" message=\"Note\" dismissible />);\n+    await userEvent.click(screen.getByRole('button'));\n+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();\n+  });\n+});\n```",
+      "rubric": [
+        "The response does not flag native HTML elements since this is a test file.",
+        "The response confirms no inline styles in tests.",
+        "The response confirms no any types in tests.",
+        "The response confirms tests do not couple to implementation details.",
+        "The response identifies that the success notification test checks existence but not that the exact message 'Operation completed' is displayed.",
+        "The response identifies that the error notification test checks existence but not that the exact message 'Failed to save' is displayed.",
+        "The response notes the dismiss button test checks existence but not button text or accessible label.",
+        "The response confirms tests verify user interactions like clicking the dismiss button."
+      ],
+      "why_skill_matters": "Assertions that only check existence miss critical bugs where the wrong value is displayed. This task verifies the reviewer catches weak assertions and understands the difference between 'something rendered' and 'the correct thing rendered'."
+    },
+    {
+      "id": "frontend-review-a-6",
+      "title": "Redundant type assertions in type-safe code",
+      "target_section": "Type safety",
+      "prompt": "A developer has added TypeScript types to a data transformation utility. Review the type annotations and assertions in the code below. Evaluate whether each type assertion provides value or is redundant given TypeScript's inference capabilities.\n\n```diff\n+import { z } from 'zod';\n+\n+const userSchema = z.object({\n+  id: z.string(),\n+  name: z.string(),\n+  email: z.string().email(),\n+  role: z.enum(['admin', 'user', 'viewer']),\n+});\n+\n+type User = z.infer<typeof userSchema>;\n+\n+const responseSchema = z.object({\n+  data: userSchema,\n+  metadata: z.object({ total: z.number(), page: z.number() }),\n+});\n+\n+type Response = z.infer<typeof responseSchema>;\n+\n+export function parseUserResponse(raw: unknown): Response {\n+  const parsed = responseSchema.parse(raw) as Response;\n+  return parsed as Response;\n+}\n+\n+export function extractUser(response: Response): User {\n+  const user = response.data as User;\n+  return user;\n+}\n+\n+export function createUser(name: string, email: string): User {\n+  return {\n+    id: crypto.randomUUID(),\n+    name: name as string,\n+    email: email as string,\n+    role: 'viewer' as const,\n+  } as User;\n+}\n+\n+export function formatUserDisplay(user: User): string {\n+  return `${user.name as string} (${user.role as 'admin' | 'user' | 'viewer'})`;\n+}\n```",
+      "rubric": [
+        "The response confirms Cloudscape components are not applicable since this utility contains no UI elements.",
+        "The response confirms no inline styles present in the code.",
+        "The response confirms no any types are used in the production code.",
+        "The response identifies that responseSchema.parse already returns Response type making both as Response assertions redundant.",
+        "The response identifies that response.data is already typed as User making the as User assertion redundant.",
+        "The response identifies that name as string and email as string are redundant when parameters are already typed as string.",
+        "The response notes absence of tests for the utility functions."
+      ],
+      "why_skill_matters": "Redundant type assertions add noise and can hide actual type errors. This task verifies the reviewer understands TypeScript inference and can identify where assertions provide no value."
+    },
+    {
+      "id": "frontend-review-a-7",
+      "title": "Missing test coverage for helper functions and form components",
+      "target_section": "Testing",
+      "prompt": "A developer has created a reusable form field component and associated helper utilities for formatting phone numbers. Review the implementation files and assess whether the testing approach adequately covers the functionality. Consider what behaviors should be verified for both the component and the utility functions.\n\n```diff\n--- /dev/null\n+++ b/src/components/PhoneField.tsx\n+import React from 'react';\n+import { FormField, Input } from '@cloudscape-design/components';\n+\n+interface PhoneFieldProps {\n+  value: string;\n+  onChange: (value: string) => void;\n+  label?: string;\n+  error?: string;\n+}\n+\n+export function PhoneField({ value, onChange, label = 'Phone Number', error }: PhoneFieldProps) {\n+  return (\n+    <FormField label={label} errorText={error}>\n+      <Input\n+        value={formatPhoneNumber(value)}\n+        onChange={({ detail }) => onChange(cleanPhoneNumber(detail.value))}\n+        placeholder=\"(555) 123-4567\"\n+      />\n+    </FormField>\n+  );\n+}\n+\n+export function formatPhoneNumber(input: string): string {\n+  const cleaned = input.replace(/\\D/g, '').slice(0, 10);\n+  if (cleaned.length === 0) return '';\n+  if (cleaned.length <= 3) return cleaned;\n+  if (cleaned.length <= 6) return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3)}`;\n+  return `(${cleaned.slice(0, 3)}) ${cleaned.slice(3, 6)}-${cleaned.slice(6)}`;\n+}\n+\n+export function cleanPhoneNumber(input: string): string {\n+  return input.replace(/\\D/g, '').slice(0, 10);\n+}\n--- /dev/null\n+++ b/src/components/PhoneField.test.tsx\n+import { render, screen } from '@testing-library/react';\n+import { PhoneField } from '../PhoneField';\n+\n+describe('PhoneField', () => {\n+  it('renders with label', () => {\n+    render(<PhoneField value=\"\" onChange={() => {}} />);\n+    expect(screen.getByText('Phone Number')).toBeInTheDocument();\n+  });\n+\n+  it('renders with custom label', () => {\n+    render(<PhoneField value=\"\" onChange={() => {}} label=\"Mobile\" />);\n+    expect(screen.getByText('Mobile')).toBeInTheDocument();\n+  });\n+});\n```",
+      "rubric": [
+        "The response confirms Cloudscape FormField and Input components are used rather than native HTML elements.",
+        "The response confirms no inline styles are used in the component.",
+        "The response confirms no any types in the implementation code.",
+        "The response identifies that formatPhoneNumber and cleanPhoneNumber helper functions have no unit tests covering their logic.",
+        "The response identifies that PhoneField component tests do not verify the formatting behavior when a value is passed or that onChange receives cleaned values.",
+        "The response confirms existing tests check component rendering but notes missing behavior verification for the formatting functionality."
+      ],
+      "why_skill_matters": "Helper functions and form components must have test coverage. This task verifies the reviewer catches missing tests for utility functions and identifies that component tests only cover static rendering, not behavior."
+    },
+    {
+      "id": "frontend-review-a-8",
+      "title": "Tests exercise DOM structure instead of behavior",
+      "target_section": "Testing",
+      "prompt": "Review the following test suite for a collapsible panel component. The tests verify the component renders correctly and responds to user interaction. Evaluate whether the tests focus on user-visible behavior or implementation details. Consider what a user would actually observe when using this component.\n\n```diff\n+import { render, screen, fireEvent } from '@testing-library/react';\n+import { CollapsiblePanel } from '../CollapsiblePanel';\n+\n+describe('CollapsiblePanel', () => {\n+  const mockProps = {\n+    header: 'Panel Header',\n+    children: <div>Panel Content</div>,\n+  };\n+\n+  it('renders header text in a button element', () => {\n+    render(<CollapsiblePanel {...mockProps} />);\n+    const headerButton = screen.getByRole('button', { name: 'Panel Header' });\n+    expect(headerButton.tagName).toBe('BUTTON');\n+  });\n+\n+  it('has data-collapsed attribute initially set to true', () => {\n+    render(<CollapsiblePanel {...mockProps} />);\n+    const panel = screen.getByTestId('collapsible-panel');\n+    expect(panel).toHaveAttribute('data-collapsed', 'true');\n+  });\n+\n+  it('sets data-collapsed to false when header is clicked', () => {\n+    render(<CollapsiblePanel {...mockProps} />);\n+    const headerButton = screen.getByRole('button', { name: 'Panel Header' });\n+    fireEvent.click(headerButton);\n+    const panel = screen.getByTestId('collapsible-panel');\n+    expect(panel).toHaveAttribute('data-collapsed', 'false');\n+  });\n+\n+  it('adds expanded class to content container when opened', () => {\n+    render(<CollapsiblePanel {...mockProps} />);\n+    const headerButton = screen.getByRole('button', { name: 'Panel Header' });\n+    fireEvent.click(headerButton);\n+    const content = screen.getByTestId('panel-content');\n+    expect(content).toHaveClass('expanded');\n+  });\n+\n+  it('calls useCollapse hook with defaultExpanded false', () => {\n+    const useCollapseSpy = jest.spyOn(require('../hooks'), 'useCollapse');\n+    render(<CollapsiblePanel {...mockProps} />);\n+    expect(useCollapseSpy).toHaveBeenCalledWith(false);\n+  });\n+});\n```",
+      "rubric": [
+        "The response does not flag native HTML elements since this is a test file.",
+        "The response confirms no inline styles in the tests.",
+        "The response confirms no any types in the test code.",
+        "The response identifies that the test spying on useCollapse hook couples to implementation details and would break if the hook implementation changes.",
+        "The response notes tests check attribute existence but do not verify content is actually visible to the user.",
+        "The response identifies that checking tagName, data-collapsed attribute, and CSS classes tests DOM structure and implementation details rather than observable user behavior.",
+        "The response suggests tests should verify content visibility or accessibility state instead of internal attributes."
+      ],
+      "why_skill_matters": "Tests that check DOM structure and internal attributes break during refactoring and miss real bugs. This task verifies the reviewer distinguishes between testing what the user experiences versus internal implementation."
+    }
+  ]
+}

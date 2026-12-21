@@ -1,0 +1,216 @@
+{
+  "format_version": 1,
+  "skill": "policy-validation",
+  "batch": "b",
+  "rules": {
+    "policy-validation-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "policy-validation-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "policy-validation-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "policy-validation-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      }
+    },
+    "policy-validation-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r02"
+      }
+    },
+    "policy-validation-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r03"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r03"
+      }
+    },
+    "policy-validation-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      }
+    },
+    "policy-validation-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r02"
+      }
+    },
+    "policy-validation-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r03"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r03"
+      }
+    },
+    "policy-validation-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r02"
+      }
+    },
+    "policy-validation-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "policy-validation-r01"
+      }
+    }
+  }
+}

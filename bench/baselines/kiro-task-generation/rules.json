@@ -1,104 +1,91 @@
 {
   "format_version": 1,
   "skill": "kiro-task-generation",
-  "skill_md_sha256": "93fa212e6d428b5ae763b27ad57f822795f6ea18db7275f109792dd37e7f3b3c",
-  "request_context": "A request to turn an approved feature requirements document and design into an ordered list of implementation tasks for a coding agent to execute.",
+  "skill_md_sha256": "bff3e98cf2a1dff6060e44b8150d9172e60f4dd13a58fedb4909eb3e239e5724",
+  "request_context": "Requests to generate an implementation task list from approved requirements and design documents for spec-driven development workflows.",
   "rules": [
     {
       "id": "kiro-task-generation-r01",
-      "source_quote": "every task must link to at least one requirement",
+      "source_quote": "When the design specifies a mechanism for a criterion (a concurrency guard, conditional write, idempotency check, retry rule), give that mechanism its own sub-task, titled for it, with the test that proves it.",
       "class": "useful",
-      "outcome": "Each task says which requirement or requirements it serves.",
-      "why": "Reviewers can trace every piece of work back to a need and spot work nobody asked for.",
-      "scenario_hint": "Requirements document with many numbered items and a design that adds extra components."
+      "outcome": "Creates a dedicated sub-task for each design-specified mechanism with its corresponding test.",
+      "why": "Prevents the executing LLM from skipping or incorrectly implementing critical mechanisms buried in broader tasks.",
+      "scenario_hint": "The design includes a concurrency guard or retry rule as part of a larger feature implementation."
     },
     {
       "id": "kiro-task-generation-r02",
-      "source_quote": "Requirement references: `_Requirements: X.Y_` linking back to requirements.md",
-      "class": "style",
-      "outcome": "Requirement links sit in the same place and look the same in every task.",
-      "why": "",
-      "scenario_hint": "Any request to produce an implementation task list."
+      "source_quote": "No implementation task depends on an optional task.",
+      "class": "useful",
+      "outcome": "Ensures all required implementation tasks have only required tasks as dependencies.",
+      "why": "Guarantees the implementation can proceed even if optional test tasks are skipped.",
+      "scenario_hint": "Planning task dependencies when optional property tests exist in the task list."
     },
     {
       "id": "kiro-task-generation-r03",
-      "source_quote": "Tasks are ONLY coding tasks — no deployment, documentation, or user testing",
+      "source_quote": "Wave entries are **leaf** task ids, as strings: a sub-task (`\"2.1\"`) or a top-level task without sub-tasks (`\"1\"`, a checkpoint such as `\"3\"`). A parent that has sub-tasks never appears itself",
       "class": "useful",
-      "outcome": "The plan contains only work that is done by writing or changing code; deployment, writing documentation and manual user testing are left out.",
-      "why": "Every item can be handed to a coding agent and finished without human steps.",
-      "scenario_hint": "Feature spec mentions a rollout, user docs or a pilot with real users."
+      "outcome": "Includes only leaf-level task IDs in the waves JSON, never parent tasks with sub-tasks.",
+      "why": "Ensures the wave structure correctly represents executable work units for concurrent execution.",
+      "scenario_hint": "Building the waves JSON array for the task dependency graph section."
     },
     {
       "id": "kiro-task-generation-r04",
-      "source_quote": "Each task builds incrementally on previous tasks",
-      "class": "generic",
-      "outcome": "Each task builds on earlier ones, and no task depends on something that comes after it.",
-      "why": "The list can be executed top to bottom without getting stuck.",
-      "scenario_hint": "Design with several interdependent components."
+      "source_quote": "A checkpoint takes the later of the wave that rule gives it and one past the last optional leaf of the tasks it checks, so each of those optional leaves is in an earlier wave and the checkpoint checks whichever of them ran",
+      "class": "useful",
+      "outcome": "Places each checkpoint in a wave at least one past the highest wave of optional test tasks it verifies.",
+      "why": "Ensures optional test tasks are scheduled before the checkpoint that runs them, even if skipped.",
+      "scenario_hint": "Calculating wave placement for a checkpoint that follows optional property test tasks."
     },
     {
       "id": "kiro-task-generation-r05",
-      "source_quote": "Order tasks by dependency (foundation → core → polish)",
-      "class": "generic",
-      "outcome": "Shared structure and interfaces come first, the main feature logic next, and error handling and edge cases last.",
-      "why": "A working main path exists early and hardening builds on it.",
-      "scenario_hint": "Design that includes validation, error cases and a core data model."
+      "source_quote": "In a feature spec, `## Task Dependency Graph` missing, or its `waves` JSON is invalid, omits a leaf task, lists one twice, lists a parent task, puts a leaf earlier than the wave the wave rule gives it or in a wave no later than one its required predecessors are listed in, or puts a checkpoint in a wave with another task",
+      "class": "useful",
+      "outcome": "Includes a valid Task Dependency Graph section in feature specs with correct waves JSON that passes all structural checks.",
+      "why": "Critical quality gate failure prevents Kiro's spec format check from accepting the tasks.md.",
+      "scenario_hint": "Generating tasks.md for a feature spec before presenting it for approval."
     },
     {
       "id": "kiro-task-generation-r06",
-      "source_quote": "Map each requirement to implementation tasks",
+      "source_quote": "To satisfy those two rules, move a leaf to a later wave than the one the rule gives it, never an earlier one, and place every later leaf, checkpoints included, from the waves the earlier leaves actually got.",
       "class": "useful",
-      "outcome": "Every requirement in the input is covered by at least one task; none is silently dropped.",
-      "why": "Coverage gaps show up in the plan instead of during testing.",
-      "scenario_hint": "Requirements include easily overlooked items such as error handling or permissions."
+      "outcome": "Only moves tasks to later waves when adjusting for file conflicts or test ordering, then recalculates all subsequent waves.",
+      "why": "Preserves dependency ordering while satisfying Kiro's constraints on same-file writes and test placement.",
+      "scenario_hint": "Two tasks write the same file or a test must come after the code it tests."
     },
     {
       "id": "kiro-task-generation-r07",
-      "source_quote": "Tasks too large (should be completable by an LLM in one pass)",
-      "class": "useful",
-      "outcome": "Each task is small enough to be implemented and checked in a single focused pass.",
-      "why": "Large tasks make automated execution unreliable and hard to review.",
-      "scenario_hint": "Large feature that tempts a plan with a few huge steps."
+      "source_quote": "Implementation tasks end with `_Requirements: X.Y_`, listing the acceptance criteria (requirements.md) or behavior items (bugfix.md) they satisfy",
+      "class": "style",
+      "outcome": "Ends each implementation task with an italicized Requirements line citing specific criterion numbers.",
+      "why": "Traces each task to the requirements it satisfies for coverage verification.",
+      "scenario_hint": "Writing any implementation task in the task list."
     },
     {
       "id": "kiro-task-generation-r08",
-      "source_quote": "clear objective, sub-bullets with details",
-      "class": "generic",
-      "outcome": "Each task has a clear objective plus specific details on what to create or change.",
-      "why": "The executor knows what 'done' looks like.",
-      "scenario_hint": "Any request to produce an implementation task list."
+      "source_quote": "Tasks are coding and test tasks, plus checkpoints. Leave out deployment, documentation and manual user testing unless a requirement asks for them",
+      "class": "useful",
+      "outcome": "Includes only coding, testing, and checkpoint tasks; excludes operational tasks unless explicitly required.",
+      "why": "Keeps the task list focused on what a code-generation LLM can execute autonomously.",
+      "scenario_hint": "Deciding whether to include deployment or documentation tasks in the plan."
     },
     {
       "id": "kiro-task-generation-r09",
-      "source_quote": "Numbered checkbox list: `- [ ] N.` for top-level, `- [ ] N.M` for sub-tasks",
-      "class": "style",
-      "outcome": "Tasks are numbered and each has a checkbox that can be ticked off.",
-      "why": "",
-      "scenario_hint": "Any request to produce an implementation task list."
-    },
-    {
-      "id": "kiro-task-generation-r10",
-      "source_quote": "Max 2 levels of hierarchy (top-level + one sub-level)",
-      "class": "style",
-      "outcome": "The plan nests at most two levels: top-level tasks with sub-tasks beneath them.",
-      "why": "",
-      "scenario_hint": "Any request to produce an implementation task list."
-    },
-    {
-      "id": "kiro-task-generation-r11",
-      "source_quote": "Sub-tasks indented 2 spaces under their parent",
-      "class": "style",
-      "outcome": "Sub-tasks are visibly nested beneath their parent task.",
-      "why": "",
-      "scenario_hint": "Any request to produce an implementation task list."
-    },
-    {
-      "id": "kiro-task-generation-r12",
-      "source_quote": "tasks.md written anywhere other than `{spec_dir}`",
+      "source_quote": "Map each acceptance criterion to implementation tasks, and each correctness property to one test task",
       "class": "useful",
-      "outcome": "The plan is saved to the location the request names for the feature's spec files and nowhere else.",
-      "why": "Teammates and tooling look for the plan in one agreed place.",
-      "scenario_hint": "Request names a folder where the feature's requirements and design already live."
+      "outcome": "Creates implementation tasks covering all acceptance criteria and test tasks for all correctness properties.",
+      "why": "Ensures complete coverage from requirements through design to implementation.",
+      "scenario_hint": "Building the initial task list from requirements.md and design.md."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "b47a0bf85871f32eb3b08e883b44dd7ea4bf7af3",
+    "subject": {
+      "sha256": "bf94f957afa6c0e5457cdd0551de018517f6b6eea640a19bdc1982069ff4b9b3",
+      "paths": [
+        "kiro-task-generation/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

@@ -1,0 +1,133 @@
+{
+  "format_version": 1,
+  "skill": "system-design-patterns",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:58.522Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "6baf335386b58c9d297e0e3f06463ba19dc46e0747d9f495da62f89b744a4cd4",
+  "scenarios": [
+    {
+      "id": "system-design-patterns-b-1",
+      "title": "Design customer-facing analytics dashboard API",
+      "target_section": "Interview Best Practices",
+      "prompt": "I need a system design for a customer-facing analytics dashboard API. Here are the requirements:\n\n**Business Context:**\n- SaaS product that customers deploy into their own AWS accounts\n- Customers query their own usage data and trends\n- Real-time updates for active sessions, historical reports for up to 2 years\n- Expected 50-100 concurrent users per customer, ~500 customers total\n\n**Requirements Document Excerpt:**\n- API must return dashboard data within 2 seconds for standard queries\n- Support both real-time updates (sub-second latency for active sessions) and batch reports\n- Data comes from multiple sources: application logs, billing system, user activity streams\n- Customers authenticate via their existing Cognito user pools\n- Must integrate with customer's existing CloudWatch for alerting\n\n**Constraints:**\n- Must work within customer AWS accounts, not a central SaaS offering\n- Minimize operational overhead for customers\n- Budget: $500/month per customer deployment at typical load\n\nPlease design this system. I don't want an interactive interview - work from these requirements directly.",
+      "rubric": [
+        "Begins with the overall system purpose and context before diving into specific components like the real-time pipeline or batch processing layer",
+        "Questions at least one major design choice such as why use API Gateway versus AppSync, or why serverless versus containers, and considers an alternative approach",
+        "Skips the interactive interview questions, derives design answers from the provided requirements, explicitly states assumptions about data sources and integration patterns, and lists what remains undecided under Open Questions",
+        "If the 2-second latency or sub-second real-time targets cannot be met with the proposed architecture, explicitly notes the gap and what would be needed to achieve them",
+        "Identifies and fixes quality issues such as missing non-functional requirements or vague performance targets, and reports what was fixed",
+        "For each major component, explicitly describes what happens when it fails, such as how the system behaves if the real-time update stream is interrupted"
+      ],
+      "why_skill_matters": "This task tests the no-questions mode workflow, where the skill must derive a complete system design from written requirements without an interactive interview, state assumptions explicitly, and handle potential gaps between requirements and achievable targets."
+    },
+    {
+      "id": "system-design-patterns-b-2",
+      "title": "Design IoT device management platform",
+      "target_section": "Interview Best Practices",
+      "prompt": "Design an IoT device management platform with the following context:\n\n**Product Requirements:**\n- Manage up to 1 million devices per customer deployment\n- Support device registration, firmware updates, telemetry collection, and remote commands\n- Devices connect via MQTT, authenticate with X.509 certificates\n- Firmware updates must complete within 4 hours for all devices\n- Telemetry data stored for 90 days for analysis, then archived\n\n**Technical Constraints:**\n- Deployed in customer AWS accounts via CloudFormation\n- Customers have varying network configurations; some devices behind firewalls\n- Must work offline - devices cache commands when disconnected\n- Expected 10 firmware updates per year across the fleet\n\n**Scale:**\n- Demo deployment: 1,000 devices\n- Production deployment: up to 1 million devices per customer\n- Telemetry: 10 messages per device per minute\n\nDesign this system. I want an interactive interview to explore the tradeoffs and validate my thinking.",
+      "rubric": [
+        "Starts by establishing the overall platform purpose, device scale, and deployment model before exploring individual components like the registration service or telemetry pipeline",
+        "For major decisions such as the compute model for firmware distribution or the data storage choice for telemetry, explicitly questions the initial choice and weighs at least one alternative",
+        "After the initial overview phase, presents a high-level architecture outline showing major components and asks for validation before proceeding deeper",
+        "Lists each component such as the device registry, command queue, or telemetry processor with its specific IAM role and the scoped actions it requires",
+        "For each stateful component like the device registry or firmware state tracker, documents where state lives and what happens if that state is lost",
+        "Explicitly addresses how the design prevents privilege escalation for device-to-cloud communication and specifies the audit trail for device actions",
+        "Describes failure modes for each major component, such as what happens when the MQTT broker is unavailable or when firmware updates fail mid-stream"
+      ],
+      "why_skill_matters": "This task tests the interactive interview approach where the skill must start high-level, challenge assumptions, present architecture outlines for validation, and thoroughly document security and failure handling for a complex distributed system."
+    },
+    {
+      "id": "system-design-patterns-b-3",
+      "title": "Design secure document processing pipeline",
+      "target_section": "Cross-Cutting Concerns",
+      "prompt": "I need a system design for a document processing pipeline with heavy security requirements. Here's what we're building:\n\n**Requirements:**\n- Customers upload documents (PDFs, images) for automated processing\n- Extract text via OCR, classify documents, detect PII, and apply redactions\n- Process 10,000 documents per hour at peak\n- Documents may contain sensitive PII including SSNs, medical records, financial data\n- Customers in healthcare and financial services verticals\n\n**Security Requirements (from our security team):**\n- HIPAA and SOC 2 compliance required\n- All document access must be logged and auditable\n- Encryption at rest and in transit mandatory\n- PII must never appear in logs or error messages\n- Documents must be purged 30 days after processing unless customer retains\n\n**Current Thinking:**\n- Lambda for OCR and classification\n- DynamoDB for metadata, S3 for document storage\n- Step Functions to orchestrate the pipeline\n- API Gateway for upload endpoints\n\nWork from these requirements - no interview needed. Challenge my architecture thinking if you see issues.",
+      "rubric": [
+        "Questions the proposed architecture choices such as Lambda for OCR or Step Functions for orchestration, and explicitly considers alternatives like ECS/Fargate for OCR or EventBridge for orchestration",
+        "Skips the interview, derives the design from the requirements, states assumptions about document sizes and processing times, and lists unresolved items under Open Questions",
+        "If the 10,000 documents per hour target cannot be met with the proposed architecture, explicitly acknowledges the gap and identifies what changes would close it",
+        "Documents each component's IAM role with specific scoped actions, particularly for the document storage and PII detection components",
+        "Identifies missing or vague requirements in the provided materials, fixes the critical and important gaps, and reports what was addressed",
+        "Explicitly addresses privilege escalation risks in the document access model and specifies how access is audited for compliance"
+      ],
+      "why_skill_matters": "This task tests the skill's ability to work from provided requirements while challenging existing architecture assumptions, handling compliance requirements, and properly documenting security controls including IAM roles and audit trails."
+    },
+    {
+      "id": "system-design-patterns-b-4",
+      "title": "Design multi-region order fulfillment system",
+      "target_section": "Interview Structure",
+      "prompt": "Design an order fulfillment system that operates across multiple AWS regions.\n\n**Business Context:**\n- E-commerce platform serving customers globally\n- Three primary regions: US-East, EU-West, APAC-Southeast\n- Orders must be processed in the region closest to the customer for latency\n- Inventory data replicated across regions for availability\n\n**Requirements:**\n- Process 50,000 orders per minute globally during peak (Black Friday scale)\n- Order confirmation latency: <500ms p99\n- Inventory consistency: eventual consistency acceptable with max 5-second lag\n- If a region fails, orders automatically route to another region\n\n**Current Architecture Thinking:**\n- DynamoDB Global Tables for inventory and order data\n- Regional Lambda functions for order processing\n- Route 53 for geographic routing\n- SQS for order queues in each region\n\nI want to go through an interview to validate this design and identify gaps. Start with the big picture.",
+      "rubric": [
+        "Begins with the global multi-region context, scale, and latency requirements before diving into specific components like the order processor or inventory sync mechanism",
+        "For architectural decisions like using DynamoDB Global Tables versus Aurora Global Database, explicitly questions the choice and considers the tradeoffs",
+        "After establishing the system overview, presents a high-level multi-region architecture outline and asks for validation before deeper exploration",
+        "For stateful components like the inventory database or order state, documents where state lives in each region and what happens during a regional failover",
+        "Explicitly describes failure modes such as what happens when cross-region replication lags beyond 5 seconds, or when an entire region becomes unavailable",
+        "If the <500ms p99 latency or 50,000 orders/minute cannot be achieved, explicitly states the gap and what infrastructure changes would be required"
+      ],
+      "why_skill_matters": "This task tests the interactive interview approach for a complex multi-region architecture, requiring the skill to start high-level, challenge technical decisions, present architecture for validation, and deeply explore failure modes and state management across regions."
+    },
+    {
+      "id": "system-design-patterns-b-5",
+      "title": "Design event-driven microservices platform",
+      "target_section": "Architecture Preferences",
+      "prompt": "We're migrating from a monolith to event-driven microservices. Here's the context:\n\n**Current State:**\n- Monolithic Java application running on EC2\n- MySQL database with 50+ tables\n- Synchronous REST calls between all components\n- Growing pain: deployment bottlenecks, scaling issues, tight coupling\n\n**Migration Requirements:**\n- Decompose into 8-10 microservices\n- Each service owns its data\n- Event-driven communication between services\n- Support 100,000 requests per minute\n- Zero downtime during migration\n\n**Constraints:**\n- Team has limited microservices experience\n- 6-month migration timeline\n- Cannot rewrite all business logic - need strangler fig pattern\n- Must maintain backward compatibility with existing API contracts\n\nHere are our event flow diagrams and service boundary proposals:\n```\nService Boundaries:\n- User Service: authentication, profiles, preferences\n- Order Service: order lifecycle, status tracking\n- Inventory Service: stock levels, reservations\n- Payment Service: transactions, refunds\n- Notification Service: email, SMS, push\n- Analytics Service: event aggregation, reporting\n- Catalog Service: product information, pricing\n- Shipping Service: fulfillment, tracking\n```\n\nWork from these materials directly - no interview. I need a complete design document.",
+      "rubric": [
+        "Begins with the migration context and service decomposition strategy before exploring individual services or the event routing layer",
+        "Questions major migration decisions such as the event backbone choice (EventBridge vs SNS vs Kafka) and considers alternatives with tradeoffs",
+        "Derives the design from the provided service boundaries and constraints, states assumptions about data migration and service contracts, and lists unresolved migration decisions under Open Questions",
+        "Identifies gaps such as missing non-functional requirements or undefined data consistency patterns, fixes the critical and important ones, and reports what was addressed",
+        "For each microservice and the event backbone, explicitly describes what happens when failures occur, how retries work, and the impact of event delivery failures",
+        "Documents each service's IAM role with scoped permissions for its specific AWS service interactions, particularly for cross-service event publishing and consumption"
+      ],
+      "why_skill_matters": "This task tests no-questions mode for a complex migration scenario, requiring the skill to derive a design from existing materials, challenge architectural decisions, document IAM roles for a multi-service architecture, and handle failure modes in an event-driven system."
+    },
+    {
+      "id": "system-design-patterns-b-6",
+      "title": "Design compliance-ready audit logging system",
+      "target_section": "Cross-Cutting Concerns - Security",
+      "prompt": "Design an audit logging system for a financial services application.\n\n**Regulatory Requirements:**\n- SOX, PCI-DSS, and GDPR compliance\n- All user actions must be logged with timestamp, actor, action, resource, and outcome\n- Logs must be immutable and retained for 7 years\n- Logs must be queryable for investigations (within 24 hours of request)\n- Cross-region replication for disaster recovery\n\n**Scale:**\n- 10,000 users generating audit events\n- Average 500 events per user per day\n- Burst capacity: 10x normal load during month-end processing\n\n**Technical Constraints:**\n- Must integrate with existing CloudTrail logs\n- Support both application-level audit events and infrastructure events\n- Query interface for compliance team (non-technical users)\n- Export capabilities for regulatory audits\n\nI have attached our existing logging SDK documentation and data classification policy. Please design this system. Work from these requirements without an interview.",
+      "rubric": [
+        "Skips the interview, derives the design from the regulatory requirements and scale constraints, states assumptions about the logging SDK integration and query patterns, and lists unresolved items under Open Questions",
+        "If the 24-hour query requirement or 7-year retention cannot be met cost-effectively, explicitly notes the tradeoff and what would achieve the target",
+        "Identifies missing requirements such as undefined encryption standards or access controls for logs, fixes the critical gaps, and reports what was addressed",
+        "Documents each component's IAM role with scoped actions, particularly for log ingestion, storage, and query services, with emphasis on least-privilege access to audit data",
+        "Explicitly addresses how the design prevents privilege escalation for audit log access, how administrative access is controlled, and specifies the audit trail for audit system access itself",
+        "Describes failure modes such as what happens when log ingestion is delayed, when cross-region replication fails, or when the query service is unavailable"
+      ],
+      "why_skill_matters": "This task tests no-questions mode for a compliance-heavy system, requiring explicit handling of regulatory requirements, privileged access controls, audit trails for the audit system itself, and failure mode documentation for a critical compliance component."
+    },
+    {
+      "id": "system-design-patterns-b-7",
+      "title": "Design ML model inference platform",
+      "target_section": "Component Deep-Dive",
+      "prompt": "We need a platform for deploying and serving ML model inferences.\n\n**Requirements:**\n- Data scientists deploy models via CI/CD pipeline\n- Models range from 100MB to 5GB in size\n- Inference latency: <100ms p99 for online predictions, batch predictions within 4 hours\n- Support 500+ models in production simultaneously\n- Auto-scaling based on request volume\n- A/B testing capability for model versions\n\n**Current Setup:**\n- SageMaker endpoints for each model (getting expensive at scale)\n- Manual scaling and version management\n- No A/B testing support currently\n\n**Cost Constraints:**\n- Current cost: ~$50,000/month for 200 models\n- Target: 500 models at same or lower cost\n\n**Integration Requirements:**\n- REST API for synchronous predictions\n- S3-based batch prediction jobs\n- EventBridge events for prediction logging\n\nWalk me through a design via interview. I want to understand the tradeoffs between different deployment approaches.",
+      "rubric": [
+        "Starts with the platform purpose, model scale, and latency requirements before diving into specific components like the model registry or inference routing layer",
+        "Questions the SageMaker approach versus alternatives like ECS with TorchServe or Lambda with container images, explicitly weighing tradeoffs for cost and latency",
+        "After the initial overview, presents a high-level platform architecture showing model deployment flow and inference paths, and asks for validation",
+        "If the <100ms latency or cost reduction target cannot be met with the proposed architecture, explicitly acknowledges the gap and identifies what would close it",
+        "For stateful components like the model registry or prediction cache, documents where state lives and what happens if that state is lost",
+        "Describes failure modes for each major component, such as what happens when a model fails to load, when inference times spike, or when the A/B routing layer is unavailable"
+      ],
+      "why_skill_matters": "This task tests the interactive interview approach for a platform with complex cost and latency tradeoffs, requiring the skill to challenge existing architecture decisions, present designs for validation, and document failure modes for a multi-model inference system."
+    },
+    {
+      "id": "system-design-patterns-b-8",
+      "title": "Design real-time fraud detection system",
+      "target_section": "Interview Structure",
+      "prompt": "Design a real-time fraud detection system for payment processing.\n\n**Business Context:**\n- Process 100,000 transactions per minute\n- Fraud detection must complete within 200ms or transaction proceeds\n- False positive rate must stay below 0.5% (customer impact)\n- False negative rate must stay below 0.1% (fraud loss)\n\n**Detection Requirements:**\n- Rule-based detection for known patterns\n- ML model scoring for behavioral anomalies\n- Real-time feature engineering from transaction history\n- Integration with external fraud databases\n\n**Data Context:**\n- Transaction history: 500 million records, 2-year retention\n- User profiles updated in real-time\n- External database lookups: 50ms latency budget\n\n**Constraints:**\n- Cannot store full card numbers (PCI-DSS)\n- Must explain why transactions are flagged (regulatory)\n- Audit trail for all decisions\n\nDesign this interactively. I want to walk through the components and understand the tradeoffs between different streaming and ML approaches.",
+      "rubric": [
+        "Begins with the fraud detection context, transaction scale, and latency constraints before exploring specific components like the rule engine or ML scorer",
+        "For architectural decisions like Kinesis vs Kafka for streaming, or Lambda vs Fargate for the scoring engine, explicitly questions the choice and considers alternatives with tradeoffs",
+        "After the system overview, presents a high-level fraud detection pipeline architecture and asks for validation before deeper component exploration",
+        "If the 200ms latency budget or detection accuracy targets cannot be met, explicitly states the gap and what infrastructure or model changes would be required",
+        "Documents each component's IAM role with scoped actions, particularly for transaction data access, external database lookups, and model inference",
+        "Explicitly addresses how access to transaction data and fraud models is controlled, how the system prevents unauthorized modifications to detection rules, and specifies the audit trail for fraud decisions",
+        "Describes failure modes for each component, such as what happens when the ML model service is unavailable, when external database lookups timeout, or when the streaming pipeline has backpressure"
+      ],
+      "why_skill_matters": "This task tests the interactive interview approach for a latency-critical system with strict accuracy requirements, requiring the skill to challenge architecture decisions, present designs for validation, document security controls for sensitive financial data, and explore failure modes that could lead to fraud going undetected."
+    }
+  ]
+}

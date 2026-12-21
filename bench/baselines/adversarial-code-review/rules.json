@@ -1,104 +1,83 @@
 {
   "format_version": 1,
   "skill": "adversarial-code-review",
-  "skill_md_sha256": "c0eb9e813605f32e2e18a854e5d15687b09fc143d6dd56c86500e377ff7ceb5e",
-  "request_context": "A request to review a code change for security, data-safety and input-validation problems before it is approved or submitted, especially when it touches authentication, database mutations or calls across public API surfaces.",
+  "skill_md_sha256": "a44a2add4526c475319cfcbcd96cf20651703c7eba687747c3aa39e4c424792f",
+  "request_context": "Requests to perform an adversarial security review of code changes, targeting three gap categories that standard code review typically misses.",
   "rules": [
     {
       "id": "adversarial-code-review-r01",
-      "source_quote": "Information disclosure: stack trace, internal ID, or raw exception surfaced to caller",
+      "source_quote": "Takes the stance of a security-focused architect arguing against approval.",
       "class": "useful",
-      "outcome": "Flags error responses that return stack traces, internal identifiers or raw exception text to callers as a serious problem that should block approval, and proposes returning a generic mapped error while logging details server-side.",
-      "why": "Leaked internals help attackers map the system and expose sensitive data.",
-      "scenario_hint": "Diff where an API handler catches an exception and returns its message or stack trace in the response body."
+      "outcome": "Adopts an adversarial posture, actively looking for reasons to block or condition approval rather than affirming correctness.",
+      "why": "Standard review tends to affirm; an adversarial stance catches issues that approval-oriented review misses.",
+      "scenario_hint": "Reviewing any code change where security, data integrity, or validation gaps could cause harm."
     },
     {
       "id": "adversarial-code-review-r02",
-      "source_quote": "Non-atomic multi-item write without transaction (data corruption risk)",
+      "source_quote": "Every finding must make a case for blocking or conditioning approval.",
       "class": "useful",
-      "outcome": "Flags changes that write several related records in separate calls without making them all-or-nothing as a blocking problem, and suggests a transaction or equivalent atomic operation.",
-      "why": "A failure midway leaves partially written, inconsistent data.",
-      "scenario_hint": "Diff that updates two related database items in separate sequential calls."
+      "outcome": "Frames each finding as an argument against approval, either blocking it outright or conditioning approval on a fix.",
+      "why": "Forces discipline: if a finding cannot justify blocking, it should not be raised.",
+      "scenario_hint": "Writing up any finding to be posted to a change request."
     },
     {
       "id": "adversarial-code-review-r03",
-      "source_quote": "Unconditional overwrite on a resource subject to concurrent writes",
+      "source_quote": "When in doubt, reject. A false positive posted to a CR wastes reviewer attention and erodes trust in the whole review pipeline.",
       "class": "useful",
-      "outcome": "Flags unconditional overwrites of records that concurrent requests may modify as a blocking problem, and proposes a conditional write or version check so a stale write is rejected.",
-      "why": "Concurrent writers silently clobber each other and corrupt state.",
-      "scenario_hint": "Diff that replaces a shared record with a plain put without any condition or version check."
+      "outcome": "Defaults to rejecting borderline findings rather than posting them, prioritizing pipeline trust over coverage.",
+      "why": "A high false-positive rate trains reviewers to ignore the pipeline entirely, which is worse than missing occasional issues.",
+      "scenario_hint": "Validator mode filtering when a finding is plausible but not clearly supported by the diff."
     },
     {
       "id": "adversarial-code-review-r04",
-      "source_quote": "Input used in a query before validation (injection or logic bypass risk)",
+      "source_quote": "A CRITICAL finding blocks approval; IMPORTANT should be fixed before merge; SUGGESTION is optional.",
       "class": "useful",
-      "outcome": "Flags user-supplied values, including decoded pagination cursors or opaque tokens, that reach a query without being validated first as a blocking problem, and proposes validating them before use.",
-      "why": "Unvalidated tokens allow injection or access to data the caller should not see.",
-      "scenario_hint": "Diff that base64-decodes a page token from the request and passes it directly into a database query."
+      "outcome": "Maps each finding to a severity level with clear action implications: block, fix-before-merge, or optional.",
+      "why": "Enables consistent prioritization and downstream automation (e.g., auto-block on CRITICAL).",
+      "scenario_hint": "Assigning severity to any finding during adversarial review."
     },
     {
       "id": "adversarial-code-review-r05",
-      "source_quote": "Request payload logged at info/debug level",
+      "source_quote": "A handler or route registered but not wired into the router, authorizer, or middleware",
       "class": "useful",
-      "outcome": "Flags logging of full request or response payloads at routine log levels as a should-fix problem because they may contain sensitive data, and suggests logging only safe fields.",
-      "why": "Logs spread sensitive user data to systems with weaker access control.",
-      "scenario_hint": "Diff adding a log statement that dumps the whole incoming request body."
+      "outcome": "Identifies dead code paths where a handler exists but is not reachable through proper routing or authorization.",
+      "why": "Unwired handlers may indicate incomplete implementation or security gaps if bypassed.",
+      "scenario_hint": "Reviewing new route or handler definitions to verify integration."
     },
     {
       "id": "adversarial-code-review-r06",
-      "source_quote": "Write path with no test coverage",
-      "class": "useful",
-      "outcome": "Points out new or changed code that modifies stored data when no test exercises that write, and asks for a specific test.",
-      "why": "Untested writes let data-corrupting regressions ship unnoticed.",
-      "scenario_hint": "Diff adding a new write operation where the included tests only cover reads."
+      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
+      "class": "style",
+      "outcome": "Outputs findings in severity order, highest first, so blockers appear at the top.",
+      "why": "Ensures reviewers see the most important issues first without scanning the full output.",
+      "scenario_hint": "Formatting the output list of findings for any adversarial review."
     },
     {
       "id": "adversarial-code-review-r07",
-      "source_quote": "Map key accessed without existence guard",
-      "class": "useful",
-      "outcome": "Flags access to nested object or map keys without first checking that the parent exists, and proposes a guard or safe default.",
-      "why": "Missing parents cause runtime crashes on legitimate inputs.",
-      "scenario_hint": "Diff reading item['details']['owner'] where details may be absent."
+      "source_quote": "Each finding must include:\n\n```\n[SEVERITY] Category — file:line\nProblem: {what is wrong and why it is a risk}\nFix: {concrete suggested change}",
+      "class": "style",
+      "outcome": "Structures each finding with severity, category, location, problem statement, and concrete fix.",
+      "why": "Consistent structure enables automated parsing and ensures no required element is missing.",
+      "scenario_hint": "Writing up any finding for adversarial review output."
     },
     {
       "id": "adversarial-code-review-r08",
-      "source_quote": "Validate-then-act ordering violated (validation present but runs after side effect)",
+      "source_quote": "Reject duplicates: if two findings reference the same file:line and the same root cause, keep the highest-severity one and drop the rest.",
       "class": "useful",
-      "outcome": "Flags code where validation happens after a write, call or other side effect has already occurred, and proposes moving validation ahead of any business logic.",
-      "why": "Invalid input still causes side effects that cannot be undone.",
-      "scenario_hint": "Diff where a handler saves a record and then checks the request fields."
-    },
-    {
-      "id": "adversarial-code-review-r09",
-      "source_quote": "Integration wiring gap (handler registered but not connected to auth/middleware)",
-      "class": "useful",
-      "outcome": "Flags a newly added handler or route that is not connected to the router, authorization or middleware chain, noting that it may be unprotected or unreachable.",
-      "why": "An unwired endpoint can bypass authentication or silently never work.",
-      "scenario_hint": "Diff adding a new endpoint handler but no matching authorizer or route configuration."
-    },
-    {
-      "id": "adversarial-code-review-r10",
-      "source_quote": "Existing transaction helpers or batch-write utilities — flag reimplementation as a violation",
-      "class": "useful",
-      "outcome": "Notes when the change reimplements logic such as transactions, validation, error mapping or token handling that the codebase already provides in shared utilities, and recommends using the existing one.",
-      "why": "Bypassing shared utilities loses their safeguards and fragments behavior.",
-      "scenario_hint": "Diff hand-rolling cursor decoding although a shared encode/decode helper exists in the repository."
-    },
-    {
-      "id": "adversarial-code-review-r11",
-      "source_quote": "Every finding must make a case for blocking or conditioning approval.",
-      "class": "generic",
-      "outcome": "Each finding names the specific location, explains the defect and the risk it creates, and gives a concrete fix rather than vague advice.",
-      "why": "Vague findings waste the author's time and cannot be acted on.",
-      "scenario_hint": "Any request to review a code change before approval."
-    },
-    {
-      "id": "adversarial-code-review-r12",
-      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
-      "class": "style",
-      "outcome": "Findings are ordered from must-block issues to should-fix to optional improvements, with the groups clearly separated.",
-      "why": "",
-      "scenario_hint": "Any request to review a code change before approval."
+      "outcome": "Deduplicates findings by file:line and root cause, preserving only the highest-severity instance.",
+      "why": "Duplicate findings clutter the review and waste attention on the same issue multiple times.",
+      "scenario_hint": "Filtering multiple findings that target the same defect."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "6d9f4478c072f4b7052704dac7a3d1dcd6aea9fc",
+    "subject": {
+      "sha256": "e83ab4f67cf356baa4b34d7ce48a1cb81af6746b61d4b842023b5d5561853c8c",
+      "paths": [
+        "adversarial-code-review/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

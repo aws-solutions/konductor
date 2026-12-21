@@ -1,104 +1,99 @@
 {
   "format_version": 1,
   "skill": "non-functional-requirements",
-  "skill_md_sha256": "463ee45ae6189353c27ecd4b9b858a2ccceaa236eb5247ccb4d02bc2d3a059dc",
-  "request_context": "A request to derive measurable non-functional requirements (performance, availability, security, scalability, observability, cost) from a system design document so they can feed test planning and architecture validation.",
+  "skill_md_sha256": "e1ff9b6d00dc06ff943de0fa21123ee4b3dda5428473bc51ea02905e7e914f0b",
+  "request_context": "Requests to extract measurable quality attributes from system design documents across performance, availability, security, scalability, observability, and cost categories.",
   "rules": [
     {
       "id": "non-functional-requirements-r01",
-      "source_quote": "All NFRs must be measurable — no vague terms (\"fast\", \"reliable\", \"secure\").",
+      "source_quote": "Interactive reads and writes get p50/p99 latency and requests/second. Async jobs (exports, reports) get a time-to-complete percentile. Batch runs get a completion deadline with timezone and a required throughput",
       "class": "useful",
-      "outcome": "Every requirement states a concrete numeric or named target (a number, unit, percentile or specific standard) and avoids unquantified adjectives such as fast, reliable or secure.",
-      "why": "Vague requirements cannot be tested or validated, so they are useless for test planning.",
-      "scenario_hint": "Design document that describes the system as 'fast' and 'highly available' without numbers."
+      "outcome": "Separates performance targets by operation type, applying latency percentiles for interactive operations, completion time percentiles for async jobs, and deadlines with throughput for batch runs",
+      "why": "Different operation types have fundamentally different performance characteristics and measurement approaches; mixing them leads to untestable requirements",
+      "scenario_hint": "Extracting performance NFRs from a design document that describes a system with user-facing APIs, background report generation, and nightly batch jobs"
     },
     {
       "id": "non-functional-requirements-r02",
-      "source_quote": "response time targets (p50, p99), throughput (requests/second)",
+      "source_quote": "This covers every number you chose, including scaling and alarm thresholds, error rates, key rotation and scan intervals.",
       "class": "useful",
-      "outcome": "Latency targets are given at both median and 99th percentile, and throughput is given in requests per second.",
-      "why": "Averages or single figures hide tail latency and leave capacity needs unspecified.",
-      "scenario_hint": "Design for an API service where the author only mentions 'low latency'."
+      "outcome": "Tags and documents assumptions for all inferred numeric values across scaling thresholds, error rates, key rotation periods, and scan intervals",
+      "why": "Operational parameters are easy to overlook but critical for system behavior; making them explicit ensures they are intentional and reviewable",
+      "scenario_hint": "Extracting NFRs where the design mentions auto-scaling but does not specify scale-out/scale-in thresholds"
     },
     {
       "id": "non-functional-requirements-r03",
-      "source_quote": "Performance targets not separated by operation type (read vs write)",
+      "source_quote": "A number taken from a standard cites it instead (for example `PCI DSS 10.5.1`). Untagged numbers read as design facts",
       "class": "useful",
-      "outcome": "Performance targets are given separately for read operations and write operations rather than as one combined figure.",
-      "why": "Reads and writes have very different cost profiles, so a single target misleads testing and sizing.",
-      "scenario_hint": "System with both query endpoints and data-modifying endpoints."
+      "outcome": "Cites the specific standard requirement for numbers derived from compliance standards, and leaves untagged numbers as documented design facts",
+      "why": "Distinguishes between requirements mandated by external standards versus design decisions, which affects audit trails and change control",
+      "scenario_hint": "Documenting security NFRs where encryption requirements come from PCI DSS"
     },
     {
       "id": "non-functional-requirements-r04",
-      "source_quote": "Availability target not expressed as a percentage with RTO/RPO",
+      "source_quote": "Check the targets against each other before finishing. Unit cost times volume must fit the stated budget. Batch throughput times the window must cover the volume, including growth. Keep any limit the design states. If it looks infeasible, record the conflict as an open issue rather than inventing a different figure.",
       "class": "useful",
-      "outcome": "Availability is stated as an uptime percentage together with a recovery time objective and a recovery point objective, each with a numeric value.",
-      "why": "An uptime figure without recovery objectives does not define how fast or how losslessly the system must recover.",
-      "scenario_hint": "Design that says the service must be 'always up' with backups mentioned loosely."
+      "outcome": "Validates that NFRs are internally consistent by checking cost calculations, throughput feasibility, and budget constraints, and flags conflicts rather than silently adjusting figures",
+      "why": "Inconsistent requirements lead to implementation failures; catching conflicts early prevents wasted effort and clarifies priorities",
+      "scenario_hint": "Reviewing extracted NFRs where monthly budget seems insufficient for the transaction volume at the stated cost-per-transaction"
     },
     {
       "id": "non-functional-requirements-r05",
-      "source_quote": "Security: authentication method, encryption standards, compliance requirements",
+      "source_quote": "Availability target not expressed as a percentage with RTO/RPO",
       "class": "useful",
-      "outcome": "Security requirements name the specific authentication method and the encryption standards for data in transit and at rest, not just a statement that the system is secure.",
-      "why": "Unspecific security statements cannot be verified in architecture review or testing.",
-      "scenario_hint": "Design handling user accounts and personal data."
+      "outcome": "Ensures availability requirements specify uptime percentage, recovery time objective, and recovery point objective",
+      "why": "Availability has multiple dimensions; uptime alone does not define disaster recovery requirements or data loss tolerance",
+      "scenario_hint": "Extracting availability NFRs from a design that states \"highly available\" without specifying measurable targets"
     },
     {
       "id": "non-functional-requirements-r06",
-      "source_quote": "Compliance requirements not mapped to specific standards (SOC2, PCI, HIPAA)",
+      "source_quote": "Scale thresholds not defined (when to scale out, when to scale in)",
       "class": "useful",
-      "outcome": "Compliance needs are tied to named standards or regulations (for example SOC 2, PCI DSS, HIPAA) rather than described generally.",
-      "why": "A generic 'must be compliant' leaves auditors and testers without concrete controls to check.",
-      "scenario_hint": "Design that processes payments or health data."
+      "outcome": "Defines specific metrics and thresholds that trigger scale-out and scale-in actions for each scaled component",
+      "why": "Without defined thresholds, auto-scaling behavior is unpredictable and may fail under load or waste resources during quiet periods",
+      "scenario_hint": "Documenting scalability NFRs for a service that uses auto-scaling but does not specify when instances are added or removed"
     },
     {
       "id": "non-functional-requirements-r07",
-      "source_quote": "Scalability: min/max instance counts, scale trigger thresholds",
+      "source_quote": "Compliance requirements not mapped to specific standards (SOC2, PCI, HIPAA)",
       "class": "useful",
-      "outcome": "Scalability requirements give minimum and maximum instance counts and explicit thresholds for when to scale out and when to scale in.",
-      "why": "Without bounds and triggers, autoscaling cannot be configured or load-tested.",
-      "scenario_hint": "Design with autoscaled compute behind a load balancer."
+      "outcome": "Maps each compliance requirement to specific clauses in the relevant standard rather than stating generic compliance needs",
+      "why": "Generic compliance statements are untestable; mapping to specific requirements enables audits and identifies gaps",
+      "scenario_hint": "Extracting security NFRs from a design that claims \"HIPAA compliant\" without detailing which HIPAA requirements apply"
     },
     {
       "id": "non-functional-requirements-r08",
-      "source_quote": "Observability: required metrics, log retention, trace sampling rate",
+      "source_quote": "Observability requirements missing trace sampling rate",
       "class": "useful",
-      "outcome": "Observability requirements list the required metrics, a log retention period in days or similar, and a trace sampling rate as a percentage.",
-      "why": "Missing retention or sampling figures leave monitoring gaps and unplanned storage cost.",
-      "scenario_hint": "Microservice design with logging and tracing mentioned only generally."
+      "outcome": "Includes trace sampling rate as part of observability requirements alongside metrics and log retention",
+      "why": "Trace sampling affects both cost and observability coverage; undefined sampling rates lead to either blind spots or unexpected costs",
+      "scenario_hint": "Documenting observability NFRs for a distributed system using distributed tracing"
     },
     {
       "id": "non-functional-requirements-r09",
-      "source_quote": "Cost: monthly budget target, cost per transaction target",
+      "source_quote": "NFRs use vague terms instead of measurable targets",
       "class": "useful",
-      "outcome": "Cost requirements give a monthly budget figure and a cost-per-transaction target.",
-      "why": "Without cost targets, architecture validation cannot detect designs that are too expensive.",
-      "scenario_hint": "Design with cloud infrastructure and no stated budget."
+      "outcome": "Identifies and flags any NFR that uses subjective language without concrete numeric targets",
+      "why": "Vague requirements cannot be verified or tested, making them useless for acceptance criteria and architecture validation",
+      "scenario_hint": "Quality-checking extracted NFRs for terms like \"fast response\" or \"reliable system\""
     },
     {
       "id": "non-functional-requirements-r10",
-      "source_quote": "Could add NFRs for cold start latency if Lambda is used",
+      "source_quote": "Performance targets not separated by operation type (read vs write)",
       "class": "useful",
-      "outcome": "When the design uses serverless functions, the answer suggests a numeric cold start latency requirement.",
-      "why": "Cold starts can break latency targets that otherwise appear met.",
-      "scenario_hint": "Design built on serverless functions."
-    },
-    {
-      "id": "non-functional-requirements-r11",
-      "source_quote": "Could define degraded mode behavior when targets cannot be met",
-      "class": "generic",
-      "outcome": "The answer suggests specifying how the system should operate in a reduced-functionality state when its stated goals are missed, such as during overload or partial failure.",
-      "why": "Without it, teams improvise during overload or partial failure.",
-      "scenario_hint": "Any request to extract non-functional requirements from a design."
-    },
-    {
-      "id": "non-functional-requirements-r12",
-      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
-      "class": "style",
-      "outcome": "Gaps found in the requirements are grouped and ordered from must-fix to should-fix to optional improvements.",
-      "why": "",
-      "scenario_hint": "Any request to extract non-functional requirements from a design."
+      "outcome": "Verifies that read and write operations have distinct performance targets rather than a single undifferentiated metric",
+      "why": "Read and write operations have different performance characteristics; combined targets hide bottlenecks and prevent accurate capacity planning",
+      "scenario_hint": "Reviewing performance NFRs for a database-backed API with asymmetric read/write patterns"
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "7e6be337681d45bb774ff2fa9a3a871e375e7d1b",
+    "subject": {
+      "sha256": "f51d7231dab045306e64ddd1378857f95c89a8128ac789a2526cb76af985698b",
+      "paths": [
+        "non-functional-requirements/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

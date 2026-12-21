@@ -1,104 +1,131 @@
 {
   "format_version": 1,
   "skill": "backend-review",
-  "skill_md_sha256": "0e8cb5dbe7ec6dbe3e3a7f96a5d248c7dbf533ddba9efb40df5eeaf07c373999",
-  "request_context": "A request to review a set of backend code changes for problems before they go to a teammate for approval.",
+  "skill_md_sha256": "7447a3c50469e35810e25dc123a04d943613472494246a6d5385916d52843e8a",
+  "request_context": "Requests to review backend code changes for pattern compliance, type safety, DynamoDB correctness, error handling, and test quality.",
   "rules": [
     {
       "id": "backend-review-r01",
-      "source_quote": "Direct database connection bypassing repository layer",
+      "source_quote": "Check each rule against the code, and treat a mismatch as a defect rather than assuming the code is intended.",
       "class": "useful",
-      "outcome": "Flags business logic placed in the request-handling layer and database access that bypasses the data-access layer, and treats the latter as blocking.",
-      "why": "Layer violations make code hard to test and change, and direct database access defeats the guarantees the data-access layer provides.",
-      "scenario_hint": "Diff where a request handler queries the database directly."
+      "outcome": "Treats discrepancies between documented rules and code implementation as bugs requiring justification or fixes.",
+      "why": "Assuming code is correct without verification allows business rule violations to ship undetected.",
+      "scenario_hint": "Documentation states a maximum of 10 items, but the code allows 11 without validation."
     },
     {
       "id": "backend-review-r02",
-      "source_quote": "Deleted or replaced functions have no remaining callers",
+      "source_quote": "If there is a repository layer: data access goes through its interfaces, not direct database calls",
       "class": "useful",
-      "outcome": "Checks that code removed or replaced in the change has no remaining callers, that no imports are left unused, and that docs mentioning removed code are updated.",
-      "why": "Leftovers after a refactor break builds or confuse readers, and they are easy to miss in a diff.",
-      "scenario_hint": "Refactor that replaces a helper function in some places but not all."
+      "outcome": "Routes all data access through existing repository interfaces instead of making direct database calls.",
+      "why": "Direct database calls bypass the repository layer's abstractions, consistency guarantees, and testability.",
+      "scenario_hint": "A handler calls DynamoDB directly when the codebase has an established repository for that table."
     },
     {
       "id": "backend-review-r03",
-      "source_quote": "Null checks present before non-null assertions",
-      "class": "generic",
-      "outcome": "Flags loose or untyped values in production code and assertions that a value is present without checking it, especially where this can fail at runtime.",
-      "why": "Unchecked values cause runtime crashes that the type checker was supposed to prevent.",
-      "scenario_hint": "Diff with a loosely typed parameter and a forced non-null access."
+      "source_quote": "Multi-item updates use transactions (atomic)",
+      "class": "useful",
+      "outcome": "Wraps updates affecting multiple items in DynamoDB transactions to ensure atomicity.",
+      "why": "Non-atomic multi-item updates can leave data in an inconsistent state if one operation fails.",
+      "scenario_hint": "A function updates two related items in separate PutItem calls without TransactWriteItems."
     },
     {
       "id": "backend-review-r04",
-      "source_quote": "Multi-item updates use transactions (atomic)",
+      "source_quote": "No extra queries — write return values used where available",
       "class": "useful",
-      "outcome": "Flags updates that change several records without making them all-or-nothing, and read-then-write sequences that can race under concurrent requests, as serious problems.",
-      "why": "These cause intermittent data corruption that tests rarely catch.",
-      "scenario_hint": "Diff that updates two related records in separate calls."
+      "outcome": "Uses ReturnValues in DynamoDB writes to get updated items instead of issuing separate GetItem queries.",
+      "why": "Extra queries add latency and cost, and can race with concurrent updates.",
+      "scenario_hint": "After a PutItem or UpdateItem, the code immediately calls GetItem to retrieve the same item."
     },
     {
       "id": "backend-review-r05",
-      "source_quote": "No extra queries — write return values used where available",
+      "source_quote": "Conditional writes used to prevent race conditions",
       "class": "useful",
-      "outcome": "Notices when the code issues an extra read to fetch data that the preceding write already returned.",
-      "why": "Saves a round trip and removes a window where the data can change between the two calls.",
-      "scenario_hint": "Diff that saves an item and immediately reads it back."
+      "outcome": "Adds ConditionExpression to DynamoDB writes to prevent concurrent modifications from causing lost updates.",
+      "why": "Without conditional writes, concurrent requests can overwrite each other's changes.",
+      "scenario_hint": "A decrement operation doesn't verify the current value is positive before subtracting."
     },
     {
       "id": "backend-review-r06",
-      "source_quote": "Specific error catching (not catch-all)",
-      "class": "generic",
-      "outcome": "Flags broad error handlers that swallow or mask distinct failure types, and asks for specific handling and proper propagation.",
-      "why": "Masked errors hide root causes and make failures look like successes.",
-      "scenario_hint": "Diff with a try block that catches everything and returns a default."
+      "source_quote": "No `any` types in production code",
+      "class": "useful",
+      "outcome": "Replaces all `any` types with specific types or proper type assertions.",
+      "why": "The `any` type disables TypeScript's type checking and can hide bugs that surface at runtime.",
+      "scenario_hint": "A function parameter is typed as `any` instead of the specific interface it expects."
     },
     {
       "id": "backend-review-r07",
-      "source_quote": "Structured logging with context and correlation IDs",
+      "source_quote": "Null checks present before non-null assertions",
       "class": "useful",
-      "outcome": "Notes whether log entries are structured and carry enough context, such as a request identifier, to trace one request across components.",
-      "why": "Makes production incidents debuggable.",
-      "scenario_hint": "Diff that adds string-concatenated log lines with no request identifier."
+      "outcome": "Verifies values are non-null with explicit checks before using the non-null assertion operator or accessing properties.",
+      "why": "Non-null assertions without checks throw at runtime when the value is actually null or undefined.",
+      "scenario_hint": "Code uses `user!.id` without first checking that `user` is defined."
     },
     {
       "id": "backend-review-r08",
-      "source_quote": "Shared fixture factories used (not inline test data)",
+      "source_quote": "Every mutating route enforces the same auth check as its siblings",
       "class": "useful",
-      "outcome": "Flags test data built inline and repeated across tests, and suggests shared helpers for building it.",
-      "why": "Reduces duplication, and a change to the data shape needs one edit instead of many.",
-      "scenario_hint": "New tests that each hand-build the same large object."
+      "outcome": "Ensures all routes that modify data have consistent authentication and authorization checks.",
+      "why": "Inconsistent auth checks create security gaps where some mutation endpoints lack protection.",
+      "scenario_hint": "A DELETE endpoint lacks the auth check present on POST and PUT for the same resource."
     },
     {
       "id": "backend-review-r09",
-      "source_quote": "Order-independent assertions (`toContainEqual`)",
+      "source_quote": "Specific error catching (not catch-all)",
       "class": "useful",
-      "outcome": "Flags tests that depend on execution order or on the order of returned items, and tests whose assertions only check that something exists rather than its actual value.",
-      "why": "Such tests pass or fail by accident and let regressions through.",
-      "scenario_hint": "Tests comparing a list by index or asserting only that a result is defined."
+      "outcome": "Catches specific error types rather than using generic catch blocks that mask different failure modes.",
+      "why": "Catch-all error handlers hide specific errors and make debugging difficult.",
+      "scenario_hint": "A try-catch block catches all exceptions instead of catching the specific error types the code can throw."
     },
     {
       "id": "backend-review-r10",
-      "source_quote": "calls out over-engineering, KISS/YAGNI/DRY violations, and unnecessary complexity",
+      "source_quote": "Shared fixture factories used (not inline test data)",
       "class": "useful",
-      "outcome": "Says plainly when a solution is more complex than the problem needs, naming the simpler alternative, instead of softening the point.",
-      "why": "Over-engineering raises maintenance cost, and polite reviewers tend to skip it.",
-      "scenario_hint": "Diff that adds an abstraction layer for a single simple use."
+      "outcome": "Creates test data through shared fixture factory functions instead of inline object literals in tests.",
+      "why": "Inline test data becomes inconsistent across tests and is hard to update when types change.",
+      "scenario_hint": "Multiple test files define their own inline objects for the same entity type."
     },
     {
       "id": "backend-review-r11",
-      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
+      "source_quote": "Deleted or replaced functions have no remaining callers",
       "class": "useful",
-      "outcome": "Findings are ordered from most to least severe, with must-fix issues clearly separated from should-fix and optional ones.",
-      "why": "The author knows immediately what blocks approval and what can wait.",
-      "scenario_hint": "Diff with a mix of one serious bug and several minor nits."
+      "outcome": "Searches for all references to deleted or replaced functions and removes or updates the callers.",
+      "why": "Remaining calls to deleted functions cause runtime errors or link to incorrect behavior.",
+      "scenario_hint": "A helper function is removed but another file still imports and calls it."
     },
     {
       "id": "backend-review-r12",
-      "source_quote": "Ask: \"Fix these issues? [y/n]\"",
+      "source_quote": "Rank by impact on users and data, not by which checklist section a finding came from.",
       "class": "style",
-      "outcome": "The review ends by asking whether the author wants the issues fixed.",
-      "why": "",
-      "scenario_hint": "Any request to review code changes."
+      "outcome": "Prioritizes findings based on their severity to users and data integrity, grouping CRITICAL issues first.",
+      "why": "A missing auth check is more important than a style issue, regardless of which section found it.",
+      "scenario_hint": "A review finding about missing auth is grouped with a type safety issue; the auth finding is CRITICAL."
+    },
+    {
+      "id": "backend-review-r13",
+      "source_quote": "Over-engineered solution for a simple problem (call this out directly)",
+      "class": "useful",
+      "outcome": "Identifies and flags unnecessary complexity, abstraction layers, or patterns that exceed the problem's needs.",
+      "why": "Over-engineering adds maintenance burden without proportional benefit and violates KISS/YAGNI principles.",
+      "scenario_hint": "A simple CRUD operation is implemented with multiple abstraction layers, factories, and strategies."
+    },
+    {
+      "id": "backend-review-r14",
+      "source_quote": "Documented invariants hold under every write path, including concurrent ones",
+      "class": "useful",
+      "outcome": "Verifies that stated invariants are preserved across all code paths that modify data, including race conditions.",
+      "why": "An invariant that holds sequentially may break under concurrent writes without proper synchronization.",
+      "scenario_hint": "Documentation states \"count never goes negative\" but concurrent decrements can cause underflow."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "a11d4aad6e85cecc6e445146889b892c5a2db071",
+    "subject": {
+      "sha256": "a47981f259ca78a149a2d78f43641f88d9cc6de17349fb4dba67c528df915251",
+      "paths": [
+        "backend-review/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

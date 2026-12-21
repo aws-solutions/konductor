@@ -1,0 +1,237 @@
+{
+  "format_version": 1,
+  "skill": "agents-md-authoring",
+  "batch": "b",
+  "rules": {
+    "agents-md-authoring-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "agents-md-authoring-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "agents-md-authoring-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "agents-md-authoring-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "agents-md-authoring-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "agents-md-authoring-r06": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "agents-md-authoring-r07": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "agents-md-authoring-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "agents-md-authoring-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r05"
+      }
+    },
+    "agents-md-authoring-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r05"
+      }
+    },
+    "agents-md-authoring-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r02"
+      }
+    },
+    "agents-md-authoring-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r08"
+      }
+    },
+    "agents-md-authoring-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r08"
+      }
+    },
+    "agents-md-authoring-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r04"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r05"
+      }
+    },
+    "agents-md-authoring-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r05"
+      }
+    },
+    "agents-md-authoring-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r05"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "agents-md-authoring-r02"
+      }
+    }
+  }
+}

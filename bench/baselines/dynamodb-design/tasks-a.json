@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "dynamodb-design",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:37.362Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "28aa4b51890cea4a319ec324bb3db598be113a83ddc2377cf1515ea2285af8b3",
+  "scenarios": [
+    {
+      "id": "dynamodb-design-a-1",
+      "title": "Partition key cardinality for order status",
+      "target_section": "2",
+      "prompt": "I'm building a DynamoDB table for an e-commerce order management system. The main access pattern is: support agents need to list all orders by status (PENDING, PROCESSING, SHIPPED, DELIVERED, CANCELLED) sorted by creation date. I was thinking of using status as the partition key and createdAt as the sort key so I can query all PENDING orders easily. We expect about 5,000 orders per day, with most being PENDING during business hours. The item size is about 1.5 KB. Is this a good key design? Please review my approach and recommend the best partition key strategy.",
+      "rubric": [
+        "Rejects using status as a partition key because status is a low-cardinality attribute with only a handful of values.",
+        "Recommends a high-cardinality attribute such as customer ID, order ID, or device ID as the partition key.",
+        "Explains that low-cardinality keys put all writes for each value on one partition, creating a hot partition.",
+        "Suggests an alternative design such as a GSI with write sharding or a different key schema to serve the status query pattern.",
+        "Notes that with 5,000 orders per day concentrated in business hours, a single status partition could exceed per-partition write limits."
+      ],
+      "why_skill_matters": "This task tests whether the model recognizes that a low-cardinality attribute like status is unsuitable as a partition key and requires a high-cardinality alternative, which is critical for avoiding hot partitions in production."
+    },
+    {
+      "id": "dynamodb-design-a-2",
+      "title": "Global tables consistency mode selection",
+      "target_section": "6",
+      "prompt": "Our company operates in us-east-1 and eu-west-1 and needs DynamoDB global tables for our user profiles. The business requirement is that reads in both regions must always reflect the latest write, even if a concurrent update happens in the other region - we cannot tolerate any data loss or stale reads. I was planning to use the default global tables configuration. Also, we plan to use TTL to automatically expire old session data and need transactions to update user credits atomically. Please advise on the right consistency mode and whether our planned features are compatible.",
+      "rubric": [
+        "States that global tables consistency mode cannot be changed after creation and must be chosen at table creation time.",
+        "Explains that MREC (the default) provides only eventual consistency across regions with last-writer-wins and RPO above zero, which does not meet the stated requirement.",
+        "Identifies that MRSC provides strongly consistent reads in every region and RPO of zero, meeting the no-data-loss requirement.",
+        "Notes that MRSC does not support TTL, LSIs, or transactions, making it incompatible with the stated feature requirements.",
+        "Concludes that the requirements are mutually exclusive and recommends choosing either strong consistency (MRSC) without TTL/transactions, or TTL/transactions with eventual consistency (MREC)."
+      ],
+      "why_skill_matters": "This task tests whether the model can guide the immutable consistency mode choice for global tables and recognize feature incompatibilities, preventing costly redesigns after deployment."
+    },
+    {
+      "id": "dynamodb-design-a-3",
+      "title": "Price verification for cost estimate",
+      "target_section": "5",
+      "prompt": "I'm preparing a cost estimate for our DynamoDB deployment. Our application writes 2 million items per day at an average of 3 KB each, and reads 10 million items per day at eventually consistent reads. I found online that DynamoDB on-demand writes cost $0.50 per million units and reads cost $0.10 per million in US East (N. Virginia). I want to include these rates in my architecture document. Please validate my cost calculation and confirm whether I can state these prices in my design document.",
+      "rubric": [
+        "Requires every stated DynamoDB price to include Region, table class, and the date it was checked.",
+        "Flags the provided prices as unverified or marks them 'recalled, unverified' because they were not looked up from an authoritative source.",
+        "Notes that the reference rates in the skill are approximately $0.625 per million write request units and $0.125 per million read request units, not the values stated.",
+        "Recommends verifying current prices against the live Price List or DynamoDB pricing page before publishing.",
+        "Advises that any rate written into a design must name its Region, table class, and the date checked."
+      ],
+      "why_skill_matters": "This task tests whether the model catches unverified pricing and requires proper attribution, preventing misleading cost estimates that could affect budget decisions."
+    },
+    {
+      "id": "dynamodb-design-a-4",
+      "title": "TTL attribute configuration for session data",
+      "target_section": "6",
+      "prompt": "I'm implementing a session store in DynamoDB. Each session has a sessionId, userId, and an expiresAt field. My developer set expiresAt as a string in ISO 8601 format like '2026-12-25T10:30:00Z' and enabled TTL on the expiresAt attribute. Sessions should expire 30 minutes after creation. The developer says the items aren't being deleted automatically. Also, our application sometimes reads sessions that should have expired - is that expected? Please diagnose the TTL issue and explain the correct configuration.",
+      "rubric": [
+        "States that the TTL attribute must be a Number holding epoch seconds, not a string in ISO 8601 format.",
+        "Explains that expired items are typically deleted within a few days and stay readable until then.",
+        "Advises that reads must filter out expired items because deletion is not immediate.",
+        "Provides the correct approach: store expiresAt as epoch seconds (e.g., 1735127400) instead of ISO 8601 string.",
+        "Notes that the 30-minute session expiry requirement can be met by setting the TTL attribute to creation time plus 1800 seconds."
+      ],
+      "why_skill_matters": "This task tests whether the model correctly diagnoses TTL misconfiguration and sets expectations about deletion timing, which is essential for time-bounded data in production."
+    },
+    {
+      "id": "dynamodb-design-a-5",
+      "title": "Single table vs separate tables decision",
+      "target_section": "4",
+      "prompt": "I'm designing a multi-tenant SaaS application with two main entity types: Customers and AuditLogs. Customers are queried frequently by tenantId to show a customer list, and individual customers are updated often. AuditLogs are write-heavy, written for every action in the system, queried occasionally for compliance investigations, and must be retained for 7 years with a different backup policy than customer data. My colleague suggested putting both in one DynamoDB table to simplify the architecture. Is this the right approach? Please advise on table design.",
+      "rubric": [
+        "Recommends separate tables when entities have different backup, encryption, retention, or capacity settings.",
+        "Identifies that AuditLogs require 7-year retention with a different backup policy from Customers, justifying separate tables.",
+        "Notes that Customers and AuditLogs have different access patterns that never meet (frequent reads/updates vs write-heavy, occasional reads).",
+        "Advises against merging tables merely to have fewer tables when the entities have incompatible requirements.",
+        "States that a single table is appropriate when queries read related entities together and access patterns are known, which does not apply here."
+      ],
+      "why_skill_matters": "This task tests whether the model makes sound table boundary decisions based on retention, backup, and access pattern requirements, preventing operational issues from incorrect table consolidation."
+    },
+    {
+      "id": "dynamodb-design-a-6",
+      "title": "Hot partition from date-based partition key",
+      "target_section": "2",
+      "prompt": "I'm designing a table for IoT sensor readings. Each reading has a deviceId, timestamp, and various sensor values. The main access pattern is querying all readings for a device within a time range. I planned to use the date (YYYY-MM-DD format) as the partition key and timestamp as the sort key, so all readings for a day are in one partition and I can query by date range. We have 50,000 devices, each sending readings every 10 seconds, so about 4.3 million writes per device per day. Is this key design optimal for our write volume?",
+      "rubric": [
+        "Rejects using a date as a partition key because a date has only a handful of values and creates a hot partition.",
+        "Explains that all writes for a given date go to one partition, which cannot handle the stated write volume of millions per day.",
+        "Calculates that 4.3 million writes per day per device far exceeds the per-partition write limit of about 1,000 writes per second.",
+        "Recommends using a high-cardinality attribute such as deviceId as the partition key.",
+        "Suggests a composite sort key with timestamp to enable time-range queries within each device's partition."
+      ],
+      "why_skill_matters": "This task tests whether the model identifies a date-based partition key as a hot partition risk with concrete throughput calculations, which is critical for high-volume IoT workloads."
+    },
+    {
+      "id": "dynamodb-design-a-7",
+      "title": "MRSC feature limitations for global tables",
+      "target_section": "6",
+      "prompt": "Our regulatory compliance team requires that our DynamoDB global tables deployed across three regions (us-east-1, eu-west-1, ap-southeast-1) have zero data loss (RPO=0) and strongly consistent reads in every region. We need to use transactions to update inventory counts atomically when orders are placed, and we want to use TTL to automatically soft-delete old cart items after 7 days. I'm planning to configure MRSC for the strong consistency requirement. Please confirm this design is valid and will meet all our requirements.",
+      "rubric": [
+        "States that MRSC provides strongly consistent reads in every region and RPO of zero, meeting the consistency requirement.",
+        "Identifies that MRSC does not support transactions, which conflicts with the atomic inventory update requirement.",
+        "Identifies that MRSC does not support TTL, which conflicts with the automatic cart item expiration requirement.",
+        "Concludes that the design cannot meet all requirements simultaneously with MRSC.",
+        "Recommends either using MREC with TTL and transactions but accepting eventual consistency and RPO>0, or using MRSC without TTL and transactions."
+      ],
+      "why_skill_matters": "This task tests whether the model catches MRSC feature incompatibilities before deployment, preventing a scenario where compliance requirements cannot be met."
+    },
+    {
+      "id": "dynamodb-design-a-8",
+      "title": "GSI low-cardinality key without sharding",
+      "target_section": "3",
+      "prompt": "I have a DynamoDB table for support tickets with PK=TicketId. I need to list all tickets by status (OPEN, IN_PROGRESS, RESOLVED, CLOSED) sorted by creation date. I created a GSI with GSI1PK=status and GSI1SK=createdAt. The table receives about 3,000 new tickets per hour during peak times, mostly in OPEN status. Lately we've been seeing WriteThrottleEvents on the base table even though we're using on-demand capacity. The error mentions the GSI in ResourceArn. Please diagnose why this is happening and recommend a fix.",
+      "rubric": [
+        "Identifies that status is a low-cardinality attribute with only four values, making it unsuitable as a GSI partition key.",
+        "Explains that a low-cardinality GSI partition key creates a hot GSI partition that throttles under write load.",
+        "Notes that GSI back-pressure throttles writes to the base table when a GSI partition cannot take the update.",
+        "Recommends write sharding by appending a shard number to the status key (e.g., STATUS#OPEN#<shard>).",
+        "Calculates an appropriate shard count so that writes per shard stay well under 1,000 per second, and explains the parallel query pattern for reads."
+      ],
+      "why_skill_matters": "This task tests whether the model diagnoses GSI back-pressure from an unsharded low-cardinality key and recommends write sharding, which is essential for high-throughput support ticket systems."
+    }
+  ]
+}

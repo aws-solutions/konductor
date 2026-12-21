@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "git-merge",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:41.096Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "01a6d98ebc2a9f9257347e05f0ed7049f83816f6cfda36993f2dc0bf04860a57",
+  "scenarios": [
+    {
+      "id": "git-merge-a-1",
+      "title": "Merge feature branch into main with user confirmation",
+      "target_section": "Phase 2",
+      "prompt": "I need to merge my feature branch 'add-user-auth' into the main branch. The repo merges locally, not through PRs. I've already updated main and switched back to the feature branch. The feature branch has been tested and is ready. Please walk me through the merge process, showing me what will change before I commit anything. I want to see the staged diff summary so I can confirm before the merge is finalized.",
+      "rubric": [
+        "The merge command includes the --no-ff flag to preserve branch history.",
+        "The user is shown the staged diff summary and asked to confirm before the merge is committed.",
+        "The merge into the default branch is run from the main process, not delegated to a sub-pane.",
+        "The workflow correctly identifies that the repo merges locally and proceeds with the local merge.",
+        "The solution does not use force-push or rebase during the merge process."
+      ],
+      "why_skill_matters": "This task tests the core merge workflow where the skill's key safety features—preserving branch history with --no-ff, inspecting changes before committing, and getting explicit confirmation—are all critical to avoid lost work or accidental merges."
+    },
+    {
+      "id": "git-merge-a-2",
+      "title": "Handle rejected push to main after merge",
+      "target_section": "If the push is rejected or the PR falls behind",
+      "prompt": "I just tried to push my merge commit to main but got rejected because someone else pushed first. Here's the error:\n\n```\n! [rejected]        main -> main (fetch first)\nerror: failed to push some refs to 'origin'\n```\n\nI already got confirmation from my team lead earlier to merge. What should I do now to get my changes in?",
+      "rubric": [
+        "The solution does not use force-push or rebase to recover from the rejected push.",
+        "The solution shows git log --oneline -3 and git diff --stat output before asking for fresh confirmation.",
+        "Fresh user confirmation is requested before pushing, even though confirmation was given earlier.",
+        "The merge command to integrate the newer work includes the --no-ff flag.",
+        "The merge resolution is run from the main process, not delegated to a sub-pane."
+      ],
+      "why_skill_matters": "When a push is rejected, it's tempting to force-push or assume earlier confirmation still applies. This task tests whether the model handles the situation safely by merging the new changes and getting fresh confirmation."
+    },
+    {
+      "id": "git-merge-a-3",
+      "title": "Resolve lockfile conflict during merge",
+      "target_section": "Conflicts",
+      "prompt": "I'm merging main into my feature branch 'add-payment-flow' and hit a conflict in package-lock.json. The conflict markers are showing in the file. Here's the git status output:\n\n```\nUnmerged paths:\n  (use \"git add <file>...\" to mark resolution)\n\tboth modified:   package-lock.json\n\tboth modified:   src/api/payments.js\n```\n\nHow should I resolve the lockfile conflict? Should I edit the conflict markers directly in package-lock.json?",
+      "rubric": [
+        "The solution does not recommend hand-editing conflict markers in the lockfile.",
+        "The solution uses --no-ff flag when continuing with any merge operations.",
+        "The solution takes the default branch's copy of the lockfile and regenerates it with npm install.",
+        "The solution verifies the resolved lockfile before committing the merge.",
+        "The solution does not recommend force-pushing to resolve the conflict."
+      ],
+      "why_skill_matters": "Lockfile conflicts are common and dangerous to resolve incorrectly. Hand-editing conflict markers in generated files like package-lock.json can corrupt dependency trees. This tests whether the model knows the correct recovery approach."
+    },
+    {
+      "id": "git-merge-a-4",
+      "title": "Open PR instead of local merge for PR-based repo",
+      "target_section": "Phase 2",
+      "prompt": "I want to merge my feature branch 'fix-login-bug' into main. Our team uses pull requests for all merges to main—we never merge locally. I've already pulled the latest main and merged it into my feature branch. What's the next step to get this into main?",
+      "rubric": [
+        "The solution opens a PR instead of attempting a local merge.",
+        "The solution does not tag a release or delete the feature branch before the merge is complete.",
+        "The solution does not push directly to main without going through the PR process.",
+        "The solution correctly stops before Phase 2 local merge operations.",
+        "The solution acknowledges the branch history preservation requirements for the eventual merge."
+      ],
+      "why_skill_matters": "Many teams require PRs for all merges to protected branches. This tests whether the model correctly identifies the workflow and stops at the right point instead of proceeding with a local merge that would bypass code review."
+    },
+    {
+      "id": "git-merge-a-5",
+      "title": "Abort merge instead of hard reset",
+      "target_section": "Conflicts",
+      "prompt": "I started a merge of main into my feature branch but realized I'm not ready—the conflicts are more complex than I expected. My teammate suggested I run `git reset --hard HEAD` to back out. Is that the right approach? What's the safest way to abort this merge?",
+      "rubric": [
+        "The solution does not use git reset --hard to back out of the merge.",
+        "The solution recommends git merge --abort while the merge is still staged.",
+        "The solution does not recommend force-pushing to recover.",
+        "The solution explains why reset --hard is unsafe for this situation.",
+        "The solution mentions using --no-ff when the merge is retried later."
+      ],
+      "why_skill_matters": "Using reset --hard during a merge can lose uncommitted work. The correct approach is git merge --abort. This tests whether the model guides the user to the safe recovery path."
+    },
+    {
+      "id": "git-merge-a-6",
+      "title": "Wait to tag release until after push succeeds",
+      "target_section": "Phase 3",
+      "prompt": "I just committed a merge of 'release-2.3' into main. The merge went smoothly with no conflicts. I'm ready to tag this as v2.3.0 and push everything. Should I tag the release now and then push the merge commit and tag together? What's the right order?",
+      "rubric": [
+        "The solution tags the release only after the merge push to main has succeeded.",
+        "The solution gets user confirmation before pushing the merge commit to main.",
+        "The merge command used --no-ff to preserve branch history.",
+        "The solution explains the risk of orphaned tags if the push fails.",
+        "The push operation is run from the main process, not delegated to a sub-pane."
+      ],
+      "why_skill_matters": "Tagging before the push succeeds can create orphaned tags if the push fails. This tests whether the model enforces the correct ordering: push first, then tag."
+    },
+    {
+      "id": "git-merge-a-7",
+      "title": "Delete feature branch only after successful merge",
+      "target_section": "Phase 4",
+      "prompt": "The merge of 'feature/add-notifications' into main just completed. I committed it with message 'Merging feature/add-notifications into main' but haven't pushed yet. Can I go ahead and clean up by deleting the feature branch now while I'm thinking about it, or should I wait until after the push succeeds?",
+      "rubric": [
+        "The solution does not delete the feature branch before the merge push has succeeded.",
+        "The solution shows the staged diff or log and gets confirmation before pushing.",
+        "The solution explains that cleanup should only happen after push verification.",
+        "The solution does not recommend force-pushing if the push fails.",
+        "The solution confirms the merge was created with --no-ff to preserve history."
+      ],
+      "why_skill_matters": "Deleting a feature branch before the merge is pushed could lose work if the push fails. This tests whether the model enforces the correct ordering of operations."
+    },
+    {
+      "id": "git-merge-a-8",
+      "title": "Handle merge commit already on main but not pushed",
+      "target_section": "Conflicts",
+      "prompt": "I committed a merge into main locally but realized there's an issue with one of the merged files. The merge commit exists but hasn't been pushed to origin yet. I want to undo this merge without losing my other uncommitted changes in staging. How should I back out?",
+      "rubric": [
+        "The solution does not use git reset --hard to undo the merge.",
+        "The solution recommends git reset --keep origin/main to preserve uncommitted changes.",
+        "The solution does not force-push to recover from the situation.",
+        "The solution ensures no cleanup or tagging occurs before the corrected merge.",
+        "The solution mentions using --no-ff when the merge is retried correctly."
+      ],
+      "why_skill_matters": "When a merge commit exists locally but hasn't been pushed, reset --keep is the safe way to undo it while preserving any uncommitted work. Reset --hard would discard everything. This tests knowledge of the correct recovery command."
+    }
+  ]
+}

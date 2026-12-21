@@ -1,0 +1,131 @@
+{
+  "format_version": 1,
+  "skill": "pre-planning-analysis",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:25:50.978Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "92275b1befcb1ba6cb384d2b990f1e69078029dfe8967560c9a02d7dffeef3a0",
+  "scenarios": [
+    {
+      "id": "pre-planning-analysis-a-1",
+      "title": "Ambiguous Multi-Phase Request",
+      "target_section": "Usage",
+      "prompt": "I need to improve our user authentication system. Right now we have a mix of JWT tokens, session cookies, and some legacy API keys floating around. Users are complaining about being logged out unexpectedly, and the security team flagged some vulnerabilities last month. I'm not sure if we should consolidate everything, add a new SSO integration, or just patch the current issues. The codebase has grown organically over three years with different contractors adding pieces. We have a hard deadline in six weeks for a compliance audit. Can you help me figure out the right approach and then implement it?",
+      "rubric": [
+        "The response applies structured analysis rather than immediately implementing a solution or defaulting to a single agent.",
+        "The response decomposes the request into distinct phases (investigation, decision-making, implementation) rather than treating it as a single task.",
+        "The response defines explicit scope boundaries before proposing implementation work.",
+        "The response identifies potential failure patterns such as scope creep from combining auth consolidation with SSO integration and compliance fixes.",
+        "The response documents what is explicitly excluded from the initial work to prevent boundary drift.",
+        "The response provides explicit IN SCOPE and OUT OF SCOPE lists in the output format."
+      ],
+      "why_skill_matters": "This request involves multiple SDLC phases (investigation, architecture decisions, implementation), has ambiguous scope (consolidate vs. SSO vs. patch), and involves compliance risk. The skill prevents premature implementation by forcing scope bounding and decomposition first."
+    },
+    {
+      "id": "pre-planning-analysis-a-2",
+      "title": "Refactoring with Feature Drift Risk",
+      "target_section": "Refactoring",
+      "prompt": "Our payment processing module has become a mess. It started as a simple credit card handler, but now it handles PayPal, Stripe, Apple Pay, bank transfers, and crypto payments. The code is spaghetti—similar logic duplicated across seven files, no clear separation between payment providers, and every time we fix one thing, something else breaks. We also really need to add support for regional tax calculations because we're expanding to Asia next quarter. The CFO is asking why we can't just refactor and add the tax feature at the same time to save time. Here's the main processor file with 2400 lines:\n\n[CODE: payment_processor.rb - 2400 lines with mixed provider logic, tax stubs, and duplicate validation blocks]",
+      "rubric": [
+        "The response explicitly separates refactoring work from the tax calculation feature addition rather than combining them.",
+        "The response resists expanding scope to include the tax feature during refactoring.",
+        "The response identifies scope creep as a risk pattern when the CFO suggests combining refactoring with feature work.",
+        "The response challenges whether adding tax calculations during refactoring is actually needed.",
+        "The response documents that tax feature work is explicitly excluded from the refactoring phase.",
+        "The response provides explicit IN SCOPE and OUT OF SCOPE lists separating refactoring from feature work."
+      ],
+      "why_skill_matters": "This scenario tests the critical refactoring directive to NOT combine with feature changes. The skill prevents the common mistake of sneaking feature work into refactoring, which increases regression risk and makes verification harder."
+    },
+    {
+      "id": "pre-planning-analysis-a-3",
+      "title": "Greenfield Project Without Pattern Discovery",
+      "target_section": "Build from Scratch",
+      "prompt": "We need to build a real-time notification service for our e-commerce platform. Customers should get notified about order status changes, shipping updates, price drops on wishlisted items, and promotional campaigns. We want it to support email, SMS, push notifications, and in-app alerts. The existing platform is a monolithic Rails app with a PostgreSQL database, and we have some microservices for inventory and payments. I was thinking we could use WebSockets for real-time delivery and maybe Kafka for the message queue. Can you create the service architecture and implementation plan? We want to start building next week.",
+      "rubric": [
+        "The response requires researching existing patterns in the codebase before proposing architecture.",
+        "The response checks for existing notification infrastructure or similar service patterns before inventing new ones.",
+        "The response identifies over-engineering risk from immediately jumping to Kafka and WebSockets without evidence they're needed.",
+        "The response challenges whether all four notification channels (email, SMS, push, in-app) are actually needed for MVP.",
+        "The response documents explicit exclusions from initial implementation to prevent scope expansion.",
+        "The response provides explicit IN SCOPE and OUT OF SCOPE lists for the initial build phase."
+      ],
+      "why_skill_matters": "This task tests the Build from Scratch directive to research existing patterns BEFORE implementation. The skill prevents inventing new architectures without understanding what already exists and what the codebase conventions are."
+    },
+    {
+      "id": "pre-planning-analysis-a-4",
+      "title": "Scoped Task With Hidden Expansion",
+      "target_section": "Mid-sized Task",
+      "prompt": "Add a search feature to our customer dashboard. Users should be able to search by order number, customer name, email address, or phone number. The results should show matching customers with their order history. We currently use Elasticsearch for product search on the storefront, and there's a customer table in the main database with about 500,000 records. The dashboard is a React app talking to a Node.js API. This should be pretty straightforward—just hook into the existing Elasticsearch instance and add the search endpoint. We need this done by Friday for the quarterly review demo.",
+      "rubric": [
+        "The response delivers exactly what was requested without adding unrequested features.",
+        "The response does not expand scope to include search analytics, autocomplete, or advanced filtering unless explicitly requested.",
+        "The response identifies scope creep risk from assumptions about using existing Elasticsearch.",
+        "The response challenges whether all four search fields (order number, name, email, phone) are needed for the demo.",
+        "The response documents what is explicitly excluded (e.g., search analytics, advanced filters, export functionality).",
+        "The response provides explicit IN SCOPE and OUT OF SCOPE lists for the search feature."
+      ],
+      "why_skill_matters": "This task tests the Mid-sized Task directive to NOT expand scope. The skill prevents adding 'nice to have' features like autocomplete, analytics, or advanced filters that weren't requested, keeping the deliverable focused."
+    },
+    {
+      "id": "pre-planning-analysis-a-5",
+      "title": "Collaborative Planning Without Decision Imposition",
+      "target_section": "Collaborative",
+      "prompt": "I'm a startup founder and we've outgrown our simple AWS setup. We started with a single EC2 instance and a basic RDS database, but now we have about 50,000 users and traffic spikes during our daily flash sales are causing timeouts. Our engineering team is just me and two junior developers. I'm getting conflicting advice—one friend says we should migrate to Kubernetes for scalability, another says serverless would be easier to manage, and a consultant quoted us $80k to rebuild on a microservices architecture. We have maybe $20k budget and need to handle these traffic spikes before our next big marketing campaign in two months. I honestly don't know which direction to go. Help me figure out the right path.",
+      "rubric": [
+        "The response presents options (Kubernetes, serverless, vertical scaling, etc.) rather than choosing one unilaterally.",
+        "The response asks for user input on constraints like budget allocation, team expertise, and timeline priorities before recommending a path.",
+        "The response identifies hero syndrome risk from trying to implement a complex architecture with a small team.",
+        "The response challenges whether microservices is actually needed for 50,000 users with traffic spikes.",
+        "The response validates assumptions about traffic patterns and budget before recommending infrastructure changes.",
+        "The response asks clarifying questions given the collaborative intent classification at potentially low confidence."
+      ],
+      "why_skill_matters": "This task tests the Collaborative directive to NOT make major decisions without user input. The skill ensures the founder is guided through options rather than having an architecture imposed on them."
+    },
+    {
+      "id": "pre-planning-analysis-a-6",
+      "title": "Architecture Decision Without Premature Optimization",
+      "target_section": "Architecture",
+      "prompt": "We're designing the backend for a fitness tracking app that we expect to scale to 10 million users within two years. The app tracks workouts, nutrition, sleep, and integrates with wearables like Apple Watch and Fitbit. We need real-time sync across devices, social features for sharing workouts, a recommendation engine for personalized fitness plans, and AI-powered form analysis using smartphone cameras. I've drafted this initial architecture: microservices for each domain (workouts, nutrition, sleep, social, recommendations, AI), GraphQL federation for the API layer, event sourcing for audit trails, and a time-series database for metrics. We have a team of 6 developers and $500k seed funding. Does this architecture look right?",
+      "rubric": [
+        "The response focuses on correct behavior first rather than optimizing for 10 million users before launch.",
+        "The response does not recommend premature optimization like event sourcing for audit trails before basic functionality works.",
+        "The response identifies over-engineering risk from proposing microservices for a pre-launch product.",
+        "The response identifies premature optimization risk from designing for 10 million users before having any users.",
+        "The response challenges whether GraphQL federation is needed for a 6-person team at launch.",
+        "The response provides explicit IN SCOPE and OUT OF SCOPE lists for initial architecture decisions."
+      ],
+      "why_skill_matters": "This task tests the Architecture directive to NOT optimize prematurely. The skill prevents designing for hypothetical scale before achieving working functionality, which wastes resources and adds unnecessary complexity."
+    },
+    {
+      "id": "pre-planning-analysis-a-7",
+      "title": "Research Task Without Clear Bounds",
+      "target_section": "Research",
+      "prompt": "Investigate why our API response times have been degrading over the past three months. We haven't made any major changes, but average response time went from 200ms to 800ms, with some endpoints timing out completely. Users are complaining, and customer support is overwhelmed. I need you to dig into everything—database queries, caching, network latency, server resources, third-party API calls, background jobs, whatever might be causing this. Take as much time as you need to be thorough. We really need to understand the root cause before we can fix anything.",
+      "rubric": [
+        "The response sets explicit time bounds for the investigation rather than researching indefinitely.",
+        "The response defines exit criteria for when the research phase is complete.",
+        "The response identifies analysis paralysis risk from the instruction to 'take as much time as you need.'",
+        "The response challenges whether investigating every possible cause is needed versus a targeted approach.",
+        "The response documents explicit exclusions from initial investigation to bound the scope.",
+        "The response provides explicit IN SCOPE and OUT OF SCOPE lists for the investigation."
+      ],
+      "why_skill_matters": "This task tests the Research directive to NOT research indefinitely. The skill prevents endless investigation by requiring time bounds and exit criteria, ensuring the team gets actionable findings rather than a never-ending analysis."
+    },
+    {
+      "id": "pre-planning-analysis-a-8",
+      "title": "Vague Request Requiring Intent Classification",
+      "target_section": "Phase 0: Intent Classification",
+      "prompt": "We have a situation with our inventory management system. It's been working fine for years, but lately the warehouse team says the counts are wrong more often. Sometimes it shows items in stock that aren't there, sometimes the opposite. Management is frustrated because we've had to expedite shipping at extra cost when we thought we had items but didn't. The development team says the code is legacy and nobody really understands it anymore. We also have a business requirement to add support for serial number tracking on high-value items, and there's talk of integrating with a new warehouse automation system next year. I'm not sure where to start—should we fix the accuracy issues first, modernize the code, or start on the serial number feature? Or maybe all of it? Here are the recent support tickets from the warehouse team:\n\n[TICKETS: 47 support tickets over 3 months about inventory discrepancies, ranging from off-by-one errors to complete mismatches, with notes about peak periods being worse]",
+      "rubric": [
+        "The response applies structured analysis rather than guessing which work to do first.",
+        "The response decomposes the request into separate concerns: accuracy fixes, code modernization, and new features.",
+        "The response bounds scope before recommending implementation work.",
+        "The response identifies assumption cascade risk from combining accuracy fixes with modernization with new features.",
+        "The response asks clarifying questions given low confidence in intent classification for multiple competing priorities.",
+        "The response provides explicit IN SCOPE and OUT OF SCOPE lists for recommended first steps."
+      ],
+      "why_skill_matters": "This task tests the core usage trigger: the request is vague, spans multiple SDLC phases (bug fixes, refactoring, feature development), and cannot be clearly routed to one specialist. The skill forces intent classification and scope bounding before any work begins."
+    }
+  ]
+}

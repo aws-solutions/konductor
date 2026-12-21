@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "architecture-diagram-generation",
+  "requests": [
+    {
+      "id": "architecture-diagram-generation-sel-load-0",
+      "prompt": "i've got docs/design/order-service.md describing API Gateway -> Lambda -> DynamoDB plus an SQS DLQ and a CloudFront+S3 frontend. can you turn that into a draw.io file I can import, with the account/region/VPC boxes and labeled arrows?",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "architecture-diagram-generation-sel-load-1",
+      "prompt": "Need a .drawio XML for our multi-account setup: prod account (ALB, ECS Fargate in private subnets, RDS Postgres multi-AZ), shared services account with Transit Gateway and Route 53 resolver, and a log archive account receiving CloudTrail. Security review wants trust boundaries marked.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "architecture-diagram-generation-sel-load-2",
+      "prompt": "our design inspector import keeps rejecting the diagram my teammate hand-made. can you regenerate it as mxGraphModel XML from this: users hit CloudFront, WAF in front, origin is an ALB in a VPC, EC2 ASG behind it, ElastiCache and Aurora",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "architecture-diagram-generation-sel-load-3",
+      "prompt": "Make me a visual for the threat model review. Cognito user pool, API GW REST, 4 Lambdas, Step Functions, EventBridge bus, S3 bucket for uploads. Output as drawio xml with the official aws4 icons pls",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "architecture-diagram-generation-sel-load-4",
+      "prompt": "The PE review needs a picture of the ingestion pipeline (Kinesis Data Streams -> Lambda -> Firehose -> S3 -> Glue -> Athena). Write it to diagrams/ingest.drawio and show return paths dashed",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "architecture-diagram-generation-sel-none-10",
+      "prompt": "Write a mermaid sequenceDiagram showing the OAuth authorization code flow between the browser, our SPA, Cognito and the API.",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "architecture-diagram-generation-sel-none-11",
+      "prompt": "Review my CDK stack in lib/api-stack.ts for security problems before we deploy to prod: wildcard IAM, missing encryption, public buckets.",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "architecture-diagram-generation-sel-none-12",
+      "prompt": "draw.io keeps freezing when I open a 4MB .drawio file on my mac, any idea how to fix it or split the file into pages?",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "architecture-diagram-generation-sel-none-13",
+      "prompt": "Which is better for our order pipeline, SQS + Lambda or Kinesis + Lambda? we do ~2k msgs/sec bursts and need ordering per customer",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "architecture-diagram-generation-sel-none-14",
+      "prompt": "Draw an ERD for users, orders, order_items and products with cardinalities, in mermaid erDiagram syntax",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

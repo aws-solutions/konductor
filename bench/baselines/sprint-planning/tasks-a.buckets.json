@@ -1,0 +1,230 @@
+{
+  "format_version": 1,
+  "skill": "sprint-planning",
+  "batch": "a",
+  "rules": {
+    "sprint-planning-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sprint-planning-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sprint-planning-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sprint-planning-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sprint-planning-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sprint-planning-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sprint-planning-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sprint-planning-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "sprint-planning-r09": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "sprint-planning-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r06"
+      }
+    },
+    "sprint-planning-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r03"
+      }
+    },
+    "sprint-planning-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r05"
+      }
+    },
+    "sprint-planning-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r05"
+      }
+    },
+    "sprint-planning-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r03"
+      }
+    },
+    "sprint-planning-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r06"
+      }
+    },
+    "sprint-planning-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r03"
+      }
+    },
+    "sprint-planning-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "sprint-planning-r05"
+      }
+    }
+  }
+}

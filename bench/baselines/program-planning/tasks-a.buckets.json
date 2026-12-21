@@ -1,0 +1,266 @@
+{
+  "format_version": 1,
+  "skill": "program-planning",
+  "batch": "a",
+  "rules": {
+    "program-planning-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-planning-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-planning-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-planning-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-planning-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-planning-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-planning-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-planning-r08": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "program-planning-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-planning-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-planning-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-planning-r12": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "program-planning-r13": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "program-planning-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-planning-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-planning-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-planning-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-planning-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "program-planning-r01"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "program-planning-r02"
+      }
+    },
+    "program-planning-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-planning-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-planning-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-planning-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-planning-r10"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "program-planning-r10"
+      }
+    },
+    "program-planning-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-planning-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-planning-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-planning-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-planning-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "program-planning-r11"
+      }
+    },
+    "program-planning-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-planning-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-planning-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-planning-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-planning-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "program-planning-r12"
+      }
+    },
+    "program-planning-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-planning-r09"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-planning-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-planning-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-planning-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "program-planning-r12"
+      }
+    },
+    "program-planning-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-planning-r13"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-planning-r13"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-planning-r13"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-planning-r13"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "program-planning-r06"
+      }
+    },
+    "program-planning-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-planning-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-planning-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-planning-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-planning-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "program-planning-r07"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "program-planning-r04"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "program-planning-r05"
+      }
+    },
+    "program-planning-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "program-planning-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "program-planning-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "program-planning-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "program-planning-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "program-planning-r06"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "program-planning-r06"
+      }
+    }
+  }
+}

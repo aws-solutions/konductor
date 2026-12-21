@@ -24,11 +24,11 @@ test('every frozen baseline whose skill no longer ships is recorded as gone in t
   assert.deepEqual(orphans.map((s) => [s.skill, s.status]), [['dynamodb-validation', 'removed']]);
 });
 
-test('the d475 re-author set never names a skill that no longer ships', () => {
+test('the d475 re-author set is empty: no shipped skill keeps a Claude-written baseline', () => {
   const { spawnSync } = require('node:child_process');
   const r = spawnSync(process.execPath, [path.join(__dirname, '..', '..', 'cap', 'd475.js')], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  const names = r.stdout.trim().split('\n').slice(1);
-  assert.ok(names.length > 0);
-  assert.deepEqual(names.filter((s) => !fs.existsSync(path.join(SKILLS, s, 'SKILL.md'))), []);
+  // 12-21: row 71/71b re-authored all 55 and the owner signed and froze them, so the set prints its cap and no skill.
+  // A skill listed again means a Claude-written baseline came back; a removed skill is never listed (D-477).
+  assert.deepEqual(r.stdout.trim().split('\n').slice(1), []);
 });

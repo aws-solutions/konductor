@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "infra-validation",
+  "requests": [
+    {
+      "id": "infra-validation-sel-load-0",
+      "prompt": "about to deploy lib/stacks/data-stack.ts (CDK typescript) to production. can you review it for security and ops problems first - encryption, IAM, backups, alarms",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "infra-validation-sel-load-1",
+      "prompt": "Here's our CloudFormation template at infra/template.yaml for the staging env. Check it against Well-Architected best practices and tell me what to fix before it goes to prod.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "infra-validation-sel-load-2",
+      "prompt": "security scan flagged something about our s3 buckets but i want a full review of cdk.out/AppStack.template.json - wildcard iam, public access, missing logging, all of it",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "infra-validation-sel-load-3",
+      "prompt": "Review the CDK python app in infra/ (dev environment) for cost waste. I think we're over-provisioning Lambda memory and NAT gateways.",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "infra-validation-sel-load-4",
+      "prompt": "we need SOC 2 for a customer deal. can you validate our cloudformation json templates under cfn/ for compliance gaps? environment is production",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "infra-validation-sel-none-10",
+      "prompt": "Write a new CDK stack in TypeScript that creates an encrypted S3 bucket, a DynamoDB table, and a Lambda that reads from both",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "infra-validation-sel-none-11",
+      "prompt": "cdk deploy is failing with 'Resource handler returned message: Invalid request provided: ... already exists'. how do I get past this",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "infra-validation-sel-none-12",
+      "prompt": "Design a least-privilege IAM policy for a Lambda that reads from one S3 prefix and writes to one DynamoDB table",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "infra-validation-sel-none-13",
+      "prompt": "Review the React components in src/pages/settings for Cloudscape compliance and hook form patterns",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "infra-validation-sel-none-14",
+      "prompt": "my running prod account has an S3 bucket that's public, check the live account config with the AWS API and tell me which buckets are exposed",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

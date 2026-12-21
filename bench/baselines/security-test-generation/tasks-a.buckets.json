@@ -1,0 +1,245 @@
+{
+  "format_version": 1,
+  "skill": "security-test-generation",
+  "batch": "a",
+  "rules": {
+    "security-test-generation-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-test-generation-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-test-generation-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-test-generation-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-test-generation-r05": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "security-test-generation-r06": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "security-test-generation-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-test-generation-r08": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "security-test-generation-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-test-generation-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-test-generation-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "security-test-generation-r12": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "security-test-generation-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r09"
+      }
+    },
+    "security-test-generation-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r09"
+      }
+    },
+    "security-test-generation-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r09"
+      }
+    },
+    "security-test-generation-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r09"
+      }
+    },
+    "security-test-generation-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r11"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r11"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r09"
+      }
+    },
+    "security-test-generation-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r09"
+      }
+    },
+    "security-test-generation-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r09"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      }
+    },
+    "security-test-generation-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "security-test-generation-r09"
+      }
+    }
+  }
+}

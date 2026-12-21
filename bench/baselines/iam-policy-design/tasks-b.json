@@ -1,0 +1,128 @@
+{
+  "format_version": 1,
+  "skill": "iam-policy-design",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:44.808Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "b52ba3518ffbc5621549ee2fdf1dd6a58e4d606b4c9097b265f5923039255b97",
+  "scenarios": [
+    {
+      "id": "iam-policy-design-b-1",
+      "title": "Step Functions Workflow Role for Multi-Service Orchestration",
+      "target_section": "Least-Privilege Approach",
+      "prompt": "Design IAM policies for a Step Functions state machine that orchestrates a data processing workflow. The workflow performs these steps in sequence: 1) Reads a manifest file from S3 bucket 'data-manifests-prod' to get a list of files to process, 2) Starts a Glue ETL job named 'data-transform-job' to process the files, 3) Writes processing results to DynamoDB table 'processing-results', and 4) Publishes a completion notification to SNS topic 'data-pipeline-notifications'. The state machine is in account 123456789012 in us-east-1. The Glue job writes transformed data to S3 bucket 'processed-data-prod' and reads from 'raw-data-prod'. Provide the trust policy and permissions policy for the Step Functions execution role. The security team requires that no wildcard permissions be granted without explicit justification, and all permissions must be scoped to the specific resources the workflow touches.",
+      "rubric": [
+        "The policy starts with no permissions and adds only the specific actions: states:StartExecution is absent (the role executes the state machine, it does not start it), s3:GetObject for the manifest bucket, glue:StartJobRun for the specific Glue job, dynamodb:PutItem for the results table, and sns:Publish for the notification topic.",
+        "The policy grants s3:GetObject only on the manifest bucket ARN, not on all S3 buckets or with wildcards.",
+        "The policy grants glue:StartJobRun only on the specific Glue job ARN, not on all Glue jobs.",
+        "The policy grants dynamodb:PutItem only on the processing-results table ARN.",
+        "The policy grants sns:Publish only on the specific SNS topic ARN.",
+        "The design explicitly addresses each item on the completeness checklist, including trust policy with the Step Functions service principal, descriptive Sid values, and justification for each permission."
+      ],
+      "why_skill_matters": "Step Functions orchestration roles require careful least-privilege design because the service touches multiple AWS resources in sequence, and over-permissive policies could allow the workflow to access unintended data or services."
+    },
+    {
+      "id": "iam-policy-design-b-2",
+      "title": "Cross-Account S3 Access with Regional Restrictions",
+      "target_section": "Least-Privilege Approach",
+      "prompt": "Design an IAM policy for a Lambda function in one account (us-west-2) that needs to read objects from an S3 bucket named 'shared-datasets' owned by another account in us-east-1. The Lambda function processes CSV files from the 'datasets/' prefix and writes processing logs to CloudWatch Logs. The organization's security policy requires that all cross-account S3 access be restricted to specific regions, that TLS 1.2+ be enforced for all S3 API calls, and that each Lambda function have its own dedicated IAM role. The bucket owner has already added the Lambda's role ARN to the bucket policy for GetObject permissions. Design the Lambda execution role's permissions policy and trust policy. The Lambda function name is 'dataset-processor'.",
+      "rubric": [
+        "The permissions policy grants only s3:GetObject on the specific bucket and prefix ARN, and logs:CreateLogGroup and logs:CreateLogStream and logs:PutLogEvents for CloudWatch Logs.",
+        "The s3:GetObject permission includes a condition with aws:SecureTransport set to true to enforce TLS.",
+        "The s3:GetObject permission includes a condition with aws:RequestedRegion set to us-east-1 to restrict the API call to the bucket's region.",
+        "The trust policy specifies only lambda.amazonaws.com as the service principal, not a wildcard or multiple services.",
+        "The design documents the CloudWatch Logs permissions as scoped to the log group ARN pattern for this specific function, or documents that wildcard resource is used because CloudWatch Logs does not support resource-level permissions for CreateLogGroup."
+      ],
+      "why_skill_matters": "Cross-account S3 access combined with regional restrictions tests the ability to apply multiple condition keys simultaneously while maintaining least-privilege for a common Lambda pattern."
+    },
+    {
+      "id": "iam-policy-design-b-3",
+      "title": "Secrets Manager Rotation Lambda with KMS and RDS Access",
+      "target_section": "Least-Privilege Approach",
+      "prompt": "Design IAM policies for a Lambda function that rotates database credentials for an RDS PostgreSQL instance. The Lambda is invoked by Secrets Manager to rotate the secret 'prod-db-credentials' which contains the database password. The secret is encrypted with a customer-managed KMS key 'alias/prod-secrets-key'. The RDS instance is 'prod-postgres-db' in the same account in eu-west-1. The Lambda needs to: 1) Retrieve the current secret value from Secrets Manager, 2) Generate a new password and update the secret, 3) Connect to the RDS instance to change the database password, and 4) Write rotation logs to CloudWatch Logs. The security policy requires that KMS Decrypt permissions be separated from KMS administrative actions, and that the Lambda not have permissions to delete the secret or the KMS key. Provide the Lambda execution role's trust policy and permissions policy with all necessary permissions scoped to specific resources.",
+      "rubric": [
+        "The permissions policy grants secretsmanager:GetSecretValue and secretsmanager:PutSecretValue only on the specific secret ARN, not secretsmanager:DeleteSecret or secretsmanager:RotateSecret.",
+        "The permissions policy grants only kms:Decrypt for the specific KMS key ARN, not kms:* or kms:DeleteKey or kms:ScheduleKeyDeletion.",
+        "The permissions policy grants rds-db:connect only on the specific RDS instance ARN for the database user, not rds:* or broad RDS permissions.",
+        "The trust policy includes a condition with secretsmanager.amazonaws.com as the service principal for the Lambda invocation context.",
+        "The design explicitly documents that the Lambda does not have KMS key administrative permissions and explains the separation between key usage and key management."
+      ],
+      "why_skill_matters": "Secrets rotation Lambda roles handle sensitive credentials and require precise separation between using cryptographic materials and managing the keys that protect them, making them a critical test of least-privilege design."
+    },
+    {
+      "id": "iam-policy-design-b-4",
+      "title": "EventBridge Rule Invoking SSM Automation with Confused Deputy Prevention",
+      "target_section": "Least-Privilege Approach",
+      "prompt": "Design IAM policies for an EventBridge rule that triggers an SSM Automation document to patch EC2 instances. The EventBridge rule 'scheduled-patch-rule' in an AWS account (ap-southeast-2) runs on a schedule and executes the SSM Automation document for patching instances. The automation document targets EC2 instances with the tag PatchGroup=production. The EventBridge rule needs an IAM role to assume the SSM Automation service role. The security team has flagged confused deputy attacks as a concern for service-to-service integrations and requires that the trust policy include conditions to prevent cross-account invocation. Design the EventBridge service role's trust policy and permissions policy. Document how the confused deputy protection works.",
+      "rubric": [
+        "The permissions policy grants ssm:StartAutomationExecution only on the specific automation document ARN.",
+        "The trust policy includes a Condition block with aws:SourceArn matching the specific EventBridge rule ARN.",
+        "The trust policy includes a Condition block with aws:SourceAccount matching the account ID.",
+        "The trust policy Principal is the events.amazonaws.com service, not a wildcard.",
+        "The design explicitly documents how the aws:SourceArn and aws:SourceAccount conditions together prevent a confused deputy attack by ensuring only the specific EventBridge rule from the expected account can assume the role."
+      ],
+      "why_skill_matters": "EventBridge-to-SSM integrations are vulnerable to confused deputy attacks because EventBridge can be invoked from other accounts, making this a critical test of service-to-service trust policy design with proper condition keys."
+    },
+    {
+      "id": "iam-policy-design-b-5",
+      "title": "API Gateway with Lambda Authorizer and DynamoDB User Store",
+      "target_section": "Threat Model Integration",
+      "prompt": "Design IAM policies for an API Gateway REST API with a Lambda authorizer that validates JWT tokens. The API has the following endpoints: GET /users, POST /users, GET /users/{id}, DELETE /users/{id}. The Lambda authorizer 'user-auth-authorizer' retrieves user permissions from DynamoDB table 'user-permissions' and returns IAM policies to API Gateway. The backend Lambda 'user-api-handler' performs CRUD operations on DynamoDB table 'users-table' based on the authorizer's decision. A threat model provided by the security team identifies these threats: T1 - Attacker bypasses authorizer by directly invoking the backend Lambda (Severity: High), T2 - Attacker retrieves other users' data through parameter injection (Severity: High), T3 - Attacker gains persistent access through leaked credentials in logs (Severity: Medium), T4 - Denial of service through unthrottled API calls (Severity: Medium). Design the IAM roles for both Lambda functions with policies that address each threat. Map each threat to specific policy controls and document the mitigation status.",
+      "rubric": [
+        "The design extracts all four threats (T1 through T4) from the threat model and creates specific controls for each.",
+        "The threat mitigation mapping table lists each threat ID, its description, severity, mitigation control, and validation method.",
+        "Each threat has an explicit mitigation status (Mitigated, Partial, or Not Mitigated) documented.",
+        "The authorizer Lambda's permissions policy grants only dynamodb:GetItem on the user-permissions table ARN, not broad permissions.",
+        "The backend Lambda's permissions policy grants only dynamodb:GetItem, dynamodb:PutItem, dynamodb:UpdateItem, and dynamodb:DeleteItem on the users-table ARN.",
+        "The backend Lambda's policy includes conditions that restrict DeleteItem to the user ID path parameter, or documents that DynamoDB does not support condition-based row filtering and that the application code must validate the authorizer context."
+      ],
+      "why_skill_matters": "API Gateway with Lambda authorizers is a common pattern that requires threat-model-driven security design, where the IAM policies must directly address identified threats rather than following a generic template."
+    },
+    {
+      "id": "iam-policy-design-b-6",
+      "title": "CodePipeline with Cross-Account Deployment and KMS Encryption",
+      "target_section": "Least-Privilege Approach",
+      "prompt": "Design IAM policies for a CI/CD pipeline using AWS CodePipeline. The pipeline 'app-deploy-pipeline' is in one account (us-east-1) and deploys to a staging environment in another account (us-east-1) and a production environment in a third account (eu-west-1). The pipeline source stage pulls from CodeCommit repository 'application-repo'. The build stage uses CodeBuild project 'app-build' which runs tests and builds a container image pushed to ECR repository 'app-images'. The deploy stages use CloudFormation to deploy stacks. Artifacts are stored in an S3 bucket encrypted with KMS key 'alias/pipeline-artifacts-key'. The CodePipeline service role needs to: 1) Read from CodeCommit, 2) Start CodeBuild builds, 3) Pass the deployment role to CloudFormation, 4) Read and write artifacts to S3, and 5) Use the KMS key for encryption/decryption. Design the CodePipeline service role policy and the cross-account deployment role trust policies for both target accounts. Ensure that iam:PassRole is restricted to passing only the specific deployment role to CloudFormation.",
+      "rubric": [
+        "The permissions policy grants codecommit:GitPull only on the specific repository ARN.",
+        "The permissions policy grants codebuild:StartBuild and codebuild:BatchGetBuilds only on the specific CodeBuild project ARN.",
+        "The iam:PassRole permission is restricted to the specific deployment role ARN with a condition that iam:PassedToService equals cloudformation.amazonaws.com.",
+        "The S3 permissions are scoped to the specific artifact bucket ARN, not all S3 buckets.",
+        "The KMS permissions include only kms:Decrypt, kms:Encrypt, kms:GenerateDataKey for the specific key ARN, not kms:* or administrative actions.",
+        "The cross-account deployment role trust policies include aws:SourceAccount condition set to the pipeline account ID to prevent other accounts from assuming the roles."
+      ],
+      "why_skill_matters": "CodePipeline cross-account deployments involve complex trust relationships and multiple resource types, requiring careful iam:PassRole scoping and cross-account trust conditions to prevent privilege escalation and confused deputy attacks."
+    },
+    {
+      "id": "iam-policy-design-b-7",
+      "title": "EKS Pod Execution Role with IRSA for S3 and DynamoDB Access",
+      "target_section": "Least-Privilege Approach",
+      "prompt": "Design IAM policies for an EKS pod using IAM Roles for Service Accounts (IRSA). The EKS cluster 'production-cluster' is in account 123456789012 (us-west-2). The pod belongs to the Kubernetes service account 'data-processor' in the 'analytics' namespace. The pod runs an application that: 1) Reads raw data files from S3 bucket 'raw-data-lake' in the 'incoming/' prefix, 2) Processes the data and writes results to S3 bucket 'processed-data-lake' in the 'results/' prefix, 3) Writes processing metadata to DynamoDB table 'job-metadata', 4) Retrieves configuration from Secrets Manager secret 'app-config'. The security policy requires that the OIDC provider be configured in the trust policy, that permissions be scoped to the specific Kubernetes namespace and service account, and that no cluster-wide or namespace-wide wildcards be used. Design the IAM role's trust policy using the OIDC provider for the cluster (OIDC issuer URL: https://oidc.eks.us-west-2.amazonaws.com/id/EXAMPLED539D18CD4EXAMPLE) and the permissions policy. Document how the trust policy ensures only pods in the correct namespace with the correct service account can assume the role.",
+      "rubric": [
+        "The permissions policy grants s3:GetObject only on the raw-data-lake bucket and incoming/ prefix ARN.",
+        "The permissions policy grants s3:PutObject only on the processed-data-lake bucket and results/ prefix ARN.",
+        "The permissions policy grants only dynamodb:PutItem on the specific job-metadata table ARN.",
+        "The permissions policy grants secretsmanager:GetSecretValue only on the specific app-config secret ARN.",
+        "The trust policy Principal is the OIDC provider ARN, and the Condition block includes StringEquals with the OIDC sub claim set to system:serviceaccount:analytics:data-processor.",
+        "The trust policy includes an aud condition restricting the token audience to sts.amazonaws.com."
+      ],
+      "why_skill_matters": "EKS IRSA combines Kubernetes service account authentication with IAM role assumption, requiring precise trust policy conditions that map Kubernetes identity to AWS identity while maintaining least-privilege for pod workloads."
+    },
+    {
+      "id": "iam-policy-design-b-8",
+      "title": "SQS Queue with KMS Encryption and Cross-Account SNS Subscription",
+      "target_section": "Least-Privilege Approach",
+      "prompt": "Design IAM policies for an SQS queue that receives messages from an SNS topic in a different AWS account. The SQS queue 'order-processing-queue' is in one account (us-east-1) and is encrypted with a customer-managed KMS key 'alias/sqs-encryption-key'. The SNS topic 'order-events' is in another account (us-east-1) and publishes order events to the queue. An EC2-based consumer application running on instances with IAM role 'order-processor-role' in the queue's account needs to: 1) Receive and delete messages from the queue, 2) Decrypt messages using the KMS key, 3) Write processing logs to CloudWatch Logs. The security policy requires that: the SQS queue policy allow only the specific SNS topic to send messages, the KMS key policy allow the SNS topic's account to encrypt and the consumer role to decrypt, and that the consumer role not have permissions to delete the KMS key or modify the queue policy. Design the SQS queue resource policy, the KMS key resource policy, and the consumer role's permissions policy and trust policy.",
+      "rubric": [
+        "The SQS queue policy allows sqs:SendMessage only from the specific SNS topic ARN as principal, not from the entire SNS topic's account.",
+        "The SQS queue policy includes a condition that enforces the source ARN matches the specific SNS topic.",
+        "The KMS key policy allows kms:Encrypt and kms:GenerateDataKey* for the SNS topic's account principal, scoped to allow the topic service to encrypt messages.",
+        "The KMS key policy allows only kms:Decrypt for the consumer role ARN, not kms:* or administrative actions.",
+        "The consumer role permissions policy grants only sqs:ReceiveMessage, sqs:DeleteMessage, and sqs:GetQueueAttributes on the specific queue ARN.",
+        "The design documents that the consumer role does not have kms:PutKeyPolicy or kms:ScheduleKeyDeletion and explains the separation between using the key and managing it."
+      ],
+      "why_skill_matters": "SQS with KMS encryption and cross-account SNS subscriptions requires coordination between multiple resource-based policies and identity-based policies, testing the ability to design complementary policies that together enforce least-privilege across account boundaries."
+    }
+  ]
+}

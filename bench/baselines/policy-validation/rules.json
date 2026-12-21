@@ -1,104 +1,47 @@
 {
   "format_version": 1,
   "skill": "policy-validation",
-  "skill_md_sha256": "00baec40116978babf3a3218a2f5e271c8a210418fbd9d219df64c796f4ac72a",
-  "request_context": "A request to review access-control policies and cloud security configurations before deployment, looking for overly permissive access, missing safeguards and compliance gaps, and to report prioritized problems with fixes.",
+  "skill_md_sha256": "b7deb72c8c5afb1a4aa50762df43703617d8ff500afb53e38cd6edd26b18b608",
+  "request_context": "Requests to review authorization policies and security controls before deployment, flagging broad access, missing conditions, and compliance gaps.",
   "rules": [
     {
       "id": "policy-validation-r01",
-      "source_quote": "Only validate IAM policies that have CONCRETE policy documents (JSON format or CDK code with actual policy statements). Do NOT flag roles that are only mentioned in tables or descriptions without actual policy definitions.",
+      "source_quote": "Report only what the design missed. If it already has a \"Compliance Gaps Identified\" table, a SOC 2 checklist, threat mitigation tables, or remediation steps under \"Next Steps and Recommendations\", reference them, check that they are accurate, and add only new gaps.",
       "class": "useful",
-      "outcome": "Findings about permissions are raised only for policies whose actual statements are shown; roles that are merely named in a table or prose, with no policy content, are not criticized for their permissions.",
-      "why": "Flagging roles with no visible policy produces speculative, unverifiable findings that waste the author's time.",
-      "scenario_hint": "Design document that lists several roles in a table but includes full policy JSON for only one of them."
+      "outcome": "References existing gap tables, checklists, and remediation steps rather than repeating them, and only adds findings for issues the design does not already document.",
+      "why": "Keeps the report concise and avoids redundancy that provides no new information to the reader.",
+      "scenario_hint": "A security design already includes a \"Compliance Gaps Identified\" table listing missing MFA and unencrypted S3 buckets."
     },
     {
       "id": "policy-validation-r02",
-      "source_quote": "Flag as CRITICAL if found without explicit justification",
+      "source_quote": "When asked to fix the policies instead of reporting, keep the access each policy exists to grant: scope it down, don't delete it.",
       "class": "useful",
-      "outcome": "A policy that grants all actions or applies to all resources with no stated justification is reported as the most severe kind of issue, with narrower specific actions and resource identifiers suggested in its place.",
-      "why": "Unjustified blanket permissions are the most direct route to privilege abuse and must block deployment.",
-      "scenario_hint": "Policy JSON with a statement allowing every action on every resource, or a service-wide action on all resources."
+      "outcome": "When fixing policies, narrows actions and resources to what's needed rather than removing the entire statement, preserving the intended access.",
+      "why": "Maintains functionality while improving security, avoiding breaking changes that remove necessary permissions.",
+      "scenario_hint": "A policy grants s3:* on Resource: * for an application that only needs to read and write to a specific bucket."
     },
     {
       "id": "policy-validation-r03",
-      "source_quote": "Cross-account trust without `ExternalId` or condition keys",
+      "source_quote": "Overall Score = (IAM Policy Score × 0.30) + (Encryption Score × 0.25) + (Audit Logging Score × 0.25) + (Compliance Score × 0.20)",
       "class": "useful",
-      "outcome": "A role that trusts another account without any external identifier or restricting condition is reported as a must-fix problem, with a corrected trust policy that adds the missing protection.",
-      "why": "Without it the role is open to confused-deputy attacks by third parties.",
-      "scenario_hint": "Role trust policy allowing an external account's root principal to assume it, with no conditions."
-    },
-    {
-      "id": "policy-validation-r04",
-      "source_quote": "Flag as HIGH if key administrators also have decrypt permissions (violates separation of duties)",
-      "class": "useful",
-      "outcome": "Encryption key policies are checked so that those who manage keys are separate from those who use them to decrypt; a key policy that lets administrators also decrypt, or grants all key actions to non-administrators, is flagged.",
-      "why": "Merged duties let an administrator read protected data and defeat the purpose of the key.",
-      "scenario_hint": "Key policy granting full key actions to an application role or giving the admin role both management and decrypt rights."
-    },
-    {
-      "id": "policy-validation-r05",
-      "source_quote": "**Security Gap**: No justification provided for encryption choice",
-      "class": "useful",
-      "outcome": "When the design explicitly justifies an encryption choice, the review acknowledges it as a deliberate decision and distinguishes it from an unjustified gap, even if it recommends a stronger alternative.",
-      "why": "Treating reasoned decisions as oversights misrepresents the design and erodes trust in the review.",
-      "scenario_hint": "Design that states provider-managed keys are sufficient for internal data classification."
-    },
-    {
-      "id": "policy-validation-r06",
-      "source_quote": "Flag as CRITICAL if any data store lacks encryption at rest",
-      "class": "useful",
-      "outcome": "Any data store (object storage, table, database, volume) without encryption at rest, or a bucket that does not deny non-TLS requests, is reported as a severe finding with a concrete configuration fix.",
-      "why": "Unencrypted stores and plaintext transport expose sensitive data and breach compliance obligations.",
-      "scenario_hint": "Infrastructure template defining a bucket and a database with no encryption settings or transport-security policy."
-    },
-    {
-      "id": "policy-validation-r07",
-      "source_quote": "**AVOID DUPLICATION**: If the security design already includes a \"Compliance Gaps Identified\" table or \"SOC 2 Compliance Checklist\", do NOT repeat this information.",
-      "class": "useful",
-      "outcome": "Issues, compliance gaps or recommendations already documented in the submitted design are referenced rather than restated; the review concentrates on newly discovered problems.",
-      "why": "Repeating known items buries the new findings and bloats the report.",
-      "scenario_hint": "Design document that already contains a compliance gaps table and next-steps list."
-    },
-    {
-      "id": "policy-validation-r08",
-      "source_quote": "Provide specific regulatory citations (GDPR Article 32 for encryption, Article 17 for data deletion)",
-      "class": "useful",
-      "outcome": "Compliance findings name the specific regulation article, rule section or requirement number they relate to, such as the relevant privacy-law article, health-privacy security rule section or payment-card requirement.",
-      "why": "Auditors and owners need traceable references to act on or dispute a compliance finding.",
-      "scenario_hint": "Design handling personal, health or payment-card data with encryption or logging weaknesses."
-    },
-    {
-      "id": "policy-validation-r09",
-      "source_quote": "Flag as CRITICAL if CloudTrail is not enabled in all regions",
-      "class": "useful",
-      "outcome": "Audit logging is checked for all-region coverage, tamper-evident log validation, encryption and adequate retention; missing or single-region audit trails and missing alarms for security events such as root use or policy changes are flagged.",
-      "why": "Gaps in audit logging leave attacks undetectable and compliance evidence missing.",
-      "scenario_hint": "Design with an audit trail limited to one region, no log validation, and 30-day log retention."
-    },
-    {
-      "id": "policy-validation-r10",
-      "source_quote": "Show before/after code examples",
-      "class": "generic",
-      "outcome": "Each finding explains the problem and its impact, and shows the current configuration alongside a corrected version plus concrete remediation steps.",
-      "why": "Findings without specific fixes leave the author unsure how to resolve them.",
-      "scenario_hint": "Any request to review security policies and configurations before deployment."
-    },
-    {
-      "id": "policy-validation-r11",
-      "source_quote": "**Final Score** = max(0, 100 - Total Deductions)",
-      "class": "useful",
-      "outcome": "The review gives numeric scores out of 100 for policy permissions, encryption, audit logging and compliance, computed by deducting fixed amounts per issue, and combines them into a weighted overall score with a readiness interpretation.",
-      "why": "Without a consistent scoring method, readiness cannot be compared across reviews or judged against a bar.",
-      "scenario_hint": "Request for a pre-deployment security review that should end with a quantified posture."
-    },
-    {
-      "id": "policy-validation-r12",
-      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
-      "class": "style",
-      "outcome": "Findings are ordered from most to least severe, with must-fix issues clearly separated from should-fix and optional improvements.",
-      "why": "",
-      "scenario_hint": "Any request to review security policies before deployment."
+      "outcome": "Calculates the overall security posture score as a weighted sum of four category scores with specific weights, writing out the formula in the report.",
+      "why": "Provides a standardized, defensible overall score rather than a simple average that would misrepresent security posture.",
+      "scenario_hint": "Summarizing the final security score after computing individual category scores for IAM, encryption, audit logging, and compliance."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "2be0fb07e02ba5abeef563f9370584ea4f2bf323",
+    "subject": {
+      "sha256": "7b3b0e3f293207fce0ab69ccc5caa9c84214898398b422b54ac6f8b1f049a754",
+      "paths": [
+        "iam-policy-design/references/compliance-checklists.md",
+        "policy-validation/SKILL.md",
+        "policy-validation/references/report-templates.md",
+        "policy-validation/references/validation-categories.md",
+        "policy-validation/scripts/score.py"
+      ],
+      "unresolved": []
+    }
+  }
 }

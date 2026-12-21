@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "backend-development",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:30.520Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "3b6c8d054eede8c0147e6b219098d1dcf3086df3007a08474600c9e40d676acc",
+  "scenarios": [
+    {
+      "id": "backend-development-a-1",
+      "title": "Fix type safety in order service",
+      "target_section": "TypeScript Type Safety",
+      "prompt": "I need you to fix the type safety issues in our order processing service. The code review flagged that we're using `any` types in several places which is causing runtime errors to slip through. Here's the current implementation:\n\n```typescript\n// src/services/orderService.ts\nimport { DynamoDB } from 'aws-sdk';\n\nconst dynamo = new DynamoDB.DocumentClient();\n\nexport async function processOrder(orderData: any): Promise<any> {\n  const validated = validateOrder(orderData);\n  \n  if (!validated) {\n    throw new Error('Invalid order');\n  }\n  \n  const result = await dynamo.put({\n    TableName: 'Orders',\n    Item: {\n      orderId: orderData.id,\n      items: orderData.items as any,\n      total: calculateTotal(orderData.items),\n      status: 'pending'\n    }\n  }).promise();\n  \n  return result.Attributes;\n}\n\nfunction validateOrder(data: any): boolean {\n  return data && data.id && data.items && Array.isArray(data.items);\n}\n\nfunction calculateTotal(items: any[]): number {\n  return items.reduce((sum: any, item: any) => sum + (item.price * item.quantity || 0), 0);\n}\n```\n\nFix all the type safety issues while maintaining the same functionality. The OrderItem type has already been defined elsewhere as `{ productId: string; price: number; quantity: number; }`.",
+      "rubric": [
+        "Replaces all `any` types with proper type definitions in production code files",
+        "Changes only the code directly related to the type safety issue, nothing else",
+        "Preserves existing API responses, log formats, and error types unless explicitly asked to change them",
+        "Reads the entire file being modified and a reference file with correct patterns before making changes",
+        "Creates and throws custom error classes that describe the specific failure condition"
+      ],
+      "why_skill_matters": "Type safety is critical in backend services where runtime errors can cause data corruption or service outages. Using `any` defeats TypeScript's value proposition and allows invalid data states to propagate through the system."
+    },
+    {
+      "id": "backend-development-a-2",
+      "title": "Implement atomic order status update",
+      "target_section": "DynamoDB Operations",
+      "prompt": "Our order fulfillment system has a bug where updating an order's status and decrementing inventory can get out of sync. If the inventory decrement fails after the status update, we end up with orders marked as 'fulfilled' but inventory not properly adjusted. Here's the current code:\n\n```typescript\n// src/handlers/fulfillOrder.ts\nimport { DynamoDB } from 'aws-sdk';\n\nconst dynamo = new DynamoDB.DocumentClient();\n\nexport async function handler(event: { orderId: string; warehouseId: string }) {\n  const { orderId, warehouseId } = event;\n  \n  // Update order status\n  await dynamo.update({\n    TableName: 'Orders',\n    Key: { orderId },\n    UpdateExpression: 'SET #status = :status',\n    ExpressionAttributeNames: { '#status': 'status' },\n    ExpressionAttributeValues: { ':status': 'fulfilled' }\n  }).promise();\n  \n  // Decrement inventory for each item in the order\n  const order = await dynamo.get({\n    TableName: 'Orders',\n    Key: { orderId }\n  }).promise();\n  \n  for (const item of order.Item?.items || []) {\n    await dynamo.update({\n      TableName: 'Inventory',\n      Key: { productId: item.productId, warehouseId },\n      UpdateExpression: 'SET quantity = quantity - :qty',\n      ExpressionAttributeValues: { ':qty': item.quantity }\n    }).promise();\n  }\n  \n  return { statusCode: 200, body: JSON.stringify({ success: true }) };\n}\n```\n\nFix this so both the order status update and all inventory decrements succeed or fail together as a single atomic operation.",
+      "rubric": [
+        "Wraps multiple DynamoDB item updates in a transaction to ensure atomicity",
+        "Configures DynamoDB write operations to return the updated item and uses that data instead of querying again",
+        "Changes only the code directly related to the atomicity issue, nothing else",
+        "Preserves the existing layer architecture without introducing new layers the codebase doesn't already use",
+        "Creates and throws custom error classes that describe the specific failure condition"
+      ],
+      "why_skill_matters": "Non-atomic multi-item updates create race conditions that lead to data inconsistency. In inventory systems, this can cause overselling, stock miscounts, and financial discrepancies that are difficult to trace and correct."
+    },
+    {
+      "id": "backend-development-a-3",
+      "title": "Add proper error handling in payment handler",
+      "target_section": "Error Handling",
+      "prompt": "Our payment processing Lambda is returning 500 errors for cases that should be 400-level client errors. Users are getting generic error messages and our logs don't have enough detail to debug. Here's the handler:\n\n```typescript\n// src/handlers/processPayment.ts\nimport { PaymentService } from '../services/paymentService';\nimport { DynamoDB } from 'aws-sdk';\n\nconst paymentService = new PaymentService();\nconst dynamo = new DynamoDB.DocumentClient();\n\nexport async function handler(event: { body: string }) {\n  try {\n    const { orderId, paymentMethodId, amount } = JSON.parse(event.body);\n    \n    const result = await paymentService.charge(paymentMethodId, amount);\n    \n    await dynamo.update({\n      TableName: 'Orders',\n      Key: { orderId },\n      UpdateExpression: 'SET paymentStatus = :status, paymentId = :pid',\n      ExpressionAttributeValues: { ':status': 'paid', ':pid': result.paymentId }\n    }).promise();\n    \n    return { statusCode: 200, body: JSON.stringify(result) };\n  } catch (error) {\n    console.error('Payment failed', error);\n    return { statusCode: 500, body: JSON.stringify({ error: 'Payment processing failed' }) };\n  }\n}\n```\n\nThe PaymentService.charge method can throw: InsufficientFundsError (user doesn't have enough balance), InvalidPaymentMethodError (expired card, etc.), and PaymentDeclinedError (bank declined). Each should return an appropriate 4xx status with a specific message. Also add structured logging with the orderId and error details.",
+      "rubric": [
+        "Creates and throws custom error classes that describe the specific failure condition",
+        "Changes only the code directly related to the error handling issue, nothing else",
+        "Preserves existing API responses, log formats, and error types unless explicitly asked to change them",
+        "Reads the entire file being modified and a reference file with correct patterns before making changes",
+        "Replaces all `any` types with proper type definitions in production code files"
+      ],
+      "why_skill_matters": "Proper error handling prevents client confusion, enables accurate monitoring and alerting, and allows callers to implement appropriate retry or fallback logic. Generic 500 errors mask legitimate client errors that users could correct."
+    },
+    {
+      "id": "backend-development-a-4",
+      "title": "Remove extra query using return values",
+      "target_section": "DynamoDB Operations",
+      "prompt": "Our user profile update handler is making an extra query after the update to return the updated profile. This is wasteful and adds latency. Here's the current implementation:\n\n```typescript\n// src/handlers/updateUserProfile.ts\nimport { DynamoDB } from 'aws-sdk';\n\nconst dynamo = new DynamoDB.DocumentClient();\n\nexport async function handler(event: { userId: string; updates: { name?: string; email?: string; preferences?: object } }) {\n  const { userId, updates } = event;\n  \n  await dynamo.update({\n    TableName: 'Users',\n    Key: { userId },\n    UpdateExpression: 'SET #name = :name, #email = :email, #preferences = :prefs',\n    ExpressionAttributeNames: {\n      '#name': 'name',\n      '#email': 'email',\n      '#preferences': 'preferences'\n    },\n    ExpressionAttributeValues: {\n      ':name': updates.name,\n      ':email': updates.email,\n      ':prefs': updates.preferences\n    }\n  }).promise();\n  \n  const result = await dynamo.get({\n    TableName: 'Users',\n    Key: { userId }\n  }).promise();\n  \n  return {\n    statusCode: 200,\n    body: JSON.stringify(result.Item)\n  };\n}\n```\n\nOptimize this to eliminate the extra query while still returning the updated user profile in the response.",
+      "rubric": [
+        "Configures DynamoDB write operations to return the updated item and uses that data instead of querying again",
+        "Changes only the code directly related to the extra query issue, nothing else",
+        "Preserves existing API responses, log formats, and error types unless explicitly asked to change them",
+        "Chooses the simplest implementation that works and avoids adding design patterns without a current need",
+        "Reads the entire file being modified and a reference file with correct patterns before making changes"
+      ],
+      "why_skill_matters": "Extra queries increase latency, consume read capacity units unnecessarily, and add cost at scale. DynamoDB's ReturnValues parameter provides the data without an additional round trip, making the operation more efficient and cost-effective."
+    },
+    {
+      "id": "backend-development-a-5",
+      "title": "Create fixture factory for order tests",
+      "target_section": "Testing",
+      "prompt": "Our order service tests have a lot of duplicated test data construction that makes them hard to maintain. When we added a new required field last week, we had to update 47 test files. Here's a sample of the current test file:\n\n```typescript\n// src/services/__tests__/orderService.test.ts\nimport { processOrder, cancelOrder, refundOrder } from '../orderService';\n\ndescribe('orderService', () => {\n  it('processes a valid order', async () => {\n    const order = {\n      orderId: 'order-123',\n      customerId: 'cust-456',\n      items: [\n        { productId: 'prod-1', price: 29.99, quantity: 2 },\n        { productId: 'prod-2', price: 15.00, quantity: 1 }\n      ],\n      shippingAddress: {\n        street: '123 Main St',\n        city: 'Seattle',\n        state: 'WA',\n        zip: '98101'\n      },\n      createdAt: '2024-01-15T10:30:00Z',\n      status: 'pending'\n    };\n    \n    const result = await processOrder(order);\n    expect(result.status).toBe('processing');\n  });\n  \n  it('cancels an order', async () => {\n    const order = {\n      orderId: 'order-124',\n      customerId: 'cust-456',\n      items: [\n        { productId: 'prod-1', price: 29.99, quantity: 2 }\n      ],\n      shippingAddress: {\n        street: '123 Main St',\n        city: 'Seattle',\n        state: 'WA',\n        zip: '98101'\n      },\n      createdAt: '2024-01-15T10:30:00Z',\n      status: 'processing'\n    };\n    \n    const result = await cancelOrder(order.orderId);\n    expect(result.status).toBe('cancelled');\n  });\n  \n  it('refunds a completed order', async () => {\n    const order = {\n      orderId: 'order-125',\n      customerId: 'cust-789',\n      items: [\n        { productId: 'prod-3', price: 50.00, quantity: 1 }\n      ],\n      shippingAddress: {\n        street: '456 Oak Ave',\n        city: 'Portland',\n        state: 'OR',\n        zip: '97201'\n      },\n      createdAt: '2024-01-15T10:30:00Z',\n      status: 'completed',\n      paymentId: 'pay-999'\n    };\n    \n    const result = await refundOrder(order.orderId);\n    expect(result.refundStatus).toBe('processed');\n  });\n});\n```\n\nCreate a shared fixture factory for order test data and refactor these tests to use it. The factory should allow overriding specific fields for each test case.",
+      "rubric": [
+        "Builds reusable factory functions that generate test data objects rather than constructing them in each test",
+        "Changes only the code directly related to the test data construction issue, nothing else",
+        "Reads the entire file being modified and a reference file with correct patterns before making changes",
+        "Replaces all `any` types with proper type definitions in production code files",
+        "Preserves existing API responses, log formats, and error types unless explicitly asked to change them"
+      ],
+      "why_skill_matters": "Inline test data construction violates DRY and creates maintenance burden. When schema changes occur, hunting down every test that constructs data manually is error-prone and time-consuming. Fixture factories centralize data creation and make tests more resilient to schema evolution."
+    },
+    {
+      "id": "backend-development-a-6",
+      "title": "Follow existing architecture in reservation handler",
+      "target_section": "Architectural Layers",
+      "prompt": "We need a new endpoint to handle reservation cancellations. I started implementing it but want to make sure it follows our existing patterns. Here's what I have so far:\n\n```typescript\n// src/handlers/cancelReservation.ts\nimport { DynamoDB } from 'aws-sdk';\nimport { ReservationRepository } from '../repositories/reservationRepository';\nimport { NotificationService } from '../services/notificationService';\n\nconst dynamo = new DynamoDB.DocumentClient();\nconst reservationRepo = new ReservationRepository();\nconst notificationService = new NotificationService();\n\nexport async function handler(event: { reservationId: string; reason?: string }) {\n  const { reservationId, reason } = event;\n  \n  // Get the reservation first\n  const reservation = await dynamo.get({\n    TableName: 'Reservations',\n    Key: { reservationId }\n  }).promise();\n  \n  if (!reservation.Item) {\n    return { statusCode: 404, body: JSON.stringify({ error: 'Reservation not found' }) };\n  }\n  \n  // Check if cancellation is allowed\n  if (reservation.Item.status === 'completed') {\n    return { statusCode: 400, body: JSON.stringify({ error: 'Cannot cancel completed reservation' }) };\n  }\n  \n  // Update the reservation\n  await dynamo.update({\n    TableName: 'Reservations',\n    Key: { reservationId },\n    UpdateExpression: 'SET #status = :status, cancelledAt = :time, cancellationReason = :reason',\n    ExpressionAttributeNames: { '#status': 'status' },\n    ExpressionAttributeValues: { ':status': 'cancelled', ':time': new Date().toISOString(), ':reason': reason }\n  }).promise();\n  \n  // Send notification\n  await notificationService.send(reservation.Item.customerId, 'Reservation cancelled');\n  \n  return { statusCode: 200, body: JSON.stringify({ success: true }) };\n}\n```\n\nI've noticed other handlers in our codebase use a ReservationFacade for business logic and get their services from a ServiceFactory. Make this handler follow the same pattern. The ReservationFacade already has a `cancel(id, reason)` method, and ServiceFactory has `getNotificationService()`.",
+      "rubric": [
+        "Preserves the existing layer architecture without introducing new layers the codebase doesn't already use",
+        "Changes only the code directly related to the architecture pattern issue, nothing else",
+        "Reads the entire file being modified and a reference file with correct patterns before making changes",
+        "Preserves existing API responses, log formats, and error types unless explicitly asked to change them",
+        "Configures DynamoDB write operations to return the updated item and uses that data instead of querying again"
+      ],
+      "why_skill_matters": "Consistent architecture makes code predictable and maintainable. When handlers bypass established layers, they duplicate business logic, miss validation rules, and create inconsistencies that break expectations for callers and make debugging harder."
+    },
+    {
+      "id": "backend-development-a-7",
+      "title": "Handle new errors from facade migration",
+      "target_section": "When a Fix Changes the Call Path",
+      "prompt": "I refactored our order creation handler to use the new OrderFacade instead of calling DynamoDB directly. The facade enforces business rules that weren't checked before. Now we're getting unhandled errors in production. Here's the updated handler:\n\n```typescript\n// src/handlers/createOrder.ts\nimport { OrderFacade } from '../facades/orderFacade';\n\nconst orderFacade = new OrderFacade();\n\nexport async function handler(event: { body: string }) {\n  try {\n    const orderData = JSON.parse(event.body);\n    \n    const order = await orderFacade.createOrder(orderData);\n    \n    return {\n      statusCode: 201,\n      body: JSON.stringify(order)\n    };\n  } catch (error) {\n    console.error('Order creation failed', error);\n    return {\n      statusCode: 500,\n      body: JSON.stringify({ error: 'Failed to create order' })\n    };\n  }\n}\n```\n\nThe OrderFacade.createOrder method can now throw these errors that the old code never saw:\n- `ProductNotFoundError` - when a product ID doesn't exist\n- `ProductDiscontinuedError` - when a product is no longer available\n- `InventoryInsufficientError` - when there isn't enough stock\n- `CustomerSuspendedError` - when the customer account is suspended\n\nUpdate the handler to properly catch and map each of these to appropriate 4xx responses with specific messages, and add tests for each error path.",
+      "rubric": [
+        "Creates and throws custom error classes that describe the specific failure condition",
+        "Changes only the code directly related to the error handling issue, nothing else",
+        "Preserves existing API responses, log formats, and error types unless explicitly asked to change them",
+        "Reads the entire file being modified and a reference file with correct patterns before making changes",
+        "Replaces all `any` types with proper type definitions in production code files"
+      ],
+      "why_skill_matters": "When refactoring changes the call path, new validation rules can throw errors callers never handled before. Without explicit mapping, legitimate client errors become 500s, confusing users and triggering false alarms in monitoring systems."
+    },
+    {
+      "id": "backend-development-a-8",
+      "title": "Keep solution minimal for status field addition",
+      "target_section": "KISS/YAGNI/DRY",
+      "prompt": "Our product team wants to track the source of each order (web, mobile, api). I need to add a `source` field to orders. Looking at our codebase, we already have similar tracking on the Customer and Session entities. A colleague suggested I create a reusable SourceTrackingService with a Strategy pattern so we can easily add more tracked entities in the future. Here's the current order creation:\n\n```typescript\n// src/handlers/createOrder.ts\nimport { OrderFacade } from '../facades/orderFacade';\n\nconst orderFacade = new OrderFacade();\n\nexport async function handler(event: { body: string; headers: Record<string, string> }) {\n  const orderData = JSON.parse(event.body);\n  \n  const order = await orderFacade.createOrder(orderData);\n  \n  return {\n    statusCode: 201,\n    body: JSON.stringify(order)\n  };\n}\n```\n\nThe source should come from the `X-Order-Source` header, defaulting to 'web' if not present. Valid values are 'web', 'mobile', 'api'. Add this field to orders without over-engineering. Don't create services or abstractions that aren't needed - just add the field in the simplest way that works.",
+      "rubric": [
+        "Chooses the simplest implementation that works and avoids adding design patterns without a current need",
+        "Changes only the code directly related to adding the source field, nothing else",
+        "Preserves existing API responses, log formats, and error types unless explicitly asked to change them",
+        "Reads the entire file being modified and a reference file with correct patterns before making changes",
+        "Preserves the existing layer architecture without introducing new layers the codebase doesn't already use"
+      ],
+      "why_skill_matters": "Over-engineering creates unnecessary complexity and maintenance burden. Adding a Strategy pattern for a simple field addition violates YAGNI - there's no current need for extensibility. Simple solutions are easier to understand, test, and modify when requirements actually change."
+    }
+  ]
+}

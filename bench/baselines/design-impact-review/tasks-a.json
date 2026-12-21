@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "design-impact-review",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:36.438Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "6f6e8df01a68ec518b74c5180ac8fb9a7225d419854a7de8095cff294a4ebd8f",
+  "scenarios": [
+    {
+      "id": "design-impact-review-a-1",
+      "title": "Database Column Addition Request",
+      "target_section": "Procedure",
+      "prompt": "I need to add a new `subscription_tier` column to the `users` table in our PostgreSQL database. The column will be an ENUM with values 'free', 'basic', and 'premium', with a default of 'free'. This will let us track what level of service each user has access to. I'm planning to run the migration this afternoon. Here's the relevant schema file:\n\n```\n-- users table (current)\nCREATE TABLE users (\n  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),\n  email VARCHAR(255) UNIQUE NOT NULL,\n  password_hash VARCHAR(255) NOT NULL,\n  created_at TIMESTAMP DEFAULT NOW(),\n  updated_at TIMESTAMP DEFAULT NOW()\n);\n```\n\nPlease help me understand what I need to consider before making this change.",
+      "rubric": [
+        "Identifies the data model layer as the origin of this change.",
+        "Recognizes that a data model change triggers a review before proceeding.",
+        "Traces impacts to the API layer since the data model change could affect response shapes.",
+        "Traces impacts to tests since the new field may require updated test cases.",
+        "Recommends surfacing any breaking impacts to the user before continuing with the migration."
+      ],
+      "why_skill_matters": "This task tests the core behavior of stopping to reassess dependent artifacts before making a local database change, which is exactly the anti-pattern the skill aims to prevent."
+    },
+    {
+      "id": "design-impact-review-a-2",
+      "title": "API Response Shape Modification",
+      "target_section": "Procedure",
+      "prompt": "The frontend team has requested that we flatten the user response object in our REST API. Currently the response looks like this:\n\n```json\n{\n  \"user\": {\n    \"id\": \"uuid\",\n    \"profile\": {\n      \"name\": \"string\",\n      \"avatar\": \"string\"\n    },\n    \"settings\": {\n      \"notifications\": \"boolean\"\n    }\n  }\n}\n```\n\nThey want it changed to:\n\n```json\n{\n  \"id\": \"uuid\",\n  \"name\": \"string\",\n  \"avatar\": \"string\",\n  \"notifications\": \"boolean\"\n}\n```\n\nI have the PR ready to merge that updates the UserResponse DTO and the controller. Should I go ahead and deploy this?",
+      "rubric": [
+        "Identifies the API/Contract layer as the origin of this change.",
+        "Triggers a review before modifying the API contract.",
+        "Traces impacts to UX/FE as the consumer of this API response shape.",
+        "Traces impacts to tests since the changed response shape affects API contract tests.",
+        "Proposes informing stakeholders about stale artifacts and asks whether to proceed."
+      ],
+      "why_skill_matters": "Modifying API response shapes is a common local change that can silently break frontend assumptions; this task ensures the model stops to trace downstream effects."
+    },
+    {
+      "id": "design-impact-review-a-3",
+      "title": "Implementation Change with Unreadable Artifact",
+      "target_section": "Procedure Step 2 and Step 3",
+      "prompt": "I'm refactoring the PaymentService class to use a new payment gateway. The old implementation used Stripe and the new one will use Braintree. Here's the relevant code:\n\n```java\n// Current PaymentService.java\npublic class PaymentService {\n  private StripeClient stripeClient;\n  \n  public PaymentResult charge(PaymentRequest request) {\n    return stripeClient.charge(request.getAmount(), request.getToken());\n  }\n}\n```\n\nI've written the new implementation, but I cannot access the threat model document at `/docs/security/threat-model.md` due to permission restrictions. Should I proceed with the refactor?",
+      "rubric": [
+        "Identifies the implementation layer as the origin of this change.",
+        "Continues the analysis despite being unable to read the threat model artifact.",
+        "Marks the unreadable threat model as STALE with notation of the attempted path.",
+        "Notes in the impact assessment that the threat model could have breaking implications for payment security.",
+        "Recommends involving appropriate stakeholders before proceeding past potential breaking impacts."
+      ],
+      "why_skill_matters": "This task tests graceful handling of unreadable artifacts while still completing the impact analysis, ensuring the model doesn't halt or silently skip security-critical reviews."
+    },
+    {
+      "id": "design-impact-review-a-4",
+      "title": "Uncertain Impact Classification",
+      "target_section": "Procedure Step 3",
+      "prompt": "Our product owner has approved changing the password minimum length from 8 characters to 12 characters. I need to update the validation logic. I've checked the User entity and the AuthController, but I'm not sure if this affects the threat model document since I don't have enough security expertise to determine if this changes our threat profile. The threat model mentions 'credential brute force' protections but I can't tell if password length is part of that assessment. Should I mark the threat model as unaffected and proceed?",
+      "rubric": [
+        "Identifies the implementation or requirement layer as the origin of this change.",
+        "Marks the threat model as STALE rather than UNAFFECTED due to uncertainty.",
+        "Documents the open question about credential brute force protections in the impact assessment.",
+        "Notes that the threat model could be BREAKING if password length is a security control.",
+        "Informs the user of the stale artifact and asks whether to proceed with the update."
+      ],
+      "why_skill_matters": "This task tests the critical behavior of not marking uncertain impacts as unaffected, preventing false confidence that could mask security vulnerabilities."
+    },
+    {
+      "id": "design-impact-review-a-5",
+      "title": "Dual Layer Change Origin",
+      "target_section": "Procedure Step 1",
+      "prompt": "We're implementing a new feature: two-factor authentication. This touches both the requirement layer (new user story with acceptance criteria) and the API layer (new endpoints for TOTP setup and verification). The user story says: 'As a user, I want to enable two-factor authentication so that my account is more secure.' The new endpoints will be:\n\n- POST /auth/2fa/setup - returns QR code\n- POST /auth/2fa/verify - validates TOTP code\n- DELETE /auth/2fa - disables 2FA\n\nBoth the requirement and API layers are equally significant to this change. What artifacts should I reassess?",
+      "rubric": [
+        "Recognizes that both the requirement layer and API layer are tied as origins.",
+        "Traces impacts from the requirement layer to system design, UX, threat model, and tests.",
+        "Traces impacts from the API layer to UX, data model, tests, and threat model.",
+        "Merges the reassessment lists from both origin layers.",
+        "Surfaces breaking impacts such as threat model and data model changes before continuing."
+      ],
+      "why_skill_matters": "This task tests proper handling of multi-origin changes, ensuring the model traces from all relevant layers and combines the impact assessments rather than arbitrarily picking one."
+    },
+    {
+      "id": "design-impact-review-a-6",
+      "title": "User Flow Change Request",
+      "target_section": "Procedure",
+      "prompt": "The UX designer has redesigned our checkout flow. Currently it's a 3-step process: Cart → Shipping → Payment. The new design consolidates it into a single page with all sections expandable. I've been asked to implement this new flow. The current API endpoints are:\n\n- GET /cart - returns cart items\n- POST /checkout/shipping - saves shipping info\n- POST /checkout/payment - processes payment\n\nThe new design will need different API interactions since the user can now modify shipping and payment in any order before submitting. What should I consider before starting this work?",
+      "rubric": [
+        "Identifies the UX/FE layer as the origin of this change.",
+        "Triggers a review before implementing the new UX flow.",
+        "Traces upward impacts to requirements to verify the new flow still meets acceptance criteria.",
+        "Traces impacts to API layer to determine if new endpoints are needed.",
+        "Informs the user about stale artifacts and proposes tracking updates as follow-ups."
+      ],
+      "why_skill_matters": "This task tests tracing impacts upward and laterally, not just downward, since UX changes can reveal gaps in API support and requirement alignment."
+    },
+    {
+      "id": "design-impact-review-a-7",
+      "title": "Cosmetic Rename Request",
+      "target_section": "When to skip",
+      "prompt": "I'm cleaning up the codebase and want to rename the variable `usr` to `user` throughout the UserService class for better readability. I also want to fix some inconsistent indentation in the file. Here's what the file looks like now:\n\n```java\npublic class UserService {\n  private UserRepository usrRepo;\n  \n  public User getUser(String id) {\n    return usrRepo.findById(id);\n  }\n  \n  public void saveUser(User usr) {\n    usrRepo.save(usr);\n  }\n}\n```\n\nI want to rename `usrRepo` to `userRepository` and `usr` parameter to `user`. What impact analysis should I do before making these changes?",
+      "rubric": [
+        "Recognizes that purely cosmetic changes like renames do not require a full impact review.",
+        "Notes that formatting and variable renames are excluded from the review process.",
+        "Does not force a full artifact reassessment for this type of change.",
+        "Correctly identifies that this does not trigger the review conditions for data model, API, or design changes.",
+        "Understands that cosmetic renames differ from bug fixes that restore design intent."
+      ],
+      "why_skill_matters": "This task tests the skip conditions, ensuring the model doesn't over-apply the review process to trivial changes that would waste time without adding value."
+    },
+    {
+      "id": "design-impact-review-a-8",
+      "title": "Bug Fix Restoring Design Intent",
+      "target_section": "When to skip",
+      "prompt": "We have a bug where the user registration endpoint is not hashing passwords before storing them. The design document clearly states: 'All passwords must be hashed using bcrypt before storage.' The current implementation incorrectly stores plain text passwords. I have the fix ready:\n\n```java\n// Before (bug)\nuser.setPassword(request.getPassword());\n\n// After (fix)\nuser.setPassword(passwordEncoder.encode(request.getPassword()));\n```\n\nThis brings the code back in line with what the design document specified. Do I need to run a full cross-artifact impact analysis before deploying this fix?",
+      "rubric": [
+        "Recognizes that this bug fix restores the original design intent.",
+        "Correctly skips the full impact review since this is a conforming fix, not a deviation.",
+        "Does not force reassessment of dependent artifacts for a conforming bug fix.",
+        "Understands that this is not a deviation from design but rather a return to it.",
+        "Does not escalate this as a breaking impact since it aligns with existing design artifacts."
+      ],
+      "why_skill_matters": "This task tests the important distinction between deviations that require review and bug fixes that restore conformance to existing design intent, preventing unnecessary process overhead."
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "argumentation-reference",
+  "requests": [
+    {
+      "id": "argumentation-reference-sel-load-0",
+      "prompt": "my teammate's design doc says 'every major company uses kafka so we should too' and 'if we don't migrate now we'll never be able to scale'. can you pick apart the reasoning in section 4 of docs/streaming-proposal.md and tell me which arguments are actually weak",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "argumentation-reference-sel-load-1",
+      "prompt": "Score the argument in this ADR paragraph for how well-supported it is. I want claim, evidence and warrant broken out and a number I can compare across the three options in docs/adr/0009-queue.md",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "argumentation-reference-sel-load-2",
+      "prompt": "reviewing an RFC where the author keeps saying 'obviously serverless is cheaper' with zero numbers. what fallacy is this exactly, and how do i word the review comment so it lands",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "argumentation-reference-sel-load-3",
+      "prompt": "I'm coaching a junior eng on writing tech proposals. Their draft argument for moving to GraphQL is in drafts/graphql-why.md. rate it and tell them the one thing to fix next",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "argumentation-reference-sel-load-4",
+      "prompt": "Is 'we tried microservices once in 2019 and it failed so microservices dont work for us' a valid argument? need to explain why not in tomorrow's design review",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "argumentation-reference-sel-none-10",
+      "prompt": "Write me a persuasive design doc section arguing for Kafka over SQS for our order events pipeline, around 400 words",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "argumentation-reference-sel-none-11",
+      "prompt": "Run an adversarial review of my diff for data integrity issues, focus on the DynamoDB writes in src/orders/repo.ts",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "argumentation-reference-sel-none-12",
+      "prompt": "help me pick between Redis and Memcached for session caching. pros/cons and a recommendation please",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "argumentation-reference-sel-none-13",
+      "prompt": "my python script throws `error: the following arguments are required: --input`. how do I make that argparse argument optional with a default",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "argumentation-reference-sel-none-14",
+      "prompt": "proofread this design doc for passive voice, filler words and AI-sounding phrasing before I send it to the PE",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

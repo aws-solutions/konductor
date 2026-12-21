@@ -1,104 +1,131 @@
 {
   "format_version": 1,
   "skill": "requirements-extraction",
-  "skill_md_sha256": "0814963ba2cd9c469fc33f6ac53ea070119cf761428cc5ed06d8fda702309b94",
-  "request_context": "A request to condense a product requirements document and user stories into focused input documents that a software architect can use to start system design.",
+  "skill_md_sha256": "760f9bf27831776ffc47c6488b6e6575d7e3f8f1346c8482f4998e5b07c2e707",
+  "request_context": "Requests to transform requirements documents and user stories into structured handoff files for system architecture design.",
   "rules": [
     {
       "id": "requirements-extraction-r01",
-      "source_quote": "**MUST DO: write all three files below",
+      "source_quote": "Write all three files: `business-context.md`, `requirements-summary.md`, and `user-stories-extract.md`. The last one is the file most often skipped when a session runs long, so don't stop after the first two.",
       "class": "useful",
-      "outcome": "Three separate documents are produced: one on business context, one on consolidated requirements, and one with selected key user stories. None of the three is omitted, even when the material is long.",
-      "why": "A missing document leaves the architect without part of the design inputs, and the story extract is the one most easily dropped.",
-      "scenario_hint": "Large requirements and story documents where the work is long and the last deliverable might be skipped."
+      "outcome": "Produces all three output files without stopping early, ensuring the user-stories extraction is completed even when it might be tempting to skip it.",
+      "why": "Skipping the third file breaks the handoff to architects who need story-level detail for design decisions.",
+      "scenario_hint": "Completing the extraction workflow when the session is running long."
     },
     {
       "id": "requirements-extraction-r02",
-      "source_quote": "Quantified metrics dropped or replaced with vague terms (\"fast\", \"scalable\")",
+      "source_quote": "**Don't invent.** The templates below list sections the source may not cover (competitive differentiation, monitoring, uptime outside a stated window, peak load). When the source is silent, write \"Not specified in source\" and add an open question; don't fill the section with plausible content.",
       "class": "useful",
-      "outcome": "Every quantified figure from the source (percentages, time savings, cost reductions, latency targets, user counts) appears with its original number, not replaced by vague words like fast or scalable.",
-      "why": "Architects size and trade off designs against concrete numbers; vague wording makes the targets untestable.",
-      "scenario_hint": "Source documents containing specific targets such as latency under 500ms, 100 concurrent users, or percentage improvements."
+      "outcome": "Writes 'Not specified in source' for template sections with no supporting content, instead of generating plausible but ungrounded information.",
+      "why": "Prevents fabricated requirements from misleading architects into designing around non-existent constraints.",
+      "scenario_hint": "Filling template sections when the input documents lack relevant information."
     },
     {
       "id": "requirements-extraction-r03",
-      "source_quote": "Security or compliance requirements missing from requirements-summary.md",
+      "source_quote": "Tag anything you derive or assume as `[Assumption]`, and keep vendor or service choices the source doesn't name out of the files.",
       "class": "useful",
-      "outcome": "All security and compliance requirements from the source are carried over in full: authentication, authorization, encryption at rest and in transit, data residency, audit logging, retention and named standards.",
-      "why": "Dropping a security or compliance requirement can lead to an architecture that is non-compliant or must be redesigned.",
-      "scenario_hint": "Source documents that scatter security and compliance statements across stories and requirement sections."
+      "outcome": "Labels derived content with [Assumption] and excludes vendor or service names not mentioned in the source.",
+      "why": "Maintains traceability between extracted requirements and their origins, preventing scope creep from speculative technology choices.",
+      "scenario_hint": "Adding information that bridges gaps in the source without direct quotes."
     },
     {
       "id": "requirements-extraction-r04",
-      "source_quote": "Scale requirements (demo vs. production) not documented",
+      "source_quote": "Use specific, measurable targets: not \"fast\" but \"<500ms\".",
       "class": "useful",
-      "outcome": "Scale is stated separately for the initial demo and for production or future growth, covering users, data volume and peak concurrent load, and simplifications accepted for the demo are called out.",
-      "why": "Mixing demo and production scale leads to over- or under-engineered architecture.",
-      "scenario_hint": "Source describes a small demo deployment and a larger eventual production target."
+      "outcome": "Replaces vague performance terms with quantified metrics from the source, or flags the absence of specificity.",
+      "why": "Architects need concrete numbers to size infrastructure and validate designs against requirements.",
+      "scenario_hint": "Documenting performance requirements and success metrics."
     },
     {
       "id": "requirements-extraction-r05",
-      "source_quote": "Remove: marketing language, customer testimonials, press release formatting, epic descriptions without technical detail.",
+      "source_quote": "Select the 3-5 most architecturally significant stories per epic: the ones that drive component design or carry security, performance, or integration implications.",
       "class": "useful",
-      "outcome": "Promotional wording, customer quotes and press-release style text are removed, while technical content, constraints and business context are kept in plain factual language.",
-      "why": "Marketing noise distracts from design-relevant facts and inflates the handoff.",
-      "scenario_hint": "Source requirements written in press-release style with customer quotes and promotional claims."
+      "outcome": "Filters user stories to those with architectural impact rather than including all stories indiscriminately.",
+      "why": "Focuses the architect's attention on stories that constrain or determine system structure.",
+      "scenario_hint": "Choosing which stories to include in user-stories-extract.md."
     },
     {
       "id": "requirements-extraction-r06",
-      "source_quote": "Select 3-5 most architecturally significant stories per epic",
+      "source_quote": "Technical implications must go past restating the story: name the mechanism it requires (for example, idempotent sync for offline writes, push updates for live screens, an append-only store for audit logs).",
       "class": "useful",
-      "outcome": "For each epic, only a small number (three to five) of the stories that most influence architecture are kept, chosen for their data, security, performance or integration impact, instead of listing every story.",
-      "why": "Including all stories buries the architecturally important ones and defeats the purpose of a focused handoff.",
-      "scenario_hint": "User stories document with several epics each containing many stories of mixed significance."
+      "outcome": "Translates each story into specific technical mechanisms rather than paraphrasing the requirement.",
+      "why": "Gives architects actionable design inputs instead of leaving them to interpret requirements from scratch.",
+      "scenario_hint": "Writing the Technical Implications section for each story."
     },
     {
       "id": "requirements-extraction-r07",
-      "source_quote": "Add \"Architecture Implications\" section summarizing technical needs",
+      "source_quote": "Keep their acceptance criteria where they have technical detail, and say so when a story has none rather than writing criteria for it.",
       "class": "useful",
-      "outcome": "The story extract ends with a synthesis of what the stories imply for the design: data entities and access patterns, API needs, security flows and performance or caching needs.",
-      "why": "Without this synthesis the architect must re-derive design consequences from individual stories.",
-      "scenario_hint": "Key stories selected with acceptance criteria that imply data, API, security and performance needs."
+      "outcome": "Preserves source acceptance criteria with technical content, or states 'None stated in source' rather than fabricating criteria.",
+      "why": "Maintains integrity of the requirements traceability and prevents false confidence in completeness.",
+      "scenario_hint": "Documenting acceptance criteria for stories in user-stories-extract.md."
     },
     {
       "id": "requirements-extraction-r08",
-      "source_quote": "Technical constraints documented (deployment model, technology preferences)",
+      "source_quote": "**Flag ambiguities.** Each run ends with an Open Questions list for the architect: stories with no acceptance criteria, requirements that conflict with each other, and constraints that leave a design choice open",
       "class": "useful",
-      "outcome": "Deployment model, cloud provider and services, preferred languages, database, API style and any deferred or simplified scope are recorded as constraints, along with required integrations and monitoring or logging needs.",
-      "why": "Missing constraints let the architect propose designs that conflict with mandated platforms or technologies.",
-      "scenario_hint": "Source mentions a required cloud platform, preferred stack, and features deferred from the initial release."
+      "outcome": "Maintains an Open Questions list capturing acceptance criteria gaps, requirement conflicts, and under-specified constraints.",
+      "why": "Surfaces design risks early so architects can seek clarification before committing to a structure.",
+      "scenario_hint": "Closing each extraction run with actionable questions for the next phase."
     },
     {
       "id": "requirements-extraction-r09",
-      "source_quote": "Files are focused and concise (not copying entire requirements doc)",
-      "class": "generic",
-      "outcome": "Each output document is a condensed extraction rather than a copy of the source, and the content stays consistent in terminology across documents.",
-      "why": "Verbatim copying defeats the purpose of a focused handoff and creates inconsistencies.",
-      "scenario_hint": "Any request to condense requirements and stories into design inputs."
+      "source_quote": "**Remove:** marketing language, customer testimonials, press release formatting, epic descriptions without technical detail.",
+      "class": "style",
+      "outcome": "Strips promotional content and non-technical formatting from the extracted files.",
+      "why": "Keeps handoff documents focused on information that affects technical decisions.",
+      "scenario_hint": "Processing requirements documents that contain marketing or press release material."
     },
     {
       "id": "requirements-extraction-r10",
-      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
-      "class": "useful",
-      "outcome": "After producing the documents, the answer reports a self-review of gaps, ordered from must-fix problems (dropped metrics, missing security or scale) to should-fix and then optional improvements such as flagging ambiguous requirements.",
-      "why": "Without a prioritized review, serious omissions in the handoff go unnoticed.",
-      "scenario_hint": "Completed extraction where some figures or requirements may be incomplete or ambiguous."
+      "source_quote": "Apply the Quality Gate before presenting the files.",
+      "class": "style",
+      "outcome": "Runs the Quality Gate checklist against all three output files before delivery.",
+      "why": "Catches common extraction failures before they propagate to the architecture phase.",
+      "scenario_hint": "Finalizing the extraction deliverables."
     },
     {
       "id": "requirements-extraction-r11",
-      "source_quote": "Ask: \"Fix these issues? [y/n]\"",
-      "class": "style",
-      "outcome": "The review ends by asking the user whether they want the identified issues fixed.",
-      "why": "",
-      "scenario_hint": "Any request to condense requirements and stories into design inputs where review findings exist."
+      "source_quote": "Convert user stories into technical requirements, and note architecture simplifications for demo vs. production.",
+      "class": "useful",
+      "outcome": "Translates story language into requirement statements and documents scale or complexity differences between demo and production targets.",
+      "why": "Makes user stories actionable for architects and sets expectations about initial scope limitations.",
+      "scenario_hint": "Populating the requirements-summary.md file."
     },
     {
       "id": "requirements-extraction-r12",
-      "source_quote": "**Purpose:** Provide business context for architectural decisions",
+      "source_quote": "Focus on the technical implications of each business objective.",
+      "class": "style",
+      "outcome": "Analyzes business objectives for their architectural consequences rather than restating them as business goals.",
+      "why": "Connects business drivers to design decisions, helping architects justify technical choices.",
+      "scenario_hint": "Writing the Key Business Objectives section in business-context.md."
+    },
+    {
+      "id": "requirements-extraction-r13",
+      "source_quote": "The three files are the inputs for the `system-design-patterns` interview.",
       "class": "useful",
-      "outcome": "The business document covers the product and the problem it solves, target users with expected user and data scale, quantified objectives and success metrics, deployment model, differentiators and launch timeline, each focused on its design implications.",
-      "why": "The architect needs the business rationale and targets to weigh trade-offs.",
-      "scenario_hint": "Requirements document with business problem, users, objectives, differentiators and a launch date."
+      "outcome": "Structures all three files with the system design interview as the primary consumer.",
+      "why": "Ensures the output format matches what the downstream design process expects.",
+      "scenario_hint": "Determining audience and format for the extraction deliverables."
+    },
+    {
+      "id": "requirements-extraction-r14",
+      "source_quote": "**Preserve:** quantified metrics (percentages, time savings, cost reductions), security and compliance requirements, scale requirements (demo vs. production), deployment model and technical constraints, integration points.",
+      "class": "useful",
+      "outcome": "Retains specific metrics, security/compliance needs, scale targets, deployment constraints, and integration requirements verbatim.",
+      "why": "These details directly constrain architecture and cannot be recovered if dropped.",
+      "scenario_hint": "Filtering source content for preservation during extraction."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "b045559eb438a2831804a20f70082ee6518190bd",
+    "subject": {
+      "sha256": "fe4490e7b541ff405b01b0107e1820310fd6f78f1f39a83d2cab254a58a89cc1",
+      "paths": [
+        "requirements-extraction/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

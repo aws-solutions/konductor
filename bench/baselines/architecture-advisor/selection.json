@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "architecture-advisor",
+  "requests": [
+    {
+      "id": "architecture-advisor-sel-load-0",
+      "prompt": "quick gut check: we have a 3-lambda backend behind api gateway and one guy wants to move it all to ECS fargate 'for consistency'. traffic is ~200 req/min. should we? just want an opinion not a doc",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "architecture-advisor-sel-load-1",
+      "prompt": "Should I use SQS or EventBridge to fan out order-created events to 2 consumers (billing + email)? We're on AWS, small team, maybe 5k orders/day. Give me a recommendation and how long it'd take to wire up.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "architecture-advisor-sel-load-2",
+      "prompt": "postgres on RDS vs dynamodb for a new feature that stores user preferences (key-value, ~50k users, read heavy). what would you pick and why",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "architecture-advisor-sel-load-3",
+      "prompt": "Sanity check my plan: I'm going to add Redis (ElastiCache) in front of our product catalog API because p99 is 900ms. The catalog changes maybe twice a day. Is this overkill?",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "architecture-advisor-sel-load-4",
+      "prompt": "we're debating monorepo vs separate repos for our 4 services (all typescript, same team of 6). whats your take, and what would switching cost us roughly",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "architecture-advisor-sel-none-10",
+      "prompt": "Write the full system design document for our new notification service: components, NFRs, threat model inputs, architecture diagram description. Interview me as needed.",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "architecture-advisor-sel-none-11",
+      "prompt": "Design the DynamoDB single-table schema for an order management system with these 9 access patterns (listed below), including GSIs and CDK code.",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "architecture-advisor-sel-none-12",
+      "prompt": "Create a STRIDE threat model for the payments API described in docs/payments-hld.md and write it to docs/threat-model.md",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "architecture-advisor-sel-none-13",
+      "prompt": "Write a Smithy model for the ListInvoices and GetInvoice operations with pagination and error shapes",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "architecture-advisor-sel-none-14",
+      "prompt": "review lib/stacks/api-stack.ts for security issues before we deploy to prod - IAM wildcards, encryption, logging",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

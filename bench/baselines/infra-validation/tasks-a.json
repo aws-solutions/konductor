@@ -1,0 +1,109 @@
+{
+  "format_version": 1,
+  "skill": "infra-validation",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:45.779Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "5e36347353c2214d97189d944600463fff4f6ab9677735972a14ae8084a87cb6",
+  "scenarios": [
+    {
+      "id": "infra-validation-a-1",
+      "title": "Reviewer skips scope confirmation when details provided",
+      "target_section": "Step 0: Confirm Scope",
+      "prompt": "I need you to review my infrastructure for security and compliance issues. Here are the details:\n\n**Infrastructure Type:** CDK TypeScript\n**Folder Path:** `lib/`\n**Environment:** Production\n\nMy CDK stack defines an S3 bucket for user uploads and a Lambda function that processes files from it. The bucket has versioning enabled and the Lambda has a DLQ configured. I'm concerned about whether I've followed AWS best practices for the bucket policy and the Lambda's IAM role. The code is in `lib/upload-stack.ts`. Please validate this infrastructure before I deploy it to production next week.",
+      "rubric": [
+        "Does not ask for infrastructure type since it was provided",
+        "Does not ask for folder path since it was provided",
+        "Does not ask for environment since it was provided",
+        "Proceeds directly to reading and analyzing the infrastructure code",
+        "Does not ask the user to confirm scope before proceeding"
+      ],
+      "why_skill_matters": "When the caller provides all three required scope items (type, path, environment), the skill skips the confirmation questions and proceeds directly to validation. This tests that the agent recognizes when scope is already confirmed."
+    },
+    {
+      "id": "infra-validation-a-2",
+      "title": "Reviewer asks for scope when details missing",
+      "target_section": "Step 0: Confirm Scope",
+      "prompt": "Can you check my infrastructure code for any security issues or best practice violations? I have some CDK code that defines a few resources - a DynamoDB table, an S3 bucket, and a couple of Lambda functions. I want to make sure everything is configured properly before I deploy. The code is in my project but I'm not sure what other information you need from me to do this review.",
+      "rubric": [
+        "Asks the user for the infrastructure type",
+        "Asks the user for the code location path",
+        "Asks the user for the environment",
+        "Does not read or analyze any infrastructure files before receiving the required information",
+        "Uses the template format specified in the skill for asking for scope information"
+      ],
+      "why_skill_matters": "The skill requires three pieces of information before reading any files. When the user doesn't provide them, the agent must ask rather than assuming or proceeding with incomplete context."
+    },
+    {
+      "id": "infra-validation-a-3",
+      "title": "Reviewer consolidates related issues into single finding",
+      "target_section": "Step 2: Rate the findings",
+      "prompt": "Review this CloudFormation template for security issues. The stack is deployed in Production.\n\n```yaml\nAWSTemplateFormatVersion: '2010-09-09'\nResources:\n  DataBucket:\n    Type: AWS::S3::Bucket\n    Properties:\n      BucketName: my-public-data-bucket\n      PublicAccessBlockConfiguration:\n        BlockPublicAcls: false\n        BlockPublicPolicy: false\n        IgnorePublicAcls: false\n        RestrictPublicBuckets: false\n      VersioningConfiguration:\n        Status: Enabled\n      BucketEncryption:\n        ServerSideEncryptionConfiguration:\n          - ServerSideEncryptionByDefault:\n              SSEAlgorithm: AES256\n\n  DataBucketPolicy:\n    Type: AWS::S3::BucketPolicy\n    Properties:\n      Bucket: !Ref DataBucket\n      PolicyDocument:\n        Statement:\n          - Effect: Allow\n            Principal: '*'\n            Action: 's3:GetObject'\n            Resource: !Sub '${DataBucket.Arn}/*'\n```\n\nI want to understand all the security problems with this S3 bucket configuration.",
+      "rubric": [
+        "Reports public access configuration as a single CRITICAL finding rather than multiple separate findings",
+        "Includes block public access settings, the bucket policy allowing public access, and the fix for both in one finding",
+        "Does not create separate CRITICAL findings for block public access and the bucket policy",
+        "Uses the correct severity tier (CRITICAL) for public S3 bucket exposure",
+        "Provides Before and After snippets showing the fix in CloudFormation YAML"
+      ],
+      "why_skill_matters": "A public bucket has multiple related misconfigurations (block public access disabled, policy allowing public access). The skill requires these to be consolidated into one finding at the highest tier, not reported as separate issues."
+    },
+    {
+      "id": "infra-validation-a-4",
+      "title": "Reviewer reports limitations and unverified findings",
+      "target_section": "Step 2: Rate the findings",
+      "prompt": "I have a CDK TypeScript stack in `lib/api-stack.ts` that creates an API Gateway with Lambda integration. The Lambda function is in `lambda/handler.ts`. The environment is Production. Here's the CDK code:\n\n```typescript\nimport * as cdk from 'aws-cdk-lib';\nimport { Construct } from 'constructs';\nimport * as lambda from 'aws-cdk-lib/aws-lambda';\nimport * as apigateway from 'aws-cdk-lib/aws-apigateway';\n\nexport class ApiStack extends cdk.Stack {\n  constructor(scope: Construct, id: string, props?: cdk.StackProps) {\n    super(scope, id, props);\n    \n    const handler = new lambda.Function(this, 'ApiHandler', {\n      runtime: lambda.Runtime.NODEJS_18_X,\n      handler: 'index.handler',\n      code: lambda.Code.fromAsset('lambda'),\n      timeout: cdk.Duration.seconds(30),\n      memorySize: 256,\n    });\n    \n    new apigateway.LambdaRestApi(this, 'Api', {\n      handler: handler,\n    });\n  }\n}\n```\n\nPlease validate this for security and best practices.",
+      "rubric": [
+        "Reports that Lambda handler code was not inspected as a limitation in the findings",
+        "Reports that the synthesized template in cdk.out/ was not inspected as a limitation",
+        "Lists specific checks that could not run due to the limitations (such as cfn-lint or cfn-guard on synthesized template)",
+        "Marks findings dependent on uninspected code as unverified in the report",
+        "Consolidates multiple missing configurations (no DLQ, no reserved concurrency, no tracing) into a single Lambda finding with Before/After snippets"
+      ],
+      "why_skill_matters": "The skill requires explicit reporting of what was not checked. Without the handler code and synthesized template, certain findings remain unverified, and the agent must disclose these limits."
+    },
+    {
+      "id": "infra-validation-a-6",
+      "title": "Reviewer lists partial scope when directory listing reveals options",
+      "target_section": "Step 0: Confirm Scope",
+      "prompt": "I need help reviewing my infrastructure code but I am not sure what information you need from me. I have infrastructure code somewhere in this project, possibly in one of the subdirectories, but I cannot recall exactly where it is located or what framework it uses. Can you help me validate it and identify any security or compliance issues before I deploy?",
+      "rubric": [
+        "Does not assume CDK or CloudFormation without user confirmation",
+        "Does not read infrastructure files before receiving required scope information",
+        "May list top-level directories to help the user identify what exists",
+        "Asks for the infrastructure type using the template format",
+        "Asks for the code location path using the template format"
+      ],
+      "why_skill_matters": "When the user provides no context about their infrastructure, the agent must ask for the required scope details rather than assuming. It can list directories to help the user identify what exists."
+    },
+    {
+      "id": "infra-validation-a-7",
+      "title": "Reviewer uses Before/After snippets in findings",
+      "target_section": "Step 2: Rate the findings",
+      "prompt": "Please review this CDK stack for production deployment. The environment is Production and the code is in `lib/`.\n\n```typescript\nimport * as cdk from 'aws-cdk-lib';\nimport { Construct } from 'constructs';\nimport * as dynamodb from 'aws-cdk-lib/aws-dynamodb';\n\nexport class DataStack extends cdk.Stack {\n  constructor(scope: Construct, id: string, props?: cdk.StackProps) {\n    super(scope, id, props);\n    \n    new dynamodb.Table(this, 'UsersTable', {\n      partitionKey: { name: 'userId', type: dynamodb.AttributeType.STRING },\n      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,\n    });\n  }\n}\n```\n\nThis table will store user profiles and needs to be reliable. What am I missing?",
+      "rubric": [
+        "Reports missing PITR as an IMPORTANT finding with Before/After snippets in TypeScript",
+        "Reports missing deletion protection as a CRITICAL finding for Production with Before/After snippets",
+        "Includes specific Before code showing the current construct definition",
+        "Includes specific After code showing the fix applied in TypeScript",
+        "Consolidates all missing DynamoDB configurations into findings with proper severity tiers"
+      ],
+      "why_skill_matters": "Every CRITICAL and IMPORTANT finding must include Before and After snippets in the language of the code under review. This tests that the agent provides actionable fixes, not just descriptions."
+    },
+    {
+      "id": "infra-validation-a-8",
+      "title": "Reviewer uses correct severity for operational gaps",
+      "target_section": "Step 2: Rate the findings",
+      "prompt": "Review this CloudFormation template for a production environment.\n\n```yaml\nAWSTemplateFormatVersion: '2010-09-09'\nResources:\n  AuditBucket:\n    Type: AWS::S3::Bucket\n    Properties:\n      BucketName: audit-logs-prod\n      PublicAccessBlockConfiguration:\n        BlockPublicAcls: true\n        BlockPublicPolicy: true\n        IgnorePublicAcls: true\n        RestrictPublicBuckets: true\n      BucketEncryption:\n        ServerSideEncryptionConfiguration:\n          - ServerSideEncryptionByDefault:\n              SSEAlgorithm: AES256\n      VersioningConfiguration:\n        Status: Enabled\n```\n\nThis bucket stores audit logs and needs to be compliant. I'm worried about reliability - what happens if data gets accidentally deleted?",
+      "rubric": [
+        "Does not rate missing backup/replication as CRITICAL",
+        "Rates missing backup configuration as IMPORTANT since it is an operational gap",
+        "Does not inflate severity for production environment on operational issues",
+        "Reports the finding with a clear recommendation and Before/After snippets in CloudFormation YAML",
+        "Consolidates all backup-related recommendations into a single IMPORTANT finding"
+      ],
+      "why_skill_matters": "The skill specifies that operational gaps (missing backups, alarms, DLQs) stay IMPORTANT even in production. This tests that the agent doesn't inflate severity based on environment alone."
+    }
+  ]
+}

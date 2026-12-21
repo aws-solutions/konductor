@@ -15,22 +15,22 @@
       "note": "skill-evals queries.json #1"
     },
     {
+      "id": "verification-sel-load-2",
+      "prompt": "Implement the parseDuration function in src/duration.js ('1h30m' -> 5400). Do it test-first: write failing tests, then the code, then refactor. I want evidence at each step.",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
       "id": "verification-sel-load-3",
       "prompt": "last time an agent told me 'the tests should pass' and they didn't. add input validation to the createUser handler and this time actually build and run tests and paste the results",
       "expect": "load",
       "note": "skill-evals queries.json #3"
     },
     {
-      "id": "verification-sel-load-6",
-      "prompt": "Refactor src/cart/total.ts to remove the duplicated tax logic. Behavior must not change - run the tests before and after and show both outputs.",
+      "id": "verification-sel-load-4",
+      "prompt": "Add a --dry-run flag to scripts/cleanup.sh. When you're done, show me exactly what you ran and what you observed, exit codes included.",
       "expect": "load",
-      "note": "skill-evals queries.json #6"
-    },
-    {
-      "id": "verification-sel-load-9",
-      "prompt": "You said you fixed the CSV export earlier. Before closing the ticket, verify it end to end: build, run tests, and generate a sample export so we can see the output.",
-      "expect": "load",
-      "note": "skill-evals queries.json #9"
+      "note": "skill-evals queries.json #4"
     },
     {
       "id": "verification-sel-none-10",
@@ -51,16 +51,16 @@
       "note": "skill-evals queries.json #12"
     },
     {
+      "id": "verification-sel-none-13",
+      "prompt": "set up jest with ts-jest and coverage thresholds of 80% in this typescript project",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
       "id": "verification-sel-none-14",
       "prompt": "our CI is flaky - test/api.test.js passes locally but fails ~30% on github actions. help debug why",
       "expect": "none",
       "note": "skill-evals queries.json #14"
-    },
-    {
-      "id": "verification-sel-none-19",
-      "prompt": "check that the feature implementation matches the design: trace each requirement in requirements.md to code and tests",
-      "expect": "none",
-      "note": "skill-evals queries.json #19"
     }
   ]
 }

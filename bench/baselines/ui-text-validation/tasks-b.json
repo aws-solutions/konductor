@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "ui-text-validation",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:17:01.252Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "da8bf2ef67db5ac3adfcc470c94fc3256d13fca3600cc238f03dd39fa3f9fccb",
+  "scenarios": [
+    {
+      "id": "ui-text-validation-b-1",
+      "title": "Revise instance management documentation for active voice",
+      "target_section": "Voice and Tone",
+      "prompt": "Here is the current help text for our instance management panel: \"Instances can be stopped by the user when they are no longer needed. The configuration can be modified at any time. Resources are automatically terminated after 30 days of inactivity.\" Customers have reported confusion about who performs these actions and when. Please revise this text to make the responsibilities and timing clearer while maintaining a helpful, professional tone.",
+      "rubric": [
+        "All sentences use active voice with clear subjects performing actions",
+        "The text addresses the customer directly using second person where appropriate",
+        "Each sentence has a clear actor performing the action",
+        "The message states clearly what happens and what the customer can do",
+        "Directional language is avoided in favor of relative terms"
+      ],
+      "why_skill_matters": "Passive voice obscures who performs actions, leaving customers uncertain about their responsibilities and the system's behavior. Active voice makes instructions clear and actionable."
+    },
+    {
+      "id": "ui-text-validation-b-2",
+      "title": "Fix capitalization in resource creation form",
+      "target_section": "Capitalization and Punctuation",
+      "prompt": "Our resource creation form has these labels and headers: \"Create New Resource\", \"Resource Name\", \"Select Resource Type\", \"Choose Configuration Settings\", and \"Add Optional Tags\". A designer mentioned these don't follow our design system conventions. Please update these to match standard console patterns while keeping the meaning intact.",
+      "rubric": [
+        "All headers use sentence case with only the first word capitalized",
+        "All labels use sentence case with only the first word capitalized",
+        "Proper nouns remain capitalized if any exist in the text",
+        "Button labels start with an action verb where applicable",
+        "Labels are concise and clearly indicate their purpose"
+      ],
+      "why_skill_matters": "Inconsistent capitalization creates visual noise and signals lack of polish. Sentence case is the standard for modern console interfaces and improves scannability."
+    },
+    {
+      "id": "ui-text-validation-b-3",
+      "title": "Update instructions to use device-independent language",
+      "target_section": "Content Structure and Clarity",
+      "prompt": "Our getting started guide currently reads: \"Click the Create button to start. Click on the dropdown menu below and select your region. Double-click any item in the list to edit it. Right-click the table row for more options.\" We've received feedback that these instructions don't work well for keyboard users and mobile devices. Please rewrite these instructions to work across all input methods.",
+      "rubric": [
+        "All mouse-specific verbs like click are replaced with device-agnostic alternatives",
+        "Instructions work for keyboard, touch, and mouse users equally",
+        "Directional language like below is replaced with relative terms like following",
+        "Each instruction clearly states what action to take and what will happen",
+        "Any referenced links use descriptive text instead of generic phrases"
+      ],
+      "why_skill_matters": "Device-specific language excludes users who navigate by keyboard, touch, or assistive technologies. Device-independent instructions ensure all users can follow documentation successfully."
+    },
+    {
+      "id": "ui-text-validation-b-4",
+      "title": "Improve button labels in data import wizard",
+      "target_section": "UI Component-Specific Guidelines",
+      "prompt": "Our data import wizard has these buttons: \"Continue\", \"Proceed to Next Step\", \"Go Back to Previous Screen\", \"Submit\", and \"Cancel Operation\". Users frequently hesitate at each step, unsure what will happen next. Product management wants clearer labels that describe the actual outcome of each action. Please suggest improved button text that tells users exactly what to expect.",
+      "rubric": [
+        "Each button label is 1-3 words long",
+        "Each button label starts with an action verb",
+        "Each button clearly indicates what happens when pressed",
+        "All button labels use sentence case",
+        "Button text provides clear, actionable guidance about the outcome"
+      ],
+      "why_skill_matters": "Vague button labels create hesitation and errors. Clear, action-oriented labels tell users exactly what will happen, building confidence and reducing mistakes."
+    },
+    {
+      "id": "ui-text-validation-b-5",
+      "title": "Rewrite generic link text in permissions documentation",
+      "target_section": "UI Component-Specific Guidelines",
+      "prompt": "Our IAM permissions documentation contains these links: \"Click here to view policy templates\", \"For more information, click here\", \"Learn more here\", and \"See the documentation here\". Screen reader users report difficulty understanding where these links lead without context. Please rewrite each link to clearly indicate its destination or purpose.",
+      "rubric": [
+        "All link text describes the destination or purpose without generic phrases",
+        "Each link makes sense when read out of context by a screen reader",
+        "No links use click here, here, or similar generic text",
+        "Device-specific verbs are replaced with device-agnostic alternatives",
+        "Links to help resources are provided where additional context would help"
+      ],
+      "why_skill_matters": "Generic link text fails screen reader users who navigate by link list and sighted users who scan for relevant destinations. Descriptive links improve navigation for everyone."
+    },
+    {
+      "id": "ui-text-validation-b-6",
+      "title": "Add help panel links to configuration pages",
+      "target_section": "Help Panel Content",
+      "prompt": "We have three new configuration pages launching next month: Network Settings, Security Groups, and Access Control Lists. Each page currently has a title and description but no help panel links. The UX researcher flagged that customers testing the beta couldn't find additional context when confused. Each page needs appropriate help resources. Suggest what help links should be added to each page.",
+      "rubric": [
+        "Each page has at least one Info link next to the title",
+        "Help panel links provide additional context beyond the UI text",
+        "Links point to relevant documentation topics",
+        "Help link text clearly describes the destination topic",
+        "Help content clearly explains the purpose and options available on each page"
+      ],
+      "why_skill_matters": "Without help panel links, customers lack contextual guidance when making complex configuration decisions. Info links connect users to deeper documentation exactly when they need it."
+    },
+    {
+      "id": "ui-text-validation-b-7",
+      "title": "Improve error alert for failed resource deployment",
+      "target_section": "UI Component-Specific Guidelines",
+      "prompt": "When a resource deployment fails, we show this alert: \"Error: Deployment failed. An error occurred during the deployment process. Please try again.\" Support tickets show customers don't know what went wrong or what specific steps to take. They repeatedly retry without success. Please rewrite this alert to explain the likely cause and provide actionable next steps.",
+      "rubric": [
+        "The alert states clearly what happened and why",
+        "The alert provides specific next steps or resolution options",
+        "The message is actionable rather than vague",
+        "The alert uses active voice with clear subjects",
+        "Any action verbs are device-independent where applicable"
+      ],
+      "why_skill_matters": "Vague error messages frustrate customers and increase support costs. Clear, actionable alerts help customers resolve issues independently and build trust in the system."
+    },
+    {
+      "id": "ui-text-validation-b-8",
+      "title": "Review and clean up audit findings before finalizing",
+      "target_section": "Evaluation Approach",
+      "prompt": "I ran a text audit on our monitoring dashboard and got these findings: C1: Button \"View Metrics\" uses title case (but I checked and it's actually sentence case), C2: Alert message lacks actionable steps, C3: Help link text says \"Learn more\" without describing the topic, C4: Link \"click here to configure\" uses device-specific language (but the design system allows this phrasing), C5: Header \"Recent Alerts\" is in title case. Please review this list and produce a cleaned-up version with only actual issues.",
+      "rubric": [
+        "Issues that are not actual violations are removed from the final list",
+        "Remaining issues are renumbered sequentially",
+        "The final list contains only verified violations",
+        "Capitalization issues are correctly identified and distinguished from proper sentence case",
+        "Alert and message quality issues are accurately assessed"
+      ],
+      "why_skill_matters": "False positives undermine trust in the audit process and waste time. Clean, verified findings ensure teams focus on real issues that actually impact customers."
+    }
+  ]
+}

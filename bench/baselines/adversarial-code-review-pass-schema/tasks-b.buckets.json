@@ -1,0 +1,300 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-schema",
+  "batch": "b",
+  "rules": {
+    "adversarial-code-review-pass-schema-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-schema-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-schema-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-schema-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-schema-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-schema-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-schema-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-schema-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-schema-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-pass-schema-r10": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "adversarial-code-review-pass-schema-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "adversarial-code-review-pass-schema-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r03"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r03"
+      }
+    },
+    "adversarial-code-review-pass-schema-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r05"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r11"
+      }
+    },
+    "adversarial-code-review-pass-schema-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r06"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r06"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r09"
+      }
+    },
+    "adversarial-code-review-pass-schema-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r07"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r07"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r11"
+      }
+    },
+    "adversarial-code-review-pass-schema-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r02"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r02"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r11"
+      }
+    },
+    "adversarial-code-review-pass-schema-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r08"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r11"
+      }
+    },
+    "adversarial-code-review-pass-schema-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r09"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r09"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r09"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r06"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r06"
+      }
+    },
+    "adversarial-code-review-pass-schema-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r05"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r11"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r11"
+      },
+      "8": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-pass-schema-r03"
+      }
+    }
+  }
+}

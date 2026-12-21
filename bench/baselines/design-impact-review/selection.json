@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "design-impact-review",
+  "requests": [
+    {
+      "id": "design-impact-review-sel-load-0",
+      "prompt": "I need to add a `deletedAt` column to the `orders` table for soft delete. Before I write the migration, what else does this ripple into? We have docs/api/openapi.yaml, the admin UI, and a threat model in docs/threat-model.md.",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "design-impact-review-sel-load-1",
+      "prompt": "product wants to change the acceptance criteria on US-14 so guests can checkout without an account. figure out which of our design artifacts (HLD, api spec, data model, ux flows, tests) that breaks and which just go stale",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "design-impact-review-sel-load-2",
+      "prompt": "we're renaming `customer_id` to `account_id` in the GET /invoices response. what downstream stuff do i need to update? frontend consumes it in web/src/invoices/. dont make the change yet just tell me the impact",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "design-impact-review-sel-load-3",
+      "prompt": "The design doc says the export job is synchronous but I'd like to implement it as async with a callback. That's a deviation from docs/design/export.md. Walk through what that affects before I start coding.",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "design-impact-review-sel-load-4",
+      "prompt": "Switching the auth model for the partner API from API keys to OAuth client credentials. Map out every artifact this touches and classify each as breaking vs just out of date.",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "design-impact-review-sel-none-10",
+      "prompt": "write the migration that adds a deletedAt column to orders and update the repository queries to filter soft-deleted rows. postgres + knex",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "design-impact-review-sel-none-11",
+      "prompt": "rename the variable `tmp` to `pendingOrders` across src/services/orderService.ts, it's just a readability thing",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "design-impact-review-sel-none-12",
+      "prompt": "review my design doc docs/design/export.md adversarially - challenge every architecture decision and its justification",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "design-impact-review-sel-none-13",
+      "prompt": "generate an OpenAPI 3.1 spec for the invoices service from the handlers in src/handlers/invoices/*.ts",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "design-impact-review-sel-none-14",
+      "prompt": "we need a threat model for the new partner API with OAuth client credentials. STRIDE per component please",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

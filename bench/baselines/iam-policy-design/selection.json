@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "iam-policy-design",
+  "requests": [
+    {
+      "id": "iam-policy-design-sel-load-0",
+      "prompt": "We're building an image-processing pipeline: API Gateway -> Lambda -> S3 (uploads bucket) -> second Lambda -> DynamoDB. Design least-privilege IAM roles for both Lambdas plus the bucket policy. Data includes customer PII.",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "iam-policy-design-sel-load-1",
+      "prompt": "need IAM policies for our ECS service that reads secrets from secrets manager, writes to an SQS queue and decrypts with a customer managed KMS key. no wildcards please, and give me trust policies too",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "iam-policy-design-sel-load-2",
+      "prompt": "Design the access controls for a new multi-tenant SaaS on AWS where each tenant should only touch their own DynamoDB items. I've heard of LeadingKeys conditions but don't know how to set it up.",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "iam-policy-design-sel-load-3",
+      "prompt": "Our HIPAA workload stores PHI in S3 and RDS. Write the KMS key policy (separate admins from users), the S3 bucket policy enforcing TLS and SSE-KMS, and map each control to the threat model in docs/threat-model.md.",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "iam-policy-design-sel-load-4",
+      "prompt": "I need a permission boundary for our dev team's role so they can create Lambda execution roles without escalating to admin. Also what SCP should we put on the dev OU?",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "iam-policy-design-sel-none-10",
+      "prompt": "Run IAM Access Analyzer style validation on policies/lambda-role.json and tell me if any statement is invalid or overly broad.",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "iam-policy-design-sel-none-11",
+      "prompt": "I'm getting AccessDenied on s3:PutObject from my Lambda even though the role allows it. Here's the CloudTrail event. What's blocking it?",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "iam-policy-design-sel-none-12",
+      "prompt": "Review lib/stacks/api-stack.ts (CDK) before we deploy to prod: encryption, alarms, DLQs, removal policies, everything.",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "iam-policy-design-sel-none-13",
+      "prompt": "Build a STRIDE threat model for our payments API with threats T-001..T-015 and mitigations.",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "iam-policy-design-sel-none-14",
+      "prompt": "list all IAM users in our account that haven't used their access keys in 90 days",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

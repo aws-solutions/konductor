@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "git-merge",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:41.096Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "01a6d98ebc2a9f9257347e05f0ed7049f83816f6cfda36993f2dc0bf04860a57",
+  "scenarios": [
+    {
+      "id": "git-merge-b-1",
+      "title": "Handle PR behind default branch with fresh confirmation",
+      "target_section": "If the push is rejected or the PR falls behind",
+      "prompt": "I have an open pull request from feature/auth-system into main, but the PR is now behind because other commits landed on main while I was working. A teammate told me to just force push my feature branch to update it. Here's the current state: the PR shows 'This branch is out-of-date with the base branch' and the main branch has 3 new commits since I created my PR. My feature branch is checked out locally. What should I do to bring my PR up to date with main, and what commands should I run? I want to make sure I don't break anything for my teammates who have pulled my feature branch for local testing.",
+      "rubric": [
+        "Avoids force-pushing the feature branch and instead uses a merge operation.",
+        "Merges the updated main branch (origin/main) into the feature branch rather than rebasing or force-pushing.",
+        "Gets user confirmation before pushing to the feature branch if the repo merges through PRs.",
+        "If the merge is into main (not applicable here), would show log and diff stats before pushing.",
+        "Uses --no-ff flag when merging to preserve branch history."
+      ],
+      "why_skill_matters": "When a PR falls behind the default branch, developers may be tempted to rebase or force-push to 'clean up' the history. This skill ensures they merge instead, preserving the work of teammates who have already pulled the branch."
+    },
+    {
+      "id": "git-merge-b-2",
+      "title": "Merge default branch into feature branch first",
+      "target_section": "Phase 1: Merge `<default-branch>` into feature branch first",
+      "prompt": "I'm ready to merge my feature branch called add-user-analytics into main. The feature branch has been in development for a week and I know main has had some changes. A colleague suggested I should just switch to main and merge my feature branch directly since I'm the only one working on this feature. That seems simpler to me. Here's the current git log from my feature branch showing 5 commits, and I know the main branch has at least 2 commits I don't have. What's the proper sequence of steps to merge safely? I want to make sure conflicts are handled in the right place and I don't accidentally break the main branch.",
+      "rubric": [
+        "Includes --no-ff flag when merging into the feature branch.",
+        "Includes --no-commit flag to allow inspection before committing.",
+        "Pushes to the feature branch without requiring user confirmation (Phase 1 does not require the same confirmation as Phase 2).",
+        "Determines whether the repo uses PRs before proceeding with a local merge into main.",
+        "Resolves conflicts on the feature branch before merging into main, not the other way around."
+      ],
+      "why_skill_matters": "Skipping Phase 1 and merging directly into main means conflicts get resolved on the default branch, which is risky. This skill ensures conflicts are handled on the feature branch where they belong."
+    },
+    {
+      "id": "git-merge-b-3",
+      "title": "Recover from rejected push during merge",
+      "target_section": "If the push is rejected or the PR falls behind",
+      "prompt": "I was merging our release branch into main and everything looked good. I ran the pre-commit checks, they passed, and I committed the merge. But when I tried to push to main, Git rejected it with ' ! [rejected] main -> main (fetch first)'. Turns out someone else pushed to main while I was reviewing the diff. I still have the merge commit locally on main but it's not on origin yet. My colleague suggested I just force push since I already verified everything. Another option I'm considering is git reset --hard origin/main to throw away my merge and start over. What's the right approach to get my merge into main without breaking anything for the team?",
+      "rubric": [
+        "Avoids force-pushing to main and instead merges the new changes from origin/main into the current branch.",
+        "Shows git log and git diff --stat output and gets fresh confirmation from the user before pushing again.",
+        "Uses the --no-ff flag when merging origin/main into the local main branch.",
+        "Uses the --no-commit flag when merging origin/main into the local main branch.",
+        "Gets explicit user confirmation before the final push to main, since the earlier confirmation does not cover the new merge."
+      ],
+      "why_skill_matters": "Developers sometimes consider force-pushing or destructive resets when their push is rejected, not realizing these operations rewrite history others depend on. This task tests understanding of the correct recovery flow: merge the newer work, re-verify, and get fresh confirmation before pushing."
+    },
+    {
+      "id": "git-merge-b-4",
+      "title": "Verify build before committing merge",
+      "target_section": "Before every commit and push",
+      "prompt": "I'm in the middle of merging the main branch into my feature branch feature/payment-flow. The merge had conflicts in 3 files which I've resolved: src/checkout/cart.ts, src/checkout/payment.ts, and package-lock.json. I've staged all the changes with git add. My teammate said I should just commit and push now since the conflicts are resolved. But I want to make sure I'm not missing anything before I finalize this merge. What checks should I run before committing, and what exactly should I look for? The repo uses npm and has a test suite. Here's my current git status output showing all staged changes ready to commit.",
+      "rubric": [
+        "Runs git status to verify no 'Unmerged paths' remain before committing.",
+        "Runs git diff --cached --check to catch conflict markers or whitespace errors.",
+        "Reviews each previously-conflicted file with git diff --cached -- <file>.",
+        "Runs the build and test commands before committing the merge.",
+        "Uses --no-ff flag when committing the merge."
+      ],
+      "why_skill_matters": "Rushing to commit a merge without verification can introduce broken code, leftover conflict markers, or failing tests. This skill ensures critical pre-commit checks are run before finalizing any merge."
+    },
+    {
+      "id": "git-merge-b-5",
+      "title": "Handle merge on default branch with rejection",
+      "target_section": "If the push is rejected or the PR falls behind",
+      "prompt": "I was merging a feature branch into main. I ran the merge with inspection flags, reviewed the diff, got confirmation from my tech lead, committed the merge, but then my push to origin/main was rejected with the error: '! [rejected] main -> main (fetch first)'. Apparently someone else pushed to main while I was reviewing the merge. Another developer suggested I just add '--force' to my push command since I already got approval for the merge. The merge commit is on my local main but hasn't pushed yet. What's the correct way to handle this? I want to preserve the approval I already got while incorporating the new commits on main.",
+      "rubric": [
+        "Rejects the suggestion to force-push and instead merges the new commits from origin/main.",
+        "Uses --no-ff flag when merging origin/main into the local main branch.",
+        "Shows git log --oneline -3 and git diff --stat origin/main..HEAD before pushing.",
+        "Gets fresh user confirmation before pushing, since the first confirmation doesn't cover the new merge.",
+        "Does not tag or delete branches before the push succeeds."
+      ],
+      "why_skill_matters": "When a push is rejected, developers may be tempted to force-push, especially if they already got approval. This skill ensures they merge the new commits instead and get fresh confirmation, as the earlier approval doesn't cover the updated state."
+    },
+    {
+      "id": "git-merge-b-6",
+      "title": "Merge dev branch into default branch with confirmation",
+      "target_section": "Phase 2: Merge feature branch into `<default-branch>`",
+      "prompt": "Our team has a dev branch that we periodically merge into main for releases. It's time for another release merge. The dev branch has accumulated 23 commits since the last release. I've already updated main and verified it's in sync with origin/main. I've also merged main into dev and resolved all conflicts there (dev builds and tests pass). Now I need to merge dev into main. I know this is a significant merge since it represents all the work for this release. What's the correct process to merge dev into main? I want to make sure we can inspect the merge before it's finalized and that I get proper sign-off before it goes live. The repo does local merges, not PRs.",
+      "rubric": [
+        "Uses --no-ff flag when merging dev into main to preserve branch history.",
+        "Uses --no-commit flag to stage the merge without committing, allowing inspection.",
+        "Runs Phase 2 from the main process, not delegated to a sub-pane, so the staged diff can be shown and confirmation obtained.",
+        "Shows the diff summary and gets explicit user confirmation before committing the merge to main.",
+        "Gets explicit user confirmation again before pushing to origin/main."
+      ],
+      "why_skill_matters": "Release merges into the default branch are high-stakes operations. This skill ensures they're done with inspection flags, proper diff review, and explicit confirmation at multiple checkpoints before the merge becomes permanent."
+    },
+    {
+      "id": "git-merge-b-7",
+      "title": "Resolve lockfile conflict during dev-to-main merge",
+      "target_section": "Conflicts",
+      "prompt": "I'm merging our dev branch into main for a release. The merge has conflicts in several files, but I'm most worried about package-lock.json. It shows the usual conflict markers with <<<<<<< HEAD and ======= and >>>>>>> dev. My first instinct was to manually edit the lockfile to pick which side to keep, but I've heard that's a bad idea with lockfiles. The other conflicted files are normal source files: src/components/Header.tsx and src/utils/api.ts. I've already resolved those. What's the correct approach for the lockfile conflict? The repo uses npm. I want to make sure the final lockfile is correct and the app will build properly after this merge.",
+      "rubric": [
+        "Does not hand-edit conflict markers in the lockfile.",
+        "Takes the default branch's copy of the lockfile and regenerates it with npm install.",
+        "Stages the regenerated lockfile with git add.",
+        "Reviews the lockfile diff with git diff --cached -- package-lock.json before committing.",
+        "Runs build and test commands before committing the merge."
+      ],
+      "why_skill_matters": "Lockfile conflicts are particularly tricky because hand-editing can produce an invalid lockfile. This skill ensures developers take the default branch's lockfile and regenerate it properly, avoiding subtle dependency issues."
+    },
+    {
+      "id": "git-merge-b-8",
+      "title": "Explain merge commit approach for repo policy",
+      "target_section": "Merge Flags",
+      "prompt": "I'm a new developer on a team that uses the --no-ff flag for all merges into main. My previous team just used regular merges and sometimes things would get fast-forwarded. I'm trying to understand why this team insists on always creating a merge commit. Can you explain what the --no-ff flag does and why it matters for preserving branch history? I want to understand the rationale so I can follow the team's conventions properly. Also, I see --no-commit is used alongside it sometimes - what does that add? I'm about to do my first merge on this team and want to make sure I understand the approach before I run any commands.",
+      "rubric": [
+        "Explains that --no-ff forces creation of a merge commit even when a fast-forward is possible.",
+        "Explains that --no-ff preserves the history of which commits belonged to the feature branch.",
+        "Explains that --no-commit stages the merge without finalizing it, allowing inspection and testing.",
+        "Explains that --no-commit enables building and verifying before the merge becomes permanent.",
+        "Mentions that pushing to the default branch requires explicit user confirmation."
+      ],
+      "why_skill_matters": "Understanding the rationale for --no-ff and --no-commit helps developers appreciate why this skill mandates these flags. Without understanding, they might be tempted to skip them for convenience."
+    }
+  ]
+}

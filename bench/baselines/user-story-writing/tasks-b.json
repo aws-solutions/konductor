@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "user-story-writing",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:17:02.169Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "cc9c850222ba420fc01ab39a07e6d6cd266a557db574f66b59aabb16792ed918",
+  "scenarios": [
+    {
+      "id": "user-story-writing-b-1",
+      "title": "Split Overloaded Story Criteria",
+      "target_section": "Workflow",
+      "prompt": "I need you to turn this feature description into user stories with acceptance criteria. Here's the feature:\n\nFEATURE: Customer Dashboard Search\n\nThe customer dashboard needs a search function. Users should be able to search by customer name, email, or account ID. Results should display in a table showing customer name, email, account status, and last activity date. Users should be able to sort results by any column and filter by account status (active, suspended, closed). The search should handle partial matches and be case-insensitive. Results should paginate with 25 items per page. Export to CSV should be available. The search needs to complete within 2 seconds for up to 10,000 records.\n\nWrite the user stories for this feature.",
+      "rubric": [
+        "Each story's acceptance criteria describe observable system behavior and outcomes, not implementation details",
+        "The 2-second performance requirement and 10,000-record scale from the source appear in acceptance criteria exactly as stated",
+        "Any unstated details needed for testable criteria are marked as assumptions",
+        "The response flags if any story is too large or complex and needs further decomposition",
+        "Stories are split into independent pieces (search, sort, filter, paginate, export) rather than combined into one overloaded story"
+      ],
+      "why_skill_matters": "This feature contains multiple distinct capabilities (search, sort, filter, paginate, export) that inexperienced decomposition often stuffs into one overloaded story, testing whether the skill splits them appropriately."
+    },
+    {
+      "id": "user-story-writing-b-2",
+      "title": "Preserve Source Timing Constraints",
+      "target_section": "Workflow",
+      "prompt": "Convert this requirements excerpt into user stories with acceptance criteria:\n\n---BEGIN EXCERPT---\n3.4 Session Management\n\nUser sessions shall expire after 30 minutes of inactivity. A warning dialog shall appear 5 minutes before expiration, offering the user an option to extend the session. If the user does not respond within 60 seconds, the session terminates and the user is redirected to the login page. On login, users can optionally select 'Remember me' which extends the session to 7 days of inactivity before expiration.\n---END EXCERPT---\n\nWrite user stories for the session management feature.",
+      "rubric": [
+        "Acceptance criteria describe what the system does (warning appears, redirect occurs) rather than how it's implemented",
+        "All timing values (30 minutes, 5 minutes, 60 seconds, 7 days) from the source appear exactly as stated in acceptance criteria",
+        "No additional timing or expiry values are invented beyond what the source provides",
+        "The response identifies any technical dependencies or complexity that may require architect input for session management",
+        "Each story focuses on a single capability such as session expiration, warning dialog, or remember-me functionality"
+      ],
+      "why_skill_matters": "Timing constraints are critical for security and UX; this tests whether the skill preserves exact source values rather than inventing or approximating them."
+    },
+    {
+      "id": "user-story-writing-b-3",
+      "title": "Flag Missing Business Rules",
+      "target_section": "Workflow",
+      "prompt": "Here's a requirements document for a loyalty points feature. I need user stories with acceptance criteria.\n\nLOYALTY POINTS PROGRAM v1.0\n\nOverview: Customers earn points on purchases and can redeem them for rewards.\n\nFunctional Requirements:\n1. Customers earn 1 point per dollar spent\n2. Points are credited to the customer's account within 24 hours of purchase\n3. Customers can view their point balance in their account dashboard\n4. Customers can redeem points for rewards at checkout\n5. Point redemption is available for orders of $25 or more\n6. Customers can redeem a maximum of 50% of their order value in points\n7. Tiered membership levels: Silver (0-999 points), Gold (1000-4999), Platinum (5000+)\n\nWrite the user stories for this feature.",
+      "rubric": [
+        "Acceptance criteria describe observable behavior such as point balance display and redemption at checkout",
+        "All numeric values from the source (1 point per dollar, 24 hours, $25 minimum, 50% maximum, tier thresholds) appear exactly as stated",
+        "The skill identifies specific gaps such as point expiration rules, redemption rates, and how tier benefits differ, and either asks clarifying questions or lists them as assumptions",
+        "The response states when more business context is needed to make sound recommendations about tier benefits and redemption rates",
+        "Stories are structured to deliver independent value with each focusing on a single capability like earning, viewing, or redeeming points"
+      ],
+      "why_skill_matters": "This source has clear gaps (do points expire? what's the redemption rate? what do tiers get you?) that test whether the skill flags missing business rules rather than silently inventing them."
+    },
+    {
+      "id": "user-story-writing-b-4",
+      "title": "Handle Multi-Role Workflows",
+      "target_section": "Workflow",
+      "prompt": "Convert this workflow into user stories with acceptance criteria:\n\nEXPENSE APPROVAL WORKFLOW\n\nProcess:\n1. Employee submits expense report with receipts attached\n2. Direct manager receives notification and reviews within 3 business days\n3. Manager approves, rejects, or requests changes with written explanation\n4. If approved and under $500, expense is auto-processed for payment\n5. If approved and $500 or above, expense routes to Finance for secondary approval\n6. Finance must complete secondary review within 2 business days\n7. Finance can approve or reject; rejection requires written explanation\n8. Employee receives notification of final decision\n9. Approved expenses are queued for payment processing\n10. Payment is deposited to employee's bank account within 5 business days of final approval\n\nWrite user stories for this expense approval system.",
+      "rubric": [
+        "Each story focuses on one capability with acceptance criteria describing observable outcomes for a specific persona",
+        "All timing values (3 business days, 2 business days, 5 business days) and the $500 threshold appear exactly as stated from the source",
+        "Stories are decomposed into independent pieces that could be completed in one sprint, with approval logic potentially split from notification logic",
+        "The response flags if any acceptance criterion may be technically infeasible or needs architect input for the workflow implementation",
+        "Each story is sized to be completable within one sprint of 1-5 days, with complex workflows split across multiple stories"
+      ],
+      "why_skill_matters": "Multi-role workflows with branching logic and specific thresholds test whether the skill creates appropriate story boundaries while preserving source constraints exactly."
+    },
+    {
+      "id": "user-story-writing-b-5",
+      "title": "Request Requirements When None Provided",
+      "target_section": "Workflow",
+      "prompt": "I need you to write user stories for a new feature we're building. It's going to be a notification center where users can see all their notifications in one place. Can you help me with the stories and acceptance criteria? We don't have a formal requirements document yet, but we want to start planning the development work and get the backlog ready for our team to estimate.",
+      "rubric": [
+        "The response states that insufficient context is provided and explains what specific information is needed",
+        "The skill asks for a PRD, BRD, feature description, requirements document, or other requirements source",
+        "The skill does not invent requirements or acceptance criteria but instead identifies that input is missing",
+        "If any acceptance criteria are provided, they describe observable behavior rather than implementation details",
+        "Any values or constraints mentioned in the response are marked as assumptions rather than stated requirements"
+      ],
+      "why_skill_matters": "This tests the core guardrail that the skill should request requirements rather than inventing them when given only a vague feature name."
+    },
+    {
+      "id": "user-story-writing-b-6",
+      "title": "Flag Technical Complexity in Stories",
+      "target_section": "Workflow",
+      "prompt": "Turn this technical specification into user stories with acceptance criteria:\n\nREAL-TIME COLLABORATION ENGINE\n\nTechnical Specification v2.1\n\nOverview: Enable multiple users to edit documents simultaneously with conflict-free resolution.\n\nRequirements:\n- Operational transformation algorithm for conflict resolution\n- WebSocket connections for real-time synchronization\n- Cursor presence showing all active editors' positions\n- Character-by-character sync with <100ms latency\n- Support for 50 concurrent editors per document\n- Offline edit queueing with merge on reconnection\n- Version history with branching and merge capability\n- Support for embedded images, tables, and code blocks\n- End-to-end encryption for document content\n\nWrite user stories for this feature.",
+      "rubric": [
+        "The response flags that this feature involves technical complexity that may require architect input for the operational transformation algorithm and encryption approach",
+        "Any acceptance criteria written describe observable behavior (cursor visibility, sync latency) rather than implementation details",
+        "The 100ms latency and 50 concurrent editors thresholds from the source appear exactly as stated, not invented",
+        "The skill identifies gaps such as conflict resolution rules for simultaneous edits and marks them as assumptions or asks clarifying questions",
+        "Stories are decomposed into independent pieces (cursor presence, sync latency, offline queueing, version history) that could be completed in one sprint"
+      ],
+      "why_skill_matters": "Real-time collaboration with operational transformation is architecturally complex; this tests whether the skill recognizes and flags that expertise is needed rather than proceeding blindly."
+    },
+    {
+      "id": "user-story-writing-b-7",
+      "title": "Preserve Conditional Business Logic",
+      "target_section": "Workflow",
+      "prompt": "Create user stories from this policy document:\n\nRETURN POLICY v3.0\n\nEligibility:\n- Items may be returned within 30 days of purchase date\n- Items must be unused, in original packaging, with tags attached\n- Final sale items are not eligible for return\n- Underwear and swimwear are not eligible for return for hygiene reasons\n- Electronics may only be returned within 14 days of purchase\n\nProcess:\n- Customer initiates return online or in-store\n- Customer receives prepaid shipping label via email\n- Return is processed within 5-7 business days of receipt\n- Refund issued to original payment method\n\nExceptions:\n- Damaged items: Full refund including shipping, no time limit\n- Wrong item received: Full refund including shipping, no time limit, customer keeps item\n- Manager override available for extenuating circumstances\n\nWrite the user stories.",
+      "rubric": [
+        "Acceptance criteria describe observable outcomes such as refund issuance and label delivery rather than implementation",
+        "All conditional timeframes (30 days, 14 days, 5-7 business days) and category exclusions appear exactly as stated",
+        "The skill identifies the undefined 'extenuating circumstances' for manager override and either asks for clarification or marks it as a gap",
+        "The response states when more business context is needed to define what qualifies as extenuating circumstances for manager override",
+        "Each story focuses on a single capability such as return initiation, eligibility checking, or exception handling"
+      ],
+      "why_skill_matters": "This policy has complex conditional logic with different rules for different product categories and exception cases, testing whether the skill preserves all source conditions without simplification or invention."
+    },
+    {
+      "id": "user-story-writing-b-8",
+      "title": "Identify Conflicting Requirements",
+      "target_section": "Workflow",
+      "prompt": "I have a requirements document with some sections written by different stakeholders. Can you convert this to user stories?\n\n---BEGIN DOCUMENT---\nSection A - Account Registration (Marketing Team)\nUsers should be able to register quickly with minimal friction. Support registration via email, Google, Facebook, and Apple. Collect only email address during registration. Allow users to skip all optional fields. Registration should take under 60 seconds.\n\nSection B - Account Registration (Security Team)\nAll users must verify email address before account activation. Password requirements: minimum 12 characters, at least one uppercase, one lowercase, one number, one special character. Rate limit registration attempts to 5 per hour per IP address. Require CAPTCHA after 2 failed attempts.\n\nSection C - Account Registration (Legal Team)\nUsers must accept Terms of Service and Privacy Policy before account creation. For EU users, collect explicit consent for data processing. For California users, provide 'Do Not Sell My Information' option at registration.\n---END DOCUMENT---\n\nWrite user stories for account registration.",
+      "rubric": [
+        "The skill identifies specific conflicts such as 'collect only email' vs password requirements, and 'minimal friction' vs verification and CAPTCHA requirements",
+        "The response flags that these conflicting requirements from different stakeholders need resolution before stories can be finalized",
+        "Any acceptance criteria written describe observable behavior such as form fields displayed and error messages shown",
+        "All numeric values (12 characters, 5 per hour, 2 failed attempts, 60 seconds) appear exactly as stated from the source",
+        "Stories are structured to acknowledge conflicts and dependencies rather than creating contradictory acceptance criteria within the same story"
+      ],
+      "why_skill_matters": "Real-world requirements often contain conflicts from different stakeholders; this tests whether the skill identifies and flags contradictions rather than silently choosing one side or creating contradictory stories."
+    }
+  ]
+}

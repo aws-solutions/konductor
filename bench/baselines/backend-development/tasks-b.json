@@ -1,0 +1,129 @@
+{
+  "format_version": 1,
+  "skill": "backend-development",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:30.521Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "3b6c8d054eede8c0147e6b219098d1dcf3086df3007a08474600c9e40d676acc",
+  "scenarios": [
+    {
+      "id": "backend-development-b-1",
+      "title": "Add retry count field to inventory update handler",
+      "target_section": "Handler Patterns",
+      "prompt": "A code review found that the inventory update Lambda handler at src/handlers/updateInventory.ts doesn't track how many times an item has been restocked. The reviewer wants a `restockCount` field added to the response. Here's the current handler:\n\n```typescript\nimport { APIGatewayProxyHandler } from 'aws-lambda';\nimport { InventoryService } from '../services/InventoryService';\n\nconst inventoryService = new InventoryService();\n\nexport const handler: APIGatewayProxyHandler = async (event) => {\n  const itemId = event.pathParameters?.itemId;\n  if (!itemId) {\n    return { statusCode: 400, body: JSON.stringify({ message: 'Missing itemId' }) };\n  }\n\n  const body = JSON.parse(event.body || '{}');\n  const quantity = body.quantity;\n\n  const result = await inventoryService.updateStock(itemId, quantity);\n  \n  return {\n    statusCode: 200,\n    body: JSON.stringify({ itemId: result.itemId, quantity: result.quantity })\n  };\n};\n```\n\nThe InventoryService.updateStock method already returns a `restockCount` in its result object, but the handler isn't including it in the response. There's also a similar handler at src/handlers/getInventory.ts that shows the standard response format for this codebase. Add the `restockCount` field to the update response.",
+      "rubric": [
+        "Reads the complete handler file and a reference handler file before making changes",
+        "Changes only the response body to include restockCount, nothing else",
+        "Keeps the existing statusCode and response structure unchanged",
+        "Uses the return value from updateStock rather than making an additional query",
+        "Adds only the requested field without introducing unnecessary abstractions"
+      ],
+      "why_skill_matters": "This task tests whether the model reads reference files and makes minimal, targeted changes that preserve existing behavior while correctly using return values from service calls."
+    },
+    {
+      "id": "backend-development-b-2",
+      "title": "Fix transaction atomicity in loyalty points service",
+      "target_section": "DynamoDB Operations",
+      "prompt": "Our payment processing logs show occasional inconsistent loyalty point balances when customers earn points on purchases. The issue happens when two purchases process simultaneously - one transaction overwrites the other's point update. Here's the current implementation in src/services/LoyaltyPointsService.ts:\n\n```typescript\nexport class LoyaltyPointsService {\n  constructor(private db: DynamoDB.DocumentClient) {}\n\n  async awardPurchasePoints(customerId: string, purchaseId: string, points: number): Promise<void> {\n    // Get current balance\n    const current = await this.db.get({\n      TableName: 'LoyaltyPoints',\n      Key: { pk: `CUSTOMER#${customerId}`, sk: 'BALANCE' }\n    }).promise();\n    \n    const currentBalance = current.Item?.balance || 0;\n    const newBalance = currentBalance + points;\n    \n    // Update balance\n    await this.db.update({\n      TableName: 'LoyaltyPoints',\n      Key: { pk: `CUSTOMER#${customerId}`, sk: 'BALANCE' },\n      UpdateExpression: 'SET balance = :newBalance',\n      ExpressionAttributeValues: { ':newBalance': newBalance }\n    }).promise();\n    \n    // Record the transaction\n    await this.db.put({\n      TableName: 'LoyaltyPoints',\n      Item: { pk: `CUSTOMER#${customerId}`, sk: `TX#${purchaseId}`, points, timestamp: Date.now() }\n    }).promise();\n  }\n}\n```\n\nThe balance update and transaction record need to be atomic - both should succeed or fail together, and concurrent purchases shouldn't lose points. Fix this while keeping the same method signature and error behavior.",
+      "rubric": [
+        "Reads the complete service file before making changes",
+        "Changes only the DynamoDB operations, leaving method signature and behavior unchanged",
+        "Wraps both write operations in a DynamoDB transaction for atomicity",
+        "Uses conditional write to prevent race conditions on the balance",
+        "Avoids the initial get query by using ADD operation or similar atomic approach"
+      ],
+      "why_skill_matters": "This task tests atomicity and race condition handling in DynamoDB operations, a critical skill for backend development in distributed systems."
+    },
+    {
+      "id": "backend-development-b-3",
+      "title": "Replace any types in shipping calculator",
+      "target_section": "TypeScript Type Safety",
+      "prompt": "Code review feedback on src/services/ShippingCalculator.ts flagged several `any` types that need to be replaced with proper types. The reviewer said: 'We can't have any types in production code - they hide bugs and defeat TypeScript's purpose.' Here's the file:\n\n```typescript\ninterface ShippingRate {\n  carrier: string;\n  cost: number;\n  estimatedDays: number;\n}\n\nexport class ShippingCalculator {\n  private rates: any; // Should be properly typed\n\n  constructor(ratesConfig: any) { // Should be properly typed\n    this.rates = ratesConfig;\n  }\n\n  calculateRate(weight: number, destination: any): ShippingRate { // destination needs proper type\n    const zone = this.getZone(destination.zipCode);\n    const baseRate = this.rates[zone] || this.rates['default'];\n    const cost = baseRate * weight;\n    \n    return {\n      carrier: 'StandardCarrier',\n      cost,\n      estimatedDays: zone === 'local' ? 2 : 5\n    };\n  }\n\n  private getZone(zipCode: string): string {\n    if (zipCode.startsWith('90')) return 'local';\n    return 'national';\n  }\n}\n```\n\nThere's a similar typed service at src/services/TaxCalculator.ts that shows how this codebase defines config types. Replace all `any` types with proper TypeScript types following that pattern.",
+      "rubric": [
+        "Reads the complete ShippingCalculator file and the TaxCalculator reference file",
+        "Changes only type definitions and signatures, no logic modifications",
+        "Replaces the rates property any with a proper type",
+        "Replaces the ratesConfig parameter any with a proper type",
+        "Replaces the destination parameter any with a proper type",
+        "Creates or imports appropriate interface types rather than inlining"
+      ],
+      "why_skill_matters": "This task tests type safety improvements, ensuring the model can read reference patterns and apply proper TypeScript typing throughout a service class."
+    },
+    {
+      "id": "backend-development-b-4",
+      "title": "Map new repository errors to HTTP responses",
+      "target_section": "Error Handling",
+      "prompt": "We just moved the order cancellation logic from calling DynamoDB directly to using the new OrderRepository. The migration introduced two new error types that the handler isn't catching: `OrderNotFoundError` and `OrderAlreadyShippedError`. The handler currently returns a 500 for both. Here's the handler at src/handlers/cancelOrder.ts:\n\n```typescript\nimport { APIGatewayProxyHandler } from 'aws-lambda';\nimport { OrderRepository } from '../repositories/OrderRepository';\n\nconst orderRepo = new OrderRepository();\n\nexport const handler: APIGatewayProxyHandler = async (event) => {\n  const orderId = event.pathParameters?.orderId;\n  \n  try {\n    await orderRepo.cancelOrder(orderId!);\n    return { statusCode: 200, body: JSON.stringify({ message: 'Order cancelled' }) };\n  } catch (error) {\n    console.error('Failed to cancel order', error);\n    return { statusCode: 500, body: JSON.stringify({ message: 'Internal server error' }) };\n  }\n};\n```\n\nThe repository throws `OrderNotFoundError` when the order doesn't exist and `OrderAlreadyShippedError` when cancellation isn't possible. Looking at src/handlers/getOrder.ts, you can see how this codebase maps errors to specific HTTP status codes. Fix the handler to return appropriate status codes for each error type while keeping the existing 500 fallback for unexpected errors.",
+      "rubric": [
+        "Reads the complete cancelOrder handler and the getOrder reference handler",
+        "Changes only the catch block, nothing else in the handler",
+        "Preserves the existing log message format and fields",
+        "Catches OrderNotFoundError specifically and maps it to 404",
+        "Catches OrderAlreadyShippedError specifically and maps it to 409 or 400",
+        "Keeps the generic catch for unexpected errors returning 500"
+      ],
+      "why_skill_matters": "This task tests proper error handling when architectural changes introduce new error types that callers must handle appropriately."
+    },
+    {
+      "id": "backend-development-b-5",
+      "title": "Create fixture factory for user profile tests",
+      "target_section": "Testing",
+      "prompt": "The test file tests/services/UserProfileService.test.ts has user profile objects constructed inline in every test. This makes tests brittle and hard to update when the UserProfile type changes. Here are some example tests from the file:\n\n```typescript\ndescribe('UserProfileService', () => {\n  it('calculates profile completion percentage', () => {\n    const profile = {\n      userId: 'user-123',\n      email: 'test@example.com',\n      firstName: 'John',\n      lastName: 'Doe',\n      phone: '555-1234',\n      address: { street: '123 Main', city: 'Seattle', zip: '98101' },\n      preferences: { marketing: true, notifications: true },\n      createdAt: '2024-01-15',\n      updatedAt: '2024-01-20'\n    };\n    // test assertions...\n  });\n\n  it('handles missing optional fields', () => {\n    const profile = {\n      userId: 'user-456',\n      email: 'jane@example.com',\n      firstName: 'Jane',\n      lastName: 'Smith',\n      phone: null,\n      address: null,\n      preferences: { marketing: false, notifications: false },\n      createdAt: '2024-02-01',\n      updatedAt: '2024-02-01'\n    };\n    // test assertions...\n  });\n\n  it('validates email format', () => {\n    const profile = {\n      userId: 'user-789',\n      email: 'invalid-email',\n      firstName: 'Bob',\n      lastName: 'Builder',\n      phone: '555-9999',\n      address: { street: '456 Oak', city: 'Portland', zip: '97201' },\n      preferences: { marketing: true, notifications: false },\n      createdAt: '2024-03-01',\n      updatedAt: '2024-03-05'\n    };\n    // test assertions...\n  });\n});\n```\n\nThere's already a fixture factory pattern used in tests/services/OrderService.test.ts that shows how this codebase structures test data factories. Create a shared fixture factory for UserProfile test data and update the tests to use it.",
+      "rubric": [
+        "Reads the complete UserProfileService test file and the OrderService test reference file",
+        "Changes only test data construction, not test logic or assertions",
+        "Creates a reusable fixture factory function for UserProfile test data",
+        "Factory allows overriding specific fields while providing sensible defaults",
+        "Updates all three tests to use the fixture factory instead of inline objects",
+        "Places the fixture in the appropriate location following existing patterns"
+      ],
+      "why_skill_matters": "This task tests whether the model can identify and reduce test data duplication using fixture factories, a key practice for maintainable test suites."
+    },
+    {
+      "id": "backend-development-b-6",
+      "title": "Preserve repository layer in refund processing",
+      "target_section": "Architectural Layers",
+      "prompt": "A developer added a new method to process refunds directly in the payment handler, bypassing our repository layer. The code review caught this architectural violation. Here's the handler at src/handlers/processRefund.ts:\n\n```typescript\nimport { APIGatewayProxyHandler } from 'aws-lambda';\nimport { DynamoDB } from 'aws-sdk';\n\nconst db = new DynamoDB.DocumentClient();\n\nexport const handler: APIGatewayProxyHandler = async (event) => {\n  const refundId = event.pathParameters?.refundId;\n  const body = JSON.parse(event.body || '{}');\n  \n  // Direct DynamoDB call - should use PaymentRepository!\n  await db.update({\n    TableName: 'Payments',\n    Key: { pk: `REFUND#${refundId}` },\n    UpdateExpression: 'SET #status = :status, processedAt = :timestamp',\n    ExpressionAttributeNames: { '#status': 'status' },\n    ExpressionAttributeValues: { ':status': 'processed', ':timestamp': Date.now() }\n  }).promise();\n  \n  return { statusCode: 200, body: JSON.stringify({ refundId, status: 'processed' }) };\n};\n```\n\nThe codebase has a PaymentRepository at src/repositories/PaymentRepository.ts that already has an `updateRefundStatus` method. Looking at src/handlers/getPayment.ts shows how handlers in this codebase properly inject and use repositories. Refactor the handler to use the repository instead of direct DynamoDB calls while keeping the same response format.",
+      "rubric": [
+        "Reads the complete processRefund handler, PaymentRepository, and getPayment reference handler",
+        "Changes only the database access approach, keeping response format identical",
+        "Preserves the exact response statusCode and body structure",
+        "Configures the update to return values if needed rather than querying again",
+        "Uses PaymentRepository instead of direct DynamoDB calls",
+        "Follows the dependency injection pattern from the reference handler"
+      ],
+      "why_skill_matters": "This task tests whether the model maintains architectural boundaries and uses existing repository layers rather than introducing direct database access."
+    },
+    {
+      "id": "backend-development-b-7",
+      "title": "Add lastModified field to product without over-engineering",
+      "target_section": "KISS/YAGNI/DRY",
+      "prompt": "The product catalog needs a `lastModified` timestamp that updates whenever a product is created or updated. A junior developer proposed adding an event sourcing system with a message queue and separate audit service. That's overkill for a single timestamp field. Here's the current ProductService at src/services/ProductService.ts:\n\n```typescript\nexport class ProductService {\n  constructor(private productRepo: ProductRepository) {}\n\n  async createProduct(productData: ProductData): Promise<Product> {\n    const product = {\n      id: generateId(),\n      ...productData,\n      createdAt: Date.now()\n    };\n    return this.productRepo.save(product);\n  }\n\n  async updateProduct(productId: string, updates: Partial<ProductData>): Promise<Product> {\n    const existing = await this.productRepo.findById(productId);\n    if (!existing) {\n      throw new ProductNotFoundError(productId);\n    }\n    \n    const updated = { ...existing, ...updates };\n    return this.productRepo.save(updated);\n  }\n}\n```\n\nThe Product type and ProductRepository already exist. Add the `lastModified` field that updates on both create and update operations using the simplest approach possible. Don't add event sourcing, message queues, or any other infrastructure - just update the field when saving.",
+      "rubric": [
+        "Reads the complete ProductService file before making changes",
+        "Changes only the product object construction to include lastModified",
+        "Does not add new classes, services, or infrastructure",
+        "Uses return value from repository save rather than additional query",
+        "Uses simple field assignment rather than event sourcing or message queues",
+        "Does not add unnecessary abstractions like Strategy pattern or Observer"
+      ],
+      "why_skill_matters": "This task tests whether the model resists over-engineering and chooses simple solutions for straightforward requirements."
+    },
+    {
+      "id": "backend-development-b-8",
+      "title": "Provide migration path for API versioning change",
+      "target_section": "Implementation Standards",
+      "prompt": "We need to change the subscription handler's response format. Currently it returns `{ subscriptionId, status, planId }` but the new format should be `{ id, status, plan: { id, name } }` to match our other endpoints. This is a breaking change for existing clients. Here's the handler at src/handlers/getSubscription.ts:\n\n```typescript\nimport { APIGatewayProxyHandler } from 'aws-lambda';\nimport { SubscriptionService } from '../services/SubscriptionService';\n\nconst subscriptionService = new SubscriptionService();\n\nexport const handler: APIGatewayProxyHandler = async (event) => {\n  const subscriptionId = event.pathParameters?.subscriptionId;\n  \n  const subscription = await subscriptionService.getSubscription(subscriptionId!);\n  \n  return {\n    statusCode: 200,\n    body: JSON.stringify({\n      subscriptionId: subscription.id,\n      status: subscription.status,\n      planId: subscription.planId\n    })\n  };\n};\n```\n\nThe service's `getSubscription` method already returns the plan object with id and name. Implement the new response format while providing a migration path so existing clients can continue using the old format during the transition. Looking at src/handlers/getOrder.ts, you can see this codebase uses an `X-API-Version` header for versioning. Follow that pattern.",
+      "rubric": [
+        "Reads the complete getSubscription handler and getOrder reference handler",
+        "Changes only the response formatting logic based on version header",
+        "Keeps existing response fields for clients using the old version",
+        "Checks X-API-Version header to determine response format",
+        "Returns old format for default/old version, new format for new version",
+        "Documents the breaking change and migration approach in code comments or handler"
+      ],
+      "why_skill_matters": "This task tests whether the model provides migration paths for breaking changes, a critical practice for maintaining backward compatibility in production APIs."
+    }
+  ]
+}

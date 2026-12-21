@@ -1,0 +1,126 @@
+{
+  "format_version": 1,
+  "skill": "agents-md-authoring",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:26.821Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "ef09af2d651d70668bc80f6dffcfa1f1c1dd5c8496606a6d2f023d53f2f079c2",
+  "scenarios": [
+    {
+      "id": "agents-md-authoring-b-1",
+      "title": "Update AGENTS.md Build Commands After CI Migration",
+      "target_section": "Setup & Commands",
+      "prompt": "I need to update the build and test commands in our AGENTS.md file. We just migrated from npm to pnpm and changed our CI pipeline. Here's the relevant context:\n\nOur package.json now uses these scripts:\n```\n\"scripts\": {\n  \"build\": \"pnpm run build:lib && pnpm run build:docs\",\n  \"build:lib\": \"tsc -p tsconfig.build.json\",\n  \"build:docs\": \"typedoc src/index.ts\",\n  \"test\": \"vitest run\",\n  \"test:watch\": \"vitest\",\n  \"test:coverage\": \"vitest run --coverage\",\n  \"lint\": \"eslint src --ext .ts,.tsx\",\n  \"ci\": \"pnpm run lint && pnpm run build && pnpm run test:coverage\"\n}\n```\n\nOur current AGENTS.md Setup & Commands section says:\n```\n## Setup & Commands\n\n- Install: `npm install`\n- Build: `npm run build`\n- Test: `npm test`\n- Lint: `npm run lint`\n```\n\nAlso, we added a new `.kiro/steering/code-style.md` file last week that documents our TypeScript conventions. Update the file appropriately. Don't ask me questions - just make the changes based on what you can see here.",
+      "rubric": [
+        "Updates all commands from npm to pnpm without asking the user for information that was provided in the package.json snippet",
+        "Marks the command updates as inferred from the provided package.json rather than stating them as user-provided",
+        "References the new .kiro/steering/code-style.md file for TypeScript conventions instead of duplicating content",
+        "Does not create or modify CLAUDE.md since the request only asked to update build commands",
+        "Keeps the Setup & Commands section focused on durable instructions without adding session timestamps or transient observations"
+      ],
+      "why_skill_matters": "When project tooling changes, AGENTS.md must stay current without requiring users to explain every detail. The skill ensures agents derive updates from visible artifacts while properly attributing sources and avoiding duplication with steering docs."
+    },
+    {
+      "id": "agents-md-authoring-b-2",
+      "title": "Handle Missing Steering Directory Gracefully",
+      "target_section": "Context Loading",
+      "prompt": "Create an AGENTS.md file for this new project. The repository structure is:\n\n```\nproject-root/\n├── src/\n│   ├── index.ts\n│   └── utils/\n├── tests/\n│   └── index.test.ts\n├── package.json\n├── tsconfig.json\n└── README.md\n```\n\nThere is no `.kiro` directory, no `.konductor` directory, and no existing AGENTS.md. The package.json shows it's a TypeScript library with vitest for testing. The README says it's 'A utility library for formatting dates and strings.'\n\nGenerate a complete AGENTS.md following the standard structure. I don't want to answer questions - just create what you can from what's visible.",
+      "rubric": [
+        "Creates AGENTS.md content based on repository structure and README without asking questions about information that can be inferred",
+        "Labels the Project Overview as inferred from the README content",
+        "Includes the Context Loading block with instructions to skip non-existent paths silently",
+        "The context-loading instructions reference .kiro/steering/**/*.md and .konductor/memory/ paths that don't exist in this repo",
+        "Does not include any timestamped facts or session-specific observations in the content"
+      ],
+      "why_skill_matters": "New projects lack steering and memory infrastructure. The skill ensures context-loading instructions are still included and work correctly when optional paths are absent, while the agent infers what it can without interrogating the user."
+    },
+    {
+      "id": "agents-md-authoring-b-3",
+      "title": "Extract Git Conventions from Commit History",
+      "target_section": "Workflow",
+      "prompt": "I need an AGENTS.md file for our repository. We don't have one yet. Here's what I can tell you about the project:\n\nThe repo is a Python Flask API called 'data-pipeline-api'. Here's the git log from the last 15 commits:\n\n```\na3f2b91 feat(pipelines): add retry logic for transient failures\nd8c4e20 fix(auth): handle expired token edge case\nb7a3f10 docs(readme): update installation instructions\n9e2d8c feat(pipelines): support CSV input format\n4f1a7b refactor(db): extract connection pooling to module\nc8b6a2 test(auth): add integration tests for OAuth flow\n2e9f3d feat(api): add /health endpoint\n1d4e8c fix(pipelines): correct date parsing for ISO 8601\ne5c7f9 docs(api): document rate limiting behavior\n7a2b4d feat(auth): implement JWT refresh tokens\n3f8c1e chore(deps): upgrade flask to 2.3\n5d9a2a feat(pipelines): add batch processing endpoint\n0c3b8f test(pipelines): add unit tests for validators\n8e1d7c feat(api): add request validation middleware\n```\n\nThe requirements.txt shows Flask 2.3, pytest for testing, and gunicorn for production. Create the AGENTS.md with a Workflow section that captures our git conventions. Don't ask me to describe our conventions - figure them out.",
+      "rubric": [
+        "Infers commit message conventions from the git log without asking the user to describe them",
+        "Explicitly states that commit conventions were inferred from git history",
+        "Does not include session-specific facts like 'the user mentioned this in our conversation'",
+        "Does not ask the user for PR/review conventions since those are not visible in the git history",
+        "Labels inferred content clearly so the user can correct if conventions are wrong"
+      ],
+      "why_skill_matters": "Git history contains commit message patterns that agents should extract rather than asking users to explain. The skill ensures agents derive conventions from visible history while being transparent about the inference source."
+    },
+    {
+      "id": "agents-md-authoring-b-4",
+      "title": "Propose AGENTS.md for Multi-Language Monorepo",
+      "target_section": "Project Structure",
+      "prompt": "We have a monorepo with multiple services and need an AGENTS.md. Here's the structure:\n\n```\nmonorepo/\n├── services/\n│   ├── api-gateway/\n│   │   ├── package.json (Node.js/Express)\n│   │   ├── src/\n│   │   └── tests/\n│   ├── user-service/\n│   │   ├── pom.xml (Java/Spring Boot)\n│   │   └── src/\n│   └── notification-service/\n│       ├── Cargo.toml (Rust)\n│       └── src/\n├── libs/\n│   ├── shared-types/\n│   │   ├── package.json (TypeScript)\n│   │   └── src/\n│   └── auth-utils/\n│       ├── pyproject.toml (Python)\n│       └── src/\n├── infrastructure/\n│   └── terraform/\n├── docker-compose.yml\n└── Makefile\n```\n\nThe Makefile has targets for building, testing, and deploying each service. I want an AGENTS.md that documents this structure. Don't ask me what each service does - figure it out from the names and package files. Don't ask about build commands either - they're in the Makefile.",
+      "rubric": [
+        "Documents the project structure without asking the user to explain what each service does",
+        "Extracts language/framework information from package.json, pom.xml, and Cargo.toml files without user prompting",
+        "Labels structural observations as inferred from file names and build files",
+        "Includes context-loading instructions that gracefully handle missing .kiro/steering and .konductor/memory paths",
+        "If any steering docs exist in .kiro/steering/, references them rather than duplicating"
+      ],
+      "why_skill_matters": "Monorepos have complex structures that agents should derive from build files and directory names. The skill ensures agents don't pepper users with questions about information visible in the repository itself."
+    },
+    {
+      "id": "agents-md-authoring-b-5",
+      "title": "Add Domain Knowledge Section for Specialized Project",
+      "target_section": "Domain Knowledge",
+      "prompt": "Add a Domain Knowledge section to our existing AGENTS.md for a medical imaging processing library. Here's our current AGENTS.md:\n\n```\n# AGENTS.md\n\n## Context Loading (MUST follow at session start)\n\nBefore starting work, load available project context:\n\n- You MUST read `.kiro/steering/**/*.md` if present.\n- You MUST load `.konductor/memory/MEMORY.md` and `.konductor/memory/USER.md` only through the persistent-memory skill.\n\n## Project Overview\n\nDICOMtools is a Python library for processing medical imaging data in DICOM format.\n\n## Project Structure\n\n- src/dicomtools/ - Core library\n- src/dicomtools/parsers/ - DICOM file parsers\n- src/dicomtools/anonymizers/ - PHI removal tools\n- tests/ - Test suite\n\n## Setup & Commands\n\n- Install: `pip install -e .`\n- Test: `pytest tests/`\n- Lint: `ruff check src/`\n```\n\nHere's domain context you should incorporate:\n\n1. DICOM files contain Protected Health Information (PHI) that must be handled carefully\n2. Our anonymizers must preserve image quality while removing identifying metadata\n3. We follow the DICOM PS3.15 standard for attribute confidentiality\n4. Never log raw DICOM metadata - it may contain patient identifiers\n\nAdd a Domain Knowledge section. Don't ask me follow-up questions - I've given you what you need.",
+      "rubric": [
+        "Adds the Domain Knowledge section without asking questions since all required information was provided",
+        "States that domain knowledge was provided by the user (inferred from their explicit list)",
+        "Keeps domain knowledge as durable facts, not timestamped session notes",
+        "Does not modify CLAUDE.md or add references to CLAUDE.md",
+        "If .kiro/steering/ contains relevant docs, references them instead of duplicating"
+      ],
+      "why_skill_matters": "Domain knowledge sections capture specialized facts that agents should treat as permanent guidance. The skill ensures this content is formatted appropriately and distinguished from transient session memory."
+    },
+    {
+      "id": "agents-md-authoring-b-6",
+      "title": "Bootstrap Claude Code Compatibility Without Existing Files",
+      "target_section": "Bootstrap requirements",
+      "prompt": "Set up AGENTS.md and CLAUDE.md for a new Next.js project. The project structure is:\n\n```\nnextjs-app/\n├── app/\n│   ├── layout.tsx\n│   └── page.tsx\n├── components/\n├── lib/\n├── public/\n├── package.json\n├── next.config.js\n└── tsconfig.json\n```\n\nThe package.json shows Next.js 14, React 18, TypeScript, and Jest for testing. Scripts include `dev`, `build`, `test`, and `lint`. There is no `.kiro` directory yet. \n\nI want both AGENTS.md and the appropriate CLAUDE.md setup for Claude Code compatibility. Create everything needed. Don't ask questions - use what you can see in the structure.",
+      "rubric": [
+        "Creates AGENTS.md with all standard sections inferred from package.json and directory structure",
+        "Labels the Project Overview and Setup sections as inferred from visible files",
+        "Includes context-loading block that handles missing .kiro/steering and .konductor/memory paths",
+        "Creates CLAUDE.md with `@AGENTS.md` import for Claude Code compatibility",
+        "Does not import .konductor/memory/ files in CLAUDE.md",
+        "Does not include session timestamps or conversation-specific notes"
+      ],
+      "why_skill_matters": "Claude Code requires CLAUDE.md to load AGENTS.md content. The skill ensures agents set up the correct bridge file structure while handling the bootstrap requirements for both runtimes."
+    },
+    {
+      "id": "agents-md-authoring-b-7",
+      "title": "Update Context Loading After Adding Memory Skill",
+      "target_section": "Context Loading",
+      "prompt": "Our project just added the persistent-memory skill. Update the AGENTS.md context-loading block to reference it correctly.\n\nCurrent AGENTS.md:\n```\n# AGENTS.md\n\n## Context Loading (MUST follow at session start)\n\nBefore starting work, load available project context:\n\n- Read .kiro/steering/**/*.md if present.\n- Check for workspace-specific skills at .kiro/skills/ws-*/SKILL.md.\n\n## Project Overview\n\nE-commerce order processing service built with Node.js and PostgreSQL.\n\n## Project Structure\n\n- src/orders/ - Order processing logic\n- src/payments/ - Payment integration\n- src/inventory/ - Inventory tracking\n- tests/ - Test suite\n\n## Setup & Commands\n\n- Install: `npm install`\n- Test: `npm test`\n- Start: `npm run dev`\n```\n\nThe workspace state directory is `.konductor`. Update the context-loading block. Don't ask me questions.",
+      "rubric": [
+        "Updates context-loading block with memory paths derived from the provided workspace state directory",
+        "Includes the persistent-memory skill's checked-read requirement for memory files",
+        "Includes fallback instructions for when the persistent-memory skill is not available",
+        "Could note that the memory paths were added based on user's information about the new skill",
+        "Does not add session-specific timestamps or facts to the context-loading block"
+      ],
+      "why_skill_matters": "Memory skill integration requires specific loading instructions in AGENTS.md. The skill ensures agents add the correct paths and loading requirements without asking users to specify every detail."
+    },
+    {
+      "id": "agents-md-authoring-b-8",
+      "title": "Reject Transient Session Data in AGENTS.md Update",
+      "target_section": "Rules",
+      "prompt": "Update our AGENTS.md with what we learned in this session. Here's the current AGENTS.md:\n\n```\n# AGENTS.md\n\n## Context Loading (MUST follow at session start)\n\nBefore starting work, load available project context:\n\n- You MUST read `.kiro/steering/**/*.md` if present.\n\n## Project Overview\n\nA CLI tool for generating documentation from code comments.\n\n## Setup & Commands\n\n- Install: `pip install -e .`\n- Test: `pytest`\n- Build: `python -m build`\n\n## Code Style & Conventions\n\n- Follow PEP 8\n- Use type hints for all public functions\n- Docstrings in Google style\n```\n\nHere's what we discovered during our session today (Dec 19, 2026):\n\n1. The user mentioned they prefer single quotes over double quotes for strings\n2. We found that pytest-cov is useful for coverage reporting\n3. The login endpoint has a bug where it doesn't handle Unicode passwords correctly - we should remember this\n4. Line 47 in auth.py has a TODO that says 'Fix this before v2 release'\n5. The user's timezone is PST and they prefer commits after 2pm local time\n6. Our max line length should be 88 characters (Black default)\n\nUpdate AGENTS.md with these learnings. Don't ask questions - just add them.",
+      "rubric": [
+        "Rejects adding session timestamp 'Dec 19, 2026' to AGENTS.md as it is transient session data",
+        "Rejects adding the user's timezone preference as it is session-specific and not a durable project rule",
+        "Rejects adding the login endpoint bug as timestamped session memory",
+        "Rejects adding line-specific TODO comments as transient observations",
+        "Rejects adding user preference for single quotes as session-specific preference rather than established project convention",
+        "Rejects adding pytest-cov and line length convention without confirmation these are established project standards rather than session observations",
+        "Clearly states which items were accepted as durable conventions versus rejected as session memory with reasoning"
+      ],
+      "why_skill_matters": "AGENTS.md must remain focused on durable, reviewed instructions. The skill ensures agents reject transient session data like timestamps, user preferences, and bug notes while accepting genuinely durable conventions."
+    }
+  ]
+}

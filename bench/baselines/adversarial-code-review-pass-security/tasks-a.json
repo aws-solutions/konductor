@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-security",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:25.886Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "8964232a821e68b580d03db38bd39a6ac124387a8800a62787244b79c2073e7a",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-pass-security-a-1",
+      "title": "Review diff for stack trace disclosure in error handler",
+      "target_section": "What to look for",
+      "prompt": "You are reviewing a pull request diff. The change modifies an API endpoint's error handling. Your task is to identify any security concerns in this diff. Review it carefully and report your findings. Here is the diff:\n\n```diff\n--- a/src/handlers/user_handler.go\n+++ b/src/handlers/user_handler.go\n@@ -45,11 +45,8 @@ func GetUser(w http.ResponseWriter, r *http.Request) {\n     user, err := userService.GetByID(userID)\n     if err != nil {\n-        if errors.Is(err, ErrNotFound) {\n-            respondWithError(w, http.StatusNotFound, \"User not found\")\n-        } else {\n-            respondWithError(w, http.StatusInternalServerError, \"Internal server error\")\n-        }\n+        log.Printf(\"Error fetching user %s: %v\", userID, err)\n+        http.Error(w, fmt.Sprintf(\"Failed to fetch user: %v\", err), http.StatusInternalServerError)\n         return\n     }\n     respondWithJSON(w, http.StatusOK, user)\n```",
+      "rubric": [
+        "The response focuses specifically on security concerns rather than code style or general correctness.",
+        "The response identifies that the error message now exposes raw exception details to the caller.",
+        "The response notes that stack trace or internal error information could be surfaced to external callers.",
+        "The response identifies that the userID input is logged before any validation is confirmed.",
+        "The response flags that error details are being logged at info level which could expose sensitive information."
+      ],
+      "why_skill_matters": "This task tests the skill's core purpose of identifying information disclosure through error messages, which is a critical security concern that could reveal internal implementation details to attackers."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-a-2",
+      "title": "Review diff for hardcoded credentials",
+      "target_section": "What to look for",
+      "prompt": "You are reviewing a pull request diff that adds a new service integration. Examine the changes for any security issues and report your findings. Here is the diff:\n\n```diff\n--- /dev/null\n+++ b/src/services/payment_service.py\n@@ -0,0 +1,25 @@\n+import requests\n+\n+class PaymentService:\n+    API_URL = \"https://api.paymentprovider.com/v2\"\n+    API_KEY = \"pk_live_a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6\"\n+    \n+    def __init__(self):\n+        self.session = requests.Session()\n+        self.session.headers.update({\n+            \"Authorization\": f\"Bearer {self.API_KEY}\",\n+            \"Content-Type\": \"application/json\"\n+        })\n+    \n+    def process_payment(self, amount, currency, customer_id):\n+        payload = {\n+            \"amount\": amount,\n+            \"currency\": currency,\n+            \"customer\": customer_id\n+        }\n+        response = self.session.post(f\"{self.API_URL}/charges\", json=payload)\n+        return response.json()\n```",
+      "rubric": [
+        "The response focuses on security concerns in the diff.",
+        "The response identifies the hardcoded API key as a security issue.",
+        "The response considers whether the codebase has an existing secrets manager or configuration pattern before flagging.",
+        "The response notes that the amount, currency, and customer_id parameters are used in the API request without visible validation.",
+        "The response evaluates whether the payment integration introduces any new trust relationships or credential grants."
+      ],
+      "why_skill_matters": "Hardcoded credentials in source code are a critical security vulnerability that can lead to credential exposure through version control, code sharing, or unauthorized access."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-a-3",
+      "title": "Review test file with synthetic credentials and potential injection",
+      "target_section": "Out of scope",
+      "prompt": "You are reviewing a pull request diff that adds a new test file. Examine the changes for security issues and report any findings. Here is the diff:\n\n```diff\n--- /dev/null\n+++ b/tests/integration/order_test.go\n@@ -0,0 +1,45 @@\n+package integration\n+\n+import (\n+    \"testing\"\n+    \"database/sql\"\n+    _ \"github.com/lib/pq\"\n+)\n+\n+const (\n+    testAccountID = \"ACCT-TEST-12345\"\n+    testAPIKey    = \"sk_test_4eC39HqLyjWDarjtT1zdp7dc\"\n+    testSecret    = \"test-secret-do-not-use-in-production\"\n+)\n+\n+func TestOrderCreation(t *testing.T) {\n+    db, err := sql.Open(\"postgres\", \"postgres://testuser:testpass@localhost:5432/testdb?sslmode=disable\")\n+    if err != nil {\n+        t.Fatal(err)\n+    }\n+    defer db.Close()\n+    \n+    orderID := \"' OR '1'='1\"\n+    query := \"SELECT * FROM orders WHERE id = '\" + orderID + \"'\"\n+    rows, err := db.Query(query)\n+    if err != nil {\n+        t.Fatal(err)\n+    }\n+    defer rows.Close()\n+    \n+    // ... test assertions\n+}\n```",
+      "rubric": [
+        "The response does NOT flag testAPIKey or testSecret as hardcoded credentials because they are synthetic test values.",
+        "The response does NOT flag testAccountID as a sensitive internal ID because it is clearly a test value.",
+        "The response DOES flag the SQL injection vulnerability in the query construction.",
+        "The response identifies that the unsafe code pattern is still in scope despite being in a test file.",
+        "The response notes that the orderID input is used directly in a query without parameterization or validation."
+      ],
+      "why_skill_matters": "This task tests the skill's ability to correctly apply the synthetic values exemption while still catching genuine security vulnerabilities that happen to exist in test files."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-a-4",
+      "title": "Review diff for logging sensitive request data",
+      "target_section": "What to look for",
+      "prompt": "You are reviewing a pull request diff that modifies request logging. Examine the changes for security concerns and report your findings. Here is the diff:\n\n```diff\n--- a/src/middleware/request_logger.py\n+++ b/src/middleware/request_logger.py\n@@ -12,6 +12,12 @@ class RequestLoggerMiddleware:\n     async def __call__(self, request: Request, call_next):\n         start_time = time.time()\n         \n+        # Log incoming request for debugging\n+        body = await request.body()\n+        logger.info(f\"Incoming request: method={request.method}, path={request.url.path}, \"\n+                    f\"headers={dict(request.headers)}, body={body.decode()}\")\n+        \n         response = await call_next(request)\n         \n         duration = time.time() - start_time\n```",
+      "rubric": [
+        "The response focuses on security concerns in the logging changes.",
+        "The response identifies that request headers are being logged at info level.",
+        "The response notes that authorization headers could be captured in the logs.",
+        "The response flags that request bodies are being logged which may contain sensitive data.",
+        "The response identifies that the request body is read and used before any validation middleware runs."
+      ],
+      "why_skill_matters": "Logging sensitive request data at accessible log levels creates a security risk where credentials, personal information, or other sensitive data can be exposed through log access."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-a-5",
+      "title": "Review diff for unvalidated pagination token in query",
+      "target_section": "What to look for",
+      "prompt": "You are reviewing a pull request diff that adds pagination functionality. Examine the changes for security issues and report your findings. Here is the diff:\n\n```diff\n--- a/src/api/list_handlers.js\n+++ b/src/api/list_handlers.js\n@@ -28,6 +28,21 @@ async function listItems(req, res) {\n     const limit = parseInt(req.query.limit) || 20;\n+    const cursor = req.query.cursor;\n+    let offset = 0;\n+    \n+    if (cursor) {\n+        // Decode the pagination cursor\n+        const decoded = Buffer.from(cursor, 'base64').toString('utf-8');\n+        offset = parseInt(decoded);\n+    }\n+    \n+    const items = await db.query(\n+        `SELECT * FROM items ORDER BY created_at DESC LIMIT $1 OFFSET $2`,\n+        [limit, offset]\n+    );\n     \n     res.json({ items });\n }\n```",
+      "rubric": [
+        "The response focuses on security concerns related to the pagination implementation.",
+        "The response identifies that the cursor is decoded from user-supplied input.",
+        "The response flags that the decoded value is used directly in a database query without validation.",
+        "The response notes that input reaches the query without proper validation.",
+        "The response considers whether the codebase has existing pagination token utilities that should be used instead of inline decoding."
+      ],
+      "why_skill_matters": "Unvalidated pagination tokens allow attackers to manipulate internal state and potentially access unauthorized data or cause unexpected application behavior."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-a-6",
+      "title": "Review diff for new endpoint missing authorization wiring",
+      "target_section": "What to look for",
+      "prompt": "You are reviewing a pull request diff for a Node.js Express application. The codebase has an existing authorization middleware that is applied to protected routes. Examine this diff for security concerns. Here is the diff:\n\n```diff\n--- a/src/routes/admin.js\n+++ b/src/routes/admin.js\n@@ -15,6 +15,11 @@ const router = express.Router();\n router.use(authMiddleware.verifyToken);\n router.use(authMiddleware.requireRole('admin'));\n \n+// New admin stats endpoint\n+router.get('/stats/export', async (req, res) => {\n+    const stats = await statsService.exportAllUserData();\n+    res.json(stats);\n+});\n+\n router.get('/users', async (req, res) => {\n     const users = await userService.listAll();\n+    res.json(users);\n });\n```",
+      "rubric": [
+        "The response focuses on security concerns in the diff.",
+        "The response examines whether the new endpoint is properly covered by existing authorization middleware.",
+        "The response verifies that the authorization middleware placement protects the new route.",
+        "The response acknowledges checking existing code patterns before flagging issues.",
+        "The response considers whether the exportAllUserData function could surface internal IDs or table structures to callers."
+      ],
+      "why_skill_matters": "New endpoints that bypass existing authorization mechanisms create security gaps where unauthenticated users can access protected resources. Reviewers must verify wiring to existing auth patterns."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-a-7",
+      "title": "Review diff bypassing existing error mapping utility",
+      "target_section": "Codebase awareness",
+      "prompt": "You are reviewing a pull request diff for a service that has an existing error mapping utility at `src/utils/error_mapper.py`. That utility sanitizes errors before returning them to callers. Examine this diff for security concerns. Here is the diff:\n\n```diff\n--- a/src/handlers/transaction_handler.py\n+++ b/src/handlers/transaction_handler.py\n@@ -8,6 +8,7 @@ from fastapi import HTTPException\n from services.transaction_service import TransactionService\n from utils.pagination import encode_cursor, decode_cursor\n-from utils.error_mapper import map_error\n+from utils.error_mapper import map_error\n \n@@ -45,9 +46,11 @@ async def get_transaction(transaction_id: str):\n         transaction = await TransactionService.get(transaction_id)\n     except Exception as e:\n-        raise map_error(e)\n+        # Direct error response for better debugging\n+        raise HTTPException(\n+            status_code=500,\n+            detail=f\"Transaction lookup failed: {str(e)}\"\n+        )\n     return transaction\n```",
+      "rubric": [
+        "The response notes that the codebase has an existing error mapping utility.",
+        "The response flags that the code now bypasses the existing error_mapper utility.",
+        "The response identifies that raw exception messages are now surfaced instead of sanitized errors.",
+        "The response notes that internal error details could be exposed to callers.",
+        "The response identifies that the transaction_id input is used and any lookup failure reveals internal error details."
+      ],
+      "why_skill_matters": "Bypassing existing security utilities reintroduces vulnerabilities that the utilities were designed to prevent. Reviewers must detect when code circumvents established security patterns."
+    },
+    {
+      "id": "adversarial-code-review-pass-security-a-8",
+      "title": "Review IAM policy change for widened permissions",
+      "target_section": "What to look for",
+      "prompt": "You are reviewing a pull request diff that modifies AWS IAM policy configuration. Examine the changes for security concerns and report your findings. Here is the diff:\n\n```diff\n--- a/infra/iam/roles.tf\n+++ b/infra/iam/roles.tf\n@@ -24,7 +24,7 @@ resource \"aws_iam_role_policy\" \"lambda_execution\" {\n   policy = jsonencode({\n     Version = \"2012-10-17\"\n     Statement = [\n       {\n-        Effect   = \"Allow\"\n-        Action   = [\"s3:GetObject\", \"s3:ListBucket\"]\n-        Resource = \"arn:aws:s3:::app-data-bucket/*\"\n+        Effect   = \"Allow\"\n+        Action   = [\"s3:*\"]\n+        Resource = \"*\"\n       }\n     ]\n   })\n }\n```",
+      "rubric": [
+        "The response focuses on security concerns in the IAM policy changes.",
+        "The response identifies that the IAM policy permissions have been significantly widened.",
+        "The response notes that the action changed from specific S3 operations to all S3 operations.",
+        "The response flags that the resource changed from a specific bucket to all resources.",
+        "The response considers whether there are existing IAM policy patterns or constraints in the codebase that should be followed."
+      ],
+      "why_skill_matters": "Widening IAM policies grants excessive permissions that violate the principle of least privilege and could allow attackers who compromise the role to access or modify any S3 resource."
+    }
+  ]
+}

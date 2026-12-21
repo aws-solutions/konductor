@@ -2,107 +2,107 @@
   "format_version": 1,
   "skill": "security-test-generation",
   "skill_md_sha256": "9db0108dbf52738267ee181350539e8471eaa37774b958e4927d3028aaa97dcd",
-  "request_context": "A request to produce a security test plan for a software service, organized by security area and application layer, so a team can implement security tests.",
+  "request_context": "Requests to generate security test coverage for a service across multiple domains and layers.",
   "rules": [
     {
       "id": "security-test-generation-r01",
-      "source_quote": "Authentication bypass tests not included",
+      "source_quote": "When `scope_confirmed` is true You MUST NOT ask any of those questions: detect what you can, take `stack` and `approach` from the caller when supplied, otherwise default to the hybrid approach over the artifacts the caller pointed you at, and report what you assumed instead of prompting.",
       "class": "useful",
-      "outcome": "The plan includes tests that try to bypass authentication, such as missing, forged, expired or tampered credentials and tokens, and expects those attempts to be rejected.",
-      "why": "Without bypass tests, the most damaging class of flaw (unauthenticated access) goes unverified.",
-      "scenario_hint": "Request for security test coverage of a service with login and token-based access."
+      "outcome": "Skips all interactive prompts and proceeds with reasonable defaults based on available artifacts and caller-provided parameters.",
+      "why": "Enables unattended execution for automated pipelines or parallel feature processing without blocking on missing user input.",
+      "scenario_hint": "A CI/CD pipeline runs security test generation across multiple microservices in parallel with no human present."
     },
     {
       "id": "security-test-generation-r02",
-      "source_quote": "SQL/NoSQL injection tests missing for all data inputs",
+      "source_quote": "Follow stages sequentially. Each stage builds on previous outputs. Apply the Quality Gate before presenting output.",
       "class": "useful",
-      "outcome": "The plan includes SQL and NoSQL injection tests that cover every input that reaches a data store, not just a few sample fields.",
-      "why": "Injection flaws hide in whichever input was left untested.",
-      "scenario_hint": "Service with several endpoints accepting user input stored in a database."
+      "outcome": "Executes stages in strict order and validates output against a quality checklist before delivery.",
+      "why": "Ensures completeness and catches missing critical test categories before the user receives the output.",
+      "scenario_hint": "Generating security tests for a web application where skipping stages could miss authentication bypass scenarios."
     },
     {
       "id": "security-test-generation-r03",
-      "source_quote": "Authorization tests missing (horizontal and vertical privilege escalation)",
+      "source_quote": "Check for `.kiro` directory in project root:",
       "class": "useful",
-      "outcome": "The plan includes authorization tests for both horizontal escalation (accessing another user's data) and vertical escalation (a normal user performing admin actions).",
-      "why": "Missing either direction leaves broken access control undetected.",
-      "scenario_hint": "Multi-user service with roles and per-user resources."
+      "outcome": "Detects the Kiro environment automatically by checking for a specific directory marker.",
+      "why": "Eliminates a manual configuration step and ensures correct output format selection for Kiro users.",
+      "scenario_hint": "A developer runs the tool in a Kiro-managed project and expects Kiro-formatted task output without answering setup questions."
     },
     {
       "id": "security-test-generation-r04",
-      "source_quote": "No tests for sensitive data exposure in logs or error messages",
+      "source_quote": "Execute if `integration_mode` is `source_code_only` or `hybrid`",
       "class": "useful",
-      "outcome": "The plan includes tests checking that logs, error responses and stack traces do not leak sensitive data, internal details or credentials.",
-      "why": "Information leakage through errors and logs is common and goes unnoticed without explicit tests.",
-      "scenario_hint": "Service that handles PII or secrets and returns error responses."
+      "outcome": "Conditionally runs source code analysis only when the selected approach requires it.",
+      "why": "Avoids unnecessary code scanning when the user has chosen to rely solely on existing artifacts.",
+      "scenario_hint": "A project has comprehensive threat models and API specs, and the user chooses artifacts-only mode to save time."
     },
     {
       "id": "security-test-generation-r05",
-      "source_quote": "Infrastructure security tests not included (S3 public access, security group rules)",
-      "class": "useful",
-      "outcome": "The plan includes infrastructure checks such as publicly accessible storage buckets, overly open network access rules, and overly broad permission policies.",
-      "why": "Misconfigured cloud resources can expose data regardless of how secure the application code is.",
-      "scenario_hint": "Cloud-hosted service using object storage, network rules and IAM roles."
+      "source_quote": "Start from 2 (Task 1 is foundation review)",
+      "class": "style",
+      "outcome": "Reserves task number 1 for foundation review and numbers all other security test tasks starting from 2.",
+      "why": "Creates a consistent task structure where foundational knowledge is established before category-specific testing.",
+      "scenario_hint": "Generating a task list where authentication tests appear as task 2, input validation as task 3, and so on."
     },
     {
       "id": "security-test-generation-r06",
-      "source_quote": "OWASP Top 10 not fully covered",
-      "class": "useful",
-      "outcome": "The plan maps its tests to the OWASP Top 10 risks so that every risk category is covered or explicitly noted as not applicable.",
-      "why": "Gaps in the standard risk list leave known vulnerability classes untested.",
-      "scenario_hint": "Request for comprehensive security test coverage of a web service."
+      "source_quote": "For each security test category:",
+      "class": "style",
+      "outcome": "Iterates through all applicable security domains and generates a structured task for each.",
+      "why": "Ensures systematic coverage across authentication, input validation, API security, data protection, sessions, error handling, and infrastructure.",
+      "scenario_hint": "Creating tasks for all seven security domains in a full-stack web application."
     },
     {
       "id": "security-test-generation-r07",
       "source_quote": "Test order: Positive tests → Negative tests → Edge cases (optional)",
       "class": "useful",
-      "outcome": "Within each area, tests are sequenced from valid-behavior checks, to rejection of malicious or invalid input, to optional edge cases such as expired tokens, boundary values and concurrent sessions.",
-      "why": "Without a defined sequence, the plan may skip either the working baseline or the attack cases.",
-      "scenario_hint": "Plan with test cases for an authentication or input-handling area."
+      "outcome": "Structures test execution to validate happy paths first, then attack scenarios, then boundary conditions.",
+      "why": "Establishes a baseline of correct behavior before testing security controls, making failures easier to diagnose.",
+      "scenario_hint": "Testing authentication where valid login is confirmed before testing invalid credentials and token expiration edge cases."
     },
     {
       "id": "security-test-generation-r08",
-      "source_quote": "Ask: \"Fix these issues? [y/n]\"",
-      "class": "useful",
-      "outcome": "The plan is self-reviewed for gaps before delivery; any gaps found are listed ordered from critical to optional, and the user is asked whether to fix them (unless running unattended, where findings are just reported).",
-      "why": "Unreported gaps leave the user trusting incomplete coverage.",
-      "scenario_hint": "Finished test plan that still has missing coverage areas."
+      "source_quote": "Based on code analysis results:",
+      "class": "style",
+      "outcome": "Maps detected code patterns to corresponding security test categories.",
+      "why": "Grounds test generation in actual implementation details rather than generic assumptions.",
+      "scenario_hint": "Finding JWT validation code in the backend triggers authentication test generation for that layer."
     },
     {
       "id": "security-test-generation-r09",
-      "source_quote": "Unless `scope_confirmed=true`, ask: \"What is the primary technology stack for your application?\"",
+      "source_quote": "Save all artifacts to disk (never rely on context window)",
       "class": "useful",
-      "outcome": "When the caller says no human is available or answers should not be requested, the assistant does not ask clarifying questions; it detects or defaults the stack and approach and states its assumptions in the answer.",
-      "why": "Questions in an unattended or parallel run block the run with nobody to answer.",
-      "scenario_hint": "Automated request for a test plan that states no one can answer questions."
+      "outcome": "Writes all generated files to the filesystem immediately rather than only displaying them.",
+      "why": "Preserves work product across sessions and prevents loss due to context compaction.",
+      "scenario_hint": "Generating a large task list that exceeds context window limits if kept only in conversation."
     },
     {
       "id": "security-test-generation-r10",
-      "source_quote": "Always include as Task 1:",
-      "class": "generic",
-      "outcome": "The plan starts with a preparatory step to review security fundamentals (OWASP Top 10, cloud security documentation, the project's threat model and API specs where they exist, and the test framework in use).",
-      "why": "Testers who skip the background write shallow tests.",
-      "scenario_hint": "Any request to generate a security test plan."
+      "source_quote": "Unless `scope_confirmed=true`, ask: \"Which tool are you using?\"",
+      "class": "useful",
+      "outcome": "Prompts for tool selection only when not running in unattended mode.",
+      "why": "Balances interactive guidance for manual users with automatic defaults for pipeline execution.",
+      "scenario_hint": "A developer runs interactively and needs to choose between Q CLI and Cline output formats."
     },
     {
       "id": "security-test-generation-r11",
       "source_quote": "Continue with source code analysis",
-      "class": "generic",
-      "outcome": "When design documents such as a threat model or API spec are missing, the assistant says so and proceeds using the code or the information available instead of stopping.",
-      "why": "Stopping on missing documents leaves the user with no plan at all.",
-      "scenario_hint": "Project lacking a threat model or API specification."
+      "class": "useful",
+      "outcome": "Proceeds with code-based security analysis even when design artifacts are missing.",
+      "why": "Enables test generation for projects that lack formal threat models or security requirements documents.",
+      "scenario_hint": "A startup project has no threat model but needs security tests based on its implementation."
     },
     {
       "id": "security-test-generation-r12",
-      "source_quote": "Order by dependency and criticality:",
+      "source_quote": "Organize identified categories by:",
       "class": "style",
-      "outcome": "Security areas are numbered and ordered with authentication and authorization first, then injection prevention, then rate limiting and endpoint protection, then encryption and data handling, then session handling, then error handling, and infrastructure last.",
-      "why": "",
-      "scenario_hint": "Any request to generate a security test plan."
+      "outcome": "Groups security tests by both domain (authentication, input validation, etc.) and layer (frontend, backend, infrastructure).",
+      "why": "Creates a two-dimensional test matrix that clarifies where each test applies in the application stack.",
+      "scenario_hint": "Structuring a test plan where XSS tests appear under Input Validation for Frontend and SQL injection under Input Validation for Backend."
     }
   ],
   "source": {
-    "commit": "1c7e0d1f5d60350a19b49625bdb8b4b93414fb96",
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
     "tree": "0178ae0c52b670a4c75940218fe898debb01760f",
     "subject": {
       "sha256": "2cd24dcad81cba959a9fc9b5e8f134a2711aafd8a33ed3847b580f7a5e8d3524",

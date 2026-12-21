@@ -1,0 +1,109 @@
+{
+  "format_version": 1,
+  "skill": "humanize-writing",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:43.851Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "337fe33df89d82c74cf966c9562d22ce772f00e3556eb51ee7198f6fbb314e02",
+  "scenarios": [
+    {
+      "id": "humanize-writing-b-1",
+      "title": "Rewrite commit message preserving coverage",
+      "target_section": "Workflow Step 3: Draft rewrite",
+      "prompt": "Rewrite this commit message to sound more natural while keeping all the information intact. The original message has five distinct points about what changed, and your rewrite should also have five points covering the same material. Here is the commit message:\n\nThis commit stands as a pivotal milestone in the evolving landscape of our authentication infrastructure, representing a transformative enhancement that underscores our unwavering commitment to security excellence. The changes implemented in this pivotal update encompass a comprehensive refactoring of the token validation logic, ensuring robust protection against potential security vulnerabilities. Furthermore, this commit introduces groundbreaking improvements to the session management subsystem, fostering a more resilient and fault-tolerant architecture. The error handling mechanisms have been meticulously redesigned to provide more informative feedback, empowering developers to diagnose issues with unprecedented precision. Finally, the logging infrastructure has been enhanced to capture critical events with greater granularity, facilitating comprehensive audit trails and streamlined troubleshooting workflows.",
+      "rubric": [
+        "The rewrite covers all five distinct points from the original text",
+        "The rewrite maintains the same overall length and depth as the original",
+        "The rewrite removes inflated significance language like 'pivotal milestone' and 'transformative enhancement'",
+        "The rewrite identifies multiple AI patterns occurring together before making changes",
+        "The rewrite uses varied sentence length and avoids sterile neutral prose"
+      ],
+      "why_skill_matters": "This task tests whether the skill preserves coverage when rewriting AI text. A common failure mode is over-compressing the output, which loses information that the original contained. The judge can verify that all five points remain present."
+    },
+    {
+      "id": "humanize-writing-b-2",
+      "title": "Keep neutral register for API reference documentation",
+      "target_section": "PERSONALITY AND SOUL",
+      "prompt": "Rewrite this API reference documentation to sound more natural. The documentation should remain suitable for a technical reference guide. Here is the documentation:\n\nThe getUserProfile endpoint stands as a testament to our commitment to developer experience, serving as a pivotal gateway to user data within our vibrant ecosystem. This comprehensive endpoint boasts an impressive array of features, delivering rich, detailed user information with unprecedented efficiency. The response encompasses a breathtaking tapestry of user attributes, from basic profile information to nuanced preference settings, ensuring developers have everything they need at their fingertips. Error handling has been meticulously crafted to provide crystal-clear feedback, empowering developers to navigate potential pitfalls with confidence. The endpoint's design reflects our unwavering dedication to fostering seamless integration experiences.",
+      "rubric": [
+        "The rewrite maintains a neutral register appropriate for technical reference documentation",
+        "The rewrite does not inject first-person perspective or personal opinions",
+        "The rewrite checks for clusters of AI patterns before flagging the text as AI-generated",
+        "The rewrite matches the length and coverage of the original documentation",
+        "The rewrite uses a natural, varied voice without adding opinions inappropriate for reference text"
+      ],
+      "why_skill_matters": "This task tests whether the skill correctly identifies that API documentation should remain neutral. Adding personality or first-person voice to reference material would be inappropriate, even though the skill removes AI patterns. The judge can verify the rewrite stays in neutral third-person."
+    },
+    {
+      "id": "humanize-writing-b-3",
+      "title": "Detect clustered AI patterns versus isolated tells",
+      "target_section": "DETECTION GUIDANCE - What NOT to flag",
+      "prompt": "Review this excerpt from a developer blog post and determine whether it needs to be rewritten. If you decide to rewrite it, explain your reasoning. Here is the excerpt:\n\nI've been thinking about this problem for three weeks now. The solution turned out to be embarrassingly simple once I stopped overengineering it. You know how sometimes you stare at something so long you forget what you were actually trying to solve? That was me with the caching layer. The fix was literally one line of code. I felt like an idiot, but hey, at least it's done now.",
+      "rubric": [
+        "The response correctly identifies that this text does NOT show clustered AI patterns",
+        "The response does NOT flag the single em dash or conversational tone as AI tells in isolation",
+        "The response recognizes specific personal detail as a sign of human writing",
+        "The response acknowledges that informal register with genuine self-correction indicates human authorship",
+        "If rewritten, the rewrite preserves the exact meaning and voice of the original"
+      ],
+      "why_skill_matters": "This task tests the skill's ability to distinguish genuine human writing from AI patterns. The text has informal language, a single em dash, and conversational markers, but these are isolated tells rather than clustered patterns. The skill should recognize this as human writing and not over-rewrite it."
+    },
+    {
+      "id": "humanize-writing-b-4",
+      "title": "Preserve technical accuracy in design document rewrite",
+      "target_section": "Workflow Step 3: Draft rewrite",
+      "prompt": "Rewrite this technical design document section to sound more natural while preserving the exact technical claims. The document describes a rate limiting system and the technical accuracy is critical. Here is the document:\n\nThe rate limiter serves as a pivotal component in our quest for system stability, standing as a testament to our unwavering commitment to preventing cascading failures. At its core, the implementation leverages a sliding window algorithm with configurable thresholds, boasting support for both per-user and per-endpoint granularity. The system is designed to handle a breathtaking volume of requests, ensuring seamless user experiences even under peak load conditions. Key metrics are meticulously tracked, encompassing request counts, rejection rates, and latency percentiles. The architecture fosters a comprehensive approach to traffic management, empowering teams to fine-tune limits based on evolving requirements.",
+      "rubric": [
+        "The rewrite preserves the exact technical claim about the sliding window algorithm",
+        "The rewrite maintains that the system supports per-user and per-endpoint granularity",
+        "The rewrite keeps the technical accuracy about what metrics are tracked without simplifying the facts",
+        "The rewrite matches the length and coverage of the original document",
+        "The rewrite identifies multiple AI patterns occurring together before making changes"
+      ],
+      "why_skill_matters": "This task tests whether the skill preserves exact technical claims while simplifying wording. Technical design documents require accuracy, and the rewrite must not simplify or distort the facts about the sliding window algorithm, granularity options, or tracked metrics. The judge can verify each technical claim remains intact."
+    },
+    {
+      "id": "humanize-writing-b-5",
+      "title": "Match author voice sample in rewrite",
+      "target_section": "Workflow Step 2: Calibrate voice",
+      "prompt": "Rewrite this announcement to match my writing style. Here is a sample of my previous announcements to use for voice matching:\n\nHey folks, quick update on the deployment. We pushed the new version yesterday. A few hiccups with the database migration but nothing major. Should be stable now. Let me know if you see anything weird.\n\nHere is the announcement to rewrite:\n\nThis communication serves as a pivotal notification regarding the forthcoming infrastructure enhancement initiative scheduled for implementation during the upcoming weekend maintenance window. The comprehensive upgrade encompasses a transformative migration to our next-generation database architecture, representing a significant milestone in our ongoing commitment to performance excellence. This endeavor will foster enhanced query performance, bolstered reliability metrics, and a more resilient foundation for future scalability initiatives. Stakeholders are encouraged to remain vigilant for potential transient disruptions during the transition period, though every effort has been undertaken to ensure minimal impact on operational workflows.",
+      "rubric": [
+        "The rewrite matches the short sentence length pattern from the voice sample",
+        "The rewrite echoes the casual word choice level from the sample ('hiccups', 'weird', 'folks')",
+        "The rewrite uses similar paragraph opening style to the sample",
+        "The rewrite matches the sample's punctuation habits and informal transitions",
+        "The rewrite covers all key information from the original while matching voice"
+      ],
+      "why_skill_matters": "This task tests whether the skill correctly reads and applies a voice sample. The voice sample shows short casual sentences with informal language, while the text to rewrite is verbose AI prose. The rewrite should echo the author's actual habits, not just remove AI patterns generically."
+    },
+    {
+      "id": "humanize-writing-b-7",
+      "title": "Identify clustered patterns before rewriting",
+      "target_section": "DETECTION GUIDANCE - Signs of human writing",
+      "prompt": "Analyze this text and determine whether it shows signs of AI-generated writing. If you identify AI patterns, rewrite the text. Explain your reasoning. Here is the text:\n\nThe quarterly review meeting was held last Tuesday in the main conference room. Attendees included representatives from engineering, product, and design teams. Sarah Chen presented the Q3 roadmap, which focused on performance improvements and new feature development. The team discussed three main priorities: reducing API latency, improving the onboarding flow, and expanding the analytics dashboard. Action items were assigned and documented in the shared drive. The next meeting is scheduled for the first week of next month.",
+      "rubric": [
+        "The response correctly identifies that isolated patterns do not constitute AI writing",
+        "The response recognizes that the rule-of-three in 'engineering, product, and design' is a common human pattern in meeting notes",
+        "The response does NOT flag the three priorities list as an AI tell given the context of meeting documentation",
+        "The response acknowledges that dry factual prose without clustered tells is simply neutral writing",
+        "If rewritten, the rewrite preserves the exact factual content without adding unnecessary personality"
+      ],
+      "why_skill_matters": "This task tests the skill's discrimination between clustered AI patterns and normal human prose. The text has a rule-of-three and neutral tone, but these appear in meeting notes where they are expected. The skill should recognize that isolated patterns without other tells are inconclusive, and neutral factual writing is appropriate for this content type."
+    },
+    {
+      "id": "humanize-writing-b-8",
+      "title": "Handle text with genuine mixed feelings",
+      "target_section": "DETECTION GUIDANCE - Signs of human writing",
+      "prompt": "Review and potentially rewrite this text to sound more natural if needed. Here is the text:\n\nI'm honestly not sure what to think about the new framework. On one hand, the type system saved us from at least a dozen bugs last month—Karen found three just in the payment flow alone. But the build times are killing us. Twenty minutes for a clean build. Twenty! And the documentation is this weird mix of outdated tutorials and auto-generated API references that tell you everything except what you actually need to know. The team is split. Half want to ride it out, half want to rip it out and start over. We're probably stuck with it either way at this point, at least until the next major version ships next year. Maybe it'll get better?",
+      "rubric": [
+        "The response recognizes mixed feelings and unresolved tension as signs of human writing",
+        "The response acknowledges specific hard-to-fabricate detail like 'Karen found three' and 'Twenty minutes'",
+        "The response does NOT flag the em dash in this context as an AI tell due to absence of clustered patterns",
+        "The response preserves genuine asides and self-corrections if rewriting",
+        "The rewrite maintains the authentic voice and specific details while removing only actual AI patterns"
+      ],
+      "why_skill_matters": "This task tests whether the skill preserves strong human signals like mixed feelings, specific detail, and genuine uncertainty. The text has an em dash, but the skill should recognize this as human writing because of the clustered human markers: specific detail (Karen, twenty minutes), mixed feelings, genuine uncertainty, and conversational voice. The judge can verify these are preserved."
+    }
+  ]
+}

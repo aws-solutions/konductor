@@ -1,104 +1,107 @@
 {
   "format_version": 1,
   "skill": "system-design-patterns",
-  "skill_md_sha256": "2c6920d3f8b23331c1627327f9bd372f22a374e38ec0b8bcac1285cf88ded291",
-  "request_context": "A request to help design a new cloud service or feature by interviewing the requester about their needs and producing an architecture write-up with supporting inputs for security analysis and diagramming.",
+  "skill_md_sha256": "e101013563d1b9ec3251efc948a5eafbaf3ba91ba108bf78c1b0767e3382eb38",
+  "request_context": "Requests to create a system design document for a new service or feature through a structured interview or from existing requirements.",
   "rules": [
     {
       "id": "system-design-patterns-r01",
-      "source_quote": "Would you prefer a **comprehensive interview** (20+ questions covering all aspects) or a **focused interview** (5-10 questions on core components)?",
+      "source_quote": "Start High-Level, Then Dive Deep**: Begin with system overview and architecture outline, then systematically explore each component",
       "class": "useful",
-      "outcome": "Before diving into questions, the assistant asks the user whether they want a long, broad interview or a shorter one focused on core components, and assumes the broad one if no preference is given.",
-      "why": "Without agreeing on depth up front, the interview may be too shallow for a complex system or too heavy for a small feature.",
-      "scenario_hint": "User opens a new service design request without saying how detailed the discussion should be."
+      "outcome": "Begins with broad context about the system's purpose and scale, then progressively explores each component in detail rather than jumping into implementation specifics.",
+      "why": "This phased approach ensures stakeholders understand the big picture before getting lost in details, revealing missing requirements early.",
+      "scenario_hint": "Designing a new microservice that will process customer orders and needs integration with multiple AWS services."
     },
     {
       "id": "system-design-patterns-r02",
-      "source_quote": "Present a high-level architecture outline with major components. Ask: \"Does this outline capture your vision? Any components missing or unnecessary?\"",
+      "source_quote": "Challenge Assumptions**: Question each major design choice and weigh at least one alternative",
       "class": "useful",
-      "outcome": "After gathering the initial business context, scale and goals, the assistant presents a high-level outline of the major components and asks the user to confirm it or point out missing or unneeded pieces.",
-      "why": "Skipping early validation lets a wrong overall shape propagate into all later detailed design.",
-      "scenario_hint": "User has just answered the opening questions about purpose, scale and compliance for a new system."
+      "outcome": "For every significant technical decision, asks 'why this over alternatives?' and explicitly considers at least one other approach before settling on a choice.",
+      "why": "This prevents premature commitment to familiar but suboptimal patterns and surfaces trade-offs that affect cost, reliability, and maintainability.",
+      "scenario_hint": "A user proposes using Lambda for a long-running batch process that might exceed timeout limits."
     },
     {
       "id": "system-design-patterns-r03",
-      "source_quote": "_Challenge_: \"Why this choice? Have you considered [alternative] for [specific use case]?\"",
+      "source_quote": "No-questions mode.** If the user asks for no questions, or says to work\nfrom documents they already gave you (requirements, user stories, an\nexisting design), skip the interview and this scope question. Answer each\nphase from those documents, state every assumption you make, and list what\nthey leave undecided under Open Questions in the system design document.",
       "class": "useful",
-      "outcome": "When the user states a technology or design choice, the assistant questions the rationale and raises a concrete alternative for a specific use case, rather than simply accepting it.",
-      "why": "Unexamined choices lock in poor trade-offs that are costly to reverse later.",
-      "scenario_hint": "User states they will use a particular compute or storage option for their system."
+      "outcome": "When given existing requirements documents, skips the interactive interview entirely, derives answers for each phase from the provided materials, explicitly states all assumptions made, and lists unresolved items in an Open Questions section.",
+      "why": "This respects the user's time and context, avoiding redundant questions when the input materials already contain the needed information.",
+      "scenario_hint": "A user provides a 10-page PRD and asks for a system design without a back-and-forth interview."
     },
     {
       "id": "system-design-patterns-r04",
-      "source_quote": "If DynamoDB chosen → Ask about partition key design, GSI strategy, capacity mode",
+      "source_quote": "If the design cannot meet a stated target, say so and give an interim target and what would close the gap.",
       "class": "useful",
-      "outcome": "Follow-up questions are tailored to the chosen technology, for example asking about key design, secondary indexes and capacity mode for a key-value store, or cold starts, memory and timeouts for functions.",
-      "why": "Generic questions miss the technology-specific pitfalls that most often cause production problems.",
-      "scenario_hint": "User picks a specific managed database or function runtime during the component discussion."
+      "outcome": "When a requirement cannot be satisfied with the proposed architecture, explicitly acknowledges the gap, proposes a realistic interim target, and identifies what changes would achieve the original target.",
+      "why": "This prevents false confidence and gives stakeholders actionable information to adjust scope or invest in the necessary capabilities.",
+      "scenario_hint": "A user requests 99.99% availability but the proposed single-region architecture can only achieve 99.9%."
     },
     {
       "id": "system-design-patterns-r05",
-      "source_quote": "What IAM permissions does the solution require in customer accounts?",
+      "source_quote": "After Phase 1**: Present a high-level architecture outline with major components. Ask: \"Does this outline capture your vision? Any components missing or unnecessary?\"",
       "class": "useful",
-      "outcome": "The design explicitly covers what permissions the solution needs in the customers' own cloud accounts, how least privilege is applied, how data is protected both stored and while moving over the network, and how secrets are handled.",
-      "why": "Packaged software deployed into customer accounts that over-requests permissions or ignores encryption fails security review.",
-      "scenario_hint": "Design of software that customers deploy into their own cloud accounts."
+      "outcome": "After gathering the initial system overview, presents an architecture outline to the user for validation before diving deeper into component details.",
+      "why": "This checkpoint catches major misalignments early, saving time that would be wasted exploring components based on incorrect assumptions.",
+      "scenario_hint": "Completing the initial discovery questions for a new customer-facing API service."
     },
     {
       "id": "system-design-patterns-r06",
-      "source_quote": "Have you estimated cost at 10x scale? What's the cost per transaction?",
-      "class": "useful",
-      "outcome": "The design addresses cost: main cost drivers per component, how customers can control spend, and an estimate such as cost per transaction or at ten times expected load.",
-      "why": "Designs with no cost view often turn out to be unaffordable at scale.",
-      "scenario_hint": "Design discussion for a service expected to grow significantly in traffic."
+      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION. Ask: \"Fix these issues? [y/n]\".",
+      "class": "style",
+      "outcome": "Structures quality gate findings in a prioritized order from most severe to least severe, then asks for confirmation before making fixes.",
+      "why": "This gives stakeholders visibility into the severity of issues and control over the remediation process.",
+      "scenario_hint": "Running the quality gate check on a completed system design document."
     },
     {
       "id": "system-design-patterns-r07",
-      "source_quote": "What's your disaster recovery plan? RTO/RPO targets?",
+      "source_quote": "Runtime Roles**: [Each component's role and its scoped actions]",
       "class": "useful",
-      "outcome": "The design states failure handling and recovery: retry behaviour, handling of failed messages, protection against failing dependencies, and explicit recovery time and data-loss targets.",
-      "why": "Without explicit recovery targets, resilience is left to chance and cannot be tested or agreed.",
-      "scenario_hint": "Design of an asynchronous or multi-component service where components can fail."
+      "outcome": "Lists each component in the system and the specific IAM role and scoped permissions it needs at runtime.",
+      "why": "This enables least-privilege IAM policy construction and gives security reviewers a clear map of runtime permissions for audit and compliance.",
+      "scenario_hint": "Documenting the IAM requirements for a Lambda function that processes SQS messages and writes to DynamoDB."
     },
     {
       "id": "system-design-patterns-r08",
-      "source_quote": "Performance targets are vague (\"fast\") instead of specific (\"<500ms p99\")",
+      "source_quote": "State**: [If stateful, where state lives and what happens when it is lost]",
       "class": "useful",
-      "outcome": "Performance and availability targets are stated as specific measurable numbers, such as a latency percentile threshold, rather than vague words like fast.",
-      "why": "Vague targets cannot be verified and lead to disagreement about whether the system meets its goals.",
-      "scenario_hint": "User describes performance needs loosely, saying the system should be fast or highly available."
+      "outcome": "For each stateful component, explicitly documents where state is stored and the consequences if that state is lost or corrupted.",
+      "why": "This surfaces critical reliability and recovery considerations that affect disaster recovery planning and data durability requirements.",
+      "scenario_hint": "Designing a Step Functions workflow that maintains execution state between long-running tasks."
     },
     {
       "id": "system-design-patterns-r09",
-      "source_quote": "Scale requirements not separated between demo and production",
+      "source_quote": "Run the Quality Gate yourself: fix the CRITICAL and IMPORTANT findings, then report what you fixed.",
       "class": "useful",
-      "outcome": "Scale expectations for a demo or early environment are distinguished from those for full production use.",
-      "why": "Sizing production for a demo, or the reverse, wastes money or causes outages.",
-      "scenario_hint": "Design for a system that will first be shown as a prototype and later run in production."
+      "outcome": "In no-questions mode, autonomously identifies quality issues in the design, fixes the critical and important ones, and reports what was fixed.",
+      "why": "This ensures the output meets minimum quality standards even without the interactive quality gate confirmation step.",
+      "scenario_hint": "Generating a system design document directly from provided requirements without an interview."
     },
     {
       "id": "system-design-patterns-r10",
-      "source_quote": "Based on these patterns, I recommend using the **Smithy Expert** prompt for API design and **DynamoDB Design Expert** maker/checker pair for data modeling.",
+      "source_quote": "How will you prevent privilege escalation? How do you audit access?",
       "class": "useful",
-      "outcome": "When the system uses a key-value database or exposes an API, the design lists the data access patterns, entities and read/write profile, and recommends dedicated follow-up steps for API definition and data modeling.",
-      "why": "Without captured access patterns, later data modeling starts from guesses and produces poor schemas.",
-      "scenario_hint": "Design of a system backed by a NoSQL table with a public API."
+      "outcome": "Explicitly addresses privilege escalation risks in the authorization design and specifies the audit trail for access decisions.",
+      "why": "These are common security gaps in AWS IAM designs that can lead to compliance failures or security incidents if not explicitly addressed.",
+      "scenario_hint": "Designing a multi-tenant SaaS application where customers manage their own users and permissions."
     },
     {
       "id": "system-design-patterns-r11",
-      "source_quote": "Threat Scenarios",
-      "class": "generic",
-      "outcome": "The output includes a security-oriented input listing trust boundaries, assets to protect, concrete threat scenarios with impact and mitigation, and the permission policies needing review.",
-      "why": "Without it, security analysis starts from scratch and risks miss boundary crossings.",
-      "scenario_hint": "Any request to produce a system design for a new service."
-    },
-    {
-      "id": "system-design-patterns-r12",
-      "source_quote": "Ask: \"Fix these issues? [y/n]\"",
-      "class": "style",
-      "outcome": "Before finalizing, the assistant reviews its own output for gaps, lists them ordered from most to least severe, and ends by asking whether the user wants them fixed.",
-      "why": "",
-      "scenario_hint": "Any request to produce a system design document for a new service."
+      "source_quote": "What's the failure mode here?",
+      "class": "useful",
+      "outcome": "For each component or design decision, explicitly considers what happens when things go wrong: failures, timeouts, errors, and edge cases.",
+      "why": "This shifts focus from the happy path to resilience engineering, which is where production reliability is actually determined.",
+      "scenario_hint": "Reviewing a design that relies on a third-party API for critical functionality."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "ffe50632d2b8cbbf801741097c58c3582cfd1c38",
+    "subject": {
+      "sha256": "7fd75a209190786822900c2f92b963602e5e64d37390e68044828fe33636a1a2",
+      "paths": [
+        "system-design-patterns/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

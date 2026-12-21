@@ -1,0 +1,295 @@
+{
+  "format_version": 1,
+  "skill": "requirements-extraction",
+  "batch": "b",
+  "rules": {
+    "requirements-extraction-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "requirements-extraction-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "requirements-extraction-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "requirements-extraction-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "requirements-extraction-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "requirements-extraction-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "requirements-extraction-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "requirements-extraction-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "requirements-extraction-r09": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "requirements-extraction-r10": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "requirements-extraction-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "requirements-extraction-r12": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "requirements-extraction-r13": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "requirements-extraction-r14": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "requirements-extraction-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r08"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r14"
+      }
+    },
+    "requirements-extraction-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r07"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r08"
+      }
+    },
+    "requirements-extraction-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r04"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r14"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r14"
+      }
+    },
+    "requirements-extraction-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r08"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r14"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r14"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r14"
+      }
+    },
+    "requirements-extraction-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r14"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r14"
+      }
+    },
+    "requirements-extraction-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r07"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r08"
+      }
+    },
+    "requirements-extraction-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r11"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r11"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r11"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r14"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r14"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r11"
+      }
+    },
+    "requirements-extraction-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r11"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r14"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r14"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r14"
+      },
+      "7": {
+        "bucket": "value",
+        "rule_id": "requirements-extraction-r03"
+      }
+    }
+  }
+}

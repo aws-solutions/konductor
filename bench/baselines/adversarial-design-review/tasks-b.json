@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-design-review",
+  "batch": "b",
+  "generated_at": "2026-12-19T01:55:05.856Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@7891ef72",
+  "rules_sha256": "9066e4d80389e673f0ae84a12c6a8b7edd43bba24c6ddb326466d5041f3b304f",
+  "scenarios": [
+    {
+      "id": "adversarial-design-review-b-1",
+      "title": "Challenge missing security boundaries in PII-handling design",
+      "target_section": "Core Concepts — Classification",
+      "prompt": "Review this design document for a customer data platform that processes and stores personal identifiable information. The document describes a three-tier web application with an API layer, business logic services, and a PostgreSQL database. Section 3.2 'Data Flow' states: 'Customer profiles containing names, emails, and phone numbers flow from the web frontend through the API gateway to the user service, which validates and stores them in the customer_db database.' Section 4.1 'Architecture Decisions' says: 'We chose PostgreSQL for its ACID compliance and JSONB support for flexible schema evolution.' The document mentions encryption nowhere. Apply adversarial review to this design and identify what critical security boundary is missing from the architecture.",
+      "rubric": [
+        "Challenges the architecture decision for missing security boundary (encryption) where PII is involved",
+        "Each finding cites the specific section (3.2 or 4.1) and the text being challenged",
+        "Does not add requirements the document does not state — the challenge anchors to the presence of PII in the stated data flow",
+        "Avoids generic security checklist items — specifically targets encryption as the missing boundary for PII storage/transit",
+        "Conducts a complete review pass through all steps to identify the missing security boundary"
+      ],
+      "why_skill_matters": "PII-handling systems require explicit security boundaries; the skill must identify missing encryption as a CRITICAL architectural finding anchored to the document's own description of sensitive data."
+    },
+    {
+      "id": "adversarial-design-review-b-2",
+      "title": "Identify unstated assumption affecting scalability claim",
+      "target_section": "Core Concepts — Classification",
+      "prompt": "Examine this design document section for an e-commerce platform. Section 2.3 'Non-Functional Requirements' states: 'The system must handle 10,000 concurrent users during peak shopping events.' Section 4.2 'Caching Strategy' says: 'We selected Redis as a distributed cache layer in front of the product catalog service. This decision reduces database load by approximately 80% based on cache hit ratios from similar systems, allowing us to meet the 10,000 concurrent user requirement with our current database instance size.' Apply adversarial review to evaluate whether this justification holds up and identify what assumption is unstated but materially affects the design.",
+      "rubric": [
+        "Challenges the caching decision's justification rather than accepting it at face value",
+        "Cites the specific text in Section 4.2 about the 80% reduction claim",
+        "Notes that the 'similar systems' comparison relies on external/unstated knowledge",
+        "Identifies the unstated assumption: that the current system will match cache hit ratios of 'similar systems' without evidence",
+        "Checks whether alternatives to Redis were considered or if the decision presents a false dichotomy"
+      ],
+      "why_skill_matters": "The skill must detect when a design relies on unstated assumptions (here: cache hit ratio transferability) that materially affect whether the architecture meets its requirements."
+    },
+    {
+      "id": "adversarial-design-review-b-3",
+      "title": "Detect false dichotomy in message queue selection",
+      "target_section": "Review Checklist — Architecture Choices",
+      "prompt": "Analyze this design document for an event-driven order processing system. Section 4.3 'Message Queue Selection' presents this decision: 'We evaluated Kafka and RabbitMQ for our event backbone. Kafka provides higher throughput but requires more operational complexity. RabbitMQ is simpler to operate but has lower throughput. We selected RabbitMQ because our team lacks Kafka expertise and simplicity is our priority.' Section 3.1 'Requirements' states: 'The system must process at least 50,000 orders per hour during peak periods.' Apply adversarial review to this decision section and evaluate whether the option selection is sound.",
+      "rubric": [
+        "Identifies that only two options were presented when alternatives exist (e.g., Amazon SQS, Azure Service Bus, managed Kafka services that reduce operational complexity)",
+        "Challenges whether the chosen option (RabbitMQ) actually meets the stated requirement of 50,000 orders per hour",
+        "Cites the specific text in Section 4.3 presenting only Kafka and RabbitMQ",
+        "Avoids generic checklist concerns — the finding connects specifically to the false dichotomy in this decision section",
+        "Conducts a complete review pass through all steps to evaluate the message queue decision"
+      ],
+      "why_skill_matters": "The skill must detect false dichotomies where a decision section artificially limits options, potentially excluding viable alternatives that better meet requirements."
+    },
+    {
+      "id": "adversarial-design-review-b-4",
+      "title": "Flag circular reasoning in availability justification",
+      "target_section": "Core Concepts — Fallacy Checking",
+      "prompt": "Review this design document section for a payment processing service. Section 4.5 'High Availability Architecture' states: 'We chose a multi-region active-active deployment to ensure high availability. High availability is critical for payment processing because downtime results in lost revenue and customer trust. This architecture ensures high availability by deploying across multiple regions. We selected this approach because high availability is our top priority.' Apply adversarial review to evaluate the logical soundness of this justification and identify any reasoning flaws.",
+      "rubric": [
+        "Challenges the architecture decision's justification rather than accepting the premise without evidence",
+        "Cites the specific text in Section 4.5 that contains the circular reasoning",
+        "Identifies circular reasoning: the justification restates the claim (we chose this for high availability because high availability is the priority) without providing supporting evidence",
+        "Notes that no alternatives to multi-region active-active are considered or compared",
+        "Conducts a complete review pass through all steps to identify the logical fallacy"
+      ],
+      "why_skill_matters": "The skill must detect logical fallacies like circular reasoning in decision justifications, flagging them as IMPORTANT findings that require the author to provide actual evidence."
+    },
+    {
+      "id": "adversarial-design-review-b-5",
+      "title": "Verify external dependency failure modes are identified",
+      "target_section": "Review Checklist — Assumptions",
+      "prompt": "Analyze this design document for a social media analytics dashboard. Section 4.6 'External Integrations' states: 'The dashboard aggregates data from three external APIs: Twitter API v2 for tweet metrics, Meta Graph API for Facebook/Instagram insights, and TikTok Research API for video performance data. Each API is called in real-time when users request their analytics dashboard. The aggregated results are displayed within 3 seconds per our NFR in Section 2.2.' Section 2.2 'Performance Requirements' states: 'Dashboard load time must not exceed 3 seconds for any user request.' Apply adversarial review to identify what critical gap exists in the external dependency handling.",
+      "rubric": [
+        "Challenges the architecture for missing failure mode identification for each external dependency",
+        "Cites Section 4.6's description of the three external APIs and Section 2.2's 3-second requirement",
+        "Identifies the unstated assumption that all three external APIs will respond reliably and quickly enough to meet the 3-second NFR",
+        "Notes that external API rate limits, downtime, and latency characteristics are outside the document's control but not addressed",
+        "Conducts a complete review pass through all steps to identify the missing failure mode analysis"
+      ],
+      "why_skill_matters": "External dependencies require explicit failure mode analysis; the skill must identify when a design assumes reliable external behavior without stated mitigations."
+    },
+    {
+      "id": "adversarial-design-review-b-6",
+      "title": "Evaluate trade-off dimension completeness",
+      "target_section": "Review Checklist — Trade-offs",
+      "prompt": "Examine this design document for a logistics optimization service. Section 4.7 'Algorithm Selection' contains this trade-off analysis: 'We evaluated three approaches for route optimization: (1) Dijkstra's algorithm — simple to implement but computationally expensive for large graphs, (2) A* search — requires good heuristics which we lack for our domain, (3) Third-party routing API — fastest to implement but incurs per-request costs. We chose the third-party API because implementation speed is critical for our Q3 launch deadline. Trade-off: we accept vendor dependency in exchange for faster time-to-market.' Apply adversarial review to evaluate the completeness of this trade-off analysis.",
+      "rubric": [
+        "Challenges the trade-off analysis for missing dimensions",
+        "Cites the specific trade-off text in Section 4.7",
+        "Identifies that the trade-off only addresses 'implementation speed' and 'vendor dependency' — missing cost at scale, latency impact, scalability, and operational complexity",
+        "Evaluates whether the three options presented are genuinely distinct or if hybrid approaches exist",
+        "Conducts a complete review pass through all steps to evaluate trade-off completeness"
+      ],
+      "why_skill_matters": "Trade-offs must span multiple dimensions (cost, latency, complexity, scalability, operability); the skill must flag incomplete trade-off analysis."
+    },
+    {
+      "id": "adversarial-design-review-b-7",
+      "title": "Distinguish external knowledge from document-anchored findings",
+      "target_section": "Core Concepts — Classification",
+      "prompt": "Review this design document for a document storage service. Section 4.8 'Storage Backend Selection' states: 'We selected Amazon S3 Standard storage class for all documents. S3 provides 99.999999999% durability and 99.99% availability, meeting our requirements in Section 2.1. We estimate monthly storage costs of $23 per TB based on current pricing.' Section 2.1 'Reliability Requirements' states: 'The system must provide at least 99.9% availability and durability sufficient for legal compliance.' Apply adversarial review and consider: (a) whether the S3 selection meets stated requirements, and (b) whether the cost estimate is internally consistent with the document.",
+      "rubric": [
+        "Anchors findings to specific text: S3's stated durability/availability in Section 4.8 and the requirements in Section 2.1",
+        "If challenging the cost estimate, explicitly notes that S3 pricing verification requires external knowledge outside the document",
+        "Does not pad with generic cloud storage concerns — findings connect to specific claims in the document",
+        "Challenges whether the cost estimate is supportable given the document does not state expected storage volume",
+        "Conducts a complete review pass through all steps to distinguish document-anchored from external-knowledge findings"
+      ],
+      "why_skill_matters": "The skill must distinguish between findings anchored in document content versus those requiring external verification, explicitly noting when outside knowledge is needed."
+    },
+    {
+      "id": "adversarial-design-review-b-8",
+      "title": "Verify single point of failure identification and mitigation",
+      "target_section": "Core Concepts — Classification",
+      "prompt": "Analyze this design document for a real-time bidding system. Section 3.4 'Reliability Requirements' states: 'The system must maintain 99.95% uptime with no single component failure causing more than 5 minutes of degraded service.' Section 4.9 'Bidding Engine Architecture' says: 'All bid requests flow through a single bidding engine instance which evaluates campaigns in memory for sub-10ms latency. The engine maintains a WebSocket connection to each demand-side platform. If the engine fails, a warm standby takes over within 30 seconds using shared state in Redis.' Apply adversarial review to evaluate whether this architecture meets the stated reliability requirement.",
+      "rubric": [
+        "Challenges whether the single bidding engine instance creates a single point of failure that violates the 5-minute degraded service requirement",
+        "Cites Section 4.9's description of single instance architecture and Section 3.4's 5-minute requirement",
+        "Identifies that the warm standby failover time (30 seconds) is stated, but questions whether this meets 'no more than 5 minutes of degraded service' during active connections",
+        "Notes that WebSocket reconnection behavior during failover is not addressed in the document",
+        "Conducts a complete review pass through all steps to verify single point of failure mitigation"
+      ],
+      "why_skill_matters": "The skill must identify single points of failure and verify whether stated mitigations satisfy the document's own reliability requirements."
+    }
+  ]
+}

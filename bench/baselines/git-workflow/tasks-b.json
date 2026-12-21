@@ -1,0 +1,125 @@
+{
+  "format_version": 1,
+  "skill": "git-workflow",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:41.915Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "15a08f36bbbf676ef2712aefef1cb16a67c4a8feca8432c960bb44d30730f9a0",
+  "scenarios": [
+    {
+      "id": "git-workflow-b-1",
+      "title": "Plan Commits for a Multi-Change Work Session",
+      "target_section": "Commit Standards",
+      "prompt": "I've been working on a user authentication module and made several changes. Here's what I changed:\n\n1. Fixed a bug where password reset tokens weren't being invalidated after use\n2. Added a new 'remember me' checkbox feature that persists sessions for 30 days\n3. Refactored the session validation logic into a separate utility function to reduce code duplication\n4. Added unit tests for the password reset token invalidation fix\n\nAll changes are currently unstaged. I want to commit these properly. How should I organize this work into commits? Walk me through exactly how to split and stage these changes, and provide the commit message for each one.",
+      "rubric": [
+        "The answer creates at least four separate commits for the four logical changes described.",
+        "The answer separates the bug fix, feature addition, and refactor into distinct commits.",
+        "The answer keeps the test additions in a separate commit from the bug fix implementation.",
+        "The answer verifies or mentions that each commit should compile and pass tests independently.",
+        "The answer recommends using git status and git diff to understand current state before staging changes.",
+        "The answer uses appropriate conventional commit types (fix, feat, refactor, test) for each change."
+      ],
+      "why_skill_matters": "This task tests whether the model can recognize that different types of changes (bug fix, feature, refactor, test) need separate commits, even when they all relate to the same authentication module."
+    },
+    {
+      "id": "git-workflow-b-2",
+      "title": "Write Commit Message for a Feature Addition",
+      "target_section": "Commit Standards",
+      "prompt": "I just finished implementing a new API endpoint for exporting user data as CSV files. The endpoint is at `/api/v2/users/export` and accepts filter parameters for date range and user role. It streams the response to handle large datasets without memory issues. I also added rate limiting to prevent abuse. The changes are in the files: `src/api/routes/users.py`, `src/services/export_service.py`, and `tests/api/test_user_export.py`.\n\nWrite a commit message for this change. Explain your choice of type and scope, and whether anything should be split into separate commits.",
+      "rubric": [
+        "The answer confirms this is a single logical change (adding the export feature) or recommends splitting only if rate limiting is a separate concern.",
+        "The answer uses 'feat' as the commit type for this new feature addition.",
+        "The answer evaluates whether the rate limiting should be a separate commit based on whether it's a distinct logical change.",
+        "The answer mentions that the commit should compile and pass the included tests.",
+        "The answer considers whether formatting or logic changes are being mixed inappropriately in this commit."
+      ],
+      "why_skill_matters": "This task tests whether the model can craft an appropriate conventional commit message for a feature addition and reason about whether related changes (rate limiting) belong in the same commit."
+    },
+    {
+      "id": "git-workflow-b-3",
+      "title": "Debug a Regression Using Git History",
+      "target_section": "History Operations",
+      "prompt": "Our CI pipeline started failing yesterday with a 'ConnectionTimeout' error in the inventory service. The error appears in the test logs around line 45 of `inventory_client.py`. We're not sure what changed. I need to find out which commit introduced this issue. The service was working correctly two weeks ago.\n\nExplain how to investigate this. What git commands should I run, in what order, to identify the problematic commit? Include the specific command syntax I should use.",
+      "rubric": [
+        "The answer recommends starting with git status and git diff to understand the current state.",
+        "The answer suggests using git log to see recent commit history.",
+        "The answer recommends git bisect for binary search to find the regression.",
+        "The answer provides specific command syntax (git bisect start, git bisect bad, git bisect good).",
+        "The answer mentions git blame or git log -S as alternatives for finding when the timeout-related code was introduced."
+      ],
+      "why_skill_matters": "This task tests whether the model follows the recommended investigation flow: status/diff first, then targeted commands like bisect, blame, or log -S to find when a regression was introduced."
+    },
+    {
+      "id": "git-workflow-b-4",
+      "title": "Handle a Large Feature Branch Ready for Merge",
+      "target_section": "Branch Management",
+      "prompt": "I've been working on a feature branch called `add-payment-processing` for the last three weeks. It adds Stripe integration, invoice generation, and a payment history dashboard. The branch has 47 commits. I'm ready to open a pull request. My teammate mentioned something about updating from main first.\n\nWhat should I do before opening the PR? Explain the steps, including how to update the branch and any concerns about the branch's age or commit count.",
+      "rubric": [
+        "The answer flags that the branch is too old (3 weeks) and should have been merged sooner.",
+        "The answer recommends merging the default branch into the feature branch (not rebasing).",
+        "The answer suggests running git status and git diff to check the current state.",
+        "The answer uses proper branch naming format with type prefix in any examples.",
+        "The answer mentions verifying that all commits compile and tests pass after the merge."
+      ],
+      "why_skill_matters": "This task tests branch management rules around keeping branches short-lived, updating from the default branch before PRs, and using merge (not rebase) to preserve commit history."
+    },
+    {
+      "id": "git-workflow-b-5",
+      "title": "Investigate Who Changed Error Handling Logic",
+      "target_section": "History Operations",
+      "prompt": "We found a bug where our API returns a 500 error instead of 404 when a resource isn't found. The problematic code is on line 78 of `src/handlers/resource_handler.py`. The line reads `raise InternalServerError(e)` but it should catch `NotFoundError` specifically. I want to understand when this was introduced and by whom, so I can ask the author about the original intent.\n\nWhat git commands should I use to trace the history of this line? Provide the specific commands and explain what information each will give me.",
+      "rubric": [
+        "The answer recommends starting with git status and git diff to see current changes.",
+        "The answer recommends git blame to find line-by-line attribution for the specific file and line.",
+        "The answer recommends git log -S to find commits that added or removed the error handling pattern.",
+        "The answer provides specific command syntax for each recommended command.",
+        "The answer explains what information each command returns (author, commit hash, date, etc.)."
+      ],
+      "why_skill_matters": "This task tests whether the model recommends the right history investigation commands (blame, log -S) and follows the pattern of checking status/diff first."
+    },
+    {
+      "id": "git-workflow-b-6",
+      "title": "Split a Mixed Commit Before Pushing",
+      "target_section": "Commit Standards",
+      "prompt": "I staged and committed a large change that includes:\n- A bug fix for null pointer exceptions in the user profile loader\n- Updated spacing and indentation across 15 files (I ran prettier)\n- Added logging statements throughout the profile module\n- Renamed `getUserData` to `fetchUserProfile` for clarity\n\nI haven't pushed yet. I realize now this isn't ideal. How can I fix this? Explain the steps to split this into proper separate commits, including the git commands to undo and re-stage the changes appropriately.",
+      "rubric": [
+        "The answer confirms the current commit should be split into multiple commits for each logical change.",
+        "The answer separates the formatting/indentation changes into their own commit, distinct from logic changes.",
+        "The answer separates the bug fix, logging additions, and refactor (rename) into distinct commits.",
+        "The answer mentions verifying that each commit compiles and passes tests.",
+        "The answer provides specific git commands (git reset, git add -p, or similar) for splitting the changes."
+      ],
+      "why_skill_matters": "This task tests whether the model recognizes that formatting changes must never be mixed with logic changes, and can guide the user through splitting an already-committed but unpushed change."
+    },
+    {
+      "id": "git-workflow-b-7",
+      "title": "Create a Branch for a New Feature",
+      "target_section": "Branch Management",
+      "prompt": "I'm about to start work on a new feature that adds two-factor authentication to our login flow. The work will involve adding a new SMS verification service, updating the login UI, and modifying the session management logic. I'm currently on the main branch with a clean working directory.\n\nWhat should I name my branch, and what are the first steps I should take? Explain the naming convention and any considerations for keeping the branch manageable. Also, how should I handle the fact that this feature spans multiple components?",
+      "rubric": [
+        "The answer uses the correct branch naming format with type prefix (e.g., feat/two-factor-auth or feat/2fa-login).",
+        "The answer mentions that branches should be short-lived and merged within days, not weeks.",
+        "The answer suggests the feature may need to be split into multiple commits (or even branches) for each logical component.",
+        "The answer recommends separating the SMS service, UI updates, and session logic into distinct commits.",
+        "The answer mentions using git status to confirm a clean working directory before creating the branch."
+      ],
+      "why_skill_matters": "This task tests branch naming conventions and whether the model recognizes that a multi-component feature should still be split into logical commits within a well-named feature branch."
+    },
+    {
+      "id": "git-workflow-b-8",
+      "title": "Review Changes Before Committing",
+      "target_section": "History Operations",
+      "prompt": "I've made changes to fix a race condition in our message queue processor. I edited three files: `queue/processor.py`, `queue/processor_test.py`, and `config/settings.yaml`. I think I'm ready to commit, but I want to make sure I understand what I'm committing.\n\nWhat should I do before running git commit? List the specific commands and explain what to look for in the output. Also, explain how to verify that my fix is correct and that I'm not accidentally committing unrelated changes.",
+      "rubric": [
+        "The answer recommends running git status first to see which files have changed.",
+        "The answer recommends running git diff to review the actual changes before staging.",
+        "The answer mentions running tests to verify the fix works and nothing is broken.",
+        "The answer mentions verifying the code compiles before committing.",
+        "The answer checks whether the config change should be a separate commit from the logic fix.",
+        "The answer recommends git diff --staged after staging to review what will be committed."
+      ],
+      "why_skill_matters": "This task tests whether the model recommends the correct pre-commit workflow: status and diff to review changes, verifying tests pass, and checking whether the changes represent one logical unit or should be split."
+    }
+  ]
+}

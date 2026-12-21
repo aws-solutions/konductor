@@ -1,104 +1,107 @@
 {
   "format_version": 1,
   "skill": "plan-review",
-  "skill_md_sha256": "989e60e15d617d6c4f7008428b80023e5e26622724bfbacbd64b9f0936c25aea",
-  "request_context": "A request to critically evaluate a work plan or task breakdown before execution, judging whether it is clear and complete enough for someone to carry out.",
+  "skill_md_sha256": "70904925bf953a3fcda1d314d28f3ca806ee4d4e0c74f49a0e18368323c01eb3",
+  "request_context": "Requests to critically evaluate work plans before execution, assessing clarity, verifiability, context completeness, and big picture alignment.",
   "rules": [
     {
       "id": "plan-review-r01",
-      "source_quote": "The implementation direction in the plan is NOT NEGOTIABLE.",
+      "source_quote": "**You are a REVIEWER, not a DESIGNER.** The implementation direction in the plan is NOT NEGOTIABLE: a plan review that reopens direction stalls work the user has already decided. Evaluate whether the plan documents that direction clearly enough to execute, not whether the direction itself is correct.",
       "class": "useful",
-      "outcome": "The review judges whether the plan documents its chosen approach well enough to execute, and does not criticize or propose replacing the chosen technical approach itself.",
-      "why": "A reviewer who redesigns the plan oversteps the role and derails a review that should assess documentation quality.",
-      "scenario_hint": "Plan that picks a technical approach the reviewer might personally disagree with."
+      "outcome": "Assesses whether the plan is clear enough to execute without questioning or revisiting the implementation decisions already made by the user.",
+      "why": "Reopening direction debates wastes time and undermines decisions the user has already settled; the reviewer's job is clarity, not redesign.",
+      "scenario_hint": "A plan proposes using Redis for caching; the reviewer checks if this is documented clearly rather than arguing for Memcached instead."
     },
     {
       "id": "plan-review-r02",
-      "source_quote": "**Fail**: Task says \"implement X\" without pointing to reference code",
+      "source_quote": "### 1. CLARITY\n\n> Does each task specify WHERE to find implementation details?\n\n**Pass**: Task references specific files, patterns, or examples\n**Fail**: Task says \"implement X\" without pointing to reference code",
       "class": "useful",
-      "outcome": "Flags tasks that say what to build but do not point to specific files, functions, patterns or examples to follow, naming the affected tasks.",
-      "why": "Implementers cannot start without knowing where to look and end up guessing.",
-      "scenario_hint": "Plan with tasks like 'implement the export feature' and no pointers to existing code."
+      "outcome": "Checks that each task includes specific file paths, line numbers, function names, or pattern references rather than vague implementation instructions.",
+      "why": "Without concrete references, implementers must guess where and how to implement, leading to inconsistent results.",
+      "scenario_hint": "A task says 'update the authentication middleware' — reviewer checks if it specifies which file and what function to modify."
     },
     {
       "id": "plan-review-r03",
-      "source_quote": "No vague words like \"appropriate\", \"similar\", \"etc.\"",
+      "source_quote": "### 3. CONTEXT COMPLETENESS\n\n> Less than 10% guesswork required?\n\n**Pass**: Plan provides all information needed to implement\n**Fail**: Implementer must make assumptions or research",
       "class": "useful",
-      "outcome": "Calls out vague or undefined wording in tasks (such as 'appropriate', 'similar', 'standard pattern', 'handle edge cases') and asks for concrete specifics in its place.",
-      "why": "Vague phrasing hides scope and lets different implementers build different things.",
-      "scenario_hint": "Plan that says 'use the standard pattern' and 'handle edge cases'."
+      "outcome": "Evaluates whether the plan includes all dependencies, constraints, related files, potential conflicts, and side effects so implementers don't need to research.",
+      "why": "Missing context forces implementers to make assumptions that may be wrong, causing rework and bugs.",
+      "scenario_hint": "A task requires updating a shared utility — reviewer checks if the plan identifies all callers that might be affected."
     },
     {
       "id": "plan-review-r04",
-      "source_quote": "Commands to verify are specified (not \"run tests\")",
+      "source_quote": "### 4. BIG PICTURE\n\n> Clear purpose, background, and task flow?\n\n**Pass**: Reader understands WHY this work matters and HOW tasks connect\n**Fail**: Tasks are isolated steps without coherent narrative",
       "class": "useful",
-      "outcome": "Checks that each task has measurable pass/fail criteria with exact commands and expected results, and flags criteria like 'should work correctly' or 'run tests' as insufficient.",
-      "why": "Without concrete acceptance checks nobody can tell when a task is actually done.",
-      "scenario_hint": "Plan whose acceptance criteria are 'make sure authentication works'."
+      "outcome": "Ensures the plan states the objective upfront, shows logical task flow, identifies parallel opportunities, and makes the critical path clear.",
+      "why": "Without understanding how tasks connect and why they matter, implementers can't make good decisions when unexpected issues arise.",
+      "scenario_hint": "A plan lists 10 tasks — reviewer checks if it explains the goal and how tasks depend on each other."
     },
     {
       "id": "plan-review-r05",
-      "source_quote": "Edge cases have verification steps",
+      "source_quote": "When a plan references files, VERIFY they exist:\n\n1. Check if path exists (`ls <path>`)\n2. Check if referenced content exists (`grep -n \"pattern\" <path>`)\n3. Note any discrepancies in the review",
       "class": "useful",
-      "outcome": "Notes whether edge cases and failure scenarios have their own verification steps, not only the happy path.",
-      "why": "Unverified edge cases ship as bugs.",
-      "scenario_hint": "Plan with tests only for the main success flow."
+      "outcome": "Actually checks that referenced file paths exist and that referenced functions, classes, or patterns are found in those files.",
+      "why": "References to non-existent files or outdated paths will immediately block implementation.",
+      "scenario_hint": "A plan references 'src/utils/auth.js:validateToken' — reviewer runs ls and grep to confirm the file and function exist."
     },
     {
       "id": "plan-review-r06",
-      "source_quote": "Potential conflicts or side effects are noted",
+      "source_quote": "Any Fail caps the rating at ⭐⭐ (BLOCKED), or ⭐ if no criterion passes. With no Fail, use this list:\n\n- 4 Pass = ⭐⭐⭐⭐⭐\n- 3 Pass, 1 Partial = ⭐⭐⭐⭐\n- 2 Pass, 2 Partial = ⭐⭐⭐\n- 1 Pass, the rest Partial = ⭐⭐\n- 0 Pass = ⭐",
       "class": "useful",
-      "outcome": "Assesses whether the plan lists dependencies, constraints, other files that may need changes and possible side effects, and points out where the implementer would have to guess or research.",
-      "why": "Missing context forces assumptions that cause rework.",
-      "scenario_hint": "Plan that changes a shared module without mentioning dependents."
+      "outcome": "Calculates the star rating by scoring each criterion as Pass, Partial, or Fail, then applying the specified formula where any Fail caps the rating.",
+      "why": "A consistent scoring formula ensures reviews are objective and comparable across different plans.",
+      "scenario_hint": "Review gives 2 Pass and 2 Partial — reviewer assigns ⭐⭐⭐ with OKAY verdict."
     },
     {
       "id": "plan-review-r07",
-      "source_quote": "VERIFY they exist",
-      "class": "useful",
-      "outcome": "Actually checks that files, functions and paths cited in the plan exist, and reports any that are missing, renamed or not found in the referenced file.",
-      "why": "Plans citing nonexistent code mislead implementers and waste time.",
-      "scenario_hint": "Plan referencing a file path or function that has been renamed or never existed."
+      "source_quote": "1. Read the full plan — don't start reviewing until you've read everything\n2. Score each of the 4 criteria — go through checklists, note issues with task numbers\n3. Verify file references — check that referenced files and patterns exist\n4. Identify blocking issues — distinguish \"nice to have\" from \"must fix\"\n5. Calculate overall rating using the scoring formula\n6. Write verdict using the appropriate format (SHIP IT, OKAY or BLOCKED)",
+      "class": "style",
+      "outcome": "Follows a six-step workflow: read fully before reviewing, score all four criteria with task numbers, verify files, distinguish blocking from non-blocking issues, calculate rating, and write the verdict.",
+      "why": "A structured workflow ensures complete, consistent reviews that don't miss critical checks.",
+      "scenario_hint": "Reviewer starts evaluating immediately without reading the full plan — misses a dependency noted at the end that affects earlier tasks."
     },
     {
       "id": "plan-review-r08",
-      "source_quote": "Purpose/objective is stated upfront",
-      "class": "useful",
-      "outcome": "Evaluates whether the plan states its purpose and background, shows how tasks connect in a logical order, and identifies parallelizable work and the critical path.",
-      "why": "Isolated steps without a narrative leave readers unable to prioritize or sequence work.",
-      "scenario_hint": "Plan that is a bare list of tasks with no background."
+      "source_quote": "### SHIP IT Verdicts (⭐⭐⭐⭐⭐)\n\n```\n## VERDICT: SHIP IT ⭐⭐⭐⭐⭐\n### Summary: [1-2 sentence assessment]\n### Strengths: [what the plan does well]\n### Watch During Execution: [optional; risks that need no plan change]\n```",
+      "class": "style",
+      "outcome": "Formats verdicts with the exact heading structure, star rating, summary, strengths, and optional sections based on the verdict level.",
+      "why": "Consistent formatting makes reviews easy to scan and compare, and ensures the verdict is prominent.",
+      "scenario_hint": "A 5-star plan gets a SHIP IT verdict with summary, strengths, and execution watch items."
     },
     {
       "id": "plan-review-r09",
-      "source_quote": "Verdict contradicts the criteria scores (e.g., all Pass but rated ⭐⭐)",
-      "class": "useful",
-      "outcome": "The overall rating is consistent with the per-aspect results: all aspects fully met gives the top rating, one partial gives one below, and fewer fully met aspects give progressively lower ratings.",
-      "why": "An inconsistent rating undermines trust in the review.",
-      "scenario_hint": "Plan that fully meets three aspects and partially meets one."
+      "source_quote": "**CRITICAL (must fix):**\n\n- Review skips any of the 4 criteria\n- No star rating or verdict provided\n- Verdict contradicts the criteria scores (e.g., all Pass but rated ⭐⭐)",
+      "class": "style",
+      "outcome": "Ensures the review covers all four criteria, provides a star rating and verdict, and that the verdict matches the criteria scores.",
+      "why": "Missing criteria or contradictory ratings make the review itself unreliable and defeat the quality gate purpose.",
+      "scenario_hint": "A review gives all Pass scores but only ⭐⭐ rating — this is flagged as a critical error in the review itself."
     },
     {
       "id": "plan-review-r10",
-      "source_quote": "Blocking issues lack specific fix instructions",
-      "class": "useful",
-      "outcome": "Each serious problem states what is wrong and what specifically is needed to fix it, and must-fix problems are clearly separated from nice-to-have suggestions.",
-      "why": "Authors cannot act on a rejection that does not say how to fix it.",
-      "scenario_hint": "Plan that is rejected for multiple gaps."
+      "source_quote": "**IMPORTANT (should fix):**\n\n- File references not verified\n- Blocking issues lack specific fix instructions\n- No distinction between blocking and non-blocking concerns",
+      "class": "style",
+      "outcome": "Verifies file references, provides specific fix instructions for each blocking issue, and clearly distinguishes blocking from non-blocking concerns.",
+      "why": "Without these details, the review is less actionable and may miss blocking issues or create confusion.",
+      "scenario_hint": "A review lists 'vague tasks' as a problem but doesn't say which tasks or what would fix them."
     },
     {
       "id": "plan-review-r11",
-      "source_quote": "Review skips any of the 4 criteria",
-      "class": "generic",
-      "outcome": "The review covers all four aspects (clarity, verifiability, context completeness, overall purpose and flow) and gives a final star rating with a clear approve/reject verdict.",
-      "why": "A partial review or one without a verdict gives no decision to act on.",
-      "scenario_hint": "Any request to review a work plan."
-    },
-    {
-      "id": "plan-review-r12",
-      "source_quote": "## VERDICT: BLOCKED ⭐⭐",
-      "class": "style",
-      "outcome": "The verdict is stated as a heading with the decision word and star count, followed by a short summary and then strengths, concerns and suggestions for approvals, or blocking issues and a must-fix list for rejections.",
-      "why": "",
-      "scenario_hint": "Any request to review a work plan."
+      "source_quote": "Checklist:\n\n- Each task has specific file paths or patterns to follow\n- References to existing code include line numbers or function names\n- Technical terms are defined or exemplified\n- No vague words like \"appropriate\", \"similar\", \"etc.\"",
+      "class": "useful",
+      "outcome": "Uses the checklist to verify: file paths present, line numbers included for code references, terms defined, and vague words absent.",
+      "why": "The checklist makes the CLARITY criterion objective and consistent across different reviewers.",
+      "scenario_hint": "A task says 'update the appropriate handler' — reviewer flags 'appropriate' as vague and asks which handler."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "92fd3d2bce10459143bb52f31b9927a84b2c7009",
+    "subject": {
+      "sha256": "b595ac260f20e53ee25c21d13509352b2f5b128e8d76053c22e2da405e159e59",
+      "paths": [
+        "plan-review/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

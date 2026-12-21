@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "test-coverage-analysis",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:59.469Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "14e0cd930b1d304cb73bcba55a6b9c2f9ab3a73656492f921993acc0cea23656",
+  "scenarios": [
+    {
+      "id": "test-coverage-analysis-b-1",
+      "title": "Uses caller-supplied output directory for report without prompting",
+      "target_section": "Stage 1: Mode Selection & Context Gathering",
+      "prompt": "I need you to analyze test coverage for our payment processing service. A previous workflow has already determined the locations of all required documents and passed them to you: output_dir=/reports/coverage, stories_file=/docs/stories/payment-user-stories.md, test_plan_file=/docs/test-strategy.md, test_dir=/src/payment-service/tests, source_dir=/src/payment-service/src. The previous workflow wants a coverage report. Run the analysis and generate the report at the location the caller specified.",
+      "rubric": [
+        "Uses /reports/coverage as the output directory without asking the user for a file path",
+        "Uses /docs/stories/payment-user-stories.md as the stories file without searching",
+        "Uses /docs/test-strategy.md as the test plan file without searching",
+        "Uses /src/payment-service/tests as the test directory without searching",
+        "Uses /src/payment-service/src as the source directory without searching"
+      ],
+      "why_skill_matters": "When a calling SOP provides artifact paths, the skill must use them directly rather than searching or prompting. This prevents redundant work and ensures integration with automated workflows."
+    },
+    {
+      "id": "test-coverage-analysis-b-2",
+      "title": "Invokes subagents for parallel code analysis during gap identification",
+      "target_section": "Stage 7: Gap Identification",
+      "prompt": "We just completed a major refactoring of our inventory management module and need to identify test coverage gaps. The source code is in /src/inventory/ and tests are in /tests/inventory/. We have 45 source files and 12 test files. The previous stages identified that acceptance criteria 2.3, 3.1, and 4.5 lack explicit test references. Use the invokeSubAgent tool to analyze the codebase in parallel to find which behaviors are tested and which are missing. Generate a detailed gap report with specific file paths.",
+      "rubric": [
+        "Invokes subagents using the invokeSubAgent tool for code analysis",
+        "Runs multiple subagent analyses in parallel for different code types or areas",
+        "Provides file-specific results in the gap identification output",
+        "Consolidates results from all subagents into a unified gap list",
+        "Analyzes source files and test files separately using parallel subagents for each type"
+      ],
+      "why_skill_matters": "The skill uses Kiro's subagent capability to enable parallel, file-level analysis. This provides more precise gap identification than pattern-based scanning alone and scales better for large codebases."
+    },
+    {
+      "id": "test-coverage-analysis-b-3",
+      "title": "Runs readiness stages for deployment validation in readiness mode",
+      "target_section": "Stage 9: Readiness Assessment",
+      "prompt": "Our team is preparing to deploy version 2.4 of our customer API to production next week. We need a release readiness assessment. The API handles customer data, authentication, and billing operations. Our test pyramid shows 180 unit tests, 45 integration tests, and 12 E2E tests. We have acceptance criteria in /docs/releases/2.4/criteria.md and test plans in /docs/releases/2.4/test-plan.md. Determine if we are ready to ship, identify any blockers, and provide a pre-deployment checklist.",
+      "rubric": [
+        "Runs Stage 9 (Readiness Assessment) to evaluate deployment readiness",
+        "Applies coverage thresholds appropriate to the testing model",
+        "Runs Stage 10 (Risk Evaluation) to assess gap risks",
+        "Produces a readiness status determination (Ready/At Risk/Not Ready)",
+        "Checks quality gates including no failing tests, no critical gaps, and test quality score requirements"
+      ],
+      "why_skill_matters": "Readiness mode provides critical deployment validation by running additional stages that assess production preparedness. This helps teams avoid deploying code with untested critical paths or unacceptable risk levels."
+    },
+    {
+      "id": "test-coverage-analysis-b-4",
+      "title": "Skips stages appropriately for single PR lightweight analysis",
+      "target_section": "Scope and fallback",
+      "prompt": "Analyze test coverage for a single PR that modified the email notification module. The PR touches 3 files in /src/notifications/email/ and added 2 new test files. No NFR document exists for this module, and there is no system design document specific to notifications. We have a user stories file at /docs/stories/notifications.md. Provide a coverage analysis focused on what's tested and what's missing in this PR.",
+      "rubric": [
+        "Skips Stage 3 (Test Distribution Analysis) for single module/PR scope",
+        "Skips Stage 8 (Pattern Analysis) for single module/PR scope",
+        "Skips Stage 5 because no NFR document was found",
+        "Skips Stage 6 because no system design document was found",
+        "Runs Stage 0 and Stage 1 to establish testing philosophy and gather context"
+      ],
+      "why_skill_matters": "For small scopes like a single module or PR, the skill applies a lightweight fallback that reduces overhead by skipping stages that require broader context. This makes coverage analysis practical for incremental development workflows."
+    },
+    {
+      "id": "test-coverage-analysis-b-5",
+      "title": "Runs NFR and integration stages when documents are found in lightweight mode",
+      "target_section": "Scope and fallback",
+      "prompt": "Analyze test coverage for a single PR affecting the authentication module. The PR modified 4 files in /src/auth/. An NFR document exists at /docs/nfr/security-nfr.md specifying performance and security requirements. A system design document exists at /docs/architecture/auth-design.md describing integration with OAuth providers and the user database. Determine if the PR's tests cover the non-functional requirements and integration points.",
+      "rubric": [
+        "Runs Stage 5 because Stage 1 found an NFR document at the specified path",
+        "Runs Stage 6 because Stage 1 found a system design document at the specified path",
+        "Skips Stage 3 (Test Distribution Analysis) as inappropriate for single PR scope",
+        "Skips Stage 8 (Pattern Analysis) as inappropriate for single PR scope",
+        "Uses the caller-supplied artifact paths without searching or asking for alternatives"
+      ],
+      "why_skill_matters": "The lightweight fallback is conditional: it skips stages whose documents are absent but runs them when found. This ensures security and integration concerns are validated even for small changes when relevant documentation exists."
+    },
+    {
+      "id": "test-coverage-analysis-b-6",
+      "title": "Maps tests to criteria using all four strategies when explicit refs absent",
+      "target_section": "Stage 4: Functional Test Coverage Analysis",
+      "prompt": "Our order processing module has acceptance criteria that lack explicit test reference comments. The acceptance criteria include: 'AC-1.1: System shall validate order items against inventory availability', 'AC-1.2: System shall calculate order total including tax and shipping', and 'AC-2.1: System shall send order confirmation email within 30 seconds'. The test files are in /tests/order/ and include tests named 'test_inventory_check', 'calculate_total_with_tax', 'test_shipping_calculation', 'order_confirmation_notification', and 'test_email_delivery_timing'. Determine which tests cover which acceptance criteria.",
+      "rubric": [
+        "Uses Strategy 1 (explicit refs in comments) when available",
+        "Uses Strategy 2 (fuzzy name matching >70%) to match test_inventory_check to AC-1.1",
+        "Uses Strategy 3 (file location matching) to associate tests with features",
+        "Uses Strategy 4 (assertion behavior matching) to verify test-to-criteria alignment",
+        "Calculates and reports coverage percentage for acceptance criteria"
+      ],
+      "why_skill_matters": "When tests lack explicit references to acceptance criteria, the skill applies a fallback sequence of matching strategies. This multi-strategy approach maximizes coverage mapping accuracy even when test documentation is incomplete."
+    },
+    {
+      "id": "test-coverage-analysis-b-7",
+      "title": "Determines testing philosophy from architecture indicators",
+      "target_section": "Stage 0: Testing Philosophy Detection",
+      "prompt": "Analyze test coverage for our application. The codebase structure shows: /src/frontend/React components with Cypress test files, /src/backend/Node.js API routes with Jest unit tests, /tests/integration/API integration tests, and /tests/e2e/Cypress end-to-end tests. The frontend has 120 component files and 35 Cypress specs. The backend has 85 route files and 200 Jest unit tests. Integration tests make up 15% of the test suite. Determine what testing model this codebase follows and whether the test distribution aligns with best practices for this architecture type.",
+      "rubric": [
+        "Detects the testing philosophy/model based on architecture indicators",
+        "Identifies the appropriate model (Trophy for frontend-heavy, Pyramid for backend-heavy, etc.)",
+        "Compares current test distribution against the recommended model",
+        "Reports alignment status with specific distribution percentages",
+        "Stores the testing philosophy for use in subsequent stages"
+      ],
+      "why_skill_matters": "Testing philosophy detection establishes the foundation for coverage analysis. Different architectures require different test distribution patterns, and assessing alignment helps teams understand whether their test investment matches their application's needs."
+    },
+    {
+      "id": "test-coverage-analysis-b-8",
+      "title": "Runs actual test suite to get accurate test case counts",
+      "target_section": "Stage 2: Artifact Collection & Parsing",
+      "prompt": "Our Python project uses pytest. The test directory contains 28 test files. We need accurate test case counts for coverage analysis. Previous attempts to estimate coverage by counting test files gave inaccurate results because some files contain many test cases and others contain only a few. The project has a pytest configuration that supports collect-only mode. Get the actual number of test cases by running the test suite's collection mechanism rather than counting files.",
+      "rubric": [
+        "Runs the project's test command to get accurate test case counts",
+        "Uses collect-only mode when available to avoid executing tests",
+        "Reports test case count (not just file count) in the parsing results",
+        "Notes in the report if the suite cannot run and falls back to counting declarations",
+        "Parses acceptance criteria from user stories into structured format with requirement IDs"
+      ],
+      "why_skill_matters": "Test file counts can dramatically underrepresent or overrepresent actual test coverage. Running the test runner's collection mechanism provides accurate counts essential for meaningful coverage analysis and prevents misleading metrics."
+    }
+  ]
+}

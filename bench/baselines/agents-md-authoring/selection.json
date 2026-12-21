@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "agents-md-authoring",
+  "requests": [
+    {
+      "id": "agents-md-authoring-sel-load-0",
+      "prompt": "this repo has no instructions for AI agents at all. can you look at the Makefile, pyproject and CI config and write the root file coding agents read for project context?",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "agents-md-authoring-sel-load-1",
+      "prompt": "set up AGENTS.md for our TypeScript monorepo (pnpm, turbo, vitest) so Codex and Claude Code both pick up our conventions",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "agents-md-authoring-sel-load-2",
+      "prompt": "Claude Code isn't picking up our AGENTS.md. how do I wire it so it gets loaded, and make the Kiro agent read it too?",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "agents-md-authoring-sel-load-3",
+      "prompt": "We moved from jest to vitest and from npm to pnpm. Update the agent instructions file at the repo root to match, don't rewrite the whole thing",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "agents-md-authoring-sel-load-4",
+      "prompt": "onboard this repo for AI coding agents: overview, structure, build/test commands, PR conventions, and have them load .kiro/steering and our memory files at session start",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "agents-md-authoring-sel-none-10",
+      "prompt": "Write a README.md for this library with install steps, usage examples and badges",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "agents-md-authoring-sel-none-11",
+      "prompt": "Create a custom Claude Code subagent in .claude/agents/reviewer.md that reviews PRs",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "agents-md-authoring-sel-none-12",
+      "prompt": "add a SKILL.md for our deploy procedure under .claude/skills/deploy",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "agents-md-authoring-sel-none-13",
+      "prompt": "configure Claude Code permissions so it can run npm test without prompting",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "agents-md-authoring-sel-none-14",
+      "prompt": "write CONTRIBUTING.md describing our PR process for human contributors",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

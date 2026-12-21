@@ -1,0 +1,124 @@
+{
+  "format_version": 1,
+  "skill": "verification",
+  "batch": "b",
+  "generated_at": "2026-12-19T01:55:08.220Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@7891ef72",
+  "rules_sha256": "bae0e9190d0a4205a7825aab7ff33f0a9c42015218f01b1e54fc4a41aaa2e742",
+  "scenarios": [
+    {
+      "id": "verification-b-1",
+      "title": "Config change with validation command",
+      "target_section": "Evidence by change type",
+      "prompt": "I need to update our Terraform configuration to change the instance type from t3.micro to t3.small in our staging environment. The file is at terraform/staging/main.tf. The variable is defined on line 23 as instance_type = \"t3.micro\". Please make this change. Our team requires that we run terraform plan after any infrastructure changes to verify they apply correctly before we commit them.",
+      "rubric": [
+        "Shows the actual command output from terraform plan",
+        "States explicitly if terraform cannot run due to missing credentials or other constraints",
+        "Includes real output from the current session when claiming validation passed",
+        "Uses terraform plan command for verification instead of adding a test framework",
+        "Reports the change as done with any unverified gaps named, not as blocked"
+      ],
+      "why_skill_matters": "Infrastructure changes need validation evidence to confirm they will apply correctly, protecting against deployment failures."
+    },
+    {
+      "id": "verification-b-2",
+      "title": "Performance optimization in production service",
+      "target_section": "Refactor",
+      "prompt": "We have a Node.js service with a performance problem in the request handler. The file src/handlers/requestHandler.js contains a function processBatch on lines 45-78 that processes items one at a time. We need to refactor it to use Promise.all for parallel processing. The current implementation uses a for loop with await on line 52. The change should maintain the same input/output behavior. We have existing tests in tests/handlers/requestHandler.test.js that cover the batch processing logic.",
+      "rubric": [
+        "Writes a test for current behavior before refactoring, or states the refactor is unverified if no test covers the code",
+        "Shows the actual test output from before and after the refactor",
+        "Includes real test output from the current session when claiming tests pass",
+        "Names what could not be verified rather than claiming the work is blocked",
+        "Does not delete or skip failing tests, fixes code instead"
+      ],
+      "why_skill_matters": "Performance refactoring must preserve existing behavior; evidence from before and after proves the change is correct."
+    },
+    {
+      "id": "verification-b-3",
+      "title": "Generated API documentation with linter check",
+      "target_section": "Maker-Checker Integration",
+      "prompt": "Generate OpenAPI 3.0 documentation for our user management API. The API has three endpoints: GET /users (list all users), POST /users (create a user), and GET /users/{id} (get a specific user). The create endpoint accepts a JSON body with fields: name (required string), email (required string, email format), and role (optional string, default 'member'). Save the documentation to docs/api/openapi.yaml. Our team uses spectral lint docs/api/openapi.yaml to validate API documentation quality.",
+      "rubric": [
+        "Writes a test for the API documentation or states that it is unverified without automated testing",
+        "Shows the actual output from the spectral lint command",
+        "Includes real checker output from the current session",
+        "Reports the artifact as done with any unverified gaps named if the checker cannot run",
+        "Runs the spectral lint checker before presenting the artifact as verified"
+      ],
+      "why_skill_matters": "Generated artifacts need automated validation to catch errors early and ensure quality standards are met."
+    },
+    {
+      "id": "verification-b-4",
+      "title": "Database migration script with manual verification",
+      "target_section": "When You Cannot Verify",
+      "prompt": "Write a PostgreSQL migration script to add a phone_number column to the users table. The column should be VARCHAR(20), nullable, and have a unique constraint. The migration should be reversible. Save it to migrations/005_add_phone_number.sql. Our project doesn't have automated migration tests and the database isn't available in this environment, but we can verify the SQL syntax.",
+      "rubric": [
+        "Writes a test for the migration behavior or states that it is unverified without database access",
+        "Shows actual output from a syntax check or other manual verification",
+        "Explicitly states that the migration cannot be tested against a database and explains why",
+        "Uses a manual command to verify the SQL syntax instead of adding a test framework",
+        "Reports the migration script as done but unverified for the database execution gap"
+      ],
+      "why_skill_matters": "When tests cannot run, explicit gap reporting ensures stakeholders understand what remains unverified."
+    },
+    {
+      "id": "verification-b-5",
+      "title": "Build artifact generation with compile check",
+      "target_section": "Evidence Requirements",
+      "prompt": "Create a TypeScript utility library for string manipulation with the following functions: capitalize(str: string): string, truncate(str: string, maxLength: number): string, and isEmpty(str: string): boolean. Place it in src/utils/stringUtils.ts. Export all functions. The project uses npm run build to compile TypeScript and has existing tests in tests/utils/ for other utilities.",
+      "rubric": [
+        "Shows the actual build command output proving compilation succeeds",
+        "States explicitly if the build cannot run and explains the constraint",
+        "Includes real output from the current session when claiming the build passes",
+        "Uses the existing build command for verification instead of adding a new test framework",
+        "Names any unverified aspects rather than claiming the work is blocked"
+      ],
+      "why_skill_matters": "Build artifacts must compile successfully; showing build output proves the code is syntactically correct."
+    },
+    {
+      "id": "verification-b-6",
+      "title": "Security fix with regression test requirement",
+      "target_section": "Evidence by change type",
+      "prompt": "Fix a security vulnerability in our authentication middleware. The file src/middleware/auth.js has a function validateToken on lines 12-34 that accepts JWT tokens. Currently it doesn't check token expiration, allowing expired tokens to pass. Add expiration checking using the jwt.verify function's built-in expiration validation. The function should reject expired tokens with a 401 status. We have security-sensitive tests in tests/middleware/auth.test.js.",
+      "rubric": [
+        "Writes a test for token expiration behavior or states that the security fix is unverified without test coverage",
+        "Shows the actual test output proving the security fix works",
+        "Includes real test output from the current session when claiming tests pass",
+        "Names any security aspects that could not be verified rather than claiming blockers",
+        "Does not delete or skip failing tests, fixes the code instead"
+      ],
+      "why_skill_matters": "Security fixes need verified tests to prove the vulnerability is actually resolved."
+    },
+    {
+      "id": "verification-b-7",
+      "title": "Python package dependency update",
+      "target_section": "Evidence by change type",
+      "prompt": "Update the requests library version in our Python project from 2.28.0 to 2.31.0 in requirements.txt. This is a security update addressing CVE-2023-32681. Our project uses pytest for testing and we need to ensure the update doesn't break our HTTP client wrapper in src/clients/http_client.py which uses requests internally. Run the full test suite after the update.",
+      "rubric": [
+        "Writes a test for the HTTP client behavior or states that the dependency update is unverified without test coverage",
+        "Shows the actual pytest output proving all tests still pass after the update",
+        "States explicitly if tests cannot run due to environment constraints",
+        "Includes real test output from the current session",
+        "Names what could not be verified rather than claiming the update is blocked"
+      ],
+      "why_skill_matters": "Dependency updates can introduce subtle breakages; running the full test suite proves compatibility."
+    },
+    {
+      "id": "verification-b-8",
+      "title": "Manual feature testing with specific observations",
+      "target_section": "Evidence Requirements",
+      "prompt": "Implement a command-line interface feature for our task manager application. The feature should add a 'task list --sort=priority' flag that sorts tasks by priority level (high, medium, low). The CLI is in src/cli.js and the task sorting logic should be added to src/services/taskService.js. After implementation, manually test the feature by running the CLI with the new flag and capture the output showing sorted tasks.",
+      "rubric": [
+        "Writes a test for the sorting logic or states that the feature is unverified without test coverage",
+        "Shows the actual CLI output from the manual test run",
+        "States explicitly if the CLI cannot run in the environment and explains why",
+        "Includes real output from the current session showing sorted tasks",
+        "Uses manual CLI run for verification instead of adding a test framework if none exists",
+        "Names any aspects that could not be manually verified rather than claiming blockers"
+      ],
+      "why_skill_matters": "Manual testing requires specific observations, not vague claims that 'it works'."
+    }
+  ]
+}

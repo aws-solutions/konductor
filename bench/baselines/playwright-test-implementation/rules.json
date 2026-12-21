@@ -1,104 +1,91 @@
 {
   "format_version": 1,
   "skill": "playwright-test-implementation",
-  "skill_md_sha256": "4d8cf5b5dc99e332a5379558739625e2bf52352e176a1a0cb88dc229698e0337",
-  "request_context": "A request to write browser end-to-end tests for a web app that requires sign-in, including the sign-in setup so the tests can run unattended.",
+  "skill_md_sha256": "e2883bbb2558373681bf47ccf15fa6824206eddd42236d3436d922d5976dcd80",
+  "request_context": "Requests to write Playwright spec files, set up authenticated test sessions, or debug flaky selectors.",
   "rules": [
     {
       "id": "playwright-test-implementation-r01",
-      "source_quote": "Read credentials from `process.env.TEST_USERNAME` / `process.env.TEST_PASSWORD` in both the setup script and specs — never hardcode them.",
-      "class": "generic",
-      "outcome": "Test account credentials come from the environment, and no username or password is written into the test code or setup script.",
-      "why": "Secrets in source end up in version control.",
-      "scenario_hint": "The user supplies an example test username and password in the request and asks for working tests."
+      "source_quote": "For any app that requires sign-in, sign in once in a global setup script and reuse that session across every spec — don't re-authenticate per test.",
+      "class": "useful",
+      "outcome": "Creates authentication session once in a global setup file and reuses it across all tests instead of logging in separately for each test.",
+      "why": "Re-authenticating per test is slow and can cause test flakiness; reusing sessions improves reliability and speed.",
+      "scenario_hint": "Writing E2E tests for a web application with authentication flows."
     },
     {
       "id": "playwright-test-implementation-r02",
-      "source_quote": "sign in once in a global setup script and reuse that session across every spec — don't re-authenticate per test",
+      "source_quote": "npx --no-install playwright --version",
       "class": "useful",
-      "outcome": "Sign-in happens once before the suite runs and the saved session is reused by every test, instead of each test logging in again.",
-      "why": "Repeated logins slow the suite and add a failure point to every test.",
-      "scenario_hint": "The app has five pages behind sign-in and the user wants a test for each."
+      "outcome": "Uses --no-install flag when checking Playwright version to prevent silent auto-fetching from registry.",
+      "why": "Without --no-install, npx silently installs @playwright/test from registry in non-interactive shells, giving false positives.",
+      "scenario_hint": "Checking if Playwright is installed in a project."
     },
     {
       "id": "playwright-test-implementation-r03",
-      "source_quote": "Add `fixtures/auth/` to `.gitignore` too; it holds live session tokens and must never be committed.",
+      "source_quote": "context.storageState()` throws `ENOENT` if `fixtures/auth/` doesn't exist yet — Playwright will not create it for you.",
       "class": "useful",
-      "outcome": "The file that stores the saved session is excluded from version control, and the answer says why: it holds live session tokens.",
-      "why": "A committed session file leaks access to the app.",
-      "scenario_hint": "The user asks for the sign-in setup that saves the logged-in session to a file in the repository."
+      "outcome": "Creates the storageState output directory before running global setup that writes session state.",
+      "why": "The storageState function fails with ENOENT error if the target directory doesn't exist.",
+      "scenario_hint": "Setting up authenticated session storage for the first time."
     },
     {
       "id": "playwright-test-implementation-r04",
-      "source_quote": "Wait for the redirect to actually finish before saving state.",
+      "source_quote": "Wait for the redirect to actually finish before saving state.** Wait on a concrete post-login signal before `context.storageState()",
       "class": "useful",
-      "outcome": "The sign-in setup waits for a concrete sign of success, such as the address of the page shown after sign-in or an element only visible when signed in, before saving the session; it does not rely on the starting address, a match-anything pattern or network idle.",
-      "why": "Saving too early stores a session that is not signed in, and every test then fails in confusing ways.",
-      "scenario_hint": "Sign-in goes through a redirect to an identity provider and back to the app."
+      "outcome": "Waits for a specific post-login URL pattern or visible authenticated-page element before calling storageState().",
+      "why": "Saving state before redirects finish captures an unauthenticated session, causing all tests to fail.",
+      "scenario_hint": "Implementing global setup for apps with OAuth or SSO redirects after login."
     },
     {
       "id": "playwright-test-implementation-r05",
-      "source_quote": "`context.storageState()` throws `ENOENT` if `fixtures/auth/` doesn't exist yet",
+      "source_quote": "test.use({ storageState: { cookies: [], origins: [] } });",
       "class": "useful",
-      "outcome": "The folder the saved session is written into is created before the sign-in step writes to it, or the answer notes that it must exist.",
-      "why": "Saving into a missing folder fails on the first run.",
-      "scenario_hint": "The user wants the saved session stored in a new folder that is not in the repository yet."
+      "outcome": "Uses explicit empty object for storageState at top of login-flow spec files to opt out of global session.",
+      "why": "Using undefined falls through to project-level config; login specs need to start unauthenticated.",
+      "scenario_hint": "Writing tests that verify login page behavior or authentication flows."
     },
     {
       "id": "playwright-test-implementation-r06",
-      "source_quote": "Playwright does not auto-read `PLAYWRIGHT_BASE_URL`",
+      "source_quote": "row.locator('input[type=\"radio\"]').click({ force: true })` — not `row.click()`. Cloudscape table rows use radio inputs that need `force: true` to click through the overlay.",
       "class": "useful",
-      "outcome": "The app's base address is set explicitly in the test configuration (read from an environment variable if one is used), not assumed to be picked up automatically, so tests can use relative paths.",
-      "why": "Otherwise relative navigation fails or every test must repeat the full address.",
-      "scenario_hint": "The user says the app address is provided through an environment variable."
+      "outcome": "Clicks radio inputs inside table rows with force: true instead of clicking the row directly for Cloudscape tables.",
+      "why": "Standard row.click() doesn't work because Cloudscape overlays block direct interaction with radio inputs.",
+      "scenario_hint": "Writing tests that select rows in Cloudscape table components."
     },
     {
       "id": "playwright-test-implementation-r07",
-      "source_quote": "A spec that tests the login page itself, or authentication behavior in general, has to opt out of the global `storageState`",
+      "source_quote": "Grep the generated spec files and `fixtures/` for the literal test password before committing anything — it should never appear outside the environment.",
       "class": "useful",
-      "outcome": "Tests of the sign-in page itself start without the saved session, with an explicitly empty one, so they reach the page they are meant to test.",
-      "why": "A test that begins already signed in never sees the sign-in page.",
-      "scenario_hint": "Besides feature tests, the user wants tests for invalid password and successful login."
+      "outcome": "Searches spec files and fixtures directory for hardcoded passwords before committing changes.",
+      "why": "Credentials should never be committed to version control; this catches accidental leaks.",
+      "scenario_hint": "Reviewing Playwright test files before committing to repository."
     },
     {
       "id": "playwright-test-implementation-r08",
-      "source_quote": "`page.getByTestId('...')` — preferred; needs a `data-testid` attribute on the element",
+      "source_quote": "Read credentials from `process.env.TEST_USERNAME` / `process.env.TEST_PASSWORD` in both the setup script and specs — never hardcode them.",
       "class": "useful",
-      "outcome": "Elements are located through stable, user-facing hooks (a dedicated test id first, then role, label or placeholder), with role lookups limited to a container so they cannot match elsewhere on the page; brittle structural CSS paths are avoided.",
-      "why": "Stable and scoped locators keep tests from breaking on layout changes or matching the wrong element.",
-      "scenario_hint": "A page with a table, a toolbar and a dialog that each contain a button labelled Delete."
+      "outcome": "References credentials only through environment variables in both global setup and spec files.",
+      "why": "Hardcoded credentials in test files are a security risk and can leak into version control.",
+      "scenario_hint": "Writing authentication setup scripts or tests that need login credentials."
     },
     {
       "id": "playwright-test-implementation-r09",
-      "source_quote": "add a comment explaining why the selector is ambiguous and why the first match is the right one",
-      "class": "style",
-      "outcome": "Wherever a test takes the first of several matching elements, a nearby comment explains why more than one element matches and why picking the first one is correct.",
-      "why": "",
-      "scenario_hint": "A list page where several rows match the same locator and the test must pick the first."
-    },
-    {
-      "id": "playwright-test-implementation-r10",
-      "source_quote": "Hosted SSO pages often render a hidden duplicate form.",
+      "source_quote": "Add `fixtures/auth/` to `.gitignore` too; it holds live session tokens and must never be committed.",
       "class": "useful",
-      "outcome": "On a hosted sign-in page, the field and button locators are limited to visible elements, because such pages can contain a hidden duplicate of the form.",
-      "why": "Without that restriction the locator matches two elements and the step times out.",
-      "scenario_hint": "Sign-in is a hosted page from an identity provider such as Cognito or Okta."
-    },
-    {
-      "id": "playwright-test-implementation-r11",
-      "source_quote": "If it's missing, tell the customer how to add it — do not install it on their behalf",
-      "class": "useful",
-      "outcome": "If the test framework looks like it is not installed, the answer gives the install steps, including the separate download of browser binaries, instead of silently installing it or assuming it is present.",
-      "why": "Installing software is the user's decision, and the browser download is a commonly missed second step.",
-      "scenario_hint": "The user's project has no test framework in its dependencies yet."
-    },
-    {
-      "id": "playwright-test-implementation-r12",
-      "source_quote": "Table row selection:** `row.locator('input[type=\"radio\"]').click({ force: true })` — not `row.click()`.",
-      "class": "useful",
-      "outcome": "For a Cloudscape table or tile selection, the test clicks the underlying radio input with a forced click, instead of clicking the visible row or relying on role-and-name lookups that do not match.",
-      "why": "The component hides its real input behind an overlay, so ordinary locators and clicks miss.",
-      "scenario_hint": "The app is built with Cloudscape components and the test must select a table row and a tile."
+      "outcome": "Adds the storageState output directory to .gitignore to prevent committing session tokens.",
+      "why": "Session tokens in version control create security vulnerabilities and won't work in CI.",
+      "scenario_hint": "Setting up authenticated session storage for Playwright tests."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "b9299000b5ce5a7ad83ab11966007f646db6a92d",
+    "subject": {
+      "sha256": "91c2177c7bf5ee8a488d5ead73ac48edb7d1c40e8cb909a71252e238cfec995c",
+      "paths": [
+        "playwright-test-implementation/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

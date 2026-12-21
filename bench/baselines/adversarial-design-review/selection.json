@@ -3,10 +3,22 @@
   "skill": "adversarial-design-review",
   "requests": [
     {
+      "id": "adversarial-design-review-sel-load-0",
+      "prompt": "here's our design doc for the new notification fanout service (docs/design/notif-fanout.md). before it goes to the principal engineer next week i want someone to tear apart the architecture choices - every decision, every tradeoff. assume it's wrong and make me defend it",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
       "id": "adversarial-design-review-sel-load-1",
       "prompt": "Play devil's advocate on docs/design/payments-ledger-v2.md. We picked Aurora over DynamoDB and SQS over Kinesis and I'm not sure the justifications hold up. Classify whatever you find by how bad it is.",
       "expect": "load",
       "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "adversarial-design-review-sel-load-2",
+      "prompt": "can you poke holes in the decisions section of my HLD? file is design/hld-search-indexer.md, especially the 'Why a single region' part. i suspect the reasoning is circular but cant put my finger on it",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
     },
     {
       "id": "adversarial-design-review-sel-load-3",
@@ -21,18 +33,6 @@
       "note": "skill-evals queries.json #4"
     },
     {
-      "id": "adversarial-design-review-sel-load-7",
-      "prompt": "Pretend you're the most skeptical principal engineer in the org. Read design/feature-flags-service.md and go after each architectural choice: sync vs async, the cache layer, the multi-AZ claim. What breaks at 10x load?",
-      "expect": "load",
-      "note": "skill-evals queries.json #7"
-    },
-    {
-      "id": "adversarial-design-review-sel-load-8",
-      "prompt": "the trade-off section in my design (design/cdc-pipeline.md section 4) lists only cost and latency. challenge it - what dimensions are missing and are any of the claims about Kinesis shard limits actually wrong?",
-      "expect": "load",
-      "note": "skill-evals queries.json #8"
-    },
-    {
       "id": "adversarial-design-review-sel-none-10",
       "prompt": "do an adversarial review of the diff on my branch feat/rate-limiter - look for info disclosure in error responses and non-atomic dynamo writes in src/limiter/*.ts",
       "expect": "none",
@@ -45,22 +45,22 @@
       "note": "skill-evals queries.json #11"
     },
     {
+      "id": "adversarial-design-review-sel-none-12",
+      "prompt": "write me a design doc for a url shortener service: requirements, HLD, API, data model. save to docs/design/shortener.md",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "adversarial-design-review-sel-none-13",
+      "prompt": "Generate an ADR for our decision to move from REST polling to websockets for the dashboard. Template: context, decision, consequences. Put it in adr/0012-websockets.md",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
       "id": "adversarial-design-review-sel-none-14",
       "prompt": "build a STRIDE threat model for the architecture in docs/design/tenant-isolation.md, with trust boundaries and mitigations per component",
       "expect": "none",
       "note": "skill-evals queries.json #14"
-    },
-    {
-      "id": "adversarial-design-review-sel-none-15",
-      "prompt": "fact-check the claims in design/cdc-pipeline.md against AWS docs - service limits, pricing numbers, feature availability. give me a list of which claims are accurate vs wrong",
-      "expect": "none",
-      "note": "skill-evals queries.json #15"
-    },
-    {
-      "id": "adversarial-design-review-sel-none-16",
-      "prompt": "We can't decide between Step Functions and a plain SQS worker for the export job. Can you lay out the options and recommend one? There's no doc yet, just this question.",
-      "expect": "none",
-      "note": "skill-evals queries.json #16"
     }
   ]
 }

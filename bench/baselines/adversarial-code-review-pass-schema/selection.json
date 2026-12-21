@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-schema",
+  "requests": [
+    {
+      "id": "adversarial-code-review-pass-schema-sel-load-0",
+      "prompt": "only look at this diff through the contract lens: did we break the API for existing clients? we removed `total` from OrderResponse and renamed a couple of status values",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-sel-load-1",
+      "prompt": "is this PR backward compatible? new required header X-Tenant-Id, and price changed from string to number in the response",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-sel-load-2",
+      "prompt": "schema review of the migration diff: we added `region` to the User record on the write path. do the read paths handle old records that don't have it?",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-sel-load-3",
+      "prompt": "does anything in git diff main...HEAD change enum values or error codes our mobile clients pattern match on?",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-sel-load-4",
+      "prompt": "contract pass on PR 301: new route POST /v2/exports. is it registered with the authorizer and validation middleware, and does validation run before the side effect?",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-sel-none-10",
+      "prompt": "do the security pass on this diff: leaked stack traces, secrets, logged payloads",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-sel-none-11",
+      "prompt": "data integrity pass only: non-atomic multi-item writes and missing condition expressions",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-sel-none-12",
+      "prompt": "full adversarial review of PR 301 across every category",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-sel-none-13",
+      "prompt": "design the API schema in Smithy for the orders service",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-sel-none-14",
+      "prompt": "write a JSON schema for our config.yaml",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

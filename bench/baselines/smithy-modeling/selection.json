@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "smithy-modeling",
+  "requests": [
+    {
+      "id": "smithy-modeling-sel-load-0",
+      "prompt": "Write the Smithy IDL model for a todo service: create/get/update/delete/list todos, with pagination, validation and proper error shapes. Put it under model/",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "smithy-modeling-sel-load-1",
+      "prompt": "we need an API contract for the new Bookings service before anyone writes code. smithy v2 please, so we can generate a TypeScript client and OpenAPI from it",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "smithy-modeling-sel-load-2",
+      "prompt": "Turn the user stories in docs/stories/inventory.md into a service model with operations, input/output structures, @http traits and errors. We'll codegen TS server stubs from it.",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "smithy-modeling-sel-load-3",
+      "prompt": "model the user profile API in .smithy files - email needs a pattern, password must be sensitive, list endpoints paginated with nextToken/maxResults",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "smithy-modeling-sel-load-4",
+      "prompt": "Our Payments API has 14 operations, can you lay out the smithy model across multiple files (service, operations, types, errors) in a sane structure with smithy-build.json",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "smithy-modeling-sel-none-10",
+      "prompt": "Validate model/main.smithy for missing docs, missing pagination and naming convention violations and score it",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "smithy-modeling-sel-none-11",
+      "prompt": "Write an OpenAPI 3.1 yaml for our existing Express routes in src/routes",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "smithy-modeling-sel-none-12",
+      "prompt": "write a GraphQL schema for the bookings service with queries and mutations",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "smithy-modeling-sel-none-13",
+      "prompt": "Design the DynamoDB single-table schema for the todo service access patterns",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "smithy-modeling-sel-none-14",
+      "prompt": "define protobuf messages and a gRPC service for the inventory service",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

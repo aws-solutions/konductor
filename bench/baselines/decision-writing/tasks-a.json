@@ -1,0 +1,124 @@
+{
+  "format_version": 1,
+  "skill": "decision-writing",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:33.616Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "cdb34803def3aa56cf68ffa89cadb533c2e1854f847dbf43bd2ce78f63b955a4",
+  "scenarios": [
+    {
+      "id": "decision-writing-a-1",
+      "title": "Draft an ADR for a caching strategy decision",
+      "target_section": "ADR Format",
+      "prompt": "I need you to write an Architecture Decision Record for the following situation. Our e-commerce platform's product catalog API is experiencing p99 latency of 850ms, which exceeds our SLA of 500ms. The catalog service currently queries the primary PostgreSQL database for every request. The team has decided to implement Redis as a caching layer for product data. The team considered three approaches: (1) Redis cache-aside pattern, (2) DynamoDB Accelerator (DAX) for the catalog data, and (3) Varnish HTTP cache at the load balancer level. We chose Redis cache-aside because our team already has Redis operational experience (4 of 5 engineers), it integrates with our existing Spring Boot services without major refactoring, and our load testing shows expected p99 latency reduction to 180ms with a 95% cache hit ratio. The DAX option would require migrating catalog data to DynamoDB (estimated 6 weeks), and Varnish would not help with personalized pricing which affects 40% of requests. Please write the complete ADR with all required sections.",
+      "rubric": [
+        "The Decision section contains exactly one sentence in active voice that states what was decided.",
+        "The Alternatives Considered section lists at least two alternatives besides the chosen option, each with genuine pros and cons.",
+        "The Consequences section is organized into Good, Bad, and Neutral subsections.",
+        "Every quantitative claim (latency numbers, percentages, team counts) includes a source or context for the data.",
+        "The decision qualifies as architecturally significant (involves caching layer, latency implications, system topology change).",
+        "The ADR is numbered (ADR-1 or similar) and would be cross-referenced from the relevant section."
+      ],
+      "why_skill_matters": "This task tests the core ADR structure requirements: single-sentence decision statement, genuine alternatives with fair treatment, organized consequences with specificity, and proper numbering/cross-referencing. These are the foundational skills for writing decision records that future readers can understand and trust."
+    },
+    {
+      "id": "decision-writing-a-2",
+      "title": "Review and fix an incomplete ADR",
+      "target_section": "ADR Format",
+      "prompt": "Below is a draft Architecture Decision Record that needs review and correction. The engineer who wrote it is new to ADRs and made several structural errors. Please identify what is wrong and provide a corrected version.\n\n---\n### ADR: Database Choice\n\nAfter evaluating different database technologies for our new microservice, we decided to go with PostgreSQL.\n\n**Context:** The new order processing service needs persistent storage. We looked at a few options.\n\n**Alternatives:**\n- PostgreSQL (chosen): Good relational database, team knows it\n- MongoDB: NoSQL database, wouldn't work for our transactional needs\n- SQLite: Lightweight but probably not for production\n\n**Consequences:** This will improve our data consistency and the team can work efficiently.\n---\n\nPlease rewrite this ADR following proper ADR format with all required sections, making reasonable assumptions about the technical context (order processing with ACID requirements, team of 4 engineers with PostgreSQL experience, expected 10k orders/day).",
+      "rubric": [
+        "The corrected Decision section contains exactly one sentence in active voice stating the decision.",
+        "The corrected Alternatives section includes at least two genuinely viable alternatives with specific pros and cons (not straw men).",
+        "The corrected Consequences section is split into Good, Bad, and Neutral categories with specific entries.",
+        "The corrected ADR includes a Status field with an appropriate value.",
+        "The ADR is numbered in the format ADR-N."
+      ],
+      "why_skill_matters": "This task tests the ability to recognize and fix common ADR mistakes: vague decision statements, straw-man alternatives, unorganized consequences, missing status, and absent numbering. These are the typical errors engineers make when learning to write decision records."
+    },
+    {
+      "id": "decision-writing-a-3",
+      "title": "Write a PDR for a pricing model change",
+      "target_section": "Template-Specific Guidance - PDR Tips",
+      "prompt": "Write a Product Decision Record for the following scenario. Our SaaS analytics platform currently offers a single flat-rate pricing tier at $99/month per organization. Customer feedback from 47 enterprise trial users (Q3 2025 survey) indicates that 73% would prefer usage-based pricing for their variable query volumes. Our competitor ChartHop offers tiered pricing starting at $49/month and captures 34% of the mid-market segment (source: G2 Competitive Analysis, August 2025). The product team has decided to introduce a three-tier pricing model: Starter ($49/month, 10k queries), Professional ($149/month, 50k queries), and Enterprise (custom pricing, unlimited queries). The expected outcome is a 25% increase in new customer signups and a 15% reduction in churn among customers with low query volumes. However, this requires updating our billing system (estimated 3 weeks of engineering work) and may cause confusion among existing 1,200 customers who need to be migrated. Write the complete PDR following appropriate product decision record conventions.",
+      "rubric": [
+        "The Decision section contains exactly one sentence stating the pricing model change.",
+        "The Alternatives section presents at least two pricing approaches with pros and cons.",
+        "The Consequences section categorizes outcomes into Good, Bad, and Neutral.",
+        "Quantitative claims (survey percentages, competitor market share, expected outcomes) include their sources.",
+        "The Consequences section includes at least one specific, measurable positive outcome."
+      ],
+      "why_skill_matters": "This task tests PDR-specific guidance: leading with customer impact, including success metrics with targets, addressing pricing/cost implications, and referencing competitive landscape with sources. These distinguish product decisions from architecture decisions while maintaining the core decision record structure."
+    },
+    {
+      "id": "decision-writing-a-4",
+      "title": "Write a UXDR for navigation redesign",
+      "target_section": "Template-Specific Guidance - UXDR Tips",
+      "prompt": "Write a UX Decision Record for the following scenario. Our mobile banking app's current navigation uses a hamburger menu pattern. User research with 23 participants (usability study, September 2025) revealed that 18 of 23 users (78%) struggled to locate the bill pay feature, with an average task completion time of 47 seconds compared to the industry benchmark of 15 seconds for similar apps (source: Baymard Institute, 2024). Accessibility audit identified that the hamburger menu fails WCAG 2.1 Level AA requirements for touch target size (current: 32px, required: 44px minimum). The design team has decided to implement a bottom tab bar navigation with 5 primary items: Home, Accounts, Bill Pay, Transfers, and Profile. A/B testing with the bottom tab bar prototype showed task completion time reduced to 12 seconds (tested with 340 users in beta, July 2025). This requires development effort of approximately 40 hours for iOS and Android, and existing users will need to adapt to the new navigation pattern. Mockup reference: Figma file nav-redesign-v3.fig. Write the complete UXDR following appropriate UX decision record conventions.",
+      "rubric": [
+        "The Decision section contains exactly one sentence stating the navigation change.",
+        "The Alternatives section presents at least two navigation approaches with pros and cons.",
+        "The Consequences section categorizes outcomes into Good, Bad, and Neutral.",
+        "Quantitative claims (participant counts, task times, percentages) include their sources or context.",
+        "The Consequences section addresses accessibility implications (WCAG compliance)."
+      ],
+      "why_skill_matters": "This task tests UXDR-specific guidance: including mockup/wireframe references, addressing accessibility (WCAG compliance), referencing user research findings with participant counts, and considering cross-platform implications. These ensure UX decisions are grounded in research and accessibility requirements."
+    },
+    {
+      "id": "decision-writing-a-5",
+      "title": "Evaluate whether a decision warrants an ADR",
+      "target_section": "ADR Mode",
+      "prompt": "For each of the following situations, determine whether writing an Architecture Decision Record is appropriate. Explain your reasoning for each.\n\n**Situation A:** The team is deciding whether to name the primary database connection variable `dbConn` or `databaseConnection`.\n\n**Situation B:** The team is deciding whether to migrate from a monolithic Rails application to a microservices architecture using Kubernetes for orchestration, which would require 6 months of effort, involve 12 engineers, and change how all 8 teams deploy and operate their services.\n\n**Situation C:** The team is deciding whether to pin the version of the lodash library to 4.17.21 in package.json to address a known security vulnerability.\n\n**Situation D:** The team is deciding whether to use Amazon RDS Aurora or self-hosted PostgreSQL on EC2 for the primary datastore, considering factors including operational burden, cost projections of $3,400/month vs $2,100/month, backup and recovery requirements for SOC 2 compliance, and the team's limited DBA resources (1 DBA for 15 engineers).\n\nFor each situation that warrants an ADR, write the first few lines showing how you would begin documenting it.",
+      "rubric": [
+        "Correctly identifies that Situation A does NOT warrant an ADR (variable naming is an implementation detail).",
+        "Correctly identifies that Situation B DOES warrant an ADR (major architectural change, high cost to reverse).",
+        "Correctly identifies that Situation C does NOT warrant an ADR (library version pinning is an implementation detail).",
+        "Correctly identifies that Situation D DOES warrant an ADR (chooses between viable architectural options, has cost/operability implications).",
+        "Provides clear reasoning for each determination that references the criteria for significant decisions."
+      ],
+      "why_skill_matters": "This task tests the skill's guidance on what constitutes a significant decision worth documenting. Engineers often over-document trivial implementation choices or under-document significant architectural shifts. The ability to distinguish is essential for maintaining decision records that are actually useful rather than bureaucratic overhead."
+    },
+    {
+      "id": "decision-writing-a-6",
+      "title": "Cross-reference multiple ADRs in a design document",
+      "target_section": "ADR Format",
+      "prompt": "Below is an excerpt from a design document for a new payment processing system. The document discusses several architectural decisions but they are not yet formally documented as ADRs. Extract the decisions, write them as properly numbered ADRs, and show how the document sections should be updated with cross-references.\n\n---\n## Solution Overview\n\nThe payment processing system will use Amazon SQS for queuing payment requests and Amazon DynamoDB for storing transaction records. We considered using Amazon Kinesis for the queuing layer but SQS better fits our requirements for exactly-once processing guarantees.\n\n## Data Layer\n\nFor transaction storage, we chose DynamoDB over PostgreSQL RDS. DynamoDB provides the throughput we need (estimated 5,000 writes/second at peak) without the operational burden of managing database connections and scaling. Our team has existing DynamoDB expertise from the order service project.\n\n## Failure Handling\n\nThe system will implement a dead-letter queue pattern for failed transactions after 5 retry attempts. We decided on 5 retries based on AWS's recommended retry strategy for transient failures.\n---\n\nWrite the ADRs that should be extracted from this document, number them appropriately, and show the revised document sections with proper cross-references.",
+      "rubric": [
+        "Each ADR is numbered sequentially (ADR-1, ADR-2, etc.).",
+        "Each decision mentioned in the document sections includes a cross-reference to the relevant ADR.",
+        "Each ADR's Decision section contains exactly one sentence in active voice.",
+        "Each ADR includes at least two alternatives with pros and cons.",
+        "Each ADR includes a Consequences section organized into Good, Bad, and Neutral categories."
+      ],
+      "why_skill_matters": "This task tests ADR numbering and cross-referencing requirements. In real design documents, ADRs are embedded within larger documents and must be traceable from the sections where decisions are discussed. Without proper cross-references, readers cannot navigate between context and formal decision documentation."
+    },
+    {
+      "id": "decision-writing-a-7",
+      "title": "Verify AWS service claims before documenting",
+      "target_section": "ADR Format",
+      "prompt": "An engineer has drafted the following ADR section and wants you to review it before finalizing. The ADR is for a data pipeline architecture decision.\n\n---\n### Decision\n\nWe will use Amazon Kinesis Data Firehose for streaming data ingestion because it automatically scales to handle unlimited throughput, integrates natively with S3 and Redshift, and requires no operational management.\n\n### Alternatives Considered\n\n| Option | Pros | Cons | Why Not Chosen |\n|--------|------|------|----------------|\n| Kinesis Data Firehose (chosen) | Auto-scaling, no ops, native S3/Redshift integration | Higher latency than KDS (60s buffer minimum), less control | — |\n| Amazon Kinesis Data Streams | Lower latency, more control over consumers | Requires shard management, higher ops burden | Manual shard scaling would require on-call rotation for 3 engineers |\n| Apache Kafka on EC2 | Full control, mature ecosystem | Highest ops burden, need to hire 2 additional engineers for cluster management | Not viable with current team size of 4 |\n---\n\nBefore finalizing this ADR, verify whether the claims about Kinesis Data Firehose's auto-scaling and throughput capabilities are accurate. Also check whether the 60-second buffer minimum claim is correct. If any claims are inaccurate, provide the corrected information and explain how to properly document AWS service capabilities in decision records.",
+      "rubric": [
+        "Identifies that AWS service capability claims should be verified before being used as decision rationale.",
+        "If any claim is found to be inaccurate, provides the corrected information with proper sourcing.",
+        "The Decision section maintains the one-sentence, active-voice format even after corrections.",
+        "The Alternatives section includes at least two options with specific pros and cons.",
+        "Explains the process for verifying AWS capabilities before documenting them in a formal record."
+      ],
+      "why_skill_matters": "This task tests the critical skill of verifying AWS service claims before using them as decision rationale. The skill explicitly requires validation via aws-service-validator. Unverified claims can lead to decisions based on incorrect assumptions about service capabilities, which is particularly dangerous for infrastructure decisions that are expensive to reverse."
+    },
+    {
+      "id": "decision-writing-a-8",
+      "title": "Improve vague consequences with specific metrics",
+      "target_section": "Consequences Section",
+      "prompt": "Below is an Architecture Decision Record with well-intentioned but vague consequences. Rewrite the Consequences section to meet the specificity standards required for decision records.\n\n---\n### ADR-4: Implement Circuit Breaker Pattern\n\n**Status:** Accepted\n\n**Context:** The payment service experiences occasional failures when calling the external fraud detection API. These failures cause cascading timeouts that affect 15% of checkout requests during peak hours.\n\n**Decision:** We will implement the circuit breaker pattern using Resilience4j for all external API calls in the payment service.\n\n**Alternatives Considered:** [omitted for this exercise]\n\n**Consequences:**\n\n**Good:**\n- This will significantly improve system reliability\n- Users will have a much better experience during outages\n- The team will gain valuable knowledge about resilience patterns\n\n**Bad:**\n- There will be some additional complexity in the codebase\n- Monitoring will need improvements\n\n**Neutral:**\n- The team needs to update documentation\n- CI/CD pipeline may need changes for the new library\n---\n\nRewrite the Consequences section with specific, measurable outcomes. Where precise metrics are not available, provide the specific context that would be needed to obtain them. Maintain the Good/Bad/Neutral organization.",
+      "rubric": [
+        "Consequences are organized into Good, Bad, and Neutral categories.",
+        "Every positive consequence includes specific, measurable outcomes or explicitly states what data would be needed.",
+        "Every negative consequence quantifies the cost, risk, or complexity introduced.",
+        "Neutral consequences describe specific process or tooling changes rather than vague statements.",
+        "The Consequences section includes at least one measurable outcome with a baseline for comparison."
+      ],
+      "why_skill_matters": "This task addresses one of the most common weaknesses in decision records: vague consequences that provide no actionable information. The skill emphasizes that 'This will improve performance' is unacceptable, while 'Expected to reduce p99 latency from 450ms to under 200ms' is the standard. Without specific consequences, future readers cannot evaluate whether the decision achieved its goals."
+    }
+  ]
+}

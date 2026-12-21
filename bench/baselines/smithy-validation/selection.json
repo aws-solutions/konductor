@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "smithy-validation",
+  "requests": [
+    {
+      "id": "smithy-validation-sel-load-0",
+      "prompt": "here's our weather service smithy model in model/weather.smithy, can you review it before we hand it to the backend team? looking for missing constraints, errors, anything that'll bite us in codegen",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "smithy-validation-sel-load-1",
+      "prompt": "Review model/main.smithy for production readiness. In particular I'm worried we forgot @sensitive on some fields and that a couple of list operations don't paginate.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "smithy-validation-sel-load-2",
+      "prompt": "can u check the .smithy files under api-model/ for naming convention problems? i think someone used snake_case members and GET for a mutation",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "smithy-validation-sel-load-3",
+      "prompt": "We changed CreateOrderInput (added a required field, renamed customer_id) in smithy/orders.smithy. Is that a breaking change for existing clients, and what else in the model is off?",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "smithy-validation-sel-load-4",
+      "prompt": "Audit our Smithy IDL for the InventoryService: are the error shapes right (client vs server, httpError codes), is @auth applied, are strings constrained with @length/@pattern?",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "smithy-validation-sel-none-10",
+      "prompt": "Write a new Smithy model for a TodoService with CRUD operations, pagination on ListTodos, and proper error shapes. Put it in model/todo.smithy.",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "smithy-validation-sel-none-11",
+      "prompt": "review our OpenAPI 3.1 spec at api/openapi.yaml for missing error responses and inconsistent naming",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "smithy-validation-sel-none-12",
+      "prompt": "smithy-build is failing with 'Unable to find plugin typescript-client-codegen'. how do I fix my smithy-build.json and gradle setup?",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "smithy-validation-sel-none-13",
+      "prompt": "Review the protobuf definitions in proto/orders/v1/*.proto for backward compatibility before we bump to v2",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "smithy-validation-sel-none-14",
+      "prompt": "Our GraphQL schema in schema.graphql has grown messy. Review it for nullable fields, naming, and pagination patterns.",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "sprint-planning",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:56.795Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "cf2bc89ad6952e478c2ad97a6a4be5b1b9cdee698285e4fac07e1ac0685272d9",
+  "scenarios": [
+    {
+      "id": "sprint-planning-a-1",
+      "title": "Split oversized sprint item into leaf tasks",
+      "target_section": "Story Point Sizing",
+      "prompt": "I'm planning our next sprint and need help organizing the work. Our team of 4 engineers has a 2-week sprint with the default capacity per person. Here's the work we want to include:\n\n1. 'Migrate user authentication to OAuth 2.0' - This is a complex migration involving our API gateway, three backend services, and the web client. We estimated this at 8 points based on similar past work.\n2. 'Update CI pipeline to use cached dependencies' - 2 points\n3. 'Fix the timezone bug in the reporting dashboard' - 3 points\n\nPlease create a sprint plan that shows capacity tracking and organizes these items for our tracker.",
+      "rubric": [
+        "The 8-point OAuth migration is split into two or more leaf tasks, each 5 points or fewer.",
+        "The split is explicitly labeled as a proposal.",
+        "The plan presents all writes as a single numbered list for batch approval before any tracker writes.",
+        "Capacity tracking includes a running total with remaining capacity shown after each task.",
+        "Each sprint item includes a title, description, acceptance criteria, dependencies, and risk line where applicable."
+      ],
+      "why_skill_matters": "This task tests the core rule that oversized sprint items must be split before scheduling, preventing unrealistic commitments and enabling work to be shared across team members."
+    },
+    {
+      "id": "sprint-planning-a-2",
+      "title": "Keep parent containers out of sprint assignment",
+      "target_section": "Task Hierarchy",
+      "prompt": "Help me set up our Q1 initiative in the sprint tracker. We have an Epic called 'Customer Portal Redesign' that will span 3 sprints. Under it, there are several Stories, including one called 'User Profile Management' that should be completed this sprint. That story has 3 tasks: 'Design profile page mockups' (2 pts), 'Build profile API endpoints' (5 pts), and 'Implement profile UI components' (3 pts). We're a team of 3 with standard capacity.\n\nPlease show me how to organize this in our sprint plan and what should be assigned to the current sprint vs kept as containers.",
+      "rubric": [
+        "The Epic 'Customer Portal Redesign' is NOT assigned to the sprint.",
+        "The Story 'User Profile Management' is NOT assigned to the sprint.",
+        "Only the three leaf tasks under the story are assigned to the sprint.",
+        "The plan presents all writes as a numbered list for batch approval before executing.",
+        "Capacity tracking shows running totals with remaining capacity after each task is added."
+      ],
+      "why_skill_matters": "This task tests the hierarchy rule that prevents sprint assignment of parent containers, ensuring only actionable work items are committed to a sprint."
+    },
+    {
+      "id": "sprint-planning-a-3",
+      "title": "Mark unsized tasks without fabricating estimates",
+      "target_section": "Story Point Sizing",
+      "prompt": "I'm putting together our sprint plan and need help with capacity tracking. We have a team of 5 engineers with standard 10-point capacity each. Here's our candidate work:\n\n1. 'Implement password reset flow' - estimated at 5 points\n2. 'Add export-to-CSV feature for reports' - not yet estimated\n3. 'Upgrade PostgreSQL to version 15' - estimated at 3 points\n4. 'Write API documentation for v2 endpoints' - not yet estimated\n5. 'Fix memory leak in worker process' - estimated at 2 points\n\nPlease show me the sprint capacity calculation and what we can commit to. We want to be realistic about what fits.",
+      "rubric": [
+        "The two unsized tasks are marked 'needs estimate' or equivalent.",
+        "The capacity tally is labeled 'partial - known estimates only' or equivalent.",
+        "The plan does not state the sprint 'fits' or is complete because unsized tasks remain.",
+        "The unsized tasks are excluded from the point tally.",
+        "The plan presents all writes as a numbered list for batch approval before any tracker writes."
+      ],
+      "why_skill_matters": "This task tests that the assistant does not fabricate estimates for unsized work, preventing false confidence in sprint capacity and prompting the team to provide missing estimates."
+    },
+    {
+      "id": "sprint-planning-a-4",
+      "title": "Reduce capacity for team member time off",
+      "target_section": "Session Start",
+      "prompt": "I need to plan Sprint 24 for our backend team. We have 3 engineers: Alex is out for 2 days for a conference, Jordan has no time off, and Sam is taking a full week (5 days) of vacation during the sprint. Our standard policy is 10 points per person and we run 2-week sprints where 1 point equals 1 work day.\n\nHere's our work backlog:\n1. 'Refactor payment processing module' - 5 points\n2. 'Add rate limiting to public API' - 3 points\n3. 'Update database connection pooling' - 2 points\n4. 'Investigate slow query in order history' - 3 points\n\nPlease calculate our actual capacity and show whether this work fits.",
+      "rubric": [
+        "Alex's capacity is correctly reduced from 10 to 8 points for 2 days off.",
+        "Sam's capacity is correctly reduced from 10 to 5 points for 5 days off.",
+        "Total team capacity is calculated as 8 + 10 + 5 = 23 points.",
+        "Capacity tracking shows running totals with remaining capacity.",
+        "The plan presents all writes as a numbered list for batch approval before executing."
+      ],
+      "why_skill_matters": "This task tests accurate capacity adjustment for time off, ensuring sprint plans reflect actual available effort rather than theoretical capacity."
+    },
+    {
+      "id": "sprint-planning-a-5",
+      "title": "Present batch approval for all writes",
+      "target_section": "Batch Approval",
+      "prompt": "I've got our sprint work finalized and ready to add to our tracker. We have a team of 2 with standard capacity, working on these tasks for Sprint 15:\n\n1. 'Set up staging environment variables' - 1 point - assign to Maya - due Jan 10\n2. 'Build webhook receiver endpoint' - 3 points - assign to Maya - due Jan 12\n3. 'Create webhook delivery retry logic' - 2 points - assign to Chris - due Jan 14\n4. 'Add webhook integration tests' - 2 points - assign to Chris - due Jan 15\n\nWe're adding to the 'Sprint 15' section. Please prepare this for the tracker so I can review before you create anything.",
+      "rubric": [
+        "The plan presents all writes as a single numbered list.",
+        "Each write includes all required values: task data, assignee, due date, points, and section/container ID.",
+        "The plan explicitly states that nothing has been written yet.",
+        "The plan requests batch approval rather than per-item permission.",
+        "Capacity tracking shows running totals with remaining capacity after each task."
+      ],
+      "why_skill_matters": "This task tests the batch approval workflow that lets users review all planned writes at once, reducing friction while maintaining user control over tracker modifications."
+    },
+    {
+      "id": "sprint-planning-a-6",
+      "title": "Format tasks tracker-ready with all required fields",
+      "target_section": "Task Creation",
+      "prompt": "We're adding a critical task to our sprint and need it formatted properly for our project tracker. The task is:\n\n'Database schema migration for user preferences'\n\nThis migration will add a new user_preferences table and modify the existing users table to add a preferences_json column. Source ticket is DEVOPS-4321 at https://jira.company.com/browse/DEVOPS-4321. This is risky because if the migration fails, we could have corrupted user data that requires manual database intervention to fix. It depends on the database backup task being completed first. Acceptance criteria: users can save preferences, preferences persist across sessions, rollback script tested in staging. Assign to Taylor, 3 points, due Feb 8.\n\nPlease write this task tracker-ready.",
+      "rubric": [
+        "The task has a clear title.",
+        "The task has a one-line description.",
+        "The task has acceptance criteria listed.",
+        "The task states what must land first (the database backup task).",
+        "The task has a risk line noting the data corruption concern."
+      ],
+      "why_skill_matters": "This task tests complete task formatting with all required fields, ensuring tasks are ready for tracker import with dependencies and risks properly documented."
+    },
+    {
+      "id": "sprint-planning-a-7",
+      "title": "Keep deferred backlog items intact",
+      "target_section": "Story Point Sizing",
+      "prompt": "We're planning Sprint 8 with a team of 4 at standard capacity. Here's our prioritized backlog:\n\n1. 'Implement two-factor authentication' - 8 points - MUST include this sprint for compliance deadline\n2. 'Add dark mode to web app' - 5 points - want in sprint if possible\n3. 'Optimize image compression pipeline' - 3 points - nice to have\n4. 'Create admin audit log viewer' - 5 points - can wait for next sprint\n5. 'Update dependency versions' - 2 points - low priority\n\nPlease plan this sprint, showing what fits in capacity and what gets deferred. Make sure you handle the 8-point item appropriately since it has a hard deadline.",
+      "rubric": [
+        "The 8-point two-factor authentication task is split into leaf tasks of 5 or fewer points each.",
+        "Deferred items like 'Create admin audit log viewer' are kept whole in the backlog.",
+        "The plan does not create placeholder subtasks for deferred work.",
+        "The plan presents all writes as a numbered list for batch approval.",
+        "Capacity tracking shows running totals with remaining capacity after each task."
+      ],
+      "why_skill_matters": "This task tests the rule that deferred work stays intact while sprint items are split, preventing premature decomposition of backlog items that may change before scheduling."
+    },
+    {
+      "id": "sprint-planning-a-8",
+      "title": "Preserve user-provided estimates on parent items",
+      "target_section": "Story Point Sizing",
+      "prompt": "I need help planning Sprint 12 for our 3-person team. I've already sized our work based on historical velocity:\n\n1. 'Search Infrastructure Overhaul' (this is an Epic) - I've estimated this at 13 points total based on similar past work. It includes search index optimization, query performance tuning, and relevance ranking improvements.\n2. 'Add user notification preferences' - 3 points\n3. 'Fix PDF generation timeout' - 2 points\n\nThe Search Infrastructure Epic is our main focus. I want to keep my 13-point estimate on it since that's what we've budgeted. Please show me a sprint plan with capacity tracking.",
+      "rubric": [
+        "The user's 13-point estimate on the Search Infrastructure Epic is preserved on the parent item.",
+        "The assistant does not replace the parent estimate with child estimates it created.",
+        "The 13-point epic is proposed to be split since it exceeds 5 points and is going into the sprint.",
+        "Capacity tracking shows running totals with the partial label while the epic remains unsized at the leaf level.",
+        "The plan presents all writes as a numbered list for batch approval before any tracker writes."
+      ],
+      "why_skill_matters": "This task tests that user-provided estimates are preserved exactly, respecting team sizing decisions while still applying the split rule for oversized sprint items."
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "format_version": 1,
+  "skill": "historical-issues-registry",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:42.833Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "d211795dcedc4d9f476fbee09b7083328a9a0b3cce95d216bae22788f14695db",
+  "scenarios": [
+    {
+      "id": "historical-issues-registry-a-1",
+      "title": "Suppress Finding Matching Rejected Historical Thread",
+      "target_section": "Filter phase",
+      "prompt": "You are processing code review findings for revision 4 of a pull request. The prior review history shows the following resolved thread from revision 2: Thread ID T-2847 on file src/handlers/payment.ts at line 156, with text \"Security: Missing input validation on payment amount allows negative values.\" The thread has a reply from the CR author: \"This is intentional - we support refunds through negative payments.\" A reviewer replied: \"I see, that's a valid design choice for refund handling. Not a security issue.\" The thread is marked resolved. A new automated finding has been generated for this revision: File src/handlers/payment.ts at line 158, text \"Security: Missing validation on payment amount parameter permits negative values.\" Should this finding be surfaced or suppressed? Explain your reasoning and state what you would output.",
+      "rubric": [
+        "The new finding is suppressed because the historical thread has a resolution of rejected.",
+        "The finding matches on all three required components: file path fuzzy-matches, line number within tolerance, and semantic fingerprint matches.",
+        "The line number match is accepted because 158 is within ±20 lines of the historical line 156.",
+        "The historical thread is classified as rejected because a non-author reviewer affirmed the finding does not need to be fixed.",
+        "The historical thread is loaded and processed because it has a valid file:line anchor."
+      ],
+      "why_skill_matters": "This tests the core suppression logic for rejected findings, which prevents re-posting findings that a reviewer has already affirmed as not requiring changes."
+    },
+    {
+      "id": "historical-issues-registry-a-2",
+      "title": "Surface Regression with Null Revision Field",
+      "target_section": "Filter phase",
+      "prompt": "You are processing code review findings for revision 5 of a pull request. The platform API does not expose revision numbers on comment threads. Prior review history shows: Thread ID T-1092 on file api/routes/user.go at line 89, text \"Data Integrity: Missing nil check before dereferencing user pointer.\" The thread is marked resolved with no author replies. A new automated finding has been generated: File api/routes/user.go at line 87, text \"Data Integrity: Missing nil guard before dereferencing user pointer causes potential panic.\" How should this finding be handled? State your decision, the rationale, and the exact tag text if any.",
+      "rubric": [
+        "The new finding is surfaced, not suppressed, because the historical resolution is fixed and the finding represents a regression.",
+        "The tag uses the unqualified wording \"regressed since a prior fix\" because the revision field is null.",
+        "The semantic fingerprint matches because both findings share category 'Data Integrity' and the defect phrases are substantially similar.",
+        "The thread is loaded and processed because it has a file:line anchor.",
+        "Line 87 is within ±20 lines of the historical line 89."
+      ],
+      "why_skill_matters": "This tests the critical regression-detection logic when revision information is unavailable, ensuring regressions are surfaced with honest unqualified wording rather than fabricated revision numbers."
+    },
+    {
+      "id": "historical-issues-registry-a-3",
+      "title": "Require All Three Matching Components",
+      "target_section": "Matching Protocol",
+      "prompt": "You are filtering candidate findings against historical review state. A historical thread from revision 1 shows: Thread ID T-4421 on file src/utils/parser.js at line 203, text \"Schema/Contract: Missing type coercion on config.value before API call.\" Resolution is wontfix. A new candidate finding: File src/utils/parser.js at line 203, text \"Security: Exposed credentials in error message.\" A second candidate finding: File src/auth/oauth.ts at line 203, text \"Schema/Contract: Missing type coercion on config.value before API call.\" For each candidate, determine if it matches the historical thread and explain what matching rule applies.",
+      "rubric": [
+        "The first candidate does not match because the semantic fingerprint differs - the category and defect phrase are different even though file and line match exactly.",
+        "The second candidate does not match because the file path does not fuzzy-match - different basename with no shared suffix pattern.",
+        "Line number 203 is within tolerance for any historical line in that range.",
+        "Neither finding is suppressed because neither matches all three required components.",
+        "The historical thread is loaded and processed because it has a valid file:line anchor."
+      ],
+      "why_skill_matters": "This tests the three-component matching rule, demonstrating that matching on only one or two components is insufficient and prevents both false positives and false negatives in finding deduplication."
+    },
+    {
+      "id": "historical-issues-registry-a-4",
+      "title": "Classify Author-Only Thread as Unresolved",
+      "target_section": "Resolution classification",
+      "prompt": "You are loading historical review state for revision 3 of a pull request. A prior thread from revision 1 shows: Thread ID T-7733 on file lib/database/connection.py at line 45, text \"Security: SQL injection vulnerability in query construction.\" The thread has one reply from the CR author: \"This is not SQL injection - the input is sanitized upstream.\" No other replies exist. The thread is marked resolved. How should this thread be classified, and what is the impact on a matching new finding?",
+      "rubric": [
+        "The thread is classified as unresolved because no non-author reviewer replied to affirm the author's claim.",
+        "The classification defaults to unresolved rather than rejected because silence from other reviewers does not constitute agreement.",
+        "A matching new finding would be surfaced with a 'carried over' tag rather than suppressed.",
+        "The thread is loaded because it has a file:line anchor.",
+        "A matching finding would have its line number evaluated against historical line 45 with ±20 line tolerance."
+      ],
+      "why_skill_matters": "This tests the critical security safeguard that prevents CR authors from unilaterally vetoing findings by asserting they are invalid and receiving no pushback - silence is not authorization."
+    },
+    {
+      "id": "historical-issues-registry-a-5",
+      "title": "Carry Over Unresolved Finding with Revision",
+      "target_section": "Filter phase",
+      "prompt": "You are processing findings for revision 6. Prior history shows: Thread ID T-5567 on file services/notification/sender.rs at line 312, text \"Data Integrity: Unconditional overwrite of recipient list loses prior recipients.\" Posted on revision 2. Thread has no replies and is marked unresolved. A new candidate finding: File services/notification/sender.rs at line 314, text \"Data Integrity: Unconditional overwrite of recipient list causes data loss.\" Should this finding be surfaced or suppressed? Provide the exact output text.",
+      "rubric": [
+        "The finding is surfaced, not suppressed, because the historical resolution is unresolved.",
+        "The finding matches on all three components: file path fuzzy-matches, line number within tolerance, and semantic fingerprint matches.",
+        "Line 314 is within ±20 lines of historical line 312.",
+        "The tag reads \"carried over from revision 2\" using the historical thread's revision field.",
+        "The historical thread is loaded and processed because it has a valid file:line anchor."
+      ],
+      "why_skill_matters": "This tests the carried-over logic for unresolved findings, ensuring reviewers see that a finding was raised before and never addressed rather than treating it as new noise."
+    },
+    {
+      "id": "historical-issues-registry-a-6",
+      "title": "Ignore Meta Discussion Without File Anchor",
+      "target_section": "Load phase",
+      "prompt": "You are loading historical review state for a pull request that has gone through multiple revisions. The platform API returns the following prior threads: Thread T-1001: file=null, line=null, text \"Can we split this into smaller commits?\" Thread T-1002: file=\"src/main.ts\", line=45, text \"Schema/Contract: Missing return type annotation.\" Thread T-1003: file=null, line=null, text \"LGTM overall, just the one issue above.\" Thread T-1004: file=\"src/utils.ts\", line=12, text \"Security: Hardcoded API key in source code.\" Which threads should be loaded as historical findings for the filter phase, and why?",
+      "rubric": [
+        "Thread T-1001 is ignored because it has no file:line anchor and is meta discussion.",
+        "Thread T-1003 is ignored because it has no file:line anchor and is meta discussion.",
+        "Thread T-1002 is loaded because it has a valid file:line anchor.",
+        "Thread T-1004 is loaded because it has a valid file:line anchor.",
+        "Threads T-1002 and T-1004 will have their semantic fingerprints computed for matching in the filter phase."
+      ],
+      "why_skill_matters": "This tests the load phase rule that meta discussion threads without file anchors are excluded from the fingerprint registry, keeping the filter focused on actionable findings."
+    },
+    {
+      "id": "historical-issues-registry-a-8",
+      "title": "Fuzzy Match File Path on Rename",
+      "target_section": "Matching Protocol",
+      "prompt": "You are filtering candidate findings. A historical thread from revision 2: Thread T-8812, file \"components/UserCard.jsx\", line 34, text \"Schema/Contract: Missing propTypes definition for userData prop.\" Resolution is wontfix. A candidate finding on revision 4: File \"components/Profile/UserCard.jsx\" at line 36, text \"Schema/Contract: Missing propTypes definition for userData prop.\" The file was moved to a Profile subdirectory. A second candidate: File \"components/UserProfileCard.jsx\" at line 36, text \"Schema/Contract: Missing propTypes definition for userData prop.\" The file was renamed. Which candidates match the historical thread?",
+      "rubric": [
+        "The first candidate matches because the file path fuzzy-matches: basename 'UserCard.jsx' is identical.",
+        "The second candidate matches because the file path fuzzy-matches: the suffix 'Card.jsx' matches as a shared suffix pattern.",
+        "Both candidates have line numbers within ±20 lines of the historical line 34.",
+        "Both candidates match on all three components: file path fuzzy-match, line number tolerance, and identical semantic fingerprint.",
+        "Both findings would be suppressed because the historical resolution is wontfix and the matches are valid."
+      ],
+      "why_skill_matters": "This tests the fuzzy file path matching rules for moved and renamed files, ensuring that legitimate finding matches are not lost due to directory restructuring or file renaming."
+    }
+  ]
+}

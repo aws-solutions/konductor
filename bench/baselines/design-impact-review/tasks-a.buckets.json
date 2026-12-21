@@ -1,0 +1,235 @@
+{
+  "format_version": 1,
+  "skill": "design-impact-review",
+  "batch": "a",
+  "rules": {
+    "design-impact-review-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-impact-review-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-impact-review-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-impact-review-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-impact-review-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-impact-review-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-impact-review-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-impact-review-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-impact-review-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "design-impact-review-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "design-impact-review-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r08"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r05"
+      }
+    },
+    "design-impact-review-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r08"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r06"
+      }
+    },
+    "design-impact-review-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r05"
+      }
+    },
+    "design-impact-review-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r06"
+      }
+    },
+    "design-impact-review-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r05"
+      }
+    },
+    "design-impact-review-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r08"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r08"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r06"
+      }
+    },
+    "design-impact-review-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r09"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r09"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r10"
+      }
+    },
+    "design-impact-review-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r10"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "design-impact-review-r05"
+      }
+    }
+  }
+}

@@ -1,104 +1,107 @@
 {
   "format_version": 1,
   "skill": "constraints",
-  "skill_md_sha256": "59ffdd935f0a00dc4f7a941b1e6300be64907e2a44a9c17582875431c8f32466",
-  "request_context": "A request to an AI engineering assistant to produce, change, review or debug code and technical artifacts, where the answer must be validated and reported reliably.",
+  "skill_md_sha256": "497518fcedef387b6bf0516c90aaf2de499c9bf7649def80db4c903d01279708",
+  "request_context": "Requests to apply mandatory quality gates and failure recovery protocols across all development tasks.",
   "rules": [
     {
       "id": "constraints-r01",
-      "source_quote": "generate artifact → validate with the corresponding checker skill before presenting to the user",
+      "source_quote": "Read before edit**: see Engineering practices in the core rules",
       "class": "useful",
-      "outcome": "The generated artifact is accompanied by the result of an independent validation pass against its type's quality criteria, and any problems found are fixed or disclosed before it is presented.",
-      "why": "Unvalidated output reaches the user with defects that a second review would have caught.",
-      "scenario_hint": "Request to generate a configuration, spec or code artifact that the user will use directly."
+      "outcome": "Reads relevant files before making any edits to understand existing code patterns and context.",
+      "why": "Prevents accidental breakage from modifying code without understanding dependencies or existing behavior.",
+      "scenario_hint": "A developer asks to fix a bug in a module they haven't seen before."
     },
     {
       "id": "constraints-r02",
-      "source_quote": "Always present findings as CRITICAL → IMPORTANT → SUGGESTION",
+      "source_quote": "Follow existing patterns**: see Engineering practices and Writing habits in the core rules",
       "class": "useful",
-      "outcome": "Findings are ordered from most to least severe, with blocking problems listed before should-fix items and optional improvements last.",
-      "why": "Readers may miss the serious problems if they are buried among minor ones.",
-      "scenario_hint": "Request to review code or a design that has issues of mixed severity."
+      "outcome": "Matches the coding style, naming conventions, and architectural patterns already present in the codebase.",
+      "why": "Maintains consistency and readability across the codebase, reducing cognitive load for future maintainers.",
+      "scenario_hint": "Adding a new API endpoint in an existing service with established conventions."
     },
     {
       "id": "constraints-r03",
-      "source_quote": "After 2 failed fix attempts for the same error, **STOP**. Do not attempt a third fix.",
+      "source_quote": "Explain the root cause chain: root cause → intermediate effects → observed symptom",
       "class": "useful",
-      "outcome": "After two fixes for the same error have failed, the assistant does not try another fix straight away and instead investigates the cause before proposing anything.",
-      "why": "Repeated blind fixes waste effort and can pile up new breakage.",
-      "scenario_hint": "Debugging session where two attempted fixes for the same error have already failed."
+      "outcome": "Documents the full causal chain from underlying problem to visible symptom before proposing a fix.",
+      "why": "Ensures understanding of the problem space and helps others learn from the debugging process.",
+      "scenario_hint": "After hitting the circuit breaker on failed fix attempts for a bug."
     },
     {
       "id": "constraints-r04",
-      "source_quote": "Explain the root cause chain: root cause → intermediate effects → observed symptom",
+      "source_quote": "Any NEVER DO rule violated (see the core rules)",
       "class": "useful",
-      "outcome": "The explanation traces the underlying cause through the intermediate effects to the symptom the user saw, before the new fix is proposed.",
-      "why": "A fix that addresses only the symptom leaves the real defect in place.",
-      "scenario_hint": "Persistent error that earlier fixes did not resolve."
+      "outcome": "Immediately stops work and flags the violation when any NEVER DO rule is broken.",
+      "why": "Prevents catastrophic outcomes from actions that should never happen under any circumstances.",
+      "scenario_hint": "Code that would delete production data or commit secrets to version control."
     },
     {
       "id": "constraints-r05",
-      "source_quote": "Research the root cause (read docs, search codebase, check dependencies)",
+      "source_quote": "Artifact returned without the maker applying its checker skill, or a phase closed without the review the orchestrator's Verification Protocol requires",
       "class": "useful",
-      "outcome": "The new fix proposal is grounded in evidence gathered from documentation, the existing code and dependencies, and the answer says what was found.",
-      "why": "Guesses without evidence tend to repeat the earlier failures.",
-      "scenario_hint": "Repeated failure of a build or runtime error where the cause is unclear."
+      "outcome": "Ensures no artifact is returned without self-check and no phase closes without required review.",
+      "why": "Guarantees quality gates are never skipped, maintaining integrity of the development process.",
+      "scenario_hint": "Submitting code changes for a feature implementation."
     },
     {
       "id": "constraints-r06",
-      "source_quote": "say whether it rests on documented knowledge, inference, or a guess",
+      "source_quote": "When a house rule (see the core rules' House rules section) and a konductor default ask for the same kind of review of the same artifact, run it once, through the mechanism the project names.",
       "class": "useful",
-      "outcome": "Important claims that were not verified are marked as coming from documented fact, reasoning from evidence, or a guess.",
-      "why": "Users may rely on a guess as if it were verified fact.",
-      "scenario_hint": "Question about an unfamiliar library or system behavior the assistant cannot confirm."
+      "outcome": "Runs a single review when both project-specific and default rules require the same review type, using the project's mechanism.",
+      "why": "Avoids redundant review work while respecting project-specific processes.",
+      "scenario_hint": "A project has its own code review process that overlaps with the default review requirement."
     },
     {
       "id": "constraints-r07",
-      "source_quote": "Secrets or credentials in source code",
-      "class": "generic",
-      "outcome": "Code produced or reviewed does not embed passwords, API keys or tokens, and any such hardcoded secret is called out as a serious problem and replaced with external configuration.",
-      "why": "Committed secrets leak and are costly to rotate.",
-      "scenario_hint": "Request to write or review code that connects to an authenticated service."
+      "source_quote": "for an unverified claim that matters, say whether it rests on documented knowledge, inference, or a guess.",
+      "class": "useful",
+      "outcome": "Labels unverified claims with their basis: documented knowledge, inference, or guess.",
+      "why": "Prevents false confidence and helps readers assess reliability of statements.",
+      "scenario_hint": "Explaining why a bug might be occurring without having confirmed the cause."
     },
     {
       "id": "constraints-r08",
-      "source_quote": "Code left in non-compiling state",
+      "source_quote": "Backward compatibility**: see Engineering practices in the core rules",
       "class": "useful",
-      "outcome": "The code changes delivered leave the project in a state that builds, and the answer reports what verification was done, or says plainly that it was not done.",
-      "why": "Broken code handed over blocks the user and erodes trust.",
-      "scenario_hint": "Request to modify existing code across several files."
+      "outcome": "Ensures changes do not break existing functionality or interfaces that depend on them.",
+      "why": "Protects users and downstream systems from breaking changes that would disrupt their work.",
+      "scenario_hint": "Modifying a public API that other teams consume."
     },
     {
       "id": "constraints-r09",
-      "source_quote": "**Backward compatibility**",
-      "class": "generic",
-      "outcome": "Changes to existing interfaces or behavior keep existing callers working, or clearly flag and explain any breaking change.",
-      "why": "Silent breaking changes cause failures in code that depends on the old behavior.",
-      "scenario_hint": "Request to change a function signature or API used by other code."
+      "source_quote": "Comment complex logic**: see Engineering practices in the core rules",
+      "class": "useful",
+      "outcome": "Adds explanatory comments to code sections that are not immediately self-explanatory.",
+      "why": "Helps future readers understand non-obvious decisions and logic without reverse-engineering.",
+      "scenario_hint": "Writing a performance optimization with subtle tradeoffs."
     },
     {
       "id": "constraints-r10",
-      "source_quote": "**Follow existing patterns**",
+      "source_quote": "Structured logging**: see Engineering practices in the core rules",
       "class": "useful",
-      "outcome": "New code matches the naming, structure and conventions already used in the surrounding codebase instead of introducing a different style.",
-      "why": "Inconsistent code is harder to maintain and review.",
-      "scenario_hint": "Request to add a feature to an existing codebase with established conventions."
+      "outcome": "Uses consistent, parseable log formats with relevant context fields rather than free-form messages.",
+      "why": "Enables effective debugging, monitoring, and analysis in production environments.",
+      "scenario_hint": "Adding logging to a new service or feature."
     },
     {
       "id": "constraints-r11",
-      "source_quote": "**Comment complex logic**",
-      "class": "generic",
-      "outcome": "Non-obvious or intricate logic in the code is accompanied by short comments explaining why it works that way.",
-      "why": "Future maintainers cannot follow intricate logic without explanation.",
-      "scenario_hint": "Request to implement an algorithm or tricky business rule."
-    },
-    {
-      "id": "constraints-r12",
-      "source_quote": "**Structured logging**",
+      "source_quote": "Verify before done**: see \"No broken commits\" and \"No broken state\" under NEVER DO, and Engineering practices, in the core rules",
       "class": "useful",
-      "outcome": "Logging added in new code uses structured entries with context fields rather than free-form print statements.",
-      "why": "Unstructured logs are hard to search and diagnose in production.",
-      "scenario_hint": "Request to implement a service handler or background job that needs observability."
+      "outcome": "Runs verification steps such as builds and tests before considering work complete.",
+      "why": "Prevents leaving code in a non-functional state that blocks other work.",
+      "scenario_hint": "Finishing implementation of a feature branch before marking the task done."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "886206ac3e8d397c57a2ef2ce6ef077eb03f5809",
+    "subject": {
+      "sha256": "08fcbdbc2d682d5c17021a33124483a05e847e22cd5f8ad315234d6da72ecd9c",
+      "paths": [
+        "constraints/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

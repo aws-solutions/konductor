@@ -1,0 +1,166 @@
+{
+  "format_version": 1,
+  "skill": "iam-policy-design",
+  "batch": "a",
+  "rules": {
+    "iam-policy-design-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "iam-policy-design-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "iam-policy-design-r03": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "iam-policy-design-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "iam-policy-design-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "iam-policy-design-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r05"
+      }
+    },
+    "iam-policy-design-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r05"
+      }
+    },
+    "iam-policy-design-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r05"
+      }
+    },
+    "iam-policy-design-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r05"
+      }
+    },
+    "iam-policy-design-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r05"
+      }
+    },
+    "iam-policy-design-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "iam-policy-design-r05"
+      }
+    }
+  }
+}

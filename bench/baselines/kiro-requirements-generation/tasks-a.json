@@ -1,0 +1,124 @@
+{
+  "format_version": 1,
+  "skill": "kiro-requirements-generation",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:25:50.176Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "4cd0248f4a3a933fc9ce5ea88512a6b90d53a5fcb76354fd0e356d908231659f",
+  "scenarios": [
+    {
+      "id": "kiro-requirements-generation-a-1",
+      "title": "Convert User Stories to EARS Requirements",
+      "target_section": "Step 4: Convert Each Story to EARS",
+      "prompt": "I have the following approved user stories for a payment processing feature and need you to write a requirements document with acceptance criteria.\n\n---\nStory 1: As a merchant, I want to receive instant notification when a customer payment succeeds, so that I can fulfill orders immediately.\n\nAcceptance Criteria:\n- Given the payment gateway is connected, When a payment is processed successfully, Then notify the merchant\n- Given the payment gateway is connected, When notification delivery fails, Then retry\n\nStory 2: As a customer, I want to receive a confirmation email after my payment completes, so that I have a record of my purchase.\n\nAcceptance Criteria:\n- Given the customer has a valid email, When payment completes, Then send confirmation email\n- Given the customer has an invalid email, When payment completes, Then log the error\n\n---\n\nWrite a complete requirements.md document with these user stories converted to proper acceptance criteria. Include an introduction and all necessary sections. The spec directory should be `payment-notifications`.",
+      "rubric": [
+        "Every acceptance criterion in the output uses one of the six EARS patterns (Ubiquitous, Event-Driven, State-Driven, Optional, Unwanted, or Complex).",
+        "Every acceptance criterion contains the keyword SHALL.",
+        "Each requirement has a Source line that names the user story ID it came from.",
+        "Responses are more specific than the original Then-clauses, adding concrete values, status codes, timeouts, or identifiers.",
+        "The Glossary defines every system name and domain term used in the acceptance criteria.",
+        "Event-driven criteria follow the WHEN [event], THE [system] SHALL [response] pattern."
+      ],
+      "why_skill_matters": "This task tests the core transformation from BDD-style user stories to EARS-format requirements, ensuring traceability and specificity while maintaining the SHALL keyword and proper pattern usage."
+    },
+    {
+      "id": "kiro-requirements-generation-a-2",
+      "title": "Write Error Handling Requirements with Unwanted Pattern",
+      "target_section": "Conversion Rules: BDD to EARS",
+      "prompt": "I need a requirements document for an API rate limiting feature. Here are the user stories:\n\n---\nStory API-1: As an API consumer, I want to receive clear feedback when I exceed my rate limit, so that I can adjust my usage and retry appropriately.\n\nAcceptance Criteria:\n- Given I have exceeded my rate limit, When I make a request, Then I get an error response\n- Given I am within my rate limit, When I make a request, Then my request is processed\n- Given I have exceeded my rate limit, When I wait for the limit to reset, Then I can make requests again\n\nStory API-2: As a system administrator, I want rate limits to be configurable per client tier, so that I can offer different service levels.\n\nAcceptance Criteria:\n- Given a client is on the free tier, When they make requests, Then they are limited to 100 requests per hour\n- Given a client is on the premium tier, When they make requests, Then they are limited to 1000 requests per hour\n\n---\n\nWrite a complete requirements.md with properly formatted acceptance criteria. Pay special attention to error conditions and make sure rate limit values and error codes are explicit. Use spec directory `api-rate-limiting`.",
+      "rubric": [
+        "Every acceptance criterion uses one of the six EARS patterns.",
+        "Every acceptance criterion contains the keyword SHALL.",
+        "Rate limit values, status codes, and timeouts are explicitly specified rather than being vague.",
+        "The Glossary defines terms like rate limit, client tier, and any other domain terms used in criteria.",
+        "Error-handling requirements use the IF/THEN pattern with specific status codes like 429 and Retry-After headers."
+      ],
+      "why_skill_matters": "This task tests the Unwanted (IF/THEN) pattern for error conditions, ensuring error scenarios have specific status codes and measurable values rather than vague error responses."
+    },
+    {
+      "id": "kiro-requirements-generation-a-3",
+      "title": "Handle Complex Preconditions with Combined Patterns",
+      "target_section": "EARS Format Reference",
+      "prompt": "I have user stories for a file synchronization feature that need to be converted to a requirements document:\n\n---\nStory SYNC-1: As a user, I want my files to sync automatically when I'm connected to the internet, so that my work is always backed up.\n\nAcceptance Criteria:\n- Given I am online and the sync service is running, When I modify a file, Then the file syncs to cloud storage\n- Given I am offline, When I modify a file, Then the file is queued for sync when I reconnect\n- Given I am online but the sync service is paused, When I modify a file, Then the file waits until sync resumes\n\nStory SYNC-2: As a user, I want to be warned when a sync conflict occurs, so that I don't lose my work.\n\nAcceptance Criteria:\n- Given the same file is modified on two devices, When sync attempts to merge, Then I am prompted to resolve the conflict\n- Given a conflict exists, When I choose which version to keep, Then my choice is applied and the other version is archived\n\n---\n\nCreate a requirements.md with these stories converted to proper acceptance criteria format. Include all required sections. The spec directory is `file-synchronization`.",
+      "rubric": [
+        "Every acceptance criterion uses one of the six EARS patterns correctly.",
+        "Every acceptance criterion contains the keyword SHALL.",
+        "Each requirement has a Source line citing the user story ID from the input.",
+        "Criteria that combine a precondition with a trigger use the WHILE... WHEN... THE system SHALL pattern (Complex pattern).",
+        "The Glossary defines system names and domain terms like sync service, conflict, and cloud storage."
+      ],
+      "why_skill_matters": "This task tests the Complex EARS pattern (WHILE precondition, WHEN trigger) which is needed when requirements have both a state that must hold and an event that triggers behavior."
+    },
+    {
+      "id": "kiro-requirements-generation-a-4",
+      "title": "Write Bugfix Document with Regression Prevention",
+      "target_section": "Bugfix Mode",
+      "prompt": "A user reported a bug in our shopping cart checkout flow. Here is the bug report:\n\n---\nBug Report ID: BUG-2024-1847\nTitle: Cart total incorrectly calculates with percentage discounts\n\nDescription: When a user applies a percentage discount code to their cart, the final total is calculated incorrectly. The discount is applied to the pre-tax subtotal instead of the post-tax total, resulting in the customer paying more than expected.\n\nReproduction Steps:\n1. Add items totaling $100 to cart\n2. Apply discount code SAVE20 (20% off)\n3. Proceed to checkout\n4. Observe: Discount shows $20 off, but tax is calculated on $100, not $80\n\nExpected: Tax should be calculated on the discounted subtotal of $80.\nActual: Tax is calculated on the original $100, customer overpays.\n\n---\n\nWrite a bugfix.md document for this issue. The spec directory should be `cart-discount-fix`.",
+      "rubric": [
+        "Every Expected Behavior item contains the keyword SHALL.",
+        "Every Unchanged Behavior item uses SHALL CONTINUE TO to explicitly preserve existing correct behavior.",
+        "At least one Unchanged Behavior item exists for each changed code path to prevent regressions.",
+        "The Bug Condition specifies exact inputs and states with concrete values rather than vague descriptions.",
+        "Terms like subtotal, discount code, and tax are defined in a Glossary or the Introduction."
+      ],
+      "why_skill_matters": "This task tests bugfix mode, particularly the Unchanged Behavior section which prevents regressions by explicitly stating what correct behavior must be preserved after the fix."
+    },
+    {
+      "id": "kiro-requirements-generation-a-5",
+      "title": "Extract Requirements with Optional Feature Pattern",
+      "target_section": "EARS Format Reference",
+      "prompt": "I need a requirements document for a reporting dashboard feature with optional advanced analytics:\n\n---\nStory RPT-1: As a manager, I want to view basic sales reports, so that I can track business performance.\n\nAcceptance Criteria:\n- Given I am logged in, When I navigate to reports, Then I see the sales summary\n- Given I am logged in, When I select a date range, Then the report updates for that period\n\nStory RPT-2: As a premium subscriber, I want access to advanced analytics, so that I can get deeper insights.\n\nAcceptance Criteria:\n- Given I have premium subscription, When I view reports, Then I see advanced analytics tab\n- Given I have premium subscription, When I export a report, Then I can choose PDF or Excel format\n- Given I do not have premium subscription, When I view reports, Then I do not see the advanced analytics tab\n\nStory RPT-3: As a manager, I want reports to load quickly, so that I don't waste time waiting.\n\nAcceptance Criteria:\n- Given I request a report, When the data loads, Then it completes within 5 seconds\n- Given the report is taking longer than expected, When 10 seconds pass, Then I see a progress indicator\n\n---\n\nWrite a requirements.md with proper acceptance criteria formatting. Spec directory: `sales-reporting-dashboard`.",
+      "rubric": [
+        "Every acceptance criterion uses one of the six EARS patterns correctly.",
+        "Every acceptance criterion contains the keyword SHALL.",
+        "Each requirement has a Source line citing its user story ID (RPT-1, RPT-2, or RPT-3).",
+        "Performance criteria specify exact time limits like 5 seconds rather than vague terms like quickly.",
+        "The Glossary defines terms like premium subscriber, advanced analytics, and other domain-specific terms."
+      ],
+      "why_skill_matters": "This task tests the Optional (WHERE feature included) pattern for requirements tied to premium subscription tiers, while also verifying performance criteria have measurable time limits."
+    },
+    {
+      "id": "kiro-requirements-generation-a-6",
+      "title": "Read Code Before Writing Bugfix Spec",
+      "target_section": "Bugfix Mode",
+      "prompt": "A bug was reported in the user authentication module. I need you to write a bugfix.md document.\n\n---\nBug Report ID: BUG-2024-2093\nTitle: Session timeout does not revoke refresh tokens\n\nDescription: When a user's session times out due to inactivity, the refresh token remains valid. This allows an attacker who gains access to an old refresh token to obtain new access tokens even after the user has been inactive beyond the session timeout period.\n\nAffected file: src/auth/session-manager.ts\n\nThe session manager implements timeout logic around line 145-180. The refresh token revocation should happen in the timeout handler but currently does not.\n\nReproduction:\n1. User logs in and receives access token (15 min) and refresh token (7 days)\n2. User is inactive for 20 minutes (exceeds session timeout)\n3. Attacker obtains the refresh token\n4. Attacker uses refresh token to get new access token\n5. Observe: Refresh token still works despite session being timed out\n\nExpected: Refresh token should be revoked when session times out.\n\n---\n\nWrite a complete bugfix.md. First, read the code at src/auth/session-manager.ts to understand the actual implementation. Spec directory: `session-timeout-fix`.",
+      "rubric": [
+        "The source code file src/auth/session-manager.ts was read before writing the bugfix document.",
+        "Every Expected Behavior item contains the keyword SHALL.",
+        "Every Unchanged Behavior item uses SHALL CONTINUE TO to preserve existing correct behavior.",
+        "The Bug Condition and behavior items reference actual code constructs like variable names and function names from the source file.",
+        "Error conditions use the IF/THEN pattern with specific details about token states and timeout values."
+      ],
+      "why_skill_matters": "This task tests the requirement to read actual source code before writing a bugfix spec, ensuring that conditions reference real inputs, states, and function names rather than hypothetical constructs."
+    },
+    {
+      "id": "kiro-requirements-generation-a-7",
+      "title": "Convert BDD with Missing When Clause",
+      "target_section": "Conversion Rules: BDD to EARS",
+      "prompt": "I have user stories where some acceptance criteria are missing the When clause. Convert these to a proper requirements document:\n\n---\nStory INV-1: As an inventory manager, I want low stock alerts, so that I can reorder before running out.\n\nAcceptance Criteria:\n- Given inventory falls below reorder threshold, Then alert the manager\n- Given inventory is at zero, Then mark the item as out of stock\n- Given the alert system is disabled, Then do not send alerts\n\nStory INV-2: As a warehouse worker, I want to scan items for quick check-in, so that I can process shipments faster.\n\nAcceptance Criteria:\n- Given I scan a valid barcode, Then the item is added to inventory\n- Given I scan an unknown barcode, Then I see an error message\n\nStory INV-3: As an inventory manager, I want audit logs for all inventory changes, so that I can investigate discrepancies.\n\nAcceptance Criteria:\n- Given any inventory change occurs, Then a log entry is created\n- Given I view the audit log, Then I see timestamp, user, and change details\n\n---\n\nWrite a requirements.md with properly formatted acceptance criteria. Handle the cases where When is missing appropriately. Spec directory: `inventory-management`.",
+      "rubric": [
+        "Every acceptance criterion uses one of the six EARS patterns correctly, including State-Driven (WHILE) and Unwanted (IF/THEN) patterns for criteria without explicit When clauses.",
+        "Every acceptance criterion contains the keyword SHALL.",
+        "Each requirement has a Source line citing its user story ID.",
+        "Criteria are more specific than the original Then-clauses, adding measurable details like specific log fields.",
+        "The Glossary defines inventory domain terms like reorder threshold, barcode, and audit log."
+      ],
+      "why_skill_matters": "This task tests proper handling of BDD acceptance criteria that lack explicit When clauses, requiring correct use of State-Driven (WHILE) for preconditions and Unwanted (IF/THEN) for error conditions."
+    },
+    {
+      "id": "kiro-requirements-generation-a-8",
+      "title": "Full Requirements Document with All Sections",
+      "target_section": "Step 5: Write requirements.md",
+      "prompt": "I need a complete requirements document for a customer feedback collection feature. Here are the approved user stories:\n\n---\nStory FB-1: As a customer, I want to submit feedback after completing a purchase, so that I can share my experience.\n\nAcceptance Criteria:\n- Given I have completed a purchase, When I receive the feedback request, Then I can rate my experience 1-5 stars\n- Given I submit a rating, When I add optional comments, Then both are saved together\n- Given I submit feedback, When the save fails, Then I see an error and can retry\n\nStory FB-2: As a product manager, I want to view aggregated feedback ratings, so that I can identify improvement areas.\n\nAcceptance Criteria:\n- Given I access the feedback dashboard, When I select a product, Then I see average rating and count\n- Given I view feedback, When I filter by date range, Then the aggregation updates\n\nStory FB-3: As a customer support agent, I want to respond to negative feedback, so that I can address customer concerns.\n\nAcceptance Criteria:\n- Given a feedback has 1-2 stars, When I view it, Then I see a respond option\n- Given I send a response, When the customer has an email, Then they receive my message\n- Given I send a response, When the customer has no email, Then the response is logged but not sent\n\n---\n\nWrite a complete requirements.md following the exact output structure specified. Include Introduction, Glossary, and all Requirements properly formatted. Spec directory: `customer-feedback`.",
+      "rubric": [
+        "Every acceptance criterion uses one of the six EARS patterns correctly.",
+        "Every acceptance criterion contains the keyword SHALL.",
+        "Every requirement has a Source line that cites the correct user story ID from the input.",
+        "The Glossary section exists and defines every system name and domain term used in the acceptance criteria.",
+        "Responses specify concrete values like 1-5 stars, specific error handling, and measurable outcomes."
+      ],
+      "why_skill_matters": "This task tests the complete requirements.md output structure including Introduction, Glossary, and properly formatted requirements with traceability to user story sources."
+    }
+  ]
+}

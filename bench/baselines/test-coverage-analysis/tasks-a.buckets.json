@@ -1,0 +1,225 @@
+{
+  "format_version": 1,
+  "skill": "test-coverage-analysis",
+  "batch": "a",
+  "rules": {
+    "test-coverage-analysis-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "test-coverage-analysis-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "test-coverage-analysis-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "test-coverage-analysis-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "test-coverage-analysis-r05": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "test-coverage-analysis-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "test-coverage-analysis-r07": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "test-coverage-analysis-r08": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    }
+  },
+  "scenarios": {
+    "test-coverage-analysis-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r01"
+      }
+    },
+    "test-coverage-analysis-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r02"
+      }
+    },
+    "test-coverage-analysis-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r03"
+      }
+    },
+    "test-coverage-analysis-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r04"
+      }
+    },
+    "test-coverage-analysis-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      }
+    },
+    "test-coverage-analysis-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      }
+    },
+    "test-coverage-analysis-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      }
+    },
+    "test-coverage-analysis-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "test-coverage-analysis-r06"
+      }
+    }
+  }
+}

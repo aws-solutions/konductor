@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "test-coverage-analysis",
+  "requests": [
+    {
+      "id": "test-coverage-analysis-sel-load-0",
+      "prompt": "before release, compare our tests in tests/unit and tests/integration against the acceptance criteria in docs/requirements.md and tell me which ACs have no tests",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "test-coverage-analysis-sel-load-1",
+      "prompt": "is our test distribution sane? it's a backend express API and we have 140 e2e tests and 12 unit tests",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "test-coverage-analysis-sel-load-2",
+      "prompt": "release readiness check for v2.3: test gaps, NFR coverage (perf, security), risks, and a go/no-go checklist",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "test-coverage-analysis-sel-load-3",
+      "prompt": "which error handling paths in src/services/payment.ts have zero tests covering them",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "test-coverage-analysis-sel-load-4",
+      "prompt": "map each user story AC to the tests that cover it, flag anything that can only be verified manually and write the manual steps",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "test-coverage-analysis-sel-none-10",
+      "prompt": "set up nyc/istanbul so CI reports line coverage and fails under 80%",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "test-coverage-analysis-sel-none-11",
+      "prompt": "write the missing unit tests for src/auth/lockout.ts",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "test-coverage-analysis-sel-none-12",
+      "prompt": "create an e2e test strategy for the checkout journeys",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "test-coverage-analysis-sel-none-13",
+      "prompt": "plan the cypress test implementation tasks from our E2E strategy",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "test-coverage-analysis-sel-none-14",
+      "prompt": "generate security test plans for our API before the pen test",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

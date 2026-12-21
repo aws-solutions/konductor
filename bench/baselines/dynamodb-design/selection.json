@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "dynamodb-design",
+  "requests": [
+    {
+      "id": "dynamodb-design-sel-load-0",
+      "prompt": "new service: multi-tenant task tracker. access patterns: get task by id, list tasks by project sorted by due date, list tasks assigned to a user by status, list all tasks for admin export. ~500 writes/s, 5k reads/s. design the dynamodb table(s) and indexes",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "dynamodb-design-sel-load-1",
+      "prompt": "I need a DynamoDB data model for an e-commerce order system: customers, orders, order items, shipments. Single table or multiple? Show PK/SK, GSIs, and how each query maps.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "dynamodb-design-sel-load-2",
+      "prompt": "how should I key a dynamo table for IoT sensor readings? 20k devices, each writes every 10s, queries are 'last 24h for device' and 'all devices in a site with alerts'. worried about hot partitions",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "dynamodb-design-sel-load-3",
+      "prompt": "We're designing the chat messages store. Need conversations by user ordered by last activity, messages in a conversation paginated newest first, unread counts. Propose a DynamoDB schema with capacity estimates and CDK code.",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "dynamodb-design-sel-load-4",
+      "prompt": "our product owner wants 'list all bookings' and 'search bookings by status' in the UI. how do I model that in dynamodb without scans? give me the table + gsi design",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "dynamodb-design-sel-none-10",
+      "prompt": "review lib/stacks/data-stack.ts, our CDK DynamoDB table, for encryption, PITR, deletion protection and alarms before prod deploy",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "dynamodb-design-sel-none-11",
+      "prompt": "getting ConditionalCheckFailedException on every second PutItem in src/repo/orderRepo.ts, here's the code. why?",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "dynamodb-design-sel-none-12",
+      "prompt": "design a normalized Postgres schema for the e-commerce order system with foreign keys and indexes",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "dynamodb-design-sel-none-13",
+      "prompt": "write a script to backfill a new attribute 'tenantId' onto 40M existing items in our DynamoDB table without throttling",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "dynamodb-design-sel-none-14",
+      "prompt": "Estimate the total monthly AWS bill for our whole architecture: API Gateway, 6 Lambdas, DynamoDB, S3, CloudFront",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

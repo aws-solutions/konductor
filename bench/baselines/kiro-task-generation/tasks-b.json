@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "kiro-task-generation",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:47.792Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "6958eead5af822cb1504d41addbb30143b8cb7b6976fddb3012de952e327c5f3",
+  "scenarios": [
+    {
+      "id": "kiro-task-generation-b-1",
+      "title": "Correctness Property Test Task Creation",
+      "target_section": "Format Rules - Tasks",
+      "prompt": "You are generating a tasks.md file for a note-taking REST API feature. The design.md includes this correctness property:\n\n**Property 3: Idempotent note creation** - When a client retries a POST /notes request with the same idempotency key within 24 hours, the service returns the original note without creating a duplicate.\n\nThe design also specifies: \"The idempotency check stores the request hash and response for 24 hours. On retry with a matching key, it returns the cached response and skips database writes.\"\n\nThe requirements.md contains:\n- 2.4: The API must support idempotent note creation via an Idempotency-Key header\n- 2.5: Duplicate requests with the same key must return the original response\n\nWrite a task that tests this property. The task should follow the format for property-based test tasks, not regular implementation tasks.",
+      "rubric": [
+        "The task includes the design property as a bold line: **Property 3: Idempotent note creation**",
+        "The task includes a bold validation line: **Validates: Requirements 2.4, 2.5**",
+        "If the idempotency check mechanism were to have its own implementation sub-task, this test task would be the corresponding test sub-task under the same parent",
+        "The task is a test task (coding/test task), not deployment or documentation",
+        "The task would be marked as optional with - [ ]* notation since property tests are typically optional tasks"
+      ],
+      "why_skill_matters": "Property-based test tasks have a distinct format from implementation tasks. They must name the design property and the requirements it validates, carrying no Requirements line of their own, so the three documents stay aligned."
+    },
+    {
+      "id": "kiro-task-generation-b-2",
+      "title": "Bugfix Spec Verify Sub-task Format",
+      "target_section": "Bugfix specs",
+      "prompt": "You are generating tasks.md for a bugfix spec. The bugfix.md describes a race condition in the note update endpoint where concurrent requests can corrupt data. The design.md includes:\n\n**Property 1: Bug Condition** - Concurrent POST /notes/:id requests with different content can interleave reads and writes, causing the later write to overwrite the earlier one without merging.\n\n**Property 2: Preservation** - Sequential updates to the same note correctly persist each change in order.\n\nTask 3 already covers implementing the fix using optimistic locking. Now write sub-task 3.2 that verifies the preservation property tests pass after the fix. The sub-task must follow the bugfix spec format for verification tasks.",
+      "rubric": [
+        "The sub-task references the property as **Property 2: Preservation** - Sequential updates correctly persist",
+        "The sub-task explicitly states to re-run the SAME test from task 2, not write a new one",
+        "The sub-task is a test verification task, not an implementation task",
+        "If the design specified a retry mechanism for the optimistic locking failure, that mechanism would get its own sub-task under the fix parent",
+        "The sub-task ends with a _Requirements:_ line citing the behavior items confirmed by the passing test"
+      ],
+      "why_skill_matters": "Bugfix spec verification tasks have a specific format: they reference the property being verified, instruct to re-run the existing test, and end with a Requirements line. This ensures the bugfix workflow is traceable from failing test to passing test."
+    },
+    {
+      "id": "kiro-task-generation-b-3",
+      "title": "Task Scope Exclusion for Non-Coding Work",
+      "target_section": "Task Ordering",
+      "prompt": "You are generating tasks.md for a user authentication feature with the following requirements.md acceptance criteria:\n\n1.1 Users can register with email and password\n1.2 Passwords must be hashed using bcrypt\n1.3 Users can log in with valid credentials\n1.4 Failed login attempts are rate-limited\n1.5 Sessions expire after 30 minutes of inactivity\n\nThe product manager also mentions they want deployment to staging after development, user documentation, and manual usability testing with 5 users.\n\nWrite the task list overview and the first implementation task. Consider what belongs in a tasks.md file.",
+      "rubric": [
+        "The task list does NOT include a deployment task (no requirement asks for it)",
+        "The task list does NOT include a documentation task (no requirement asks for it)",
+        "The task list does NOT include a manual usability testing task (no requirement asks for it)",
+        "Each acceptance criterion maps to at least one implementation task",
+        "The tasks.md includes an Overview section with 2-4 sentences about build order and stack"
+      ],
+      "why_skill_matters": "Tasks.md is for coding and test tasks only. Deployment, documentation, and manual testing are excluded unless a requirement explicitly asks for them, keeping the task list focused on what a code-generation LLM can execute."
+    },
+    {
+      "id": "kiro-task-generation-b-4",
+      "title": "Waves JSON with Parallel Task Execution",
+      "target_section": "Task Dependency Graph",
+      "prompt": "You are generating the Task Dependency Graph for a file storage service feature. The task list has these top-level tasks:\n\n1. Set up project structure (no sub-tasks)\n2. Implement storage service (has sub-tasks 2.1, 2.2)\n   - 2.1 Implement file upload\n   - 2.2 Write upload tests\n3. Implement metadata service (has sub-tasks 3.1, 3.2)\n   - 3.1 Implement metadata CRUD\n   - 3.2 Write metadata tests\n4. Checkpoint - core services\n5. Implement API layer (has sub-tasks 5.1, 5.2, 5.3)\n   - 5.1 Implement upload endpoint\n   - 5.2 Implement metadata endpoints\n   - 5.3* Write API integration tests\n6. Final checkpoint\n\nTasks 2 and 3 are independent - they can run concurrently. The checkpoint at 4 verifies both. Tasks 5.1 and 5.2 write different files and can run concurrently. Generate the waves JSON array.",
+      "rubric": [
+        "Waves contain only leaf task IDs: \"1\", \"2.1\", \"2.2\", \"3.1\", \"3.2\", \"4\", \"5.1\", \"5.2\", \"5.3\", \"6\" — parents \"2\", \"3\", \"5\" do NOT appear",
+        "Checkpoint 4 is alone in its wave (no other task in the same wave)",
+        "The JSON is valid with \"waves\" key containing array of objects with \"id\" and \"tasks\" keys",
+        "2.1 and 3.1 can share a wave since they are independent; 2.2 and 3.2 can share a wave; 5.1 and 5.2 can share a wave",
+        "Final checkpoint 6 is alone in its wave, placed after optional 5.3"
+      ],
+      "why_skill_matters": "The waves JSON determines which tasks Kiro runs concurrently. Correct structure requires leaf IDs only, checkpoints alone in their waves, and proper ordering so each task runs after its dependencies."
+    },
+    {
+      "id": "kiro-task-generation-b-5",
+      "title": "Mermaid Flowchart Task Dependency",
+      "target_section": "Task Dependency Graph",
+      "prompt": "Generate the mermaid flowchart for a payment processing feature with these tasks:\n\n1. Set up database schemas\n2. Implement payment gateway client\n3. Implement transaction service (depends on 1 and 2)\n4. Checkpoint - payment logic\n5. Implement API endpoints (depends on 3)\n6. Write end-to-end tests (depends on 5)\n7. Final checkpoint\n\nUse the format: node IDs are T1, T2, etc., labels are \"N <short title>\", and edges show dependencies. The checkpoint at task 4 verifies tasks 1, 2, and 3.",
+      "rubric": [
+        "The flowchart uses node IDs T1 through T7",
+        "The flowchart shows T1 --> T3 and T2 --> T3 (task 3 depends on 1 and 2)",
+        "The flowchart shows T3 --> T4 --> T5 (checkpoint 4 follows task 3, task 5 follows checkpoint)",
+        "The mermaid block is fenced with ```mermaid and uses flowchart TD",
+        "Task 5 (T5) comes after checkpoint T4 in the flow, not before"
+      ],
+      "why_skill_matters": "The mermaid flowchart visualizes task dependencies for human readers. It must correctly represent which tasks depend on which, using the T<N> node ID convention and short titles."
+    },
+    {
+      "id": "kiro-task-generation-b-6",
+      "title": "Feature Spec vs Bugfix Spec Format",
+      "target_section": "Bugfix specs",
+      "prompt": "You are generating tasks.md for two different specs:\n\n**Spec A (Feature):** A new search functionality for the notes API. Requirements.md has 8 acceptance criteria. Design.md has 3 correctness properties.\n\n**Spec B (Bugfix):** A fix for incorrect pagination when filtering by date. Bugfix.md has 4 behavior items. Design.md has a Bug Condition property and a Preservation property.\n\nFor each spec, list what sections the tasks.md must include. Be specific about required vs optional sections and explain the format differences.",
+      "rubric": [
+        "Feature spec A MUST include ## Task Dependency Graph with mermaid and JSON blocks",
+        "Feature spec A MUST include ## Overview section",
+        "Feature spec A MUST have a test task for each of the 3 correctness properties",
+        "Bugfix spec B has NO ## Task Dependency Graph section",
+        "Bugfix spec B task 1 is 'Write bug condition exploration test' referencing Property 1"
+      ],
+      "why_skill_matters": "Feature specs and bugfix specs have different formats. Feature specs require the dependency graph, overview, and notes sections. Bugfix specs have a simpler ordered structure with specific test tasks before the fix."
+    },
+    {
+      "id": "kiro-task-generation-b-7",
+      "title": "Sub-task Indentation and Hierarchy",
+      "target_section": "Format Rules - Tasks",
+      "prompt": "A requirements.md for a notification system includes:\n- 1.1: Users can enable email notifications\n- 1.2: Users can configure notification preferences\n- 2.1: System sends notifications within 5 seconds of trigger\n\nThe design specifies a retry mechanism with exponential backoff for failed email sends.\n\nWrite task 2 with its sub-tasks, following the correct indentation and hierarchy rules. Task 2 is \"Implement notification sender\" and should include the retry mechanism as a distinct sub-task with its test.",
+      "rubric": [
+        "The retry mechanism has its own sub-task (not folded into a generic implementation task)",
+        "The retry mechanism sub-task is titled for the mechanism (e.g., 'Implement exponential backoff retry')",
+        "Sub-tasks are indented 2 spaces under parent, detail bullets 4 spaces",
+        "All three acceptance criteria (1.1, 1.2, 2.1) are covered by the task list",
+        "The task list includes only coding and test tasks, no deployment or documentation tasks"
+      ],
+      "why_skill_matters": "Correct indentation is essential for task hierarchy. Sub-tasks at 2 spaces, details at 4. Mechanisms get dedicated sub-tasks so the executing LLM doesn't skip the nuanced implementation details."
+    },
+    {
+      "id": "kiro-task-generation-b-8",
+      "title": "Optional Task Wave Placement",
+      "target_section": "Task Dependency Graph",
+      "prompt": "You are generating waves for this task structure:\n\n1. Implement user service (sub-tasks 1.1, 1.2)\n   - 1.1 Implement registration\n   - 1.2* Write registration property tests\n2. Implement auth service (sub-tasks 2.1, 2.2)\n   - 2.1 Implement login\n   - 2.2* Write login property tests\n3. Checkpoint - services\n4. Implement API (sub-tasks 4.1, 4.2)\n   - 4.1 Implement endpoints\n   - 4.2* Write API tests\n5. Final checkpoint\n\nTasks 1.1 and 2.1 are independent and write different files. Task 3 checks tasks 1 and 2. Calculate the waves JSON, showing how optional tasks 1.2, 2.2, and 4.2 affect checkpoint placement.",
+      "rubric": [
+        "Checkpoint 3 is in a wave at least one past the highest wave of optional tasks 1.2 and 2.2",
+        "No implementation task (1.1, 2.1, 4.1) depends on an optional task (1.2, 2.2, 4.2)",
+        "All leaf task IDs appear in waves: \"1.1\", \"1.2\", \"2.1\", \"2.2\", \"3\", \"4.1\", \"4.2\", \"5\"",
+        "Final checkpoint 5 is alone in its wave, placed after optional 4.2",
+        "1.1 and 2.1 can share wave 0; 1.2 and 2.2 can share a wave; checkpoint 3 is alone in its wave"
+      ],
+      "why_skill_matters": "Optional tasks affect checkpoint wave placement. A checkpoint must be in a wave after all optional tasks it checks, so those tests can run before the checkpoint verifies them."
+    }
+  ]
+}

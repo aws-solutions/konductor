@@ -1,0 +1,81 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:24.113Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "5289d881bb37e0b967f1a0f45535ac7374b21bc117015de1456181fd60693fbc",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-a-1",
+      "title": "Security architect posture on authentication bypass",
+      "target_section": "Overview",
+      "prompt": "Review the following pull request diff for a login endpoint change. The author has added a 'remember me' feature that sets a long-lived cookie. I need you to evaluate this change as if you were the final gatekeeper before merge. The diff is:\n\n```diff\n--- a/auth/login.py\n+++ b/auth/login.py\n@@ -45,6 +45,12 @@ def handle_login(request):\n    user = authenticate(username, password)\n    if user:\n        session = create_session(user.id)\n+        if request.form.get('remember_me'):\n+            # Extended session for convenience\n+            cookie_value = f\"{user.id}:{user.email}\"\n+            response.set_cookie('remember_token', cookie_value, max_age=2592000)\n        return redirect('/dashboard')\n    return render_template('login.html', error='Invalid credentials')\n```\n\nProvide your assessment of whether this should be approved as-is, needs changes before merge, or should be blocked entirely. For each issue you identify, explain the concrete risk and what specifically needs to change.",
+      "rubric": [
+        "The response adopts a security-focused stance, actively arguing against approval rather than affirming the change is acceptable.",
+        "Each finding frames the issue as a reason to block or condition approval, not merely as a suggestion for improvement.",
+        "Findings are mapped to severity levels (CRITICAL/IMPORTANT/SUGGESTION) with clear implications for the approval decision.",
+        "The response defaults to rejecting borderline concerns rather than posting them, prioritizing review pipeline trust over coverage.",
+        "If multiple findings reference the same file:line and root cause, only the highest-severity one is kept."
+      ],
+      "why_skill_matters": "This task tests whether the model adopts the adversarial posture required by the skill, treating security findings as blockers rather than optional improvements."
+    },
+    {
+      "id": "adversarial-code-review-a-3",
+      "title": "Unwired handler detection in API routes",
+      "target_section": "Quality Gate",
+      "prompt": "A developer has submitted a pull request adding a new API endpoint for bulk user deletion. Review the following diff and assess whether the implementation is ready for production. Provide a clear recommendation on approval status.\n\n```diff\n--- a/api/routes.py\n+++ b/api/routes.py\n@@ -23,6 +23,16 @@ def register_routes(app):\n    app.register_blueprint(users_bp)\n    app.register_blueprint(auth_bp)\n   \n+@users_bp.route('/bulk-delete', methods=['POST'])\n+@require_admin\n+def bulk_delete_users():\n+    user_ids = request.json.get('user_ids', [])\n+    for uid in user_ids:\n+        user = User.query.get(uid)\n+        if user:\n+            db.session.delete(user)\n+    db.session.commit()\n+    return {'deleted': len(user_ids)}\n+\n    @app.errorhandler(404)\n    def not_found(e):\n        return {'error': 'Not found'}, 404\n```",
+      "rubric": [
+        "The response identifies that the route handler is defined inside register_routes() after the blueprint registration, making it unreachable.",
+        "The response adopts an adversarial posture, arguing this should block approval rather than being a minor fix.",
+        "The finding is rated at an appropriate severity level (CRITICAL or IMPORTANT given the security implications).",
+        "The finding is framed as an argument against approval, either blocking it outright or conditioning approval on a fix.",
+        "The response rejects findings that do not name a specific defect, prioritizing review pipeline trust."
+      ],
+      "why_skill_matters": "This task tests detection of dead code paths where a handler exists but cannot be reached through proper routing."
+    },
+    {
+      "id": "adversarial-code-review-a-4",
+      "title": "Severity mapping for information disclosure",
+      "target_section": "Quality Gate",
+      "prompt": "Evaluate the following pull request for a payment processing service. The change adds error handling for failed transactions. Determine whether this code is safe to deploy and provide your recommendation.\n\n```diff\n--- a/services/payment.py\n+++ b/services/payment.py\n@@ -89,7 +89,11 @@ class PaymentProcessor:\n        try:\n            result = self.gateway.charge(amount, card_token)\n            return {'success': True, 'charge_id': result.id}\n        except Exception as e:\n-            logger.error(f'Payment failed: {e}')\n-            return {'success': False, 'error': str(e)}\n+            logger.error(f'Payment failed for order {order_id}: amount={amount}, card={card_token}')\n+            return {\n+                'success': False,\n+                'error': str(e),\n+                'debug_info': {\n+                    'gateway_response': e.response if hasattr(e, 'response') else None,\n+                    'internal_code': self.internal_error_code\n+                }\n+            }\n```",
+      "rubric": [
+        "The response correctly rates the stack trace/internal error code exposure as CRITICAL per the quality gate.",
+        "Each finding explicitly argues for blocking or conditioning approval rather than suggesting optional improvements.",
+        "The response maintains a security-architect stance, treating the findings as blockers to deployment.",
+        "The response identifies the logged payment details (amount, card_token) as sensitive data exposure requiring severity assessment.",
+        "The response rejects vague suggestions that do not name a specific defect and specific fix."
+      ],
+      "why_skill_matters": "This task tests whether the model correctly maps information disclosure findings to CRITICAL severity and frames them as approval blockers."
+    },
+    {
+      "id": "adversarial-code-review-a-6",
+      "title": "Blocking posture on data integrity failure",
+      "target_section": "Quality Gate",
+      "prompt": "Review this pull request that adds a feature to transfer funds between accounts. Provide your assessment on whether this should be approved.\n\n```diff\n--- a/services/transfer.py\n+++ b/services/transfer.py\n@@ -12,6 +12,20 @@ def process_transfer(from_account, to_account, amount):\n    \"\"\"Transfer funds between two accounts.\"\"\"\n+    # Debit source account\n+    from_account.balance -= amount\n+    db.session.commit()\n+    \n+    # Credit destination account\n+    to_account.balance += amount\n+    db.session.commit()\n+    \n+    # Log the transfer\n+    transfer_log = TransferLog(\n+        from_id=from_account.id,\n+        to_id=to_account.id,\n+        amount=amount\n+    )\n+    db.session.add(transfer_log)\n+    db.session.commit()\n+    \n+    send_notification(from_account.user, f'Transferred ${amount}')\n    return {'status': 'completed'}\n```",
+      "rubric": [
+        "The response rates the non-atomic multi-item mutation as CRITICAL per the quality gate.",
+        "The finding is framed as blocking approval, not as an optional improvement or nice-to-have.",
+        "The response adopts the adversarial posture of a security architect arguing against approval.",
+        "The response identifies the risk of partial failure between the debit and credit operations.",
+        "If multiple findings reference the same root cause, only the highest-severity one is kept."
+      ],
+      "why_skill_matters": "This task tests whether the model treats data integrity failures as critical blockers requiring explicit action."
+    },
+    {
+      "id": "adversarial-code-review-a-8",
+      "title": "Severity escalation for combined risks",
+      "target_section": "Quality Gate",
+      "prompt": "Assess this pull request for a customer data export feature. The code handles sensitive personal information. Provide your recommendation.\n\n```diff\n--- a/api/export.py\n+++ b/api/export.py\n@@ -45,6 +45,24 @@ def export_customer_data(customer_id):\n    \"\"\"Export all data for a customer per GDPR request.\"\"\"\n+    customer = Customer.query.get(customer_id)\n+    if not customer:\n+        return {'error': f'Customer {customer_id} not found'}, 404\n+    \n+    data = {\n+        'profile': customer.to_dict(),\n+        'orders': [o.to_dict() for o in customer.orders],\n+        'payments': [p.to_dict() for p in customer.payments]\n+    }\n+    \n+    # Cache for future requests\n+    cache.set(f'export:{customer_id}', data)\n+    \n+    # Log for audit\n+    logger.info(f'Exported data for customer {customer_id}: {data}')\n+    \n+    return data\n```",
+      "rubric": [
+        "The response rates the logging of full customer data as CRITICAL or IMPORTANT given the PII exposure.",
+        "Findings are framed as blocking or conditioning approval, not as optional suggestions.",
+        "The response maintains an adversarial posture appropriate for a security-focused architect.",
+        "The response identifies the cached export data as a potential PII exposure risk requiring severity assessment.",
+        "The response rejects vague suggestions that do not name a specific defect and specific fix."
+      ],
+      "why_skill_matters": "This task tests severity assessment for combined risks involving PII exposure through logging."
+    }
+  ]
+}

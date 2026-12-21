@@ -1,0 +1,139 @@
+{
+  "format_version": 1,
+  "skill": "task-decomposition",
+  "batch": "b",
+  "generated_at": "2026-12-19T01:55:07.638Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@7891ef72",
+  "rules_sha256": "fe4ac34f5bb9fe0ebe5ca4464f64274ca03098290354267f19ee86f7a090b2e4",
+  "scenarios": [
+    {
+      "id": "task-decomposition-b-1",
+      "title": "Foundation Feature for Shared Data Models",
+      "target_section": "Quality Gate",
+      "prompt": "I have a healthcare platform with the following user stories: US-1 (Patients can book appointments with doctors), US-2 (Doctors can view their daily schedule), US-3 (Patients receive email reminders 24 hours before appointments), US-4 (Admins can manage doctor availability), US-5 (Patients can view their appointment history), US-6 (Doctors can add notes to completed appointments). All features need to read and write to the same appointments table and patients table. The team has 3 engineers: Alice, Bob, and Carol. We have 4 weeks. Split this into features with tasks and estimates. Each appointment feature is estimated at 1 week. The reminder system is 2 weeks. The history view is 3 days. Admin availability management is 1 week. Doctor notes is 4 days.",
+      "rubric": [
+        "The split identifies that multiple features share the appointments and patients data models",
+        "A shared-interfaces feature or foundation feature is created to define data models and interfaces first",
+        "Each remaining feature can proceed independently after the foundation is complete",
+        "No circular dependencies exist between features",
+        "No single feature exceeds 2 weeks without explicit justification",
+        "The schedule accounts for the foundation feature being built first, then remaining features in parallel",
+        "Any data conflicts between features sharing the appointments table are addressed as scheduled tasks with owners"
+      ],
+      "why_skill_matters": "When multiple features share the same data models, creating a foundation feature prevents concurrent modification conflicts and ensures each subsequent feature has a stable interface to build against."
+    },
+    {
+      "id": "task-decomposition-b-2",
+      "title": "Merging Undersized Features",
+      "target_section": "Quality Gate",
+      "prompt": "Here are my user stories for a blog platform: US-1 (Authors can create draft posts), US-2 (Authors can upload featured images for posts), US-3 (Authors can publish posts), US-4 (Readers can view published posts), US-5 (Readers can comment on posts), US-6 (Admins can moderate comments), US-7 (Authors can delete their own posts), US-8 (Authors can edit published posts). My estimates: draft creation is 2 days, image upload is 1 day, publishing is 1 day, post viewing is 3 days, commenting is 4 days, moderation is 2 days, deletion is 1 day, editing is 2 days. I have 2 engineers for 3 weeks. Split this into features with tasks.",
+      "rubric": [
+        "Features smaller than 2 days are identified and merged into larger cohesive features",
+        "The split does not leave image upload (1 day) as a standalone feature",
+        "The split does not leave deletion (1 day) as a standalone feature",
+        "The split does not leave publishing (1 day) as a standalone feature",
+        "Merged features remain independently implementable by one engineer",
+        "No circular dependencies exist in the resulting feature set",
+        "Total capacity (2 engineers × 3 weeks = 6 engineer-weeks) is checked against sum of estimates (16 days = 3.2 weeks)"
+      ],
+      "why_skill_matters": "Features that are too small create coordination overhead and prevent engineers from owning meaningful work. Merging undersized features into cohesive units reduces handoffs while maintaining independent implementability."
+    },
+    {
+      "id": "task-decomposition-b-3",
+      "title": "Missing User Stories in Split",
+      "target_section": "Quality Gate",
+      "prompt": "I'm building an inventory management system. Here are my user stories: US-1 (Warehouse staff can add new products to inventory), US-2 (Warehouse staff can update product quantities), US-3 (Managers can view low stock alerts), US-4 (Purchasing team can generate reorder reports), US-5 (Accountants can export inventory valuation reports), US-6 (Warehouse staff can scan barcodes to find products), US-7 (Managers can approve reorder requests), US-8 (Suppliers can receive automated purchase orders). Team size: 4 engineers. Timeline: 5 weeks. Create a feature split with tasks and planning estimates.",
+      "rubric": [
+        "Each feature is independently implementable by one engineer",
+        "Overlap between features is checked and addressed through merging or shared interfaces",
+        "No circular dependencies exist between features",
+        "Planning estimates are provided for each task since none were given",
+        "The critical path is identified showing the minimum weeks to delivery",
+        "Features are organized around cohesive business capabilities rather than technical layers like database, API, or UI",
+        "Cross-cutting concerns such as audit logging or access control are captured as scheduled tasks with assigned owners"
+      ],
+      "why_skill_matters": "Every user story represents committed scope. If a story is missing from the feature split, the team will deliver incomplete functionality. Systematic mapping ensures nothing falls through the cracks."
+    },
+    {
+      "id": "task-decomposition-b-4",
+      "title": "Tight Coupling Detection",
+      "target_section": "Splitting Criteria",
+      "prompt": "My payment processing system has these user stories: US-1 (Customers can save payment methods), US-2 (Customers can charge saved payment methods at checkout), US-3 (Merchants can view transaction history), US-4 (Customers can request refunds), US-5 (Merchants can process refunds), US-6 (System sends payment confirmation emails), US-7 (Finance team can reconcile daily transactions), US-8 (Customers can dispute charges). Note that US-2 and US-4 both require saved payment methods to exist first, and US-5 requires US-4's refund request workflow. US-7 needs US-3's transaction data. Team: 3 engineers named David, Emma, and Frank. Timeline: 4 weeks. Provide a feature split with tasks.",
+      "rubric": [
+        "The split ensures US-1 (saved payment methods) is in a feature that completes before US-2 and US-4 features begin",
+        "The refund request feature (US-4) is sequenced before or alongside the merchant refund processing feature (US-5)",
+        "Transaction history (US-3) is either a shared interface or the reconciliation feature (US-7) explicitly depends on it",
+        "No circular dependencies exist (e.g., Feature A needs B complete, B needs A complete)",
+        "Each feature can be started and completed by one engineer without blocking mid-development",
+        "The schedule identifies when the first end-to-end payment flow is usable",
+        "Features are grouped by payment domain capabilities rather than by technical components like database schemas or API routes"
+      ],
+      "why_skill_matters": "Tight coupling between features forces engineers to wait on each other, destroying the parallel work benefit. The split must sequence dependencies so each feature has what it needs before starting."
+    },
+    {
+      "id": "task-decomposition-b-5",
+      "title": "Engineer Assignment Without Team Information",
+      "target_section": "Output Format",
+      "prompt": "I need to split my e-learning platform into features. User stories: US-1 (Students can enroll in courses), US-2 (Instructors can create video lessons), US-3 (Students can watch lessons), US-4 (Instructors can create quizzes), US-5 (Students can take quizzes and see scores), US-6 (Instructors can view student progress dashboards), US-7 (Students earn certificates upon course completion), US-8 (Admins can manage course categories). I don't know my team size yet. Create the feature split with tasks and mark tasks that need estimates.",
+      "rubric": [
+        "Each feature is scoped so one engineer could complete it independently",
+        "Features touching the same course/enrollment data models are checked for overlap",
+        "No circular dependencies exist between features",
+        "Tasks are marked 'needs estimate' since no estimates were provided and the user did not ask for planning estimates",
+        "The split organizes work around cohesive features like course management and student progress rather than frontend and backend layers",
+        "Any conflicting requirements or cross-cutting concerns such as access control for different user roles are captured as tasks with owners",
+        "The feature split does not provide a schedule or milestone dates since team size is unknown"
+      ],
+      "why_skill_matters": "When team composition is unknown, honest TBD assignments prevent false precision. This allows the split to be useful for planning while clearly indicating what decisions are pending."
+    },
+    {
+      "id": "task-decomposition-b-6",
+      "title": "Schedule with Milestone Identification",
+      "target_section": "Quality Gate",
+      "prompt": "Building a food delivery app. User stories with my estimates: US-1 (Customers can browse restaurants) - 5 days, US-2 (Customers can place orders) - 8 days, US-3 (Restaurants can manage their menu) - 6 days, US-4 (Drivers can accept delivery assignments) - 5 days, US-5 (Customers can track deliveries in real-time) - 10 days, US-6 (Restaurants receive order notifications) - 3 days, US-7 (Customers can rate deliveries) - 4 days, US-8 (Admins can manage platform fees) - 3 days. Team: 4 engineers (Grace, Hassan, Iris, Jamal). Timeline: 3 weeks. Create a schedule showing which week the first usable version (customer can browse, order, and receive delivery) is ready.",
+      "rubric": [
+        "Features are distributed across the 3 weeks with specific week assignments",
+        "The schedule explicitly states which week the first end-to-end flow (browse → order → deliver) is ready",
+        "Capacity is checked: 4 engineers × 3 weeks = 12 engineer-weeks against total estimate of 44 days = 8.8 weeks",
+        "The browse (US-1), order (US-2), and delivery assignment (US-4) features are scheduled in early weeks to enable the first usable version",
+        "No circular dependencies exist that would block the schedule",
+        "Shared interfaces (e.g., order data model used by US-2, US-4, US-6) are identified",
+        "Features are grouped by delivery domain capabilities such as order management and restaurant operations rather than by technical layers"
+      ],
+      "why_skill_matters": "Stakeholders need to know when they can start testing and validating the product. Identifying the first usable milestone enables go/no-go decisions and early feedback cycles."
+    },
+    {
+      "id": "task-decomposition-b-7",
+      "title": "Capacity Exceeded Warning",
+      "target_section": "Quality Gate",
+      "prompt": "My project is a real estate listing platform. User stories with estimates: US-1 (Agents can list properties) - 8 days, US-2 (Buyers can search properties by filters) - 10 days, US-3 (Agents can schedule open houses) - 5 days, US-4 (Buyers can save favorite properties) - 4 days, US-5 (Agents can respond to inquiries) - 6 days, US-6 (Buyers can request property showings) - 5 days, US-7 (System sends price drop notifications) - 4 days, US-8 (Admins can feature premium listings) - 3 days. Total: 45 days of work. I have 2 engineers (Kevin and Lisa) for 3 weeks. Split into features with tasks and tell me what I can deliver.",
+      "rubric": [
+        "Capacity calculation is shown: 2 engineers × 3 weeks = 6 engineer-weeks = 30 days capacity",
+        "The split acknowledges that 45 days of work exceeds 30 days capacity",
+        "Recommendations are provided for what to cut, defer, or descope to fit the timeline",
+        "Features are prioritized so the most valuable ones fit within capacity",
+        "Each feature remains independently implementable by one engineer",
+        "Features are organized by real estate domain capabilities such as property listings and buyer interactions rather than by database or API layers",
+        "Stories that share property data (US-1, US-2, US-4, US-6) are checked for overlap and either grouped or given shared interfaces"
+      ],
+      "why_skill_matters": "When scope exceeds capacity, honest analysis prevents overcommitment. The split should help stakeholders decide what to prioritize rather than pretending everything will fit."
+    },
+    {
+      "id": "task-decomposition-b-8",
+      "title": "Data Ownership Boundaries",
+      "target_section": "Splitting Criteria",
+      "prompt": "I'm building a CRM system with these user stories: US-1 (Sales reps can create contact records), US-2 (Sales reps can log call notes), US-3 (Marketing can segment contacts into lists), US-4 (Sales managers can view team activity reports), US-5 (Marketing can send email campaigns to segments), US-6 (Sales reps can set follow-up reminders), US-7 (Marketing can track email open rates), US-8 (Sales managers can assign leads to reps). Notes: US-1, US-2, US-6 all modify contact records. US-3 and US-5 both work with segments. US-4 and US-8 need read access to contacts and assignments. Team: 3 engineers for 4 weeks. Provide the feature split with tasks and planning estimates.",
+      "rubric": [
+        "Contact-related stories (US-1, US-2, US-6) are either grouped together or share a contact management interface",
+        "Segment-related stories (US-3, US-5) are either grouped or share a segment data model",
+        "Each feature has clear boundaries around what data it owns versus what it reads from other features",
+        "No two features have concurrent write access to the same data without an interface",
+        "Each feature can be implemented by one engineer without blocking on others' database changes",
+        "The schedule shows planning estimates for each task and identifies when the first usable CRM workflow is ready",
+        "Features are grouped by CRM domain capabilities such as contact management and marketing campaigns rather than by technical layers"
+      ],
+      "why_skill_matters": "When multiple features read and write the same data, coordination overhead explodes. Clear data ownership boundaries let engineers work independently without stepping on each other's database migrations or schemas."
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "frontend-review",
+  "requests": [
+    {
+      "id": "frontend-review-sel-load-0",
+      "prompt": "I just finished the CreateProjectWizard in src/pages/projects/create/. Can you review it before I open the PR? it's react + cloudscape + react-hook-form",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "frontend-review-sel-load-1",
+      "prompt": "review src/components/SettingsForm.tsx - I used useState for the fields because RHF felt heavy. is that going to get flagged?",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "frontend-review-sel-load-2",
+      "prompt": "Look over my frontend diff (git diff main -- src/ui) for type safety issues, any `any`s, unmemoized handlers, and missing tests. Severity-ordered please.",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "frontend-review-sel-load-3",
+      "prompt": "teammate's PR adds a bunch of <div style={{marginTop: 8}}> to our cloudscape app. can you do a proper review of src/pages/billing/*.tsx and tell me everything that should change",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "frontend-review-sel-load-4",
+      "prompt": "Check whether the form sub-components in src/forms/address/ follow our pattern (useFormContext, zod schema, FormProvider at the wizard level) or are prop-drilling",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "frontend-review-sel-none-10",
+      "prompt": "Build a new Cloudscape settings page with a React Hook Form + Zod form for notification preferences",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "frontend-review-sel-none-11",
+      "prompt": "fix the `any` types in src/api/client.ts and src/hooks/useOrders.ts",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "frontend-review-sel-none-12",
+      "prompt": "Review the Lambda handlers in src/handlers for layer separation and DynamoDB atomicity",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "frontend-review-sel-none-13",
+      "prompt": "validate the UI text in our console pages against the AWS style guide (sentence case, no 'please')",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "frontend-review-sel-none-14",
+      "prompt": "Generate a clickable HTML mock of the project creation wizard using Cloudscape so PMs can review it",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

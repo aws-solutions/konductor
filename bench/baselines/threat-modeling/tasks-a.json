@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "threat-modeling",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:25:54.477Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "66a39522bafa6abbf85eaec1c5b2e9b4ae1c5c0f5dedeca5438aa3ad62df44f3",
+  "scenarios": [
+    {
+      "id": "threat-modeling-a-1",
+      "title": "Threat Model for Payment Processing API Without Questions",
+      "target_section": "Working Without Questions",
+      "prompt": "Generate a security analysis for a payment processing API. Do not ask any clarifying questions - proceed with reasonable assumptions. The API accepts credit card details via HTTPS POST to /api/v1/payments, validates cards with a third-party payment gateway, stores transaction records in PostgreSQL, and returns confirmation numbers. Authentication uses API keys passed in the X-API-Key header. The system runs on EC2 instances behind an Application Load Balancer. Produce a complete threat assessment document covering the components described here.",
+      "rubric": [
+        "The output does not pause to ask clarifying questions about the design",
+        "The document includes an assumptions table listing assumptions made about unspecified details",
+        "Each assumption in the table notes what changes if the assumption is wrong",
+        "Every identified threat has at least one mitigation documented",
+        "Threats are rated with likelihood and impact, with priority derived from both"
+      ],
+      "why_skill_matters": "Tests the skill's ability to produce complete threat models autonomously when the user explicitly requests no questions, ensuring assumptions are documented rather than hidden in the analysis"
+    },
+    {
+      "id": "threat-modeling-a-2",
+      "title": "Security Review of Lambda Function Addition to Existing Architecture",
+      "target_section": "Change-Only Threat Models",
+      "prompt": "We are adding a new Lambda function to our existing order management system. The function triggers on S3 object uploads to the orders-incoming bucket, parses CSV files, validates order data against schema rules, and writes valid orders to an SQS queue for downstream processing. The function uses an IAM execution role with S3 read and SQS write permissions. The existing order management system already has a documented threat model covering the API layer, database, and worker processes. Identify only the new security considerations introduced by this Lambda addition, numbering threats starting from T-015.",
+      "rubric": [
+        "The analysis focuses only on the Lambda function addition, not the existing system",
+        "New trust boundaries or routes introduced by the change are identified",
+        "Analysis is limited to the documented Lambda components within the defined scope",
+        "Each threat related to the Lambda function has at least one mitigation",
+        "Threats follow the specified numbering starting from T-015"
+      ],
+      "why_skill_matters": "Tests the skill's ability to scope a threat model to just the changes being made, avoiding redundant analysis of already-modeled components while properly continuing threat numbering"
+    },
+    {
+      "id": "threat-modeling-a-3",
+      "title": "Credential Flow Analysis for OAuth Integration",
+      "target_section": "Identify Threats",
+      "prompt": "Analyze the security of this OAuth 2.0 integration for our mobile app backend. When a user logs in, the mobile app opens a browser to our authorization server at auth.example.com/authorize with client_id and redirect_uri parameters. After the user authenticates with username and password, the authorization server redirects back to the app with an authorization code in the URL fragment. The app sends this code to our API gateway at api.example.com/token, which exchanges it with the authorization server for access and refresh tokens. The API gateway returns the access token to the app and stores the refresh token in DynamoDB encrypted with KMS. The access token is included in subsequent API requests in the Authorization header. Identify all potential credential exposure points in this flow.",
+      "rubric": [
+        "The analysis traces where the authorization code is created, transmitted, and consumed",
+        "The analysis identifies where access tokens appear including headers and storage",
+        "The analysis notes where refresh tokens are stored and how they are protected",
+        "Threats identified are based on the documented OAuth flow, not hypothetical additional components",
+        "Each credential-related threat has at least one mitigation"
+      ],
+      "why_skill_matters": "Tests the skill's ability to systematically trace credentials through their entire lifecycle, identifying exposure points in URLs, headers, storage, and transit as specified in the rule"
+    },
+    {
+      "id": "threat-modeling-a-4",
+      "title": "Threat Identification for Documented Microservices Design",
+      "target_section": "Security Assessment Principles",
+      "prompt": "Review this architecture document and identify security threats. The system consists of: a React frontend hosted on S3 and served via CloudFront, an API Gateway that routes requests to Lambda functions, and DynamoDB tables for data storage. Users authenticate via Cognito user pools, receiving JWT tokens that the API Gateway validates. The Lambda functions have IAM roles permitting DynamoDB operations on specific tables. All API traffic uses HTTPS. The architecture document does not mention encryption at rest for DynamoDB, WAF rules, or CloudWatch logging. Produce a threat model based strictly on what the document specifies.",
+      "rubric": [
+        "Threats are based only on components explicitly mentioned in the architecture description",
+        "The analysis notes that encryption at rest status is unclear and asks about it or documents as assumption",
+        "The analysis notes that logging configuration is unclear and asks about it or documents as assumption",
+        "No threats are identified for WAF rules since WAF is not mentioned in the documentation",
+        "Mitigation implementation status reflects what is actually documented, not common defaults"
+      ],
+      "why_skill_matters": "Tests the skill's adherence to document-driven analysis, ensuring it does not hallucinate security controls or assume default configurations without evidence"
+    },
+    {
+      "id": "threat-modeling-a-5",
+      "title": "Mitigation Specificity for S3 Data Pipeline",
+      "target_section": "Define Mitigations",
+      "prompt": "We have identified a threat where an attacker could upload malicious files to our S3 bucket that processes user uploads. The bucket receives files from authenticated users via presigned URLs generated by a Lambda function. Another Lambda function processes these files and stores results in a separate output bucket. Identify mitigations for this upload threat. For each mitigation, specify the exact AWS service, configuration setting, or API call required. Do not use vague recommendations like 'consider implementing' or 'evaluate options'.",
+      "rubric": [
+        "Each mitigation specifies a concrete AWS service or feature to implement",
+        "Mitigations avoid vague language like 'consider' or 'evaluate'",
+        "Each mitigation identifies which component it applies to",
+        "The upload threat has at least one mitigation documented",
+        "The threat is rated with likelihood and impact before mitigations are proposed"
+      ],
+      "why_skill_matters": "Tests the skill's ability to write actionable, specific mitigations tied to particular components and settings rather than vague recommendations"
+    },
+    {
+      "id": "threat-modeling-a-6",
+      "title": "Implementation Status Accuracy for Security Controls",
+      "target_section": "Define Mitigations",
+      "prompt": "Document the implementation status of security controls for this application. The architecture shows: ALB with HTTPS listeners using certificates from ACM, EC2 instances in private subnets with security groups allowing only ALB traffic on port 443, RDS PostgreSQL with storage encryption enabled (documented in the design spec), and S3 buckets for user uploads with no encryption configuration mentioned. Create a threat model section that accurately reflects what is implemented, what is partial, and what is unknown based strictly on the provided information.",
+      "rubric": [
+        "HTTPS termination at ALB is marked as implemented because it is documented",
+        "RDS encryption is marked as implemented only because the design spec explicitly mentions it",
+        "S3 encryption is not marked as implemented since it is not mentioned, avoiding the common default assumption",
+        "All assessed controls are limited to those documented in the architecture description",
+        "Each identified threat has at least one mitigation with accurate implementation status"
+      ],
+      "why_skill_matters": "Tests the skill's discipline in not marking controls as implemented based on common defaults, requiring explicit documentation evidence instead"
+    },
+    {
+      "id": "threat-modeling-a-7",
+      "title": "STRIDE Coverage for Event-Driven Architecture",
+      "target_section": "Identify Threats",
+      "prompt": "Perform a STRIDE analysis for this event-driven order processing system. An API Gateway receives order requests from a mobile app, validates JWT tokens from Cognito, and publishes messages to an SNS topic. The SNS topic fans out to two SQS queues: one for payment processing and one for inventory updates. Lambda functions process each queue, accessing DynamoDB for state and calling external payment and inventory APIs. The system handles customer payment information and shipping addresses. Analyze each in-scope component against all six STRIDE categories, creating a coverage matrix with threat IDs in each cell.",
+      "rubric": [
+        "Each threat is rated with likelihood and impact values",
+        "Priority is derived from the combination of likelihood and impact",
+        "The output includes a STRIDE coverage matrix with components on one axis and six categories on the other",
+        "Each threat in the matrix has at least one mitigation",
+        "Analysis is limited to the documented components: API Gateway, SNS, SQS, Lambda, DynamoDB, and external APIs"
+      ],
+      "why_skill_matters": "Tests the skill's ability to systematically apply STRIDE methodology across all components and categories, producing the required coverage matrix with proper threat ratings"
+    },
+    {
+      "id": "threat-modeling-a-8",
+      "title": "Scoped Threat Model for Multi-Tenant SaaS Database Layer",
+      "target_section": "Clarify Scope",
+      "prompt": "Create a threat model for the database layer of our multi-tenant SaaS application. The scope is specifically the tenant data isolation mechanisms, not the full application. Each tenant's data is stored in the same PostgreSQL RDS instance using a shared schema with tenant_id columns on all tables. Row-level security policies enforce that queries can only access rows matching the current tenant context set via a session variable. Application code sets this context after authentication. We want to understand threats specific to tenant isolation failures. Do not analyze authentication, network security, or application-layer vulnerabilities outside of how they affect tenant isolation.",
+      "rubric": [
+        "Threats focus specifically on tenant data isolation, not general database security",
+        "Analysis excludes authentication mechanisms except where they affect tenant context",
+        "Network security threats are excluded unless they impact tenant isolation",
+        "Threats are based on the documented tenant_id and row-level security approach",
+        "Each tenant isolation threat has at least one mitigation documented"
+      ],
+      "why_skill_matters": "Tests the skill's ability to maintain strict scope boundaries, analyzing only the requested tenant isolation aspects without drifting into broader security concerns"
+    }
+  ]
+}

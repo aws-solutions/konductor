@@ -1,0 +1,240 @@
+{
+  "format_version": 1,
+  "skill": "architecture-diagram-generation",
+  "batch": "b",
+  "rules": {
+    "architecture-diagram-generation-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-diagram-generation-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "architecture-diagram-generation-r03": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    }
+  },
+  "scenarios": {
+    "architecture-diagram-generation-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "2": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      }
+    },
+    "architecture-diagram-generation-b-2": {
+      "1": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      }
+    },
+    "architecture-diagram-generation-b-3": {
+      "1": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "2": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "3": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      }
+    },
+    "architecture-diagram-generation-b-4": {
+      "1": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "2": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "3": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      }
+    },
+    "architecture-diagram-generation-b-5": {
+      "1": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "2": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "3": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      }
+    },
+    "architecture-diagram-generation-b-6": {
+      "1": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "2": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "3": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "7": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      }
+    },
+    "architecture-diagram-generation-b-7": {
+      "1": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "2": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "3": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      }
+    },
+    "architecture-diagram-generation-b-8": {
+      "1": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "2": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "architecture-diagram-generation-r01"
+      },
+      "6": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "7": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      },
+      "8": {
+        "bucket": "guard",
+        "rule_id": "architecture-diagram-generation-r03"
+      }
+    }
+  }
+}

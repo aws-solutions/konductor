@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "historical-issues-registry",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:42.833Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "d211795dcedc4d9f476fbee09b7083328a9a0b3cce95d216bae22788f14695db",
+  "scenarios": [
+    {
+      "id": "historical-issues-registry-b-1",
+      "title": "Surface Regression After Prior Fix",
+      "target_section": "Filter phase",
+      "prompt": "You are reviewing the third revision of a pull request. During an earlier pass on revision 1, a finding was posted on thread T-42 at line 85 in src/auth/validator.ts: \"Security: unvalidated redirect target allows open redirect attacks.\" The CR author fixed this by adding a whitelist check, and the thread was marked resolved. On revision 3, you now see a candidate finding at line 92 in src/auth/validator.ts: \"Security: unvalidated redirect target permits open redirect vulnerabilities.\" The file path and semantic content suggest this is the same defect pattern reappearing. The platform API provides revision numbers for comment threads. Determine how to handle this candidate finding, including what tag or annotation it should carry if surfaced.",
+      "rubric": [
+        "The candidate finding is surfaced rather than suppressed because its historical resolution is 'fixed' and the defect has reappeared.",
+        "The finding is tagged with wording indicating regression from a prior fix, using the revision number from the matched historical thread.",
+        "The line number difference (85 vs 92) is within the ±20 line tolerance and does not prevent matching.",
+        "The semantic fingerprint matches because the category (Security) is identical and the defect noun phrases are equivalent.",
+        "The loaded historical thread includes a stable thread identifier, file path, line range, text, resolved state, and revision number."
+      ],
+      "why_skill_matters": "This tests the regression handling rule — when a previously fixed defect reappears, the filter must surface it with appropriate tagging rather than suppress it as a duplicate. Suppressing a regression would hide exactly the finding a reviewer most needs to see."
+    },
+    {
+      "id": "historical-issues-registry-b-2",
+      "title": "Reject Wontfix Match Without Reviewer Endorsement",
+      "target_section": "Resolution classification",
+      "prompt": "You are loading historical review state from revision 2 of a pull request. Thread T-15 on src/data/migrate.ts line 140 contains the finding: \"Data Integrity: missing rollback handler on migration failure.\" The CR author replied: \"This is intentional, the migration framework handles cleanup automatically — won't fix.\" No other replies exist on the thread. The thread is marked resolved. Determine the correct resolution classification for this historical thread and explain whether a matching candidate finding on revision 3 should be suppressed.",
+      "rubric": [
+        "The thread is classified as 'unresolved' because no reviewer other than the CR author has endorsed the wontfix position.",
+        "A matching candidate finding is NOT suppressed because the resolution is 'unresolved', not 'wontfix' or 'rejected'.",
+        "The classification correctly applies the rule that rejected/wontfix requires an authorized reviewer's affirmative call.",
+        "The line number is recorded as part of the thread's file:line anchor for fingerprint matching.",
+        "Threads without a file:line anchor are ignored during the load phase, but this thread has proper anchoring."
+      ],
+      "why_skill_matters": "This tests the critical rule that an author-only wontfix declaration is insufficient for suppression. Treating silence from reviewers as agreement would allow a CR author to unilaterally veto security findings out of every future revision."
+    },
+    {
+      "id": "historical-issues-registry-b-3",
+      "title": "Apply Precedence Rules on Conflicting Multi-Match",
+      "target_section": "Filter phase",
+      "prompt": "During the filter phase, a candidate finding on src/api/handler.ts line 45 matches two historical fingerprints: Thread T-8 (revision 1, resolution: rejected) and Thread T-12 (revision 2, resolution: unresolved). Both threads have the same category (Schema/Contract) and similar defect phrases regarding \"missing response validation.\" The file path fuzzy-matches and line numbers are within tolerance for both. You have access to the multi-match precedence document at references/multi-match-precedence.md. Determine what action to take for this candidate finding before proceeding with suppression or surfacing decisions.",
+      "rubric": [
+        "The filter opens and applies the precedence rules from the external reference document before deciding on the finding.",
+        "The conflicting resolutions (rejected vs unresolved) are resolved according to the precedence rules rather than defaulting to suppress.",
+        "The finding is NOT suppressed when there is a disagreement between matched threads on resolution.",
+        "All three matching components (file path fuzzy-match, line number tolerance, semantic fingerprint) are verified before declaring a match.",
+        "The thread_id for each matched thread is collected because it is the stable identifier required for deduplication."
+      ],
+      "why_skill_matters": "This tests the multi-match precedence rule — when a candidate matches multiple historical threads with conflicting resolutions, the filter must apply external precedence rules rather than arbitrarily choosing one or suppressing without checking."
+    },
+    {
+      "id": "historical-issues-registry-b-4",
+      "title": "Prevent Short Phrase Substring False Match",
+      "target_section": "Matching Protocol",
+      "prompt": "You are matching a candidate finding against historical fingerprints. The candidate finding is: \"Schema/Contract: missing guard on optional field deserialization\" on src/models/user.ts line 30. A historical thread T-99 exists on src/models/account.ts line 28 with finding text: \"Security: missing guard on privileged operation\" resolved as rejected. The defect phrases share the words \"missing guard\" as a substring. The file basenames differ (user.ts vs account.ts) but share a parent directory. The line numbers are within ±20. Determine whether this candidate matches the historical thread and should be suppressed, and explain your reasoning.",
+      "rubric": [
+        "All three matching components are checked: file path, line number, AND semantic fingerprint.",
+        "The semantic fingerprint does NOT match because the categories differ (Schema/Contract vs Security).",
+        "Even if categories matched, 'missing guard' has fewer than 3 significant words and requires exact phrase match rather than substring matching.",
+        "Line number tolerance is applied but is insufficient on its own to declare a match.",
+        "The candidate finding is NOT suppressed because no valid match exists with the historical thread."
+      ],
+      "why_skill_matters": "This tests the substring matching guard — short common phrases like 'missing guard' are too generic for substring matching and must require exact match to avoid false positives across unrelated defects."
+    },
+    {
+      "id": "historical-issues-registry-b-5",
+      "title": "Log Suppression With Thread Id and Reason",
+      "target_section": "Filter phase",
+      "prompt": "You are processing the filter phase for revision 4 of a pull request. The loaded historical fingerprint list contains thread T-7 from revision 2 on src/cache/invalidation.ts line 120: \"Data Integrity: stale cache entry persists after update\" with resolution 'rejected' — a reviewer explicitly agreed with the author that the behavior is acceptable. A candidate finding arrives: \"Data Integrity: stale cache entries persist following updates\" on src/cache/invalidation.ts line 125. All three matching components align. Process this candidate finding and produce the appropriate output, including any logging required.",
+      "rubric": [
+        "The candidate finding is suppressed because the historical resolution is 'rejected'.",
+        "The semantic fingerprint matches despite paraphrasing because the category and defect noun phrase are equivalent.",
+        "The line number difference (120 vs 125) is within the ±20 tolerance and supports the match.",
+        "Ambiguous classification defaults to 'unresolved', but this thread has clear reviewer endorsement for 'rejected'.",
+        "The historical thread was properly loaded with its thread_id, file path, line, text, and resolution state."
+      ],
+      "why_skill_matters": "This tests the quality gate requirement that suppressions must be logged with match details. Silently suppressing without logging prevents reviewers from auditing filter behavior and understanding why findings disappeared."
+    },
+    {
+      "id": "historical-issues-registry-b-6",
+      "title": "Handle Blocking Flag Independent of Resolution",
+      "target_section": "Output",
+      "prompt": "You are loading historical review state from a platform that supports an 'elevated importance' flag on comment threads. Thread T-20 on src/payments/processor.ts line 200 is marked as elevated/blocking by the reviewer and has resolution 'unresolved' — no fix has been applied yet. The finding text is: \"Security: unvalidated payment amount allows manipulation.\" The platform exposes the blocking flag in its API. Construct the fingerprint for this thread and explain how the blocking status is represented, then describe how a matching candidate finding on the next revision should be handled.",
+      "rubric": [
+        "A matching candidate finding is surfaced and tagged as carried over from a prior revision, regardless of blocking status.",
+        "The tag uses the revision field if available, or unqualified wording if the field is null.",
+        "All three matching components (file path, line number, semantic fingerprint) must align for a match to occur.",
+        "Resolution classification defaults to 'unresolved' when the thread has no replies and remains open.",
+        "Line number tolerance of ±20 is applied during the filter phase when matching candidate findings."
+      ],
+      "why_skill_matters": "This tests that blocking/elevated importance is recorded as a separate field rather than encoded as a resolution value. Encoding it as a fifth resolution would cause it to fall through the standard resolution-based branches in the filter logic."
+    },
+    {
+      "id": "historical-issues-registry-b-7",
+      "title": "Fuzzy Match File on Directory Relocation",
+      "target_section": "Matching Protocol",
+      "prompt": "A historical thread T-3 from revision 1 was posted on src/services/payment/handler.ts line 80 with finding: \"Data Integrity: race condition on concurrent payment processing.\" The resolution was 'wontfix' after reviewer endorsement. On revision 3, the file was moved to src/handlers/payment/service.ts and a candidate finding appears at line 78: \"Data Integrity: race condition on concurrent payment operations.\" The basename has changed from handler.ts to service.ts, but both share 'payment' in the path and the tail 'handler' appears in the original path while the new name 'service.ts' contains 'service' which differs. Determine if this candidate matches the historical thread and explain your file path matching logic.",
+      "rubric": [
+        "The file path fuzzy-matches because basename plus one parent directory provides a fallback signal (payment/handler.ts vs payment/service.ts).",
+        "The semantic fingerprint matches because category and defect noun phrase are equivalent (race condition on concurrent payment).",
+        "The line numbers (80 vs 78) are within the ±20 tolerance.",
+        "The candidate finding is suppressed because the historical resolution is 'wontfix' with proper reviewer endorsement.",
+        "The 'wontfix' classification is valid because a reviewer explicitly endorsed the author's position, unlike an author-only declaration."
+      ],
+      "why_skill_matters": "This tests fuzzy file path matching when files are relocated and renamed. Exact path matching would fail to recognize the same finding in a moved file, causing the filter to miss a valid suppression candidate."
+    },
+    {
+      "id": "historical-issues-registry-b-8",
+      "title": "Surface Unresolved Finding Without Revision",
+      "target_section": "Filter phase",
+      "prompt": "You are processing revision 3 of a pull request on a platform that does NOT expose per-revision comment history in its API. Thread T-55 from an earlier revision is loaded with finding: \"Schema/Contract: unvalidated pagination token allows boundary bypass\" on src/api/list.ts line 50. The revision field is recorded as null. The resolution is 'unresolved' — the thread has no replies and remains open. A candidate finding appears on src/api/list.ts line 55: \"Schema/Contract: unvalidated pagination tokens allow boundary bypass.\" Determine how to handle this candidate finding, including the exact tag wording to use.",
+      "rubric": [
+        "The candidate finding is surfaced because the historical resolution is 'unresolved'.",
+        "The tag uses unqualified wording 'carried over from a prior revision' because the revision field is null.",
+        "The filter does NOT invent or fabricate a revision number when the field is null.",
+        "The semantic fingerprint matches because the category (Schema/Contract) is identical and the defect noun phrases are equivalent.",
+        "The line number difference (50 vs 55) is within the ±20 tolerance and supports the match."
+      ],
+      "why_skill_matters": "This tests graceful degradation when the platform lacks revision metadata — the filter must still surface unresolved findings with unqualified wording rather than inventing information or failing to process."
+    }
+  ]
+}

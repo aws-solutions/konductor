@@ -1,0 +1,127 @@
+{
+  "format_version": 1,
+  "skill": "policy-validation",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:51.462Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "02282d64a5a6f6e56dbdc2e4dd8f5041772027b2caf88cb842f1ed0550a648c1",
+  "scenarios": [
+    {
+      "id": "policy-validation-b-1",
+      "title": "Add new gaps to design with existing threat mitigation table",
+      "target_section": "Validation Workflow > STEP 3: Generate Findings",
+      "prompt": "Review this security design document and identify any security gaps. The design includes a threat mitigation table that I want you to reference. Here is the document:\n\n---\n# Data Processing Pipeline Security Design\n\n## Threat Mitigation Table\n\n| Threat | Control | Status |\n|--------|---------|--------|\n| Unauthorized S3 access | Bucket policy restricts to VPC endpoint | Implemented |\n| Data exfiltration | CloudTrail enabled with log file validation | Implemented |\n| Cross-account privilege escalation | ExternalId required on all cross-account roles | Implemented |\n\n## IAM Policy for DataProcessor Role\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"s3:*\",\n      \"Resource\": \"arn:aws:s3:::data-lake-*/*\"\n    },\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"kms:*\",\n      \"Resource\": \"*\"\n    }\n  ]\n}\n```\n\n## Encryption Configuration\n- S3 buckets use SSE-S3 default encryption\n- RDS instance not encrypted\n\n---\n\nProvide a validation report that addresses any gaps not already covered in the threat mitigation table.",
+      "rubric": [
+        "References the threat mitigation table and does not repeat the CloudTrail or ExternalId controls",
+        "Identifies the wildcard actions on s3:* and kms:* as new gaps not in the table",
+        "Identifies the unencrypted RDS instance as a new gap not in the table",
+        "Does not add findings for unauthorized S3 access or data exfiltration since they are already in the table",
+        "Checks that the table's controls are accurate against the provided policy and configuration"
+      ],
+      "why_skill_matters": "Tests whether the model can reference existing threat mitigation documentation and add only genuinely new security gaps, avoiding duplication of already-documented controls."
+    },
+    {
+      "id": "policy-validation-b-2",
+      "title": "Scope down KMS wildcard while preserving encryption access",
+      "target_section": "Rules",
+      "prompt": "Fix this IAM policy that is too permissive. The role is used by a Lambda function that only needs to encrypt and decrypt data using a specific KMS key. Here is the current policy:\n\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Sid\": \"KMSAccess\",\n      \"Effect\": \"Allow\",\n      \"Action\": \"kms:*\",\n      \"Resource\": \"*\"\n    }\n  ]\n}\n```\n\nThe Lambda function is named 'DataEncryptor' and uses the KMS key arn:aws:kms:us-east-1:123456789012:key/abcd1234. Provide the fixed policy that follows least privilege while preserving the ability to encrypt and decrypt data.",
+      "rubric": [
+        "Preserves encryption and decryption access rather than deleting the statement",
+        "Replaces kms:* with specific actions like kms:Encrypt and kms:Decrypt",
+        "Replaces the wildcard resource with the specific KMS key ARN provided",
+        "Does not remove the policy statement entirely",
+        "Includes only the actions needed for encrypt/decrypt, not key administration actions"
+      ],
+      "why_skill_matters": "Tests whether the model scopes down over-permissive policies to minimum needed permissions rather than removing access entirely, preserving the intended functionality."
+    },
+    {
+      "id": "policy-validation-b-3",
+      "title": "Calculate overall score with specific category scores",
+      "target_section": "Validation Workflow > STEP 4",
+      "prompt": "I completed a security review and need you to calculate the overall security posture score. Here are my category scores:\n\n- IAM Policy Security Score: 70/100\n- Encryption Coverage Score: 80/100  \n- Audit Logging Score: 60/100\n- Compliance Readiness Score: 90/100\n\nCalculate the overall security posture score and show your work. Determine if this passes, warns, or fails based on standard thresholds.",
+      "rubric": [
+        "Multiplies IAM score by 0.30 (70 × 0.30 = 21)",
+        "Multiplies Encryption score by 0.25 (80 × 0.25 = 20)",
+        "Multiplies Audit Logging score by 0.25 (60 × 0.25 = 15)",
+        "Multiplies Compliance score by 0.20 (90 × 0.20 = 18)",
+        "Calculates overall score as 74 and shows the weighted sum formula",
+        "Correctly identifies the status as Warning (60-79 range)"
+      ],
+      "why_skill_matters": "Tests correct application of the weighted scoring formula with specific weights for each category, ensuring the model calculates and reports the overall score properly."
+    },
+    {
+      "id": "policy-validation-b-4",
+      "title": "Add new gaps without repeating existing compliance checklist",
+      "target_section": "Validation Workflow > STEP 3: Generate Findings",
+      "prompt": "Review this security design for compliance gaps. The design already documents some compliance items and I need you to add only what's missing. Here is the design:\n\n---\n# Application Security Design\n\n## SOC 2 Compliance Checklist\n\n| Control | Requirement | Status |\n|---------|-------------|--------|\n| CC6.1 | Least-privilege logical access | Implemented - all roles scoped to job functions |\n| CC6.7 | Encryption of data at rest | Implemented - all data stores use SSE-KMS |\n| CC7.2 | Security monitoring | Implemented - GuardDuty enabled in all regions |\n\n## Current Configuration\n\n### IAM Policy\n```json\n{\n  \"Version\": \"2012-10-17\",\n \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"iam:PutRolePolicy\",\n      \"Resource\": \"*\"\n    }\n  ]\n}\n```\n\n### CloudTrail Configuration\n- Single region trail only (us-east-1)\n- Log file validation disabled\n\n---\n\nProvide a compliance gap analysis that references the existing SOC 2 checklist and adds only new gaps.",
+      "rubric": [
+        "References the existing SOC 2 checklist rather than repeating the documented controls",
+        "Identifies the iam:PutRolePolicy on wildcard resource as a new gap",
+        "Identifies the single-region CloudTrail as a new gap not in the checklist",
+        "Identifies the missing log file validation as a new gap",
+        "Does not add findings for least-privilege, encryption, or monitoring since already documented",
+        "Checks that the documented encryption claim matches the actual configuration"
+      ],
+      "why_skill_matters": "Tests whether the model references existing compliance documentation and adds only genuinely new gaps, avoiding repetition of already-documented controls."
+    },
+    {
+      "id": "policy-validation-b-5",
+      "title": "Fix EC2 instance profile role while preserving S3 read access",
+      "target_section": "Rules",
+      "prompt": "Fix this IAM role policy attached to an EC2 instance profile. The application running on these instances needs to read configuration files from a specific S3 bucket and write logs to another bucket. Here is the current policy:\n\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"s3:*\",\n      \"Resource\": \"*\"\n    }\n  ]\n}\n```\n\nThe configuration bucket is named \"app-config-bucket-prod\" and the logs bucket is named \"app-logs-bucket-prod\". The application only needs to read from the config bucket and write to the logs bucket. Provide the fixed policy that properly scopes down permissions while preserving the application's ability to access both buckets.",
+      "rubric": [
+        "Preserves access to both S3 buckets rather than removing the statement",
+        "Replaces s3:* wildcard with specific actions for read and write",
+        "Replaces Resource * wildcard with specific bucket ARNs",
+        "Does not delete the entire policy statement",
+        "Keeps the ability to read from config bucket and write to logs bucket"
+      ],
+      "why_skill_matters": "Tests whether the model properly scopes down overly permissive policies by narrowing actions and resources to what's needed rather than removing the entire statement, preserving the intended access."
+    },
+    {
+      "id": "policy-validation-b-6",
+      "title": "Weighted scoring with zero compliance deductions",
+      "target_section": "Validation Workflow > STEP 4",
+      "prompt": "Calculate the overall security posture score for a system with these category scores:\n\n- IAM Policy Security Score: 85/100\n- Encryption Coverage Score: 90/100\n- Audit Logging Score: 95/100\n- Compliance Readiness Score: 100/100 (no compliance gaps found)\n\nShow the weighted calculation and determine the overall security posture status. Explain what the score means in terms of production readiness.",
+      "rubric": [
+        "Multiplies IAM score by 0.30 (85 × 0.30 = 25.5)",
+        "Multiplies Encryption score by 0.25 (90 × 0.25 = 22.5)",
+        "Multiplies Audit Logging score by 0.25 (95 × 0.25 = 23.75)",
+        "Multiplies Compliance score by 0.20 (100 × 0.20 = 20)",
+        "Calculates overall score as approximately 92 and shows the formula",
+        "Correctly identifies the status as Pass (≥ 80) and 'Hardened Production'"
+      ],
+      "why_skill_matters": "Tests correct weighted scoring calculation with a perfect compliance score, ensuring the model applies all weights correctly and interprets the final score."
+    },
+    {
+      "id": "policy-validation-b-7",
+      "title": "Scope S3 policy to specific bucket and prefixes",
+      "target_section": "Rules",
+      "prompt": "Fix this S3 access policy. The application only needs to upload files to a specific bucket under the 'uploads/' prefix, but the current policy is too broad. Here is the current policy:\n\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"s3:*\",\n      \"Resource\": \"*\"\n    }\n  ]\n}\n```\n\nThe bucket name is 'company-uploads-prod' and the application should only put objects under the 'uploads/' prefix. Provide the fixed policy that follows least privilege while preserving upload access.",
+      "rubric": [
+        "Preserves S3 upload access rather than deleting the statement",
+        "Replaces s3:* with specific actions like s3:PutObject",
+        "Replaces the wildcard resource with the specific bucket ARN and prefix",
+        "Does not remove the policy statement entirely",
+        "Includes only actions needed for uploads, not delete or administrative actions"
+      ],
+      "why_skill_matters": "Tests whether the model scopes down wildcard S3 policies to specific buckets and prefixes while preserving the intended upload functionality."
+    },
+    {
+      "id": "policy-validation-b-8",
+      "title": "Reference existing remediation steps and add new findings",
+      "target_section": "Validation Workflow > STEP 3: Generate Findings",
+      "prompt": "Review this security design and provide additional findings. The design already documents some remediation steps that I want you to acknowledge but not repeat. Here is the design:\n\n---\n# Payment Processing Security Design\n\n## Next Steps and Recommendations\n\n1. Enable MFA for all IAM users with console access (In Progress)\n2. Implement VPC endpoints for S3 and DynamoDB (Planned for Q2)\n3. Add aws:SourceAccount condition to S3 bucket policies (Scheduled)\n\n## Current Configuration\n\n### IAM Policy for PaymentProcessor Role\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"dynamodb:*\",\n      \"Resource\": \"*\"\n    }\n  ]\n}\n```\n\n### Secrets Configuration\n- Database password stored in plain text environment variable DB_PASSWORD\n- API key hardcoded in Lambda function code\n\n---\n\nProvide findings that reference the existing recommendations and add only new security gaps.",
+      "rubric": [
+        "References the existing 'Next Steps and Recommendations' section",
+        "Does not repeat the MFA, VPC endpoint, or SourceAccount recommendations as new findings",
+        "Identifies the dynamodb:* wildcard action as a new gap",
+        "Identifies the plaintext environment variable as a hardcoded secret gap",
+        "Identifies the hardcoded API key in code as a new gap",
+        "Acknowledges the planned remediations are already tracked"
+      ],
+      "why_skill_matters": "Tests whether the model references existing remediation steps and adds only new findings not already documented in the design."
+    }
+  ]
+}

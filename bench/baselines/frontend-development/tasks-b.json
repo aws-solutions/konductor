@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "frontend-development",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:39.401Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "8cdc944e6194877201808751e21a017ffea5d513c648bc43e226ab08c0dbc118",
+  "scenarios": [
+    {
+      "id": "frontend-development-b-1",
+      "title": "Extract Reusable Form Field Wrapper Component",
+      "target_section": "Component Quality",
+      "prompt": "I have a form component that repeats the same FormField + Controller pattern six times for different text inputs. Each field has the same structure: FormField wrapping a Controller that renders a Cloudscape Input component with error handling. The only differences are the label, the field name, and the placeholder text. The file is getting long and the repetition makes it hard to see what the form actually does. Here's the current pattern repeated throughout:\n\n```\n<FormField\n  label=\"Email Address\"\n  errorText={errors.email?.message}\n>\n  <Controller\n    name=\"email\"\n    control={control}\n    render={({ field }) => (\n      <Input\n        {...field}\n        placeholder=\"Enter email address\"\n      />\n    )}\n  />\n</FormField>\n```\n\nPlease extract this into a reusable component that I can use across all six fields. The component should work with React Hook Form and preserve all the existing functionality including error display. Make sure the extracted component follows the same patterns as the rest of the codebase and doesn't introduce any type safety issues.",
+      "rubric": [
+        "The extracted component has explicit TypeScript types for all props with no use of the any type",
+        "The component uses only Cloudscape components (FormField, Input) without any native HTML elements",
+        "Container elements use Cloudscape Box component instead of native div or span tags",
+        "The implementation shows evidence of reading the complete file before making changes",
+        "If the component handles cross-field validation, it uses Zod's refine method appropriately"
+      ],
+      "why_skill_matters": "Component extraction is a core frontend skill that improves maintainability. This task tests type safety, Cloudscape compliance, and the principle of minimal changes."
+    },
+    {
+      "id": "frontend-development-b-2",
+      "title": "Fix Cross-Field Date Range Validation",
+      "target_section": "Form Patterns",
+      "prompt": "My booking form has start and end date fields. The validation should ensure the end date is after the start date, but it's not working correctly. When I change the start date, the end date validation doesn't re-run, so it's possible to submit a form where the end date is before the start date. Here's the Zod schema I'm using:\n\n```\nconst bookingSchema = z.object({\n  startDate: z.string().min(1, 'Start date is required'),\n  endDate: z.string().min(1, 'End date is required'),\n}).refine(\n  (data) => new Date(data.endDate) > new Date(data.startDate),\n  {\n    message: 'End date must be after start date',\n    path: ['endDate'],\n  }\n);\n```\n\nAnd here's how I'm using it with React Hook Form:\n\n```\nconst { control, handleSubmit } = useForm<BookingFormData>({\n  resolver: zodResolver(bookingSchema),\n  defaultValues: {\n    startDate: '',\n    endDate: '',\n  },\n});\n```\n\nThe validation should trigger on the endDate field whenever the startDate changes. Please fix this so the cross-field validation works correctly and users get immediate feedback when they select invalid dates.",
+      "rubric": [
+        "Cross-field validation uses Zod's refine method as shown in the existing schema",
+        "TypeScript types are explicit on the useForm call with no any types",
+        "The solution uses only Cloudscape components for any UI elements",
+        "The implementation shows evidence of reading the complete file to understand the form structure",
+        "Tests for the validation behavior verify observable outcomes rather than internal implementation"
+      ],
+      "why_skill_matters": "Cross-field validation is essential for data integrity in forms. This task tests the specific refine pattern and the deps/trigger requirement for dependent field re-validation."
+    },
+    {
+      "id": "frontend-development-b-3",
+      "title": "Add Tests for Form Error State Display",
+      "target_section": "Testing",
+      "prompt": "I need to add tests for a form component that displays validation errors. The form has three required fields (name, email, and phone) and should show error messages when the user tries to submit without filling them in. Currently there are no tests for the error display behavior. The form uses React Hook Form with Zod validation. Here's the component structure:\n\n```\nconst ContactForm = ({ onSubmit }: ContactFormProps) => {\n  const { control, handleSubmit, formState: { errors } } = useForm<ContactFormData>({\n    resolver: zodResolver(contactSchema),\n  });\n  \n  return (\n    <form onSubmit={handleSubmit(onSubmit)}>\n      <SpaceBetween direction=\"vertical\" size=\"l\">\n        <FormField label=\"Name\" errorText={errors.name?.message}>\n          <Controller name=\"name\" control={control} render={({ field }) => <Input {...field} />} />\n        </FormField>\n        <FormField label=\"Email\" errorText={errors.email?.message}>\n          <Controller name=\"email\" control={control} render={({ field }) => <Input {...field} />} />\n        </FormField>\n        <FormField label=\"Phone\" errorText={errors.phone?.message}>\n          <Controller name=\"phone\" control={control} render={({ field }) => <Input {...field} />} />\n        </FormField>\n        <Button variant=\"primary\" type=\"submit\">Submit</Button>\n      </SpaceBetween>\n    </form>\n  );\n};\n```\n\nPlease write tests that verify the form displays the correct error messages for each field when validation fails. The tests should check that the actual error message text is displayed, not just that an error element exists.",
+      "rubric": [
+        "Test assertions verify actual error message text content rather than just checking for error element existence",
+        "Tests exercise behavior by triggering form submission rather than testing internal hook state",
+        "Test code has explicit types with no any types used",
+        "Tests use only Cloudscape components when rendering the form",
+        "Tests show understanding of the complete component structure before being written"
+      ],
+      "why_skill_matters": "Testing error states thoroughly is critical for form reliability. This task tests the specific requirement to check actual values in assertions and test behavior over implementation."
+    },
+    {
+      "id": "frontend-development-b-4",
+      "title": "Replace Inline Styles with Cloudscape Spacing",
+      "target_section": "Cloudscape Compliance",
+      "prompt": "I inherited a component that uses inline styles for spacing and layout. I need to convert it to use Cloudscape components properly. The component renders a dashboard card with a header, content section, and action buttons. Here's the current implementation:\n\n```\nconst DashboardCard = ({ title, children, onRefresh }) => {\n  return (\n    <div style={{ padding: '20px', marginBottom: '16px' }}>\n      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>\n        <span style={{ fontSize: '18px', fontWeight: 'bold' }}>{title}</span>\n        <button onClick={onRefresh} style={{ marginLeft: 'auto' }}>Refresh</button>\n      </div>\n      <div style={{ marginTop: '16px' }}>\n        {children}\n      </div>\n    </div>\n  );\n};\n```\n\nPlease convert this to use only Cloudscape components. The component should maintain the same visual structure and functionality. Make sure to replace all native HTML elements with their Cloudscape equivalents and remove all inline styles in favor of Cloudscape spacing components.",
+      "rubric": [
+        "All native HTML elements (div, span, button) are replaced with Cloudscape components (Box, Button)",
+        "Container elements use Cloudscape Box component instead of native div tags",
+        "No inline styles remain in the converted component",
+        "TypeScript types are explicit for all props and return values with no any types",
+        "If validation is added, it uses Zod's refine method for any cross-field rules"
+      ],
+      "why_skill_matters": "Cloudscape compliance is a core requirement for consistent UI. This task tests the complete replacement of native HTML and inline styles with proper design system components."
+    },
+    {
+      "id": "frontend-development-b-5",
+      "title": "Add Type Safety to Event Handlers in List Component",
+      "target_section": "Type Safety",
+      "prompt": "I have a list component that renders items with edit and delete actions. The event handlers are missing explicit types and the component uses implicit any types in several places. I need to add proper TypeScript types throughout. Here's the component:\n\n```\nconst ItemList = ({ items, onEdit, onDelete }) => {\n  const handleEdit = (index) => {\n    const item = items[index];\n    onEdit(item);\n  };\n  \n  const handleDelete = (index) => {\n    const item = items[index];\n    onDelete(item.id);\n  };\n  \n  return (\n    <Box>\n      {items.map((item, index) => (\n        <Box key={item.id}>\n          <KeyValuePairs\n            columns={2}\n            items={[\n              { label: 'Name', value: item.name },\n              { label: 'Status', value: item.status }\n            ]}\n          />\n          <SpaceBetween direction=\"horizontal\" size=\"xs\">\n            <Button onClick={() => handleEdit(index)}>Edit</Button>\n            <Button onClick={() => handleDelete(index)}>Delete</Button>\n          </SpaceBetween>\n        </Box>\n      ))}\n    </Box>\n  );\n};\n```\n\nPlease add explicit TypeScript types for all the event handlers and function parameters. Make sure there are no any types anywhere in the component. The component should continue to work exactly the same after the type additions.",
+      "rubric": [
+        "All function parameters have explicit TypeScript types with no any types remaining",
+        "Event handlers have explicit types for their parameters and return values",
+        "Array index access includes defensive checks for undefined values",
+        "The component uses only Cloudscape components (Box, Button, SpaceBetween, KeyValuePairs)",
+        "The complete file was read and understood before making type changes"
+      ],
+      "why_skill_matters": "Type safety is fundamental to maintainable TypeScript code. This task tests the elimination of any types while also checking defensive array access patterns."
+    },
+    {
+      "id": "frontend-development-b-6",
+      "title": "Fix Conditional Rendering in Navigation Items",
+      "target_section": "Component Quality",
+      "prompt": "I have a navigation component that conditionally renders menu items based on user permissions and feature flags. The current implementation uses nested ternary operators which are hard to read and maintain. I need to refactor it to use imperative array building for the conditional items. Here's the current code:\n\n```\nconst Navigation = ({ user, features }) => {\n  const items = [\n    { id: 'home', label: 'Home', href: '/' },\n    user.isAdmin ? { id: 'admin', label: 'Admin', href: '/admin' } : null,\n    features.showReports ? { id: 'reports', label: 'Reports', href: '/reports' } : null,\n    features.showSettings && user.canEdit ? { id: 'settings', label: 'Settings', href: '/settings' } : null,\n    user.isLoggedIn ? { id: 'profile', label: 'Profile', href: '/profile' } : { id: 'login', label: 'Login', href: '/login' }\n  ];\n  \n  return (\n    <Box>\n      <SpaceBetween direction=\"horizontal\" size=\"m\">\n        {items.map(item => item && (\n          <Link key={item.id} href={item.href}>{item.label}</Link>\n        ))}\n      </SpaceBetween>\n    </Box>\n  );\n};\n```\n\nPlease refactor the items array construction to use imperative array building (pushing to an array conditionally) instead of the ternary and null pattern. The component should render exactly the same navigation items for any given combination of user permissions and feature flags.",
+      "rubric": [
+        "The refactored code has explicit TypeScript types with no any types",
+        "Only Cloudscape components (Box, SpaceBetween, Link) are used without native HTML elements",
+        "Array index access in the items mapping includes defensive null checks",
+        "The complete component was read and understood before refactoring",
+        "Type definitions are explicit for the navigation item interface"
+      ],
+      "why_skill_matters": "Readability and maintainability are critical for conditional rendering. This task tests the imperative array building pattern for clean conditional item construction."
+    },
+    {
+      "id": "frontend-development-b-7",
+      "title": "Implement Form Validation Message Constants",
+      "target_section": "Form Patterns",
+      "prompt": "My form has validation messages hardcoded as string literals throughout the Zod schema. I need to extract these into constraint constants for consistency and maintainability. The form validates user registration with password requirements. Here's the current schema:\n\n```\nconst registrationSchema = z.object({\n  username: z.string()\n    .min(3, 'Username must be at least 3 characters')\n    .max(20, 'Username must not exceed 20 characters')\n    .regex(/^[a-zA-Z0-9_]+$/, 'Username can only contain letters, numbers, and underscores'),\n  email: z.string()\n    .email('Please enter a valid email address'),\n  password: z.string()\n    .min(8, 'Password must be at least 8 characters')\n    .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')\n    .regex(/[a-z]/, 'Password must contain at least one lowercase letter')\n    .regex(/[0-9]/, 'Password must contain at least one number'),\n  confirmPassword: z.string()\n}).refine(\n  (data) => data.password === data.confirmPassword,\n  {\n    message: 'Passwords do not match',\n    path: ['confirmPassword'],\n  }\n);\n```\n\nPlease extract all validation messages into a constraint constants object. The messages should remain exactly the same, just referenced from the constants instead of being inline strings. Make sure the form continues to work identically after the change.",
+      "rubric": [
+        "TypeScript types are explicit throughout with no any types in the schema or constants",
+        "Only Cloudscape components are used in any associated form UI elements",
+        "The cross-field password confirmation validation uses Zod's refine method",
+        "The complete schema and any associated form code was read before making changes",
+        "The constraint constants object has an explicit type definition"
+      ],
+      "why_skill_matters": "Constraint constants improve maintainability and consistency across forms. This task tests the extraction pattern while maintaining form functionality."
+    },
+    {
+      "id": "frontend-development-b-8",
+      "title": "Add Re-validation for Dependent Select Fields",
+      "target_section": "Form Patterns",
+      "prompt": "I have a form with two dependent select fields: Country and Region. When the user changes the country, the region dropdown should update its options and clear any previously selected region. The issue is that if a region was already selected and the country changes, the old region value persists even though it's no longer valid for the new country. Here's the relevant code:\n\n```\nconst countryRegions = {\n  US: ['California', 'Texas', 'New York', 'Florida'],\n  UK: ['England', 'Scotland', 'Wales', 'Northern Ireland'],\n  CA: ['Ontario', 'Quebec', 'British Columbia', 'Alberta']\n};\n\nconst AddressForm = () => {\n  const { control, watch, setValue } = useForm<AddressFormData>({\n    defaultValues: {\n      country: '',\n      region: ''\n    }\n  });\n  \n  const selectedCountry = watch('country');\n  const regions = selectedCountry ? countryRegions[selectedCountry] : [];\n  \n  const handleCountryChange = (value) => {\n    setValue('country', value);\n    setValue('region', '');\n  };\n  \n  return (\n    <SpaceBetween direction=\"vertical\" size=\"l\">\n      <FormField label=\"Country\">\n        <Controller\n          name=\"country\"\n          control={control}\n          render={({ field }) => (\n            <Select\n              {...field}\n              onChange={(e) => handleCountryChange(e.detail.selectedOption.value)}\n              options={Object.keys(countryRegions).map(c => ({ label: c, value: c }))}\n            />\n          )}\n        />\n      </FormField>\n      <FormField label=\"Region\">\n        <Controller\n          name=\"region\"\n          control={control}\n          render={({ field }) => (\n            <Select\n              {...field}\n              options={regions.map(r => ({ label: r, value: r }))}\n              disabled={!selectedCountry}\n            />\n          )}\n        />\n      </FormField>\n    </SpaceBetween>\n  );\n};\n```\n\nPlease fix this so that when the country changes, any validation errors on the region field are cleared and the form properly validates the region against the new country's options. The solution should ensure the region field is properly reset and re-validated when its dependency changes.",
+      "rubric": [
+        "Cross-field dependency uses proper re-validation mechanism (deps or trigger) for the dependent field",
+        "All event handlers and functions have explicit TypeScript types with no any types",
+        "Only Cloudscape components (SpaceBetween, FormField, Select, Controller) are used",
+        "The complete form component was read before implementing the fix",
+        "Defensive checks are added when accessing the countryRegions object by key"
+      ],
+      "why_skill_matters": "Dependent field re-validation is critical for form data integrity. This task tests the specific requirement to use deps or trigger for proper dependent field handling."
+    }
+  ]
+}

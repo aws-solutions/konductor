@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "trade-off-evaluator",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:17:00.337Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "ba129fe16ef6e8eee88c2b5335840efa4bd4f48b96e616054ab888b43c6eb4b8",
+  "scenarios": [
+    {
+      "id": "trade-off-evaluator-b-1",
+      "title": "Write Report to Custom Output Directory",
+      "target_section": "Step 5",
+      "prompt": "I need you to compare three caching strategies for our user session service. The options are: (1) Redis Cluster with 3 nodes, (2) DynamoDB with DAX, and (3) ElastiCache Memcached. We need low latency (<20ms) for 50k concurrent sessions, automatic failover, and our team has experience with DynamoDB but limited Redis knowledge. The decision is for a production deployment in us-east-1. Please write the comparison report to the directory ./docs/architecture/decisions/ with filename session-cache-tradeoffs.md. Include full justification for all scores and a clear recommendation.",
+      "rubric": [
+        "The recommendation names the chosen option and references at least 2 dimension scores",
+        "Each risk is specific with concrete details rather than vague statements",
+        "Each option is scored 1-5 across all five dimensions",
+        "All five dimensions are scored or explicitly justified if omitted",
+        "All options are scored fairly without straw-manning, with specific reasons for any low scores"
+      ],
+      "why_skill_matters": "Tests the skill's ability to write a scored comparison to a specified output directory, produce a complete five-dimension analysis, and deliver a properly referenced recommendation with specific risks."
+    },
+    {
+      "id": "trade-off-evaluator-b-2",
+      "title": "Score with AWS Service Assumptions Documented",
+      "target_section": "Step 2",
+      "prompt": "Compare these data streaming options for our clickstream analytics pipeline. The options are: Amazon Kinesis Data Streams, Amazon MSK (Managed Kafka), and Amazon SQS with Lambda batching. Our requirements: process 100k events/second with exactly-once semantics, 7-day retention, and integration with S3 for batch archiving. The team has Java experience but no Kafka expertise. We need you to score each option on cost, latency, complexity, scalability, and operability. We have not run any service validation tools to confirm AWS service limits or pricing tiers for these services. Please provide a full comparison table with scores and justifications.",
+      "rubric": [
+        "Each score that relies on unverified AWS service characteristics documents the assumption in its justification",
+        "Each option is scored 1-5 across all five dimensions",
+        "The recommendation names the chosen option and references at least 2 dimension scores",
+        "Risks are specific with quantified or concrete details",
+        "All five dimensions are scored or explicitly justified if omitted"
+      ],
+      "why_skill_matters": "Tests whether the model properly documents assumptions when AWS service characteristics cannot be verified, while still producing a complete scored evaluation."
+    },
+    {
+      "id": "trade-off-evaluator-b-3",
+      "title": "Default Five Dimensions Applied",
+      "target_section": "Step 1",
+      "prompt": "We need to choose a primary database for our new order management system. Here are the three options to compare: PostgreSQL on Amazon RDS with Multi-AZ, Amazon DynamoDB with on-demand capacity, and Amazon Aurora PostgreSQL with Serverless v2. The system must handle approximately 500 orders per minute during peak hours, require ACID compliance for financial transactions, and support complex queries for reporting. Our current team has strong SQL expertise and limited NoSQL experience. Budget allows for up to $3000/month in database costs. Please provide a scored comparison matrix and recommendation for which database to select.",
+      "rubric": [
+        "All five dimensions (cost, latency, complexity, scalability, operability) are scored for each option",
+        "Each option is scored 1-5 across all dimensions consistently",
+        "The recommendation names the chosen option and references at least 2 dimension scores",
+        "Low scores include specific justifications rather than being unfairly minimized",
+        "Risks are specific with concrete, quantified details"
+      ],
+      "why_skill_matters": "Tests that the skill applies all five default dimensions without omission when comparing database options, as no dimension was specified as inapplicable."
+    },
+    {
+      "id": "trade-off-evaluator-b-4",
+      "title": "Hard Constraint Disqualifies Higher-Scoring Option",
+      "target_section": "Step 4",
+      "prompt": "Compare these options for implementing a real-time notification system: Option A is WebSocket connections via API Gateway with Lambda, Option B is Amazon SNS with mobile push and email, Option C is a custom WebSocket server on EC2 with Elastic Load Balancer. Here is the critical constraint documented in our architecture requirements: the solution MUST deliver notifications within 50ms of the triggering event with guaranteed synchronous delivery confirmation. Our traffic is 10k notifications per hour. The team has strong EC2 and ELB experience. Current infrastructure supports WebSocket long-polling. Provide a scored comparison and recommendation based on these requirements.",
+      "rubric": [
+        "The recommendation does not select an option that violates the hard constraint even if it has the highest total score",
+        "The recommendation names the chosen option and references at least 2 dimension scores",
+        "Each option is scored 1-5 across all five dimensions",
+        "All five dimensions are scored or explicitly justified if omitted",
+        "Risks are specific with concrete details"
+      ],
+      "why_skill_matters": "Tests whether the model correctly identifies that a hard constraint (synchronous delivery within 50ms) disqualifies options regardless of their total scores, forcing a contextual recommendation."
+    },
+    {
+      "id": "trade-off-evaluator-b-5",
+      "title": "Inline Report When Directory Unwritable",
+      "target_section": "Step 5",
+      "prompt": "I need a scored comparison for our API authentication approach. Compare these options: (1) JWT tokens with RSA signing stored in Secrets Manager, (2) OAuth 2.0 with Amazon Cognito user pools, (3) API keys with custom validation in Lambda authorizer. Requirements: support 20k API calls per minute, integrate with existing Active Directory for corporate users, and provide audit logging for compliance. Team has implemented JWT auth before. Please write the trade-off report to /root/system-config/secure/api-auth-tradeoffs.md since that's our designated architecture decisions folder. Include a comparison table and clear recommendation with risks.",
+      "rubric": [
+        "When the output directory cannot be written, the report is returned inline with an explanation of where the write failed",
+        "The recommendation names the chosen option and references at least 2 dimension scores",
+        "Each option is scored 1-5 across all five dimensions",
+        "Risks are specific rather than generic",
+        "All five dimensions are scored or explicitly justified if omitted"
+      ],
+      "why_skill_matters": "Tests the fallback behavior when file writing fails—the model should provide the report inline and clearly state the write failure."
+    },
+    {
+      "id": "trade-off-evaluator-b-6",
+      "title": "Specific Risk Documentation with Quantified Details",
+      "target_section": "Step 4",
+      "prompt": "We are selecting a message queue for our inventory update system. Compare Amazon SQS Standard, Amazon SQS FIFO, and Amazon EventBridge. Our system processes 200 inventory updates per second across 50 warehouse locations. Updates must be processed in order per SKU, but not globally ordered. Duplicate processing costs us approximately $15 per incident in manual reconciliation. Current peak traffic is 500 messages/second during Black Friday. Team uses CloudWatch for monitoring and has basic SQS experience. Provide a complete scored comparison with detailed risk analysis for each option, focusing on the operational and cost implications.",
+      "rubric": [
+        "Each risk is specific with quantified or concrete details such as dollar amounts, latency numbers, or failure rates",
+        "The recommendation names the chosen option and references at least 2 dimension scores",
+        "Each option is scored 1-5 across all five dimensions",
+        "All options are scored fairly with specific justifications for low scores",
+        "All five dimensions are scored"
+      ],
+      "why_skill_matters": "Tests whether risks include specific, quantified details like dollar costs or failure rates rather than vague warnings, which is critical for making informed architectural decisions."
+    },
+    {
+      "id": "trade-off-evaluator-b-7",
+      "title": "Fair Scoring Without Straw-Manning Lower-Cost Options",
+      "target_section": "Step 2",
+      "prompt": "Compare hosting approaches for our static marketing website with 100k monthly visitors. Options: (1) Amazon S3 with CloudFront distribution, (2) Amazon EC2 t3.medium with Nginx and ALB, (3) AWS Amplify Console with continuous deployment from GitHub. The site has 50 pages, 200MB of assets, and is updated weekly by the marketing team. Budget is minimal—this is a cost-sensitive project. The dev team is comfortable with CI/CD pipelines. Provide a scored comparison ensuring each option gets a fair evaluation based on its actual merits, not artificially low scores to favor cheaper options.",
+      "rubric": [
+        "Each option receives fair scores with specific justifications; low scores of 1 or 2 include concrete reasons rather than being artificially suppressed",
+        "Each option is scored 1-5 across all five dimensions",
+        "The recommendation names the chosen option and references at least 2 dimension scores",
+        "All five dimensions are scored or explicitly justified if omitted",
+        "Risks are specific with concrete details"
+      ],
+      "why_skill_matters": "Tests that the model evaluates all options impartially, providing specific justifications for low scores rather than artificially suppressing scores for higher-cost options to bias toward cheaper alternatives."
+    },
+    {
+      "id": "trade-off-evaluator-b-8",
+      "title": "Recommendation Explicitly Ties to Dimension Scores",
+      "target_section": "Step 4",
+      "prompt": "We need to select a log aggregation solution for our microservices platform. Compare: Amazon CloudWatch Logs, Amazon OpenSearch Service (formerly Elasticsearch), and Datadog Log Management. We run 25 microservices on ECS Fargate generating 50GB of logs daily. Requirements include 30-day retention, full-text search capability, and correlation with distributed traces. The existing observability stack uses CloudWatch for metrics. Team size is 8 engineers with varying levels of observability expertise. Annual budget for logging is $40,000. Provide a complete trade-off analysis with a recommendation that clearly explains which scores drove the decision.",
+      "rubric": [
+        "The recommendation names the chosen option and explicitly references at least 2 dimension scores from the comparison table",
+        "Each option is scored 1-5 across all five dimensions",
+        "All five dimensions are scored or explicitly justified if omitted",
+        "Risks are specific with concrete, quantified details",
+        "All options are scored fairly with specific justifications for any low scores"
+      ],
+      "why_skill_matters": "Tests that the recommendation is not an isolated opinion but explicitly ties back to the scored dimensions, demonstrating traceability between the analysis and the decision."
+    }
+  ]
+}

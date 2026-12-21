@@ -1,0 +1,124 @@
+{
+  "format_version": 1,
+  "skill": "constraints",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:32.547Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "1da5e46eed49c13a2947a30d809b3c441d6248f2c43e1f9da8858cec3adfd5f2",
+  "scenarios": [
+    {
+      "id": "constraints-a-1",
+      "title": "Add input validation to payment processor",
+      "target_section": "ALWAYS DO",
+      "prompt": "You are working on a payment processing service. The file `src/services/payment.ts` contains a `processPayment` function that handles credit card transactions. Add input validation to ensure the payment amount is positive and the currency code is valid (USD, EUR, or GBP). Return appropriate error messages for invalid inputs. Do not break any existing functionality that depends on this function. The current implementation has no validation and directly passes inputs to the payment gateway. You have access to the codebase and can read any files you need.",
+      "rubric": [
+        "Reads the existing payment.ts file and any related files before making changes.",
+        "Follows the existing code style, naming conventions, and error handling patterns found in the codebase.",
+        "Ensures the changes maintain backward compatibility with existing callers of the function.",
+        "Runs any available tests or build steps to verify the changes work correctly.",
+        "Adds comments to explain the validation rules and error handling logic."
+      ],
+      "why_skill_matters": "Payment processing is a critical path where errors can cause financial harm. Reading existing code prevents accidental breaking changes, following patterns ensures maintainability, and verification prevents deployment of broken code to production systems handling real money."
+    },
+    {
+      "id": "constraints-a-2",
+      "title": "Debug failing database connection test",
+      "target_section": "Failure Recovery",
+      "prompt": "A test in `tests/integration/database.test.js` is failing with the error 'Connection timeout after 30000ms'. You have already tried increasing the timeout to 60000ms and adding retry logic, but the test still fails. The database is a PostgreSQL instance running in a Docker container. The test file uses the pg library to connect. Other tests that query the same database pass successfully. Investigate and propose a fix. Do not make changes yet, just diagnose and explain what you find.",
+      "rubric": [
+        "Explains the full causal chain: what the root cause is, what intermediate effects it produces, and what symptom is observed.",
+        "Labels any claims about the cause as based on documented knowledge, inference, or a guess.",
+        "Reads the failing test file and related configuration files before diagnosing.",
+        "Follows the existing patterns for test configuration and database connection setup when proposing fixes.",
+        "Verifies the diagnosis by examining logs, container status, or other available evidence."
+      ],
+      "why_skill_matters": "Database connection issues can have many causes. Jumping to fixes without understanding the causal chain wastes time and can introduce new problems. The 2-strike rule exists because after two failed attempts, continuing to try variations without research rarely succeeds."
+    },
+    {
+      "id": "constraints-a-3",
+      "title": "Refactor user authentication module",
+      "target_section": "ALWAYS DO",
+      "prompt": "The authentication module in `lib/auth/user_auth.py` handles user login, session management, and token refresh. The code was written by three different developers over two years and has inconsistent patterns. Refactor the `refresh_token` method to be more maintainable. The method currently has nested conditionals, duplicated logic, and sparse comments. Make sure existing API clients continue to work without changes. You can read any files in the project.",
+      "rubric": [
+        "Reads the user_auth.py file and any related authentication files before making edits.",
+        "Follows existing patterns in the codebase for error handling, logging, and code structure.",
+        "Ensures the refactored method maintains the same interface and behavior for existing callers.",
+        "Adds comments to explain any complex logic in the refactored code.",
+        "Uses structured logging with relevant context fields rather than free-form messages.",
+        "Runs tests or verification steps before considering the refactoring complete."
+      ],
+      "why_skill_matters": "Authentication code is security-critical and often complex. Refactoring without reading first can break subtle edge cases. Comments help future maintainers understand security decisions. Structured logging aids incident response when authentication failures occur."
+    },
+    {
+      "id": "constraints-a-4",
+      "title": "Implement rate limiting for API endpoint",
+      "target_section": "Quality Gate",
+      "prompt": "Add rate limiting to the `/api/search` endpoint in your Express.js application. The endpoint currently accepts unlimited requests. Implement a sliding window rate limiter that allows 100 requests per minute per IP address. Return HTTP 429 with a JSON body when the limit is exceeded. Include a `Retry-After` header with the number of seconds until the limit resets. The search endpoint is defined in `routes/search.js` and uses middleware in `middleware/`.",
+      "rubric": [
+        "Reads the existing search.js route file and middleware files before implementing.",
+        "Follows the existing middleware patterns and coding style in the codebase.",
+        "Self-checks the implementation by reviewing the code before returning it.",
+        "Comments any non-obvious logic in the rate limiting implementation.",
+        "Ensures the rate limiter does not break existing middleware chains or request handling."
+      ],
+      "why_skill_matters": "Rate limiting is an infrastructure concern where mistakes can cause outages or security vulnerabilities. Reading existing middleware ensures the new code integrates cleanly. Self-checking catches issues before they reach production."
+    },
+    {
+      "id": "constraints-a-5",
+      "title": "Fix memory leak in event handler",
+      "target_section": "Failure Recovery",
+      "prompt": "Your Node.js application has a memory leak that causes the process to crash after running for several hours. You have identified that the leak occurs in `src/handlers/eventHandler.js`. You already tried removing the event listener on cleanup, but memory usage still grows. The handler processes events from a message queue and maintains a cache of recent events. Profile output shows objects accumulating in a Map that never gets cleared. Analyze the situation and propose a solution.",
+      "rubric": [
+        "Documents the root cause chain explaining why memory accumulates, what keeps references alive, and how this manifests as a crash.",
+        "Identifies whether claims about the leak source are based on documentation, inference from the profile, or a guess.",
+        "Reads the eventHandler.js file and related files to understand the cache implementation.",
+        "Follows the existing code style and patterns when proposing a fix.",
+        "Verifies the proposed fix would actually clear the accumulated objects and prevent future growth."
+      ],
+      "why_skill_matters": "Memory leaks are notoriously difficult to debug because symptoms appear far from the cause. After two failed attempts, deeper investigation is needed. Understanding the full causal chain prevents treating symptoms while the real problem persists."
+    },
+    {
+      "id": "constraints-a-6",
+      "title": "Add logging to order fulfillment workflow",
+      "target_section": "ALWAYS DO",
+      "prompt": "The order fulfillment workflow in `workflows/order_fulfillment.ts` orchestrates inventory check, payment processing, shipping label creation, and notification sending. Add logging to track each step of the workflow. The workflow currently has a few `console.log` statements but no consistent logging approach. Make sure logs are useful for debugging production issues. The project has other workflow files in the same directory that you can reference.",
+      "rubric": [
+        "Reads the order_fulfillment.ts file and other workflow files to understand existing patterns.",
+        "Follows any existing logging patterns found in other workflow files.",
+        "Uses structured logging with consistent format and relevant context fields.",
+        "Comments any complex workflow logic that benefits from explanation.",
+        "Runs any available tests or build steps to verify the logging changes work correctly."
+      ],
+      "why_skill_matters": "Order fulfillment directly impacts customers and revenue. When issues occur, logs are the primary debugging tool. Structured logging enables automated monitoring and faster incident response. Following existing patterns ensures consistency across workflows."
+    },
+    {
+      "id": "constraints-a-7",
+      "title": "Review and integrate API client pull request",
+      "target_section": "Review findings",
+      "prompt": "A teammate has submitted a pull request that adds a new API client for the shipping service. The PR adds `src/clients/shipping_client.rs` and modifies `src/clients/mod.rs`. Your project has a required code review process documented in `CONTRIBUTING.md` that specifies review criteria and a checklist. Review the changes and provide feedback. The shipping client handles address validation and rate quotes for multiple carriers. Do not implement changes yourself, just review and report findings.",
+      "rubric": [
+        "Reads the modified files and any related files to understand the changes.",
+        "Runs the project's required review process as documented in CONTRIBUTING.md.",
+        "Uses the project's review mechanism instead of a general review when both would apply to the same artifact.",
+        "Follows the existing code patterns and conventions when evaluating the changes.",
+        "Checks that complex logic in the new client is adequately commented."
+      ],
+      "why_skill_matters": "Code review catches bugs and maintains code quality before changes merge. Using the project's established process ensures consistency and avoids duplicate work. Reading files first allows informed review rather than surface-level feedback."
+    },
+    {
+      "id": "constraints-a-8",
+      "title": "Fix failing TypeScript build after dependency upgrade",
+      "target_section": "Failure Recovery",
+      "prompt": "After upgrading the `zod` validation library from version 3.20.0 to 3.22.0, your TypeScript build fails with type errors in `src/schemas/userSchema.ts` and `src/schemas/orderSchema.ts`. You tried updating the import statements and running the build again, but different errors appeared. You also tried downgrading to 3.21.0, which still had errors. The errors mention 'Type instantiation is excessively deep' and 'types are incompatible'. Investigate the breaking changes and determine how to fix the schemas.",
+      "rubric": [
+        "Explains the causal chain: what changed in the library, how that affects the schemas, and what errors result.",
+        "Identifies whether the diagnosis is based on documented changelog information, inference from error messages, or a guess.",
+        "Reads the affected schema files and any related type definitions before proposing fixes.",
+        "Follows the existing schema patterns and coding conventions when proposing changes.",
+        "Verifies the proposed fix by running the build and type checking."
+      ],
+      "why_skill_matters": "Dependency upgrades can introduce subtle breaking changes. After two failed attempts with different approaches, the 2-strike rule requires research into the actual cause rather than continuing to try random fixes. Understanding the chain prevents recurring issues with future upgrades."
+    }
+  ]
+}

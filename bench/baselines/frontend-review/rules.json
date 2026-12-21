@@ -1,104 +1,99 @@
 {
   "format_version": 1,
   "skill": "frontend-review",
-  "skill_md_sha256": "cc3cc89a6fafd0ba8c88e939f1080ff945713d5c7aad6061fa2940561bebb48f",
-  "request_context": "A request to review a set of frontend code changes for design-system compliance, form handling patterns, type safety and test quality before they go to a teammate for approval.",
+  "skill_md_sha256": "37c83fda6462f2a40c42462b037f4dcc8dc54d159d9b9e73175e86ad2cdc89a6",
+  "request_context": "Requests to review frontend code changes for compliance with design system standards, form library patterns, type safety, and test coverage.",
   "rules": [
     {
       "id": "frontend-review-r01",
       "source_quote": "Native HTML element used instead of Cloudscape component",
       "class": "useful",
-      "outcome": "Flags raw HTML elements (generic containers, text spans, inputs, buttons, anchors) used where a design-system component exists as a blocking problem, and names the component that should replace each.",
-      "why": "Native elements bypass the design system's theming, accessibility and consistency, and they slip through if not called out.",
-      "scenario_hint": "Diff that renders layout or text with plain HTML containers and spans or native form controls."
+      "outcome": "Flags use of native HTML elements (like <input>, <button>) instead of the required Cloudscape components.",
+      "why": "Blocks approval because it violates the design system consistency requirement.",
+      "scenario_hint": "A developer uses <input type=\"text\"> directly instead of Cloudscape's Input component."
     },
     {
       "id": "frontend-review-r02",
       "source_quote": "Inline style used (`style={{}}`)",
       "class": "useful",
-      "outcome": "Flags inline style attributes in components as a blocking problem and recommends design-system spacing or layout components instead.",
-      "why": "Inline styles break design-system consistency and are hard to theme or maintain.",
-      "scenario_hint": "Diff where a component sets margins or colors through inline style objects."
+      "outcome": "Rejects inline style attributes on elements.",
+      "why": "Blocks approval because inline styles bypass design system spacing and theming.",
+      "scenario_hint": "A developer adds style={{ marginTop: '10px' }} to a div element."
     },
     {
       "id": "frontend-review-r03",
-      "source_quote": "Form state managed with `useState` instead of React Hook Form",
+      "source_quote": "`any` type in production code",
       "class": "useful",
-      "outcome": "Flags form values and validation tracked in hand-rolled component state or custom hooks, rather than the project's form library, as a blocking problem.",
-      "why": "Ad hoc form state duplicates library features and creates inconsistent, bug-prone validation and re-render behavior.",
-      "scenario_hint": "Diff adding a form whose fields are held in separate local state variables."
+      "outcome": "Rejects use of the any type in production code files.",
+      "why": "Blocks approval because any bypasses TypeScript's type safety entirely.",
+      "scenario_hint": "A developer types a function parameter as any to silence type errors quickly."
     },
     {
       "id": "frontend-review-r04",
-      "source_quote": "Zod validation used — not manual validation",
+      "source_quote": "Test passes only due to implementation detail coupling",
       "class": "useful",
-      "outcome": "Flags hand-written validation logic where a schema-based validation library should define the rules, and recommends moving the rules into a schema.",
-      "why": "Manual validation drifts from the schema and is inconsistent and untested.",
-      "scenario_hint": "Diff with if-statements checking field values and setting error messages by hand."
+      "outcome": "Identifies tests that only pass because they depend on internal implementation details rather than observable behavior.",
+      "why": "Blocks approval because such tests fail to catch real bugs and break during refactors.",
+      "scenario_hint": "A test asserts that a specific hook was called internally rather than checking rendered output."
     },
     {
       "id": "frontend-review-r05",
-      "source_quote": "`any` type in production code",
+      "source_quote": "Test assertions check existence but not actual values",
       "class": "useful",
-      "outcome": "Flags use of the untyped escape-hatch type in non-test code as a blocking problem and suggests a concrete type.",
-      "why": "It disables type checking and hides bugs that compile cleanly.",
-      "scenario_hint": "Diff where a handler or prop is typed as any in production code."
+      "outcome": "Requires test assertions to verify actual values rather than just checking elements exist.",
+      "why": "Should be fixed because existence checks alone don't validate correct data display.",
+      "scenario_hint": "A test uses toBeInTheDocument() but doesn't check that the element contains expected text."
     },
     {
       "id": "frontend-review-r06",
-      "source_quote": "Missing explicit type on `useForm` call",
+      "source_quote": "no redundant type assertions",
       "class": "useful",
-      "outcome": "Notes form setup calls that lack an explicit form-values type argument as a should-fix issue, rather than relying on inference.",
-      "why": "Without explicit types, field names and values are not checked and type errors go unnoticed.",
-      "scenario_hint": "Diff creating a form instance without a generic type parameter."
+      "outcome": "Removes unnecessary type assertions where TypeScript already infers the correct type.",
+      "why": "Reduces code noise and prevents hiding actual type mismatches.",
+      "scenario_hint": "A developer writes const value = data as string when data is already typed as string."
     },
     {
       "id": "frontend-review-r07",
-      "source_quote": "Dynamic column count in `ColumnLayout` (causes layout shift)",
+      "source_quote": "helper functions and form components covered",
       "class": "useful",
-      "outcome": "Flags grid layouts whose column count changes with data or conditions as a should-fix issue because it shifts the layout, and recommends a fixed count.",
-      "why": "Variable columns cause visible layout jumps for users.",
-      "scenario_hint": "Diff where the number of columns is computed from the item count."
+      "outcome": "Requires unit tests for utility functions and reusable form components.",
+      "why": "Ensures critical shared logic has test coverage to catch regressions.",
+      "scenario_hint": "A developer creates a formatDate utility function but adds no tests for it."
     },
     {
       "id": "frontend-review-r08",
-      "source_quote": "Test assertions check existence but not actual values",
+      "source_quote": "tests exercising behaviour rather than DOM structure or internal hook calls",
       "class": "useful",
-      "outcome": "Points out tests that only assert something is present or rendered without checking the actual content or values, and asks for assertions on real values.",
-      "why": "Existence-only assertions pass even when the output is wrong.",
-      "scenario_hint": "Diff adding component tests that only check an element is in the document."
+      "outcome": "Writes tests that verify user-visible behavior rather than implementation specifics.",
+      "why": "Produces tests that survive refactoring and catch real user-facing bugs.",
+      "scenario_hint": "A test checks that a specific CSS class is present rather than that text is visible."
     },
     {
       "id": "frontend-review-r09",
-      "source_quote": "Event handler not memoized (causes unnecessary re-renders)",
-      "class": "useful",
-      "outcome": "Flags event handlers recreated on every render and passed to children as a should-fix issue, recommending memoization.",
-      "why": "Unstable handlers cause unnecessary re-renders.",
-      "scenario_hint": "Diff with inline arrow-function handlers passed to child components."
+      "source_quote": "Read every changed frontend file and its tests in full.",
+      "class": "style",
+      "outcome": "Reviews the complete content of each changed file rather than skimming or sampling.",
+      "why": "Ensures no violations are missed by thorough examination.",
+      "scenario_hint": "Starting a review after a developer submits a pull request with multiple changed files."
     },
     {
       "id": "frontend-review-r10",
-      "source_quote": "Error states tested",
-      "class": "generic",
-      "outcome": "Notes when error and edge-case paths, such as validation failures, have no test coverage and recommends adding tests for them.",
-      "why": "Untested failure paths regress silently.",
-      "scenario_hint": "Any request to review frontend changes that include tests."
-    },
-    {
-      "id": "frontend-review-r11",
-      "source_quote": "No unused code or imports",
-      "class": "generic",
-      "outcome": "Points out unused imports, variables, dead code and needless wrapper components that should be removed.",
-      "why": "Dead code adds noise and maintenance burden.",
-      "scenario_hint": "Any request to review frontend changes."
-    },
-    {
-      "id": "frontend-review-r12",
       "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
       "class": "style",
-      "outcome": "Findings are ordered from most to least severe, with blocking issues clearly separated from should-fix and optional ones.",
-      "why": "",
-      "scenario_hint": "Any request to review frontend changes."
+      "outcome": "Reports review findings grouped and ordered by severity level.",
+      "why": "Helps developers prioritize which issues to address first.",
+      "scenario_hint": "Compiling the final review report after analyzing all changed files."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "5c73000285864e53a592ad00fe7d096b343a27bd",
+    "subject": {
+      "sha256": "85aaaab6f20cb94a0f67ccde7dea7dbff641ec0eab0cb6387d29a49f0376698c",
+      "paths": [
+        "frontend-review/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

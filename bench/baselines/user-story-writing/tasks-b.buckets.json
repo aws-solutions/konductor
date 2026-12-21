@@ -1,0 +1,225 @@
+{
+  "format_version": 1,
+  "skill": "user-story-writing",
+  "batch": "b",
+  "rules": {
+    "user-story-writing-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "user-story-writing-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "user-story-writing-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "user-story-writing-r04": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "user-story-writing-r05": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "user-story-writing-r06": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "user-story-writing-r07": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    },
+    "user-story-writing-r08": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    }
+  },
+  "scenarios": {
+    "user-story-writing-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r03"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r07"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r08"
+      }
+    },
+    "user-story-writing-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r03"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r07"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r08"
+      }
+    },
+    "user-story-writing-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r03"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r07"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r08"
+      }
+    },
+    "user-story-writing-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r03"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r07"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r08"
+      }
+    },
+    "user-story-writing-b-5": {
+      "1": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r07"
+      },
+      "2": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r08"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r01"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r02"
+      }
+    },
+    "user-story-writing-b-6": {
+      "1": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r02"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r03"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r08"
+      }
+    },
+    "user-story-writing-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r03"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r07"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r08"
+      }
+    },
+    "user-story-writing-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r03"
+      },
+      "2": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "user-story-writing-r02"
+      },
+      "5": {
+        "bucket": "guard",
+        "rule_id": "user-story-writing-r08"
+      }
+    }
+  }
+}

@@ -1,0 +1,248 @@
+{
+  "format_version": 1,
+  "skill": "plan-review",
+  "batch": "b",
+  "rules": {
+    "plan-review-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "plan-review-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "plan-review-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "plan-review-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "plan-review-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "plan-review-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "plan-review-r07": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "plan-review-r08": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "plan-review-r09": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "plan-review-r10": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "plan-review-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "plan-review-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r11"
+      }
+    },
+    "plan-review-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r11"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r11"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      }
+    },
+    "plan-review-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      }
+    },
+    "plan-review-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      }
+    },
+    "plan-review-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r05"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      }
+    },
+    "plan-review-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      }
+    },
+    "plan-review-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      }
+    },
+    "plan-review-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "plan-review-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "plan-review-r03"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "plan-review-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "plan-review-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      },
+      "6": {
+        "bucket": "value",
+        "rule_id": "plan-review-r06"
+      }
+    }
+  }
+}

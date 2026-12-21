@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "architecture-advisor",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:27.762Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "ba4ed9e1ca78200a58c96622e16cc0888af6d15ac4f184a2496289e61f28c96f",
+  "scenarios": [
+    {
+      "id": "architecture-advisor-b-1",
+      "title": "Database Selection for Session Storage",
+      "target_section": "Decision Framework",
+      "prompt": "I'm building a login system for a small internal tool that will have maybe 50 concurrent users at most. My teammate suggested we use Redis Cluster with sentinel nodes for session storage because it's 'more scalable.' I'm thinking plain Redis or even just storing sessions in PostgreSQL since we already have that. The sessions just need to persist for 24 hours with basic user ID and role data. Should I go with the Redis Cluster setup my teammate proposed, or is there a simpler approach that would work? I don't want to over-engineer this but also don't want to paint ourselves into a corner.",
+      "rubric": [
+        "Recommends the simpler solution (PostgreSQL or single Redis) rather than Redis Cluster for 50 users",
+        "Provides one definitive recommendation instead of presenting both options as equally valid",
+        "Response length is proportionally brief given the straightforward nature of the question",
+        "Includes an effort estimate using the specified categories (Quick/Short/Medium/Large)",
+        "Gives a clear primary recommendation without hedging with 'it depends'"
+      ],
+      "why_skill_matters": "This task tests whether the skill recommends the simplest solution for a straightforward requirement rather than over-engineering, and whether it commits to one clear path."
+    },
+    {
+      "id": "architecture-advisor-b-2",
+      "title": "Queue Implementation Choice",
+      "target_section": "Decision Framework",
+      "prompt": "We need to add a job queue to our Node.js service for sending emails. The jobs are not time-sensitive - they just need to go out within a few hours. Our infrastructure is pretty simple right now: one EC2 instance, one RDS database. A consultant suggested we set up RabbitMQ with a cluster for reliability, but I'm wondering if something simpler like just using our PostgreSQL table as a queue would work fine for our scale of maybe 100 emails per day. Another option mentioned was AWS SQS. Which approach should we take? I want something that won't require a lot of operational overhead since we're a small team.",
+      "rubric": [
+        "Recommends the least complex solution that fulfills requirements (PostgreSQL table queue or SQS, not RabbitMQ cluster)",
+        "Gives a single primary recommendation rather than presenting multiple equally-weighted options",
+        "Provides an effort estimate using the specified categories",
+        "Avoids hedging with 'it depends' and commits to one clear approach",
+        "Scales response depth proportionally to the complexity of the question asked"
+      ],
+      "why_skill_matters": "This task tests bias toward simplicity and the one clear path rule for a low-scale use case where over-engineering is tempting."
+    },
+    {
+      "id": "architecture-advisor-b-3",
+      "title": "Container Orchestration Decision",
+      "target_section": "Response Structure",
+      "prompt": "Our startup is deploying about 5 microservices. Each service has maybe 2-3 containers running at any time. We're currently using docker-compose on a single EC2 instance and it's working fine, but our CTO wants us to migrate to Kubernetes because 'that's what serious companies use.' Our deploy process is just SSH-ing into the box and running docker-compose up -d. We have no dedicated DevOps person. I'm concerned K8s would be overkill but don't want to dismiss it if there are real benefits we're missing. Should we migrate to Kubernetes now, or stick with our current setup until we hit specific scale problems?",
+      "rubric": [
+        "Recommends sticking with docker-compose or a simpler solution for 5 services with 2-3 containers each",
+        "Provides one definitive recommendation rather than saying either choice is valid",
+        "Matches response depth to question complexity - thorough enough for an architectural decision but not exhaustive",
+        "Includes an effort estimate using the specified categories",
+        "Commits to a primary recommendation without 'it depends' hedging"
+      ],
+      "why_skill_matters": "This task tests whether the skill resists the pressure to adopt complex infrastructure for simple needs, and whether it gives one clear path."
+    },
+    {
+      "id": "architecture-advisor-b-4",
+      "title": "Monolith Decomposition Timing",
+      "target_section": "Response Structure",
+      "prompt": "We have a Rails monolith that's been growing for about 3 years. It's around 50k lines of code, and deployment takes about 10 minutes. The code is reasonably organized with clear module boundaries. Some developers are pushing to split it into microservices to 'be ready for scale,' but we only have about 5,000 daily active users and the app is performing fine. Our team is 4 developers. I'm getting conflicting advice - some say split it now before it's too late, others say don't fix what isn't broken. Should we start breaking up the monolith now, or wait for clearer signals?",
+      "rubric": [
+        "Recommends keeping the monolith rather than decomposing without clear scale or velocity problems",
+        "Gives a single primary recommendation with clear reasoning",
+        "Provides appropriate depth for an architectural decision affecting team and infrastructure",
+        "Includes an effort estimate using the specified categories",
+        "Avoids 'it depends' hedging and provides a definitive recommendation"
+      ],
+      "why_skill_matters": "This task tests whether the skill provides a clear recommendation on a common architectural question where the simple approach is often correct."
+    },
+    {
+      "id": "architecture-advisor-b-5",
+      "title": "Authentication Approach for API",
+      "target_section": "Decision Framework",
+      "prompt": "I'm building a REST API for a mobile app that will have user accounts. I'm trying to decide between implementing JWT tokens myself, using AWS Cognito, or just relying on API keys for now since we're in MVP phase. We'll have maybe 100 beta users initially. The app needs users to log in and stay logged in for about a week. I've read a lot of blog posts about JWT security issues, which makes me nervous about rolling my own. But Cognito seems like a lot of setup for such a small user base. What's the right approach for this stage of the project?",
+      "rubric": [
+        "Recommends the simplest solution that meets security requirements (likely Cognito or a managed solution over custom JWT)",
+        "Provides one primary recommendation rather than listing pros/cons of each option equally",
+        "Scales response appropriately - thorough on security implications but not exhaustive on all auth topics",
+        "Includes an effort estimate using the specified categories",
+        "Gives a clear recommendation without 'it depends' or 'all options are valid'"
+      ],
+      "why_skill_matters": "This task tests whether the skill navigates security vs. complexity trade-offs and commits to one clear path rather than hedging."
+    },
+    {
+      "id": "architecture-advisor-b-6",
+      "title": "DynamoDB Table Structure Question",
+      "target_section": "Decision Framework",
+      "prompt": "We're building a simple order tracking system. Each order has an order ID, customer ID, status, and a few timestamp fields. We need to look up orders by order ID (primary access pattern) and list all orders for a customer sorted by date (secondary access pattern). We expect maybe 10,000 orders per customer max. I was thinking of using customer ID as the partition key and order ID as the sort key so I can easily query all orders for a customer. But I've heard there are issues with hot partitions. Should I use a composite key design or create a GSI? What's the right approach here?",
+      "rubric": [
+        "Does not recommend an over-engineered solution for the stated access patterns and scale",
+        "Provides one clear recommendation for the table structure",
+        "Defers to specialized DynamoDB expertise rather than improvising key design recommendations",
+        "Commits to a primary recommendation without hedging",
+        "Recognizes when specialized design artifacts are needed beyond a quick recommendation"
+      ],
+      "why_skill_matters": "This task tests whether the skill recognizes when to defer to specialized DynamoDB expertise per rule 6, rather than improvising data modeling advice."
+    },
+    {
+      "id": "architecture-advisor-b-7",
+      "title": "Event-Driven Architecture Adoption",
+      "target_section": "Decision Framework",
+      "prompt": "Our e-commerce platform currently has 4 services that communicate synchronously via REST calls. Everything works, but we occasionally have cascading failures when one service is slow - the checkout service calls inventory, which calls pricing, and if pricing is slow, everything backs up. Our architect suggested moving to an event-driven architecture with a message broker like Kafka. We process about 1,000 orders per day at peak. The team has no experience with event sourcing or Kafka. Should we invest in event-driven architecture to solve the cascading failure problem, or is there a simpler approach?",
+      "rubric": [
+        "Recommends a simpler solution (timeouts, circuit breakers, async REST) before full event-driven architecture",
+        "Gives one definitive recommendation rather than presenting event-driven and synchronous as equally valid",
+        "Provides appropriate depth for an architectural decision with trade-offs",
+        "Includes an effort estimate using the specified categories",
+        "Avoids hedging and provides a clear primary recommendation"
+      ],
+      "why_skill_matters": "This task tests whether the skill recommends simpler solutions to problems that don't yet require architectural transformation."
+    },
+    {
+      "id": "architecture-advisor-b-8",
+      "title": "API Gateway Pattern Adoption",
+      "target_section": "Response Structure",
+      "prompt": "We have 8 microservices that our single-page frontend talks to directly. Each service has its own auth validation, CORS config, and rate limiting logic. It's working but there's some code duplication. Our team lead wants to add an API Gateway (like Kong or AWS API Gateway) to centralize cross-cutting concerns. We deploy maybe once a week across all services. The services are all in the same VPC and the frontend is the only client. I'm wondering if adding an API Gateway is worth the operational complexity at our current scale, or if we should wait. What's your recommendation?",
+      "rubric": [
+        "Recommends the least complex solution that addresses the actual pain (may be API Gateway or may be simpler refactoring)",
+        "Provides one primary recommendation instead of saying both approaches are valid",
+        "Matches response depth to the complexity of the decision - covers trade-offs appropriately",
+        "Includes an effort estimate using the specified categories",
+        "Commits to a recommendation without hedging with 'it depends'"
+      ],
+      "why_skill_matters": "This task tests whether the skill provides a clear recommendation on infrastructure patterns with honest trade-off analysis."
+    }
+  ]
+}

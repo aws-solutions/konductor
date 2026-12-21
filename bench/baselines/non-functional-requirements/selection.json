@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "non-functional-requirements",
+  "requests": [
+    {
+      "id": "non-functional-requirements-sel-load-0",
+      "prompt": "The HLD for the payments ledger is in docs/hld-ledger.md. I need the NFRs out of it (latency, availability, RTO/RPO, scaling, observability) with actual numbers, because QA builds their test plan from it.",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "non-functional-requirements-sel-load-1",
+      "prompt": "our design doc just says the service should be 'fast and highly available'. help me turn that into measurable targets for reads and writes separately, plus uptime and recovery objectives",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "non-functional-requirements-sel-load-2",
+      "prompt": "extract measurable quality attributes from system-design.md: p50/p99 per endpoint, rps, encryption, compliance (we're PCI), log retention, trace sampling",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "non-functional-requirements-sel-load-3",
+      "prompt": "perf team wants concrete targets before load testing the search API. design is serverless (API GW + Lambda + OpenSearch). what should the non functional targets be, written so they're testable?",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "non-functional-requirements-sel-load-4",
+      "prompt": "Before arch review I need the NFR section of the doc: availability %, RTO, RPO, scale-out/in thresholds, cost per transaction. Base it on design-notes.md.",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "non-functional-requirements-sel-none-10",
+      "prompt": "Write user stories with acceptance criteria for checkout: guest checkout, saved cards, promo codes",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "non-functional-requirements-sel-none-11",
+      "prompt": "Run a k6 load test against staging /search with 200 VUs and tell me the p99",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "non-functional-requirements-sel-none-12",
+      "prompt": "set up CloudWatch alarms for p99 latency > 500ms on our API Gateway stage via CDK",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "non-functional-requirements-sel-none-13",
+      "prompt": "Extract the functional requirements from this customer interview transcript into a requirements doc",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "non-functional-requirements-sel-none-14",
+      "prompt": "Write the SLA contract language for enterprise customers, including service credits when we miss 99.9%",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

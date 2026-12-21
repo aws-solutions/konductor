@@ -1,0 +1,240 @@
+{
+  "format_version": 1,
+  "skill": "trade-off-evaluator",
+  "batch": "a",
+  "rules": {
+    "trade-off-evaluator-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "trade-off-evaluator-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "trade-off-evaluator-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "trade-off-evaluator-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "trade-off-evaluator-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "trade-off-evaluator-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "trade-off-evaluator-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "trade-off-evaluator-r08": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "trade-off-evaluator-r09": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "trade-off-evaluator-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "trade-off-evaluator-r11": {
+      "class": "generic",
+      "kept": true,
+      "bucket": "guard"
+    }
+  },
+  "scenarios": {
+    "trade-off-evaluator-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r01"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "trade-off-evaluator-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r03"
+      }
+    },
+    "trade-off-evaluator-a-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r02"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r03"
+      },
+      "4": {
+        "bucket": "guard",
+        "rule_id": "trade-off-evaluator-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r07"
+      }
+    },
+    "trade-off-evaluator-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r03"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r03"
+      },
+      "3": {
+        "bucket": "guard",
+        "rule_id": "trade-off-evaluator-r11"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r06"
+      }
+    },
+    "trade-off-evaluator-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r04"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r03"
+      }
+    },
+    "trade-off-evaluator-a-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r05"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r05"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r07"
+      }
+    },
+    "trade-off-evaluator-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r06"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r06"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r07"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r03"
+      }
+    },
+    "trade-off-evaluator-a-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r07"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r07"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r06"
+      }
+    },
+    "trade-off-evaluator-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r10"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r10"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "trade-off-evaluator-r07"
+      }
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "policy-validation",
+  "requests": [
+    {
+      "id": "policy-validation-sel-load-0",
+      "prompt": "Before we deploy, check the IAM policies in iam/*.json for anything too permissive. I'm pretty sure someone put s3:* on Resource * in the lambda role.",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "policy-validation-sel-load-1",
+      "prompt": "review this cross-account trust policy, the vendor's account assumes our role to read reports. does it need an ExternalId or other conditions?",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "policy-validation-sel-load-2",
+      "prompt": "Our security design doc (docs/security-design.md) has policy JSON, KMS key policies and CloudTrail config. Validate it and give me scores for IAM, encryption, audit logging and compliance with an overall posture score.",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "policy-validation-sel-load-3",
+      "prompt": "the KMS key policy in kms/app-key.json gives kms:* to the app role. is that bad? also is rotation on? give me fixes",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "policy-validation-sel-load-4",
+      "prompt": "least-privilege audit of the role policies under policies/ please. flag wildcards, missing condition keys, missing permission boundaries on the delegated admin role",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "policy-validation-sel-none-10",
+      "prompt": "Write me a least-privilege IAM policy for a Lambda that reads from one DynamoDB table and writes to an SQS queue",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "policy-validation-sel-none-11",
+      "prompt": "Review lib/storage-stack.ts CDK code for missing alarms, DLQs, removal policies and cost issues",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "policy-validation-sel-none-12",
+      "prompt": "my lambda is getting AccessDenied on s3:GetObject even though the policy allows it, help debug",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "policy-validation-sel-none-13",
+      "prompt": "Do a STRIDE threat model for the payments API including trust boundaries",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "policy-validation-sel-none-14",
+      "prompt": "Generate penetration-style security tests for our login endpoint",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

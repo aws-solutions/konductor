@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "security-test-generation",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:25:53.585Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "fd003086e12db50bceb2ac09b7bc2aed8c998154e76f63ebbb5a35ae6976f951",
+  "scenarios": [
+    {
+      "id": "security-test-generation-b-1",
+      "title": "Auto-detect Kiro environment at startup",
+      "target_section": "Stage 1: Context Gathering",
+      "prompt": "You are helping a developer set up security testing for their project. The project root contains a `.kiro` directory alongside standard source folders. The developer has not specified which tool they are using. Begin the security test planning process and determine how to proceed with tool selection. The project is a Node.js backend API with Express, using DynamoDB for storage and Cognito for authentication. A threat model exists at `docs/threat-model.md` and API specs are at `api/openapi.yaml`. Report what you detected and what decisions you made as you proceed.",
+      "rubric": [
+        "Checks for the presence of a .kiro directory in the project root",
+        "Automatically sets tool_type to kiro when the directory marker is found",
+        "Skips the tool selection prompt when Kiro environment is auto-detected",
+        "Follows Stage 1 before proceeding to Stage 2",
+        "Reports what was assumed or detected instead of prompting the user"
+      ],
+      "why_skill_matters": "Auto-detection improves developer experience by eliminating redundant configuration questions when the environment is already known."
+    },
+    {
+      "id": "security-test-generation-b-2",
+      "title": "Select integration mode based on discovered artifacts",
+      "target_section": "Stage 3: Artifact Integration Decision",
+      "prompt": "You are generating security tests for a Python FastAPI backend service. The project has these discovered artifacts: threat model at `security/threat-model.md` (found), API specs at `api-specs/openapi.yaml` (found), security requirements at `docs/security-requirements.md` (not found), implementation guide at `docs/implementation.md` (found), and source code in `src/` and `lambda/` directories. The caller has passed `scope_confirmed=true` with `approach=hybrid` and `stack=Serverless (AWS Lambda)`. Determine how to proceed with security test generation without asking questions, and report what you decided.",
+      "rubric": [
+        "Skips all interactive prompts when scope_confirmed is true",
+        "Takes the approach parameter from the caller instead of prompting",
+        "Takes the stack parameter from the caller instead of prompting",
+        "Reports what was assumed instead of asking the user",
+        "Follows stages sequentially before presenting output"
+      ],
+      "why_skill_matters": "Unattended mode allows this skill to be called from automation pipelines that cannot provide interactive responses."
+    },
+    {
+      "id": "security-test-generation-b-3",
+      "title": "Discover security artifacts before asking user preference",
+      "target_section": "Stage 2: Artifact Discovery",
+      "prompt": "You are beginning security test planning for a web application project. Search the project for security-related artifacts and design documents that could inform test generation. The project structure includes: `design-architecture/threat-model.md`, `design-architecture/api-specs/openapi.yaml`, `implementation-development/implementation-guide.md`, `src/frontend/` with React components, `src/backend/` with Node.js Express routes, and no security-requirements.md file found anywhere. Present what you discovered before asking how to proceed.",
+      "rubric": [
+        "Executes Stage 2 artifact discovery before Stage 3 integration decision",
+        "Follows stages sequentially as specified",
+        "Continues with discovery even when some artifacts are missing",
+        "Reports discovered artifacts with their paths and availability status",
+        "Checks for the .kiro directory marker to detect the Kiro environment"
+      ],
+      "why_skill_matters": "Discovery must complete before asking the user how to integrate findings, ensuring informed decision-making."
+    },
+    {
+      "id": "security-test-generation-b-4",
+      "title": "Conditionally execute source code analysis",
+      "target_section": "Stage 4: Source Code Analysis",
+      "prompt": "You are generating security tests and have reached the source code analysis stage. The integration mode has been set to `artifacts_only` meaning the user wants to use threat model and API specs without code analysis. The project has source code in `src/` with Express.js routes, authentication middleware, and DynamoDB access patterns. Determine whether to proceed with source code analysis based on the integration mode, and explain your decision.",
+      "rubric": [
+        "Checks the integration_mode value before executing source code analysis",
+        "Skips source code analysis when integration_mode is artifacts_only",
+        "Follows stages sequentially reaching Stage 4 after Stage 3",
+        "Reports the decision and reasoning without prompting",
+        "Would write analysis results to disk if source code analysis were executed"
+      ],
+      "why_skill_matters": "Conditional execution respects user preference and avoids unnecessary work when artifacts already provide sufficient context."
+    },
+    {
+      "id": "security-test-generation-b-5",
+      "title": "Run source code analysis in hybrid mode",
+      "target_section": "Stage 4: Source Code Analysis",
+      "prompt": "You are generating security tests with integration mode set to `hybrid`. The project source code is in `src/` containing: Express.js API routes in `routes/`, authentication middleware using JWT validation in `middleware/auth.js`, DynamoDB query functions in `db/`, Jest test files in `tests/`, and React frontend in `frontend/src/`. Analyze the source code to identify security-relevant patterns and testing frameworks, then report your findings.",
+      "rubric": [
+        "Executes source code analysis when integration_mode is hybrid",
+        "Identifies frontend and backend application layers from code structure",
+        "Detects security patterns such as authentication middleware and database access",
+        "Identifies the testing framework from configuration files",
+        "Follows Stage 4 after completing Stage 3"
+      ],
+      "why_skill_matters": "Hybrid mode combines artifact-based and code-based analysis to produce comprehensive security test coverage."
+    },
+    {
+      "id": "security-test-generation-b-6",
+      "title": "Structure test tasks with positive-negative-edge ordering",
+      "target_section": "Stage 7: Task List Generation",
+      "prompt": "You are generating security test tasks for the Authentication & Authorization domain covering backend layer tests. The project uses JWT tokens for authentication and role-based access control for authorization. Generate specific test cases for this category, organizing them according to the standard test execution order. Include tests for valid login, invalid credentials, expired tokens, and role-based access scenarios. Present the tests in the correct structural order.",
+      "rubric": [
+        "Structures tests with positive tests first (valid credentials accepted)",
+        "Places negative tests after positive tests (invalid credentials rejected)",
+        "Includes edge cases as optional tests after negative tests (expired tokens)",
+        "Applies the quality gate before presenting output",
+        "Saves generated test artifacts to disk with clear file paths"
+      ],
+      "why_skill_matters": "Test ordering ensures happy paths are validated before attack scenarios, making failures easier to diagnose."
+    },
+    {
+      "id": "security-test-generation-b-7",
+      "title": "Apply quality gate to catch missing critical tests",
+      "target_section": "Quality Gate",
+      "prompt": "You have generated a security test plan covering these categories: API Security tests for rate limiting and CORS, Data Protection tests for S3 encryption and TLS, Session Management tests for timeout handling, and Error Handling tests for stack trace prevention. The generated plan does not include tests for SQL injection, authentication bypass, or authorization privilege escalation. Review the plan against quality criteria and report any issues found.",
+      "rubric": [
+        "Applies the quality gate validation before presenting output",
+        "Identifies CRITICAL issues for missing authentication bypass tests",
+        "Identifies CRITICAL issues for missing SQL injection tests",
+        "Identifies CRITICAL issues for missing authorization tests",
+        "Presents findings in CRITICAL then IMPORTANT then SUGGESTION order"
+      ],
+      "why_skill_matters": "The quality gate prevents incomplete security test plans from being delivered without warning about critical gaps."
+    },
+    {
+      "id": "security-test-generation-b-8",
+      "title": "Save generated artifacts to disk",
+      "target_section": "File Output Strategy",
+      "prompt": "You have completed security test generation for a Node.js Express backend API. The generated artifacts include: a main task list, authentication test requirements, input validation test design, API security test cases, and infrastructure security tasks. The output directory is set to `.kiro/specs/security-testing/`. Ensure all artifacts are properly saved and report the file paths for each generated file. Do not simply display the content without persisting it.",
+      "rubric": [
+        "Saves all generated artifacts to disk rather than only displaying them",
+        "Provides clear file paths for each generated file",
+        "Organizes files in the specified output directory structure",
+        "Follows Stage 8 artifact generation after completing earlier stages",
+        "Applies quality gate validation before saving final output"
+      ],
+      "why_skill_matters": "Persisting artifacts ensures they survive context limits and can be reviewed or modified independently of the session."
+    }
+  ]
+}

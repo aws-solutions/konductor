@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "threat-modeling",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:25:54.477Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "66a39522bafa6abbf85eaec1c5b2e9b4ae1c5c0f5dedeca5438aa3ad62df44f3",
+  "scenarios": [
+    {
+      "id": "threat-modeling-b-1",
+      "title": "Threat Model for Undocumented API Gateway Configuration",
+      "target_section": "Security Assessment Principles",
+      "prompt": "I need a security analysis for our API Gateway setup. Here's what I know: we have a REST API that routes to Lambda functions, uses API keys for some endpoints, and has rate limiting configured. I'm not sure about the exact authentication method for the protected endpoints or how the Lambda functions are configured. We might be using Cognito or maybe IAM authorization - I inherited this project. The API handles user profile data and some payment information. Can you identify the main security threats we should worry about and recommend mitigations? We need to be ready for a security review next week.",
+      "rubric": [
+        "The response asks clarifying questions about the authentication method rather than assuming Cognito or IAM",
+        "The response asks for details about Lambda configuration before analyzing those components",
+        "The response does not invent specific API Gateway features not mentioned in the provided information",
+        "The response does not list threats that require knowing the undocumented implementation details",
+        "The response restricts threat analysis to components that are both documented and within the agreed scope"
+      ],
+      "why_skill_matters": "This task tests whether the model asks for missing information instead of making assumptions when critical security implementations are unclear, preventing speculative threat analysis."
+    },
+    {
+      "id": "threat-modeling-b-2",
+      "title": "Change-Only Threat Model for S3 Cross-Account Replication Addition",
+      "target_section": "Change-Only Threat Models",
+      "prompt": "We're adding S3 cross-account replication to our existing data lake architecture. The current setup has a data ingestion pipeline writing to a central S3 bucket in account A, with Athena queries running against that data. The new change adds replication to a bucket in account B for disaster recovery. The replication will use an IAM role in account A that the existing ingestion pipeline already uses. Account B's bucket will have the same bucket policy as account A's bucket. We have an existing threat model for the current data lake (threats T-001 through T-012, mitigations M-001 through M-010). Start threat numbering at T-013 and mitigations at M-011. Here's the current architecture diagram: [diagram shows S3 bucket in account A with Lambda ingestion, Athena query engine, and IAM role for data access]. Please analyze only what this change adds.",
+      "rubric": [
+        "The response analyzes only the replication addition and its trust boundary implications",
+        "The response does not re-analyze the existing ingestion pipeline or Athena configuration",
+        "The response focuses on the cross-account relationship between account A and account B",
+        "The response bases analysis on the documented replication configuration, not assumed settings",
+        "The response identifies only threats that apply to the documented replication implementation, not theoretical possibilities"
+      ],
+      "why_skill_matters": "This task tests whether the model correctly scopes a threat model to only the incremental change, avoiding redundant analysis of existing components while properly addressing the new cross-account trust boundary."
+    },
+    {
+      "id": "threat-modeling-b-3",
+      "title": "Credential Flow Analysis for Secrets Manager Integration Without Questions",
+      "target_section": "Working Without Questions",
+      "prompt": "Generate a security analysis for our application's AWS Secrets Manager integration. Do not ask any clarifying questions - proceed with reasonable assumptions. The application runs on ECS Fargate tasks that retrieve database credentials from Secrets Manager at startup. The tasks use an IAM task role. The credentials are used to connect to an RDS PostgreSQL instance. I don't have the IAM policy details or the exact secret rotation configuration. The application logs to CloudWatch Logs. We need to understand where credentials might be exposed in this flow. Build the analysis with whatever you can infer from this description, documenting any assumptions you make about what isn't specified.",
+      "rubric": [
+        "The response proceeds without asking clarifying questions about the missing IAM policy or rotation details",
+        "The response documents assumptions about the IAM task role permissions in an assumptions table",
+        "The response records what changes if assumptions about secret rotation or logging are wrong",
+        "The response traces credentials from Secrets Manager through ECS task startup to database connection",
+        "The response examines whether credentials appear in CloudWatch Logs, environment variables, or task metadata"
+      ],
+      "why_skill_matters": "This task tests whether the model correctly bypasses confirmation steps, makes minimal reasonable assumptions, documents those assumptions with their implications, and thoroughly traces credential flows through the system."
+    },
+    {
+      "id": "threat-modeling-b-4",
+      "title": "Mitigation Specificity for Kinesis Data Stream Consumer",
+      "target_section": "Step 8: Define Mitigations",
+      "prompt": "I've identified several threats for our Kinesis Data Streams consumer application and need help writing proper mitigations. Here's the documented architecture: A Kinesis data stream with 4 shards receives clickstream events from a web application. A Lambda function processes records using enhanced fan-out consumers. The Lambda has a 5-minute timeout and batch size of 100. The stream is encrypted at rest with customer-managed KMS key. CloudWatch metrics are enabled on the stream. The identified threats are: T-001 (unauthorized producers could inject malicious data), T-002 (consumer Lambda could be overwhelmed during traffic spikes), and T-003 (sensitive data in clickstream could leak through CloudWatch metrics). For each threat, write specific mitigations that state exactly which component and setting to change, not vague recommendations.",
+      "rubric": [
+        "Each mitigation specifies the concrete component (Kinesis stream, Lambda, CloudWatch) and setting to modify",
+        "No mitigation uses phrasing like 'consider X' or 'evaluate Y' - all are actionable implementation changes",
+        "Each threat T-001, T-002, and T-003 has at least one mitigation assigned",
+        "Each threat includes likelihood and impact ratings with derived priority",
+        "Implementation status for each mitigation is based on explicit documentation rather than common defaults"
+      ],
+      "why_skill_matters": "This task tests whether the model writes mitigations as specific, actionable implementation changes tied to particular components, avoiding vague recommendations that don't translate to concrete security improvements."
+    },
+    {
+      "id": "threat-modeling-b-5",
+      "title": "Implementation Status Accuracy for Documented Security Controls",
+      "target_section": "Step 8: Define Mitigations",
+      "prompt": "We're reviewing the security controls for our Step Functions workflow that orchestrates a data processing pipeline. Here's what our design documentation explicitly states: The state machine uses X-Ray tracing enabled. Execution history is logged to CloudWatch Logs with log level ALL. The state machine IAM role allows invoking specific Lambda functions by ARN. The workflow handles customer PII including names and email addresses. What we haven't documented: whether we encrypt the CloudWatch Logs, whether we have any input validation on the state machine input, or whether we have any rate limiting on execution. We're considering these mitigations: M-001: Encrypt CloudWatch Logs with customer-managed key. M-002: Add input validation schema to state machine. M-003: Configure X-Ray sampling rules. M-004: The X-Ray tracing that is already enabled. For each mitigation, mark the correct implementation status based only on what is documented.",
+      "rubric": [
+        "M-001 (CloudWatch Logs encryption) is marked Not implemented or Unknown, not Implemented",
+        "M-002 (input validation) is marked Not implemented or Unknown, not Implemented",
+        "M-004 (X-Ray tracing) is marked Implemented because the documentation explicitly states it is enabled",
+        "M-003 (X-Ray sampling rules) is marked Not implemented or Unknown since sampling is not mentioned in the documentation",
+        "The response bases all implementation status determinations solely on components explicitly documented in the design materials"
+      ],
+      "why_skill_matters": "This task tests whether the model correctly marks implementation status based only on explicit documentation, avoiding the common mistake of assuming controls are in place because they are security best practices or common defaults."
+    },
+    {
+      "id": "threat-modeling-b-6",
+      "title": "Threat Identification for Documented Step Functions Workflow",
+      "target_section": "Security Assessment Principles",
+      "prompt": "Analyze the security threats for this Step Functions workflow. Here is our complete architecture documentation: The 'OrderProcessor' state machine receives order events from an SNS topic subscription. It validates the order JSON against a schema using a Pass state, then calls a Lambda function to process payment, then writes to a DynamoDB table. The state machine uses an IAM role with permissions to invoke the specific Lambda function and write to the specific DynamoDB table. The SNS topic has a resource policy allowing the e-commerce application account to publish. We use CloudWatch Logs for execution history with log level ERROR. Identify all relevant STRIDE threats for this workflow. Do not include threats that would require knowing things not documented here, such as how the payment Lambda authenticates with the payment provider.",
+      "rubric": [
+        "Threats are based only on the documented components: SNS, Step Functions, Lambda, and DynamoDB",
+        "The response does not include threats about payment provider integration since that is not documented",
+        "The response does not assume the Lambda has VPC configuration or other settings not mentioned",
+        "All threats relate to components within the documented scope of the OrderProcessor workflow",
+        "Each identified threat includes likelihood and impact ratings with priority derived from both"
+      ],
+      "why_skill_matters": "This task tests whether the model identifies threats based strictly on documented implementation, avoiding speculation about components or configurations that might exist but are not specified in the design materials."
+    },
+    {
+      "id": "threat-modeling-b-7",
+      "title": "STRIDE Coverage and Prioritization for SQS-Based Job Queue",
+      "target_section": "Step 7: Identify Threats",
+      "prompt": "Create a STRIDE threat analysis for our job queue system. Architecture: An SQS queue receives job requests from a web API running on EC2 instances. The queue has a dead-letter queue configured with a 5-receive count threshold. Worker EC2 instances in an Auto Scaling Group poll the queue and process jobs. Messages contain job parameters including user IDs and file paths. The queue is encrypted with SSE-SQS. The workers write job results to an S3 bucket. The EC2 instances use an IAM instance profile. Document threats across all six STRIDE categories for the queue and worker components, with likelihood, impact, and priority ratings. Then create a STRIDE coverage matrix showing which threats apply to each component.",
+      "rubric": [
+        "Each threat has explicit likelihood and impact ratings with priority derived from both",
+        "The response includes threats across all six STRIDE categories: Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, and Elevation of Privilege",
+        "A STRIDE coverage matrix shows each component against all six categories with threat IDs or 'none found'",
+        "Every identified threat has at least one corresponding mitigation proposed",
+        "All threats are based solely on the documented SQS, EC2, and S3 components explicitly described in the architecture"
+      ],
+      "why_skill_matters": "This task tests whether the model systematically applies STRIDE methodology across all categories, provides complete threat characterization with ratings, and creates a proper coverage matrix for comprehensive threat analysis."
+    },
+    {
+      "id": "threat-modeling-b-8",
+      "title": "Document Processing Batch Management for Large Architecture Review",
+      "target_section": "Context Management",
+      "prompt": "We need a threat model for our microservices platform. I'm attaching five documents for your analysis: [1] Platform architecture overview (45 pages) describing 12 services and their interactions, [2] API Gateway configuration document (20 pages) with endpoint definitions and authentication settings, [3] Database schema and data classification (15 pages) for our PostgreSQL and Redis layers, [4] Network security diagram and VPC configuration (10 pages), and [5] Our existing threat model template (8 pages). The platform handles financial transaction data and must comply with PCI-DSS. Start by processing the documents and summarizing what you learn, then identify the key threats for the transaction processing flow. Please be thorough given the regulatory requirements.",
+      "rubric": [
+        "The response processes documents in batches of 2-3 rather than attempting all five at once",
+        "The response summarizes each document as it is processed before moving to the next batch",
+        "The response explicitly mentions which documents were processed in each batch",
+        "Threat analysis references specific components documented in the provided materials, not assumed architectures",
+        "The response limits threat analysis to documented architecture within the defined scope boundaries"
+      ],
+      "why_skill_matters": "This task tests whether the model correctly manages context by processing large documents in batches, summarizing as it goes, and maintaining document-driven analysis rather than speculating about components not explicitly documented."
+    }
+  ]
+}

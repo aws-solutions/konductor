@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "git-merge",
+  "requests": [
+    {
+      "id": "git-merge-sel-load-0",
+      "prompt": "ok so feature/invoice-pdf has been sitting for 3 weeks and mainline moved a lot. I need to get it merged into mainline today, there will be conflicts in src/billing/render.ts for sure. walk me through doing it without wrecking anything",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "git-merge-sel-load-1",
+      "prompt": "We're cutting release 4.2 - I need to merge the dev branch into mainline, then tag it. dev has 47 commits ahead. What's the safe sequence?",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "git-merge-sel-load-2",
+      "prompt": "git merge origin/mainline into my branch blew up with conflicts in package-lock.json and CHANGELOG.md. how do i resolve these properly and finish the merge",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "git-merge-sel-load-3",
+      "prompt": "Can you merge my branch nk/retry-backoff into main for me? Tests pass locally. Repo is at ~/code/payments-svc",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "git-merge-sel-load-4",
+      "prompt": "I have two long-lived branches, release/2026-q4 and hotfix/null-currency. The hotfix needs to land in both the release branch and mainline. how should I do the merges so nothing gets lost",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "git-merge-sel-none-10",
+      "prompt": "How do I squash my last 6 commits on feature/csv-export into one before I open the PR?",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "git-merge-sel-none-11",
+      "prompt": "Write a function that merges two sorted arrays of transaction records by timestamp in TypeScript, keeping it O(n).",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "git-merge-sel-none-12",
+      "prompt": "I want to merge these two pandas dataframes, orders.csv and customers.csv, on customer_id and keep customers with no orders",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "git-merge-sel-none-13",
+      "prompt": "Can you review the diff of PR #482 on our repo before someone merges it? Focus on the DynamoDB write paths.",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "git-merge-sel-none-14",
+      "prompt": "What's the difference between git rebase and git merge in terms of history? Explaining to a junior dev, no repo involved.",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

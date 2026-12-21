@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "historical-issues-registry",
+  "requests": [
+    {
+      "id": "historical-issues-registry-sel-load-0",
+      "prompt": "our review bot keeps re-posting the same findings on every revision of a PR and reviewers have started ignoring it. here's prior-threads.json (thread id, file, line, text, resolved, replies) and new-findings.json from rev 5. filter the new ones so we don't repost stuff that was already decided",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "historical-issues-registry-sel-load-1",
+      "prompt": "I have the comment threads from revisions 1-3 of a code review exported to threads/. Before posting the rev 4 automated findings, suppress anything a reviewer marked won't-fix or rejected, but keep things that were fixed and came back.",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "historical-issues-registry-sel-load-2",
+      "prompt": "Write the logic for matching a new review finding to an old comment thread when the file got renamed and lines shifted by ~15. Category plus the defect phrase should count. Then apply it to findings.json vs history.json.",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "historical-issues-registry-sel-load-3",
+      "prompt": "one of our old threads was resolved after the author replied 'won't fix, this is fine' and nobody else answered. the same finding showed up again in the new revision. should our adversarial-review pipeline suppress it? apply whatever rule is right to the data in review-state.json",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "historical-issues-registry-sel-load-4",
+      "prompt": "The adversarial review pass produced 23 candidate findings for revision 6. Load the earlier revisions' comment state from cr-history.json and tell me which to post, which to tag as carried over, which are regressions, and log every suppression with its reason.",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "historical-issues-registry-sel-none-10",
+      "prompt": "do an adversarial security review of the diff in changes.patch - info disclosure, injection, secrets",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "historical-issues-registry-sel-none-11",
+      "prompt": "summarize all the comments on PR #212 into a list of action items for me, grouped by file",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "historical-issues-registry-sel-none-12",
+      "prompt": "address the review feedback on my PR: fix the critical comments and draft replies to the rest",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "historical-issues-registry-sel-none-13",
+      "prompt": "dedupe the findings from our three parallel review passes (security, integrity, schema) for this one diff - several flag the same line",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "historical-issues-registry-sel-none-14",
+      "prompt": "write a script that dedupes rows in issues.csv where title and component are the same, keeping the newest",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

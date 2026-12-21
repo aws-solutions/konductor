@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "system-design-patterns",
+  "requests": [
+    {
+      "id": "system-design-patterns-sel-load-0",
+      "prompt": "We're starting a new AWS service that ingests IoT telemetry from ~20k devices and alerts on anomalies. I need a system design document. Interview me first, then write it.",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "system-design-patterns-sel-load-1",
+      "prompt": "help me design the architecture for a customer-deployed CDK solution that scans S3 buckets for PII. need components, NFRs, threat model inputs and a diagram description",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "system-design-patterns-sel-load-2",
+      "prompt": "i have a vague idea for a document approval workflow service (lambda, step functions probably). can you walk me through the design questions and produce an HLD",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "system-design-patterns-sel-load-3",
+      "prompt": "Produce a system design doc for our multi-tenant reporting backend. Ask me about scale, compliance (we need SOC2), data stores, observability, then generate the doc plus a design review handoff.",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "system-design-patterns-sel-load-4",
+      "prompt": "new greenfield project: video transcoding pipeline on AWS. let's do the full design - business context, components, cross cutting concerns, failure modes. focused interview is fine",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "system-design-patterns-sel-none-10",
+      "prompt": "Quick question: Kafka (MSK) or Kinesis for 2MB/s of clickstream? Just give me your pick and effort estimate.",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "system-design-patterns-sel-none-11",
+      "prompt": "Write the full STRIDE threat model document for docs/hld.md with mitigations per threat",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "system-design-patterns-sel-none-12",
+      "prompt": "turn this architecture description into a mermaid diagram",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "system-design-patterns-sel-none-13",
+      "prompt": "Review the existing design doc docs/design/billing.md and score it for production readiness across all dimensions",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "system-design-patterns-sel-none-14",
+      "prompt": "design the dynamodb table and GSIs for these access patterns, output CDK code",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

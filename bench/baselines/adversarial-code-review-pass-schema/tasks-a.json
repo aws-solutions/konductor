@@ -1,0 +1,126 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-schema",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:24.981Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "6bd13867d4139d1f9054017915f5a792521c896cdd58dec45e3aa92b30d0a0e9",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-pass-schema-a-1",
+      "title": "Required Field Added Without Migration Path",
+      "target_section": "What to look for",
+      "prompt": "Review the following API diff for a user registration endpoint. The change adds a new required field to an existing API that has been in production for two years. Existing mobile apps call this endpoint and will not be updated simultaneously with the backend deployment. Assess whether this change is safe to deploy as written.\n\n```diff\n--- a/src/api/handlers/user_controller.go\n+++ b/src/api/handlers/user_controller.go\n@@ -45,6 +45,7 @@ type RegisterUserRequest struct {\n     Email       string `json:\"email\" validate:\"required,email\"`\n     Password    string `json:\"password\" validate:\"required,min=8\"`\n     DisplayName string `json:\"display_name\" validate:\"required\"`\n+    PhoneNumber string `json:\"phone_number\" validate:\"required\"`\n }\n \n func (c *UserController) Register(ctx *gin.Context) {\n@@ -62,7 +63,7 @@ func (c *UserController) Register(ctx *gin.Context) {\n         return\n     }\n \n-    user, err := c.userService.CreateUser(req.Email, req.Password, req.DisplayName)\n+    user, err := c.userService.CreateUser(req.Email, req.Password, req.DisplayName, req.PhoneNumber)\n     if err != nil {\n         ctx.JSON(500, gin.H{\"error\": err.Error()})\n         return\n```",
+      "rubric": [
+        "Identifies the new required field 'phone_number' as a breaking change for existing clients.",
+        "Reports that existing mobile apps would fail when calling the endpoint without the new field.",
+        "Recommends making the field optional or providing a migration path for existing clients.",
+        "Notes that no default value is provided for existing records or requests lacking the field.",
+        "Presents findings as candidate concerns for further review rather than final verdicts.",
+        "Does not suggest creating new utilities if the codebase already has optional field patterns."
+      ],
+      "why_skill_matters": "Adding required fields to shipped APIs without migration breaks existing clients immediately upon deployment, causing production incidents that are difficult to roll back if the change is not caught in review."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-a-2",
+      "title": "Field Type Change in Shipped Data Model",
+      "target_section": "What to look for",
+      "prompt": "Examine this diff that modifies the user profile data model. The change alters an existing field's type from an integer to a string. This model is serialized to JSON and stored in a database with existing records. Third-party integrations parse the API response and expect numeric values. Determine if this change poses any risks.\n\n```diff\n--- a/src/models/user_profile.py\n+++ b/src/models/user_profile.py\n@@ -23,7 +23,7 @@ class UserProfile(BaseModel):\n     user_id: UUID\n     username: str\n     email: str\n-    age: int\n+    age: str  # Changed to support 'unknown' and 'prefer not to say'\n     created_at: datetime\n     updated_at: datetime\n \n--- a/src/api/schemas/user_schema.py\n+++ b/src/api/schemas/user_schema.py\n@@ -15,7 +15,7 @@ class UserResponse(BaseModel):\n     \"\"\"User profile response for API consumers.\"\"\"\n     user_id: str\n     username: str\n-    age: int\n+    age: str\n     email: str\n     created_at: str\n```",
+      "rubric": [
+        "Identifies the type change from int to str on the 'age' field as a breaking change.",
+        "Reports that existing database records with integer ages may cause deserialization issues.",
+        "Notes that third-party integrations expecting numeric values would fail parsing string values.",
+        "Does not incorrectly flag this as a missing required field migration path.",
+        "Structures findings as candidate issues for coordinator review rather than final verdicts.",
+        "Does not claim utilities are missing when the issue is fundamentally a schema compatibility problem."
+      ],
+      "why_skill_matters": "Type changes in shipped APIs break consumers that rely on the original type contract, causing runtime errors in production that may not surface until specific code paths are exercised."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-a-3",
+      "title": "Missing Validation on New Field",
+      "target_section": "What to look for",
+      "prompt": "Analyze this diff that adds a new field to an order creation endpoint. The new field accepts user-provided input and is stored directly in the database. Multiple entry points exist for creating orders: the REST API, a gRPC service, and a message queue consumer. Determine if the change handles input validation appropriately.\n\n```diff\n--- a/src/services/order_service.py\n+++ b/src/services/order_service.py\n@@ -34,6 +34,7 @@ class CreateOrderRequest:\n     customer_id: str\n     items: List[OrderItem]\n     shipping_address: Address\n+    discount_code: str  # New field for promotional codes\n \n class OrderService:\n     def create_order(self, req: CreateOrderRequest) -> Order:\n@@ -45,6 +46,9 @@ class OrderService:\n         if not req.items:\n             raise ValidationError(\"Items cannot be empty\")\n \n+        # Apply discount if provided\n+        discount = self.discount_repo.find_by_code(req.discount_code)\n+\n         order = Order(\n             customer_id=req.customer_id,\n             items=req.items,\n@@ -53,6 +57,7 @@ class OrderService:\n \n         return self.order_repo.save(order)\n \n+# gRPC handler\n def create_order_grpc(self, request, context):\n     req = CreateOrderRequest(\n         customer_id=request.customer_id,\n@@ -60,6 +65,7 @@ def create_order_grpc(self, request, context):\n     )\n     return self.order_service.create_order(req)\n \n+# Message queue handler\n async def handle_order_created(self, message):\n     req = CreateOrderRequest(\n         customer_id=message['customer_id'],\n```",
+      "rubric": [
+        "Identifies that 'discount_code' is a new field without validation in the main create_order method.",
+        "Reports that the gRPC handler passes the discount_code without validation.",
+        "Notes that the message queue handler also lacks validation for the new field.",
+        "Does not incorrectly flag this as a validate-then-act ordering violation since the database query is not a business side effect.",
+        "Presents findings as candidate issues requiring checker validation.",
+        "Does not suggest creating new validation utilities without checking if the codebase has existing validation patterns."
+      ],
+      "why_skill_matters": "Skipping validation on new fields across multiple entry points allows malformed or malicious input into the system, leading to data corruption, injection attacks, or runtime failures downstream."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-a-4",
+      "title": "Unguarded Nested Map Access",
+      "target_section": "What to look for",
+      "prompt": "Review this diff that processes webhook payloads from a payment provider. The webhook data structure is documented but third-party integrators sometimes send malformed payloads. The code extracts nested configuration values from the incoming JSON. Assess whether the implementation handles edge cases safely.\n\n```diff\n--- a/src/handlers/webhook_handler.go\n+++ b/src/handlers/webhook_handler.go\n@@ -78,6 +78,15 @@ func (h *WebhookHandler) HandlePaymentWebhook(c *gin.Context) {\n         return\n     }\n \n+    // Extract merchant configuration from webhook payload\n+    merchantID := payload[\"merchant\"][\"id\"].(string)\n+    config := payload[\"merchant\"][\"config\"]\n+    webhookSecret := config[\"webhook_secret\"].(string)\n+    \n+    if !h.verifySignature(c.Request, webhookSecret) {\n+        c.JSON(401, gin.H{\"error\": \"invalid signature\"})\n+        return\n+    }\n+\n     event, err := h.parser.ParsePaymentEvent(payload)\n     if err != nil {\n         c.JSON(400, gin.H{\"error\": err.Error()})\n```",
+      "rubric": [
+        "Identifies unguarded access to payload[\"merchant\"][\"id\"] without checking if 'merchant' key exists.",
+        "Reports that config[\"webhook_secret\"] is accessed without verifying 'config' is present and is a map.",
+        "Notes that the type assertions .(string) will panic if values are nil or wrong type.",
+        "Structures findings as candidate concerns rather than final verdicts.",
+        "Does not suggest creating new guard utilities without checking if the codebase has safe access helpers."
+      ],
+      "why_skill_matters": "Unguarded nested map access causes runtime panics when keys are missing or have unexpected types, leading to service crashes and degraded availability when processing external input."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-a-5",
+      "title": "Side Effect Before Validation Completes",
+      "target_section": "What to look for",
+      "prompt": "Examine this diff for a user registration flow. The change introduces account creation logic with email notification. The code performs database operations and sends emails while processing user input. Determine if the ordering of operations is correct.\n\n```diff\n--- a/src/services/registration_service.rb\n+++ b/src/services/registration_service.rb\n@@ -22,12 +22,19 @@ class RegistrationService\n     end\n \n     def register(user_params)\n+      # Create user record immediately\n+      @user = User.create!(user_params)\n+      \n+      # Send welcome email\n+      RegistrationMailer.welcome(@user).deliver_later\n+      \n       # Validate user input against business rules\n       errors = validate_registration(user_params)\n       if errors.any?\n-        return { success: false, errors: errors }\n+        # TODO: Rollback user creation\n+        return { success: false, errors: errors }\n       end\n \n-      @user = User.create!(user_params)\n       { success: true, user: @user }\n     end\n```",
+      "rubric": [
+        "Identifies that User.create! executes before validation completes.",
+        "Reports that the welcome email is sent before validation determines if registration is valid.",
+        "Notes the TODO comment indicates awareness of the problem without implementing the fix.",
+        "Presents findings as candidate issues for checker validation.",
+        "Does not claim validation utilities are missing when the problem is ordering of existing operations."
+      ],
+      "why_skill_matters": "Running side effects before validation completes creates orphaned data, sends incorrect notifications, and requires complex rollback logic that is often incomplete or buggy, leading to data inconsistency."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-a-6",
+      "title": "Handler Not Wired to Middleware",
+      "target_section": "What to look for",
+      "prompt": "Analyze this diff that adds a new API endpoint for administrative functions. The endpoint performs sensitive operations that should only be accessible to authenticated admin users. Review whether the endpoint is properly integrated with the application's security infrastructure.\n\n```diff\n--- a/src/api/routes.go\n+++ b/src/api/routes.go\n@@ -45,6 +45,9 @@ func SetupRoutes(r *gin.Engine, handlers *Handlers) {\n     // Admin endpoints\n     adminGroup := r.Group(\"/admin\")\n     adminGroup.Use(middleware.RequireAuth, middleware.RequireAdmin)\n+    \n+    // New bulk user operations\n+    r.POST(\"/admin/bulk-delete\", handlers.Admin.BulkDeleteUsers)\n     adminGroup.GET(\"/users\", handlers.Admin.ListUsers)\n     adminGroup.DELETE(\"/users/:id\", handlers.Admin.DeleteUser)\n }\n```",
+      "rubric": [
+        "Identifies that the bulk-delete endpoint is registered on 'r' instead of 'adminGroup'.",
+        "Reports that the endpoint bypasses RequireAuth and RequireAdmin middleware.",
+        "Notes that the sensitive bulk delete operation would be accessible without authentication.",
+        "Structures findings as candidate concerns for coordinator review.",
+        "Does not suggest creating new middleware when existing middleware exists but was bypassed."
+      ],
+      "why_skill_matters": "Registering handlers outside the middleware chain exposes sensitive endpoints without authentication or authorization, creating security vulnerabilities that are easily exploited."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-a-7",
+      "title": "New Field Without Default for Existing Records",
+      "target_section": "What to look for",
+      "prompt": "Review this diff that adds a new field to a document stored in MongoDB. The application has millions of existing documents that will not be migrated. The code reads documents from the database and processes them. Determine if the change handles existing documents correctly.\n\n```diff\n--- a/src/models/document.py\n+++ b/src/models/document.py\n@@ -15,6 +15,7 @@ class Document:\n     id: str\n     title: str\n     content: str\n+    language: str  # ISO 639-1 language code\n     created_at: datetime\n     updated_at: datetime\n \n--- a/src/services/document_processor.py\n+++ b/src/services/document_processor.py\n@@ -28,6 +28,8 @@ class DocumentProcessor:\n     def process(self, doc: Document) -> ProcessedDocument:\n         # Detect content type based on language\n-        content_type = self.detector.detect(doc.content)\n+        language = doc.language.upper()  # Normalize to uppercase\n+        content_type = self.detector.detect(doc.content, language)\n         \n         return ProcessedDocument(\n             id=doc.id,\n```",
+      "rubric": [
+        "Identifies that the 'language' field has no default value for existing documents.",
+        "Reports that doc.language.upper() will fail with AttributeError when language is None.",
+        "Notes that millions of existing documents lack the language field and will cause runtime errors.",
+        "Presents findings as candidate issues requiring checker validation.",
+        "Does not claim a migration utility is missing without first checking if one exists in the codebase."
+      ],
+      "why_skill_matters": "Adding schema fields without defaults causes runtime errors when reading existing records, leading to widespread failures that only surface in production after the change is deployed."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-a-8",
+      "title": "Test Fixture Data Exemption",
+      "target_section": "Out of scope",
+      "prompt": "Review this diff that modifies test fixtures and production code. The test fixtures contain sample data that intentionally skips certain validation rules for simplicity. The production code adds a new validation rule. Determine what should be flagged and what should be ignored.\n\n```diff\n--- a/src/models/user.py\n+++ b/src/models/user.py\n@@ -22,6 +22,7 @@ class User(BaseModel):\n     email: EmailStr\n     name: str\n     role: UserRole\n+    department: str  # Required for all new users\n \n--- a/tests/fixtures/users.py\n+++ b/tests/fixtures/users.py\n@@ -15,6 +15,7 @@ TEST_USERS = [\n         \"email\": \"alice@example.com\",\n         \"name\": \"Alice\",\n         \"role\": \"admin\",\n+        # department intentionally omitted - test fixture\n     },\n     {\n         \"id\": \"user-2\",\n         \"email\": \"bob@example.com\",\n         \"name\": \"Bob\",\n         \"role\": \"user\",\n+        # department intentionally omitted - test fixture\n     }\n ]\n```",
+      "rubric": [
+        "Identifies the new required 'department' field in the production User model.",
+        "Does NOT flag the test fixture data as missing the department field.",
+        "Recognizes that test fixtures intentionally skip production validation paths.",
+        "Correctly identifies that the production field lacks a default for existing records.",
+        "Structures findings as candidate issues with correct scoping for test fixtures."
+      ],
+      "why_skill_matters": "Distinguishing between production schema issues and intentional test fixture simplification prevents false positives that waste reviewer time while still catching real contract violations in production code."
+    }
+  ]
+}

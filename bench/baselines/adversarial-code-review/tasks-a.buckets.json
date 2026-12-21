@@ -1,0 +1,159 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review",
+  "batch": "a",
+  "rules": {
+    "adversarial-code-review-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-r05": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "adversarial-code-review-r06": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "adversarial-code-review-r07": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "adversarial-code-review-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "adversarial-code-review-a-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r03"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r08"
+      }
+    },
+    "adversarial-code-review-a-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r05"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r01"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r02"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r03"
+      }
+    },
+    "adversarial-code-review-a-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r03"
+      }
+    },
+    "adversarial-code-review-a-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r08"
+      }
+    },
+    "adversarial-code-review-a-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r04"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r01"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "adversarial-code-review-r03"
+      }
+    }
+  }
+}

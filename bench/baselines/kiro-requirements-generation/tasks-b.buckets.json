@@ -1,0 +1,240 @@
+{
+  "format_version": 1,
+  "skill": "kiro-requirements-generation",
+  "batch": "b",
+  "rules": {
+    "kiro-requirements-generation-r01": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "kiro-requirements-generation-r02": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "kiro-requirements-generation-r03": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "kiro-requirements-generation-r04": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "kiro-requirements-generation-r05": {
+      "class": "style",
+      "kept": false,
+      "bucket": "format"
+    },
+    "kiro-requirements-generation-r06": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "kiro-requirements-generation-r07": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "kiro-requirements-generation-r08": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "kiro-requirements-generation-r09": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "kiro-requirements-generation-r10": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    },
+    "kiro-requirements-generation-r11": {
+      "class": "useful",
+      "kept": true,
+      "bucket": "value"
+    }
+  },
+  "scenarios": {
+    "kiro-requirements-generation-b-1": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r04"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r06"
+      }
+    },
+    "kiro-requirements-generation-b-2": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r09"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r07"
+      }
+    },
+    "kiro-requirements-generation-b-3": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r08"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r07"
+      }
+    },
+    "kiro-requirements-generation-b-4": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r04"
+      }
+    },
+    "kiro-requirements-generation-b-5": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r04"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r07"
+      }
+    },
+    "kiro-requirements-generation-b-6": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r07"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r08"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r04"
+      }
+    },
+    "kiro-requirements-generation-b-7": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r03"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r06"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r04"
+      }
+    },
+    "kiro-requirements-generation-b-8": {
+      "1": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r01"
+      },
+      "2": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r02"
+      },
+      "3": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r10"
+      },
+      "4": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r11"
+      },
+      "5": {
+        "bucket": "value",
+        "rule_id": "kiro-requirements-generation-r04"
+      }
+    }
+  }
+}

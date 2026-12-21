@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "security-test-generation",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:25:53.585Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "fd003086e12db50bceb2ac09b7bc2aed8c998154e76f63ebbb5a35ae6976f951",
+  "scenarios": [
+    {
+      "id": "security-test-generation-a-1",
+      "title": "Auto-detect Kiro environment and skip tool selection prompt",
+      "target_section": "Stage 1: Context Gathering",
+      "prompt": "I need you to help me set up security testing for my project. I have a .kiro directory at the root of my project, along with a threat-model.md file in the docs folder and some TypeScript source code in src/. I want you to figure out what tooling I'm using and prepare to generate security test plans. I'm running this in an automated pipeline so I won't be answering interactive questions - just detect what you can and proceed with reasonable defaults. Start by checking my project structure and tell me what you found about my environment setup.",
+      "rubric": [
+        "The output confirms that a .kiro directory was detected in the project root.",
+        "The output does not ask any interactive questions about tool selection.",
+        "The output does not prompt for which tool is being used since environment was auto-detected.",
+        "The output follows the context gathering stage before proceeding to artifact discovery.",
+        "The output indicates where generated artifacts will be saved."
+      ],
+      "why_skill_matters": "Auto-detecting the Kiro environment allows unattended operation in CI/CD pipelines, eliminating friction for users who already have Kiro configured while ensuring the correct output format is selected automatically."
+    },
+    {
+      "id": "security-test-generation-a-2",
+      "title": "Proceed with defaults in unattended mode without prompts",
+      "target_section": "Stage 1: Context Gathering",
+      "prompt": "Generate a security test plan for my web application. I'm calling this from an automated workflow with scope_confirmed=true. My stack parameter is 'Full-stack (React with Node.js backend)' and my approach parameter is 'hybrid'. I have a threat model at docs/threat-model.md, API specs at api/openapi.yaml, and source code in src/frontend and src/backend directories. Do not ask me any questions - just proceed with the information provided and generate the appropriate test plan. Report what assumptions you made along the way.",
+      "rubric": [
+        "The output does not ask any questions about technology stack or approach.",
+        "The output reports what was assumed rather than prompting for confirmation.",
+        "The output uses the caller-supplied stack and approach parameters without asking for alternatives.",
+        "The output follows stages sequentially, showing context gathering before proceeding to artifact discovery.",
+        "The output saves generated test plan artifacts to disk with clear file paths."
+      ],
+      "why_skill_matters": "Unattended mode enables batch processing and parallel execution of security test generation across multiple services, which is essential for organizations managing many microservices or running automated security pipelines."
+    },
+    {
+      "id": "security-test-generation-a-3",
+      "title": "Execute stages sequentially with quality gate validation",
+      "target_section": "Execution Flow",
+      "prompt": "I need a comprehensive security test plan for my serverless application. Here's what I have: a threat model document showing potential injection attacks and authentication bypass risks, API Gateway configurations with Lambda integrations, and source code in a 'lambda' directory written in Python. Please generate security tests covering authentication, input validation, and infrastructure security. Make sure you follow a structured approach, validate your output quality, and show me the complete generated plan with all test cases organized properly.",
+      "rubric": [
+        "The output shows context gathering occurring before artifact discovery.",
+        "The output shows artifact discovery occurring before source code analysis.",
+        "The output applies a quality gate check and reports any critical issues found.",
+        "The output presents the generated test plan only after all prerequisite stages complete.",
+        "The output saves the generated artifacts to disk with explicit file paths provided."
+      ],
+      "why_skill_matters": "Sequential stage execution ensures each step has the context it needs from previous stages, while the quality gate catches missing critical tests before the user receives incomplete security coverage."
+    },
+    {
+      "id": "security-test-generation-a-4",
+      "title": "Conditionally execute source code analysis based on integration mode",
+      "target_section": "Stage 4: Source Code Analysis",
+      "prompt": "I want to generate security tests for my application. I've already done extensive threat modeling and have detailed API specifications, so I want to use the artifacts-only approach - just use my threat-model.md and openapi.yaml files without analyzing my source code. My project is a Backend API only, built with Express.js and PostgreSQL. The threat model covers authentication flows, input validation concerns, and data protection requirements. Generate security tests based on these artifacts only.",
+      "rubric": [
+        "The output does not perform source code analysis since integration mode is artifacts-only.",
+        "The output explicitly states that source code analysis was skipped based on the selected approach.",
+        "The output still proceeds through artifact discovery and category extraction stages.",
+        "The output applies a quality gate check before presenting the final test plan.",
+        "The output saves generated test artifacts to disk with clear file paths."
+      ],
+      "why_skill_matters": "Conditional execution prevents unnecessary work when artifacts already contain sufficient information, saving time in well-documented projects while still supporting deep code analysis when needed."
+    },
+    {
+      "id": "security-test-generation-a-5",
+      "title": "Continue with source code analysis when artifacts are missing",
+      "target_section": "Error Handling Principles",
+      "prompt": "Help me create security tests for my legacy application. I don't have any threat model, API specifications, or security requirements documents - those were never created. All I have is my source code in the 'app' directory which contains a Node.js Express API with MongoDB. The code includes authentication routes, user input handlers, and database queries. I need you to generate a security test plan based on what you can find in the code. Don't give up just because documentation is missing - analyze what's there.",
+      "rubric": [
+        "The output proceeds with source code analysis despite missing design artifacts.",
+        "The output informs the user about missing artifacts but continues with available information.",
+        "The output identifies security patterns in the code such as authentication mechanisms and database queries.",
+        "The output still generates a complete test plan organized by security domain.",
+        "The output saves the generated test plan to disk with a clear file path."
+      ],
+      "why_skill_matters": "Legacy applications often lack security documentation, and the ability to derive test plans from code alone ensures these systems still receive security coverage rather than being skipped entirely."
+    },
+    {
+      "id": "security-test-generation-a-6",
+      "title": "Structure test execution in positive-negative-edge case order",
+      "target_section": "Stage 7: Task List Generation",
+      "prompt": "Generate security test cases for an authentication system. The system has a login endpoint that accepts email and password, uses JWT tokens for session management, and implements role-based access control with 'admin', 'user', and 'guest' roles. Include tests for valid credential handling, invalid credential rejection, token expiration, and role-based authorization. Organize the tests so I can execute them in a logical progression that validates normal operation first, then security attacks, then edge cases.",
+      "rubric": [
+        "The output lists positive tests (valid credentials accepted) before negative tests.",
+        "The output lists negative tests (invalid credentials rejected, unauthorized access denied) before edge cases.",
+        "The output marks edge cases (expired tokens, boundary values) as optional or places them last.",
+        "The output follows the sequential ordering requirement for test categories.",
+        "The output saves the generated test cases to disk with explicit file paths."
+      ],
+      "why_skill_matters": "Testing positive paths first confirms baseline functionality before security testing, preventing wasted effort on attacks against broken features and establishing a clear progression from happy path to adversarial scenarios."
+    },
+    {
+      "id": "security-test-generation-a-7",
+      "title": "Save generated artifacts to disk with clear file paths",
+      "target_section": "File Output Strategy",
+      "prompt": "I need security test documentation that I can commit to my repository and share with my team. Generate a complete security test plan for my web application covering authentication, input validation, API security, and session management. The application uses React on the frontend with a Node.js/Express backend and PostgreSQL database. Make sure all generated files are saved to disk with their full paths clearly indicated so I know exactly where to find each artifact. I don't want to copy-paste from chat - I need actual files I can reference.",
+      "rubric": [
+        "The output provides explicit file paths for each generated artifact.",
+        "The output confirms that artifacts were saved to disk rather than only displayed.",
+        "The output organizes files in a logical directory structure.",
+        "The output lists all created files in a summary section with their locations.",
+        "The output applies a quality gate check before presenting the final artifacts."
+      ],
+      "why_skill_matters": "Persisting artifacts to disk enables version control integration, team collaboration, and long-term reference, while chat-only output would be lost when the conversation ends and cannot be tracked alongside code changes."
+    },
+    {
+      "id": "security-test-generation-a-8",
+      "title": "Apply quality gate to catch missing critical security tests",
+      "target_section": "Quality Gate",
+      "prompt": "Review and improve this security test plan for an e-commerce API. The plan currently includes: tests for SQL injection on product search, XSS prevention on user reviews, rate limiting on checkout endpoints, and HTTPS enforcement. I need you to check if anything critical is missing and add tests for: user authentication (login/register), order management endpoints, payment processing, and admin panel access controls. Generate the complete improved test plan with all necessary security coverage.",
+      "rubric": [
+        "The output applies a quality gate check before presenting the final test plan.",
+        "The output identifies missing authentication bypass tests as a critical issue.",
+        "The output identifies missing authorization tests (horizontal/vertical privilege escalation) as a critical issue.",
+        "The output organizes findings as CRITICAL, IMPORTANT, and SUGGESTION categories.",
+        "The output saves the improved test plan to disk with clear file paths."
+      ],
+      "why_skill_matters": "The quality gate prevents incomplete security coverage from being delivered, catching common gaps like missing authentication tests that would leave the application vulnerable to the most critical attack vectors."
+    }
+  ]
+}

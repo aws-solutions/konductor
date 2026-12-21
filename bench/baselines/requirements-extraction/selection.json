@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "requirements-extraction",
+  "requests": [
+    {
+      "id": "requirements-extraction-sel-load-0",
+      "prompt": "PM just handed over requirements-planning/outputs/requirements-final.md and user-stories.md. We're starting architecture next week. Can you pull out what the architects actually need into separate business context, requirements summary and key stories files?",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "requirements-extraction-sel-load-1",
+      "prompt": "the PRD in docs/prd.md is 30 pages of marketing fluff with real requirements buried in it. strip it down to the technical stuff (perf numbers, security, scale, integrations) so i can start the system design",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "requirements-extraction-sel-load-2",
+      "prompt": "Prepare the design-phase inputs from docs/requirements.md and docs/stories.md. I need the architecturally significant stories per epic with their data model and API implications.",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "requirements-extraction-sel-load-3",
+      "prompt": "we're moving from planning to design. turn the user stories in planning/stories.md into a requirements summary with functional, non functional, security and constraints sections. keep every number",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "requirements-extraction-sel-load-4",
+      "prompt": "Make a handoff package for the architect from the requirements doc and user stories in ./reqs/. Remove the press-release stuff, keep demo vs production scale targets.",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "requirements-extraction-sel-none-10",
+      "prompt": "Write user stories with acceptance criteria for a self-service password reset flow",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "requirements-extraction-sel-none-11",
+      "prompt": "Generate a Kiro requirements.md in EARS format for the bulk export feature",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "requirements-extraction-sel-none-12",
+      "prompt": "Interview me to build a system design doc for the new ingestion service",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "requirements-extraction-sel-none-13",
+      "prompt": "write the non-functional requirements (availability, latency, scalability, security etc) for our checkout API",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "requirements-extraction-sel-none-14",
+      "prompt": "Split this HLD and the user stories into independent features that 3 engineers can work on in parallel",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

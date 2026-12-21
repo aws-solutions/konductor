@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "design-evaluation",
+  "requests": [
+    {
+      "id": "design-evaluation-sel-load-0",
+      "prompt": "we finished the design package for the Ledger service: docs/design/system-design.md, threat-model.md, api/openapi.yaml, data-model.md and iam/. before handing it to the dev team, give it a senior production readiness review",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "design-evaluation-sel-load-1",
+      "prompt": "small project, 2 lambdas and one table. evaluate the tech design in design.md on scalability, security, resilience etc and tell me what's over-engineered for our size",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "design-evaluation-sel-load-2",
+      "prompt": "architecture review is thursday. I want a pre-read critique of our design for a 14-service order platform, especially failure handling, testability and CI/CD readiness",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "design-evaluation-sel-load-3",
+      "prompt": "is this design ready to lock? docs/notification-hld.md plus sequence diagrams in docs/diagrams. compare against templates/tech-design.md but don't be pedantic about sections that don't apply",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "design-evaluation-sel-load-4",
+      "prompt": "final gate review of the payments redesign docs before implementation starts. flag blockers like unmitigated threats or access patterns the data model can't serve",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "design-evaluation-sel-none-10",
+      "prompt": "check my design doc for filler words, hedging and passive voice before I send it out",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "design-evaluation-sel-none-11",
+      "prompt": "write the system design for a url shortener with an HLD and sequence diagrams",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "design-evaluation-sel-none-12",
+      "prompt": "some numbers in this design doc look wrong. check its factual claims against the actual code in src/",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "design-evaluation-sel-none-13",
+      "prompt": "challenge only the decision in section 4 to use DynamoDB over Postgres. devil's advocate, nothing else",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "design-evaluation-sel-none-14",
+      "prompt": "validate our DynamoDB table design for hot partitions and GSI problems",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

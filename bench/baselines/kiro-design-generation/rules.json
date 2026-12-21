@@ -1,104 +1,83 @@
 {
   "format_version": 1,
   "skill": "kiro-design-generation",
-  "skill_md_sha256": "e8aecce473953a6246a07c785676e539ddd92490f6e607cce9419358a43ed709",
-  "request_context": "A request to turn an approved requirements document and an existing system-level architecture into a design for one feature, detailed enough for a developer to build from.",
+  "skill_md_sha256": "d42f2fd4445d9924b7b386cbc12e0ca240c35846a8948bacd7e5e9cacce2f37d",
+  "request_context": "Requests to decompose system-level design artifacts into a per-feature low-level design document with correctness properties, given an approved requirements document and upstream architecture.",
   "rules": [
     {
       "id": "kiro-design-generation-r01",
       "source_quote": "Each requirement from `requirements.md` MUST map to at least one component in the design",
       "class": "useful",
-      "outcome": "Every requirement in the input is handled by at least one named component of the design, and the design says which requirements it covers.",
-      "why": "Gaps between what was asked and what is designed show up at design time instead of during build.",
-      "scenario_hint": "The requirements list includes a cross-cutting item that is easy to overlook, such as audit logging or data deletion."
+      "outcome": "Traces every requirement to a component in the design document, creating a traceability note that lists which requirements are addressed and flagging any that cannot be mapped.",
+      "why": "Ensures complete coverage and prevents requirements from being lost during design decomposition.",
+      "scenario_hint": "Writing the Overview section after reading the requirements and system design."
     },
     {
       "id": "kiro-design-generation-r02",
-      "source_quote": "If a requirement cannot be addressed by the design, flag it explicitly",
+      "source_quote": "Each property states a universally quantified claim, `*For any* <inputs> ... SHALL <outcome>`, over the inputs a test generator can draw",
       "class": "useful",
-      "outcome": "A requirement that the design cannot meet, or that conflicts with the supplied architecture, is called out openly instead of being left out or assumed to be satisfied.",
-      "why": "A silent gap becomes a surprise late in the project.",
-      "scenario_hint": "One requirement needs real-time updates but the supplied architecture only processes data in nightly batches."
+      "outcome": "Writes each correctness property as a universal quantification with concrete input types that a property-based test generator can produce, including boundary values.",
+      "why": "Enables automated property-based test generation from the design document.",
+      "scenario_hint": "Writing the Correctness Properties section."
     },
     {
       "id": "kiro-design-generation-r03",
-      "source_quote": "reference them but do not duplicate their full design",
+      "source_quote": "`**Validates: Requirements N.M, ...**` lists the acceptance criteria the property checks, by number. Every number must exist in requirements.md",
       "class": "useful",
-      "outcome": "Only the components the feature needs are designed in detail. Parts owned by the wider system or by another feature, such as sign-in checks, logging or another feature's entities, are referred to and built upon, not redesigned or copied.",
-      "why": "Copied designs drift apart and bury the feature's own decisions.",
-      "scenario_hint": "The system architecture covers many features and the user wants a design for just one that reuses shared parts."
+      "outcome": "Adds a Validates line to each property that cites specific acceptance criteria by their requirement numbers, verifying each number exists in the source requirements document.",
+      "why": "Creates traceability from properties back to requirements, ensuring every criterion is validated.",
+      "scenario_hint": "Writing a correctness property after the requirements document is approved."
     },
     {
       "id": "kiro-design-generation-r04",
-      "source_quote": "Component interfaces use typed signatures (not vague descriptions)",
+      "source_quote": "Every acceptance criterion is validated by at least one property, or is named in Testing Strategy as covered by an example, integration or fault-injection test instead.",
       "class": "useful",
-      "outcome": "Each component's public operations are given with parameter and return types, not only described in prose.",
-      "why": "A developer can start coding against a concrete contract and reviewers can check it.",
-      "scenario_hint": "Any request for a feature design that includes services or modules with several operations."
+      "outcome": "Checks that each acceptance criterion from requirements.md appears in either a property's Validates line or is explicitly named in the Testing Strategy section with its test type.",
+      "why": "Guarantees complete test coverage of all acceptance criteria.",
+      "scenario_hint": "Validating the design document before completion."
     },
     {
       "id": "kiro-design-generation-r05",
-      "source_quote": "Data models include field types and constraints",
-      "class": "useful",
-      "outcome": "Stored and exchanged data structures list each field with its type and its constraints, such as required or optional, allowed values, format and key role.",
-      "why": "Ambiguous data shapes cause mismatches between components and in storage.",
-      "scenario_hint": "The feature stores records in a database and exposes them through an API."
+      "source_quote": "Design documents SHOULD include Mermaid diagrams for visual clarity",
+      "class": "style",
+      "outcome": "Includes at least one Mermaid diagram (sequence, architecture, state, or ER diagram) in the design document, keeping each diagram focused on a single concept.",
+      "why": "Provides visual clarity that complements written descriptions and helps reviewers understand component relationships.",
+      "scenario_hint": "Writing the Architecture section or documenting entity relationships."
     },
     {
       "id": "kiro-design-generation-r06",
-      "source_quote": "Conflict/race conditions (409)",
+      "source_quote": "Include only components that are directly involved in this feature",
       "class": "useful",
-      "outcome": "Failure cases are covered for invalid input, missing or insufficient permission, missing resources, conflicting concurrent changes, failures of outside services and request throttling, wherever the feature can meet them.",
-      "why": "Unplanned failure paths are where most production defects hide.",
-      "scenario_hint": "The feature accepts user input, calls another service and writes to shared data."
+      "outcome": "Extracts and documents only the components from the system design that participate in the feature's requirements, referencing shared components rather than duplicating their designs.",
+      "why": "Keeps each feature design focused and maintainable, avoiding redundant documentation.",
+      "scenario_hint": "Decomposing the system design into a per-feature design document."
     },
     {
       "id": "kiro-design-generation-r07",
-      "source_quote": "Recovery strategy (retry, fallback, escalate)",
-      "class": "useful",
-      "outcome": "For each failure case the design says what the user or caller sees and whether the system retries, falls back or escalates.",
-      "why": "Naming the failure is not enough; the build team needs to know the intended behaviour.",
-      "scenario_hint": "The feature depends on an outside service that can time out or be rate limited."
+      "source_quote": "Target 100-400 lines per design.md, Correctness Properties included; a design-first design.md runs longer",
+      "class": "style",
+      "outcome": "Keeps feature design documents between 100-400 lines measured with wc -l, splitting features that need more into sub-features.",
+      "why": "Maintains design documents at a size that is readable and can be effectively used for task generation.",
+      "scenario_hint": "Validating the completed design document."
     },
     {
       "id": "kiro-design-generation-r08",
-      "source_quote": "Testing strategy missing one of the three levels (unit, integration, E2E)",
-      "class": "useful",
-      "outcome": "The test approach separates what is checked in isolation, what is checked across component interactions and which end-to-end user journeys are checked, with concrete example cases.",
-      "why": "Each level catches different defects and concrete cases make the plan actionable.",
-      "scenario_hint": "Any request for a feature design that should include how the feature will be tested."
-    },
-    {
-      "id": "kiro-design-generation-r09",
-      "source_quote": "Scope boundaries — what is and is not included",
-      "class": "useful",
-      "outcome": "The design states what is in and out of scope and gives the reasons for its main design choices.",
-      "why": "Readers can judge the choices and know what was left for later.",
-      "scenario_hint": "The requirements leave room for several designs, such as sync versus async processing."
-    },
-    {
-      "id": "kiro-design-generation-r10",
       "source_quote": "A developer reading only this design.md (plus requirements.md) should understand what to build",
       "class": "generic",
-      "outcome": "The design is self-contained: a developer with only the requirements and this design can tell what to build without needing extra context.",
-      "why": "A design that depends on unwritten knowledge cannot be handed over.",
-      "scenario_hint": "Any request for a feature design."
-    },
-    {
-      "id": "kiro-design-generation-r11",
-      "source_quote": "Mermaid diagrams (SHOULD include at least one)",
-      "class": "style",
-      "outcome": "The design includes at least one diagram that shows how the components interact or how a request flows through them.",
-      "why": "",
-      "scenario_hint": "Any request for a feature design."
-    },
-    {
-      "id": "kiro-design-generation-r12",
-      "source_quote": "Every `design.md` MUST contain exactly these 6 sections in this order",
-      "class": "style",
-      "outcome": "The design opens with a summary of the feature, then covers its architecture, the components with their interfaces, the data structures, the error cases and the test approach, in that order.",
-      "why": "",
-      "scenario_hint": "Any request for a feature design."
+      "outcome": "Writes the design document as a self-contained specification with enough detail that an implementer can build the feature without consulting additional context.",
+      "why": "Ensures the design document serves its primary purpose as a buildable blueprint.",
+      "scenario_hint": "Reviewing the design document for completeness before finalizing."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "c85b8b92a77bd7d5771e32e97fe4ae8f89660c30",
+    "subject": {
+      "sha256": "063a6ec1f8303bbbfb34b4328466d0d6ebe5ab3e570ef8a5ecc90abca4d596f9",
+      "paths": [
+        "kiro-design-generation/SKILL.md"
+      ],
+      "unresolved": []
+    }
+  }
 }

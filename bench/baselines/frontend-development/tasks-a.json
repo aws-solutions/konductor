@@ -1,0 +1,110 @@
+{
+  "format_version": 1,
+  "skill": "frontend-development",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:39.400Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "8cdc944e6194877201808751e21a017ffea5d513c648bc43e226ab08c0dbc118",
+  "scenarios": [
+    {
+      "id": "frontend-development-a-1",
+      "title": "Replace Native HTML Form Elements with Cloudscape Components",
+      "target_section": "Cloudscape Compliance",
+      "prompt": "I have a React TypeScript form component that uses native HTML elements. The stakeholder wants all form UI converted to use the AWS Cloudscape Design System for consistency with the rest of the application. Here's the current code:\n\n```tsx\nimport React from 'react';\n\ninterface UserFormProps {\n  onSubmit: (data: { name: string; email: string }) => void;\n}\n\nexport const UserForm: React.FC<UserFormProps> = ({ onSubmit }) => {\n  const [name, setName] = React.useState('');\n  const [email, setEmail] = React.useState('');\n\n  return (\n    <div className=\"form-container\">\n      <form onSubmit={(e) => { e.preventDefault(); onSubmit({ name, email }); }}>\n        <div className=\"form-field\">\n          <label htmlFor=\"name\">Name</label>\n          <input\n            id=\"name\"\n            type=\"text\"\n            value={name}\n            onChange={(e) => setName(e.target.value)}\n          />\n        </div>\n        <div className=\"form-field\">\n          <label htmlFor=\"email\">Email</label>\n          <input\n            id=\"email\"\n            type=\"email\"\n            value={email}\n            onChange={(e) => setEmail(e.target.value)}\n          />\n        </div>\n        <button type=\"submit\">Submit</button>\n      </form>\n    </div>\n  );\n};\n```\n\nPlease convert this form to use design system components exclusively. The form should maintain the same functionality while using appropriate design system components for all UI elements including containers, inputs, labels, and buttons.",
+      "rubric": [
+        "The solution uses design system Input components instead of native input elements for all form fields.",
+        "The solution uses design system Box components instead of div elements for containers.",
+        "The solution uses design system Button component instead of native button element.",
+        "The solution uses design system FormField components to wrap inputs with labels instead of native label elements.",
+        "The solution reads and understands the complete file context before making the conversion changes."
+      ],
+      "why_skill_matters": "This task tests the core design system compliance rule that prevents a mixed UI codebase with inconsistent design patterns. Using native HTML elements alongside design system components creates visual inconsistency and bypasses the design system's accessibility, theming, and interaction patterns. Converting forms is a common maintenance task when adopting a design system in existing projects."
+    },
+    {
+      "id": "frontend-development-a-2",
+      "title": "Add TypeScript Types to Replace Any in Form Handler",
+      "target_section": "Type Safety",
+      "prompt": "Our codebase has a strict no-any policy enforced by code review, but I found this form handler that slipped through. The team lead wants explicit types added before we can merge this feature. Here's the code:\n\n```tsx\nimport React from 'react';\nimport { useForm } from 'react-hook-form';\nimport { zodResolver } from '@hookform/resolvers/zod';\nimport { z } from 'zod';\n\nconst formSchema = z.object({\n  firstName: z.string().min(1, 'First name is required'),\n  lastName: z.string().min(1, 'Last name is required'),\n  age: z.number().min(18, 'Must be at least 18'),\n});\n\nexport const RegistrationForm = () => {\n  const { register, handleSubmit, formState } = useForm({\n    resolver: zodResolver(formSchema),\n  });\n\n  const onSubmit = (data: any) => {\n    console.log('Submitting:', data);\n    fetch('/api/register', {\n      method: 'POST',\n      body: JSON.stringify(data),\n    });\n  };\n\n  const validateAge = (value: any) => {\n    return Number(value) >= 18 || 'Must be at least 18';\n  };\n\n  return (\n    <form onSubmit={handleSubmit(onSubmit)}>\n      <input {...register('firstName')} placeholder=\"First Name\" />\n      {formState.errors.firstName && <span>{formState.errors.firstName.message}</span>}\n      <input {...register('lastName')} placeholder=\"Last Name\" />\n      {formState.errors.lastName && <span>{formState.errors.lastName.message}</span>}\n      <input type=\"number\" {...register('age', { validate: validateAge })} placeholder=\"Age\" />\n      {formState.errors.age && <span>{formState.errors.age.message}</span>}\n      <button type=\"submit\">Register</button>\n    </form>\n  );\n};\n```\n\nReplace all `any` types with proper TypeScript types derived from the Zod schema. The types should be explicit and type-safe throughout the component.",
+      "rubric": [
+        "The onSubmit function parameter uses an explicit type derived from the Zod schema instead of any.",
+        "The validateAge function parameter uses an explicit type instead of any.",
+        "The useForm hook call includes an explicit generic type parameter for the form data.",
+        "The solution reads the complete file before making type annotation changes to understand the full context.",
+        "The solution adds defensive checks when accessing form state errors that could be undefined."
+      ],
+      "why_skill_matters": "This task tests the critical type safety rule that prevents runtime errors and improves IDE support. The `any` type defeats TypeScript's purpose and can hide bugs that only surface in production. Using inferred types from Zod schemas ensures type safety stays in sync with validation rules, which is essential in form-heavy applications."
+    },
+    {
+      "id": "frontend-development-a-3",
+      "title": "Implement Cross-Field Password Confirmation Validation",
+      "target_section": "Form Patterns",
+      "prompt": "I'm building a password reset form and need to add validation that the password and confirm password fields match. A senior developer mentioned that Zod has a built-in way to handle cross-field validation. Here's my current implementation:\n\n```tsx\nimport React from 'react';\nimport { useForm } from 'react-hook-form';\nimport { zodResolver } from '@hookform/resolvers/zod';\nimport { z } from 'zod';\n\nconst passwordSchema = z.object({\n  password: z.string().min(8, 'Password must be at least 8 characters'),\n  confirmPassword: z.string().min(8, 'Password must be at least 8 characters'),\n}).transform((data) => {\n  if (data.password !== data.confirmPassword) {\n    throw new Error('Passwords do not match');\n  }\n  return data;\n});\n\ntype PasswordFormData = z.infer<typeof passwordSchema>;\n\nexport const PasswordResetForm = () => {\n  const { register, handleSubmit, formState: { errors } } = useForm<PasswordFormData>({\n    resolver: zodResolver(passwordSchema),\n  });\n\n  const onSubmit = (data: PasswordFormData) => {\n    console.log('Password reset:', data);\n  };\n\n  return (\n    <form onSubmit={handleSubmit(onSubmit)}>\n      <div>\n        <label>New Password</label>\n        <input type=\"password\" {...register('password')} />\n        {errors.password && <span>{errors.password.message}</span>}\n      </div>\n      <div>\n        <label>Confirm Password</label>\n        <input type=\"password\" {...register('confirmPassword')} />\n        {errors.confirmPassword && <span>{errors.confirmPassword.message}</span>}\n      </div>\n      <button type=\"submit\">Reset Password</button>\n    </form>\n  );\n};\n```\n\nThe validation isn't working correctly and the error message doesn't show properly. Please fix the cross-field validation using the proper Zod approach for comparing two fields.",
+      "rubric": [
+        "The solution uses Zod's refine method for password matching validation instead of transform.",
+        "The password matching validation error message is properly associated with the confirmPassword field.",
+        "The validation schema no longer uses transform for validation logic.",
+        "The solution reads the complete file before modifying the validation schema to understand the full context.",
+        "The solution adds defensive checks when accessing error messages that could be undefined."
+      ],
+      "why_skill_matters": "This task tests the specific Zod validation pattern for cross-field dependencies. Using transform for validation is a common mistake that causes confusing error handling because transform errors don't associate with specific fields. The refine method properly attributes errors to fields and integrates cleanly with React Hook Form's error display patterns."
+    },
+    {
+      "id": "frontend-development-a-4",
+      "title": "Fix Test Assertions to Verify Actual Behavior",
+      "target_section": "Testing",
+      "prompt": "Our QA team flagged that our form tests pass even when the validation is broken. The tech lead reviewed the tests and said they're checking implementation details rather than actual behavior. Here are the failing tests:\n\n```tsx\nimport { render, screen, fireEvent, waitFor } from '@testing-library/react';\nimport { LoginForm } from './LoginForm';\n\ndescribe('LoginForm', () => {\n  it('renders the form', () => {\n    render(<LoginForm />);\n    expect(screen.getByTestId('login-form')).toBeInTheDocument();\n    expect(screen.getByTestId('email-input')).toBeInTheDocument();\n    expect(screen.getByTestId('password-input')).toBeInTheDocument();\n  });\n\n  it('calls the submit handler', async () => {\n    const mockSubmit = jest.fn();\n    render(<LoginForm onSubmit={mockSubmit} />);\n    \n    fireEvent.change(screen.getByTestId('email-input'), { target: { value: 'test@example.com' } });\n    fireEvent.change(screen.getByTestId('password-input'), { target: { value: 'password123' } });\n    fireEvent.click(screen.getByTestId('submit-button'));\n    \n    expect(mockSubmit).toHaveBeenCalled();\n  });\n\n  it('shows validation error', async () => {\n    render(<LoginForm />);\n    \n    fireEvent.click(screen.getByTestId('submit-button'));\n    \n    expect(screen.getByTestId('error-message')).toBeInTheDocument();\n  });\n});\n```\n\nPlease rewrite these tests to verify actual user-visible behavior rather than implementation details like test IDs. The tests should check that users see appropriate labels, error messages, and that form submission actually sends the correct data.",
+      "rubric": [
+        "Tests use accessible queries like getByRole and getByLabelText instead of test IDs.",
+        "The form rendering test verifies user-visible labels and elements instead of test ID existence.",
+        "The submit handler test verifies the actual submitted data values instead of just call count.",
+        "The validation error test verifies the actual error message content instead of just element existence.",
+        "The solution reads the complete test file before rewriting tests to understand the full test context."
+      ],
+      "why_skill_matters": "This task tests the testing philosophy that robust tests verify behavior users experience, not implementation details that can change without breaking functionality. Tests relying on test IDs or DOM structure become brittle and can pass when features are actually broken. Accessible queries also ensure the UI works with assistive technologies."
+    },
+    {
+      "id": "frontend-development-a-5",
+      "title": "Add Defensive Checks for Array Index Access",
+      "target_section": "Type Safety",
+      "prompt": "We're getting runtime errors in production when users have incomplete profile data. The error logs show 'Cannot read properties of undefined' when accessing array elements. Here's the component causing the issues:\n\n```tsx\nimport React from 'react';\n\ninterface User {\n  id: string;\n  name: string;\n  addresses: {\n    street: string;\n    city: string;\n    isPrimary: boolean;\n  }[];\n  phoneNumbers: {\n    type: 'home' | 'work' | 'mobile';\n    number: string;\n  }[];\n}\n\ninterface UserProfileProps {\n  user: User;\n}\n\nexport const UserProfile: React.FC<UserProfileProps> = ({ user }) => {\n  const primaryAddress = user.addresses[0];\n  const secondaryAddress = user.addresses[1];\n  const homePhone = user.phoneNumbers.find(p => p.type === 'home');\n  const workPhone = user.phoneNumbers.find(p => p.type === 'work');\n\n  return (\n    <div className=\"profile\">\n      <div className=\"profile-header\">\n        <h2>{user.name}</h2>\n      </div>\n      <div className=\"profile-addresses\">\n        <h3>Addresses</h3>\n        <p>Primary: {primaryAddress.street}, {primaryAddress.city}</p>\n        <p>Secondary: {secondaryAddress.street}, {secondaryAddress.city}</p>\n      </div>\n      <div className=\"profile-phones\">\n        <h3>Phone Numbers</h3>\n        <p>Home: {homePhone.number}</p>\n        <p>Work: {workPhone.number}</p>\n      </div>\n    </div>\n  );\n};\n```\n\nAdd defensive checks to prevent crashes when array elements are undefined. The component should handle missing addresses and phone numbers gracefully by showing fallback text instead of crashing.",
+      "rubric": [
+        "The solution adds null/undefined checks before accessing the first array element.",
+        "The solution adds null/undefined checks before accessing the second array element.",
+        "The solution handles undefined results from the find method calls.",
+        "The component displays fallback content instead of crashing when data is missing.",
+        "The solution reads the complete component file before adding defensive checks to understand the full context."
+      ],
+      "why_skill_matters": "This task tests defensive programming in array access, a common source of runtime crashes. Array index access returns undefined when the index doesn't exist, and TypeScript's optional chaining only helps if you remember to use it. Real-world data is often incomplete, and production components must handle missing data gracefully rather than crash."
+    },
+    {
+      "id": "frontend-development-a-6",
+      "title": "Memoize Event Handlers to Prevent Re-renders",
+      "target_section": "Component Quality",
+      "prompt": "Our performance monitoring shows this component is re-rendering excessively on every parent update. A senior engineer identified that the inline event handlers are being recreated on every render, causing child components to re-render unnecessarily. Here's the problematic component:\n\n```tsx\nimport React, { useState } from 'react';\nimport { FormField, Input, Button, SpaceBetween } from '@cloudscape-design/components';\n\ninterface SearchFilterProps {\n  onSearch: (query: string, category: string) => void;\n  onReset: () => void;\n  categories: string[];\n}\n\nexport const SearchFilter: React.FC<SearchFilterProps> = ({ onSearch, onReset, categories }) => {\n  const [query, setQuery] = useState('');\n  const [category, setCategory] = useState('');\n\n  return (\n    <SpaceBetween size=\"m\">\n      <FormField label=\"Search Query\">\n        <Input\n          value={query}\n          onChange={(event) => setQuery(event.detail.value)}\n        />\n      </FormField>\n      <FormField label=\"Category\">\n        <select value={category} onChange={(e) => setCategory(e.target.value)}>\n          <option value=\"\">All Categories</option>\n          {categories.map((cat) => (\n            <option key={cat} value={cat}>{cat}</option>\n          ))}\n        </select>\n      </FormField>\n      <SpaceBetween direction=\"horizontal\" size=\"xs\">\n        <Button onClick={() => onSearch(query, category)}>Search</Button>\n        <Button onClick={() => { setQuery(''); setCategory(''); onReset(); }}>Reset</Button>\n      </SpaceBetween>\n    </SpaceBetween>\n  );\n};\n```\n\nMemoize all event handlers using the appropriate React hook to prevent unnecessary re-renders of child components. Also fix any design system compliance issues you notice.",
+      "rubric": [
+        "The solution replaces the native select element with a design system Select component.",
+        "The solution replaces the native option elements with design system SelectOption components.",
+        "The solution uses design system Box or SpaceBetween instead of native div or span for any container elements if present.",
+        "All event handlers passed to design system components are wrapped in useCallback with appropriate dependencies.",
+        "The solution reads the complete component file before making changes to understand the full context."
+      ],
+      "why_skill_matters": "This task tests both memoization patterns and design system compliance in a realistic scenario. Inline event handlers break React.memo optimizations in child components because they create new function references on every render. The useCallback hook maintains stable references across renders when dependencies haven't changed, which is essential for performant forms with many inputs."
+    },
+    {
+      "id": "frontend-development-a-7",
+      "title": "Convert Form State Management from useState to React Hook Form",
+      "target_section": "Form Patterns",
+      "prompt": "This form was written by a junior developer who wasn't familiar with our team's standard form patterns. I need it converted to use React Hook Form and Zod validation to match our architecture. Here's the current implementation:\n\n```tsx\nimport React, { useState } from 'react';\n\ninterface ContactFormData {\n  name: string;\n  email: string;\n  message: string;\n  priority: 'low' | 'medium' | 'high';\n}\n\ninterface ContactFormProps {\n  onSubmit: (data: ContactFormData) => Promise<void>;\n}\n\nexport const ContactForm: React.FC<ContactFormProps> = ({ onSubmit }) => {\n  const [name, setName] = useState('');\n  const [email, setEmail] = useState('');\n  const [message, setMessage] = useState('');\n  const [priority, setPriority] = useState<ContactFormData['priority'>('medium');\n  const [isSubmitting, setIsSubmitting] = useState(false);\n  const [errors, setErrors] = useState<Record<string, string>>({});\n\n  const validateForm = () => {\n    const newErrors: Record<string, string> = {};\n    if (!name.trim()) newErrors.name = 'Name is required';\n    if (!email.trim()) newErrors.email = 'Email is required';\n    else if (!email.includes('@')) newErrors.email = 'Invalid email format';\n    if (!message.trim()) newErrors.message = 'Message is required';\n    setErrors(newErrors);\n    return Object.keys(newErrors).length === 0;\n  };\n\n  const handleSubmit = async (e: React.FormEvent) => {\n    e.preventDefault();\n    if (!validateForm()) return;\n    \n    setIsSubmitting(true);\n    try {\n      await onSubmit({ name, email, message, priority });\n    } catch (error) {\n      console.error('Submit error:', error);\n    } finally {\n      setIsSubmitting(false);\n    }\n  };\n\n  return (\n    <form onSubmit={handleSubmit}>\n      <div>\n        <label>Name</label>\n        <input value={name} onChange={(e) => setName(e.target.value)} />\n        {errors.name && <span className=\"error\">{errors.name}</span>}\n      </div>\n      <div>\n        <label>Email</label>\n        <input value={email} onChange={(e) => setEmail(e.target.value)} />\n        {errors.email && <span className=\"error\">{errors.email}</span>}\n      </div>\n      <div>\n        <label>Message</label>\n        <textarea value={message} onChange={(e) => setMessage(e.target.value)} />\n        {errors.message && <span className=\"error\">{errors.message}</span>}\n      </div>\n      <div>\n        <label>Priority</label>\n        <select value={priority} onChange={(e) => setPriority(e.target.value as ContactFormData['priority'])}>\n          <option value=\"low\">Low</option>\n          <option value=\"medium\">Medium</option>\n          <option value=\"high\">High</option>\n        </select>\n      </div>\n      <button type=\"submit\" disabled={isSubmitting}>\n        {isSubmitting ? 'Sending...' : 'Send Message'}\n      </button>\n    </form>\n  );\n};\n```\n\nConvert this to use React Hook Form for state management and Zod for validation. Use Cloudscape components for all UI elements. Maintain the same form fields and functionality.",
+      "rubric": [
+        "The solution uses Cloudscape Input component instead of native input for name and email fields.",
+        "The solution uses Cloudscape Textarea component instead of native textarea for message field.",
+        "The solution uses Cloudscape Select component instead of native select for priority field.",
+        "The solution uses Cloudscape Button component instead of native button.",
+        "The solution uses Cloudscape Box or SpaceBetween instead of div elements for containers.",
+        "The solution uses Cloudscape FormField components for labels and error display."
+      ],
+      "why_skill_matters": "This task tests the fundamental form architecture pattern that enables consistent validation, error handling, and accessibility across the application. useState for form state leads to fragmented validation logic and doesn't integrate with schema validation. React Hook Form with Zod provides centralized validation, better performance through reduced re-renders, and consistent error handling patterns that the team can rely on."
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "format_version": 1,
+  "skill": "non-functional-requirements",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:48.588Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "92d9ce0e36f8afa4d098bed37b8d18f9986c8429d3d5dfc12fd40c0dee0aee9e",
+  "scenarios": [
+    {
+      "id": "non-functional-requirements-b-1",
+      "title": "Extract NFRs from IoT telemetry platform design",
+      "target_section": "Execution",
+      "prompt": "Read this system design document and extract all measurable non-functional requirements. The document describes a telemetry ingestion platform for industrial IoT sensors. The system must ingest sensor readings from 50,000 devices sending data every 30 seconds. Each reading averages 2KB. The API layer handles device registration and configuration queries. Background jobs run nightly analytics aggregations. Monthly infrastructure budget is $15,000. Management wants to support SOC 2 compliance for enterprise customers. The platform uses auto-scaling for the ingestion workers. Provide complete NFRs across all standard categories including performance, availability, security, scalability, observability, and cost.",
+      "rubric": [
+        "Interactive read operations (device registration, config queries) have separate p50/p99 latency targets from write operations (sensor ingestion)",
+        "Async jobs (nightly analytics) specify completion time percentile targets",
+        "All assumed numeric values for scaling thresholds, error rates, or key rotation periods are tagged with assumption markers like [A1]",
+        "Availability section includes uptime percentage, RTO, and RPO values",
+        "Scale-out and scale-in thresholds are defined with specific metrics for the ingestion workers",
+        "SOC 2 compliance requirements are mapped to specific Trust Service Criteria clauses",
+        "Observability requirements include trace sampling rate alongside metrics and log retention",
+        "Cost calculations validate that unit cost times expected volume fits within the $15,000 monthly budget"
+      ],
+      "why_skill_matters": "This task tests the skill's core execution ability on a realistic IoT platform with mixed operation types (interactive API, async jobs), requiring proper performance target separation, assumption documentation for unspecified values, and cross-category NFR extraction including compliance mapping."
+    },
+    {
+      "id": "non-functional-requirements-b-2",
+      "title": "Extract NFRs for healthcare claims processing system",
+      "target_section": "Execution",
+      "prompt": "Analyze this design document for a healthcare claims processing platform and produce complete non-functional requirements. The system processes insurance claims for 200 hospitals with 5 million members. Daily claim volume averages 150,000 submissions. Each claim undergoes validation, adjudication, and payment processing. The adjudication engine runs as batch jobs starting at 2 AM EST with results needed by 6 AM EST for payment file generation. Interactive operations include provider portal queries and member eligibility checks. HIPAA compliance is mandatory. Annual IT budget for this system is $2.4M. The platform must handle end-of-month volume spikes of 3x normal. Document all requirements with measurable targets.",
+      "rubric": [
+        "Batch runs (adjudication jobs) specify completion deadline with timezone (EST) and required throughput",
+        "Interactive operations (portal queries, eligibility checks) have distinct p50/p99 latency targets from batch processing",
+        "HIPAA compliance requirements cite specific HIPAA Security Rule sections (e.g., 164.312)",
+        "Assumed values for volume spike thresholds or scaling parameters are tagged with assumption markers",
+        "Availability requirements specify uptime percentage, RTO, and RPO",
+        "Scaling thresholds are defined for handling 3x end-of-month volume spikes",
+        "Throughput validation confirms batch processing can complete within the 4-hour window including growth assumptions",
+        "Observability requirements include trace sampling rate"
+      ],
+      "why_skill_matters": "Healthcare claims processing tests batch deadline handling with timezone specification, HIPAA compliance mapping to specific regulatory clauses, and throughput validation against a constrained time window—critical for payment processing systems."
+    },
+    {
+      "id": "non-functional-requirements-b-3",
+      "title": "Extract NFRs for real-time multiplayer game backend",
+      "target_section": "Execution",
+      "prompt": "Extract non-functional requirements from this game backend architecture document. The platform supports real-time multiplayer battles for up to 100 concurrent players per match. Global player base of 2 million registered users with peak concurrency of 100,000 during evening hours (6-11 PM UTC). Match state synchronization requires sub-100ms round-trip latency between players. The matchmaker service handles player queueing and team formation. Player progression data persists to cloud storage. Anti-cheat systems scan for anomalies every 5 minutes. Monthly infrastructure budget is $80,000. The game must comply with GDPR for EU players and COPPA for players under 13. Game servers auto-scale based on player count. Provide measurable NFRs for all categories.",
+      "rubric": [
+        "Interactive read operations (progression data queries) have separate latency targets from write operations (match state updates)",
+        "Real-time match synchronization specifies p99 latency target for round-trip messages",
+        "GDPR requirements map to specific GDPR articles (e.g., Article 17 for right to erasure)",
+        "COPPA requirements map to specific COPPA provisions (e.g., 16 CFR 312)",
+        "Auto-scale thresholds and anti-cheat scan intervals include assumption tags for any inferred values",
+        "Scale-out and scale-in thresholds specify the player count or queue depth metrics that trigger scaling",
+        "Observability requirements include trace sampling rate for distributed game server tracing",
+        "Cost calculations validate that infrastructure cost per concurrent player fits the monthly budget"
+      ],
+      "why_skill_matters": "Gaming backends test extreme latency sensitivity (sub-100ms requirement), dual compliance regimes (GDPR and COPPA), and real-time scaling dynamics—demonstrating the skill's ability to handle performance-critical systems with multiple regulatory frameworks."
+    },
+    {
+      "id": "non-functional-requirements-b-4",
+      "title": "Extract NFRs for financial trading platform",
+      "target_section": "Execution",
+      "prompt": "Review this design for a retail trading platform and document all measurable non-functional requirements. The platform executes stock trades for 500,000 active traders. Market hours see 10,000 orders per second peak throughput. Order execution latency must stay under 50ms for market orders. Limit orders and stop-loss orders are queued for matching. Historical trade data exports run nightly for regulatory reporting. The platform must comply with SEC Rule 15c3-5 for trading controls and SOC 2 Type II. Disaster recovery requires replication to a secondary region. Annual infrastructure budget is $4.8M. Auto-scaling handles pre-market and market-open traffic spikes. The matching engine cannot scale horizontally due to state requirements. Define complete NFRs with all measurable targets.",
+      "rubric": [
+        "Interactive operations (order submission, cancellation) have separate p50/p99 latency targets",
+        "Async jobs (nightly regulatory exports) specify completion time percentile",
+        "SEC Rule 15c3-5 compliance requirements cite the specific regulatory provision",
+        "SOC 2 Type II requirements map to specific Trust Service Criteria",
+        "Availability includes uptime percentage, RTO, and RPO with multi-region disaster recovery details",
+        "Scale thresholds are defined for traffic spike handling with note that matching engine does not scale",
+        "Throughput validation confirms order matching capacity handles 10,000 orders/second peak",
+        "Any assumed values for order queue depths, retry limits, or failover thresholds are tagged as assumptions"
+      ],
+      "why_skill_matters": "Financial trading platforms test ultra-low latency requirements, specific regulatory citations (SEC rules), and constrained scaling (matching engine limitation)—requiring precise NFR documentation and recognition of architectural constraints on scalability."
+    },
+    {
+      "id": "non-functional-requirements-b-5",
+      "title": "Extract NFRs for edtech learning management system",
+      "target_section": "Execution",
+      "prompt": "Analyze this learning management system architecture and extract all measurable non-functional requirements. The platform serves 500 school districts with 2 million students and 100,000 teachers. Core operations include assignment submission, grading, content delivery, and video streaming for recorded lessons. Video content is streamed from a CDN with expected 95% cache hit ratio. Assignment submissions peak at 500,000 per hour during end-of-term deadlines. Report card generation runs as weekend batch jobs with PDFs delivered by Monday 6 AM local time for each district. FERPA compliance is required for all student data. State education standards require 7-year retention of all academic records. Monthly infrastructure budget is $45,000. The application tier uses auto-scaling. Define complete NFRs across all categories.",
+      "rubric": [
+        "Interactive operations (assignment submission, content queries) have separate p50/p99 latency targets",
+        "Batch runs (report card generation) specify completion deadline with timezone and required throughput",
+        "FERPA compliance requirements map to specific FERPA provisions (e.g., 34 CFR 99)",
+        "Assumed values for cache hit ratio, scaling thresholds, or retention enforcement intervals are tagged",
+        "Availability requirements specify uptime percentage, RTO, and RPO",
+        "Scale-out and scale-in thresholds are defined for application tier auto-scaling",
+        "Batch throughput validation confirms weekend jobs can complete before Monday 6 AM deadline",
+        "Observability requirements include trace sampling rate for distributed request tracing"
+      ],
+      "why_skill_matters": "EdTech LMS tests batch job handling across timezones (local time delivery), long-term data retention (7-year requirement), and FERPA compliance mapping—demonstrating the skill's handling of education sector requirements with geographic distribution."
+    },
+    {
+      "id": "non-functional-requirements-b-6",
+      "title": "Extract NFRs for logistics and fleet management platform",
+      "target_section": "Execution",
+      "prompt": "Extract measurable non-functional requirements from this fleet management platform design. The system tracks 15,000 delivery vehicles across 3 regions. GPS updates arrive every 30 seconds per vehicle. Route optimization runs as nightly batch jobs processing next-day delivery schedules for 200,000 packages. Dispatchers access real-time vehicle locations and driver status through a web portal. Driver mobile apps submit delivery confirmations and capture customer signatures. The platform must achieve 99.95% uptime during delivery hours (6 AM - 10 PM local time per region). PCI DSS compliance is required since customers can pay for redelivery attempts. Monthly operational budget is $25,000. Auto-scaling handles morning dispatch spikes. Document complete NFRs with all measurable targets and assumptions.",
+      "rubric": [
+        "Interactive reads (vehicle location queries) have separate p50/p99 latency targets from writes (GPS updates, confirmations)",
+        "Batch runs (route optimization) specify completion deadline with timezone and required throughput",
+        "PCI DSS compliance requirements cite specific PCI DSS requirements (e.g., 3.4 for transmission encryption)",
+        "Availability specifies 99.95% uptime target with RTO and RPO, noting the time-constrained availability window",
+        "Scale-out and scale-in thresholds are defined for morning dispatch spike handling",
+        "Assumed values for GPS update intervals, scaling thresholds, or alert thresholds are tagged with assumptions",
+        "Throughput validation confirms route optimization can process 200,000 packages within the nightly window",
+        "Observability requirements include trace sampling rate for cross-region distributed tracing"
+      ],
+      "why_skill_matters": "Fleet management tests time-windowed availability (business hours only), high-volume telemetry ingestion, and PCI DSS compliance for payment handling—requiring careful throughput validation and precise availability specification."
+    },
+    {
+      "id": "non-functional-requirements-b-7",
+      "title": "Extract NFRs for media streaming platform",
+      "target_section": "Execution",
+      "prompt": "Review this video streaming platform architecture and document all non-functional requirements. The platform hosts user-generated content with 10 million monthly active viewers. Video uploads average 50,000 per day with transcoding to 3 quality levels. Interactive operations include video search, playback initiation, and user engagement tracking. Video transcoding runs as async jobs with users notified on completion. Live streaming support requires stream ingestion latency under 3 seconds. The platform must comply with DMCA for content takedowns and GDPR for EU users. Content delivery uses CDN with multi-region edge nodes. Monthly infrastructure budget is $120,000. Auto-scaling handles evening viewing peaks (7-11 PM local time). Provide measurable NFRs across all standard categories.",
+      "rubric": [
+        "Interactive operations (search, playback start) have separate p50/p99 latency targets from write operations",
+        "Async jobs (transcoding) specify completion time percentile for user notification timing",
+        "Live streaming specifies ingestion latency target with appropriate percentile",
+        "DMCA compliance requirements map to specific DMCA provisions (e.g., 17 U.S.C. 512)",
+        "GDPR requirements map to specific GDPR articles",
+        "Assumed values for transcoding job timeouts, scale thresholds, or CDN cache TTL are tagged",
+        "Scale-out and scale-in thresholds specify viewer count or bandwidth metrics that trigger scaling",
+        "Cost calculations validate that per-viewer streaming cost fits within monthly budget"
+      ],
+      "why_skill_matters": "Media streaming tests async job handling (transcoding), live stream latency constraints, and dual compliance (DMCA and GDPR)—demonstrating the skill's ability to extract NFRs for content platforms with complex regulatory and performance requirements."
+    },
+    {
+      "id": "non-functional-requirements-b-8",
+      "title": "Extract NFRs for pharmaceutical manufacturing system",
+      "target_section": "Execution",
+      "prompt": "Analyze this pharmaceutical manufacturing execution system design and extract complete non-functional requirements. The system monitors 200 production lines across 5 manufacturing facilities. Sensor data arrives every 5 seconds from 10,000 IoT endpoints monitoring temperature, pressure, and humidity. Interactive dashboards show real-time production status and allow parameter adjustments. Batch quality reports run hourly and must complete before the next batch starts. FDA 21 CFR Part 11 compliance is mandatory for electronic records and signatures. Data integrity requires audit trails with 10-year retention. Disaster recovery mandates geographic separation between primary and backup data centers. Annual system budget is $600,000. Production-critical operations cannot have scaling lag during shift changes. Define measurable NFRs across all categories with explicit targets.",
+      "rubric": [
+        "Interactive reads (dashboard queries) have separate p50/p99 latency targets from writes (parameter adjustments)",
+        "Batch runs (hourly quality reports) specify completion deadline with timezone and required throughput",
+        "FDA 21 CFR Part 11 requirements cite specific sections (e.g., 11.10 for electronic signatures)",
+        "Availability specifies uptime percentage with RTO and RPO including geographic redundancy details",
+        "Assumed values for sensor polling intervals, audit trail sampling, or scaling thresholds are tagged",
+        "Scaling constraints note that production-critical operations cannot tolerate scaling lag during shift changes",
+        "Throughput validation confirms hourly reports complete before next batch window",
+        "Observability requirements include trace sampling rate for production line event tracing"
+      ],
+      "why_skill_matters": "Pharmaceutical manufacturing tests FDA regulatory mapping (21 CFR Part 11), high-stakes availability with geographic redundancy, and constrained scaling in production environments—requiring precise compliance documentation and recognition of operational constraints."
+    }
+  ]
+}

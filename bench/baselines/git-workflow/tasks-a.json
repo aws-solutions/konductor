@@ -1,0 +1,109 @@
+{
+  "format_version": 1,
+  "skill": "git-workflow",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:41.915Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "15a08f36bbbf676ef2712aefef1cb16a67c4a8feca8432c960bb44d30730f9a0",
+  "scenarios": [
+    {
+      "id": "git-workflow-a-1",
+      "title": "Split Mixed Changes into Separate Commits",
+      "target_section": "Commit Standards",
+      "prompt": "I've been working on a feature and made several changes to my repository. Here's the output of `git diff --stat`:\n\n```\n src/api/users.go        |  12 +++++--\n src/api/users_test.go   |  45 +++++++++++++++++++++++++\n src/utils/format.go     |  30 +++++++---------\n go.mod                  |   2 +-\n```\n\nThe changes include:\n- Fixed a bug where user email validation wasn't checking for null values\n- Added a new `GetUserByID` function to the API\n- Refactored the formatting utilities to use a shared helper function\n- Updated the go.mod to use a newer version of a dependency\n\nI want to commit these changes. How should I organize my commits? Please provide the exact commit commands and messages I should use.",
+      "rubric": [
+        "The response creates at least three separate commits for the different logical changes.",
+        "The response separates the bug fix, feature addition, and refactor into distinct commits.",
+        "The response does not mix the formatting/logic changes with other changes in the same commit.",
+        "The response indicates or assumes each commit should compile and pass tests before proceeding to the next.",
+        "The response treats the dependency update as its own logical change requiring a separate commit."
+      ],
+      "why_skill_matters": "This task tests the core principle of atomic commits—splitting unrelated changes into separate commits. Without this skill, a developer might bundle everything into one commit, making code review harder, bisecting more difficult, and rollbacks riskier."
+    },
+    {
+      "id": "git-workflow-a-2",
+      "title": "Write Conventional Commit Messages",
+      "target_section": "Commit Standards",
+      "prompt": "I need to commit the following changes to my repository. Here's what changed:\n\n```\ndiff --git a/src/payment/processor.go b/src/payment/processor.go\nindex abc1234..def5678 100644\n--- a/src/payment/processor.go\n+++ b/src/payment/processor.go\n@@ -45,6 +45,11 @@ func ProcessPayment(amount float64, token string) error {\n+    if amount <= 0 {\n+        return fmt.Errorf(\"payment amount must be positive\")\n+    }\n+\n     client := &http.Client{Timeout: 30 * time.Second}\n```\n\nThis change adds validation to reject zero or negative payment amounts, preventing a bug where users could complete checkout with $0 orders.\n\nWhat commit message should I use? Please write the exact commit message.",
+      "rubric": [
+        "The response creates a commit containing exactly this one logical change.",
+        "The response produces a message following conventional commit format with appropriate type and scope.",
+        "The response uses 'fix' as the commit type since this addresses a bug.",
+        "The response includes a scope indicating the affected module (e.g., 'payment').",
+        "The response writes the description in imperative mood (e.g., 'add validation' not 'added validation')."
+      ],
+      "why_skill_matters": "This task tests conventional commit message format. Without this skill, developers might write vague messages like 'fixed stuff' or 'updates', making history harder to search, changelogs harder to generate, and collaborators less able to understand why changes were made."
+    },
+    {
+      "id": "git-workflow-a-3",
+      "title": "Create a Feature Branch with Proper Naming",
+      "target_section": "Branch Management",
+      "prompt": "I'm starting work on a new feature for my team's e-commerce application. The feature will allow customers to save items to a wishlist for later purchase. The default branch is `main`. I need to create a new branch for this work.\n\nWhat command should I use to create the branch? Please provide the exact command and explain your naming choice.",
+      "rubric": [
+        "The response names the branch with a type prefix and short description format.",
+        "The response uses 'feat' as the type prefix for a new feature.",
+        "The response provides a short, descriptive name like 'wishlist' or 'save-for-later' after the type prefix.",
+        "The response creates the branch from the default branch (main).",
+        "The response emphasizes keeping the branch short-lived and merging it promptly."
+      ],
+      "why_skill_matters": "This task tests branch naming conventions. Without this skill, branches get names like 'my-work', 'test', or 'johns-branch', giving no hint about their purpose. This makes branch management chaotic in teams with many concurrent features."
+    },
+    {
+      "id": "git-workflow-a-5",
+      "title": "Investigate a Regression with Git History Commands",
+      "target_section": "History Operations",
+      "prompt": "Our application started crashing when users try to export reports to PDF. The crash started sometime in the last month. A teammate mentioned the error message says 'maximum recursion depth exceeded' in the PDF generator module at `src/export/pdf_generator.py`.\n\nI need to find which commit introduced this bug. What git commands should I use to investigate? Please list the commands in the order I should run them, with brief explanations of what each will show me.",
+      "rubric": [
+        "The response starts by recommending `git status` and/or `git diff` to understand current state.",
+        "The response suggests using `git bisect` for binary search to find the regression.",
+        "The response mentions `git blame` or `git log -S` as relevant tools for line-level or string-level history investigation.",
+        "The response provides the commands in a logical order for systematic investigation.",
+        "The response explains what each command will reveal about the bug's origin."
+      ],
+      "why_skill_matters": "This task tests the systematic approach to git history investigation. Without this skill, developers might guess at which commit caused an issue, or scan hundreds of commits manually. The skill provides a clear process starting with understanding current state, then using targeted commands."
+    },
+    {
+      "id": "git-workflow-a-6",
+      "title": "Avoid Mixing Formatting with Logic Changes",
+      "target_section": "Commit Standards",
+      "prompt": "I ran a code formatter on my repository and it reformatted several files. At the same time, I also fixed a critical security vulnerability in the authentication module. Here's what `git status` shows:\n\n```\nChanges not staged for commit:\n  (use \"git add <file>...\" to update what will be committed)\n\n        modified:   src/auth/login.go\n        modified:   src/auth/middleware.go  \n        modified:   src/utils/strings.go\n        modified:   src/utils/strings_test.go\n        modified:   src/config/settings.go\n```\n\nThe security fix is only in `src/auth/login.go`—it adds input sanitization to prevent SQL injection. The other files only have formatting changes from running `gofmt -w ./src`.\n\nHow should I commit these changes?",
+      "rubric": [
+        "The response commits the security fix in a separate commit from the formatting changes.",
+        "The response explicitly avoids mixing formatting changes with logic/security changes.",
+        "The response creates at least two separate commits for the different types of changes.",
+        "The response ensures the security fix commit compiles and passes tests.",
+        "The response treats formatting-only changes as their own logical unit requiring a separate commit."
+      ],
+      "why_skill_matters": "This task tests the principle of separating formatting from logic changes. Without this skill, code reviewers can't easily see what the actual change is amidst reformatting noise, and git blame becomes useless for finding why logic changed."
+    },
+    {
+      "id": "git-workflow-a-7",
+      "title": "Ensure Each Commit Compiles and Passes Tests",
+      "target_section": "Commit Standards",
+      "prompt": "I'm refactoring our database connection pooling. The work involves changes across multiple files and I want to commit my progress incrementally. Here's my plan:\n\nCommit 1: Remove the old connection pool implementation\nCommit 2: Add the new connection pool implementation  \nCommit 3: Update the connection string parsing to work with the new pool\nCommit 4: Add tests for the new implementation\n\nIs this a good commit breakdown? If not, what should I change?",
+      "rubric": [
+        "The response warns that Commit 1 would break compilation or tests by removing without replacing.",
+        "The response recommends reorganizing commits so each one leaves the codebase working.",
+        "The response suggests combining the removal and addition in a single commit or reordering so removal comes after replacement.",
+        "The response indicates tests should be part of or accompany the implementation commits.",
+        "The response explains that broken commits block bisecting and break CI for anyone checking out that commit."
+      ],
+      "why_skill_matters": "This task tests that every commit must compile and pass tests. Without this skill, developers create broken commits that block bisecting, break CI for anyone who checks out that commit, and make collaborative development painful."
+    },
+    {
+      "id": "git-workflow-a-8",
+      "title": "Update Branch Before Opening a Pull Request",
+      "target_section": "Branch Management",
+      "prompt": "I've finished work on my feature branch `feat/user-notifications` and I'm ready to open a pull request. The last time I pulled from `main` was several days ago. Other team members have merged several changes to `main` since then, including updates to the API endpoints my feature uses.\n\nWhat should I do before opening my pull request? Please provide the exact commands.",
+      "rubric": [
+        "The response recommends merging or updating from the default branch before opening a PR.",
+        "The response provides a command like `git merge main` or `git pull origin main` to update the branch.",
+        "The response explains that this helps avoid conflicts and ensures the feature works with latest changes.",
+        "The response indicates the build and tests should pass after the merge before opening the PR.",
+        "The response mentions that merging (rather than rebasing) preserves commit SHAs and avoids force-pushing."
+      ],
+      "why_skill_matters": "This task tests the workflow of updating feature branches before PRs. Without this skill, developers open PRs that immediately fail CI due to conflicts, or merge code that doesn't work with the latest mainline, wasting reviewer time."
+    }
+  ]
+}

@@ -1,104 +1,56 @@
 {
   "format_version": 1,
   "skill": "infra-validation",
-  "skill_md_sha256": "aecde42ec40e68047ebd2bd1f76b953f83f80bc2c6c880bf3cbc66e975353ac5",
-  "request_context": "A request to review cloud infrastructure-as-code (CDK or CloudFormation) for security, cost, reliability and compliance problems before it is deployed.",
+  "skill_md_sha256": "fd572638c30a634602feff44652d80bd8b272e2279cf5b656b92dcfa60c7decd",
+  "request_context": "Requests to validate AWS CDK and CloudFormation infrastructure code against security best practices and Well-Architected principles before deployment.",
   "rules": [
     {
       "id": "infra-validation-r01",
-      "source_quote": "If the user has NOT provided items 1–3, the ONLY acceptable first response is:",
+      "source_quote": "Before reading any files, get three things: the infrastructure type, where the code is (a path such as `lib/`, `cdk.out/`, or `cloudformation/`, or pasted code), and the environment.",
       "class": "useful",
-      "outcome": "When the request does not say what kind of infrastructure code it is, where it is, or which deployment stage it targets, the answer asks for those three details instead of starting a review or guessing.",
-      "why": "Reviewing without knowing the format, location and stage leads to wrong assumptions and misjudged severity.",
-      "scenario_hint": "User asks to validate their infrastructure without saying the code format, location or target stage."
+      "outcome": "Asks the user for the infrastructure type, code location path, and environment before reading or analyzing any infrastructure files.",
+      "why": "Prevents validating the wrong code or making incorrect severity judgments about deletion protection requirements.",
+      "scenario_hint": "User asks to validate their infrastructure code without specifying whether it's CDK or CloudFormation, where it lives, or the target environment."
     },
     {
       "id": "infra-validation-r02",
-      "source_quote": "**DO NOT SEARCH FOR CODE IN THE WORKSPACE WITHOUT ASKING FIRST**",
+      "source_quote": "Report each root cause once, under its highest tier, and put every related setting in that finding's fix.",
       "class": "useful",
-      "outcome": "When the code location is not given, the answer does not browse or read the user's project on its own and asks the user to point to the code or paste it.",
-      "why": "Unrequested scanning of a workspace can review the wrong code and oversteps what the user agreed to.",
-      "scenario_hint": "Vague request such as 'check my setup before I deploy' with no path or pasted code."
+      "outcome": "Consolidates all related issues for a single root cause into one finding at the highest applicable severity tier, rather than creating multiple duplicate findings.",
+      "why": "Prevents cluttering the report with redundant findings and makes it easier for the user to understand and fix the underlying problem.",
+      "scenario_hint": "An S3 bucket has public access enabled, no TLS enforcement, and a permissive bucket policy."
     },
     {
       "id": "infra-validation-r03",
-      "source_quote": "Optional (helps me provide better feedback):",
+      "source_quote": "Before the findings, list every resource in scope in one table, so the reader can see what you checked and spot what you skipped",
       "class": "style",
-      "outcome": "The request for details separates the mandatory items from optional ones such as compliance standards, review focus and known concerns.",
-      "why": "",
-      "scenario_hint": "Any request to validate infrastructure code where details are missing."
+      "outcome": "Creates a resource inventory table at the beginning of the report listing each resource by name, type, environment, and the key settings that were checked.",
+      "why": "Gives the reader visibility into what was validated and helps them notice any resources that were skipped.",
+      "scenario_hint": "Generating an infrastructure validation report for a stack with multiple resources."
     },
     {
       "id": "infra-validation-r04",
-      "source_quote": "Check EVERY IAM policy statement for:",
-      "class": "useful",
-      "outcome": "Flags permissions that use wildcard actions or wildcard resources, or broad service-wide actions, as serious problems and proposes narrowly scoped permissions limited to the specific actions and resources needed.",
-      "why": "Over-broad permissions let a compromised function reach far more than intended.",
-      "scenario_hint": "Template where a function role is granted all actions on all resources."
-    },
-    {
-      "id": "infra-validation-r05",
-      "source_quote": "Encryption at rest not configured for data stores",
-      "class": "useful",
-      "outcome": "Identifies every storage resource (buckets, tables, databases, volumes) lacking encryption at rest and treats each as a must-fix problem with a concrete corrected configuration.",
-      "why": "Unencrypted data stores violate security and compliance baselines and are costly to fix after data exists.",
-      "scenario_hint": "Code defining a bucket, a table and a database without any encryption settings."
-    },
-    {
-      "id": "infra-validation-r06",
-      "source_quote": "Security groups with `0.0.0.0/0` ingress on non-HTTP ports",
-      "class": "useful",
-      "outcome": "Flags network rules open to the whole internet on administrative or database ports (remote login, database access) as must-fix, and suggests restricting the source range.",
-      "why": "Open admin or database ports invite brute force and direct exploitation.",
-      "scenario_hint": "Network rules allowing the entire internet to reach SSH or a database port."
-    },
-    {
-      "id": "infra-validation-r07",
-      "source_quote": "No deletion protection on stateful resources (RDS, DynamoDB)",
-      "class": "useful",
-      "outcome": "Calls out production databases and tables that lack deletion protection, retain-on-delete behaviour or point-in-time recovery and backups, and shows how to add them.",
-      "why": "An accidental stack deletion or replacement would destroy production data permanently.",
-      "scenario_hint": "Production database or table defined with destroy-on-removal behaviour and no backups."
-    },
-    {
-      "id": "infra-validation-r08",
-      "source_quote": "Verify DLQ is SQS queue with 14-day retention",
-      "class": "useful",
-      "outcome": "Notes async functions and queues with no dead-letter queue for failed messages, and recommends one with long (about two weeks) retention.",
-      "why": "Without it, failed events vanish and cannot be diagnosed or replayed.",
-      "scenario_hint": "Event-driven functions or queues with no failure destination configured."
-    },
-    {
-      "id": "infra-validation-r09",
-      "source_quote": "Verify appropriate retention: 7 days (dev), 30 days (staging), 90+ days (prod)",
-      "class": "useful",
-      "outcome": "Checks that log groups have bounded retention and judges the period against the deployment stage, with longer retention expected in production than in development.",
-      "why": "Indefinite or too-short retention raises cost or breaks audit needs.",
-      "scenario_hint": "Production stack with log groups lacking a retention period or set to a few days."
-    },
-    {
-      "id": "infra-validation-r10",
-      "source_quote": "**Consider Context**: Understand project constraints and requirements (dev vs production)",
-      "class": "useful",
-      "outcome": "Severity and recommendations depend on the stated stage: production-only items such as multi-AZ, recovery and alarms are demanded for production but treated as optional or cost-saving trade-offs for development.",
-      "why": "Applying production standards to a dev sandbox wastes money and obscures real problems.",
-      "scenario_hint": "Same template reviewed as a development environment versus a production one."
-    },
-    {
-      "id": "infra-validation-r11",
-      "source_quote": "**IMPORTANT**: If you did not systematically check ALL resources of a type, explicitly state this limitation in the report.",
-      "class": "generic",
-      "outcome": "The review states honestly any resources or categories it could not fully check, rather than implying complete coverage.",
-      "why": "Readers may deploy believing everything was verified when parts were skipped.",
-      "scenario_hint": "Any request to validate infrastructure code, especially partial or very large input."
-    },
-    {
-      "id": "infra-validation-r12",
-      "source_quote": "Present findings as: CRITICAL → IMPORTANT → SUGGESTION.",
+      "source_quote": "End the report with its limits: the inputs you did not inspect (Lambda handler code, the synthesized template in `cdk.out/`, the app entrypoint, CI), the checks that could not run, and the findings that depend on either, marked unverified.",
       "class": "style",
-      "outcome": "Findings are ordered from most to least severe, with must-fix issues clearly separated from should-fix and optional ones, and each finding names the affected resource, its impact and a concrete fix with example code.",
-      "why": "",
-      "scenario_hint": "Any request to validate infrastructure code."
+      "outcome": "Concludes the report by listing what was not inspected, which checks could not run, and which findings remain unverified due to those limitations.",
+      "why": "Makes the report's scope and gaps explicit so the reader understands what was checked and what was outside the validation.",
+      "scenario_hint": "Finishing a validation report where Lambda handler code was not reviewed and cdk-nag was not run."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "91e2a77d41263e8f10a90e7c4352256368785fb0",
+    "subject": {
+      "sha256": "7dd1f09c7d655ee2e55e3903aa8815f850913a0cce76cffb97daa715d048e82c",
+      "paths": [
+        "infra-validation/SKILL.md"
+      ],
+      "unresolved": [
+        "infra-validation/references/audit-checklist.md",
+        "infra-validation/references/aws-iam-role-management.md",
+        "infra-validation/references/compliance-and-drift.md",
+        "infra-validation/references/validation-tool-selection.md"
+      ]
+    }
+  }
 }

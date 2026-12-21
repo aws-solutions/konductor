@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "kiro-task-generation",
+  "requests": [
+    {
+      "id": "kiro-task-generation-sel-load-0",
+      "prompt": "requirements.md and design.md for bulk-import are approved in .kiro/specs/bulk-import/. generate the tasks.md",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "kiro-task-generation-sel-load-1",
+      "prompt": "next step in the spec workflow: write the implementation plan for .kiro/specs/notification-prefs as checkbox tasks with requirement refs",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "kiro-task-generation-sel-load-2",
+      "prompt": "turn our design.md into a numbered coding task list a coding agent can do one at a time, each linked to requirement IDs",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "kiro-task-generation-sel-load-3",
+      "prompt": "create tasks.md for the spec in docs/specs/auth-refresh/ (not the default kiro path) from the requirements and design there",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "kiro-task-generation-sel-load-4",
+      "prompt": "reqs and design for the rate limiter are done. write the ordered implementation plan as tasks.md, foundation first then core then error handling",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "kiro-task-generation-sel-none-10",
+      "prompt": "write requirements.md for the bulk import feature in kiro spec format",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "kiro-task-generation-sel-none-11",
+      "prompt": "write design.md for the rate limiter spec",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "kiro-task-generation-sel-none-12",
+      "prompt": "split the HLD into feature tracks for 5 engineers with minimal overlap",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "kiro-task-generation-sel-none-13",
+      "prompt": "check progress on our tasks.md files: how many done, what's blocked",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "kiro-task-generation-sel-none-14",
+      "prompt": "execute task 2.1 from .kiro/specs/bulk-import/tasks.md",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

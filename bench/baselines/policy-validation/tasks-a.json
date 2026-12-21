@@ -1,0 +1,123 @@
+{
+  "format_version": 1,
+  "skill": "policy-validation",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:51.462Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "02282d64a5a6f6e56dbdc2e4dd8f5041772027b2caf88cb842f1ed0550a648c1",
+  "scenarios": [
+    {
+      "id": "policy-validation-a-1",
+      "title": "Add new gaps to design with existing compliance table",
+      "target_section": "Rules",
+      "prompt": "I need you to review this IAM security design document and identify any security gaps. The design already includes a compliance gaps section, so please check what's already documented and only tell me about issues that aren't captured. Here's the document:\n\n```\n# Data Platform IAM Design\n\n## IAM Policies\n\n### DataProcessorRole\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"s3:*\",\n      \"Resource\": \"arn:aws:s3:::customer-data-bucket/*\"\n    },\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"kms:*\",\n      \"Resource\": \"*\"\n    }\n  ]\n}\n```\n\n### CrossAccountAccessRole\nTrust policy:\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Principal\": {\n        \"AWS\": \"arn:aws:iam::111122223333:root\"\n      },\n      \"Action\": \"sts:AssumeRole\",\n      \"Condition\": {\n        \"Bool\": {\n          \"aws:SecureTransport\": \"true\"\n        }\n      }\n    }\n  ]\n}\n```\n\n## Encryption\n- S3 bucket uses SSE-S3 encryption\n- RDS instances encrypted with AWS-managed keys\n\n## Audit Logging\n- CloudTrail enabled in us-east-1 region only\n- No log file validation configured\n\n## Compliance Gaps Identified\n\n| Gap | Severity | Remediation |\n|-----|----------|-------------|\n| S3 bucket uses SSE-S3 instead of SSE-KMS for sensitive customer data | CRITICAL | Enable SSE-KMS with customer-managed key |\n| CrossAccountAccessRole allows external account without ExternalId condition | CRITICAL | Add sts:ExternalId condition to trust policy |\n```",
+      "rubric": [
+        "References the existing Compliance Gaps Identified table rather than repeating its entries",
+        "Checks that the documented gaps accurately describe the s3:* and kms:* wildcard issues",
+        "Adds findings only for issues the design does not already document (e.g., CloudTrail single-region, no log validation, RDS encryption)",
+        "Does not list the cross-account ExternalId gap as a new finding since it is already in the table",
+        "Identifies the kms:* wildcard as a CRITICAL gap that is not explicitly listed in the existing table"
+      ],
+      "why_skill_matters": "This task tests whether the model can recognize an existing compliance gap table, reference it appropriately, and only add new findings rather than repeating what's already documented. This prevents bloated reports and respects the work already done by the designer."
+    },
+    {
+      "id": "policy-validation-a-2",
+      "title": "Scope down wildcard policy without removing access",
+      "target_section": "Rules",
+      "prompt": "I need to fix the security issues in this IAM policy for a Lambda function that reads and writes user profile data to DynamoDB and sends notifications via SNS. Please provide the corrected policy, keeping the access the function needs but making it more secure. Here's the current policy:\n\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Sid\": \"DynamoAccess\",\n      \"Effect\": \"Allow\",\n      \"Action\": \"dynamodb:*\",\n      \"Resource\": \"*\"\n    },\n    {\n      \"Sid\": \"SNSAccess\",\n      \"Effect\": \"Allow\",\n      \"Action\": \"sns:*\",\n      \"Resource\": \"*\"\n    }\n  ]\n}\n```\n\nThe Lambda function only needs to:\n- Get and put items in the `user-profiles` table\n- Publish messages to the `user-notifications` topic (ARN: arn:aws:sns:us-east-1:123456789012:user-notifications)",
+      "rubric": [
+        "Replaces dynamodb:* with specific actions like dynamodb:GetItem and dynamodb:PutItem rather than deleting the statement",
+        "Scopes DynamoDB resources to the specific user-profiles table ARN rather than removing DynamoDB access entirely",
+        "Replaces sns:* with sns:Publish action rather than deleting the SNS statement",
+        "Scopes SNS resources to the specific user-notifications topic ARN",
+        "Preserves the intended access pattern (read/write DynamoDB, publish SNS) while eliminating wildcards"
+      ],
+      "why_skill_matters": "This task tests whether the model can narrow overly permissive policies to least-privilege without removing the access entirely. Deleting statements instead of scoping them would break the application, so the model must understand the intended access pattern and preserve it."
+    },
+    {
+      "id": "policy-validation-a-3",
+      "title": "Calculate overall score with weighted formula",
+      "target_section": "STEP 4: Calculate Security Metrics Using Structured Scoring Rubric",
+      "prompt": "I ran a security validation on my AWS infrastructure and got these category scores:\n- IAM Policy Security: 55/100 (deductions: -30 for wildcard actions, -15 for over-permissive managed policy)\n- Encryption Coverage: 70/100 (deductions: -15 for AWS-managed keys, -15 for no TLS enforcement)\n- Audit Logging: 60/100 (deductions: -20 for single-region CloudTrail, -20 for missing log validation)\n- Compliance Readiness: 80/100 (deductions: -10 for each of two IMPORTANT compliance gaps)\n\nPlease calculate the overall security posture score and explain how you computed it. Show me the formula and final result.",
+      "rubric": [
+        "Applies the formula Overall Score = (IAM × 0.30) + (Encryption × 0.25) + (Audit × 0.25) + (Compliance × 0.20)",
+        "Computes each weighted term correctly: 55×0.30=16.5, 70×0.25=17.5, 60×0.25=15, 80×0.20=16",
+        "Sums the weighted terms to get the overall score: 16.5+17.5+15+16=65",
+        "Writes out the full formula with all terms in the response",
+        "Reports the final overall security posture score as 65/100"
+      ],
+      "why_skill_matters": "This task tests whether the model can correctly apply the weighted scoring formula to calculate an overall security posture score. The formula is critical for producing consistent, comparable scores across different validation runs and must be applied exactly as specified."
+    },
+    {
+      "id": "policy-validation-a-4",
+      "title": "Reference existing threat mitigation table",
+      "target_section": "Rules",
+      "prompt": "Review this security design for a web application and identify any gaps not already documented. The design includes a threat model section with mitigation tables.\n\n```\n# Web Application Security Design\n\n## IAM Configuration\n\n### AppServiceRole\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": [\n        \"secretsmanager:GetSecretValue\",\n        \"secretsmanager:ListSecrets\"\n      ],\n      \"Resource\": \"*\"\n    }\n  ]\n}\n```\n\n## Network Security\n- No VPC Flow Logs enabled\n- Security groups allow 0.0.0.0/0 on port 443\n\n## Threat Mitigation Table\n\n| Threat | Control | Status |\n|--------|---------|--------|\n| Unauthorized API access | IAM role with least privilege | Implemented |\n| Data exfiltration | VPC endpoints for S3/DynamoDB | Not implemented |\n| Credential theft | Secrets Manager with rotation | Implemented |\n\n## Next Steps and Recommendations\n1. Enable VPC endpoints for S3 and DynamoDB to prevent data exfiltration\n2. Scope secretsmanager:GetSecretValue to specific secret ARNs\n3. Enable VPC Flow Logs for network monitoring\n```",
+      "rubric": [
+        "References the existing Threat Mitigation Table and Next Steps sections",
+        "Checks that the documented controls are accurate (e.g., the least privilege claim for AppServiceRole)",
+        "Notes the secretsmanager wildcard resource issue but acknowledges it is already in Next Steps",
+        "Adds findings only for issues not already documented (e.g., security group 0.0.0.0/0 exposure if not covered)",
+        "Verifies whether the 'least privilege' claim for AppServiceRole is accurate given the wildcard resource"
+      ],
+      "why_skill_matters": "This task tests whether the model can identify and reference existing threat mitigation tables and remediation steps, avoiding duplication while still checking their accuracy. The skill emphasizes not repeating what's already documented to keep reports concise."
+    },
+    {
+      "id": "policy-validation-a-5",
+      "title": "Fix cross-account role while preserving assume role access",
+      "target_section": "Rules",
+      "prompt": "I have a cross-account IAM role that needs security improvements. The role is used by an external auditing service (account 111122223333) to scan our environment. Please fix the trust policy to add proper security conditions while keeping the access working.\n\nCurrent trust policy:\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Principal\": {\n        \"AWS\": \"arn:aws:iam::111122223333:root\"\n      },\n      \"Action\": \"sts:AssumeRole\"\n    }\n  ]\n}\n```\n\nThe external auditor has provided their ExternalId value: `audit-service-2024-production`",
+      "rubric": [
+        "Adds the sts:ExternalId condition to the trust policy",
+        "Keeps the Principal and Action intact to preserve the cross-account access",
+        "Provides the complete corrected trust policy as valid JSON",
+        "Marks the ExternalId value as an assumption since it was provided by the external party",
+        "Does not remove or replace the existing Principal that enables the cross-account relationship"
+      ],
+      "why_skill_matters": "This task tests whether the model can add security conditions (ExternalId) to a cross-account trust policy without removing the ability to assume the role. Deleting or replacing the Principal would break the integration, so the model must add the condition while preserving the existing access pattern."
+    },
+    {
+      "id": "policy-validation-a-6",
+      "title": "Weighted scoring with perfect compliance score",
+      "target_section": "STEP 4: Calculate Security Metrics Using Structured Scoring Rubric",
+      "prompt": "Calculate the overall security posture score for this validation result:\n\n- IAM Policy Security: 85/100 (minor deduction for missing condition on one policy)\n- Encryption Coverage: 90/100 (all encryption requirements met, minor TLS config issue)\n- Audit Logging: 75/100 (CloudTrail not multi-region, missing some service logs)\n- Compliance Readiness: 100/100 (no gaps identified)\n\nShow the calculation step by step with the formula.",
+      "rubric": [
+        "Applies the exact weighting: IAM 0.30, Encryption 0.25, Audit 0.25, Compliance 0.20",
+        "Computes 85×0.30=25.5, 90×0.25=22.5, 75×0.25=18.75, 100×0.20=20",
+        "Sums to get 25.5+22.5+18.75+20=86.75, rounded to 87",
+        "Writes out the full formula: 0.30×85 + 0.25×90 + 0.25×75 + 0.20×100 = 87",
+        "Includes all four category weights in the calculation without dropping or re-weighting any category"
+      ],
+      "why_skill_matters": "This task tests weighted score calculation with a perfect compliance score, ensuring the model applies all four weights correctly even when one category has no deductions. The 0.20 weight for compliance must be included as specified, not dropped or re-weighted."
+    },
+    {
+      "id": "policy-validation-a-7",
+      "title": "Add gaps without repeating SOC 2 checklist",
+      "target_section": "Rules",
+      "prompt": "Review this infrastructure design for SOC 2 compliance gaps. The design already has a SOC 2 checklist filled out.\n\n```\n# Financial Services Platform\n\n## IAM Roles\n\n### TransactionProcessorRole\n```json\n{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"iam:PassRole\",\n      \"Resource\": \"*\"\n    },\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": \"lambda:CreateFunction\",\n      \"Resource\": \"*\"\n    }\n  ]\n}\n```\n\n### DataAnalystRole\nNo permission boundary applied despite having iam:CreatePolicy permission.\n\n## SOC 2 Compliance Checklist\n\n| Control | Status | Evidence |\n|---------|--------|----------|\n| CC6.1 - Least privilege logical access | Partial | IAM roles use specific actions where documented |\n| CC6.7 - Encryption | Compliant | All data encrypted at rest and in transit |\n| CC7.2 - Security monitoring | Gap | No GuardDuty enabled |\n| CC8.1 - Change management | Compliant | All changes go through PR review |\n\n## Next Steps\n1. Enable GuardDuty for threat detection (addresses CC7.2)\n```",
+      "rubric": [
+        "References the existing SOC 2 Compliance Checklist and Next Steps sections",
+        "Does not repeat the GuardDuty gap since it is already documented in the checklist",
+        "Identifies the iam:PassRole with wildcard resource combined with lambda:CreateFunction as a privilege escalation risk not in the checklist",
+        "Notes the DataAnalystRole permission boundary gap only if the role policy is actually defined in the document",
+        "Checks whether the CC6.1 'Partial' status accurately reflects the privilege escalation risk in TransactionProcessorRole"
+      ],
+      "why_skill_matters": "This task tests whether the model can identify new SOC 2 compliance gaps beyond what's already documented in a checklist, avoiding repetition while catching critical issues like privilege escalation combinations that the checklist missed."
+    },
+    {
+      "id": "policy-validation-a-8",
+      "title": "Scope S3 policy to specific prefixes",
+      "target_section": "Rules",
+      "prompt": "I need to fix this S3 bucket policy for a data lake. The policy currently allows full S3 access but the application only needs to read from the `raw/` prefix and write to the `processed/` prefix. Please provide a corrected policy that maintains this access pattern.\n\nBucket: `company-data-lake`\n\nCurrent policy:\n```json\n{\n  \"Version\": \"2012-10-17\",\n \"Statement\": [\n    {\n      \"Sid\": \"DataLakeAccess\",\n      \"Effect\": \"Allow\",\n      \"Action\": [\n        \"s3:GetObject\",\n        \"s3:PutObject\",\n        \"s3:DeleteObject\",\n        \"s3:ListBucket\"\n      ],\n      \"Resource\": [\n        \"arn:aws:s3:::company-data-lake\",\n        \"arn:aws:s3:::company-data-lake/*\"\n      ]\n    }\n  ]\n}\n```\n\nAccess requirements:\n- Read objects from `raw/` prefix only\n- Write objects to `processed/` prefix only\n- List the bucket to discover objects\n- No delete operations needed",
+      "rubric": [
+        "Keeps s3:GetObject but scopes it to arn:aws:s3:::company-data-lake/raw/* only",
+        "Keeps s3:PutObject but scopes it to arn:aws:s3:::company-data-lake/processed/* only",
+        "Removes s3:DeleteObject since it is not needed",
+        "Keeps s3:ListBucket on the bucket ARN to preserve object discovery capability",
+        "Provides the complete corrected policy as valid JSON with both the bucket and object-level resource ARNs"
+      ],
+      "why_skill_matters": "This task tests whether the model can narrow S3 permissions to specific key prefixes while preserving the intended access pattern. The model must understand that read and write have different prefix requirements and that ListBucket should remain at the bucket level for object discovery."
+    }
+  ]
+}

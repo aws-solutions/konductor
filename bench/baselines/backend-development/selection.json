@@ -1,0 +1,66 @@
+{
+  "format_version": 1,
+  "skill": "backend-development",
+  "requests": [
+    {
+      "id": "backend-development-sel-load-0",
+      "prompt": "code review on my PR flagged that src/handlers/createOrder.ts calls DynamoDBDocumentClient directly instead of going through the repository. fix just that and keep behavior identical",
+      "expect": "load",
+      "note": "skill-evals queries.json #0"
+    },
+    {
+      "id": "backend-development-sel-load-1",
+      "prompt": "remove the three `any` types in src/services/userService.ts (lines 14, 40, 88) and add proper null checks. reviewer asked for exactly that, nothing else",
+      "expect": "load",
+      "note": "skill-evals queries.json #1"
+    },
+    {
+      "id": "backend-development-sel-load-2",
+      "prompt": "add a new lambda handler for GET /projects/{id}/members following the existing pattern in src/handlers: handler -> facade -> service from the factory -> repository",
+      "expect": "load",
+      "note": "skill-evals queries.json #2"
+    },
+    {
+      "id": "backend-development-sel-load-3",
+      "prompt": "updateTaskStatus does a GetItem then a PutItem, so two users updating at once clobber each other. make it a conditional update and add a test for the conflict case",
+      "expect": "load",
+      "note": "skill-evals queries.json #3"
+    },
+    {
+      "id": "backend-development-sel-load-4",
+      "prompt": "after saving an item in src/repositories/taskRepo.ts we immediately query it again just to return it. reviewer says use ReturnValues instead of the extra read, can you fix",
+      "expect": "load",
+      "note": "skill-evals queries.json #4"
+    },
+    {
+      "id": "backend-development-sel-none-10",
+      "prompt": "review my backend PR for pattern compliance and list what's wrong. don't change any code",
+      "expect": "none",
+      "note": "skill-evals queries.json #10"
+    },
+    {
+      "id": "backend-development-sel-none-11",
+      "prompt": "build the create-project form in React with zod validation and cloudscape components",
+      "expect": "none",
+      "note": "skill-evals queries.json #11"
+    },
+    {
+      "id": "backend-development-sel-none-12",
+      "prompt": "design the dynamodb single-table model for a multi-tenant task app, access patterns are in docs/patterns.md",
+      "expect": "none",
+      "note": "skill-evals queries.json #12"
+    },
+    {
+      "id": "backend-development-sel-none-13",
+      "prompt": "validate our CDK stack before prod deploy, it's CDK TypeScript under infra/",
+      "expect": "none",
+      "note": "skill-evals queries.json #13"
+    },
+    {
+      "id": "backend-development-sel-none-14",
+      "prompt": "break the notifications feature into independent tracks for 3 engineers",
+      "expect": "none",
+      "note": "skill-evals queries.json #14"
+    }
+  ]
+}

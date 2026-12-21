@@ -1,0 +1,128 @@
+{
+  "format_version": 1,
+  "skill": "dynamodb-design",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:37.362Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "28aa4b51890cea4a319ec324bb3db598be113a83ddc2377cf1515ea2285af8b3",
+  "scenarios": [
+    {
+      "id": "dynamodb-design-b-1",
+      "title": "GSI projection choice for sparse attribute query",
+      "target_section": "3",
+      "prompt": "I'm designing a DynamoDB table for an e-commerce system. One access pattern is: support agents query for all orders in 'DISPUTED' status to see the order ID, customer ID, dispute reason, and dispute date. The dispute reason and date only exist on disputed orders. A teammate suggested creating a GSI with partition key 'STATUS' and projection ALL to handle this. The table stores 2 KB order items and has 50,000 orders total, with about 200 disputed at any time. Peak traffic is 100 disputed-order queries per minute. Write your analysis of this GSI design and recommend the appropriate projection type, explaining the storage and throughput implications of each choice.",
+      "rubric": [
+        "The response identifies STATUS as a low-cardinality partition key that will create a hot partition.",
+        "The response explains that items without the GSI key attributes are not indexed (sparse index behavior).",
+        "The response recommends against projection ALL when the query returns only a few attributes.",
+        "The response recommends INCLUDE projection for the specific attributes the query returns (order ID, customer ID, dispute reason, dispute date).",
+        "The response explains that each projected byte is stored and written again, affecting cost."
+      ],
+      "why_skill_matters": "GSI projection choice directly impacts storage costs and write throughput. Using ALL when only a few attributes are needed wastes storage and write capacity, while sparse indexes can efficiently filter to only relevant items."
+    },
+    {
+      "id": "dynamodb-design-b-2",
+      "title": "Composite sort key design for hierarchical queries",
+      "target_section": "2",
+      "prompt": "I need to design keys for a multi-tenant SaaS application. The access patterns are: (1) List all users for a tenant, sorted by email, (2) List all users in a specific department within a tenant, sorted by email, (3) Get a specific user by tenant and user ID. I have the following attributes available: tenantId (string), userId (string), departmentId (string), email (string). The application needs to support 10,000 tenants, each with up to 5,000 users across 20 departments. Users are added and updated frequently throughout business hours. Propose a key schema that supports all three access patterns efficiently, showing your PK and SK design and explaining how each query would work.",
+      "rubric": [
+        "The response designs a partition key with high cardinality (tenantId) rather than low cardinality attributes.",
+        "The response uses composite sort keys with equality parts first and range part last.",
+        "The response demonstrates using begins_with for hierarchical queries (tenant → department).",
+        "The response shows how to satisfy all three access patterns with the proposed key design.",
+        "The response ensures sort keys remain unique by including userId or email in the SK.",
+        "The response explains the query operation for each access pattern (Query with specific key conditions)."
+      ],
+      "why_skill_matters": "Composite sort keys enable efficient hierarchical queries without scans. Understanding how to structure keys with equality parts first and range parts last is essential for supporting multiple access patterns on a single table."
+    },
+    {
+      "id": "dynamodb-design-b-3",
+      "title": "Write sharding calculation for high-throughput GSI",
+      "target_section": "3",
+      "prompt": "Our order processing system writes 8,000 orders per second at peak. We need a GSI to support querying orders by status (PENDING, PROCESSING, SHIPPED, DELIVERED, CANCELLED - 5 values) for the current day. Each order item is 1.5 KB. The GSI partition key would be STATUS#DATE (e.g., 'PENDING#2026-12-19'). At peak, PENDING orders account for about 30% of writes (2,400/second). A teammate says we don't need to worry because we're using on-demand capacity. Analyze this design, calculate the per-partition write load, determine if sharding is needed, and if so, propose a sharding strategy with a specific shard count. Show your math and explain how reads would work with your proposed design.",
+      "rubric": [
+        "The response calculates that PENDING writes would be 2,400/second on one GSI partition.",
+        "The response identifies this exceeds the ~1,000 writes/second threshold requiring sharding.",
+        "The response explains that on-demand capacity does not lift the per-partition ceiling.",
+        "The response proposes a shard count that brings writes per shard well under 1,000.",
+        "The response explains the read pattern requires querying all shards in parallel and merging results.",
+        "The response describes using a calculated shard (hash(orderId) % N) so items can be found again."
+      ],
+      "why_skill_matters": "Write sharding is essential for high-throughput GSIs with low-cardinality partition keys. Without proper sharding, GSI back-pressure throttles base table writes. Understanding shard count calculations prevents production incidents."
+    },
+    {
+      "id": "dynamodb-design-b-4",
+      "title": "Alarm configuration for GSI throttling detection",
+      "target_section": "6",
+      "prompt": "I'm setting up monitoring for a DynamoDB table called 'Orders' with 3 GSIs: GSI-ByStatus, GSI-ByCustomer, GSI-ByDate. The table uses on-demand capacity. I created CloudWatch alarms on ReadThrottleEvents and WriteThrottleEvents with dimension TableName=Orders. Another alarm monitors ConsumedReadCapacityUnits and ConsumedWriteCapacityUnits at 80% of the previous day's peak. My manager approved this setup. Review this alarm configuration and identify any gaps. For each gap, explain what symptom would be missed and what the correct alarm configuration should be. The table handles production traffic for a retail system.",
+      "rubric": [
+        "The response identifies that TableName dimension alone does not capture GSI-specific throttling.",
+        "The response recommends adding GlobalSecondaryIndexName dimension for each GSI.",
+        "The response notes that percent-of-provisioned alarms are meaningless on on-demand tables.",
+        "The response recommends ReadKeyRangeThroughputThrottleEvents and WriteKeyRangeThroughputThrottleEvents for hot-partition detection.",
+        "The response explains that GSI back-pressure can throttle base table writes even when base table has capacity."
+      ],
+      "why_skill_matters": "Missing GSI throttle alarms leads to silent degradation - GSI throttling blocks base table writes, but alarms without the GlobalSecondaryIndexName dimension won't detect it. Proper alarm configuration is critical for production reliability."
+    },
+    {
+      "id": "dynamodb-design-b-5",
+      "title": "Transaction limits and GSI consistency",
+      "target_section": "6",
+      "prompt": "I'm designing a financial ledger system that uses DynamoDB transactions. The transaction updates 15 items across 3 tables in a single TransactWriteItems call: deducts from a source account, adds to a destination account, creates a transfer record, updates daily totals, and writes audit entries. Each item is approximately 2 KB. After the transaction commits, another process immediately queries a GSI to retrieve recent transfers for a notification service. A teammate is concerned about consistency guarantees. Analyze whether this design works within DynamoDB's transaction limits, explain what consistency guarantees the GSI read will have immediately after the transaction commits, and recommend any changes needed.",
+      "rubric": [
+        "The response confirms 15 items is within the 100-action transaction limit.",
+        "The response calculates total size (30 KB) is within the 4 MB transaction limit.",
+        "The response notes transactions are atomic in one Region only.",
+        "The response explains GSIs update asynchronously after the commit.",
+        "The response states that a GSI read immediately after commit can show partial transaction results.",
+        "The response recommends querying the base table for immediately consistent reads."
+      ],
+      "why_skill_matters": "Transactions and GSIs have subtle consistency behaviors that can cause bugs. GSIs update asynchronously after transaction commit, so code that immediately reads from a GSI may see partial or stale data. Understanding these limits prevents data consistency issues in financial systems."
+    },
+    {
+      "id": "dynamodb-design-b-6",
+      "title": "DAX caching behavior and consistency",
+      "target_section": "6",
+      "prompt": "Our application uses DAX for caching DynamoDB reads. We have two read patterns: (1) A product catalog browser that shows product details - eventually consistent is fine, (2) An inventory checker that must show accurate stock levels before accepting orders - strongly consistent reads. Our developers started using DAX for all reads to reduce latency. They also have a batch job that updates inventory directly to the DynamoDB table (not through DAX) every 5 minutes. Recently, customers reported seeing wrong inventory levels. Analyze how DAX handles these read patterns, explain what's causing the inventory discrepancies, and recommend the correct approach for each read pattern.",
+      "rubric": [
+        "The response states DAX caches eventually consistent reads only.",
+        "The response explains strongly consistent reads pass through DAX without caching.",
+        "The response identifies that writes bypassing DAX leave cached items stale.",
+        "The response notes stale items remain until their TTL expires.",
+        "The response recommends not relying on DAX for strongly consistent inventory reads.",
+        "The response recommends ensuring all inventory updates go through DAX or using shorter TTLs."
+      ],
+      "why_skill_matters": "DAX has specific consistency behaviors that differ from direct DynamoDB access. Using DAX incorrectly for strongly consistent reads or when writes bypass the cache causes stale data. Understanding these behaviors prevents customer-facing bugs."
+    },
+    {
+      "id": "dynamodb-design-b-7",
+      "title": "Capacity mode selection and switching limits",
+      "target_section": "5",
+      "prompt": "A retail company runs a DynamoDB table for their order system. Traffic patterns: weekdays see steady 5,000 reads/second and 2,000 writes/second during business hours (9 AM - 6 PM), near-zero traffic overnight. On Black Friday and Cyber Monday, traffic spikes to 50,000 reads/second and 15,000 writes/second for 24 hours. They currently use provisioned capacity with auto scaling (max set to 20,000 reads/second). Their DevOps engineer proposed this plan: keep provisioned capacity for normal days, switch to on-demand for Black Friday, switch back to provisioned after Cyber Monday, then switch to on-demand again for their December holiday sale week, then back to provisioned. Evaluate this plan against DynamoDB's capacity mode switching rules and recommend the correct approach.",
+      "rubric": [
+        "The response states provisioned-to-on-demand switching is limited to four times in a rolling 24 hours.",
+        "The response states on-demand-to-provisioned switching is allowed at any time.",
+        "The response identifies the proposed plan may exceed the four-switch limit in 24 hours.",
+        "The response recommends on-demand as the default for spiky, unpredictable workloads.",
+        "The response notes provisioned with auto scaling costs less at stable high rates but needs time to scale.",
+        "The response provides a valid alternative approach that respects switching limits."
+      ],
+      "why_skill_matters": "Capacity mode switching has rate limits that can block a poorly planned approach. Understanding these limits and when to use each mode prevents failed switches during critical traffic events like Black Friday."
+    },
+    {
+      "id": "dynamodb-design-b-8",
+      "title": "Backup configuration and recovery requirements",
+      "target_section": "6",
+      "prompt": "I'm reviewing the configuration for a production DynamoDB table storing customer payment methods. The table has 2 million items averaging 500 bytes each. Current configuration: PITR is disabled (to save costs), deletion protection is disabled, on-demand capacity, no TTL (payment methods don't expire). The table has a weekly on-demand backup that's retained for 4 weeks. A compliance review asked whether this meets requirements for recovering from accidental deletion or data corruption. Assess whether this backup configuration is appropriate for a production table holding sensitive payment data, identify any gaps, and recommend the correct configuration.",
+      "rubric": [
+        "The response identifies PITR should be enabled on production tables (1 to 35 day window).",
+        "The response identifies deletion protection should be enabled on production tables.",
+        "The response explains PITR allows restore to any second within the retention window.",
+        "The response notes weekly backups with 4-week retention may not meet all recovery needs.",
+        "The response considers whether payment data retention requirements need a TTL or different approach."
+      ],
+      "why_skill_matters": "Production tables with sensitive data require proper backup configuration. Without PITR and deletion protection, accidental deletions or data corruption cannot be recovered precisely. This is a critical gap for compliance and data integrity."
+    }
+  ]
+}

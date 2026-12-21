@@ -1,0 +1,138 @@
+{
+  "format_version": 1,
+  "skill": "adversarial-code-review-pass-schema",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:24.981Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "6bd13867d4139d1f9054017915f5a792521c896cdd58dec45e3aa92b30d0a0e9",
+  "scenarios": [
+    {
+      "id": "adversarial-code-review-pass-schema-b-1",
+      "title": "Detect validation skipped on new field at multiple entry points",
+      "target_section": "What to look for",
+      "prompt": "Review this diff for a payment processing service that adds a new `currency` field to the payment request. The developer added validation in the REST API handler but may have missed other entry points. Check all code paths that accept payment data.\n\n```diff\n--- a/src/payment/handler.go\n+++ b/src/payment/handler.go\n@@ -45,6 +45,7 @@ type PaymentRequest struct {\n     Amount      int64  `json:\"amount\"`\n+    Currency    string `json:\"currency\"`\n     Description string `json:\"description\"`\n }\n\n@@ -89,6 +90,9 @@ func (h *Handler) CreatePayment(w http.ResponseWriter, r *http.Request) {\n     if req.Amount <= 0 {\n         respondError(w, http.StatusBadRequest, \"amount must be positive\")\n         return\n     }\n+    if req.Currency == \"\" {\n+        respondError(w, http.StatusBadRequest, \"currency is required\")\n+        return\n+    }\n     h.service.ProcessPayment(ctx, &req)\n }\n\n--- a/src/payment/grpc_server.go\n+++ b/src/payment/grpc_server.go\n@@ -67,6 +68,7 @@ func (s *GRPCServer) SubmitPayment(ctx context.Context, req *pb.PaymentRequest) (\n     // TODO: add validation\n     return s.service.ProcessPayment(ctx, &paymentReq)\n }\n\n--- a/src/payment/kafka_consumer.go\n+++ b/src/payment/kafka_consumer.go\n@@ -112,6 +114,8 @@ func (c *Consumer) handleMessage(msg []byte) error {\n     var req PaymentRequest\n     if err := json.Unmarshal(msg, &req); err != nil {\n         return err\n     }\n+    // Currency field now available in req\n     return c.service.ProcessPayment(ctx, &req)\n }\n```",
+      "rubric": [
+        "Identifies that the new Currency field lacks validation in the gRPC entry point",
+        "Identifies that the new Currency field lacks validation in the Kafka consumer entry point",
+        "Reports that validation exists only in the REST API handler while two other entry points skip it",
+        "Presents findings as candidate issues for a checker to validate rather than final verdicts",
+        "Notes the risk of invalid currency values entering the system through unvalidated entry points",
+        "Recommends adding currency validation to all entry points that accept payment data"
+      ],
+      "why_skill_matters": "New fields must be validated at every entry point. This diff shows validation added to one path but skipped in two others, which would allow invalid currency values into the system through gRPC or Kafka, potentially causing downstream processing failures or data corruption."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-b-2",
+      "title": "Detect side effect before validation completes",
+      "target_section": "What to look for",
+      "prompt": "Review this diff for an order service that processes customer orders. The developer added input validation but check whether the ordering of operations creates a vulnerability.\n\n```diff\n--- a/src/order/service.py\n+++ b/src/order/service.py\n@@ -134,11 +138,18 @@ class OrderService:\n     def create_order(self, order_data: dict) -> Order:\n+        # Log incoming request for audit\n+        self.audit_logger.log(\n+            event=\"order_received\",\n+            customer_id=order_data.get(\"customer_id\"),\n+            items=order_data.get(\"items\", [])\n+        )\n+\n+        # Generate order ID first for tracking\n+        order_id = str(uuid.uuid4())\n+        self.metrics.increment(\"orders.created\")\n+\n+        # Validate input\n         if not order_data.get(\"customer_id\"):\n             raise ValidationError(\"customer_id is required\")\n         if not order_data.get(\"items\"):\n             raise ValidationError(\"items is required\")\n         if len(order_data.get(\"items\", [])) > 100:\n             raise ValidationError(\"too many items\")\n+\n+        # Create order after validation\n         order = Order(\n             id=order_id,\n             customer_id=order_data[\"customer_id\"],\n             items=order_data[\"items\"]\n         )\n         return self.repository.save(order)\n```",
+      "rubric": [
+        "Identifies that audit logging occurs before input validation completes",
+        "Identifies that metrics are incremented before validation determines if the request is valid",
+        "Identifies that the order ID is generated before validation, wasting resources on invalid requests",
+        "Presents findings as candidates for a checker to validate rather than final verdicts",
+        "Describes the risk of invalid requests inflating metrics or filling audit logs with bad data",
+        "Recommends moving all validation before any side effects including logging, metrics, or ID generation",
+        "Notes that a checker should confirm the operational impact of the ordering violation"
+      ],
+      "why_skill_matters": "Side effects running before validation completes can corrupt metrics, waste resources on invalid requests, and create misleading audit trails. This ordering violation means invalid requests still trigger logging and metric increments, skewing operational data and potentially creating denial-of-service vectors."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-b-3",
+      "title": "Detect handler not wired to middleware or authorization",
+      "target_section": "What to look for",
+      "prompt": "Review this diff that adds a new admin endpoint to a web application. The developer created the handler but check whether it is properly integrated into the application's security infrastructure.\n\n```diff\n--- a/src/handlers/admin.go\n+++ b/src/handlers/admin.go\n@@ -0,0 +1,25 @@\n+package handlers\n+\n+type AdminHandler struct {\n+    userStore UserStore\n+}\n+\n+func NewAdminHandler(store UserStore) *AdminHandler {\n+    return &AdminHandler{userStore: store}\n+}\n+\n+func (h *AdminHandler) DeleteAllUsers(w http.ResponseWriter, r *http.Request) {\n+    if r.Method != http.MethodPost {\n+        http.Error(w, \"method not allowed\", http.StatusMethodNotAllowed)\n+        return\n+    }\n+    \n+    count, err := h.userStore.DeleteAll(r.Context())\n+    if err != nil {\n+        http.Error(w, err.Error(), http.StatusInternalServerError)\n+        return\n    }\n+    \n+    json.NewEncoder(w).Encode(map[string]int64{\"deleted\": count})\n+}\n\n--- a/main.go\n+++ b/main.go\n@@ -56,6 +57,8 @@ func main() {\n     userHandler := handlers.NewUserHandler(store)\n+    adminHandler := handlers.NewAdminHandler(store)\n+\n     mux.HandleFunc(\"/users\", userHandler.ListUsers)\n+    mux.HandleFunc(\"/admin/delete-all-users\", adminHandler.DeleteAllUsers)\n     \n     // Apply middleware to protected routes\n     protected := mux.NewRoute().Subrouter()\n@@ -72,4 +76,5 @@ func main() {\n     protected.Use(authMiddleware.RequireAuth)\n     protected.Use(authMiddleware.RequireRole(\"user\"))\n     protected.HandleFunc(\"/profile\", userHandler.GetProfile)\n+    // Admin routes registered above on main mux\n     \n     server := &http.Server{Addr: \":8080\", Handler: mux}\n```",
+      "rubric": [
+        "Identifies that the DeleteAllUsers handler is registered on the main mux, not the protected subrouter",
+        "Identifies that the admin endpoint bypasses the authentication middleware",
+        "Identifies that the admin endpoint bypasses authorization and has no role check",
+        "Notes that existing authentication and role-checking middleware exists but is bypassed by this handler",
+        "Describes that any unauthenticated user could access the destructive admin endpoint",
+        "Recommends registering the admin handler on a protected subrouter with appropriate role middleware",
+        "Flags that the handler bypasses established security infrastructure rather than using it"
+      ],
+      "why_skill_matters": "A destructive admin endpoint registered without authentication or authorization middleware allows any unauthenticated user to delete all data. This is a critical security gap that could result in complete data loss, and it bypasses existing security infrastructure that the codebase already provides."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-b-4",
+      "title": "Detect schema field without default causing existing records to fail",
+      "target_section": "What to look for",
+      "prompt": "Review this diff for a user profile service that adds a new subscription tier field. The database already contains millions of user records. Check whether existing records will work correctly after deployment.\n\n```diff\n--- a/src/models/user.py\n+++ b/src/models/user.py\n@@ -23,6 +24,7 @@ class UserProfile:\n     user_id: str\n     email: str\n+    subscription_tier: str  # \"free\", \"pro\", or \"enterprise\"\n     created_at: datetime\n     \n--- a/src/repository/user_repository.py\n+++ b/src/repository/user_repository.py\n@@ -89,7 +91,9 @@ class UserRepository:\n     def get_by_id(self, user_id: str) -> Optional[UserProfile]:\n         row = self.db.execute(\n             \"SELECT user_id, email, subscription_tier, created_at FROM users WHERE user_id = ?\",\n             [user_id]\n         ).fetchone()\n+        \n         if row is None:\n             return None\n+\n         return UserProfile(\n             user_id=row[0],\n             email=row[1],\n+            subscription_tier=row[2],\n             created_at=row[3]\n         )\n--- a/src/service/user_service.py\n+++ b/src/service/user_service.py\n@@ -45,6 +48,12 @@ class UserService:\n     def get_profile(self, user_id: str) -> dict:\n         profile = self.repository.get_by_id(user_id)\n         if profile is None:\n             raise NotFoundError(f\"User {user_id} not found\")\n+        \n+        # Enforce subscription limits\n+        if profile.subscription_tier == \"enterprise\":\n+            return self._enrich_enterprise_profile(profile)\n         return profile.to_dict()\n```",
+      "rubric": [
+        "Identifies that subscription_tier is a required field with no default value",
+        "Identifies that existing records in the database have no subscription_tier value",
+        "Describes that reading existing records will fail when subscription_tier is null or missing",
+        "Presents findings as candidates noting the checker should validate the database migration status",
+        "Notes that UserProfile construction will fail for existing users with missing subscription_tier",
+        "Recommends adding a default value in the read path or implementing a database migration",
+        "Flags that the business logic immediately uses the new field without handling missing values"
+      ],
+      "why_skill_matters": "Adding a required field without a default in the read path means existing records become unparseable after deployment. Millions of users would immediately fail on profile fetch, causing a production outage. The code also immediately uses the field in business logic, compounding the impact."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-b-5",
+      "title": "Detect enum change that breaks consumer pattern matching",
+      "target_section": "What to look for",
+      "prompt": "Review this diff for an order status system used by multiple downstream services. The developer changed status values that other services may depend on.\n\n```diff\n--- a/src/order/status.py\n+++ b/src/order/status.py\n@@ -5,9 +6,10 @@ class OrderStatus(Enum):\n     PENDING = \"pending\"\n-    PROCESSING = \"processing\"\n+    PREPARING = \"preparing\"  # renamed for clarity\n     SHIPPED = \"shipped\"\n-    DELIVERED = \"delivered\"\n+    COMPLETED = \"completed\"  # renamed to match new terminology\n     CANCELLED = \"cancelled\"\n+\n--- a/src/order/service.py\n+++ b/src/order/service.py\n@@ -89,7 +91,7 @@ class OrderService:\n     def update_status(self, order_id: str, status: str) -> None:\n         # Publish status change event\n         self.event_bus.publish(\n             topic=\"order-status-changed\",\n             message={\n                 \"order_id\": order_id,\n-                \"status\": status  # e.g., \"processing\", \"delivered\"\n+                \"status\": status  # e.g., \"preparing\", \"completed\"\n             }\n         )\n--- a/docs/api.md\n+++ b/docs/api.md\n@@ -23,7 +24,7 @@ Order statuses follow this lifecycle:\n - `pending` → order created, awaiting payment\n-- `processing` → payment received, warehouse preparing\n+- `preparing` → payment received, warehouse preparing\n-- `delivered` → successfully delivered to customer\n+- `completed` → successfully delivered to customer\n - `cancelled` → order cancelled before completion\n```",
+      "rubric": [
+        "Identifies that PROCESSING status is renamed to PREPARING which breaks existing clients",
+        "Identifies that DELIVERED status is renamed to COMPLETED which breaks existing clients",
+        "Flags that enum value changes in a shipped API affect downstream consumers",
+        "Notes these are candidate findings for checker validation given potential migration context",
+        "Describes that a warehouse service expecting 'processing' will fail to recognize 'preparing'",
+        "Recommends keeping old values as aliases or adding a migration period with backward compatibility",
+        "Flags that coordination with all consumers is needed before making this breaking change"
+      ],
+      "why_skill_matters": "Enum value changes in shipped APIs break downstream consumers that pattern-match on specific values. Services expecting 'processing' or 'delivered' will fail to recognize 'preparing' or 'completed', causing integration failures across the system. This requires coordination with all consumers or a compatibility layer."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-b-6",
+      "title": "Distinguish test fixture data from real schema issues",
+      "target_section": "Out of scope",
+      "prompt": "Review this diff for a test file and production code. Apply appropriate judgment about what should be flagged.\n\n```diff\n--- a/tests/fixtures/orders.json\n+++ b/tests/fixtures/orders.json\n@@ -15,6 +16,7 @@\n       \"id\": \"order-123\",\n-      \"amount\": 1000,\n+      \"amount\": \"invalid-amount\",\n       \"currency\": null,\n       \"items\": []\n     }\n--- a/src/validation/order_validator.go\n+++ b/src/validation/order_validator.go\n@@ -24,6 +25,10 @@ func ValidateOrder(o *Order) error {\n     if o.Amount <= 0 {\n         return errors.New(\"amount must be positive\")\n     }\n+    if o.Currency == \"\" {\n+        return errors.New(\"currency is required\")\n+    }\n+    // Note: items array can be empty for service-only orders\n     return nil\n }\n--- a/src/handlers/order_handler.go\n+++ b/src/handlers/order_handler.go\n@@ -67,6 +69,7 @@ func (OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {\n     if err := validation.ValidateOrder(&order); err != nil {\n         respondError(w, 400, err.Error())\n         return\n     }\n+    // Items can be empty, no validation needed\n     h.service.CreateOrder(ctx, &order)\n```",
+      "rubric": [
+        "Correctly does not flag the invalid-amount string in the test fixture as a validation issue",
+        "Correctly does not flag the null currency in the test fixture as a validation issue",
+        "Correctly identifies that test fixtures intentionally skip production validation paths",
+        "Does not incorrectly flag missing items validation since the code comment explains empty items are valid",
+        "Demonstrates understanding that synthetic fixture data is exempt from validation checks",
+        "Presents any production code findings as candidates for checker validation"
+      ],
+      "why_skill_matters": "This task tests the skill's ability to distinguish synthetic test fixture data from genuine schema issues. Test fixtures intentionally contain edge cases and invalid data for testing purposes. Flagging fixture data as validation issues creates noise, while missing real issues in production code undermines the review's value."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-b-7",
+      "title": "Detect bypass of existing validation middleware",
+      "target_section": "Codebase awareness",
+      "prompt": "Review this diff where a developer adds a new endpoint. The codebase already has shared validation infrastructure. Check whether the new code uses existing patterns or bypasses them.\n\n```diff\n--- a/src/handlers/report_handler.go\n+++ b/src/handlers/report_handler.go\n@@ -0,0 +1,45 @@\n+package handlers\n+\n+func (h *ReportHandler) GenerateReport(w http.ResponseWriter, r *http.Request) {\n+    var req struct {\n+        ReportType string `json:\"report_type\"`\n+        StartDate  string `json:\"start_date\"`\n+        EndDate    string `json:\"end_date\"`\n+        UserID     string `json:\"user_id\"`\n+    }\n+    \n+    if err := json.NewDecoder(r.Body).Decode(&req); err != nil {\n+        http.Error(w, err.Error(), http.StatusBadRequest)\n+        return\n    }\n+    \n+    // Validate report type\n+    validTypes := map[string]bool{\"sales\": true, \"inventory\": true, \"financial\": true}\n+    if !validTypes[req.ReportType] {\n+        http.Error(w, \"invalid report type\", http.StatusBadRequest)\n+        return\n+    }\n+    \n+    // Validate dates\n+    start, err := time.Parse(\"2006-01-02\", req.StartDate)\n+    if err != nil {\n+        http.Error(w, \"invalid start_date format\", http.StatusBadRequest)\n+        return\n+    }\n+    end, err := time.Parse(\"2006-01-02\", req.EndDate)\n+    if err != nil {\n+        http.Error(w, \"invalid end_date format\", http.StatusBadRequest)\nn        return\n+    }\n+    \n+    // Validate user_id format\n+    if !strings.HasPrefix(req.UserID, \"usr_\") {\n+        http.Error(w, \"invalid user_id format\", http.StatusBadRequest)\n+        return\n+    }\n+\n--- a/src/middleware/validation.go\n+++ b/src/middleware/validation.go\n@@ -1,3 +1,10 @@\n+// Shared validation middleware for all API handlers.\n+// Provides standardized error responses and schema validation.\n+// All new endpoints should use ValidationMiddleware with a schema definition.\n+\n type ValidationMiddleware struct {\n     schemas map[string]*Schema\n }\n@@ -45,6 +52,15 @@ func (vm *ValidationMiddleware) Validate(schemaName string, data map[string]interface{}) error {\n     // Validates against registered schemas with type checking, format validation, and required fields\n }\n+\n+// Available schemas:\n+// - \"report_request\": validates report_type, start_date, end_date, user_id\n+// - \"user_request\": validates user creation/update fields\n+// - \"order_request\": validates order fields including items array\n```",
+      "rubric": [
+        "Identifies that the codebase has existing shared validation middleware in validation.go",
+        "Identifies that the new handler bypasses the ValidationMiddleware and implements ad-hoc validation",
+        "Flags that a report_request schema already exists but is not used",
+        "Notes that inconsistent validation patterns and duplicated code create maintenance burden",
+        "Describes that bypassing shared infrastructure risks gaps when the middleware is updated",
+        "Recommends using the existing ValidationMiddleware with the report_request schema",
+        "Notes the handler should be wired through standard validation middleware chain"
+      ],
+      "why_skill_matters": "Bypassing existing shared infrastructure creates inconsistency, duplicates validation logic, and risks gaps when the shared middleware is updated. The codebase already has a report_request schema and validation middleware, but the new handler reimplements validation from scratch, violating DRY principles and creating maintenance burden."
+    },
+    {
+      "id": "adversarial-code-review-pass-schema-b-8",
+      "title": "Detect multiple schema and contract issues in single diff",
+      "target_section": "What to look for",
+      "prompt": "Review this comprehensive diff for an e-commerce checkout service. Identify all schema and contract concerns.\n\n```diff\n--- a/src/checkout/models.go\n+++ b/src/checkout/models.go\n@@ -18,6 +19,7 @@ type CheckoutRequest struct {\n     Items       []Item `json:\"items\"`\n+    CouponCode  string `json:\"coupon_code\"`  // NEW: optional discount code\n     Shipping    Address `json:\"shipping\"`\n-    Payment     PaymentInfo `json:\"payment\"`\n+    Payment     *PaymentInfo `json:\"payment\"`  // CHANGED: now optional for deferred payment\n }\n--- a/src/checkout/service.go\n+++ b/src/checkout/service.go\n@@ -56,12 +58,18 @@ func (s *CheckoutService) ProcessCheckout(ctx context.Context, req *CheckoutRequest) (*Order, error) {\n+    # Apply coupon if provided\n+    if req.CouponCode != \"\" {\n+        discount := s.couponService.Apply(ctx, req.CouponCode, len(req.Items))\n+        total = total - discount\n+    }\n+\n     // Create order in database first\n     order := &Order{ID: generateID(), Items: req.Items, Total: total}\n     if err := s.db.SaveOrder(ctx, order); err != nil {\n         return nil, err\n     }\n     \n-    // Process payment\n+    // Process payment (may be nil for deferred payment)\n-    if err := s.payment.Process(ctx, &req.Payment, total); err != nil {\n+    if req.Payment != nil {\n+        if err := s.payment.Process(ctx, req.Payment, total); err != nil {\n+            return nil, err\n+        }\n+    }\n     \n     // Publish event\n     s.events.Publish(\"checkout.completed\", order.ID)\n@@ -78,6 +86,8 @@ func (s *CheckoutService) ProcessCheckout(ctx context.Context, req *CheckoutRequest) (*Order, error) {\n+    // Coupon validation is handled by coupon service\n+    // No need to validate format here\n \n--- a/src/checkout/grpc_server.go\n+++ b/src/checkout/grpc_server.go\n@@ -34,6 +35,8 @@ func (s *GRPCServer) Checkout(ctx context.Context, req *pb.CheckoutRequest) (*pb.CheckoutResponse, error) {\n+    // CouponCode not yet added to protobuf definition\n+    // TODO: update proto file\n     return s.service.ProcessCheckout(ctx, checkoutReq)\n```",
+      "rubric": [
+        "Identifies that CouponCode field lacks format validation in the service layer before being used",
+        "Identifies that gRPC endpoint does not pass the new CouponCode field to the service",
+        "Flags that Payment changed from required value to optional pointer, affecting clients expecting the field",
+        "Identifies that order is saved to database before payment validation completes",
+        "Identifies that events are published after database save but payment might not be processed yet",
+        "Presents all findings as candidates for checker validation",
+        "Notes that multiple distinct issues require independent checker assessment",
+        "Flags that the comment about coupon validation being handled elsewhere may leave gaps at this entry point"
+      ],
+      "why_skill_matters": "This comprehensive diff tests the skill's ability to identify multiple schema and contract issues simultaneously: missing validation, type changes breaking clients, validate-then-act violations, and integration gaps. Real-world diffs often contain multiple concerns that must all be caught."
+    }
+  ]
+}

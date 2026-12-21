@@ -1,0 +1,95 @@
+{
+  "format_version": 1,
+  "skill": "smithy-modeling",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:55.009Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "cb28a931ef98186778c26318bcb9ab06f41508d688730e0767d5c5103d3444bd",
+  "scenarios": [
+    {
+      "id": "smithy-modeling-b-1",
+      "title": "Employee onboarding API with SSN handling",
+      "target_section": "Validation and Constraints",
+      "prompt": "I'm building an employee onboarding service API. When new employees join, HR submits their full legal name, date of birth, Social Security Number, home address, emergency contact details, and bank account information for direct deposit. The API needs an operation to create a new employee record that accepts all this sensitive personal information and returns an employee ID. Please design the Smithy model for this create operation, including all input and output structures with appropriate constraints and traits.",
+      "rubric": [
+        "The SSN field type has @sensitive applied to the shape definition",
+        "The bank account number field type has @sensitive applied to the shape definition",
+        "The date of birth field type has @sensitive applied to the shape definition",
+        "The home address field type has @sensitive applied to the shape definition",
+        "The emergency contact details field type has @sensitive applied to the shape definition"
+      ],
+      "why_skill_matters": "Employee onboarding involves multiple categories of PII that must be protected. The SSN and financial data are particularly sensitive, requiring proper marking so generated clients handle them securely in logs and error messages."
+    },
+    {
+      "id": "smithy-modeling-b-3",
+      "title": "Background check service with criminal history",
+      "target_section": "Validation and Constraints",
+      "prompt": "I need a Smithy model for a background check results API. Employers request background checks on candidates, and the service returns detailed reports including criminal history records, credit report summaries, employment verification results, and educational credential verifications. The GetBackgroundReport operation takes a report ID and returns the full report with all sensitive personal information. Create the model with appropriate structures for the report data.",
+      "rubric": [
+        "The criminal history data field type has @sensitive applied to the shape definition",
+        "The credit report data field type has @sensitive applied to the shape definition",
+        "The employment verification field type has @sensitive applied to the shape definition",
+        "The educational credential field type has @sensitive applied to the shape definition",
+        "The candidate name field type has @sensitive applied to the shape definition"
+      ],
+      "why_skill_matters": "Background check reports contain some of the most sensitive personal data including criminal records and financial history. This information requires maximum protection in API responses and any generated client code."
+    },
+    {
+      "id": "smithy-modeling-b-4",
+      "title": "Insurance claims API with medical diagnoses",
+      "target_section": "Validation and Constraints",
+      "prompt": "Model an insurance claims submission API for a health insurer. When providers submit claims, they include patient demographic information, diagnosis codes with descriptions, procedure codes, and detailed treatment notes. The SubmitClaim operation accepts this data and returns a claim ID and status. Additionally, model a GetClaim operation that retrieves the full claim details. Design complete structures for all the medical and personal data involved.",
+      "rubric": [
+        "The diagnosis information field type has @sensitive applied to the shape definition",
+        "The treatment notes field type has @sensitive applied to the shape definition",
+        "The patient demographic field type has @sensitive applied to the shape definition",
+        "The procedure code field type has @sensitive applied to the shape definition",
+        "The provider information field type has @sensitive applied to the shape definition"
+      ],
+      "why_skill_matters": "Health insurance claims contain protected health information under HIPAA. Diagnosis codes and treatment notes reveal intimate medical details that must be marked sensitive for compliance and security."
+    },
+    {
+      "id": "smithy-modeling-b-5",
+      "title": "Legal case management API with court documents",
+      "target_section": "Validation and Constraints",
+      "prompt": "Design a Smithy model for a legal case management system. Attorneys create cases with client information including names, contact details, and case strategy notes. The system stores deposition transcripts, evidence descriptions, settlement negotiation histories, and privileged attorney-client communications. Model a CreateCase operation and a GetCase operation that handles all this confidential legal data with appropriate structures.",
+      "rubric": [
+        "The case strategy notes field type has @sensitive applied to the shape definition",
+        "The attorney-client communications field type has @sensitive applied to the shape definition",
+        "The deposition transcript field type has @sensitive applied to the shape definition",
+        "The evidence description field type has @sensitive applied to the shape definition",
+        "The settlement negotiation field type has @sensitive applied to the shape definition"
+      ],
+      "why_skill_matters": "Legal case data includes attorney-client privileged communications and sensitive case strategy that could seriously compromise client interests if exposed. Proper marking ensures generated SDKs protect this confidentiality."
+    },
+    {
+      "id": "smithy-modeling-b-7",
+      "title": "Mortgage application API with financial disclosures",
+      "target_section": "Validation and Constraints",
+      "prompt": "I need a Smithy model for a mortgage application processing API. Applicants submit detailed financial information including annual income breakdowns, employer information, bank account balances, investment portfolio details, outstanding debts, and tax return summaries. The SubmitMortgageApplication operation accepts all this financial data and returns an application ID. Model this operation with comprehensive structures for the financial disclosure data.",
+      "rubric": [
+        "The bank account balance field type has @sensitive applied to the shape definition",
+        "The income information field type has @sensitive applied to the shape definition",
+        "The tax return data field type has @sensitive applied to the shape definition",
+        "The investment portfolio field type has @sensitive applied to the shape definition",
+        "The outstanding debt field type has @sensitive applied to the shape definition"
+      ],
+      "why_skill_matters": "Mortgage applications require extensive financial disclosures that reveal a complete picture of an applicant's economic situation. This sensitive financial data must be marked to ensure generated clients protect it appropriately."
+    },
+    {
+      "id": "smithy-modeling-b-8",
+      "title": "Tenant screening API with rental history",
+      "target_section": "Validation and Constraints",
+      "prompt": "Design a Smithy model for a tenant screening service API. Landlords request screening reports that include eviction history records, credit scores with factors, employment and income verification, previous landlord references with contact details, and criminal background check results. The GetTenantReport operation takes a report request ID and returns the complete screening report. Create the model with appropriate structures for all the screening data.",
+      "rubric": [
+        "The eviction history field type has @sensitive applied to the shape definition",
+        "The credit score field type has @sensitive applied to the shape definition",
+        "The criminal background check field type has @sensitive applied to the shape definition",
+        "The employment verification field type has @sensitive applied to the shape definition",
+        "The landlord reference contact field type has @sensitive applied to the shape definition"
+      ],
+      "why_skill_matters": "Tenant screening reports compile sensitive personal history including financial, legal, and employment records. This comprehensive personal data requires protection to prevent discrimination and privacy violations in generated API clients."
+    }
+  ]
+}

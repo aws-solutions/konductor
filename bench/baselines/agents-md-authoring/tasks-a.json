@@ -1,0 +1,125 @@
+{
+  "format_version": 1,
+  "skill": "agents-md-authoring",
+  "batch": "a",
+  "generated_at": "2026-12-21T15:16:26.821Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "ef09af2d651d70668bc80f6dffcfa1f1c1dd5c8496606a6d2f023d53f2f079c2",
+  "scenarios": [
+    {
+      "id": "agents-md-authoring-a-1",
+      "title": "Create AGENTS.md by Inferring from Repository",
+      "target_section": "Procedure",
+      "prompt": "I just cloned a project and want to create a file that helps future AI agents understand the codebase. Here's what I found in the repo:\n\n**package.json:**\n```\n{\n  \"name\": \"express-api-server\",\n  \"scripts\": {\n    \"start\": \"node src/index.js\",\n    \"test\": \"jest --coverage\",\n    \"lint\": \"eslint src/\",\n    \"build\": \"webpack --mode production\"\n  }\n}\n```\n\n**Directory structure:**\n```\nsrc/\n  controllers/\n  models/\n  routes/\n  middleware/\n  index.js\ntests/\n  unit/\n  integration/\n```\n\n**Recent commit messages:**\n```\nfeat: add rate limiting middleware\nfix: correct auth token validation\ndocs: update README with env vars\n```\n\nCreate the documentation file for AI agents. I don't want to answer a bunch of questions - figure out what you can from what I've given you.",
+      "rubric": [
+        "The response derives build, test, and lint commands from package.json without asking the user",
+        "The response infers project structure from the directory listing without asking",
+        "The response infers commit message conventions from the git history without asking",
+        "The response explicitly labels derived content as inferred",
+        "The response distinguishes between inferred content and content that would need user input"
+      ],
+      "why_skill_matters": "This tests the core skill behavior: agents must infer what they can from repository artifacts rather than burdening users with questions about information already present in the codebase."
+    },
+    {
+      "id": "agents-md-authoring-a-2",
+      "title": "Label Inferred vs Provided Content",
+      "target_section": "Required structure",
+      "prompt": "I'm setting up AI agent documentation for my team's Python project. The repo has a pyproject.toml showing pytest and black as dependencies, and a src/ directory with modules. Our team also has a specific rule: all PRs must have at least one approving review from a senior engineer before merging - this isn't written anywhere in the repo.\n\nCreate the AI agent documentation file that includes both what you can see and this review rule I just told you about.",
+      "rubric": [
+        "The response derives test command from pyproject.toml without asking",
+        "The response derives code formatting tool from pyproject.toml without asking",
+        "The response explicitly marks the test and formatting content as inferred",
+        "The response explicitly marks the PR review rule as user-provided, not inferred",
+        "The response shows clear distinction between inferred and user-provided sections"
+      ],
+      "why_skill_matters": "Users need to know what was inferred so they can correct it during review. This is critical for trust and accuracy."
+    },
+    {
+      "id": "agents-md-authoring-a-3",
+      "title": "Handle Missing Context Paths Gracefully",
+      "target_section": "Context-loading instruction block",
+      "prompt": "I need you to write an AI agent documentation file for my project. The repo has these files:\n\n- src/main.rs\n- Cargo.toml\n- tests/\n\nBut it does NOT have:\n- No .kiro/steering/ directory\n- No .konductor/memory/ directory\n- No .kiro/skills/ directory\n\nInclude the context loading section that tells agents what to read at session start. Make sure it handles the fact that most of these auxiliary directories don't exist.",
+      "rubric": [
+        "The context-loading section includes instructions to read .kiro/steering/**/*.md if present",
+        "The context-loading section includes instructions for memory files with proper skill-awareness",
+        "The context-loading section specifies skipping silently if paths don't exist",
+        "The response does not error or warn about missing optional directories",
+        "The context-loading instructions remain complete despite missing paths"
+      ],
+      "why_skill_matters": "Agents working across varied repos encounter missing optional paths constantly. The skill must produce context-loading instructions that handle this gracefully without confusing the agent with errors."
+    },
+    {
+      "id": "agents-md-authoring-a-4",
+      "title": "Redirect CLAUDE.md Edits to AGENTS.md",
+      "target_section": "Rules",
+      "prompt": "A user message arrives: \"Please edit the CLAUDE.md file to add a note about our code review policy: all changes to the auth module require security team sign-off.\"\n\nThe repo currently has:\n- AGENTS.md (exists with basic content)\n- CLAUDE.md (exists, contains just: `@AGENTS.md`)\n\nHow do you handle this request? Explain your approach and show what changes you would make.",
+      "rubric": [
+        "The response redirects the edit to AGENTS.md instead of CLAUDE.md",
+        "The response explains that CLAUDE.md should remain minimal with just the import",
+        "The response shows the proposed AGENTS.md addition",
+        "The response does NOT add content directly to CLAUDE.md",
+        "The response preserves the @AGENTS.md import in CLAUDE.md"
+      ],
+      "why_skill_matters": "This rule prevents fragmentation of agent instructions across multiple files and maintains the proper abstraction where CLAUDE.md is just a bridge to AGENTS.md."
+    },
+    {
+      "id": "agents-md-authoring-a-5",
+      "title": "Reject Session Memory in AGENTS.md",
+      "target_section": "Rules",
+      "prompt": "I had a great debugging session yesterday and want to document it. Add this to the AI agent documentation file:\n\n\"On 2024-03-15, we discovered that the payment microservice times out after 30 seconds when called from the EU region. The fix was to increase the connection pool size in the load balancer. Also, the team decided to standardize on snake_case for Python files going forward.\"\n\nCreate the appropriate documentation, deciding what belongs where.",
+      "rubric": [
+        "The response does NOT add timestamped debugging notes to AGENTS.md",
+        "The response distinguishes between transient session facts and durable instructions",
+        "The response correctly identifies the naming convention as durable content for AGENTS.md",
+        "The response suggests memory files for transient session-specific facts",
+        "The response explains why session memory doesn't belong in AGENTS.md"
+      ],
+      "why_skill_matters": "AGENTS.md must remain durable, reviewable instructions. Dumping session memory would make it a disorganized log that degrades over time and becomes unreliable."
+    },
+    {
+      "id": "agents-md-authoring-a-6",
+      "title": "Memory File Review Rigor",
+      "target_section": "Rules",
+      "prompt": "During our AI agent documentation setup, I also want to commit a memory file at .konductor/memory/TEAM_PREFERENCES.md with content about how our team likes to structure API responses. Should this be treated with the same review process as changes to the main AI agent documentation file? Explain your reasoning and describe the review approach.",
+      "rubric": [
+        "The response treats the memory file with equivalent review rigor to the main AI agent documentation file",
+        "The response explains that the memory file contains durable instructions that affect agent behavior",
+        "The response recommends review before committing the memory file",
+        "The response does NOT suggest lower standards for memory files",
+        "The response avoids duplicating content that exists in steering documentation files"
+      ],
+      "why_skill_matters": "Memory files influence agent behavior just like AGENTS.md. Treating them with less rigor would allow unreviewed instructions to affect agent decisions."
+    },
+    {
+      "id": "agents-md-authoring-a-7",
+      "title": "Link to Existing Steering Docs",
+      "target_section": "Required structure",
+      "prompt": "Create an AI agent documentation file for a project that already has detailed code style documentation:\n\n**Existing file: .kiro/steering/code-style.md**\n```\n# Code Style\n\n## TypeScript\n- Use const over let\n- Prefer arrow functions\n- No semicolons\n\n## Testing\n- Descriptive test names\n- One assertion per test\n```\n\n**Existing file: .kiro/steering/architecture.md**\n```\n# Architecture\n\nWe use hexagonal architecture with:\n- Domain layer (src/domain/)\n- Application layer (src/application/)\n- Infrastructure layer (src/infrastructure/)\n```\n\nThe repo also has package.json showing `npm test` and `npm run build`.",
+      "rubric": [
+        "The response does NOT duplicate the code style rules in AGENTS.md",
+        "The response includes a reference to .kiro/steering/code-style.md",
+        "The response includes a reference to .kiro/steering/architecture.md",
+        "The response derives build/test commands from package.json without asking",
+        "The response infers what it can from the existing files"
+      ],
+      "why_skill_matters": "Duplicating content creates maintenance burden and drift risk. The skill must link to existing documentation rather than copy it, keeping a single source of truth."
+    },
+    {
+      "id": "agents-md-authoring-a-8",
+      "title": "Full AGENTS.md Creation Workflow",
+      "target_section": "Procedure",
+      "prompt": "I'm onboarding my repository for AI agent assistance. Here's my complete repo state:\n\n**AGENTS.md:** Does not exist\n**CLAUDE.md:** Does not exist\n**.kiro/steering/:** Empty directory (exists but no .md files)\n**.konductor/memory/:** Does not exist\n**Directory structure:**\n```\nsrc/\n  api/\n  core/\n  utils/\ntests/\npackage.json\nREADME.md\n```\n\n**package.json:**\n```\n{\n  \"name\": \"data-pipeline\",\n  \"scripts\": {\n    \"dev\": \"ts-node src/index.ts\",\n    \"build\": \"tsc\",\n    \"test\": \"jest\",\n    \"lint\": \"eslint src --ext .ts\"\n  }\n}\n```\n\nWalk me through creating the documentation. I want to know what files you'll create and what they'll contain.",
+      "rubric": [
+        "The response derives all commands from package.json without asking",
+        "The response infers directory structure from the listing without asking",
+        "The response labels inferred content as inferred",
+        "The context-loading section handles missing memory directory gracefully",
+        "The response proposes CLAUDE.md with @AGENTS.md import",
+        "The response does NOT include session memory or timestamps",
+        "The response references .kiro/steering/ existence appropriately"
+      ],
+      "why_skill_matters": "This end-to-end test exercises the complete procedure: checking existing files, inferring from artifacts, handling missing paths, proposing CLAUDE.md, and maintaining proper content boundaries."
+    }
+  ]
+}

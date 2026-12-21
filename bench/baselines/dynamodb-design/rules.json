@@ -1,104 +1,63 @@
 {
   "format_version": 1,
   "skill": "dynamodb-design",
-  "skill_md_sha256": "1dd1d8a01afae100a813ca3dcc1debace03198b0c693d4abb0776d0cfb125392",
-  "request_context": "A request to design a DynamoDB data model for a service, covering keys, indexes, capacity and infrastructure code based on the service's query needs.",
+  "skill_md_sha256": "76b91f9318dae1a7ee06c81d2462136bdb4ff47c7d6ef441e349b0c9d5f1b0d6",
+  "request_context": "Requests to design or review a DynamoDB table, its keys, GSIs, capacity mode or alarms.",
   "rules": [
     {
       "id": "dynamodb-design-r01",
-      "source_quote": "Every access pattern must map to a table scan, query, or GetItem operation.",
+      "source_quote": "Partition key cardinality.** Choose an attribute with thousands to millions of values (customer, order, device). Status, type, category, a boolean, or a date has a handful of values and puts the writes for each value on one partition.",
       "class": "useful",
-      "outcome": "Every stated query need is explicitly mapped to a concrete operation (single-item lookup, key query, or index query), showing which keys or index it uses, so no required query is left unserved.",
-      "why": "Unmapped access patterns surface later as full-table reads or missing queries in production.",
-      "scenario_hint": "Service with several distinct lookups and listings, such as get by id, list by owner, find by email."
+      "outcome": "Rejects low-cardinality attributes (status, type, category, boolean, date) as partition keys, and requires high-cardinality attributes like customer, order, or device.",
+      "why": "A low-cardinality partition key creates hot partitions where all writes for a given value go to a single partition, risking throttling.",
+      "scenario_hint": "When a user proposes a partition key on `status`, `date`, or any attribute with only a few distinct values."
     },
     {
       "id": "dynamodb-design-r02",
-      "source_quote": "GSIs are added only when the base table PK/SK cannot serve a required query pattern.",
+      "source_quote": "Global tables.** Choose the consistency mode at creation; it cannot change. MREC (the default) replicates asynchronously, last writer wins, RPO above zero. MRSC gives strongly consistent reads in every Region and an RPO of zero, at higher write latency, with no TTL, LSIs or transactions",
       "class": "useful",
-      "outcome": "Secondary indexes are added only for queries the main key schema cannot serve, each with a stated reason, and queries answerable by the main keys do not get their own index.",
-      "why": "Needless indexes double write cost and add operational burden.",
-      "scenario_hint": "Design where some queries fit the primary key and others need an alternate lookup."
+      "outcome": "States that global tables consistency mode is immutable, compares MREC (async, last-writer-wins, RPO>0) to MRSC (strongly consistent reads, RPO=0, no TTL/LSIs/transactions), and checks that the design matches the chosen mode's limits.",
+      "why": "The consistency mode is set at creation and cannot change; MRSC has different feature limits and latency tradeoffs than MREC.",
+      "scenario_hint": "When designing a global table for multi-Region replication with specific consistency or feature requirements."
     },
     {
       "id": "dynamodb-design-r03",
-      "source_quote": "Avoid: status (3-5 values), category (10-20 values), type (5-10 values)",
+      "source_quote": "Every rate names its Region, table class and the date it was checked; a rate that was not looked up is labelled \"recalled, unverified\".",
       "class": "useful",
-      "outcome": "Partition keys, including those of secondary indexes, use high-variety attributes; low-variety attributes such as status or category are not used alone as a partition key, or the hot-spot risk is explicitly mitigated.",
-      "why": "Low-variety partition keys concentrate traffic on few partitions and cause throttling.",
-      "scenario_hint": "Request to list items by status or category where an obvious but low-variety key exists."
+      "outcome": "Requires every stated DynamoDB price to include Region, table class, and lookup date; marks any price without these as 'recalled, unverified'.",
+      "why": "Pricing changes over time and varies by Region; unverified rates mislead readers and cannot be trusted for cost estimates.",
+      "scenario_hint": "When a design or review includes specific DynamoDB pricing figures."
     },
     {
       "id": "dynamodb-design-r04",
-      "source_quote": "Avoid time-based partition keys (all writes go to current time)",
+      "source_quote": "The TTL attribute must be a Number holding epoch seconds; expired items are typically deleted within a few days and stay readable until then, so reads filter them out.",
       "class": "useful",
-      "outcome": "Time or date values are not used as the partition key for write-heavy data; if time-based grouping is needed, the design uses a spreading technique such as suffix sharding and notes that reads must then query every shard.",
-      "why": "All current writes land on one partition, throttling ingestion.",
-      "scenario_hint": "Time-series or event-log data with high write volume queried by date."
+      "outcome": "Requires the TTL attribute to be a Number in epoch seconds, and notes that expired items remain readable for days so reads must filter them.",
+      "why": "A non-Number TTL attribute or incorrect format causes TTL to fail; expired items linger and appear in reads until deleted.",
+      "scenario_hint": "When a user defines a TTL attribute or queries a table with TTL enabled."
     },
     {
       "id": "dynamodb-design-r05",
-      "source_quote": "Design Rule:** Design tables so ALL production queries use GetItem or Query, NEVER Scan.",
+      "source_quote": "Use one table when queries read related entities together (a customer and its orders) and the access patterns are known. Use separate tables when entities need different backup, encryption, retention or capacity settings, or when their access patterns never meet.",
       "class": "useful",
-      "outcome": "A requirement such as listing everything or searching by many fields is served through an index-backed query rather than a full table read, and any full-table read is limited to rare admin, migration or tiny-table cases and labeled as such.",
-      "why": "Full table reads get slower and costlier as the table grows and starve other traffic.",
-      "scenario_hint": "Requirement to list all items or filter by arbitrary fields in a user-facing screen."
-    },
-    {
-      "id": "dynamodb-design-r06",
-      "source_quote": "Default to GSI unless strongly consistent reads required",
-      "class": "useful",
-      "outcome": "Global indexes are chosen by default; a local index is used only when strongly consistent reads on an alternate sort order are truly needed, with the per-key size limit and creation-time-only constraint addressed.",
-      "why": "Local indexes cap data per partition key and cannot be added later, so misuse causes write failures.",
-      "scenario_hint": "Design needing a second sort order on the same partition key, e.g. orders by date or by status."
-    },
-    {
-      "id": "dynamodb-design-r07",
-      "source_quote": "Default to KEYS_ONLY or INCLUDE",
-      "class": "useful",
-      "outcome": "Index projections are kept minimal, projecting only keys or the specific attributes the query returns, and any choice to project all attributes is justified.",
-      "why": "Projecting everything inflates storage and write cost.",
-      "scenario_hint": "Design with one or more secondary indexes whose queries need only a few attributes."
-    },
-    {
-      "id": "dynamodb-design-r08",
-      "source_quote": "Provision GSI capacity ≥ base table write capacity",
-      "class": "useful",
-      "outcome": "When provisioned throughput is recommended, index write capacity is set at least equal to the main table's write capacity, and the answer warns that an under-provisioned index causes writes to the main table to be throttled.",
-      "why": "An undersized index rejects all writes even when the base table has headroom.",
-      "scenario_hint": "Provisioned-capacity design for a steady workload with secondary indexes."
-    },
-    {
-      "id": "dynamodb-design-r09",
-      "source_quote": "Only items with GSI key attributes appear in index",
-      "class": "useful",
-      "outcome": "Where only a subset of items needs an alternate lookup (an optional attribute or flag), the answer uses an index that holds only items carrying that attribute, and explains the storage and cost saving.",
-      "why": "Indexing every item for a rare query wastes storage and write cost.",
-      "scenario_hint": "Query only for a minority of items, such as premium users or unverified accounts."
-    },
-    {
-      "id": "dynamodb-design-r10",
-      "source_quote": "TTL attribute must be Number type",
-      "class": "useful",
-      "outcome": "Time-bounded data such as sessions or tokens gets automatic expiry using a numeric epoch-seconds attribute, and the answer notes deletion is not immediate (may take up to about two days) so expired items may still be readable.",
-      "why": "Without expiry, temporary data accumulates; wrong type or timing assumptions make expiry fail or surprise users.",
-      "scenario_hint": "Design that stores sessions, verification codes or other short-lived records."
-    },
-    {
-      "id": "dynamodb-design-r11",
-      "source_quote": "All estimates must be validated through load testing and production monitoring before making capacity or budget commitments.",
-      "class": "generic",
-      "outcome": "Capacity, cost and latency figures are shown with their assumptions (traffic, item size) and labeled as estimates to be validated by load testing or monitoring, not presented as guaranteed.",
-      "why": "Presenting guesses as facts leads to wrong budget and capacity commitments.",
-      "scenario_hint": "Any request to design a DynamoDB table with capacity or cost projections."
-    },
-    {
-      "id": "dynamodb-design-r12",
-      "source_quote": "Ask the following discovery questions:",
-      "class": "useful",
-      "outcome": "When access patterns, entities or traffic volumes are not given, the answer asks for them (main queries, entity relationships, read and write rates, item sizes) or states explicit assumptions before committing to a design.",
-      "why": "Key and index choices depend on query patterns and traffic; designing blind yields a poor model.",
-      "scenario_hint": "Vague request such as 'design a DynamoDB table for my new app' with no query details."
+      "outcome": "Recommends a single table for related entities queried together; recommends separate tables when entities have different backup, encryption, retention, capacity needs, or unrelated access patterns.",
+      "why": "Single-table design enables efficient joins via composite keys; separate tables are needed when operational requirements diverge.",
+      "scenario_hint": "When deciding between single-table and multi-table design for a set of entities."
     }
-  ]
+  ],
+  "source": {
+    "commit": "bfb12c9eb908230af819e409964eed878bc45e4d",
+    "tree": "e312770c58a48b74be9c462dc88617a47bf13c5d",
+    "subject": {
+      "sha256": "16464c93fb993718212c6709838badcdeb6f4c449ff1b5c39295f8c5c4d05312",
+      "paths": [
+        "dynamodb-design/SKILL.md"
+      ],
+      "unresolved": [
+        "dynamodb-design/references/cost-model-schema.md",
+        "dynamodb-design/references/vector-search.md",
+        "dynamodb-design/scripts/calculate_costs.py"
+      ]
+    }
+  }
 }

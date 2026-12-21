@@ -1,0 +1,147 @@
+{
+  "format_version": 1,
+  "skill": "program-decision-docs",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:52.281Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "eed87368e0f36023a5d4f4fbb029148d97a3ba6d3f06354373c18979fd053771",
+  "scenarios": [
+    {
+      "id": "program-decision-docs-b-1",
+      "title": "API Gateway Vendor Selection for Microservices Platform",
+      "target_section": "Core Concepts",
+      "prompt": "Our microservices platform has outgrown the current API management approach. We need to decide on an API gateway solution within the next three weeks before the next release cycle. The decision affects our platform team (8 engineers), SRE team (4 engineers), and our budget of $180K annually. Compliance requires SOC 2 certification for any solution we choose. If we don't decide, we'll continue with manual service mesh configuration, which adds 2-3 days to each new service deployment and has caused three production incidents this quarter. Please create a decision document analyzing our options with a clear recommendation.",
+      "rubric": [
+        "The document states what decision is needed.",
+        "The document explains why the decision is needed now with a trigger or urgency.",
+        "The document identifies the stakeholders involved.",
+        "The document lists the constraints (budget, timeline, compliance).",
+        "The document describes what happens if no decision is made.",
+        "The document includes a 'do nothing' option as a baseline.",
+        "The document has between 2 and 5 options total, counting 'do nothing'.",
+        "The decision record includes the decision date."
+      ],
+      "why_skill_matters": "A program-level vendor choice for API gateway requires structured evaluation across cost, compliance, and operational impact. This task tests whether the skill properly structures the full decision document with context, options analysis, and decision record."
+    },
+    {
+      "id": "program-decision-docs-b-2",
+      "title": "Database Platform Standardization Decision",
+      "target_section": "Core Concepts",
+      "prompt": "Our organization currently runs PostgreSQL, MySQL, MongoDB, and Redis across different teams, creating operational overhead and licensing complexity. The CTO has requested a recommendation for database platform standardization by the end of Q2 to reduce costs and improve operational efficiency. We have a $500K annual budget for databases, 12 teams affected, and must maintain GDPR compliance. The data platform team and security team are key stakeholders. Without a decision, we project a 40% increase in operational costs over the next two years due to duplicate tooling and expertise requirements. Create a decision document with a weighted evaluation and clear recommendation.",
+      "rubric": [
+        "The document creates a structured decision document with options.",
+        "The document includes a weighted scoring matrix.",
+        "The document provides a recommendation.",
+        "The document includes a decision record section.",
+        "The document identifies what decision is needed.",
+        "The document specifies constraints.",
+        "The document includes a 'do nothing' option.",
+        "The decision record identifies the decision maker(s)."
+      ],
+      "why_skill_matters": "Database standardization is a strategic program-level choice affecting multiple teams, budgets, and compliance requirements. This tests whether the skill produces the complete output format with all required components."
+    },
+    {
+      "id": "program-decision-docs-b-3",
+      "title": "Feature Flag Platform Build vs Buy Decision",
+      "target_section": "Options Analysis",
+      "prompt": "Our development teams need a feature flag management platform to support our continuous deployment initiative. We currently have no centralized feature flag system, and teams have built ad-hoc solutions that don't integrate well. The platform engineering team estimates building an internal solution would take 6-8 months with 3 engineers. We have a $120K annual budget for tools, need to support 50+ developers across 15 services, and must integrate with our existing CI/CD pipeline. The VP of Engineering needs a recommendation by next month's leadership meeting. If we delay the decision, teams will continue building fragmented solutions, increasing technical debt. Please analyze our options and provide a recommendation with supporting evaluation.",
+      "rubric": [
+        "The document describes what happens if no decision is made (default outcome).",
+        "The document includes a 'do nothing' baseline option.",
+        "The total number of options is between 2 and 5, including 'do nothing'.",
+        "The decision record states the rationale for why the selected option was chosen over alternatives.",
+        "The decision record includes revisit conditions that would trigger reconsideration.",
+        "The decision record includes an expiry date for when to review the decision.",
+        "The document identifies stakeholders affected by the decision.",
+        "The document explains the trigger or urgency for the decision."
+      ],
+      "why_skill_matters": "The build vs buy decision for feature flag management is a classic program-level trade-off requiring structured analysis. This task tests the options analysis requirement and the completeness of the decision record."
+    },
+    {
+      "id": "program-decision-docs-b-4",
+      "title": "Security Operations Center Investment Decision",
+      "target_section": "Weighted Evaluation Matrix",
+      "prompt": "Following a security audit that identified gaps in our incident response capabilities, the board has requested a plan for improving our security operations. We need to decide between building an internal Security Operations Center (SOC), outsourcing to a managed security service provider (MSSP), or a hybrid approach. We have $2M allocated for the first year and $800K annually thereafter. Compliance requirements include SOC 2 Type II and HIPAA. The CISO, CTO, and CFO are the decision makers. The audit found we currently take an average of 72 hours to detect security incidents. Without a decision by end of quarter, our cyber insurance premium will increase by 35%. Create a decision document with weighted evaluation criteria and a recommendation.",
+      "rubric": [
+        "The document includes a weighted scoring matrix with criteria and weights.",
+        "The criteria weights in the evaluation matrix sum to 100%.",
+        "Each option is scored against the criteria in the evaluation matrix.",
+        "The document includes a 'do nothing' baseline option.",
+        "The document specifies the constraints (budget and compliance requirements).",
+        "The decision record identifies who made the decision.",
+        "The decision record includes dissenting opinions if any exist.",
+        "The document states what happens if no decision is made."
+      ],
+      "why_skill_matters": "Security operations investment involves significant budget, compliance requirements, and executive stakeholders. This tests whether the skill properly constructs the weighted evaluation matrix and captures all decision record elements."
+    },
+    {
+      "id": "program-decision-docs-b-5",
+      "title": "Mobile App Development Approach Decision",
+      "target_section": "Decision Record",
+      "prompt": "Our e-commerce platform needs a mobile application within 9 months to remain competitive. The marketing team has projected a 25% revenue increase from mobile users. We need to decide between native iOS/Android development, a cross-platform solution using React Native or Flutter, or a progressive web app approach. Our mobile development team consists of 2 engineers with native iOS experience only. The budget is $400K for development and first-year maintenance. The VP of Product and VP of Engineering are the decision makers. If we don't decide by next month, we'll miss the holiday shopping season launch window, delaying revenue projections by a full year. Please create a decision document with a complete decision record and recommendation.",
+      "rubric": [
+        "The decision record includes the decision date.",
+        "The decision record identifies the decision maker(s).",
+        "The decision record states which option was selected.",
+        "The decision record provides rationale for why the selected option was chosen.",
+        "The decision record includes revisit conditions.",
+        "The decision record includes an expiry date for review.",
+        "The document includes a 'do nothing' option among the options analyzed.",
+        "The document describes the default outcome if no decision is made."
+      ],
+      "why_skill_matters": "Mobile development approach affects timeline, budget, and team capabilities. This task focuses on testing the completeness of the decision record section, ensuring all required elements are captured."
+    },
+    {
+      "id": "program-decision-docs-b-6",
+      "title": "DevOps Toolchain Consolidation Decision",
+      "target_section": "Core Concepts",
+      "prompt": "Our engineering organization has accumulated 12 different CI/CD and DevOps tools across teams, resulting in $600K in annual licensing costs and significant context-switching overhead. The Platform Engineering director has sponsored an initiative to consolidate to 3-4 core tools. We need to decide which tools to standardize on within 60 days to align with the new fiscal year budget planning. There are 80 engineers across 6 product teams affected. Key constraints include maintaining integration with our Git provider, supporting both Kubernetes and VM-based deployments, and keeping training costs under $50K. Without consolidation, we project continued 15% annual growth in licensing costs. Create a decision document with weighted evaluation and a clear recommendation.",
+      "rubric": [
+        "The document clearly states what decision is needed.",
+        "The document explains the trigger or urgency for the decision.",
+        "The document identifies the stakeholders affected by the decision.",
+        "The document lists the constraints (budget, integrations, training costs).",
+        "The document describes the default outcome if no decision is made.",
+        "The document includes a 'do nothing' option as baseline.",
+        "The total number of options is between 2 and 5, including 'do nothing'.",
+        "The decision record includes the rationale for the selected option."
+      ],
+      "why_skill_matters": "DevOps toolchain consolidation is a program-level decision affecting multiple teams, budgets, and workflows. This tests whether the skill captures all decision context elements and properly structures the options analysis."
+    },
+    {
+      "id": "program-decision-docs-b-7",
+      "title": "Data Lake Architecture Decision",
+      "target_section": "Weighted Evaluation Matrix",
+      "prompt": "Our analytics team has outgrown our current data warehouse solution. We need to decide on a data lake architecture within 45 days to support the upcoming Q3 analytics initiatives. The options include building on AWS S3 with Athena, implementing a Databricks-based lakehouse, or using Google BigQuery with cloud storage. We have $350K allocated for the first year and expect 5TB of data growing at 30% annually. The data engineering team (5 engineers) and analytics team (8 analysts) are the primary stakeholders. We must maintain SOC 2 compliance and support real-time ingestion from our application databases. Without a decision, analytics projects will continue experiencing 2-3 day data freshness delays. Please create a decision document with a weighted scoring matrix and recommendation.",
+      "rubric": [
+        "The document creates a structured decision document.",
+        "The document includes a weighted scoring matrix.",
+        "The document provides a clear recommendation.",
+        "The document includes a decision record section.",
+        "The weights in the evaluation criteria sum to 100%.",
+        "The document includes a 'do nothing' baseline option.",
+        "The document describes what happens if no decision is made.",
+        "The decision record includes revisit conditions."
+      ],
+      "why_skill_matters": "Data lake architecture is an infrastructure decision with long-term implications for cost, performance, and team capabilities. This tests the complete output format including the weighted evaluation matrix construction."
+    },
+    {
+      "id": "program-decision-docs-b-8",
+      "title": "Customer Data Platform Implementation Decision",
+      "target_section": "Decision Record",
+      "prompt": "Our marketing and customer success teams need a unified customer data platform (CDP) to create a 360-degree view of customer interactions. The current fragmented data across 8 systems causes inconsistent customer experiences and 20+ hours per week of manual data reconciliation. The CMO has requested a decision within 30 days to support the upcoming product launch campaign. Options include implementing Segment, mParticle, building a custom solution, or extending our existing CRM. Budget is $250K annually. The decision involves the CMO, VP of Engineering, and VP of Data. GDPR and CCPA compliance are mandatory. Without a decision, we will continue losing 15% of attributed conversions due to data gaps. Create a decision document with complete decision record and recommendation.",
+      "rubric": [
+        "The decision record includes the decision date.",
+        "The decision record identifies the decision maker(s).",
+        "The decision record states the selected option.",
+        "The decision record provides rationale for the selection.",
+        "The decision record includes revisit conditions.",
+        "The decision record includes an expiry date for review.",
+        "The document identifies the stakeholders.",
+        "The document includes a 'do nothing' option as baseline."
+      ],
+      "why_skill_matters": "Customer data platform selection impacts marketing effectiveness, customer experience, and compliance posture. This task emphasizes testing the decision record completeness while ensuring the core decision document structure is maintained."
+    }
+  ]
+}

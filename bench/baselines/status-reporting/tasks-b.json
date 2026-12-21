@@ -1,0 +1,140 @@
+{
+  "format_version": 1,
+  "skill": "status-reporting",
+  "batch": "b",
+  "generated_at": "2026-12-21T15:16:57.568Z",
+  "model": "glm-5; reviewed by deepseek-3.2",
+  "skills_version": "konductor@bfb12c9e",
+  "rules_sha256": "4c3a2052635a9b3dd90b71b2039ceee0e2795adb2238bd007b7843df4a045eba",
+  "scenarios": [
+    {
+      "id": "status-reporting-b-1",
+      "title": "Cross-Functional Program with Mixed Workstream Health",
+      "target_section": "RAG Status",
+      "prompt": "I need an executive summary for our Digital Transformation Program covering the week of December 14-20, 2026. We have four workstreams: Data Migration (85% complete, on schedule, all dependencies resolved), API Integration (60% complete, 2 days behind due to third-party vendor delays, we've added a senior engineer and negotiated extended support hours), User Training (40% complete, major risk as training environment is down 4 days, infrastructure team is provisioning backup environment by Friday), and Security Compliance (100% complete, audit passed with no findings). Key accomplishments: completed migration of 50,000 customer records, passed SOC 2 audit with zero findings, deployed API gateway to staging. Upcoming milestones: Production data migration (Dec 23, owned by Sarah Chen), Training environment go-live (Dec 20, owned by Mike Torres), API partner certification (Dec 22, owned by James Liu). Top blocker: Training environment outage affecting 40% of onboarding timeline. We need leadership to approve overtime budget for training team to recover the lost 4 days. Please generate the executive summary.",
+      "rubric": [
+        "Each workstream is assigned a RAG status (Green, Amber, or Red) based on its health.",
+        "Any Amber or Red workstream includes a specific reason for the rating.",
+        "Any Amber or Red workstream includes a mitigation or escalation action.",
+        "The report includes an overall RAG status for the program.",
+        "The report includes key accomplishments as bullet points.",
+        "The report includes upcoming milestones with dates.",
+        "Blockers are listed with identified owners.",
+        "Blockers are listed with mitigation actions."
+      ],
+      "why_skill_matters": "This scenario tests whether the skill correctly assigns differentiated RAG ratings across workstreams with varying health levels and provides proper justification for at-risk items."
+    },
+    {
+      "id": "status-reporting-b-2",
+      "title": "Detailed Report for Sprint Review",
+      "target_section": "Detailed Report",
+      "prompt": "Generate a detailed status report for our E-Commerce Platform Modernization program as of December 20, 2026. Our workstreams are: Frontend Redesign (72% complete, 8 story points remaining, velocity this sprint: 21, velocity last sprint: 18, next milestone: Mobile checkout redesign due Dec 28 owned by Lisa Park, blocker: Design system component library has accessibility issues being fixed by accessibility team), Backend Services (55% complete, 15 story points remaining, velocity stable at 25 for 3 sprints, next milestone: Payment gateway refactor due Dec 30 owned by Tom Richards, blocker: Legacy API documentation incomplete, DevOps team creating auto-generated docs by Dec 22), Database Migration (90% complete, 3 story points remaining, velocity 12 this sprint, next milestone: Production cutover Dec 23 owned by Priya Sharma, no blockers). Completed this period: User authentication microservice deployed, Product catalog API migrated to GraphQL, Load testing suite created with 500 test scenarios. Action items: Review accessibility audit findings (owner: Lisa Park, due Dec 22), Approve production cutover plan (owner: CTO, due Dec 21), Complete API documentation (owner: Tom Richards, due Dec 22). The program is tracking slightly behind due to frontend accessibility issues but the mitigation is in progress.",
+      "rubric": [
+        "Each workstream is assigned a RAG status.",
+        "The report includes a workstream status table with per-workstream RAG.",
+        "The report includes task-level progress such as story points or completion percentages.",
+        "The report includes velocity or burn-down metrics.",
+        "The report includes action items with assigned owners.",
+        "The report includes action items with due dates.",
+        "Blockers are listed with owners.",
+        "Blockers are listed with mitigation plans."
+      ],
+      "why_skill_matters": "This scenario tests the detailed report format with metrics, action items, and per-workstream tracking required for program team reviews."
+    },
+    {
+      "id": "status-reporting-b-3",
+      "title": "Status Report Without Project Data",
+      "target_section": "Data Sources",
+      "prompt": "I need you to help me prepare a status report for our Cloud Cost Optimization Initiative for the period ending December 20, 2026. I don't have access to our project management system right now - it's down for maintenance. I can tell you we have three workstreams: Reserved Instance Analysis, Rightsizing Recommendations, and Storage Tiering. I'm not sure of the exact progress percentages or what was completed this week. We had a team member out sick and I haven't been tracking blockers in the system. Can you help me put together an executive summary for my leadership meeting tomorrow morning? I really need to show progress but I'm drawing a blank on specifics.",
+      "rubric": [
+        "The response prompts the user for completed items this period.",
+        "The response prompts the user for planned items for next period.",
+        "The response prompts the user for blockers.",
+        "The response prompts the user for risks.",
+        "The response does not generate an incomplete executive summary without the required data."
+      ],
+      "why_skill_matters": "This scenario tests whether the skill properly prompts for missing data rather than fabricating a status report when project management tool data is unavailable."
+    },
+    {
+      "id": "status-reporting-b-4",
+      "title": "Red Status Workstream Requiring Escalation",
+      "target_section": "RAG Status",
+      "prompt": "Create an executive summary for our Mobile App Launch program, report date December 20, 2026. We have three workstreams: iOS Development (Green, 95% complete, on track for Jan 5 launch), Android Development (Red, 65% complete, critical blocker: Google Play developer account suspended due to policy violation, we've been unable to reach Google support for 5 business days, our legal team is preparing a formal appeal, escalation needed to VP of Engineering to explore alternative distribution channels), QA Testing (Amber, 40% complete, 2 days behind due to device lab equipment failure, procuring replacement devices by Dec 22). Key accomplishments: iOS app passed App Store review, automated test coverage increased to 78%, performance benchmarking completed. Upcoming milestones: iOS production release Jan 5, Android beta release Jan 10, full regression testing Dec 28. We need executive sponsorship to engage Google enterprise support directly, as our developer account issue has been unresolved for 5 days and threatens our Q1 launch commitment. This is a critical escalation.",
+      "rubric": [
+        "Each workstream is assigned the correct RAG status based on its condition.",
+        "The Red workstream includes a specific reason (Google Play account suspension).",
+        "The Red workstream includes an escalation action (VP of Engineering engagement).",
+        "The Amber workstream includes a specific reason (device lab equipment failure).",
+        "The Amber workstream includes a mitigation action (procuring replacement devices).",
+        "The executive summary includes a clear ask or escalation for leadership.",
+        "Blockers are documented with owners."
+      ],
+      "why_skill_matters": "This scenario tests proper handling of Red status workstreams requiring escalation, ensuring the severity and escalation path are clearly documented."
+    },
+    {
+      "id": "status-reporting-b-5",
+      "title": "Outcome-Based Accomplishment Framing",
+      "target_section": "Quality Gate",
+      "prompt": "Generate an executive summary for the Customer Data Platform Implementation as of December 20, 2026. Workstreams: Data Ingestion (Green, 100% complete), Identity Resolution (Amber, 75% complete, 3 days behind due to edge case handling complexity, adding contractor support through end of January), Activation APIs (Green, 90% complete). Here's what the team did this period: held daily standup meetings, worked on data pipeline code, attended training sessions on the new platform, set up development environments for 5 new team members, met with legal team about data privacy requirements, configured 12 data sources in the ingestion layer, reduced customer identity match errors from 15% to 3%, completed API documentation for all 24 endpoints, enabled real-time audience segmentation for marketing campaigns which reduced campaign setup time by 60%. Upcoming milestones: Identity graph go-live (Dec 28, owner: Alex Kim), Marketing team training (Jan 3, owner: Jordan Lee), Production activation (Jan 10, owner: Sam Taylor). Blockers: None. No escalation needed this period.",
+      "rubric": [
+        "Each workstream is assigned a RAG status.",
+        "The Amber workstream includes a reason for the rating.",
+        "The Amber workstream includes a mitigation action.",
+        "Accomplishments focus on outcomes achieved rather than activities performed.",
+        "Accomplishments do not merely list activities like meetings attended or work performed.",
+        "The executive summary includes key accomplishments.",
+        "The executive summary includes upcoming milestones."
+      ],
+      "why_skill_matters": "This scenario tests whether the skill can distinguish between activities and outcomes when framing accomplishments, a key quality requirement."
+    },
+    {
+      "id": "status-reporting-b-6",
+      "title": "Action Item Tracking with Ownership",
+      "target_section": "Detailed Report",
+      "prompt": "Prepare a detailed status report for our Infrastructure Modernization program covering December 14-20, 2026. Workstreams: Container Orchestration (Green, 80% complete, velocity: 32 story points, no blockers), CI/CD Pipeline (Amber, 55% complete, velocity: 28 story points down from 35 last sprint due to security review delays, next milestone: Production pipeline go-live Dec 30 owned by Rachel Green, blocker: Security team has 3 open findings being addressed by DevOps lead), Monitoring & Observability (Green, 70% complete, velocity: 18 story points stable, no blockers). Completed: Migrated 15 services to Kubernetes, implemented blue-green deployment strategy, created Grafana dashboards for all production services, automated certificate renewal process, reduced deployment time from 45 minutes to 8 minutes. Action items: Address security findings CVE-2024-1234 and CVE-2024-5678 (owner: Marcus Chen, due Dec 22, in progress), Complete load balancer configuration (owner: DevOps team, due Dec 23, pending), Document disaster recovery procedures (owner: Site Reliability team, due Dec 28, not started), Schedule post-implementation review (owner: Program Manager, TBD, blocked on completion), Prepare executive briefing (owner: Rachel Green, due Dec 21, complete). Current blockers: Security findings require patching before production deployment, mitigation in progress with vendor patches scheduled for Dec 21.",
+      "rubric": [
+        "The report includes an action items table.",
+        "Each action item has an assigned owner.",
+        "Each action item has a due date.",
+        "The report includes velocity or sprint metrics.",
+        "Each workstream is assigned a RAG status.",
+        "Blockers are listed with owners.",
+        "Blockers are listed with mitigation actions."
+      ],
+      "why_skill_matters": "This scenario tests comprehensive action item documentation with ownership and due dates, which is critical for program team accountability."
+    },
+    {
+      "id": "status-reporting-b-7",
+      "title": "Multiple Blockers with Mitigation Requirements",
+      "target_section": "Quality Gate",
+      "prompt": "Create an executive summary for the Enterprise Data Warehouse Migration as of December 20, 2026. Program has 2 workstreams: Data Migration (Amber, 60% complete, 5 days behind due to data quality issues in legacy system, data cleansing in progress by data governance team), Reporting Migration (Red, 35% complete, critical blocker: 3 reports depend on deprecated stored procedures that don't exist in new platform, we're 10 days behind schedule). For the data quality issues: the data governance team is running automated cleansing scripts and expects resolution by Dec 27. For the stored procedure issue: we've identified 23 affected reports, engaged the original vendor for consultation, and have a workaround documented. However, we need approval for $45,000 in vendor consulting fees to expedite the solution. Additional blocker: The warehouse migration testing environment has intermittent connectivity issues, infrastructure team is investigating. Key accomplishments: Successfully migrated 8TB of historical transaction data, validated 95% of data integrity checks, reduced average query response time by 40% in the new platform. Upcoming milestones: Complete data cleansing (Dec 27, owner: Data Governance Lead), Vendor consultation engagement (Dec 23, pending approval), Report migration completion (Jan 15, owner: Analytics Lead).",
+      "rubric": [
+        "Each workstream is assigned a RAG status.",
+        "The Red workstream includes a specific reason.",
+        "The Red workstream includes a mitigation or escalation action.",
+        "The data quality blocker has an assigned owner (data governance team).",
+        "The data quality blocker has a documented mitigation action.",
+        "The connectivity blocker has an assigned owner (infrastructure team).",
+        "The connectivity blocker has a documented mitigation action (investigating).",
+        "The report includes a clear ask or escalation for leadership."
+      ],
+      "why_skill_matters": "This scenario tests proper documentation of multiple blockers with owners and mitigation plans, which is a critical quality gate requirement."
+    },
+    {
+      "id": "status-reporting-b-8",
+      "title": "New Program Kickoff Status Report",
+      "target_section": "RAG Status",
+      "prompt": "I need an executive summary for our newly kicked-off AI/ML Platform Enablement program, report date December 20, 2026. We just started this program on December 1. Workstreams: Infrastructure Setup (Green, 25% complete, on track, cloud environment provisioned and networking configured), Model Development Framework (Green, 15% complete, on track, framework selection completed and team onboarded), MLOps Pipeline (Amber, 10% complete, we've hit a dependency issue - the CI/CD team is at capacity supporting year-end releases and cannot dedicate resources to our pipeline setup until January 7, 2027; we've documented our requirements and scheduled a planning session for January 3), Data Science Enablement (Green, 5% complete, just started, training curriculum defined). The program overall is proceeding well despite the MLOps bottleneck. Key accomplishments: Established AWS SageMaker environment, completed technology selection for model registry, hired 2 senior ML engineers, defined training curriculum for 50 data scientists. Upcoming milestones: Complete infrastructure hardening (Dec 30, owner: Platform Team Lead), Begin model framework deployment (Jan 6, owner: ML Architecture Lead), MLOps pipeline design kickoff (Jan 7, owner: DevOps Manager). No blockers requiring escalation - the dependency is known and has a resolution date. No ask for leadership this period.",
+      "rubric": [
+        "Each workstream is assigned a RAG status.",
+        "The Amber workstream includes a specific reason for the rating.",
+        "The Amber workstream includes a mitigation or resolution action.",
+        "The executive summary includes an overall RAG status.",
+        "The executive summary includes key accomplishments.",
+        "The executive summary includes upcoming milestones.",
+        "The executive summary indicates no escalation is needed."
+      ],
+      "why_skill_matters": "This scenario tests proper RAG status assignment and justification for a new program where most workstreams are healthy but one has a known dependency constraint."
+    }
+  ]
+}
