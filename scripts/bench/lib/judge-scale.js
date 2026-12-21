@@ -259,6 +259,47 @@ function scoreJudgment({ scale, text, arm, itemCount, buckets = null }) {
 }
 
 /**
+ * Checks judgments[index] for aggregateTask on the scale `scaleId`, a TypeError naming the index when it fails.
+ * Returns whether the judgment is valid, so counts.
+ */
+function checkJudgment(judgment, index, scaleId) {
+  if (judgment === null || typeof judgment !== 'object')
+    throw new TypeError(`judgments[${index}] must be an object`);
+  if (judgment.scale !== scaleId)
+    throw new TypeError(
+      `judgments[${index}] is for scale "${judgment.scale}", not "${scaleId}"; aggregate one scale at a time`,
+    );
+  if (typeof judgment.valid !== 'boolean')
+    throw new TypeError(`judgments[${index}].valid must be true or false`);
+  if (!judgment.valid) return false;
+  if (typeof judgment.seat !== 'string' || !SEAT_NAME.test(judgment.seat))
+    throw new TypeError(`judgments[${index}].seat must be a seat name`);
+  requireArm(judgment.arm, `judgments[${index}].arm`);
+  if (
+    typeof judgment.score !== 'number' ||
+    !(judgment.score >= SCORE_MIN && judgment.score <= SCORE_MAX)
+  )
+    throw new TypeError(
+      `judgments[${index}].score must be a number from ${SCORE_MIN} to ${SCORE_MAX}`,
+    );
+  const { guard } = judgment;
+  if (
+    guard !== null &&
+    guard !== undefined &&
+    !(
+      isWholeNumber(guard.items) &&
+      typeof guard.met === 'number' &&
+      guard.met >= 0 &&
+      guard.met <= guard.items
+    )
+  )
+    throw new TypeError(
+      `judgments[${index}].guard must be null, absent, or { items: a whole number, met: 0 to items }`,
+    );
+  return true;
+}
+
+/**
  * The gap of one task in one reading, from the scored judgments of its seats ({ seat, ...scoreJudgment result }, one
  * per seat and arm). `scale` is required and every judgment must carry it: an `items` and an `outcome` judgment for the
  * same seat and arm would otherwise replace each other and mix two readings into one gap.
@@ -281,39 +322,7 @@ function aggregateTask(judgments, { scale, minSeats = MIN_SEATS } = {}) {
     throw new TypeError('minSeats must be a whole number, 1 or more');
   const seats = new Map();
   judgments.forEach((judgment, index) => {
-    if (judgment === null || typeof judgment !== 'object')
-      throw new TypeError(`judgments[${index}] must be an object`);
-    if (judgment.scale !== scaleInfo.id)
-      throw new TypeError(
-        `judgments[${index}] is for scale "${judgment.scale}", not "${scaleInfo.id}"; aggregate one scale at a time`,
-      );
-    if (typeof judgment.valid !== 'boolean')
-      throw new TypeError(`judgments[${index}].valid must be true or false`);
-    if (!judgment.valid) return;
-    if (typeof judgment.seat !== 'string' || !SEAT_NAME.test(judgment.seat))
-      throw new TypeError(`judgments[${index}].seat must be a seat name`);
-    requireArm(judgment.arm, `judgments[${index}].arm`);
-    if (
-      typeof judgment.score !== 'number' ||
-      !(judgment.score >= SCORE_MIN && judgment.score <= SCORE_MAX)
-    )
-      throw new TypeError(
-        `judgments[${index}].score must be a number from ${SCORE_MIN} to ${SCORE_MAX}`,
-      );
-    const { guard } = judgment;
-    if (
-      guard !== null &&
-      guard !== undefined &&
-      !(
-        isWholeNumber(guard.items) &&
-        typeof guard.met === 'number' &&
-        guard.met >= 0 &&
-        guard.met <= guard.items
-      )
-    )
-      throw new TypeError(
-        `judgments[${index}].guard must be null, absent, or { items: a whole number, met: 0 to items }`,
-      );
+    if (!checkJudgment(judgment, index, scaleInfo.id)) return;
     if (!seats.has(judgment.seat)) seats.set(judgment.seat, new Map());
     seats.get(judgment.seat).set(judgment.arm, judgment);
   });
