@@ -513,9 +513,11 @@ test('runPairs: a stale answer is superseded and answered again; the old answer 
 
 // ---- answers that are out of date are priced before the run -------------------------------------------------------------
 
-/** The settings with the natural runner profile (every stored legacy answer is out of date) and these limits. */
-// The subject width is pinned, so the money the ledger holds at once, and with it each limit check, does not follow
-// the example's default.
+/**
+ * The settings with the natural runner profile (every stored legacy answer is out of date) and these limits. The
+ * subject width is pinned at 6, so the money the ledger holds at once, and with it each limit check, does not follow
+ * the example's default.
+ */
 const naturalWith = (limits = {}) =>
   helpers.exampleConfig({
     runner_profile: 'natural',

@@ -309,9 +309,13 @@ async function checkModel({ model, uses, config, profile, run, env, call }) {
 
 /**
  * Whether the free memory holds the widest OpenCode job of these settings. The judge job runs one OpenCode call per
- * slot of each seat's pool at once, and the checklists job one per slot of its pool; the jobs run one after another,
- * so the wider of the two is the peak. Each call is counted at OPENCODE_CALL_GB, the largest measured. The subject
- * runs of the pairs job are Claude Code sessions and are not counted here.
+ * slot of each seat's pool at once, and the checklists job one per slot of its pool; the check counts the wider of
+ * the two, at OPENCODE_CALL_GB a call, the largest measured. It does not count:
+ *   - the subject runs of the pairs job, which are Claude Code sessions;
+ *   - two jobs running at once on different skills (launch.js refuses only a job that shares a skill with a live
+ *     one), which add up;
+ *   - memory the system would free on demand: os.freemem() is MemAvailable on Linux but free pages only on macOS,
+ *     so a Mac can read lower than it has.
  */
 function checkMemory(config, freeBytes) {
   const seats = Object.keys(config.models.judges);
@@ -441,7 +445,6 @@ async function main(
         ),
       );
     else {
-      checks.push(checkMemory(config, freeMemory()));
       const aws = await checkAws({ config, run, env, now });
       checks.push(aws.check);
       if (aws.profile)
@@ -457,6 +460,8 @@ async function main(
             }),
           );
     }
+    // After the models, as the header and the usage text list it; it needs valid settings only.
+    if (config) checks.push(checkMemory(config, freeMemory()));
     checks.push(checkOutFolder(layout));
     if (skills) checks.push(checkSkills(layout, skills));
     io.out(render(checks));

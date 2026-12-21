@@ -186,6 +186,29 @@ test('doctor: free memory below the widest OpenCode job is a warning with a fix,
       { run, freeMemory: () => (needGb - 1) * gb },
     );
     assert.match(narrow.out, /^ok {4}memory: /m);
+
+    // Exactly enough free memory is enough.
+    const exact = await runDoctor(['--config', settingsFile(dir)], {
+      run,
+      freeMemory: () => needGb * gb,
+    });
+    assert.match(exact.out, /^ok {4}memory: /m);
+
+    // A checklist pool wider than the judge job is the widest job, and is what is counted: with one judge call per
+    // seat, 30 checklist calls need more than the narrow judge job does.
+    const wide = await runDoctor(
+      [
+        '--config',
+        settingsFile(dir, (config) => ({
+          ...config,
+          judge_concurrency: 1,
+          judge_concurrency_by_seat: {},
+          checklist_concurrency: 30,
+        })),
+      ],
+      { run, freeMemory: () => 30 * doctor.OPENCODE_CALL_GB * gb },
+    );
+    assert.match(wide.out, /^WARN  memory: .*runs 30 OpenCode calls at once/m);
   }));
 
 test('doctor: a missing CLI, a closed model and a short session are named with a fix, and the exit is 1', () =>
