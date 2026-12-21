@@ -1,0 +1,78 @@
+{
+  "example": "ok",
+  "subject": [
+    "  - models.subject: must be a non-empty string"
+  ],
+  "noSeats": [
+    "  - models.judges: needs at least one judge seat",
+    "  - models.rubric_writer: set it, or keep an \"anthropic\" judge seat (the checklist writer uses that seat's model)",
+    "  - judge_timeout_ms_by_seat.xai: no such judge seat in models.judges (remove the entry)",
+    "  - judge_max_output_tokens_by_seat.openai: no such judge seat in models.judges (remove the entry)",
+    "  - judge_max_output_tokens_by_seat.xai: no such judge seat in models.judges (remove the entry)",
+    "  - judge_concurrency_by_seat.xai: no such judge seat in models.judges (remove the entry)"
+  ],
+  "badSeat": [
+    "  - models.judges.Bad.Seat: not a valid seat name; use lowercase letters, digits, \"_\" and \"-\", starting with a letter or digit, at most 64 characters (no \".\")",
+    "  - models.judges.other: must be a non-empty string"
+  ],
+  "noWriter": [
+    "  - models.rubric_writer: set it, or keep an \"anthropic\" judge seat (the checklist writer uses that seat's model)"
+  ],
+  "writerBlank": [
+    "  - models.rubric_writer: must be a non-empty string"
+  ],
+  "spend": [
+    "  - max_usd: must be a number above 0",
+    "  - total_cap_usd: must be a number above 0"
+  ],
+  "spendOrder": [
+    "  - limits: need max_usd <= total_cap_usd, got 10, 5"
+  ],
+  "confirm": [
+    "  - confirm_above_usd: must be a number, 0 or more"
+  ],
+  "aws": [
+    "  - aws_profile: must be a non-empty string",
+    "  - aws_region: must be a non-empty string"
+  ],
+  "timeout": [
+    "  - judge_timeout_ms: must be a whole number of milliseconds from 1000 to 3600000",
+    "  - judge_timeout_ms_by_seat.ghost: no such judge seat in models.judges (remove the entry)",
+    "  - judge_timeout_ms_by_seat.ghost: must be a whole number of milliseconds from 1000 to 3600000",
+    "  - judge_timeout_ms_by_seat.gpt: no such judge seat in models.judges (remove the entry)",
+    "  - judge_timeout_ms_by_seat.gpt: must be a whole number of milliseconds from 1000 to 3600000"
+  ],
+  "tokens": [
+    "  - judge_max_output_tokens: must be a whole number of tokens from 256 to 128000",
+    "  - judge_max_output_tokens_by_seat.ghost: no such judge seat in models.judges (remove the entry)",
+    "  - judge_max_output_tokens_by_seat.ghost: must be a whole number of tokens from 256 to 128000"
+  ],
+  "concurrency": [
+    "  - judge_concurrency: must be a whole number from 1 to 32",
+    "  - judge_concurrency_by_seat.ghost: no such judge seat in models.judges (remove the entry)",
+    "  - judge_concurrency_by_seat.ghost: must be a whole number from 1 to 32"
+  ],
+  "concurrencyMap": [
+    "  - judge_concurrency_by_seat: must be an object"
+  ],
+  "prices": [
+    "  - estimate_usd_per_call.subject: must be a number, 0 or more",
+    "  - estimate_usd_per_call.judge: must be a number, 0 or more"
+  ],
+  "profile": [
+    "  - runner_profile: must be one of legacy, natural, got \"warp\""
+  ],
+  "subjects": [
+    "  - subject_concurrency: must be a whole number from 1 to 32"
+  ],
+  "checklists": [
+    "  - checklist_concurrency: must be a whole number from 1 to 32"
+  ],
+  "many": [
+    "  - models.subject: must be a non-empty string",
+    "  - max_usd: must be a number above 0",
+    "  - aws_region: must be a non-empty string",
+    "  - subject_concurrency: must be a whole number from 1 to 32",
+    "  - checklist_concurrency: must be a whole number from 1 to 32"
+  ]
+}

@@ -152,16 +152,28 @@ function mergeInto(base, overrides, parentPath, errors) {
   return merged;
 }
 
-function validateSettings(config, errors) {
-  const checkNonEmptyString = (value, settingPath) => {
-    if (typeof value !== 'string' || !value.trim())
-      errors.push(`${settingPath}: must be a non-empty string`);
-  };
-  const checkPositiveNumber = (value, settingPath) => {
-    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
-      errors.push(`${settingPath}: must be a number above 0`);
-  };
-  checkNonEmptyString(config.models.subject, 'models.subject');
+/** Adds a message to `errors` unless `value` is a non-empty string. */
+function checkNonEmptyString(value, settingPath, errors) {
+  if (typeof value !== 'string' || !value.trim())
+    errors.push(`${settingPath}: must be a non-empty string`);
+}
+
+/**
+ * Checks a per-seat map `bySeat` (named `name`): every seat must be one of models.judges, and every value passes
+ * `check(value, settingPath)`.
+ */
+function checkBySeat(config, name, bySeat, check, errors) {
+  for (const [seat, value] of Object.entries(bySeat)) {
+    // A seat that is not in models.judges is a typo or a leftover; it would be ignored without a word.
+    if (!Object.hasOwn(config.models.judges, seat))
+      errors.push(`${name}.${seat}: no such judge seat in models.judges (remove the entry)`);
+    check(value, `${name}.${seat}`);
+  }
+}
+
+/** The models block: the subject, the judge seats and the checklist writer. */
+function validateModels(config, errors) {
+  checkNonEmptyString(config.models.subject, 'models.subject', errors);
   const seats = Object.entries(config.models.judges);
   if (!seats.length)
     errors.push('models.judges: needs at least one judge seat');
@@ -170,18 +182,25 @@ function validateSettings(config, errors) {
       errors.push(
         `models.judges.${seat}: not a valid seat name; use lowercase letters, digits, "_" and "-", starting with a letter or digit, at most 64 characters (no ".")`,
       );
-    checkNonEmptyString(id, `models.judges.${seat}`);
+    checkNonEmptyString(id, `models.judges.${seat}`, errors);
   }
   if (config.models.rubric_writer !== null)
-    checkNonEmptyString(config.models.rubric_writer, 'models.rubric_writer');
+    checkNonEmptyString(config.models.rubric_writer, 'models.rubric_writer', errors);
   // The checklist writer is rubric_writer, else the `anthropic` seat's model (rubricWriterModel). With neither, no
   // checklist could be written, so this is a settings error that names the field.
   else if (!Object.hasOwn(config.models.judges, 'anthropic'))
     errors.push(
       'models.rubric_writer: set it, or keep an "anthropic" judge seat (the checklist writer uses that seat\'s model)',
     );
-  for (const key of ['max_usd', 'total_cap_usd'])
-    checkPositiveNumber(config[key], key);
+}
+
+/** The spend limits, the confirm threshold and the AWS profile and region. The limit order is checked only on a clean slate. */
+function validateSpendAndAws(config, errors) {
+  for (const key of ['max_usd', 'total_cap_usd']) {
+    const value = config[key];
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
+      errors.push(`${key}: must be a number above 0`);
+  }
   if (!errors.length && !(config.max_usd <= config.total_cap_usd)) {
     errors.push(
       `limits: need max_usd <= total_cap_usd, got ${config.max_usd}, ${config.total_cap_usd}`,
@@ -194,8 +213,12 @@ function validateSettings(config, errors) {
   )
     errors.push('confirm_above_usd: must be a number, 0 or more');
   if (config.aws_profile !== null)
-    checkNonEmptyString(config.aws_profile, 'aws_profile');
-  checkNonEmptyString(config.aws_region, 'aws_region');
+    checkNonEmptyString(config.aws_profile, 'aws_profile', errors);
+  checkNonEmptyString(config.aws_region, 'aws_region', errors);
+}
+
+/** The judge call limits: timeout, output tokens and concurrency, each with its per-seat map. */
+function validateJudgeLimits(config, errors) {
   const checkTimeout = (value, settingPath) => {
     if (!Number.isInteger(value) || value < 1000 || value > 3600000)
       errors.push(
@@ -203,37 +226,15 @@ function validateSettings(config, errors) {
       );
   };
   checkTimeout(config.judge_timeout_ms, 'judge_timeout_ms');
-  for (const [seat, timeoutMs] of Object.entries(
-    config.judge_timeout_ms_by_seat,
-  )) {
-    // A seat that is not in models.judges is a typo or a leftover; it would be ignored without a word.
-    if (!Object.hasOwn(config.models.judges, seat))
-      errors.push(
-        `judge_timeout_ms_by_seat.${seat}: no such judge seat in models.judges (remove the entry)`,
-      );
-    checkTimeout(timeoutMs, `judge_timeout_ms_by_seat.${seat}`);
-  }
+  checkBySeat(config, 'judge_timeout_ms_by_seat', config.judge_timeout_ms_by_seat, checkTimeout, errors);
   const checkOutputTokens = (value, settingPath) => {
-    if (
-      !Number.isInteger(value) ||
-      value < MIN_OUTPUT_TOKENS ||
-      value > MAX_OUTPUT_TOKENS
-    )
+    if (!Number.isInteger(value) || value < MIN_OUTPUT_TOKENS || value > MAX_OUTPUT_TOKENS)
       errors.push(
         `${settingPath}: must be a whole number of tokens from ${MIN_OUTPUT_TOKENS} to ${MAX_OUTPUT_TOKENS}`,
       );
   };
   checkOutputTokens(config.judge_max_output_tokens, 'judge_max_output_tokens');
-  for (const [seat, tokens] of Object.entries(
-    config.judge_max_output_tokens_by_seat,
-  )) {
-    // A seat that is not in models.judges is a typo or a leftover; it would be ignored without a word.
-    if (!Object.hasOwn(config.models.judges, seat))
-      errors.push(
-        `judge_max_output_tokens_by_seat.${seat}: no such judge seat in models.judges (remove the entry)`,
-      );
-    checkOutputTokens(tokens, `judge_max_output_tokens_by_seat.${seat}`);
-  }
+  checkBySeat(config, 'judge_max_output_tokens_by_seat', config.judge_max_output_tokens_by_seat, checkOutputTokens, errors);
   const checkJudgeConcurrency = (value, settingPath) => {
     if (!Number.isInteger(value) || value < 1 || value > MAX_JUDGE_CONCURRENCY)
       errors.push(
@@ -245,16 +246,20 @@ function validateSettings(config, errors) {
     errors.push(
       'judge_concurrency_by_seat: must be an object of seat concurrencies',
     );
-  else
-    for (const [seat, width] of Object.entries(
-      config.judge_concurrency_by_seat,
-    )) {
-      if (!Object.hasOwn(config.models.judges, seat))
-        errors.push(
-          `judge_concurrency_by_seat.${seat}: no such judge seat in models.judges (remove the entry)`,
-        );
-      checkJudgeConcurrency(width, `judge_concurrency_by_seat.${seat}`);
-    }
+  else checkBySeat(config, 'judge_concurrency_by_seat', config.judge_concurrency_by_seat, checkJudgeConcurrency, errors);
+}
+
+/** Every value check after the key structure, in a fixed order: each step appends its messages to `errors`. */
+function validateSettings(config, errors) {
+  validateModels(config, errors);
+  validateSpendAndAws(config, errors);
+  validateJudgeLimits(config, errors);
+  validateRunnerSettings(config, errors);
+  validateRerunSettings(config, errors);
+}
+
+/** The price estimates, the runner profile and the subject and checklist concurrency. */
+function validateRunnerSettings(config, errors) {
   for (const [callKind, price] of Object.entries(
     config.estimate_usd_per_call,
   )) {
@@ -278,7 +283,6 @@ function validateSettings(config, errors) {
   const width = config.checklist_concurrency;
   if (!Number.isInteger(width) || width < 1 || width > MAX_CHECKLIST_CONCURRENCY)
     errors.push(`checklist_concurrency: must be a whole number from 1 to ${MAX_CHECKLIST_CONCURRENCY}`);
-  validateRerunSettings(config, errors);
 }
 
 /**
