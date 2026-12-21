@@ -67,7 +67,7 @@ against_worktree() {
 
 main() {
   local dry=0 cap="" set=pilot reviewer="" only="" redo="" work lock repo skill src_dir default_cap rc=0 ledger
-  local against="" root bjs calls_per=2 rewrite=0 rb redo_args="" vote=0
+  local against="" root bjs calls_per=2 rewrite=0 rb redo_args="" vote=0 failed="" code
   local -a extra skills mode redo_batches=()
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -146,10 +146,10 @@ main() {
     for rb in "${redo_batches[@]}"; do [ "${rb%%:*}" != "$skill" ] || mode+=(--redo-batch "${rb##*:}"); done
     [ "$vote" = 0 ] || mode+=(--vote)
     node "$bjs" cap skill-author --skill "$skill" "${mode[@]}" \
-      --work "$work/$skill" --out "$work/reviewed" "${extra[@]}" < /dev/null || rc=$?
+      --work "$work/$skill" --out "$work/reviewed" "${extra[@]}" < /dev/null || { code=$?; rc=$code; failed+=" $skill (exit $code)"; }
   done
   [ "$dry" = 1 ] && echo "dry run done (up to $((calls_per * ${#skills[@]})) calls); the paid command is: bash $here/run-skill-review.sh --set $set$([ "$vote" = 0 ] || echo ' --vote')${only:+ --skill $only}${redo:+ --redo $redo}${redo_args}${against:+ --against $against}$([ "$rewrite" = 0 ] || echo ' --rewrite-gone') --cap-credits $cap"
-  echo "ledger: $ledger; reviewed drafts: $work/reviewed"
+  echo "ledger: $ledger; reviewed drafts: $work/reviewed"; [ -z "$failed" ] || echo "STOP (skill-author): failed:${failed}; exit 3 = a reply could not be read (a rerun asks it again), 2 = nothing written or a check failed, 9 = a seat outage"
   return "$rc"
 }
 

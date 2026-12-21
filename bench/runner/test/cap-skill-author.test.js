@@ -298,6 +298,32 @@ test('a batch write that fails its repair too goes to the replacement round, whi
   assert.equal(r.calls().length, n, 'a rerun reads the replacement back');
 });
 
+// 12-21 02:11 row 71b: adversarial-code-review-pass-integrity's a.fix reply was prose with no JSON ("Looking at the
+// failed tasks, each needs one additional check ..."), and the skill stopped with exit 3. The fix now gets one repair:
+// the same prompt, the reply and why it failed, asking for the JSON object only. No hand edit.
+test('a fix reply that is prose goes back once to the writer as a.fix.repair1, asking for JSON only, and the skill is written', (t) => {
+  const r = rig(t);
+  const prompts = path.join(r.root, 'prompts.jsonl');
+  const env = { FAKE_KP_LOG: r.log, FAKE_KP_FAIL: 'demo-check-a-1', FAKE_KP_BROKEN_FIRST: 'skill-fix:1', FAKE_KP_COUNTER: path.join(r.root, 'count'), FAKE_KP_PROMPT_LOG: prompts };
+  const res = withEnv(env, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.equal(res.status, 'written', JSON.stringify(res));
+  const steps = path.join(r.paid.workDir, 'steps');
+  assert.ok(fs.existsSync(path.join(steps, 'a.fix.bad-1.json')) && fs.existsSync(path.join(steps, 'a.fix.repair1.json')));
+  const fixes = fs.readFileSync(prompts, 'utf8').trim().split('\n').map((l) => JSON.parse(l).prompt).filter((p) => p.startsWith('You fix'));
+  assert.equal(fixes.length, 2, 'the fix and its one repair');
+  assert.match(fixes[1].replace(/\s+/g, ' '), /Your last reply could not be used\. .*Reply with the JSON object only, with no words before or after it/);
+  const n = r.calls().length;
+  withEnv({ FAKE_KP_LOG: r.log }, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid }));
+  assert.equal(r.calls().length, n, 'a rerun reads the repair back');
+});
+
+test('a fix whose repair is prose too stops the skill with the reply named, after 2 fix calls', (t) => {
+  const r = rig(t);
+  const env = { FAKE_KP_LOG: r.log, FAKE_KP_FAIL: 'demo-check-a-1', FAKE_KP_BROKEN_FIRST: 'skill-fix:2', FAKE_KP_COUNTER: path.join(r.root, 'count') };
+  assert.throws(() => withEnv(env, () => authorSkill({ skill: SKILL, repo: r.repo, out: r.out, paid: r.paid })), /a\.fix\.repair1: the reply of glm-5 could not be read/);
+  assert.equal(r.calls().filter((c) => c === 'glm-5 skill-fix').length, 2);
+});
+
 test('a batch whose write, repair and replacement all fail to read stops the skill, and nothing is written', (t) => {
   const r = rig(t);
   const env = { FAKE_KP_LOG: r.log, FAKE_KP_BROKEN_FIRST: 'skill-write:3', FAKE_KP_COUNTER: path.join(r.root, 'count') };

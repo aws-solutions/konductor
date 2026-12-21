@@ -269,7 +269,7 @@ function authorBatch({ batch, ctx, call, avoid, prior = [] }) {
   if (!failed.length) return { tasks: drafts, dropped: [], fixed: [] };
   const failedIds = failed.map((x) => x.id);
   const withNotes = drafts.filter((t) => failedIds.includes(t.id)).map((t) => ({ ...t, note: failed.find((x) => x.id === t.id).note }));
-  const fixes = call(`${batch}.fix`, WRITER, fixPrompt(skillMd, ruleSet.rules, withNotes, ctx.skill), (j) => readTasks(j, failedIds));
+  const fixes = fixWithRepair(call, ctx.steps, batch, fixPrompt(skillMd, ruleSet.rules, withNotes, ctx.skill), (j) => readTasks(j, failedIds));
   const rechecks = call(`${batch}.recheck`, REVIEWER, reviewPrompt(skillMd, ruleSet.rules, fixes), (j) => readReviews(j, failedIds));
   const fixedById = new Map(fixes.map((t) => [t.id, t]));
   const merged = drafts.map((t) => fixedById.get(t.id) ?? t);
@@ -394,8 +394,25 @@ const retryPrompt = (first, reason, text) => [
   first, '',
   'Your last reply could not be used. Its problems:', String(reason), '',
   'Your last reply:', String(text ?? '').slice(0, 20000), '',
-  'Reply again with the whole JSON object, with every problem fixed.',
+  'Reply again with the whole JSON object, with every problem fixed. Reply with the JSON object only, with no words',
+  'before or after it: do not describe the changes, make them.',
 ].join('\n');
+
+/**
+ * A fix with one repair by the same writer (12-21: a.fix of row 71b was prose with no JSON): an unreadable reply goes
+ * back once with its problems; a repair that cannot be read either throws, so a rerun asks again. A saved repair is
+ * read back first. No hand edit.
+ */
+function fixWithRepair(call, steps, batch, prompt, parse) {
+  const [first, repair] = [`${batch}.fix`, `${batch}.fix.repair1`];
+  if (fs.existsSync(path.join(steps, `${repair}.json`))) return call(repair, WRITER, prompt, parse);
+  try {
+    return call(first, WRITER, prompt, parse);
+  } catch (e) {
+    if (!(e instanceof ReplyUnreadable)) throw e;
+    return call(repair, WRITER, retryPrompt(prompt, e.reason, e.text), parse);
+  }
+}
 const repairPrompt = (skillMd, reason, text) => retryPrompt(rulesPrompt(skillMd), reason, text);
 
 /** The step names of a batch write and its one repair. */

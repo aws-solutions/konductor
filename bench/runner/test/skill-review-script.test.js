@@ -142,6 +142,18 @@ test('without --against the running checkout is the root, and a failing run stil
   assert.equal(fs.readdirSync(d).filter((f) => f.startsWith('skill-review-against')).length, 0);
 });
 
+// 12-21 03:20 row 71b: a skill's unreadable a.fix reply ended the set with exit 3, and the row record's stop line was
+// the "ledger:" echo, which named no skill. A failed skill is now named in a last STOP line with what its exit means.
+test('a skill that fails names it in a STOP line, last, with its exit code and what the code means', (t) => {
+  const d = mkScratch('skill-review-');
+  t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  const r = run(['--set', 'michael21', '--skill', 'status-reporting', '--dry-run'], { KP_REVIEW_WORK: path.join(d, 'w'), BENCH_JS: stubBench(d), TMPDIR: d, STUB_FAIL: '1' });
+  if (/no kiro-cli file|not the pinned kiro-cli/.test(r.stdout)) return t.skip('the pinned kiro-cli is not on this host');
+  assert.equal(r.status, 3);
+  const last = r.stdout.trim().split('\n').pop();
+  assert.match(last, /^STOP \(skill-author\): failed: status-reporting \(exit 3\); exit 3 = a reply could not be read \(a rerun asks it again\)/);
+});
+
 test('--against with a ref git does not know exits 64 and leaves no worktree', (t) => {
   const d = mkScratch('skill-review-');
   t.after(() => fs.rmSync(d, { recursive: true, force: true }));
