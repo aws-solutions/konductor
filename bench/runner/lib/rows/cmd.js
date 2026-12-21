@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { loadRegistry, rowsFilePath, checkoutDir } = require('./registry.js');
-const { listProcs, rowStates, writeRecord, procStart, stateDir } = require('./state.js');
+const { baselinesWhy, listProcs, rowStates, writeRecord, procStart, stateDir } = require('./state.js');
 const { buildCommands, awsProfileProblem } = require('./command.js');
 const { fetchPin, pinTree } = require('./pin.js');
 const { signinLine } = require('./signin.js');
@@ -89,6 +89,9 @@ function refusals(row, { ws, rows, states }, opts) {
   const out = [];
   if (st.state === 'running') out.push(`row ${row.id} is already running (pid ${st.pid})`);
   if (st.state === 'done' && !opts.again) out.push(`row ${row.id} is already done; run it again with --again`);
+  // A rerun of a done row must still find the baselines it needs (12-21: 56-b1 and 56-b2 again on the old baselines).
+  const baselines = st.state === 'done' && opts.again ? baselinesWhy(row, ws) : null;
+  if (baselines) out.push(baselines);
   if (['locked', 'waiting', 'superseded'].includes(st.state)) out.push(st.why);
   if (!row.script) out.push(`row ${row.id} has no start line`);
   const other = busyRow(row, rows, states);

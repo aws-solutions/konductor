@@ -446,16 +446,18 @@ test('--trial-limit sets the per-trial kill and the reserve', () => {
   assert.equal(r.run(['--cap', '100', '--reps', '2', '--dry-run']).code, 64, '--reps needs a task list file');
 });
 
-test('rows 72a and 72: the Terminal-Bench pilot 2 rows are not approved (run-row refuses a start), and their task list holds 20 picked tasks', () => {
+test('rows 72a (approved 12-21) and 72 (not approved, so run-row refuses a start), and their task list holds 20 picked tasks', () => {
   const rows = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'rows.json'), 'utf8')).rows;
   const dry = rows.find((x) => x.id === '72a');
   const full = rows.find((x) => x.id === '72');
   const { rowStates } = require('../lib/rows/state.js');
+  // 12-21 20:26 the owner approved 72a at 100 credits; 72 waits for its new price from 72a's trials.
+  assert.equal(dry.approved, "owner 12-21 20:26 UTC: 'Approve row 72a at 100 credits'");
+  assert.ok(!full.approved, 'row 72 waits for the owner');
+  assert.equal(rowStates([full], { ws: mkScratch('hp-rows-'), procs: [] }).get(full.id).state, 'locked');
   for (const row of [dry, full]) {
     assert.ok(row, 'row exists');
     assert.equal(row.script, 'bench/ops/workspace/run-harbor-pilot.js');
-    assert.ok(!row.approved, `row ${row.id} waits for the owner`);
-    assert.equal(rowStates([row], { ws: mkScratch('hp-rows-'), procs: [] }).get(row.id).state, 'locked');
     assert.ok(row.args.includes('--tasks') && row.planArgs.includes('--dry-run'));
     assert.match(row.env.HP_DIR, /-pilot-2$/, 'its own folder and ledger, not row 70\'s default one');
   }

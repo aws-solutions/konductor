@@ -11,6 +11,7 @@ const path = require('node:path');
 const { readJsonOrNull, readTextOrNull } = require('../util.js');
 const { checkoutDir, expand } = require('./registry.js');
 const { pinReason } = require('./pin.js');
+const { baselineNotReady } = require('../../../core/baseline-gate.js');
 
 const stateDir = (ws) => path.join(ws, 'reports', 'rows');
 
@@ -196,8 +197,24 @@ function waitingFor(row, ctx, done) {
   const open = (row.needs || []).filter((n) => !done.has(n));
   const file = (row.needsFile || []).find((f) => !fileReady(f, row, ctx));
   const pin = row.pinSkills && !ctx.overrideMerged ? pinReason(row, ctx.ws, ctx.git) : null;
-  const why = [open.length ? `waits for row ${open.join(', ')}` : null, file ? `waits for: ${file.why}` : null, pin].filter(Boolean);
+  const why = [open.length ? `waits for row ${open.join(', ')}` : null, file ? `waits for: ${file.why}` : null, pin, baselinesWhy(row, ctx.ws)].filter(Boolean);
   return why.length ? why.join('; ') : null;
+}
+
+/**
+ * A row with needsBaselines {why}: null when every skill of its `--skills` lists (args and each entries) has, in the row's own
+ * checkout, a baseline no Claude model wrote (d475.js) that is signed off for its current bytes (baselinefreeze.js signoffWhy);
+ * else `waits for: <why>: N of M skills not ready in <checkout> (<skill>: <reason>; ...)`. Run-row --again is gated the same.
+ */
+function baselinesWhy(row, ws) {
+  if (!row.needsBaselines) return null;
+  const co = checkoutDir(row, ws);
+  const lists = [row.args || [], ...(row.each || [])].flatMap((a) => a.flatMap((x, i) => (a[i - 1] === '--skills' ? x.split(',') : [])));
+  const skills = [...new Set(lists)];
+  const dir = path.join(co, 'bench', 'baselines');
+  const signoffsFile = path.join(co, 'bench', 'cap', 'baseline-signoffs.json');
+  const bad = skills.map((s) => { const w = baselineNotReady(dir, s, signoffsFile); return w ? `${s}: ${w}` : null; }).filter(Boolean);
+  return bad.length ? `waits for: ${row.needsBaselines.why}: ${bad.length} of ${skills.length} skills not ready in ${co} (${bad.slice(0, 3).join('; ')}${bad.length > 3 ? '; ...' : ''})` : null;
 }
 
 /**
@@ -234,4 +251,4 @@ function rowStates(rows, ctx0) {
   return out;
 }
 
-module.exports = { listProcs, rowStates, runningProc, lockHolder, procStart, ppidOf, readRecord, writeRecord, stateDir, fileReady };
+module.exports = { baselinesWhy, listProcs, rowStates, runningProc, lockHolder, procStart, ppidOf, readRecord, writeRecord, stateDir, fileReady };

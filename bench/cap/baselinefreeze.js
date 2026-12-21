@@ -22,17 +22,9 @@ const { readJsonFile } = require('./checkedjson.js');
 
 const SIGNOFFS_FILE = path.join(__dirname, 'baseline-signoffs.json');
 
-/**
- * The digest of one skill folder: sha256 over a "<file> <sha256 of its bytes>" line per file, in name order. It covers
- * the bytes on disk, not the manifest, so it is the same in the draft folder and once frozen.
- * @returns {{ sha256: string, files: { file: string, sha256: string }[] }}
- */
-function folderDigest(dir, skill) {
-  const folder = path.join(dir, skill);
-  if (!fs.existsSync(folder)) throw new Error(`no baseline folder for ${skill} in ${dir}`);
-  const files = fs.readdirSync(folder).sort().map((f) => ({ file: f, sha256: sha256(fs.readFileSync(path.join(folder, f))) }));
-  return { sha256: sha256(files.map((f) => `${f.file} ${f.sha256}\n`).join('')), files };
-}
+// The digest of one skill folder (core/baseline-gate.js): sha256 over a "<file> <sha256 of its bytes>" line per file, in
+// name order. It covers the bytes on disk, not the manifest, so it is the same in the draft folder and once frozen.
+const { folderDigest } = require('../core/baseline-gate.js');
 
 /** The recorded sign-offs, { <skill>: { sha256, by, date, from } }; empty when the file does not exist. */
 function readSignoffs(file = SIGNOFFS_FILE) {

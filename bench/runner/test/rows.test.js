@@ -116,7 +116,8 @@ test('rows 71 and 71b (D-475) carry the owner\'s 12-18 approval: part 1, then pa
   assert.deepEqual(b.caps, [{ via: 'fixed', value: 2750, unit: 'credits' }]);
   assert.match(by('45b').superseded, /rows 71 and 71b/);
   assert.deepEqual(by('56-b3').needs, ['66', '71b']);
-  assert.deepEqual(loadRegistry(REAL_ROWS).order, ['70', '71', '71b', '66', '67', '56-b3']);
+  // 12-21: row 72a (approved 20:26) runs after 56-b3.
+  assert.deepEqual(loadRegistry(REAL_ROWS).order, ['70', '71', '71b', '66', '67', '56-b3', '72a']);
   assert.match(r.note, /D-475/);
   const s = setUp([row('71', { approved: null })]);
   assert.equal(cmdRunRow({ _: ['71'] }, s.deps), 1);
@@ -415,6 +416,64 @@ test('a needsFile with contains and after waits until the file holds the text an
   assert.equal(why().state, 'waiting', 'written before row a ended');
   fs.utimesSync(file, new Date('2026-12-17T07:00:00Z'), new Date('2026-12-17T07:00:00Z'));
   assert.equal(why().state, 'ready');
+});
+
+// 12-21 20:25: run-row 56-b3 started from r56-bench (5f25c05f5) on the old Claude-written baselines, before the owner signed
+// the d475 re-authored ones. A row with needsBaselines waits until every skill of its --skills lists has, in the row's own
+// checkout, a baseline no Claude model wrote (d475.js) that is signed off for its current bytes (baselinefreeze.js).
+function baselineCheckout(ws, skills, { model = 'claude-sonnet-4', signed = false } = {}) {
+  const co = path.join(ws, 'worktrees', 'co');
+  const w = (rel, text) => { fs.mkdirSync(path.dirname(path.join(co, rel)), { recursive: true }); fs.writeFileSync(path.join(co, rel), text); };
+  w('bench/runner/test/baselines-stale-allow.json', JSON.stringify({ skills: [] }));
+  const { folderDigest } = require('../../cap/baselinefreeze.js');
+  const signoffs = {};
+  for (const s of skills) {
+    w(`skills/${s}/SKILL.md`, `# ${s}\n`);
+    w(`bench/baselines/${s}/tasks-a.json`, JSON.stringify({ model, scenarios: [] }));
+    if (signed) signoffs[s] = { sha256: folderDigest(path.join(co, 'bench', 'baselines'), s).sha256, by: 'owner', date: '2026-12-21', from: 'x' };
+  }
+  w('bench/cap/baseline-signoffs.json', JSON.stringify({ format_version: 1, signoffs }));
+}
+
+test('needsBaselines: a row waits until each of its skills has a signed, non-Claude baseline in its own checkout; --plan and --again refuse too', () => {
+  const gate = { why: 'the d475 baselines signed and frozen in this checkout' };
+  const each = [['pairs', '--skills', 'alpha,beta', '--run', 'r1'], ['judge', '--skills', 'alpha,beta', '--run', 'r1']];
+  const s = setUp([row('b3', { needsBaselines: gate, each, args: ['{each}'], planArgs: ['{each}', '--dry-run'] })]);
+  const state = () => rowStates(loadRows(s.rowsFile), { ws: s.ws, procs: [] }).get('b3');
+  baselineCheckout(s.ws, ['alpha', 'beta'], { signed: true });
+  assert.equal(state().state, 'waiting', 'signed, but still Claude-written');
+  assert.match(state().why, /the d475 baselines signed and frozen in this checkout: 2 of 2 skills not ready in .*worktrees\/co \(alpha: a Claude model wrote its baseline/);
+  baselineCheckout(s.ws, ['alpha', 'beta'], { model: 'glm-5' });
+  assert.match(state().why, /2 of 2 skills not ready .*alpha: its baseline is not signed off/);
+  baselineCheckout(s.ws, ['alpha', 'beta'], { model: 'glm-5', signed: true });
+  fs.appendFileSync(path.join(s.ws, 'worktrees', 'co', 'bench', 'baselines', 'beta', 'tasks-a.json'), '\n');
+  assert.match(state().why, /1 of 2 skills not ready .*beta: its baseline was signed off for other bytes/);
+  baselineCheckout(s.ws, ['alpha', 'beta'], { model: 'glm-5' });
+  assert.equal(cmdRunRow({ _: ['b3'] }, s.deps), 1);
+  assert.equal(s.calls.length, 0, 'nothing starts');
+  s.lines.length = 0;
+  cmdRunRow({ _: ['b3'], plan: true }, s.deps);
+  assert.match(s.lines.join('\n'), /a start would refuse: waits for: the d475 baselines signed and frozen/);
+  baselineCheckout(s.ws, ['alpha', 'beta'], { model: 'glm-5', signed: true });
+  assert.equal(state().state, 'ready');
+  // A done row run again (--again) is gated the same way.
+  writeRecord(s.ws, 'b3', { exit: 0 });
+  baselineCheckout(s.ws, ['alpha'], { signed: true });
+  s.lines.length = 0;
+  s.calls.length = 0;
+  assert.equal(cmdRunRow({ _: ['b3'], again: true }, s.deps), 1);
+  assert.match(s.lines.join('\n'), /2 of 2 skills not ready .*alpha: a Claude model wrote its baseline/);
+  assert.equal(s.calls.length, 0);
+});
+
+test('rows 56-b1, 56-b2, 56-b2f and 56-b3 wait for the d475 baselines in their own checkout; row 72a is approved at 100 credits and queued after 56-b3', () => {
+  const reg = loadRegistry(REAL_ROWS);
+  for (const id of ['56-b1', '56-b2', '56-b2f', '56-b3']) assert.match(reg.rows.find((x) => x.id === id).needsBaselines.why, /d475/, id);
+  const r = reg.rows.find((x) => x.id === '72a');
+  assert.equal(r.approved, "owner 12-21 20:26 UTC: 'Approve row 72a at 100 credits'");
+  assert.deepEqual(r.caps, [{ via: 'arg', flag: '--cap', value: 100, unit: 'credits' }]);
+  assert.ok(reg.order.indexOf('72a') > reg.order.indexOf('56-b3'), 'one paid row at a time: 72a after 56-b3');
+  assert.equal(reg.rows.find((x) => x.id === '72').approved, null);
 });
 
 test('a superseded row shows superseded with its reason, is never next, and a start refuses with the reason; a row with no script cannot start', () => {

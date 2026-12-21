@@ -21,6 +21,8 @@ const path = require('node:path');
 const PART_CAPS = Object.freeze([250, 2100, 350, 50]);
 const REPO = path.join(__dirname, '..', '..');
 
+const { claudeWrote } = require('../core/baseline-gate.js');
+
 /**
  * The Claude-written skills by part, each sorted by name.
  * @param {string} repo the repository root (its bench/baselines, stale list and sign-offs are read)
@@ -30,9 +32,7 @@ function claudeWrittenParts(repo = REPO) {
   const dir = path.join(repo, 'bench', 'baselines');
   const stale = new Set(JSON.parse(fs.readFileSync(path.join(repo, 'bench', 'runner', 'test', 'baselines-stale-allow.json'), 'utf8')).skills);
   const signed = JSON.parse(fs.readFileSync(path.join(repo, 'bench', 'cap', 'baseline-signoffs.json'), 'utf8')).signoffs;
-  const isClaude = (skill) => fs.readdirSync(path.join(dir, skill))
-    .some((f) => /^tasks-.*\.json$/.test(f) && !f.endsWith('.buckets.json')
-      && /claude|anthropic/i.test(String(JSON.parse(fs.readFileSync(path.join(dir, skill, f), 'utf8')).model)));
+  const isClaude = (skill) => claudeWrote(dir, skill);
   // A baseline whose skill no longer ships (no skills/<s>/SKILL.md; 12-18: dynamodb-validation) has nothing to re-author.
   const ships = (s) => fs.existsSync(path.join(repo, 'skills', s, 'SKILL.md'));
   const skills = fs.readdirSync(dir).sort().filter((s) => fs.statSync(path.join(dir, s)).isDirectory() && ships(s) && isClaude(s));
