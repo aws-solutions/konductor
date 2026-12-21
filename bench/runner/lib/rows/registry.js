@@ -5,7 +5,8 @@
 // its checkout, script, fixed env, caps and the owner's approval, what must finish first, and how to tell it is running or done.
 //
 // Row fields: id, title, paid (default true), checkout (folder under <workspace>/worktrees), script (path in that checkout),
-// args and planArgs ({caps} and {each} are replaced), prep {args, planArgs} (a free owner step before a start, such as cutting
+// args and planArgs ({caps} and {each} are replaced), againArgs (added by run-row --again, to the plan too: a fresh round
+// for a script that would otherwise resume; a queue ID:again entry needs them), prep {args, planArgs} (a free owner step before a start, such as cutting
 // and signing a release again; `run-row <id> --prep`, its dry run with --plan), continueOnExit (exit codes of an `each` entry that do not stop the row), env ({WS} and {CO} are replaced), caps [{via: arg|env|fixed, flag|name,
 // value, unit}], expected [{value, unit}] (the expected spend, beside the caps in `run-queue --plan`), approved (who approved the caps; null refuses a start), needs [row ids], needsFile [{path, why, contains?, after?, make?}] (contains: text the file must hold; after: a row id whose run record must have ended before the file was last written; make {checkout?, script, args}: the free, deterministic step that writes it, which `run-queue` runs when the file is not ready), blocked
 // (a reason that refuses a start), superseded (the row that replaced it; shown, never started), a row with no script is shown
@@ -57,6 +58,7 @@ function checkRow(r, ids) {
     if (f.make !== undefined && !(typeof f.make.script === 'string' && strs(f.make.args)))
       throw new Error(`row ${r.id}: a needsFile make must be {checkout?, script, args: [strings]}, a free step with no model call`);
   }
+  if (r.againArgs !== undefined && !strs(r.againArgs)) throw new Error(`row ${r.id}: againArgs must be a list of strings`);
   if (r.prep !== undefined && !(strs(r.prep.args) && (r.prep.planArgs === undefined || strs(r.prep.planArgs))))
     throw new Error(`row ${r.id}: prep must be {args: [strings], planArgs: [strings]} (planArgs optional)`);
 }

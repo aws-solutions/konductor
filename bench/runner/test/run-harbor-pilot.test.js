@@ -288,6 +288,45 @@ test('a void line takes back an earlier settle: it counts nothing and its trial 
   assert.equal(r.calls().filter(isTrial).length, 4);
 });
 
+// 12-21 00:19 row 70 --again: every trial said "done before, skipped" and it exited 0, so the konductor fix never ran.
+test('--again sets the old jobs and records aside with a note, books a round line, and runs all 4 trials fresh', () => {
+  const r = rig();
+  assert.equal(r.run(['--cap', '25']).code, 0);
+  const before = r.ledger();
+  const dry = r.run(['--cap', '25', '--again', '--dry-run']);
+  assert.equal(dry.code, 0, dry.out);
+  assert.match(dry.out, /--again: a new round: the 4 trials run fresh; spend so far 8 still counts/);
+  assert.deepEqual(r.ledger(), before, 'a dry run writes nothing');
+  assert.ok(fs.existsSync(path.join(r.dir, 'hp', 'jobs', 'hello-world-konductor')), 'a dry run moves nothing');
+  const p = r.run(['--cap', '25', '--again']);
+  assert.equal(p.code, 0, p.out);
+  assert.doesNotMatch(p.out, /done before, skipped/);
+  assert.equal(r.calls().filter(isTrial).length, 8, 'all 4 trials ran again');
+  const after = r.ledger();
+  assert.deepEqual(after.slice(0, before.length), before, 'the old ledger lines are kept as they were');
+  const round = after[before.length];
+  assert.equal(round.type, 'round');
+  assert.match(round.note, /--again: the 4 earlier trials \(8 credits\) are set aside in /);
+  const aside = path.join(r.dir, 'hp', 'set-aside', fs.readdirSync(path.join(r.dir, 'hp', 'set-aside'))[0]);
+  assert.equal(round.setAside, aside);
+  for (const sub of ['jobs/hello-world-konductor', 'records/fix-git-vanilla', 'NOTE.md']) assert.ok(fs.existsSync(path.join(aside, sub)), sub);
+  assert.match(fs.readFileSync(path.join(aside, 'NOTE.md'), 'utf8'), /never deleted/);
+  assert.match(p.out, /pilot 1 done: 16 credits of 25/, 'the cap counts the old round too');
+  assert.equal(r.run(['--cap', '25']).code, 0);
+  assert.equal(r.calls().filter(isTrial).length, 8, 'a plain rerun after the round resumes it and repeats nothing');
+});
+
+test('under --again the old spend still counts against the cap', () => {
+  const r = rig();
+  assert.equal(r.run(['--cap', '25']).code, 0);
+  const p = r.run(['--cap', '15', '--again']);
+  assert.equal(p.code, 3, p.out);
+  assert.match(p.out, /STOP: the next trial could pass the cap: spent 10 \+ reserve 5\.5 > 15/);
+  assert.equal(r.calls().filter(isTrial).length, 5);
+  const row70 = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'ops', 'rows.json'), 'utf8')).rows.find((x) => x.id === '70');
+  assert.deepEqual(row70.againArgs, ['--again'], 'run-row 70 --again hands the pilot --again');
+});
+
 // 12-18 row 70: the konductor arm installed konductor, but its chat named no agent, so Kiro ran its default agent
 // (session agentType default-v2, 0 context-file tokens) in both arms: the pair compared vanilla with vanilla.
 test('the konductor arm chats with --agent konductor, the vanilla arm names no agent', () => {

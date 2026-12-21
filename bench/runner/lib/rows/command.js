@@ -32,16 +32,18 @@ function rowEnv(row, ws, overrides) {
 }
 
 /**
- * The invocations of a row, in order: one, or one per `each` entry. plan picks planArgs (the free check) over args.
+ * The invocations of a row, in order: one, or one per `each` entry. plan picks planArgs (the free check) over args;
+ * again adds againArgs.
  * overrides: {flag: value}, each flag named in the row's `overrides` table (a whole number, given to the script as that env var).
  */
-function buildCommands(row, { ws, plan, prep, overrides }) {
+function buildCommands(row, { ws, plan, prep, overrides, again }) {
   const script = path.join(checkoutDir(row, ws), row.script);
   const cmd = script.endsWith('.js') ? process.execPath : 'bash';
   const env = rowEnv(row, ws, overrides);
   // A prep step (row field prep) runs once, not per `each` entry.
   if (prep) return [{ cmd, args: [script, ...expandArgs((plan ? row.prep.planArgs : row.prep.args) || [], row, ws, [])], env }];
-  const tokens = (plan ? row.planArgs : row.args) || [];
+  // run-row --again adds the row's againArgs (row 70: --again, a fresh round instead of a resume), to the plan too.
+  const tokens = [...((plan ? row.planArgs : row.args) || []), ...(again ? row.againArgs || [] : [])];
   return (row.each || [[]]).map((each) => ({ cmd, args: [script, ...expandArgs(tokens, row, ws, each)], env }));
 }
 

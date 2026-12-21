@@ -9,6 +9,8 @@
 //                                                 `nop` agent (envCheck); spends nothing and writes only its docker config
 //                                                 and <HP_DIR>/env-check; exit 1 when a check fails. A paid start runs it too.
 //   node run-harbor-pilot.js --cap 25             PAID: the 4 trials in order; a rerun resumes and repeats no finished trial
+//   node run-harbor-pilot.js --cap 25 --again     PAID: a fresh round (startRound): the old jobs and records are set aside,
+//                                                 all 4 trials run again, and the old spend still counts against the cap
 //
 // Spend: the row's own ledger (<HP_DIR>/ledger.jsonl), not Harbor. Before each trial the spend so far plus a reserve of
 // 1.1 x the larger of the per-trial limit and the largest charge so far must fit the cap, or the pilot stops (exit 3).
@@ -103,11 +105,31 @@ const book = (entry) => { fs.mkdirSync(DIR, { recursive: true }); fs.appendFileS
  */
 function spendState() {
   const settles = [];
+  // A `round` line (--again) starts a fresh round: earlier trials are no longer done, but their credits still count.
+  let since = 0;
   for (const e of readLedger()) {
     if (e.type === 'settle') settles.push(e);
-    else if (e.type === 'void') for (let i = settles.length - 1; i >= 0; i -= 1) if (settles[i].id === e.id) settles.splice(i, 1);
+    else if (e.type === 'round') since = settles.length;
+    else if (e.type === 'void') for (let i = settles.length - 1; i >= 0; i -= 1) if (settles[i].id === e.id) { settles.splice(i, 1); if (i < since) since -= 1; }
   }
-  return { spent: round(settles.reduce((s, e) => s + e.credits, 0)), largest: Math.max(0, ...settles.map((e) => e.credits)), done: new Set(settles.filter((e) => !e.failed).map((e) => e.id)) };
+  return { spent: round(settles.reduce((s, e) => s + e.credits, 0)), largest: Math.max(0, ...settles.map((e) => e.credits)), done: new Set(settles.slice(since).filter((e) => !e.failed).map((e) => e.id)) };
+}
+
+/**
+ * --again (run-row 70 --again): moves the earlier round's Harbor jobs and session records to <HP_DIR>/set-aside/<stamp>/
+ * with a NOTE.md (never deleted), and books a `round` line, so all 4 trials run fresh while the old spend still counts.
+ */
+function startRound() {
+  const { spent } = spendState();
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const aside = path.join(DIR, 'set-aside', stamp);
+  fs.mkdirSync(aside, { recursive: true, mode: 0o700 });
+  const moved = ['jobs', 'records'].filter((d) => fs.existsSync(path.join(DIR, d)));
+  for (const d of moved) fs.renameSync(path.join(DIR, d), path.join(aside, d));
+  const note = `--again: the ${TRIALS.length} earlier trials (${spent} credits) are set aside in ${aside}; their credits still count against the cap, and all ${TRIALS.length} trials run fresh`;
+  fs.writeFileSync(path.join(aside, 'NOTE.md'), `# Row 70 round set aside ${stamp}\n\n${note}.\nMoved here: ${moved.join(', ') || 'nothing'}. The ledger keeps every earlier line. These files are kept, never deleted.\n`);
+  book({ type: 'round', note, setAside: aside, spentBefore: spent });
+  say(note);
 }
 
 /**
@@ -331,10 +353,13 @@ async function main(argv) {
   if (!env.KONDUCTOR_WS) die(64, 'set KONDUCTOR_WS (the workspace)');
   const i = argv.indexOf('--cap');
   const cap = i < 0 ? NaN : Number(argv[i + 1]);
-  if (!(cap > 0) || argv.some((a, j) => a.startsWith('--') && !['--cap', '--dry-run'].includes(a) && j !== i + 1)) die(64, 'usage: node run-harbor-pilot.js --cap CREDITS [--dry-run]');
+  if (!(cap > 0) || argv.some((a, j) => a.startsWith('--') && !['--cap', '--dry-run', '--again'].includes(a) && j !== i + 1)) die(64, 'usage: node run-harbor-pilot.js --cap CREDITS [--again] [--dry-run]');
+  const again = argv.includes('--again');
+  if (again && argv.includes('--dry-run')) say(`--again: a new round: the ${TRIALS.length} trials run fresh; spend so far ${spendState().spent} still counts`);
   const failed = plan(cap);
   if (argv.includes('--dry-run')) { if (failed) die(1, `dry run: a start would stop: ${failed} check(s) failed above`); return; }
   if (failed) die(1, `STOP: not started: ${failed} check(s) failed above`);
+  if (again) startRound();
   await paid(cap);
 }
 

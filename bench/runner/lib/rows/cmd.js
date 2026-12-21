@@ -254,7 +254,7 @@ function cmdRunRow(opts, deps = {}) {
     }
     if (opts.parallel !== undefined && !(row.overrides || {}).parallel) return refuse([`row ${row.id} has no --parallel override`]);
     if (opts.prep) return runPrep(row, c, opts, { ...deps, out }, refuse);
-    const cmds = row.blocked || !row.script ? [] : buildCommands(row, { ws: c.ws, plan: Boolean(opts.plan), overrides: opts.parallel === undefined ? {} : { parallel: opts.parallel } });
+    const cmds = row.blocked || !row.script ? [] : buildCommands(row, { ws: c.ws, plan: Boolean(opts.plan), again: Boolean(opts.again), overrides: opts.parallel === undefined ? {} : { parallel: opts.parallel } });
     const why = refusals(row, c, opts);
     // The job is told which approved row it runs beside, so its own one-paid-call wait lets it start (debt-paid/run.sh busy).
     const beside = c.rows.find((r) => r.id !== row.id && c.states.get(r.id).state === 'running' && mayRunBeside(row, r));

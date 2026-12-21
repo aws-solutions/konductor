@@ -49,12 +49,20 @@ function awsCheck(row) {
 /** A synchronous wait: the queue drives run-row, whose stages run with spawnSync, so nothing else runs meanwhile. */
 const sleepMs = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
+/**
+ * Why an `ID:again` entry cannot run, or null. A row whose script resumes would skip every finished step and exit 0
+ * (12-21 00:19: `70:again` skipped all 4 trials), so an again entry needs the row's againArgs to start a fresh round.
+ */
+const againProblem = (r) => (r.again && !(r.againArgs || []).length ? `row ${r.id} has no againArgs in rows.json, so its script would resume and skip every finished step` : null);
+
 function planQueue(rows, c, deps) {
   const out = deps.out;
   let worst = 0;
   rows.forEach((r, i) => {
     out(`${i + 1}. ${r.id}${r.again ? ' --again' : ''}: ${r.title}; cap ${capText(r)}; expected ${sumText(r.expected || [])}; ${r.hours ? `~${r.hours} h` : 'hours not known'}`);
     for (const f of (r.needsFile || []).filter((x) => x.make)) out(`   free step before ${r.id} when its file is not ready: ${shown(makeCommand(f, r, c.ws))}`);
+    const noAgain = againProblem(r);
+    if (noAgain) { out(`   ${noAgain}`); worst = Math.max(worst, 1); }
     worst = Math.max(worst, cmdRunRow(rowOpts(r, { plan: true }), deps));
   });
   const unknown = rows.filter((r) => !r.hours).map((r) => r.id);
@@ -144,7 +152,7 @@ function cmdRunQueue(opts, deps0 = {}) {
     const unmet = makeFiles(row, c, deps);
     if (unmet) return finish(unmet, 1);
     c = context(deps);
-    const why = refusals(row, c, { again: row.again });
+    const why = [...refusals(row, c, { again: row.again }), ...[againProblem(row)].filter(Boolean)];
     if (why.length) return finish(`row ${row.id} was refused: ${why.join('; ')}`, 1);
     const aws = (deps.aws || awsCheck)(row);
     if (aws.status !== 0) return finish(`AWS sign-in check failed before row ${row.id}: ${String(aws.stderr || aws.error?.message || '').trim().split('\n')[0]}; run mwinit`, 1);

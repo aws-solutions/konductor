@@ -154,8 +154,19 @@ test('a failed AWS sign-in check stops the queue with "run mwinit" before the ro
   assert.match(s.queue().stop, /^AWS sign-in check failed before row a: An error occurred \(ExpiredToken\).*; run mwinit/);
 });
 
+// 12-21 00:19: `70:again` reached the pilot without --again, so it resumed, skipped all 4 done trials and exited 0.
+test('an ID:again entry hands the row its againArgs; a row with none is refused, since its script would only resume', () => {
+  const s = setUp([row('d', { againArgs: ['--again'] }), row('e')]);
+  for (const id of ['d', 'e']) writeRecord(s.ws, id, { started: 'x', pid: 1, pidStart: 'old', ended: 'y', exit: 0 });
+  assert.equal(cmdRunQueue({ _: ['d:again'] }, s.deps), 0);
+  assert.deepEqual(s.spawned.map((a) => a.slice(1)), [['d', '--dry-run', '--again'], ['d', '--again']]);
+  assert.equal(cmdRunQueue({ _: ['e:again'] }, s.deps), 1);
+  assert.match(s.queue().stop, /row e was refused: row e has no againArgs in rows\.json, so its script would resume and skip every finished step/);
+  assert.equal(cmdRunQueue({ _: ['e:again'], plan: true }, s.deps), 1);
+});
+
 test('an entry ID:again runs a done row once more (run-row --again), and the plan shows it; a done row without it is refused', () => {
-  const s = setUp([row('a'), row('d')]);
+  const s = setUp([row('a'), row('d', { againArgs: ['--again'] })]);
   writeRecord(s.ws, 'd', { started: 'x', pid: 1, pidStart: 'old', ended: 'y', exit: 0 });
   assert.equal(cmdRunQueue({ _: ['a', 'd:again'], plan: true }, s.deps), 0);
   assert.match(s.lines.join('\n'), /^2\. d --again: row d; cap 10 credits/m);
