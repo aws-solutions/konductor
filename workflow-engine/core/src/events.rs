@@ -242,6 +242,10 @@ pub fn missing(from: &Progress, to: &Progress) -> Vec<EventBody> {
 /// each repeat of a tail that `to` holds in the passes of the tail and `from` has no `loop_repeat` for, in order, it
 /// gives the `blocked` event of the pass (with its `running` event when the log lacks it), then the `loop_repeat`
 /// event. The events of the pass that `to` is in follow, as for any stage. A repeat that `to` lacks is never given.
+///
+/// shortcut: the log is taken to hold the events of every stage up to the tail's pass that closes, because the runner
+/// appends after each state write, so it lags by one write. A log that lags by more is not rebuilt in order: the
+/// earlier passes of the other stages are not given. Rebuild the whole history from the passes if a log can lag more.
 pub fn missing_with_loops(from: &Progress, to: &Progress, loops: &[LoopSpan]) -> Vec<EventBody> {
     let mut bodies = Vec::new();
     let mut known = from.clone();
@@ -253,16 +257,8 @@ pub fn missing_with_loops(from: &Progress, to: &Progress, loops: &[LoopSpan]) ->
         })
     };
     for span in loops {
-        let ended = to.passes.get(&span.tail).map_or(0, Vec::len);
         let logged = known.repeats.get(&span.tail).copied().unwrap_or(0) as usize;
-        for pass in to
-            .passes
-            .get(&span.tail)
-            .into_iter()
-            .flatten()
-            .take(ended)
-            .skip(logged)
-        {
+        for pass in to.passes.get(&span.tail).into_iter().flatten().skip(logged) {
             let StageStatus::Blocked(reason) = pass.status else {
                 continue;
             };
