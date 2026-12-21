@@ -19,6 +19,9 @@ const LIMITS = [
   { limit: 150, files: benchFiles, baseline: path.join(__dirname, 'size-lint-baseline.json') },
   { limit: 130, files: benchFiles, baseline: path.join(__dirname, 'size-lint-130-baseline.json') },
   { limit: 130, files: skillBenchFiles, baseline: path.join(__dirname, 'size-lint-skill-bench-130-baseline.json') },
+  // Code grade v21 (12-21) counted 14 skill-bench functions over 100 lines for the first time; this ratchet holds them
+  // until D-480 splits them (no split while a paid run is live).
+  { limit: 100, files: skillBenchFiles, baseline: path.join(__dirname, 'size-lint-skill-bench-100-baseline.json') },
 ];
 const body = (n) => Array.from({ length: n }, (_, i) => `  x += ${i};`).join('\n');
 
