@@ -1190,8 +1190,7 @@ prompt, because a reference may not name an output of a later stage.
 
 ### Stop, resume, verify and a dead owner
 
-- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is blocked before it asks anyone, whether by the start check, a script with no usable entry or a deferred
-  gate with no terminal, logs `blocked` only and sets no `wait_ends_at`), and the run reads
+- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is blocked before it waits logs `blocked` only and sets no `wait_ends_at`), and the run reads
   `running` again once the gate passes. `answered_by` and `wait_ends_at` are kept on the stage once it has waited, until a loop reset clears them, and not on a gate kept by a resume. A
   replay adds a missing `waiting` event only for a stage that has `wait_ends_at`.
 - **Stop.** A stop acts as in [Stopping a run](#stopping-a-run), and a `waiting` run counts as `running` in the stop,
@@ -1232,7 +1231,7 @@ prompt, because a reference may not name an output of a later stage.
   keeps the typed text after a 409 and reads the run again. `capabilities` lists `answerStage`. A waiting stage carries
   `answer_open`, true when this server can take the answer, and a client draws the form only when it is true.
 - The canvas API contract takes the next minor version. It carries the two keys and the `waiting` status of a run and
-  of a stage, `wait_ends_at` (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `answered_by` on a stage, `kind`, `instruction`, `outcome`, the question names and paths and the note path of a review on a waiting stage (the form draws from them, not from
+  of a stage, `wait_ends_at` on a stage that has waited (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `answered_by` on a stage, `kind`, `instruction`, `outcome`, the question names and paths and the note path of a review on a waiting stage (the form draws from them, not from
   the file as stored), `Stage.agent` required only when `kind` is `agent`, the reasons `REJECTED` and `NEEDS_PERSON`,
   the operation `answerStage` with its codes, `stage_fields` entries and the stage `kind` values `human_review` and `human_input`. Every
   passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is

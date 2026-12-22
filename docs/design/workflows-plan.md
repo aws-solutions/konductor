@@ -1323,8 +1323,8 @@ the release-binary test asserts slice 4 until 5n.
   `human_review`.
 - **Canvas:** a stage kind choice, the gate fields, the gate mark in the graph, a form for the waiting stage and its
   countdown.
-- **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys. `getRun` and `getRunEvents` carry the
-  `waiting` status, `answer_open`, `kind`, `instruction`, `outcome`, the question names and paths and the note path flag of a waiting stage, `wait_ends_at`, `answered_by` and the two reasons. `answerStage` is added. The contract takes the next
+- **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys. `getRun` and `getRunEvents` carry the `waiting` status, `wait_ends_at`, `answered_by` and the two reasons. `getRun` also carries
+  `answer_open`, `kind`, `instruction`, `outcome`, the question names and paths and the note path of a waiting stage. `answerStage` is added. The contract takes the next
   minor version.
 - **Not doing:** typed choices, lists and yes or no questions as answers (slice 13 types); answering from a param, flag,
   environment variable or script on a real harness; a limit other than 60 minutes; showing earlier stage output inside the gate; a gate
