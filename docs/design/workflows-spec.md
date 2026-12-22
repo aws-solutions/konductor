@@ -1183,14 +1183,14 @@ no identity. A gate changes no trust rule, and the key text is part of the workf
 
 A body may hold `human_review` stages. Each pass of the body asks them again and writes their files again. `REJECTED` joins the
 reasons that repeat ([What a failure does](#what-a-failure-does)), so a `human_review` tail that is rejected with passes
-left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run. A loop body with no agent stage is `INVALID_VALUE` at the `on_fail` value, since a repeat would do no new work. When the last pass
+left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run. When the last pass
 is rejected, the stage is `LOOP_EXHAUSTED` with `halt`. The repeat lines of the next pass say `REJECTED` and carry no
 text of the person. An agent that must read the note reads the declared file, and its author writes the path in the
 prompt, because a reference may not name an output of a later stage.
 
 ### Stop, resume, verify and a dead owner
 
-- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is decided before it asks a person, by the path check, a stop seen at the start (looked for before the path check), or an unusable script entry,
+- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is decided before it asks a person, by a stop seen at the start, then the path check, then an unusable script entry,
   logs `blocked` only and sets no `wait_ends_at`; a prompt that opens with no terminal, or reaches end of input, comes
   after `waiting`; a scripted answer logs `passed` or `blocked` only), and the run reads
   `running` again once the gate passes. `wait_ends_at` is kept on the stage once it has waited, until a loop reset clears it, and not on a gate kept by a resume. A
@@ -1219,7 +1219,7 @@ prompt, because a reference may not name an output of a later stage.
 - The runs list shows a `waiting` run as waiting for a person, offers Stop run and offers no Resume.
 - The Execution tab marks a `waiting` stage with the waiting-for-you pattern of the page. It shows the `outcome`, with the characters that [Typed text](#typed-text) refuses removed, and the instruction as plain text and labels each question with its output name and its path. For a review it
   shows **Approve** and **Reject** with a note field and its path when the stage declares a note path. For an input it shows one field for each question. It shows the time
-  left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage blocked with `REJECTED` or `NEEDS_PERSON` shows one plain sentence, and a blocked gate shows its `detail` when it has one, else one plain gate sentence, in place of the
+  left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage blocked with `REJECTED` or `NEEDS_PERSON` shows one plain sentence, and a gate blocked with `SESSION_FAILED` shows its `detail` when it has one, else one plain gate sentence, in place of the
   `SESSION_FAILED` sentence, and a rejected earlier pass says so in its
   pass list.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`

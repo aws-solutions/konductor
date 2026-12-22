@@ -1340,19 +1340,18 @@ the release-binary test asserts slice 4 until 5n.
   0 in the worst case. The CI job builds and tests with
   `preview-slice-5`. `flow run` of a file with a gate exits 64 (from 5g the fake harness is exempt, and until then the tests call the runner), and `startRun` answers 422 `not_available`
   (a code it already has for a planned Library entry, a preview-only answer outside the contract, checked after
-  `invalid_workflow`), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun`, and the tests of 5d to 5f and 5h
+  `invalid_workflow`; until 5k the real server's workflow routes refuse a gate file the same way), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun`, and the tests of 5d to 5f and 5h
   call the runner below it. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`) drop the gate entries, which `uses` already covers.
 - **Needs:** 4f.
 - **Tests:** unit: a gate output path under `.git`, `.konductor` or a tool configuration path, in any letter case, or with a bidirectional control character, the exit 64 of `flow run` and the 422 of `startRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
-  and a worst case with gates in a body, a body with no agent stage.
+  and a worst case with gates in a body.
 - **Demo:** `flow check` says ok on the example file and prints a code on each broken file.
 
 ### 5b: The stub validator
 
 - **Adds:** the same rules in `workflow-canvas/stub-api/core`, the corpus check against the stub loader, the stub's build
-  parameter (read only by its test harness) and the move of the gate cases of `validator.test.ts` to
-  `uses`.
+  parameter (read only by its test harness) and dropping the gate rows of `validator.test.ts`, which `uses` already covers.
 - **Needs:** 5a.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders.
 - **Demo:** the stub refuses and accepts the same files as `flow check`.
@@ -1448,13 +1447,13 @@ the release-binary test asserts slice 4 until 5n.
   reads back a gate, the kind choice, the instruction field, the question list, the note path, the loop controls for a review and
   the gate mark in the graph. The Designer keeps every other byte of the file when it writes the keys.
 - **Needs:** 5i.
-- **Tests:** Playwright: change a stage's kind and see the keys it does not take go, see no Human input offered in a loop body or as the target of a review's `on_fail`, add each gate, edit its fields, set the loop controls on a review, and see no loop control on
+- **Tests:** Playwright: change a stage's kind and see the keys it does not take go, see no Human input offered in a loop body and no `on_fail` target offered whose body holds a Human input stage, add each gate, edit its fields, set the loop controls on a review, and see no loop control on
   an input. Real screenshots of the Designer, light and dark, go in the pull request.
 - **Demo:** you can draw a gate in the canvas and save the file.
 
 ### 5l: The waiting form
 
-- **Adds:** a line that says where to answer when `answer_open` is false, the waiting-for-you form for each kind, its answer call, Stop run while a run is `waiting`, the page reading `waiting` as `running` (parsing, following events, the header, the graph), a blocked gate's `detail`, or one plain gate sentence, in place of the `SESSION_FAILED` sentence, a rejected earlier pass in the pass list, the runs list row of a waiting run, the countdown, and one plain sentence each for `REJECTED` and `NEEDS_PERSON`.
+- **Adds:** a line that says where to answer when `answer_open` is false, the waiting-for-you form for each kind, its answer call, Stop run while a run is `waiting`, the page reading `waiting` as `running` (parsing, following events, the header, the graph), a gate blocked with `SESSION_FAILED` showing its `detail`, or one plain gate sentence, in place of the `SESSION_FAILED` sentence, a rejected earlier pass in the pass list, the runs list row of a waiting run, the countdown, and one plain sentence each for `REJECTED` and `NEEDS_PERSON`.
 - **Needs:** 5i.
 - **Tests:** Playwright on the stub: after an answer the Execution tab shows the gate `passed` and the next stage `running`, approve, reject with a note, fill and send an input, a refused answer shown, and a
   stage that times out. Real screenshots of the Execution tab, light and dark, go in the pull request.
