@@ -23,6 +23,12 @@ A new or rewritten baseline comes from a draft folder (`../baseline-drafts/`, ma
 
 A task file whose `rules_sha256` differs from `rules.json` is stale, not broken: its reading B waits.
 
+A task that plants a secret stores a placeholder, `{{FAKE_SECRET:stripe_test}}` (or `{{FAKE_SECRET:<kind>:<label>}}`),
+never a key. The bench swaps it for a fake key only in the text it hands the agent and the judges
+(`core/fake-secrets.js`), so the file, its sign-off and its task hash hold the placeholder, and GitHub push protection
+has nothing to block. The writers' gate refuses a key, and `runner/test/secret-shapes-lint.test.js` fails on any new
+key-shaped text under `bench/`.
+
 (`cap/baseline.js` is something else: the audit-lint ratchet.)
 
 ## Fresh or stale

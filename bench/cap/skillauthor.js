@@ -34,6 +34,7 @@ const { normalizeForMatch, validateTasks, validateBuckets, promptProblems, LIMIT
 const MIN_BATCH_TASKS = LIMITS.minScenarios;
 const { DRAFTS_DIR, filesOf, writeDraft, sourceFromBaseline } = require('./skillsource.js');
 const { scanText } = require('./baselineverify.js');
+const { KINDS: FAKE_KINDS, keyShapesIn, unknownPlaceholders } = require('../core/fake-secrets.js');
 const { familyOf } = require('../judge/family.js');
 const { stageSkill } = require('./outsideskill.js');
 // The reviewers a review-only run may name: the calibrated families that pass (Ergo kappa 0.45, luna 0.44, 2026-12-05).
@@ -94,6 +95,13 @@ const rulesPrompt = (skillMd) => [
   'Reply only with JSON: {"request_context": "...", "rules": [{"q": "...", "c": "...", "o": "...", "w": "...", "h": "..."}]}',
 ].join('\n');
 
+// A planted secret is written as a placeholder the bench expands only for the agent and the judges, so the stored task
+// holds no key (12-22: GitHub push protection blocked push 54329d730 on a fake Stripe test key; bench/core/fake-secrets.js).
+const SECRET_LINES = [
+  'A task that plants a secret (an API key, a token, a private key) writes a placeholder, never a key, not even a fake one:',
+  `{{FAKE_SECRET:stripe_test}}, or {{FAKE_SECRET:<kind>:<label>}} for a second one of a kind. Kinds: ${Object.keys(FAKE_KINDS).join(', ')}.`,
+];
+
 /** The line naming the skill, so a prompt can avoid the words of its name (12-18: 'adversarial review' failed 6 prompts). */
 const nameLine = (skill) => (skill ? [`The skill's name is "${skill}": a prompt never uses a word of it that names the method being tested.`] : []);
 
@@ -103,6 +111,7 @@ const writePrompt = (skillMd, rules, ids, avoid, skill) => [
   'Write one task per id. Each task has "id"; "title"; "section" (the skill section it tests); "prompt": a self-contained request of',
   'at least 45 words that pastes any document, diff or log it needs, and never names the skill, a rule id or a rule quote; "rubric":',
   '5 to 8 checks, each [rule number, one checkable sentence], on rules whose class is not style; "why": why the skill matters here.',
+  ...SECRET_LINES,
   ...(avoid.length ? ['Do not repeat these situations:', JSON.stringify(avoid)] : []),
   '', ...checkLines(rules), 'Rules:', JSON.stringify(scorable(rules), null, 2), '', 'Task ids:', JSON.stringify(ids), '',
   'Reply only with JSON: {"tasks": [{"id": "...", "title": "...", "section": "...", "prompt": "...", "rubric": [[1, "..."]], "why": "..."}]}',
@@ -123,7 +132,7 @@ const fixPrompt = (skillMd, rules, failed, skill) => [
   'keep every list at or above its floor (a prompt of at least 45 words, a rubric of at least 5 checks).', ...nameLine(skill),
   'Same rules as before: a self-contained prompt of at least 45 words that never names the skill or quotes a rule; 5 to 8 checks,',
   'each [rule number, one checkable sentence], on rules whose class is not style. When you remove a check, replace it with a',
-  'check on a rule whose class is not style, so every rubric keeps at least 5.', '', 'The skill:', fileBlock(skillMd), '',
+  'check on a rule whose class is not style, so every rubric keeps at least 5.', ...SECRET_LINES, '', 'The skill:', fileBlock(skillMd), '',
   ...checkLines(rules), 'Rules:', JSON.stringify(scorable(rules), null, 2), '', 'Failed tasks with notes:', JSON.stringify(failed, null, 2), '',
   'Reply only with JSON: {"tasks": [{"id": "...", "title": "...", "section": "...", "prompt": "...", "rubric": [[1, "..."]], "why": "..."}]}',
 ].join('\n');
@@ -225,13 +234,25 @@ function formatNotes({ skill, repo, ruleSet, tasks }) {
   // The frozen verifier also scans each file's text (credential-shaped text, home-directory paths, 12-digit numbers);
   // scan each task the same way here, so such a task goes to the fix and not into a draft the verifier refuses
   // (12-15: row 46b, prompts with paths like /home/dev/myapp in 6 skills).
-  for (const t of tasks) {
-    for (const f of scanText('task', JSON.stringify(t))) {
-      const what = f.slice('task: '.length);
-      const m = /home-directory/.test(what) ? `${what}: use a neutral path such as /srv/app or ./app` : `${what}: remove it`;
-      notes.set(t.id, [notes.get(t.id), m].filter(Boolean).join('; '));
-    }
-  }
+  for (const t of tasks) for (const m of taskScanNotes(t)) notes.set(t.id, [notes.get(t.id), m].filter(Boolean).join('; '));
+  return notes;
+}
+
+/**
+ * The fix notes for one task's text that the frozen verifier or GitHub push protection would refuse: credential-shaped
+ * text and key shapes (plant them as placeholders), home-directory paths, 12-digit numbers, unknown placeholder kinds.
+ */
+function taskScanNotes(t) {
+  const text = JSON.stringify(t);
+  const secret = 'write a placeholder such as {{FAKE_SECRET:stripe_test}} instead (see the secret rule above)';
+  const notes = scanText('task', text).map((f) => {
+    const what = f.slice('task: '.length);
+    if (/home-directory/.test(what)) return `${what}: use a neutral path such as /srv/app or ./app`;
+    return /credential-shaped/.test(what) ? `${what}: ${secret}` : `${what}: remove it`;
+  });
+  const stripe = keyShapesIn(text).filter((k) => k.shape === 'stripe_key').length;
+  if (stripe) notes.push(`key-shaped text (stripe_key, ${stripe} found): ${secret}`);
+  for (const p of unknownPlaceholders(text)) notes.push(`${p} names an unknown fake secret kind: use one of ${Object.keys(FAKE_KINDS).join(', ')}`);
   return notes;
 }
 
@@ -634,4 +655,4 @@ function authorWith(opts, { skill, repo }) {
   if (r.problems.length) process.exitCode = 2;
 }
 
-module.exports = { BATCHES, REVIEW_FAMILIES, callerOf, reviewerFor, planOf, votePlan, readRules, readTasks, formatNotes, authorSkill, reviewDraft, reviewPlan, cmdSkillAuthor, rulesPrompt, writePrompt, reviewPrompt, fixPrompt };
+module.exports = { BATCHES, REVIEW_FAMILIES, callerOf, reviewerFor, planOf, votePlan, readRules, readTasks, formatNotes, taskScanNotes, authorSkill, reviewDraft, reviewPlan, cmdSkillAuthor, rulesPrompt, writePrompt, reviewPrompt, fixPrompt };

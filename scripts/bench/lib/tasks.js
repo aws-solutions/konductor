@@ -34,6 +34,7 @@ const { PROVENANCE_VERSION, fileSha256, sha256 } = require('./provenance');
 const { readFile } = require('./read-file');
 const { forSkill } = require('./runner');
 const { listStrayControlFolders, resolveAgent } = require('./skills');
+const { expandFakeSecrets } = require('../../../bench/core/fake-secrets');
 
 const ANSWER_KIND = 'answer';
 const HEADING_LEVELS = Object.freeze([3, 4]);
@@ -85,16 +86,22 @@ function resolveSection(headings, name) {
   return hits.length === 1 ? hits[0] : null;
 }
 
-/** The request of a task: the one task field the subject is given. */
-const subjectRequest = (task) => task.prompt;
+/**
+ * The request of a task: the one task field the subject is given. A {{FAKE_SECRET:<kind>}} placeholder in it becomes a
+ * fake key here and only here (bench/core/fake-secrets.js), so the stored task and git hold no key-shaped text.
+ */
+const subjectRequest = (task) => expandFakeSecrets(task.prompt);
 
-/** What a judge is given of a task: the request and the checklist, nothing else. */
+/** What a judge is given of a task: the request and the checklist, nothing else, placeholders expanded as for the subject. */
 const judgeRequest = (task) => ({
-  request: task.prompt,
-  checklist: [...task.rubric],
+  request: expandFakeSecrets(task.prompt),
+  checklist: task.rubric.map(expandFakeSecrets),
 });
 
-/** Hash of what the subject sees of a task, with its id so two tasks with one request still differ. */
+/**
+ * Hash of what the subject sees of a task, with its id so two tasks with one request still differ. It covers the stored
+ * prompt, placeholders and all, as the baseline's sign-off does: the expansion is fixed, so it adds nothing to hash.
+ */
 const taskSha256 = (task) => sha256({ id: task.id, prompt: task.prompt });
 
 /**

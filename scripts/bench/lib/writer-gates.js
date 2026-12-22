@@ -26,6 +26,7 @@
 const crypto = require('crypto');
 
 const { scanText } = require('./baseline-manifest');
+const { KINDS: FAKE_KINDS, keyShapesIn, unknownPlaceholders } = require('../../../bench/core/fake-secrets');
 const { LIMITS } = require('./formats');
 
 const FORBIDDEN = Object.freeze([
@@ -812,8 +813,13 @@ function sensitiveFindings(label, text) {
       '$1$2$3$4',
     )
     .replace(/(?<=[A-Za-z])(?=[0-9])|(?<=[0-9])(?=[A-Za-z])/g, ' ');
+  // The shapes GitHub push protection blocks that the manifest scan does not have (a Stripe key, 12-22: push 54329d730),
+  // and a placeholder whose kind the bench cannot expand.
+  const pushOnly = keyShapesIn(written).filter((k) => k.shape === 'stripe_key').length;
   return [
     ...new Set([...scanText(label, written), ...scanText(label, unhidden)]),
+    ...(pushOnly ? [`${label}: key-shaped text (stripe_key, ${pushOnly} found): plant a secret as {{FAKE_SECRET:<kind>}} (${Object.keys(FAKE_KINDS).join(', ')}), never a key`] : []),
+    ...unknownPlaceholders(written).map((p) => `${label}: ${p} names an unknown fake secret kind; use one of ${Object.keys(FAKE_KINDS).join(', ')}`),
   ];
 }
 
