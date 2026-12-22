@@ -113,7 +113,8 @@ that ships in lettered steps tags a key with the step (`3a`).
   no default and no value, and not `required`, renders as the empty string. An empty string is a value and satisfies
   `required`.
 - **Stage kind.** A stage has exactly one stage-kind key (`STAGE_KIND_MISSING`, `STAGE_KIND_AMBIGUOUS`). This release
-  knows one, `agent`, which names an installed Konductor agent and is required in that kind. A stage with no stage-kind
+  knows one, `agent`, which names an installed Konductor agent and is required in that kind. [Slice
+  5](#human-gates-slice-5) adds `human_review` and `human_input`. A stage with no stage-kind
   key, including one with no `agent`, is `STAGE_KIND_MISSING`, not `MISSING_KEY`. `flow check` does not require the
   agent to be installed; `flow run` does. A stage `name` is unique (`DUPLICATE_STAGE`), and `start`,
   `end`, `run` and `halt` are reserved (`RESERVED_NAME`) as canvas graph markers.
@@ -222,6 +223,7 @@ Use "failure" as the status if you could not do the work. List each file you wro
     run](#stopping-a-run)). A stop wins over a result: a session that was ended for a stop blocks its stage even when
     its last message holds a success line, and a `done_when` check that was ended for a stop blocks it too;
   - a loop's last pass failed (`LOOP_EXHAUSTED`, see [the loop rules](#what-a-failure-does));
+  - a person rejected a gate (`REJECTED`), or input ended at the prompt of one (`NEEDS_PERSON`, see [Human gates](#what-a-gate-does));
   - the harness reports that the session timed out, or one of the stage's checks is ended at its limit (`TIMEOUT`, see
     [Limits](#limits)). A check is a command that the engine starts and kills at the limit, so the verdict is the
     engine's own kill and not a late clock comparison.
@@ -846,8 +848,8 @@ stages:
 - **A key that needs `on_fail`.** `max_iterations` or `on_exhausted` on a stage with no `on_fail` is `MISSING_KEY`, and
   the message names `on_fail`. The diagnostic is at the stage mapping, as for any `MISSING_KEY`, with the suggestion
   `on_fail: <stage>`.
-- **Other stage kinds.** A loop key on a stage that is not an agent stage, and a stage that is not an agent stage in a
-  body, are `INVALID_VALUE`, reported at the value of the loop key, or for a body at the `on_fail` value of the loop
+- **Other stage kinds.** A loop key on a stage that is neither an agent stage nor a `human_review` stage, and a stage
+  in a body that is neither an agent stage nor a gate, are `INVALID_VALUE`, reported at the value of the loop key, or for a body at the `on_fail` value of the loop
   that holds it. The slice that adds a stage kind may allow it.
 
 ### Load rules
@@ -856,7 +858,7 @@ stages:
   order, and a loop overlaps only an earlier loop that has no diagnostic. The diagnostic is at the `on_fail` of the
   later tail, and the message names the later tail and the first earlier tail it overlaps.
 - **A run has a worst case.** The worst case is the sum, over every stage, of its most passes: the `max_iterations` of
-  its loop for a stage in a body, and 1 for any other. A worst case over 100 sessions is `LOOP_TOO_LONG`. A file has at
+  its loop for an agent stage in a body, 1 for any other agent stage and 0 for a gate. A worst case over 100 sessions is `LOOP_TOO_LONG`. A file has at
   most 40 stages, so only a loop can take the total over 100. Only a loop with no diagnostic has a body, and a stage of
   a loop with a diagnostic counts 1. Add the stages in file order. The stage that takes the total over 100 sets the
   position, which is the `on_fail` of its own loop, or of the nearest earlier loop with no diagnostic when it is in no
@@ -870,7 +872,8 @@ stages:
 
 A stage with `on_fail` is a tail. A pass of the tail fails when the stage would be `blocked` with one of these reasons:
 `RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `OUTPUT_MISSING`, `OUTPUT_UNCHANGED` and `CHECK_FAILED`. Each one
-says the agent's work missed the stage's own bar, which another pass can change. `SESSION_FAILED`, `TIMEOUT` and
+says the agent's work missed the stage's own bar, which another pass can change. `REJECTED` of a `human_review` stage
+joins them ([Human gates](#gates-and-loops)). `SESSION_FAILED`, `TIMEOUT` and
 `STOPPED` halt the run at once with no repeat, as they do for any stage. So does a check that cannot start, such as a
 missing program, although its reason is `CHECK_FAILED`. A stage of a body that is not the tail halts the run when it is
 blocked, whatever the reason.
@@ -1069,6 +1072,161 @@ The canvas edits the three keys with controls and shows them in the graph and th
 
 Loops add no exit code. A halted run, an exhausted loop included, exits 1.
 
+## Human gates (slice 5)
+
+A gate is a stage that waits for a person. `human_review` asks for a decision and `human_input` asks for typed answers.
+A gate starts no session and costs no tokens. A build that does not read slice 5 reports `NOT_SUPPORTED_BY_THIS_BUILD`
+for each key below. A key only adds (D20), and the canvas edits each key with a control in the same slice (D13). Both
+keys carry the tag `5`, because they ship together.
+
+### Gate keys
+
+| Key                     | Type                         | Required                     | Default | Slice |
+| ----------------------- | ---------------------------- | ---------------------------- | ------- | ----- |
+| `stages[].human_review` | string, 1 to 2048 characters | one of                       | absent  | 5     |
+| `stages[].human_input`  | string, 1 to 2048 characters | one of                       | absent  | 5     |
+
+```yaml
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: Write a feature and get a person to approve it.
+stages:
+  - name: scope
+    human_input: Which part of the code should the feature touch?
+    outputs: { area: SCOPE.md }
+  - name: write
+    agent: k-developer
+    prompt: Read SCOPE.md and write the feature. If REVIEW-NOTES.md has text, fix what it says.
+    outputs: { code: src/feature.py }
+  - name: approve
+    human_review: Read src/feature.py. Approve it, or reject it and say what to fix.
+    outputs: { note: REVIEW-NOTES.md }
+    on_fail: write
+    max_iterations: 3
+```
+
+- **Stage kind.** `human_review` and `human_input` are stage-kind keys beside `agent`, and a stage has exactly one
+  (`STAGE_KIND_AMBIGUOUS`). Their value is the instruction the person reads. It is shown as plain text, and braces in it
+  are literal. A value that is not a string is `WRONG_TYPE`, and an empty or too long one is `INVALID_VALUE`.
+- **Keys a gate takes.** `name`, its kind key, `outcome` and `outputs`, and the loop keys of a `human_review` stage.
+  `prompt`, `prompt_file`, `done_when` and `typed_input` are `INVALID_VALUE` at the key's value, because a gate has no
+  session.
+- **`human_input` outputs.** `outputs` is required (`MISSING_KEY`, with the suggestion `outputs: { answer: ANSWER.md }`).
+  Each entry is one question, labeled with the output name and asked in file order. At most 8 entries
+  (`INVALID_VALUE`). The answer is free text, and each answer goes to the path of its entry.
+- **`human_review` outputs.** Optional, with at most one entry (`INVALID_VALUE`). It is the note file, which holds the
+  note the person typed.
+- **Loop keys.** `on_fail`, `max_iterations` and `on_exhausted` are allowed on `human_review` and are `INVALID_VALUE` on
+  `human_input`, because an answer is not a failure. `on_exhausted: continue` on `human_review` is `INVALID_VALUE`, so no
+  limit lets the run go on after a person said no.
+
+### What a gate does
+
+When a gate starts, the stage and the run read `waiting`. The runner starts no session. The owner keeps the workspace
+lock, so another run, a `flow verify` or a canvas start is refused as for any live run. The run waits for one answer:
+
+- **`human_review`.** The answer is `approve` or `reject`, and an optional note of at most 2048 characters. Approve
+  passes the stage. Reject blocks it with the reason `REJECTED`, which halts the run (exit 1) unless the stage has
+  `on_fail` and passes left ([below](#gates-and-loops)).
+- **`human_input`.** The answer is one text for each question, at most 2048 characters each. An empty text is an
+  answer. The stage passes once every file is written.
+- **The files.** The runner writes each answer, and the note when the stage declares one, to its declared path, as the
+  text and one line feed, over a file that is there. The note file is written on approve and on reject, and is empty
+  when no note was typed. A path is written under the [path rules](#rules-for-every-file), never through a link. A
+  file that cannot be written blocks the stage with `SESSION_FAILED`, which never repeats. The runner wrote these files
+  itself, so the evidence rule of [Stage result](#stage-result) does not apply.
+- **Only a person answers.** No key of the file, param, flag, environment variable or agent output answers a gate. A
+  run takes its answers where it was started: at the prompt of the terminal that runs `flow run`, or through the canvas
+  route below for a run that `flow view` started. A bad answer is refused where it is typed, the stage keeps waiting,
+  and the first good answer wins.
+- **Time.** A gate waits at most 60 minutes on a monotonic clock. After that the stage is `blocked` with `TIMEOUT` and
+  the detail "No answer in 60 minutes.", and the run halts with no repeat. The wait is not part of the 30 minute stage
+  limit and not part of the hour of [Limits](#limits) that the checks of a run share.
+- **The terminal.** `flow run` prints the stage name and the instruction, with control and escape characters removed,
+  and asks one question at a time. A `flow run` of a workflow that has a gate, with standard input or output that is
+  not a terminal, exits 64 before it starts anything, and the message names the first gate. End of input at a prompt
+  blocks the stage with `NEEDS_PERSON`. A signal acts as for any stage ([Run, stage and check
+  states](#run-stage-and-check-states)).
+
+### Typed text
+
+Text typed at a gate is data. A person's text has at most 2048 characters and holds no control character except tab and
+line feed. The runner writes it to the declared file and nowhere else: it reaches no prompt, command, path, environment
+variable or message, and the run state, the events and the logs hold none of it. An agent that reads the file reads it
+as it reads any file an earlier stage left ([Threats](workflows.md#threats)). The run records only who answered
+(`answered_by`: `terminal` or `canvas`). Whoever holds the terminal or the session token can answer, and the file holds
+no identity. A gate changes no trust rule, and the key text is part of the workflow file that the trust hash covers.
+
+### Gates and loops
+
+A body may hold gates. Each pass of the body asks its gates again and writes their files again. `REJECTED` joins the
+reasons that repeat ([What a failure does](#what-a-failure-does)), so a `human_review` tail that is rejected with passes
+left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. When the last pass
+is rejected, the stage is `LOOP_EXHAUSTED` with `halt`. The repeat lines of the next pass say `REJECTED` and carry no
+text of the person. An agent that must read the note reads the declared file, and its author writes the path in the
+prompt, because a reference may not name an output of a later stage. A gate is not a session, so it adds 0 to the
+worst case of 100 sessions.
+
+### Stop, resume, verify and a dead owner
+
+- **Stop.** A stop acts as in [Stopping a run](#stopping-a-run). It ends the wait at the owner's next look: the stage is
+  `blocked` with `STOPPED` and the run `halted`. A stop wins over an answer that the owner has not taken.
+- **Dead owner.** A `waiting` run whose owner is gone reads `halted`. The sweep treats the `waiting` stage as the stage
+  that was running and blocks it with `SESSION_FAILED`.
+- **Resume.** `resumeRun` starts at the first stage that did not pass, so a gate that passed is not asked again and its
+  files stay. A gate that was waiting is asked again.
+- **Verify.** `flow verify` runs checks and starts no gate.
+- **Stage output.** `getStageOutput` of a gate answers 404 `no_output`, because a gate has no session record.
+
+### Gate canvas
+
+- The Designer adds a stage of kind Agent, Human review or Human input. A gate has a text field for the instruction, a
+  list of questions for `human_input` (an output name and a path each, at most 8), and an optional note path for
+  `human_review`. The loop controls show for `human_review` only, and `on_exhausted` offers `halt` alone.
+- The graph draws a gate with a person mark. A reject loop is the back edge of slice 4.
+- The Execution tab marks a `waiting` stage with the waiting-for-you pattern of the page. For a review it shows
+  **Approve** and **Reject** with a note field. For an input it shows one field for each question. It shows the time
+  left of the 60 minutes. A stage blocked with `REJECTED` says so in its pass list.
+- **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
+  and an input takes `{ answers: { <output>: <text> } }`, one text for each question. It answers 200 with the run, once
+  the owner has taken the answer. It answers 404 for an unknown run or stage, 400 `bad_request` for a body of the wrong
+  shape, 422 `bad_answer` for a text over a limit, a control character, a missing or unknown question or a body for the
+  other kind, 409 `not_waiting` when the stage is not waiting, and 409 `not_this_server` when this server did not start
+  the run, as for typed input. `capabilities` lists `answerStage`, and a client that does not find it draws no form.
+- The canvas API contract takes the next minor version. It carries the two keys and the `waiting` status of a run and
+  of a stage, `wait_ends_at` on a waiting stage, `answered_by` on a stage, the reasons `REJECTED` and `NEEDS_PERSON`,
+  the operation `answerStage` with its codes, and the stage `kind` values `human_review` and `human_input`. Every
+  passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is
+  `running`, `waiting` or `blocked`, a run is `waiting` while a stage waits, the list of statuses, the replay of events
+  into the state of `getRun`, the dead-owner sweep and a stop between two stages.
+- **Older programs.** A program from before the version reads a run whose state holds `waiting`, `REJECTED` or
+  `NEEDS_PERSON` as unreadable, as it does for `STOPPED` (contract 1.17.13). Versions are not mixed on one workspace
+  while a run with a gate exists.
+
+### Why this shape
+
+- **A gate is a stage kind.** The file order is the order of the run, so a gate needs no new syntax. A gate has no
+  session, so it takes no prompt and no checks.
+- **Answers go to files.** Outputs are paths already, so a later agent reads an answer like any output. Typed choices
+  and lists need types that wait for slice 13.
+- **No script answers a gate.** A param or a flag that approved would let a pull request author or a script pass the
+  gate. A run with no person exits 64 and never passes a gate.
+- **A fixed wait.** The owner holds the workspace lock while it waits, so the wait has an end.
+- **A rejection cannot be skipped.** `continue` after an exhausted review would run on after a person said no.
+
+### Gate codes
+
+| Code           | Kind         | Raised when                                                            |
+| -------------- | ------------ | ---------------------------------------------------------------------- |
+| `REJECTED`     | stage reason | A person rejected a `human_review` stage                               |
+| `NEEDS_PERSON` | stage reason | Input ended at a terminal prompt of a gate                             |
+| `not_waiting`  | route error  | `answerStage` names a stage that is not waiting                        |
+| `bad_answer`   | route error  | `answerStage` has a text over a limit, or a missing or unknown answer  |
+
+Gates add no diagnostic code and no exit code. `TIMEOUT`, `STOPPED` and `SESSION_FAILED` keep their meaning. A halted
+run exits 1.
+
 ## Diagnostics and codes
 
 A code is upper snake case. A code is never renamed or reused (D4).
@@ -1216,8 +1374,8 @@ never emit `2`, which the CLI reserves, or `4`, which stays reserved for a user 
 
 | Thing | States                                    | Rule                                                                                                                                 |
 | ----- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Run   | `running`, `passed`, `halted`             | If its owner stops while it is `running`, it reads as `halted` (see below).                                                          |
-| Stage | `pending`, `running`, `passed`, `blocked` | A blocked stage halts the run, and later stages stay `pending`. A failed loop tail is the exception ([Loops](#what-a-failure-does)). |
+| Run   | `running`, `waiting`, `passed`, `halted`  | If its owner stops while it is `running` or `waiting`, it reads as `halted` (see below).                                             |
+| Stage | `pending`, `running`, `waiting`, `passed`, `blocked` | A blocked stage halts the run, and later stages stay `pending`. A failed loop tail is the exception ([Loops](#what-a-failure-does)). A gate is `waiting` while it asks a person ([Human gates](#what-a-gate-does)). |
 | Check | `verified`, `deferred`                    | `verified`: Konductor ran it. `deferred`: not checked yet, or checked and failed.                                                    |
 
 **A run whose owner stops (the dead-owner rule, D22).** A run holds an OS file lock on `.konductor/runs/lock` in the
@@ -1255,7 +1413,7 @@ run id), for messages only, and nothing reads them to decide liveness. If a run'
 - The lock is taken after the trust confirmation and before any run-state write.
 - `flow verify <run-id>` on a run that is still in progress exits 75.
 
-The sweep writes `halted` like this: the stage that was running is `blocked` with the reason `SESSION_FAILED`. With
+The sweep writes `halted` like this: the stage that was running or waiting is `blocked` with the reason `SESSION_FAILED`. With
 none running, the next `pending` stage is `blocked`, unless a stage is `blocked` with a reason other than `LOOP_EXHAUSTED` (step 1 of a
 loop repeat, see [the loop rules](#what-a-failure-does)), in which case no stage changes. `exit_code` is 1, and `finished_at` is the time it was found.
 If every stage had `passed`, there is none to block, and the run reads as `passed` with `exit_code` 0. A run with a
@@ -1506,7 +1664,7 @@ note](workflows-exports.md).
 | 2   | [Data between stages](workflows-plan.md#slice-2-data-between-stages)               | yes               |
 | 3   | [Checks, then command stages](workflows-plan.md#slice-3-checks-and-command-stages) | 3a only           |
 | 4   | [Loops](workflows-plan.md#slice-4-loops)                                           | no                |
-| 5   | [Human gates](workflows-plan.md#slices-not-in-the-first-release)                   | no                |
+| 5   | [Human gates](workflows-plan.md#slice-5-human-gates)                               | no                |
 | 6   | [Parallel stages](workflows-plan.md#slices-not-in-the-first-release)               | no                |
 | 7   | [Reuse](workflows-plan.md#slices-not-in-the-first-release)                         | no                |
 | 8   | [Layers and patches](workflows-plan.md#slices-not-in-the-first-release)            | no                |
@@ -1638,7 +1796,7 @@ These keys and stage kinds belong to later slices (D3). A build that does not kn
 | 13    | `stages[].effort`, `stages[].model`, the `integer`, `boolean` and `path` param types, the string form of `intent` ([Planned keys](#planned-keys-slice-13)) |
 | 14    | `targets` ([exports](workflows-exports.md#the-targets-key))                                                                                                |
 
-Once its slice lands, a key behaves as follows. The rules of the slice 4 keys are under [Loops](#loops-slice-4).
+Once its slice lands, a key behaves as follows. The rules of the slice 4 keys are under [Loops](#loops-slice-4), and those of slice 5 under [Human gates](#human-gates-slice-5).
 
 - `intent.writes` lists the paths the workflow may create or change. A path that breaks the path rules is
   `INVALID_VALUE`. A run that changes other tracked paths is reported with a warning whose code slice 3b adds (D4). That

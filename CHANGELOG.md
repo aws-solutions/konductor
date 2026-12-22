@@ -16,6 +16,10 @@ reference.
 
 - Workflows support loops: `on_fail` sends a failed stage back to an earlier one, up to `max_iterations` passes, and the canvas edits and shows them.
 
+### Changed
+
+- Design docs specify workflow human gates (`human_review`, `human_input`). This build reports the keys as `NOT_SUPPORTED_BY_THIS_BUILD`.
+
 ## [2.2.1] - 2026-12-17
 
 ### Changed
