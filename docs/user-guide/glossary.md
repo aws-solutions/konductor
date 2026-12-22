@@ -202,7 +202,7 @@ rule from a preference.
 
 ### Run
 
-One pass through a **recipe**. Its state is kept in `.konductor/runs/<run-id>/`.
+One start of a **recipe**, from its first stage to its end. Its state is kept in `.konductor/runs/<run-id>/`.
 
 ### Runtime
 

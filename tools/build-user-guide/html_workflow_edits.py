@@ -431,7 +431,7 @@ WORKFLOW_EDITS = [
      '        { k: "RFC 2119", v:'),
     ("glossary: Run",
      '        { k: "Runtime", v: "The program that executes',
-     '        { k: "Run", v: "One pass through a recipe. Its state is kept in .konductor/runs/<run-id>/." },\n'
+     '        { k: "Run", v: "One start of a recipe, from its first stage to its end. Its state is kept in .konductor/runs/<run-id>/." },\n'
      '        { k: "Runtime", v: "The program that executes'),
     ("glossary: Stage",
      '        { k: "STRIDE", v:',
