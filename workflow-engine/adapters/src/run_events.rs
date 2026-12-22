@@ -295,15 +295,28 @@ pub(crate) fn append_missing(
 }
 
 /// The loops of the workflow kept in the run folder `dir`, so the events of a stage in a loop body carry its pass. A
-/// copy that cannot be read gives none, and the log then gets no pass and no repeat event.
+/// copy that cannot be read gives none, and the log then gets no pass and no repeat event. The copy does not change
+/// once a run starts, so its loops are read once per run folder and kept for the next state writes.
 pub(crate) fn run_loop_spans(dir: &Path) -> Vec<LoopSpan> {
-    match read_regular(
+    static KEPT: Mutex<BTreeMap<std::path::PathBuf, Vec<LoopSpan>>> = Mutex::new(BTreeMap::new());
+    let mut kept = KEPT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if let Some(spans) = kept.get(dir) {
+        return spans.clone();
+    }
+    let spans = match read_regular(
         &dir.join(WORKFLOW_FILE),
         workflow_core::limits::MAX_FILE_BYTES as u64,
     ) {
         Ok(Some(text)) => loop_spans(&text),
-        _ => Vec::new(),
+        // A copy that is not there yet is looked for again at the next write.
+        _ => return Vec::new(),
+    };
+    // A process that serves many runs keeps the loops of a few.
+    if kept.len() >= MAX_KEPT_RUNS * 4 {
+        kept.clear();
     }
+    kept.insert(dir.to_path_buf(), spans.clone());
+    spans
 }
 
 /// How many runs may hold console lines at once.

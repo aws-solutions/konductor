@@ -232,7 +232,8 @@ pub struct LoopSpan {
 
 /// The loops of a workflow text, read from its stages: each stage with a string `on_fail` that names itself or an
 /// earlier stage is a tail, and the named stage its entry. A text that does not load gives none. It reads only the two
-/// keys, so a kept copy of a workflow gives its loops without its prompt files.
+/// keys, so a kept copy of a workflow gives its loops without its prompt files. For a checked workflow it gives the
+/// loops of [`crate::model::Workflow::loop_bodies`], by name, and the two must agree.
 pub fn loop_spans(text: &str) -> Vec<LoopSpan> {
     use crate::yaml::{load, Node};
     let map = crate::source_map::SourceMap::new(text);

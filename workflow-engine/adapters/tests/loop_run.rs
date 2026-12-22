@@ -12,6 +12,7 @@ use std::rc::Rc;
 use common::TempDir;
 use workflow_adapters::fake_harness::{Entry, FileWrite};
 use workflow_adapters::process::current_owner;
+use workflow_adapters::stop::StopCheck;
 use workflow_adapters::{
     check_ports, FakeHarness, FileRunLock, FileRunStore, ProjectDir, Script, SimulatedClock,
     SystemLauncher,
@@ -22,7 +23,7 @@ use workflow_core::model::{
     Check, CheckKind, Intent, LoopRule, OnExhausted, Param, Stage, Workflow,
 };
 use workflow_core::ports::{Clock, RunLock};
-use workflow_core::run::{Run, RunStatus, StageStatus};
+use workflow_core::run::{CheckState, Run, RunStatus, StageStatus};
 use workflow_core::runner::{end_abandoned, execute, plan_resume, prepare, start};
 use workflow_core::Reason;
 
@@ -142,7 +143,7 @@ struct Ended {
 
 /// Runs `workflow` in `project`. `script` gets the run id, so a reply can name a file in the run folder.
 fn run_in(project: &Path, workflow: Workflow, script: impl FnOnce(&str) -> Script) -> Ended {
-    run_resumed(project, workflow, None, None, script)
+    run_resumed(project, workflow, None, None, None, script)
 }
 
 /// [`run_in`] as a resume of `old` when one is given.
@@ -151,6 +152,7 @@ fn run_resumed(
     workflow: Workflow,
     old: Option<&Run>,
     check_clock: Option<Box<dyn Clock>>,
+    stop: Option<StopCheck>,
     script: impl FnOnce(&str) -> Script,
 ) -> Ended {
     let text = yaml_of(&workflow);
@@ -179,6 +181,9 @@ fn run_resumed(
     .expect("start");
     let mut run = started.run;
     let mut harness = FakeHarness::new(script(&run.run_id), Rc::clone(&clock)).with_root(project);
+    if let Some(stop) = stop {
+        harness = harness.with_stop_check(stop);
+    }
     let mut files = ProjectDir::new(project);
     let root = project.to_string_lossy().into_owned();
     let mut launcher = SystemLauncher::with_grace_ms(200);
@@ -345,7 +350,7 @@ fn an_exhausted_loop_with_continue_runs_the_later_stages_and_ends_halted() {
 }
 
 #[test]
-fn a_session_that_fails_a_timeout_and_a_stop_never_repeat() {
+fn a_session_that_fails_and_a_timeout_never_repeat() {
     let _serial = one_at_a_time();
     for (label, review, reason) in [
         (
@@ -382,6 +387,37 @@ fn a_session_that_fails_a_timeout_and_a_stop_never_repeat() {
         assert_eq!(run.stages[0].iteration, 1, "{label}");
         assert!(run.stages[0].passes.is_empty(), "{label}");
     }
+}
+
+#[test]
+fn a_stop_while_the_tail_runs_blocks_it_with_stopped_and_does_not_repeat() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("loop-stop-in-tail");
+    // The harness looks for a stop once per session: not for `write`, and then for `review`.
+    let looks = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen = std::sync::Arc::clone(&looks);
+    let stop = StopCheck::new(move || seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst) >= 1);
+    let ended = run_resumed(
+        project.path(),
+        workflow(3, OnExhausted::Halt, &[], Vec::new()),
+        None,
+        None,
+        Some(stop),
+        |_| {
+            script(&[
+                ("write", vec![entry(SUCCESS)]),
+                ("review", vec![entry(SUCCESS)]),
+            ])
+        },
+    );
+    let run = &ended.run;
+    assert_eq!(run.status, RunStatus::Halted);
+    assert_eq!(status(run, 1), StageStatus::Blocked(Reason::Stopped));
+    assert_eq!(run.stages[0].iteration, 1);
+    assert!(!ended
+        .events()
+        .iter()
+        .any(|e| matches!(e, EventBody::LoopRepeat { .. })));
 }
 
 #[test]
@@ -522,18 +558,23 @@ fn an_entry_that_leaves_its_output_unchanged_on_a_repeat_halts_the_run() {
 // --- A run whose owner is gone ---------------------------------------------------------------------------------------
 
 fn abandoned(statuses: &[StageStatus]) -> Run {
-    let project = TempDir::new("loop-abandoned");
-    let ended = run_in(
-        project.path(),
+    abandoned_in(
         workflow(3, OnExhausted::Continue, &["after"], Vec::new()),
-        |_| {
-            script(&[
-                ("write", vec![entry(SUCCESS)]),
-                ("review", vec![entry(SUCCESS)]),
-                ("after", vec![entry(SUCCESS)]),
-            ])
-        },
-    );
+        statuses,
+    )
+}
+
+/// A run of `flow` whose owner is gone, with its stages in `statuses`.
+fn abandoned_in(flow: Workflow, statuses: &[StageStatus]) -> Run {
+    let project = TempDir::new("loop-abandoned");
+    let names: Vec<String> = flow.stages.iter().map(|s| s.name.clone()).collect();
+    let ended = run_in(project.path(), flow, |_| {
+        let entries: Vec<(&str, Vec<Entry>)> = names
+            .iter()
+            .map(|name| (name.as_str(), vec![entry(SUCCESS)]))
+            .collect();
+        script(&entries)
+    });
     let mut run = ended.run;
     run.status = RunStatus::Running;
     run.finished_at = None;
@@ -570,7 +611,7 @@ fn the_sweep_leaves_a_tail_blocked_between_the_two_writes_of_a_repeat() {
 #[test]
 fn the_sweep_after_an_exhausted_continue_blocks_the_next_stage_and_never_passes_the_run() {
     let _serial = one_at_a_time();
-    // A later loop or stage after an exhausted tail is pending: it is blocked as usual.
+    // A plain stage after an exhausted tail is pending: it is blocked as usual.
     let mut run = abandoned(&[
         StageStatus::Passed,
         StageStatus::Blocked(Reason::LoopExhausted),
@@ -645,7 +686,7 @@ fn a_resume_inside_a_body_starts_every_count_at_one_and_keeps_the_kept_pass_when
     assert_eq!(status(&old, 1), StageStatus::Blocked(Reason::LoopExhausted));
     assert_eq!(old.stages[0].iteration, 2);
     // The resume starts at the tail. Its first pass fails, so the body repeats and the kept stage runs again.
-    let ended = run_resumed(project.path(), flow(), Some(&old), None, |_| {
+    let ended = run_resumed(project.path(), flow(), Some(&old), None, None, |_| {
         script(&[
             ("write", vec![entry(SUCCESS)]),
             ("review", vec![entry(FAILURE), entry(SUCCESS)]),
@@ -680,6 +721,7 @@ fn the_checks_of_every_pass_share_the_one_hour_of_the_run() {
         workflow(5, OnExhausted::Halt, &[], accept),
         None,
         Some(Box::new(TwentyMinutes(std::cell::Cell::new(0)))),
+        None,
         |_| {
             script(&[
                 ("write", vec![entry(SUCCESS)]),
@@ -692,4 +734,77 @@ fn the_checks_of_every_pass_share_the_one_hour_of_the_run() {
     assert_eq!(run.status, RunStatus::Halted);
     assert_eq!(status(run, 1), StageStatus::Blocked(Reason::Timeout));
     assert_eq!(run.stages[1].iteration, 4);
+}
+
+#[test]
+fn a_check_that_passed_on_one_pass_and_fails_on_the_next_is_deferred_again() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("loop-check-deferred");
+    // `ready` fails on pass 1 and passes on pass 2. `clean` passes on pass 1, and pass 2 writes the file it looks for.
+    let accept = vec![
+        run_check("ready", &["test", "-f", "READY"]),
+        run_check("clean", &["test", "!", "-f", "DIRTY"]),
+    ];
+    let file = |path: &str| FileWrite {
+        path: path.to_string(),
+        content: String::new(),
+        mtime_secs: None,
+    };
+    let second = Entry {
+        writes: vec![file("READY"), file("DIRTY")],
+        ..entry(SUCCESS)
+    };
+    let ended = run_in(
+        project.path(),
+        workflow(2, OnExhausted::Halt, &[], accept),
+        |_| {
+            script(&[
+                ("write", vec![entry(SUCCESS)]),
+                ("review", vec![entry(SUCCESS), second]),
+            ])
+        },
+    );
+    let run = &ended.run;
+    assert_eq!(status(run, 1), StageStatus::Blocked(Reason::LoopExhausted));
+    assert_eq!(run.checks["ready"], CheckState::Verified);
+    assert_eq!(run.checks["clean"], CheckState::Deferred);
+}
+
+#[test]
+fn the_sweep_after_an_exhausted_continue_leaves_a_later_tail_between_its_two_writes() {
+    let _serial = one_at_a_time();
+    // `review` loops to `write` with `continue`, and `check` loops to `fix`.
+    let mut flow = workflow(2, OnExhausted::Continue, &["fix", "check"], Vec::new());
+    flow.stages[3].on_fail = Some(LoopRule {
+        target: "fix".to_string(),
+        max_iterations: 2,
+        on_exhausted: OnExhausted::Halt,
+    });
+    // The later tail is blocked with its own reason: no stage changes.
+    let mut run = abandoned_in(
+        flow.clone(),
+        &[
+            StageStatus::Passed,
+            StageStatus::Blocked(Reason::LoopExhausted),
+            StageStatus::Passed,
+            StageStatus::Blocked(Reason::CheckFailed),
+        ],
+    );
+    end_abandoned(&mut run, 1_793_881_800_000);
+    assert_eq!(run.status, RunStatus::Halted);
+    assert_eq!(run.exit_code, Some(1));
+    assert_eq!(status(&run, 2), StageStatus::Passed);
+    assert_eq!(status(&run, 3), StageStatus::Blocked(Reason::CheckFailed));
+    // The later loop's body is pending after its reset: its entry is blocked.
+    let mut run = abandoned_in(
+        flow,
+        &[
+            StageStatus::Passed,
+            StageStatus::Blocked(Reason::LoopExhausted),
+            StageStatus::Pending,
+            StageStatus::Pending,
+        ],
+    );
+    end_abandoned(&mut run, 1_793_881_800_000);
+    assert_eq!(status(&run, 2), StageStatus::Blocked(Reason::SessionFailed));
 }
