@@ -1323,7 +1323,7 @@ the release-binary test asserts slice 4 until 5n.
   `human_review`.
 - **Canvas:** a stage kind choice, the gate fields, the gate mark in the graph, a form for the waiting stage and its
   countdown.
-- **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys. `getRun` and `getRunEvents` carry the `waiting` status, `wait_ends_at` and the two reasons. `getRun` also carries `answered_by` and
+- **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys. `getRun` and `getRunEvents` carry the `waiting` status, `wait_ends_at` and the two reasons. `getRun` also carries
   `answer_open`, `kind`, `instruction`, `outcome`, the question names and paths and the note path of a waiting stage. `answerStage` is added. The contract takes the next
   minor version.
 - **Not doing:** typed choices, lists and yes or no questions as answers (slice 13 types); answering from a param, flag,
@@ -1358,7 +1358,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5c: Run state, events and reasons
 
-- **Adds:** the `waiting` status of a run and a stage, `wait_ends_at` and `answered_by`, the reasons `REJECTED` and
+- **Adds:** the `waiting` status of a run and a stage, `wait_ends_at`, the reasons `REJECTED` and
   `NEEDS_PERSON`, the replay of a `waiting` event, the run-state table, and the dead-owner sweep, `flow stop` and
   `flow verify` reading `waiting` as `running`. No wait in the runner.
 - **Needs:** 5a.

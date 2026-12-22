@@ -898,7 +898,7 @@ When a pass of the tail fails and the tail has passes left (its pass number is b
    the tail passes or fails again.
 
 A reset sets the status of each stage of the body to `pending` and clears its `reason`, its `detail`, its
-`reported_outputs`, its `answered_by` and `wait_ends_at`, and its entry in the output hashes. The runner records each output baseline again before the pass.
+`reported_outputs`, its `wait_ends_at`, and its entry in the output hashes. The runner records each output baseline again before the pass.
 
 A tail that passes ends the loop, and the run goes on to the stage after the tail.
 
@@ -977,7 +977,7 @@ session, so each pass has its own.
   `tail` and `reason` come from the state and the workflow, and a replay never adds a repeat the state lacks.
 - `iteration` on a `stage_state` event of a stage in a body, from 1.
 
-A reader treats the stages of the body as `pending` from a `loop_repeat` event until each one's next `running` or `waiting` event. No
+A reader treats the stages of the body as `pending` from a `loop_repeat` event until each one's next `running`, `waiting` or `blocked` event. No
 event is written for the reset. A run that repeats once logs the tail `blocked`, then `loop_repeat`, then the entry
 `running`, and so on to `run_finished`. The log is display data: the runner and every decision read `state.json` ([Where
 run state lives](#run-stage-and-check-states)).
@@ -1152,8 +1152,7 @@ The run waits for one answer:
   run takes its answers where it was started: at the prompt of the terminal that runs `flow run`, or through the canvas
   route below for a run that `flow view` started. A bad answer is refused where it is typed, the stage keeps waiting, and
   the first good answer wins. A note is offered, and accepted, only when the stage declares a note path.
-- **The fake harness.** The fake harness is for tests only. It takes each gate's answer from its script, with
-  `answered_by` set to `script`, unless the script defers the gate to a person. A deferred gate waits where the run was started, as above, and a `flow run` with no terminal blocks it with
+- **The fake harness.** The fake harness is for tests only. It takes each gate's answer from its script, unless the script defers the gate to a person. A deferred gate waits where the run was started, as above, and a `flow run` with no terminal blocks it with
   `NEEDS_PERSON`. A script entry is usable when it names the gate and its answer passes the checks of a typed one, and a gate with no
   usable entry is blocked with `NEEDS_PERSON`.
 - **Time.** A gate waits at most 60 minutes on a monotonic clock. After that the stage is `blocked` with `TIMEOUT` and
@@ -1175,8 +1174,7 @@ The run waits for one answer:
 Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no character of Unicode category Cc other than tab and line feed, and none of U+061C, U+200E, U+200F, U+202A
 to U+202E and U+2066 to U+2069. The runner writes it to the declared file and nowhere else: it reaches no prompt, command, path, environment
 variable or message, and the run state, the events and the logs hold none of it. An agent that reads the file reads it
-as it reads any file an earlier stage left ([Threats](workflows.md#threats)). The run records only who answered
-(`answered_by`: `terminal`, `canvas` or `script`, set only when an answer was accepted). Whoever holds the terminal or the session token can answer, and the file holds
+as it reads any file an earlier stage left ([Threats](workflows.md#threats)). The run records no identity. Whoever holds the terminal or the session token can answer, and the file holds
 no identity. A gate changes no trust rule, and the key text is part of the workflow file that the trust hash covers.
 
 ### Gates and loops
@@ -1191,7 +1189,7 @@ prompt, because a reference may not name an output of a later stage.
 ### Stop, resume, verify and a dead owner
 
 - **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is blocked before it waits logs `blocked` only and sets no `wait_ends_at`), and the run reads
-  `running` again once the gate passes. `answered_by` and `wait_ends_at` are kept on the stage once it has waited, until a loop reset clears them, and not on a gate kept by a resume. A
+  `running` again once the gate passes. `wait_ends_at` is kept on the stage once it has waited, until a loop reset clears it, and not on a gate kept by a resume. A
   replay adds a missing `waiting` event only for a stage that has `wait_ends_at`.
 - **Stop.** A stop acts as in [Stopping a run](#stopping-a-run), and a `waiting` run counts as `running` in the stop,
   sweep and `flow verify` rules. The owner looks when the gate starts and at most every 250 milliseconds while it waits,
@@ -1200,7 +1198,7 @@ prompt, because a reference may not name an output of a later stage.
 - **Dead owner.** A `waiting` run whose owner is gone reads `halted`. The sweep treats the `waiting` stage as the stage
   that was running and blocks it with `SESSION_FAILED`.
 - **Resume.** `resumeRun` starts at the first stage that did not pass, or an earlier one. A gate before the start stage
-  is kept with its files and has no `answered_by` and no `wait_ends_at` in the new run, and a gate at or after it is asked again, as the sweep leaves a gate that was waiting `blocked`.
+  is kept with its files and has no `wait_ends_at` in the new run, and a gate at or after it is asked again, as the sweep leaves a gate that was waiting `blocked`.
 - **Verify.** `flow verify` runs checks and starts no gate.
 - **Stage output.** `getStageOutput` of a gate answers 404 `no_output`, because a gate has no session record.
 
@@ -1231,7 +1229,7 @@ prompt, because a reference may not name an output of a later stage.
   keeps the typed text after a 409 and reads the run again. `capabilities` lists `answerStage`. A waiting stage carries
   `answer_open`, true when this server can take the answer, and a client draws the form only when it is true.
 - The canvas API contract takes the next minor version. It carries the two keys and the `waiting` status of a run and
-  of a stage, `wait_ends_at` on a stage that has waited (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `answered_by` on a stage, `kind`, `instruction`, `outcome`, the question names and paths and the note path of a review on a waiting stage (the form draws from them, not from
+  of a stage, `wait_ends_at` on a stage that has waited (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `kind`, `instruction`, `outcome`, the question names and paths and the note path of a review on a waiting stage (the form draws from them, not from
   the file as stored), `Stage.agent` required only when `kind` is `agent`, the reasons `REJECTED` and `NEEDS_PERSON`,
   the operation `answerStage` with its codes, `stage_fields` entries and the stage `kind` values `human_review` and `human_input`. Every
   passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is
