@@ -329,6 +329,10 @@ impl Clock for ManualClock {
     fn now_ms(&self) -> u64 {
         self.0.load(Ordering::SeqCst)
     }
+
+    fn pause(&self, _ms: u64) {
+        unreachable!("no gate waits in this test");
+    }
 }
 
 const RUN: &str = "20261105-1200-aaaaa";

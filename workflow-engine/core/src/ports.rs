@@ -18,12 +18,86 @@ pub struct PortError(pub String);
 pub trait Clock {
     /// Milliseconds since the Unix epoch.
     fn now_ms(&self) -> u64;
+
+    /// Milliseconds on a clock that a suspend or a step of the wall clock does not move by more than the time that
+    /// passed, from an origin of its own. The wait of a gate is counted on it. The default is the wall clock, which a
+    /// clock with no better one may keep.
+    fn monotonic_ms(&self) -> u64 {
+        self.now_ms()
+    }
+
+    /// Lets `ms` milliseconds pass. A real clock sleeps. A simulated one moves forward at once, so a wait of an hour
+    /// takes no time in a test. A clock has no default for it, because one that let no time pass would hold a wait for
+    /// ever.
+    fn pause(&self, ms: u64);
 }
 
 /// A borrowed clock is a clock, so a test can give one clock to the launcher it moves and to the code that reads it.
 impl<T: Clock + ?Sized> Clock for &T {
     fn now_ms(&self) -> u64 {
         (**self).now_ms()
+    }
+
+    fn monotonic_ms(&self) -> u64 {
+        (**self).monotonic_ms()
+    }
+
+    fn pause(&self, ms: u64) {
+        (**self).pause(ms);
+    }
+}
+
+/// What a gate shows a source of answers when it starts.
+#[derive(Debug, Clone, Copy)]
+pub struct GateAsk<'a> {
+    pub stage: &'a str,
+    pub gate: &'a crate::model::Gate,
+    /// The `outcome` of the stage, if it has one.
+    pub outcome: Option<&'a str>,
+    /// Whether the stage declares an output: for a review, the note file.
+    pub has_outputs: bool,
+}
+
+/// A person's answer to a gate. Typed text is data: it goes to a declared file and nowhere else.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GateAnswer {
+    /// The answer to a `human_review`: `approve` or `reject`, and the note when the stage declares a note path.
+    Review { approve: bool, note: Option<String> },
+}
+
+/// What a source of answers does when a gate starts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GateOpen {
+    /// The answer is known at once, as a script's is: the gate logs `passed` or `blocked` and never `waiting`.
+    Answered(GateAnswer),
+    /// A person will answer: the gate waits, and [`GateAnswers::poll`] is looked at while it does.
+    Wait,
+    /// There is nothing to ask and no usable answer: the gate is blocked with `NEEDS_PERSON`.
+    Unusable,
+}
+
+/// Where the answers of the gates of a run come from. A run takes its answers where it was started: a script of the fake
+/// harness, a terminal, or the canvas route of the server that started it.
+pub trait GateAnswers {
+    /// Called when a gate starts, before anything is written.
+    fn open(&mut self, ask: &GateAsk<'_>) -> GateOpen;
+
+    /// Called every [`crate::limits::GATE_LOOK_MS`] while a gate waits: the answer, once there is one. The first good
+    /// answer wins.
+    fn poll(&mut self, ask: &GateAsk<'_>) -> Option<GateAnswer>;
+}
+
+/// No source of answers: every gate is blocked with `NEEDS_PERSON`.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct NoAnswers;
+
+impl GateAnswers for NoAnswers {
+    fn open(&mut self, _: &GateAsk<'_>) -> GateOpen {
+        GateOpen::Unusable
+    }
+
+    fn poll(&mut self, _: &GateAsk<'_>) -> Option<GateAnswer> {
+        None
     }
 }
 

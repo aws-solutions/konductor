@@ -600,6 +600,10 @@ impl workflow_core::ports::Clock for TestClock {
     fn now_ms(&self) -> u64 {
         workflow_core::ports::Clock::now_ms(&SystemClock) + self.added_ms.load(Ordering::SeqCst)
     }
+
+    fn pause(&self, ms: u64) {
+        self.added_ms.fetch_add(ms, Ordering::SeqCst);
+    }
 }
 
 pub(crate) fn config_of(

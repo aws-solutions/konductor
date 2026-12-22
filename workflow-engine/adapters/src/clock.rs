@@ -2,6 +2,7 @@
 //! The clocks: the system clock, and a clock the fake harness moves forward to stand for the time a session took.
 
 use std::cell::Cell;
+use std::sync::OnceLock;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use workflow_core::ports::Clock;
@@ -20,6 +21,16 @@ impl Clock for SystemClock {
             .map_or(0, |elapsed| {
                 u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX)
             })
+    }
+
+    fn pause(&self, ms: u64) {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+    }
+
+    /// Counted on the monotonic clock of the system from the first time any code asks.
+    fn monotonic_ms(&self) -> u64 {
+        static BEGUN: OnceLock<MonotonicClock> = OnceLock::new();
+        BEGUN.get_or_init(MonotonicClock::start).now_ms()
     }
 }
 
@@ -43,6 +54,10 @@ impl Clock for MonotonicClock {
     fn now_ms(&self) -> u64 {
         u64::try_from(self.begun.elapsed().as_millis()).unwrap_or(u64::MAX)
     }
+
+    fn pause(&self, ms: u64) {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+    }
 }
 
 /// The system clock plus the simulated time the fake harness adds, so a scripted session of 31 minutes ends at once
@@ -61,5 +76,16 @@ impl SimulatedClock {
 impl Clock for SimulatedClock {
     fn now_ms(&self) -> u64 {
         SystemClock.now_ms().saturating_add(self.added_ms.get())
+    }
+
+    fn monotonic_ms(&self) -> u64 {
+        SystemClock
+            .monotonic_ms()
+            .saturating_add(self.added_ms.get())
+    }
+
+    /// Moves forward at once, so the wait of a gate takes no time.
+    fn pause(&self, ms: u64) {
+        self.advance(ms);
     }
 }

@@ -32,6 +32,11 @@
 //! A stage's entry may also be a list of such objects, one for each pass of a stage that a loop repeats: the first is
 //! the first session of the stage, the next the second, and the last is used again for every later session.
 //!
+//! The entry of a gate, a `human_review` or `human_input` stage, has the fields of the body of the canvas route that answers
+//! it, or `defer`, and no `reply`: `{"decision": "approve"}` or `{"decision": "reject"}` answers a review, and `{"defer":
+//! true}` leaves the answer to a person. A gate takes one entry. An entry that the rules of the route refuse, or that
+//! names a stage that is not a gate, blocks the stage with `NEEDS_PERSON`, as does a gate with no entry.
+//!
 //! A stage with no entry is a session that could not start.
 
 use std::collections::BTreeMap;
@@ -42,7 +47,10 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use workflow_core::events::ConsoleTaps;
 use workflow_core::json::{self, Json};
-use workflow_core::ports::{Harness, Session, SessionEnd, SessionOutcome};
+use workflow_core::model::GateKind;
+use workflow_core::ports::{
+    GateAnswer, GateAnswers, GateAsk, GateOpen, Harness, Session, SessionEnd, SessionOutcome,
+};
 use workflow_core::rules::path_problem;
 
 use crate::clock::SimulatedClock;
@@ -97,6 +105,20 @@ pub struct Script {
     pub stages: BTreeMap<String, Entry>,
     /// The sessions after the first, by stage name, for a stage whose entry is a list. The last is used again.
     pub later: BTreeMap<String, Vec<Entry>>,
+    /// The answer to each gate, by stage name.
+    pub gates: BTreeMap<String, GateEntry>,
+}
+
+/// The scripted answer of a gate: the fields of the body of the canvas route that answers it, or a deferral.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GateEntry {
+    /// The gate waits for a person, where the run was started.
+    Defer,
+    /// `decision` as written, and the note if there is one. The rules of the route judge them when the gate asks.
+    Review {
+        decision: String,
+        note: Option<String>,
+    },
 }
 
 impl Script {
@@ -124,6 +146,12 @@ impl Script {
         };
         let mut script = Script::default();
         for (name, entry) in stages {
+            if let Some(gate) =
+                parse_gate_entry(entry).map_err(|why| format!("stage `{name}` {why}"))?
+            {
+                script.gates.insert(name.clone(), gate);
+                continue;
+            }
             let mut entries = match entry {
                 Json::Array(list) if !list.is_empty() => list.iter().collect::<Vec<_>>(),
                 Json::Array(_) => return Err(format!("stage `{name}` has an empty list")),
@@ -139,6 +167,79 @@ impl Script {
             }
         }
         Ok(script)
+    }
+}
+
+/// The entry of a gate, or `None` for an entry that has none of the keys of one.
+fn parse_gate_entry(value: &Json) -> Result<Option<GateEntry>, String> {
+    let Json::Object(map) = value else {
+        return Ok(None);
+    };
+    const GATE_KEYS: [&str; 3] = ["defer", "decision", "note"];
+    if !map.keys().any(|k| GATE_KEYS.contains(&k.as_str())) {
+        return Ok(None);
+    }
+    if let Some(key) = map.keys().find(|k| !GATE_KEYS.contains(&k.as_str())) {
+        return Err(format!("is a gate, and has the key `{key}` of a session"));
+    }
+    if let Some(defer) = map.get("defer") {
+        if map.len() != 1 || *defer != Json::Bool(true) {
+            return Err("has a `defer` that is not `true` alone".to_string());
+        }
+        return Ok(Some(GateEntry::Defer));
+    }
+    let decision = value
+        .get("decision")
+        .and_then(Json::as_str)
+        .ok_or("needs `decision`, a string")?
+        .to_string();
+    let note = match value.get("note") {
+        None => None,
+        Some(text) => Some(
+            text.as_str()
+                .ok_or("has a `note` that is not a string")?
+                .to_string(),
+        ),
+    };
+    Ok(Some(GateEntry::Review { decision, note }))
+}
+
+/// The answers of a script to the gates of a run. A deferred gate has no person to wait for in this build, so it is
+/// blocked like one with no usable entry.
+#[derive(Debug, Clone, Default)]
+pub struct ScriptAnswers {
+    gates: BTreeMap<String, GateEntry>,
+}
+
+impl ScriptAnswers {
+    pub fn new(script: &Script) -> ScriptAnswers {
+        ScriptAnswers {
+            gates: script.gates.clone(),
+        }
+    }
+}
+
+impl GateAnswers for ScriptAnswers {
+    // shortcut: a `defer` entry is blocked as one with nobody to ask. Step 5g (the terminal) and 5j (the canvas route)
+    // give it a person to wait for.
+    fn open(&mut self, ask: &GateAsk<'_>) -> GateOpen {
+        let Some(GateEntry::Review { decision, note }) = self.gates.get(ask.stage) else {
+            return GateOpen::Unusable;
+        };
+        if ask.gate.kind != GateKind::Review {
+            return GateOpen::Unusable;
+        }
+        match decision.as_str() {
+            "approve" | "reject" => GateOpen::Answered(GateAnswer::Review {
+                approve: decision == "approve",
+                note: note.clone(),
+            }),
+            _ => GateOpen::Unusable,
+        }
+    }
+
+    fn poll(&mut self, _: &GateAsk<'_>) -> Option<GateAnswer> {
+        None
     }
 }
 

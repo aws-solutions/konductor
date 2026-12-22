@@ -26,6 +26,10 @@ impl Clock for FixedClock {
     fn now_ms(&self) -> u64 {
         T0
     }
+
+    fn pause(&self, _ms: u64) {
+        unreachable!("no gate waits in this test");
+    }
 }
 
 /// A store in memory that says a stop was requested once `flag` is set.

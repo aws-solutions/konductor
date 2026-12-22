@@ -39,6 +39,11 @@ pub const OUTPUT_HASH_FILE_BYTES: u64 = 16 * 1024 * 1024;
 pub const OUTPUT_HASH_TOTAL_BYTES: u64 = 64 * 1024 * 1024;
 /// A stage may run for this many milliseconds of wall-clock time (30 minutes).
 pub const STAGE_TIME_LIMIT_MS: u64 = 30 * 60 * 1000;
+/// How long a gate waits for a person, on a monotonic clock. It is not part of the stage limit or of the hour that the
+/// checks of a run share.
+pub const GATE_WAIT_MS: u64 = 60 * 60 * 1000;
+/// How often a gate that waits looks for a stop request and for an answer.
+pub const GATE_LOOK_MS: u64 = 250;
 /// The runner keeps this many bytes from the end of a session's stdout (1 MiB), because the result line is the last
 /// line of the final message.
 pub const MAX_SESSION_OUTPUT_BYTES: usize = 1_048_576;

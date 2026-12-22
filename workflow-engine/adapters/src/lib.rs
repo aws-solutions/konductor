@@ -49,7 +49,7 @@ pub use claude_harness::{
     TYPED_INPUT_VIEW_ONLY,
 };
 pub use clock::{MonotonicClock, SimulatedClock, SystemClock};
-pub use fake_harness::{FakeHarness, FileWrite, Script};
+pub use fake_harness::{FakeHarness, FileWrite, GateEntry, Script, ScriptAnswers};
 pub use file_source::{FileSource, Skip};
 pub use harness_choice::{
     choose_harness, choose_view_harness, resolve_harness, HarnessChoice, HarnessRefusal,

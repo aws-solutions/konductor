@@ -26,6 +26,10 @@ impl Clock for FakeClock {
     fn now_ms(&self) -> u64 {
         self.0.get()
     }
+
+    fn pause(&self, ms: u64) {
+        self.0.set(self.0.get() + ms);
+    }
 }
 
 /// A session that always succeeds at once.
