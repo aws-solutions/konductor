@@ -85,6 +85,79 @@ impl ProjectFiles for ProjectDir {
             hash,
         }
     }
+
+    fn check_gate_file(&mut self, path: &str) -> Result<(), String> {
+        self.gate_file(path).map(|_| ())
+    }
+
+    fn write_gate_file(&mut self, path: &str, text: &str) -> Result<(), String> {
+        use std::io::Write;
+        let target = self.gate_file(path)?;
+        let mut options = fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        // The last step is opened without following a link, so a link that appeared since the look is refused.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.custom_flags(libc::O_NOFOLLOW);
+        }
+        let mut file = options
+            .open(&target)
+            .map_err(|error| format!("it could not be opened ({})", error.kind()))?;
+        file.write_all(text.as_bytes())
+            .and_then(|()| file.flush())
+            .map_err(|error| format!("it could not be written ({})", error.kind()))
+    }
+}
+
+impl ProjectDir {
+    /// The place of the file that a gate may write at `path`, or why it may not. Each step is looked at without following
+    /// a link, the folder that holds the file must be there and be writable, and the file, if it is there, must be a
+    /// regular file. A folder that is not there is not made.
+    fn gate_file(&self, path: &str) -> Result<PathBuf, String> {
+        if path_problem(path).is_some() {
+            return Err("it is not a path inside the project".to_string());
+        }
+        let parts: Vec<&str> = path.split('/').collect();
+        let mut current = self.root.clone();
+        for (index, part) in parts.iter().enumerate() {
+            let last = index + 1 == parts.len();
+            let parent = current.clone();
+            current.push(part);
+            let so_far = parts[..=index].join("/");
+            match fs::symlink_metadata(&current) {
+                Ok(meta) if meta.file_type().is_symlink() => {
+                    return Err(format!("there is a link at {so_far}"));
+                }
+                Ok(meta) if last && !meta.is_file() => {
+                    return Err("it is not a regular file".to_string());
+                }
+                Ok(meta) if !last && !meta.is_dir() => {
+                    return Err(format!("{so_far} is not a folder"));
+                }
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    if !last {
+                        return Err(format!("the folder {so_far} is not there"));
+                    }
+                }
+                Err(_) => return Err(format!("{so_far} could not be read")),
+            }
+            if last && !can_write_in(&parent) {
+                return Err("its folder cannot be written".to_string());
+            }
+        }
+        Ok(current)
+    }
+}
+
+/// Whether `folder` may be written, as its mode says.
+///
+/// shortcut: this crate forbids unsafe code, so the system is not asked whether this process may write there. A folder
+/// that no one may write is refused here, and one that only another user may write fails at the write, which blocks the
+/// stage the same way. Ask the system if a gate must refuse the second kind before it starts.
+fn can_write_in(folder: &std::path::Path) -> bool {
+    fs::metadata(folder).is_ok_and(|meta| !meta.permissions().readonly())
 }
 
 /// The SHA-256 of the file. It is `Err` when the file cannot be opened, and `Ok(None)` when it opens but is not the

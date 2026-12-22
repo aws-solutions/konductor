@@ -13,20 +13,20 @@ use crate::checks::{gate_stage, gate_tail, CheckBudget, Project};
 use crate::events::{stage_detail, stage_file};
 use crate::evidence;
 use crate::limits::{
-    GATE_LOOK_MS, GATE_WAIT_MS, KEPT_STAGE_OUTPUT_RUNS, MAX_GOAL_CHARS, MAX_LOOP_PROMPT_BYTES,
-    MAX_PARAM_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES, OUTPUT_HASH_FILE_BYTES,
-    STAGE_TIME_LIMIT_MS,
+    GATE_LOOK_MS, GATE_WAIT_MS, KEPT_STAGE_OUTPUT_RUNS, MAX_GATE_TEXT_CHARS, MAX_GOAL_CHARS,
+    MAX_LOOP_PROMPT_BYTES, MAX_PARAM_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES,
+    OUTPUT_HASH_FILE_BYTES, STAGE_TIME_LIMIT_MS,
 };
 use crate::model::{Gate, GateKind, OnExhausted, Stage, Workflow};
 use crate::ports::{
-    is_marker, Claim, Clock, GateAnswer, GateAnswers, GateAsk, GateOpen, GroupState, Harness,
-    LockRecord, MemberEnd, NoAnswers, Owner, PortError, Probe, ProcessGroup, ProcessLauncher,
-    ProjectFiles, RunLock, RunStore, Session, SessionEnd, SessionOutcome,
+    is_marker, Claim, Clock, GateAnswer, GateAnswers, GateAsk, GateOpen, GatePoll, GroupState,
+    Harness, LockRecord, MemberEnd, NoAnswers, Owner, PortError, Probe, ProcessGroup,
+    ProcessLauncher, ProjectFiles, RunLock, RunStore, Session, SessionEnd, SessionOutcome,
 };
 use crate::prompt::{rendered_runner_prompt, rendered_runner_prompt_in_pass, RepeatContext};
 use crate::report::quote;
 use crate::result::{parse_result, Reason, StageResult};
-use crate::rules::{code_points, is_param_name};
+use crate::rules::{code_points, is_param_name, is_refused_char};
 use crate::run::{
     whole_second, CheckState, Pass, Run, RunStatus, StageState, StageStatus, MAX_KEPT_PASSES,
 };
@@ -911,9 +911,31 @@ pub fn execute_with_answers(
         let iteration = run.stages[index].iteration;
         let failure = if let Some(gate) = &stage.gate {
             // A gate starts no session: it asks a person, or reads a script, and its answer is the verdict.
-            match ask_gate(run, index, stage, gate, clock, store, answers)? {
+            match ask_gate(
+                run,
+                index,
+                stage,
+                gate,
+                clock,
+                store,
+                &mut *project.files,
+                answers,
+            )? {
                 Ok(()) => {
                     run.stages[index].status = StageStatus::Passed;
+                    // The runner wrote the files of the gate itself, so it records their hashes as for any stage with
+                    // outputs, and a resume can keep the gate.
+                    if !stage.outputs.is_empty() {
+                        let paths: Vec<&str> = stage
+                            .outputs
+                            .iter()
+                            .map(|(_, path)| path.as_str())
+                            .collect();
+                        run.output_hashes.insert(
+                            stage.name.clone(),
+                            evidence::hashes(&mut *project.files, &paths),
+                        );
+                    }
                     if repeat.as_ref().is_some_and(|(_, tail, _)| *tail == index) {
                         repeat = None;
                     }
@@ -1104,11 +1126,30 @@ pub fn execute_with_answers(
     store.write_state(&run.run_id, &run.to_text())
 }
 
-/// Whether an answer passes the checks of the body of the canvas route: a note needs a note path, and a review has none
-/// until 5e.
+/// Whether a text may be typed at a gate: at most [`MAX_GATE_TEXT_CHARS`] characters, none that typed text refuses.
+fn text_is_good(text: &str) -> bool {
+    code_points(text) <= MAX_GATE_TEXT_CHARS && !text.chars().any(is_refused_char)
+}
+
+/// Whether an answer passes the checks of the body of the canvas route: a review takes a note only when it declares a
+/// note path, and an input takes one text for each of its questions and no other. Every text is within the limit and
+/// holds no character that typed text refuses.
 fn answer_is_good(ask: &GateAsk<'_>, answer: &GateAnswer) -> bool {
-    let GateAnswer::Review { note, .. } = answer;
-    note.is_none() || ask.has_outputs
+    match (ask.gate.kind, answer) {
+        (GateKind::Review, GateAnswer::Review { note, .. }) => match note {
+            None => true,
+            Some(note) => !ask.outputs.is_empty() && text_is_good(note),
+        },
+        (GateKind::Input, GateAnswer::Input { answers }) => {
+            answers.len() == ask.outputs.len()
+                && ask
+                    .outputs
+                    .iter()
+                    .all(|(name, _)| answers.contains_key(name))
+                && answers.values().all(|text| text_is_good(text))
+        }
+        _ => false,
+    }
 }
 
 /// What the person is told when a review is rejected.
@@ -1116,11 +1157,33 @@ pub const REJECTED_DETAIL: &str = "Rejected by a person.";
 /// What a stage blocked by the end of the wait of a gate says.
 pub const GATE_TIMEOUT_DETAIL: &str = "No answer in 60 minutes.";
 
-/// Asks the gate of stage `index`, which starts no session. `Ok(Ok(()))` is an approval, and `Ok(Err(..))` is why the stage
-/// did not pass: a rejection, the end of the wait, a stop, or no usable answer. A gate whose answer is known at once
-/// (a script's) logs `passed` or `blocked` and never `waiting`. One that waits is `waiting` with the end of its wait
-/// until an answer comes, a stop is seen, or [`GATE_WAIT_MS`] pass on the monotonic clock. A stop wins over an answer
-/// that has not been taken, and the wait is not part of the stage limit or of the hour that the checks of a run share.
+/// The text of a file that a gate writes: the typed text and, when it is not empty, one line feed.
+fn file_text(text: &str) -> String {
+    if text.is_empty() {
+        String::new()
+    } else {
+        format!("{text}\n")
+    }
+}
+
+/// A file that a gate could not write or may not write. The sentence names the path of the workflow and no text of a
+/// person, and the stage is blocked with `SESSION_FAILED`, which never repeats.
+fn file_failure(path: &str, why: &str) -> Failure {
+    Failure::of(
+        Reason::SessionFailed,
+        Some(format!("The file {path} cannot be written: {why}.")),
+    )
+}
+
+/// Asks the gate of stage `index`, which starts no session. `Ok(Ok(()))` is a pass, and `Ok(Err(..))` is why the stage
+/// did not pass: a rejection, the end of the wait, a stop, no usable answer, or a file that could not be written. A
+/// gate decides, in this order, a stop seen at its start, a declared path that may not be written, and a script entry that is
+/// unusable, before it writes `waiting`, so each logs `blocked` only. A gate whose answer is known at once (a script's)
+/// logs `passed` or `blocked` and never `waiting`. One that waits is `waiting` with the end of its wait until an answer
+/// comes, a stop is seen, the source of answers closes, or [`GATE_WAIT_MS`] pass on the monotonic clock. A stop wins
+/// over an answer that has not been taken, and the wait is not part of the stage limit or of the hour that the checks of
+/// a run share. Nothing is written until the whole answer is good, and the files are written in the order of the file.
+#[allow(clippy::too_many_arguments)]
 fn ask_gate(
     run: &mut Run,
     index: usize,
@@ -1128,6 +1191,7 @@ fn ask_gate(
     gate: &Gate,
     clock: &dyn Clock,
     store: &mut dyn RunStore,
+    files: &mut dyn ProjectFiles,
     answers: &mut dyn GateAnswers,
 ) -> Result<Result<(), Failure>, PortError> {
     let needs_person = || Failure::of(Reason::NeedsPerson, None);
@@ -1135,12 +1199,12 @@ fn ask_gate(
         stage: &stage.name,
         gate,
         outcome: stage.outcome.as_deref(),
-        has_outputs: !stage.outputs.is_empty(),
+        outputs: &stage.outputs,
     };
-    // shortcut: the answers of a `human_input` stage and the note file of a review are written by step 5e, so until then
-    // such a gate has no way to pass and is blocked as one with nobody to ask.
-    if gate.kind == GateKind::Input || ask.has_outputs {
-        return Ok(Err(needs_person()));
+    for (_, path) in &stage.outputs {
+        if let Err(why) = files.check_gate_file(path) {
+            return Ok(Err(file_failure(path, &why)));
+        }
     }
     let answer = match answers.open(&ask) {
         GateOpen::Unusable => return Ok(Err(needs_person())),
@@ -1157,11 +1221,10 @@ fn ask_gate(
                     return Ok(Err(Failure::of(Reason::Stopped, None)));
                 }
                 // A bad answer is refused where it is typed: the stage keeps waiting, and the first good one wins.
-                if let Some(answer) = answers
-                    .poll(&ask)
-                    .filter(|answer| answer_is_good(&ask, answer))
-                {
-                    break answer;
+                match answers.poll(&ask) {
+                    GatePoll::Answer(answer) if answer_is_good(&ask, &answer) => break answer,
+                    GatePoll::Closed => return Ok(Err(needs_person())),
+                    GatePoll::Answer(_) | GatePoll::Pending => {}
                 }
                 if clock.monotonic_ms().saturating_sub(started) >= GATE_WAIT_MS {
                     let detail = Some(GATE_TIMEOUT_DETAIL.to_string());
@@ -1178,7 +1241,31 @@ fn ask_gate(
     if !answer_is_good(&ask, &answer) {
         return Ok(Err(needs_person()));
     }
-    let GateAnswer::Review { approve, .. } = answer;
+    // The files are written here, with the whole answer in hand. A write that fails after others were written leaves
+    // those files in place.
+    let (approve, texts): (bool, Vec<(&str, String)>) = match &answer {
+        GateAnswer::Review { approve, note } => (
+            *approve,
+            stage
+                .outputs
+                .iter()
+                .map(|(_, path)| (path.as_str(), note.clone().unwrap_or_default()))
+                .collect(),
+        ),
+        GateAnswer::Input { answers } => (
+            true,
+            stage
+                .outputs
+                .iter()
+                .map(|(name, path)| (path.as_str(), answers[name].clone()))
+                .collect(),
+        ),
+    };
+    for (path, text) in texts {
+        if let Err(why) = files.write_gate_file(path, &file_text(&text)) {
+            return Ok(Err(file_failure(path, &why)));
+        }
+    }
     if approve {
         return Ok(Ok(()));
     }
