@@ -122,7 +122,10 @@ fn reason_codes_are_the_contract_values() {
             "OUTPUT_UNCHANGED",
             "CHECK_FAILED",
             "STOPPED",
-            "LOOP_EXHAUSTED"
+            "LOOP_EXHAUSTED",
+            // The canvas contract lists the two reasons of a gate from step 5i.
+            "REJECTED",
+            "NEEDS_PERSON"
         ]
     );
     for reason in Reason::ALL {

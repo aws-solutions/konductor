@@ -17,7 +17,7 @@ use workflow_adapters::process::current_owner;
 use workflow_adapters::run_lock::Peek;
 use workflow_core::limits::MAX_CHECK_RUN_MS;
 use workflow_core::ports::{Clock, LockRecord, RunStore};
-use workflow_core::run::{CheckState, Run, RunStatus};
+use workflow_core::run::{CheckState, Run};
 use workflow_core::runner::{acquire, recover};
 use workflow_core::time::is_run_id;
 use workflow_core::verify::{apply, verify_checks, Outcome, Verification, VerifyResult};
@@ -259,7 +259,7 @@ fn verify_held(
     }
     let mut run = match store.read_state(&run.run_id) {
         Ok(Some(text)) => match Run::from_text(&text) {
-            Some(run) if run.status != RunStatus::Running => run,
+            Some(run) if !run.status.is_live() => run,
             _ => {
                 let message = format!(
                     "Run {} could not be settled, so it was not verified.",

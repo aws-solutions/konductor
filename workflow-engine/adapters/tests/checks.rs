@@ -643,6 +643,7 @@ fn a_check_progress_write_adds_no_event() {
         stage: "build".to_string(),
         status,
         iteration: None,
+        wait_ends_at: None,
     };
     assert_eq!(
         bodies_of(project.path(), &ended.run),

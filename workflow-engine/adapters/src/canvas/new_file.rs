@@ -410,6 +410,7 @@ mod tests {
                 detail: None,
                 iteration: 1,
                 passes: Vec::new(),
+                wait_ends_at: None,
             }],
             checks: std::collections::BTreeMap::new(),
             owner: crate::process::current_owner(),

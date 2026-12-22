@@ -901,7 +901,7 @@ pub(super) fn settled(
     store: &mut FileRunStore,
     run: Run,
 ) -> Result<Option<Run>, ApiError> {
-    if run.status != RunStatus::Running {
+    if !run.status.is_live() {
         return Ok(Some(run));
     }
     // A start takes the lock for a moment too, and a reader must not make it think another run is active.
@@ -955,7 +955,7 @@ fn end_one(
     let Some(mut run) = Run::from_text(&text) else {
         return Ok(());
     };
-    if run.run_id != run_id || run.status != RunStatus::Running {
+    if run.run_id != run_id || !run.status.is_live() {
         return Ok(());
     }
     if let Some(group) = run.session_group.clone() {
@@ -1114,7 +1114,7 @@ pub fn stop_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, Api
     let run = read_run(&store, run_id)
         .map_err(io_error)?
         .ok_or_else(missing)?;
-    if run.status != RunStatus::Running {
+    if !run.status.is_live() {
         return Err(ApiError::new("not_running"));
     }
     // One start at a time, held from the settle to the marker. The peek of the lock takes the claim file for a moment,
@@ -1128,7 +1128,7 @@ pub fn stop_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, Api
     let run = read_run(&store, run_id)
         .map_err(io_error)?
         .ok_or_else(missing)?;
-    if run.status != RunStatus::Running {
+    if !run.status.is_live() {
         return Err(ApiError::new("not_running"));
     }
     let root = &shared.config.project_root;
@@ -1613,6 +1613,7 @@ mod outputs_tests {
             detail: None,
             iteration: 1,
             passes: Vec::new(),
+            wait_ends_at: None,
         }
     }
 

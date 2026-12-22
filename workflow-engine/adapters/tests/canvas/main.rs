@@ -24,4 +24,5 @@ mod start;
 mod stop;
 mod trust;
 mod typed_input;
+mod waiting;
 mod workflow;

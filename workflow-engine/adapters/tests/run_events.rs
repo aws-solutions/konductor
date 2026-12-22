@@ -47,7 +47,7 @@ fn run_of(run_id: &str, stages: &[(&str, StageStatus)], status: RunStatus) -> Ru
         started_at: parse_timestamp("2026-11-05T12:00:00Z").unwrap(),
         finished_at: finished.then(|| parse_timestamp(FINISHED_AT).unwrap()),
         exit_code: match status {
-            RunStatus::Running => None,
+            RunStatus::Running | RunStatus::Waiting => None,
             RunStatus::Passed => Some(0),
             RunStatus::Halted => Some(1),
         },
@@ -60,6 +60,7 @@ fn run_of(run_id: &str, stages: &[(&str, StageStatus)], status: RunStatus) -> Ru
                 detail: None,
                 iteration: 1,
                 passes: Vec::new(),
+                wait_ends_at: None,
             })
             .collect(),
         checks: BTreeMap::new(),
@@ -127,6 +128,7 @@ fn stage(name: &str, status: StageStatus) -> EventBody {
         stage: name.to_string(),
         status,
         iteration: None,
+        wait_ends_at: None,
     }
 }
 

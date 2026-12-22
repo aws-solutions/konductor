@@ -295,11 +295,11 @@ fn a_loop_that_passes_on_its_second_pass_runs_both_stages_twice() {
         .expect("a loop_repeat event");
     assert!(matches!(
         &events[at - 1],
-        EventBody::StageState { stage, status: StageStatus::Blocked(Reason::ResultFailure), iteration: Some(1) } if stage == "review"
+        EventBody::StageState { stage, status: StageStatus::Blocked(Reason::ResultFailure), iteration: Some(1), .. } if stage == "review"
     ));
     assert!(matches!(
         &events[at + 1],
-        EventBody::StageState { stage, status: StageStatus::Running, iteration: Some(2) } if stage == "write"
+        EventBody::StageState { stage, status: StageStatus::Running, iteration: Some(2), .. } if stage == "write"
     ));
 }
 

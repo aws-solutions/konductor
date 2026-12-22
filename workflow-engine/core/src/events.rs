@@ -29,12 +29,14 @@ pub const MAX_SEQ: u64 = (1 << 53) - 1;
 /// What happened. The stored form of each is one line of `events.jsonl` (see [`to_line`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EventBody {
-    /// A stage changed. `status` is `Running`, `Passed` or `Blocked`, never `Pending`. `iteration` is the pass of a stage
-    /// in a loop body, from 1, and `None` for any other stage.
+    /// A stage changed. `status` is `Running`, `Waiting`, `Passed` or `Blocked`, never `Pending`. `iteration` is the pass
+    /// of a stage in a loop body, from 1, and `None` for any other stage. `wait_ends_at` is when the wait of a gate ends,
+    /// in whole seconds, and is only on `Waiting`.
     StageState {
         stage: String,
         status: StageStatus,
         iteration: Option<u32>,
+        wait_ends_at: Option<u64>,
     },
     /// A loop sent the run back from `tail` to `entry`. `iteration` is the number of the pass that starts, and `reason`
     /// is why the last pass of the tail failed. The stages from `entry` to `tail` are `pending` until each runs again.
@@ -71,13 +73,16 @@ pub struct Progress {
     pub passes: BTreeMap<String, Vec<Pass>>,
     /// How many `loop_repeat` events a log holds for each tail, by name. Only a log has them.
     pub repeats: BTreeMap<String, u32>,
+    /// When the wait of each gate that has waited ends, by name, for its current pass. A state keeps it once the gate has
+    /// waited, and a log has it from the `waiting` event, until a `loop_repeat` resets the stage.
+    pub waits: BTreeMap<String, u64>,
 }
 
 impl Progress {
     /// Every stage of the run, pending ones included, and the end of the run if it has ended.
     pub fn from_run(run: &Run) -> Progress {
         let finished = match run.status {
-            RunStatus::Running => None,
+            RunStatus::Running | RunStatus::Waiting => None,
             status => {
                 let default = if status == RunStatus::Passed {
                     0
@@ -107,6 +112,11 @@ impl Progress {
                 .map(|stage| (stage.name.clone(), stage.passes.clone()))
                 .collect(),
             repeats: BTreeMap::new(),
+            waits: run
+                .stages
+                .iter()
+                .filter_map(|stage| Some((stage.name.clone(), stage.wait_ends_at?)))
+                .collect(),
         }
     }
 
@@ -121,7 +131,9 @@ impl Progress {
                     stage,
                     status,
                     iteration,
+                    wait_ends_at,
                 } => {
+                    progress.set_wait(stage, *wait_ends_at);
                     match index.get(stage.as_str()) {
                         Some(&at) => progress.stages[at].1 = *status,
                         None => {
@@ -143,7 +155,9 @@ impl Progress {
                 stage,
                 status,
                 iteration,
+                wait_ends_at,
             } => {
+                self.set_wait(stage, *wait_ends_at);
                 match self.stages.iter_mut().find(|(name, _)| name == stage) {
                     Some(entry) => entry.1 = *status,
                     None => self.stages.push((stage.clone(), *status)),
@@ -161,6 +175,7 @@ impl Progress {
                     for index in first..=last {
                         self.stages[index].1 = StageStatus::Pending;
                         let name = self.stages[index].0.clone();
+                        self.waits.remove(&name);
                         self.set_iteration(&name, Some(*iteration));
                     }
                 }
@@ -171,6 +186,12 @@ impl Progress {
             }
             // A line says nothing about the state of a stage.
             EventBody::Console { .. } => {}
+        }
+    }
+
+    fn set_wait(&mut self, stage: &str, wait_ends_at: Option<u64>) {
+        if let Some(ends) = wait_ends_at {
+            self.waits.insert(stage.to_string(), ends);
         }
     }
 
@@ -213,12 +234,13 @@ impl Progress {
     }
 }
 
-/// How far a stage has come: not started, started, ended.
+/// How far a stage has come: not started, started, waiting for a person, ended.
 fn rank(status: StageStatus) -> u8 {
     match status {
         StageStatus::Pending => 0,
         StageStatus::Running => 1,
-        StageStatus::Passed | StageStatus::Blocked(_) => 2,
+        StageStatus::Waiting => 2,
+        StageStatus::Passed | StageStatus::Blocked(_) => 3,
     }
 }
 
@@ -325,14 +347,16 @@ pub fn missing_with_loops(from: &Progress, to: &Progress, loops: &[LoopSpan]) ->
                     stage: span.tail.clone(),
                     status: StageStatus::Running,
                     iteration,
+                    wait_ends_at: None,
                 };
                 push(&mut known, running);
             }
-            if known.position(&span.tail) < (pass.iteration, 2) {
+            if known.position(&span.tail) < (pass.iteration, 3) {
                 let blocked = EventBody::StageState {
                     stage: span.tail.clone(),
                     status: StageStatus::Blocked(reason),
                     iteration,
+                    wait_ends_at: None,
                 };
                 push(&mut known, blocked);
             }
@@ -353,18 +377,34 @@ pub fn missing_with_loops(from: &Progress, to: &Progress, loops: &[LoopSpan]) ->
             continue;
         }
         let iteration = in_body(stage).then(|| to.iteration(stage));
-        if at < (wanted.0, 1) {
+        // A gate that waited logs `waiting` and no `running`, and only the pass that the state is in gets the event.
+        //
+        // shortcut: a gate that was decided before it asked a person has no wait to show, so the catch-up cannot tell
+        // it from an agent stage and gives it a `running` event. Pass the gate names in if a log can lag that far.
+        let waited = to.waits.get(stage).copied();
+        let waiting = waited.is_some() || *target == StageStatus::Waiting;
+        if !waiting && at < (wanted.0, 1) {
             bodies.push(EventBody::StageState {
                 stage: stage.clone(),
                 status: StageStatus::Running,
                 iteration,
+                wait_ends_at: None,
             });
         }
-        if wanted.1 == 2 {
+        if waiting && at < (wanted.0, 2) {
+            bodies.push(EventBody::StageState {
+                stage: stage.clone(),
+                status: StageStatus::Waiting,
+                iteration,
+                wait_ends_at: waited,
+            });
+        }
+        if wanted.1 == 3 {
             bodies.push(EventBody::StageState {
                 stage: stage.clone(),
                 status: *target,
                 iteration,
+                wait_ends_at: None,
             });
         }
     }
@@ -385,10 +425,14 @@ pub fn to_line(event: &Event) -> String {
             stage,
             status,
             iteration,
+            wait_ends_at,
         } => {
             object.insert("type", Json::str("stage_state"));
             object.insert("stage", Json::str(stage));
             object.insert("status", Json::str(status.as_str()));
+            if let Some(ends) = wait_ends_at {
+                object.insert("wait_ends_at", Json::str(&format_timestamp(*ends)));
+            }
             if let StageStatus::Blocked(reason) = status {
                 object.insert("reason", Json::str(reason.as_str()));
             }
@@ -437,11 +481,20 @@ pub fn from_line(line: &str) -> Option<Event> {
             let stage = root.get("stage")?.as_str().filter(|s| !s.is_empty())?;
             let status = match (root.get("status")?.as_str()?, root.get("reason")) {
                 ("running", None) => StageStatus::Running,
+                ("waiting", None) => StageStatus::Waiting,
                 ("passed", None) => StageStatus::Passed,
                 ("blocked", Some(reason)) => {
                     StageStatus::Blocked(Reason::from_code(reason.as_str()?)?)
                 }
                 _ => return None,
+            };
+            // The end of a wait is on a `waiting` event only, and a time that cannot be read counts as none.
+            let wait_ends_at = match status {
+                StageStatus::Waiting => root
+                    .get("wait_ends_at")
+                    .and_then(Json::as_str)
+                    .and_then(parse_timestamp),
+                _ => None,
             };
             let iteration = root
                 .get("iteration")
@@ -452,6 +505,7 @@ pub fn from_line(line: &str) -> Option<Event> {
                 stage: stage.to_string(),
                 status,
                 iteration,
+                wait_ends_at,
             }
         }
         "loop_repeat" => {
@@ -1153,6 +1207,7 @@ mod tests {
                     detail: None,
                     iteration: 1,
                     passes: Vec::new(),
+                    wait_ends_at: None,
                 })
                 .collect(),
             checks: BTreeMap::new(),
@@ -1173,6 +1228,7 @@ mod tests {
             stage: name.to_string(),
             status,
             iteration: None,
+            wait_ends_at: None,
         }
     }
 

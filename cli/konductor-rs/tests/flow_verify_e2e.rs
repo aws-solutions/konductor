@@ -536,6 +536,31 @@ fn a_run_that_an_owner_left_running_is_settled_and_then_verified() {
 }
 
 #[test]
+fn a_run_that_an_owner_left_waiting_is_settled_and_then_verified() {
+    let (project, run_id) = checks_project("abandoned-waiting");
+    project.edit_state(&run_id, |state| {
+        state["status"] = "waiting".into();
+        state["finished_at"] = serde_json::Value::Null;
+        state["exit_code"] = serde_json::Value::Null;
+        state["stages"]["note"] = serde_json::json!({
+            "status": "waiting",
+            "wait_ends_at": "2026-11-05T13:30:00Z"
+        });
+        // An owner that is gone.
+        state["owner"]["pid"] = 4_000_000.into();
+    });
+    let output = project.verify(&run_id, "hello-checks", &[]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    let state = project.state(&run_id);
+    assert_eq!(state["status"], "halted", "{state}");
+    assert_eq!(
+        state["stages"]["note"]["reason"], "SESSION_FAILED",
+        "{state}"
+    );
+    assert_eq!(state["checks"]["note-has-text"], "verified");
+}
+
+#[test]
 fn a_missing_program_is_could_not_start() {
     let (project, run_id) = checks_project("could-not-start");
     project.write(

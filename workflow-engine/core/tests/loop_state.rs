@@ -274,6 +274,7 @@ fn state(name: &str, status: StageStatus, iteration: u32, passes: Vec<Pass>) -> 
         detail: None,
         iteration,
         passes,
+        wait_ends_at: None,
     }
 }
 
@@ -385,6 +386,7 @@ fn stage_event(name: &str, status: StageStatus, iteration: Option<u32>) -> Event
         stage: name.to_string(),
         status,
         iteration,
+        wait_ends_at: None,
     }
 }
 

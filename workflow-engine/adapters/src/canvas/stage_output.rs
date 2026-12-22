@@ -8,7 +8,7 @@ use workflow_core::events::{MAX_RECORD_BYTES, MAX_SEQ};
 use workflow_core::json::{self, Json};
 use workflow_core::limits::MAX_LOOP_ITERATIONS;
 use workflow_core::rules::is_name;
-use workflow_core::run::{RunStatus, StageStatus};
+use workflow_core::run::StageStatus;
 use workflow_core::time::is_run_id;
 
 use super::api::{io_error, ok, read_run, settled, ApiError, Reply};
@@ -74,9 +74,12 @@ pub fn get_stage_output(
     let kept = &run.stages[index];
     let iteration = iteration.unwrap_or(kept.iteration);
     // An earlier pass has ended, whatever the stage does now.
-    let finished = run.status != RunStatus::Running
+    let finished = !run.status.is_live()
         || iteration < kept.iteration
-        || !matches!(kept.status, StageStatus::Pending | StageStatus::Running);
+        || !matches!(
+            kept.status,
+            StageStatus::Pending | StageStatus::Running | StageStatus::Waiting
+        );
     // A file that will not grow gives its last line even with no newline, so a client that stops at `finished` has
     // read it all.
     let Some(read) = store

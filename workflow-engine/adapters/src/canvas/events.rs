@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use workflow_core::events::{missing_with_loops, to_line, Event, EventBody, Progress, MAX_SEQ};
 use workflow_core::json::{self, Json};
 use workflow_core::ports::{Claim, LockRecord, RunLock};
-use workflow_core::run::{Run, RunStatus, StageStatus};
+use workflow_core::run::{Run, StageStatus};
 
 use super::api::{io_error, read_run, served_outputs, settle_locked, ApiError, Reply};
 use super::server::values_in;
@@ -208,6 +208,7 @@ fn event_json(run_id: &str, event: &Event, state: &FromState) -> Json {
         stage,
         status,
         iteration,
+        ..
     } = &event.body
     {
         let key = (stage.clone(), iteration.unwrap_or(1));
@@ -247,7 +248,7 @@ fn look(hub: &RunEvents, store: &FileRunStore, run_id: &str, after: u64) -> Resu
         .find(|e| matches!(e.body, EventBody::RunFinished { .. }))
         .map(|e| e.seq);
     let last = snapshot.high_water.max(stored.last().map_or(0, |e| e.seq));
-    let ended = run.status != RunStatus::Running;
+    let ended = !run.status.is_live();
     if after > last {
         // A follower that read lines which are gone, or a client that made the number up.
         if !ended {
@@ -317,7 +318,7 @@ fn quiet(shared: &Shared) -> Option<MutexGuard<'_, ()>> {
 /// busy, and when the run folder cannot be written, as `getRun` serves a folder it cannot end. A log that cannot be
 /// read is an error.
 fn heal(shared: &Shared, store: &FileRunStore, run: &Run) -> Result<(), ApiError> {
-    if run.status == RunStatus::Running {
+    if run.status.is_live() {
         return Ok(());
     }
     let log = store.read_events(&run.run_id).map_err(io_error)?;
@@ -354,7 +355,7 @@ fn check_owner(shared: &Shared, store: &mut FileRunStore, run_id: &str) {
         return;
     };
     if let Ok(Some(run)) = read_run(store, run_id) {
-        if run.status == RunStatus::Running {
+        if run.status.is_live() {
             let _ = settle_locked(shared, store, run);
         }
     }
@@ -403,7 +404,7 @@ pub fn get_run_events(
     // costs a read of the state and one answer. A run that the hub knows nothing of, as one of another process, goes on.
     let high = shared.events.high_water(run_id);
     if wait > 0
-        && run.status == RunStatus::Running
+        && run.status.is_live()
         && high > 0
         && high == after
         && shared.waits.full(
@@ -422,7 +423,7 @@ pub fn get_run_events(
         .answer(run_id));
     }
     // A start or a sweep that holds `starts` is not waited for: the run is served as the state says it is.
-    let run = if run.status == RunStatus::Running {
+    let run = if run.status.is_live() {
         match quiet(shared) {
             Some(_quiet) => settle_locked(shared, &mut store, run)?.ok_or_else(missing_run)?,
             None => run,
@@ -479,6 +480,7 @@ pub fn get_run_events(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use workflow_core::run::RunStatus;
 
     fn values(text: &[&str]) -> Vec<String> {
         text.iter().map(|s| s.to_string()).collect()
@@ -506,6 +508,7 @@ mod tests {
                 detail: None,
                 iteration: 1,
                 passes: Vec::new(),
+                wait_ends_at: None,
             }],
             checks: BTreeMap::new(),
             owner: workflow_core::ports::Owner {
@@ -575,6 +578,7 @@ mod tests {
                 stage: format!("{seq:04}{}", "f".repeat(996)),
                 status: StageStatus::Running,
                 iteration: None,
+                wait_ends_at: None,
             },
         };
         let served = event_json(&id, &filler(9999), &FromState::default())
@@ -624,6 +628,7 @@ mod tests {
                     stage: "write".to_string(),
                     status,
                     iteration: Some(iteration),
+                    wait_ends_at: None,
                 },
             };
             event_json("r", &event, &state).compact()
