@@ -47,13 +47,13 @@ Claude native files. Those exports are slice 14.
 | 5e   | Answer limits and the answer files                                                 | Find a typed answer in its file                                                                         | 5d                                   |
 | 5f   | Gates in loops                                                                     | Send a rejected review back to an earlier stage                                                         | 4c, 5e                               |
 | 5g   | The terminal prompts of `flow run`                                                 | Answer a gate at the terminal                                                                           | 5e                                   |
-| 5h   | Resume and verify with gates                                                       | Resume a run and be asked at the gate that did not pass                                                 | 5f, 5g, 5j                           |
+| 5h   | Resume and verify with gates                                                       | Resume a run and be asked at the gate that did not pass                                                 | 5f, 5j                                |
 | 5i   | Contract and stub run model for gates                                              | Answer a waiting stage on the stub                                                                      | 5b, 5c                               |
 | 5j   | The answer route on the real server                                                | Answer a waiting stage from `flow view`                                                                 | 5e, 5i                               |
 | 5k   | Gate controls in the Designer                                                      | Draw a gate in the canvas                                                                               | 5i                                   |
 | 5l   | The waiting form in the Execution tab                                              | Answer a waiting stage in the canvas                                                                    | 5i                                   |
 | 5m   | End to end on the real server                                                      | Run a workflow with gates from the canvas                                                               | 5h, 5j, 5k, 5l                       |
-| 5n   | The slice 5 release                                                                | Pause for approval or an answer                                                                         | 5h, 5m                               |
+| 5n   | The slice 5 release                                                                | Pause for approval or an answer                                                                         | 5g, 5h, 5m                               |
 | 6    | Parallel stages                                                                    | Run review passes at the same time                                                                      | 1g                                   |
 | 7    | Reuse                                                                              | Include or extend another workflow                                                                      | 2                                    |
 | 8    | Layers and patches                                                                 | Change a shipped workflow without copying it                                                            | 7                                    |
@@ -101,13 +101,13 @@ flowchart LR
     s5d --> s5e["5e"]
     s4c & s5e --> s5f["5f"]
     s5e --> s5g["5g"]
-    s5f & s5g & s5j --> s5h["5h"]
+    s5f & s5j --> s5h["5h"]
     s5b & s5c --> s5i["5i"]
     s5e & s5i --> s5j["5j"]
     s5i --> s5k["5k"]
     s5i --> s5l["5l"]
     s5h & s5j & s5k & s5l --> s5m["5m"]
-    s5h & s5m --> s5n["5n"]
+    s5g & s5h & s5m --> s5n["5n"]
     s1g --> s6["6"]
     s2 --> s7["7"]
     s7 --> s8["8"]
@@ -150,13 +150,13 @@ flowchart LR
 | 5e   | 5d                                   | The files are written by the wait that 5d adds.                                                                                                            |
 | 5f   | 4c, 5e                               | A repeat is the runner of 4c, and the rejected review is the answer of 5e.                                                                                 |
 | 5g   | 5e                                   | The terminal gives the runner the answers that 5e checks.                                                                                                  |
-| 5h   | 5f, 5g, 5j                           | A resume is asked at the terminal (5g) or in the canvas (5j), and reads the passes that 5f writes.                                                         |
+| 5h   | 5f, 5j                              | A resume runs through the canvas (5j) and reads the passes that 5f writes.                                                                                  |
 | 5i   | 5b, 5c                               | The contract and stub need the keys of 5b and the state of 5c.                                                                                             |
 | 5j   | 5e, 5i                               | The real server serves the state of 5c and takes answers by the rules of 5e.                                                                               |
 | 5k   | 5i                                   | The Designer reads the contract of 5i.                                                                                                                     |
 | 5l   | 5i                                   | The form reads the contract of 5i, on the stub.                                                                                                            |
 | 5m   | 5h, 5j, 5k, 5l                       | It runs the whole slice through the real server.                                                                                                           |
-| 5n   | 5h, 5m                               | The constant moves once, when the engine and the canvas both honor the keys (D13).                                                                         |
+| 5n   | 5g, 5h, 5m                           | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
 | 14   | 2, 3a                                | An export states outputs and param defaults (slice 2) and renders the checks (3a).                                                                         |
 
@@ -1324,7 +1324,7 @@ the release-binary test asserts slice 4 until 5n.
 - **Canvas:** a stage kind choice, the gate fields, the gate mark in the graph, a form for the waiting stage and its
   countdown.
 - **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys. `getRun` and `getRunEvents` carry the
-  `waiting` status, `wait_ends_at`, `answered_by` and the two reasons. `answerStage` is added. The contract takes the next
+  `waiting` status, `answer_open`, the stage `kind` values, `wait_ends_at`, `answered_by` and the two reasons. `answerStage` is added. The contract takes the next
   minor version.
 - **Not doing:** typed choices, lists and yes or no questions as answers (slice 13 types); answering from a param, flag,
   environment variable or script; a limit other than 60 minutes; showing earlier stage output inside the gate; a gate
@@ -1337,11 +1337,11 @@ the release-binary test asserts slice 4 until 5n.
 - **Adds:** the `preview-slice-5` feature, the two stage-kind keys and the `outputs` and loop-key rules for a gate in
   the core crate (types, `flow check` and `flow show` output), the gate cases in the shared corpus, and the loop rule
   changes: a gate in a body, `on_fail` on `human_review`, `on_exhausted: continue` refused there, and a gate that counts
-  0 in the worst case. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
+  0 in the worst case. `flow run` of a file with a gate exits 64 with "gates run from step 5d" until 5d. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs` and
   `workflow-canvas/stub-api/core/validator.test.ts`) move to a key that stays unsupported, such as `parallel`.
 - **Needs:** 4f.
-- **Tests:** unit: each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
+- **Tests:** unit: the exit 64 of `flow run`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
   and a worst case with gates in a body.
 - **Demo:** `flow check` says ok on the example file and prints a code on each broken file.
 
@@ -1395,7 +1395,7 @@ the release-binary test asserts slice 4 until 5n.
   when a gate meets no terminal, `NEEDS_PERSON` on end of input, and the matching lines of `cli/README.md` and
   `workflow-engine/README.md`.
 - **Needs:** 5e.
-- **Tests:** a pseudo-terminal test for each gate kind, a bad answer asked again, end of input after the first of two
+- **Tests:** a pseudo-terminal test for each gate kind, input typed ahead that is dropped, a bad answer asked again, end of input after the first of two
   answers, a run with no terminal, a `flow stop` that ends the wait within 1 second while a prompt is open, and a
   terminate signal at a prompt.
 - **Demo:** `flow run` asks, and the answer is in the file.
@@ -1404,7 +1404,7 @@ the release-binary test asserts slice 4 until 5n.
 
 - **Adds:** the resume rule (a passed gate is kept, a waiting one is asked again), `flow verify` that starts no gate,
   and a 404 `no_output` for `getStageOutput` of a gate. A gap that a test finds here is fixed in the step that owns it.
-- **Needs:** 5f, 5g, 5j.
+- **Needs:** 5f, 5j.
 - **Tests:** a resume with a kept gate and with a waiting one, `flow verify` with a gate in the file, the 404, and a
   trust record that is unchanged.
 - **Demo:** resume a halted run from the canvas and be asked only at the gate that did not pass.
@@ -1412,14 +1412,14 @@ the release-binary test asserts slice 4 until 5n.
 ### 5i: Contract and stub run model
 
 - **Adds:** the contract version with the amended passages listed in the spec's Gate canvas section, the route and its
-  codes, the `answerStage` capability, and the stub run model with a waiting stage and an answer.
+  codes, the `answerStage` capability, `answer_open` and the two `kind` values, and the stub run model with a waiting stage and an answer.
 - **Needs:** 5b, 5c.
 - **Tests:** `npm run api:lint`, the drift test and the stub suite.
 - **Demo:** `curl` on the stub answers a waiting stage.
 
 ### 5j: The real server
 
-- **Adds:** the route on the real server with its codes, `not_this_server`, `waiting` in `getRun`, `getRunEvents` and
+- **Adds:** the route on the real server with its codes, `not_this_server`, `answer_open`, `waiting` in `getRun`, `getRunEvents` and
   `listRuns`, and the capability.
 - **Needs:** 5e, 5i.
 - **Tests:** the stub suite against the real server, and a test that the route takes an answer only from the server
@@ -1460,7 +1460,7 @@ the release-binary test asserts slice 4 until 5n.
   `preview-slice-5` feature and the stub setting. The design-docs line of `[Unreleased]` in `CHANGELOG.md` is replaced by an `### Added` line that says gates are supported.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs` are re-checked, and each row's `waits`
   text keeps only what is still missing. A row turns ready only when its text checks clean.
-- **Needs:** 5h, 5m.
+- **Needs:** 5g, 5h, 5m.
 - **Checks:** the one-slice-per-key test passes. A run by hand on each real harness stops at a gate.
 - **Demo:** you can pause a run for an approval or an answer in the canvas.
 
