@@ -1387,7 +1387,7 @@ the release-binary test asserts slice 4 until 5n.
   on reject, a note refused when no path is declared, the order of several questions, and no file written when the answer port closes after
   the first of two answers, and a script entry that the rules refuse blocking the stage with `NEEDS_PERSON`, and an answer path that is a directory or has
   an unwritable parent folder.
-- **Demo:** a fake run of the example file leaves `SCOPE.md` with the answer.
+- **Demo:** a fake run of a file whose only gate is the example's `scope` stage leaves `SCOPE.md` with the answer.
 
 ### 5f: Gates in loops
 
@@ -1412,7 +1412,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5h: Resume and verify
 
 - **Adds:** the resume rule (a gate before the start is kept, a gate that did not pass is asked again) and `flow verify`
-  that starts no gate. A gap that a test finds here is fixed in this pull request.
+  that starts no gate.
 - **Needs:** 5f.
 - **Tests:** a resume with a kept gate and with a gate that was waiting when the run halted, `flow verify` with a gate
   in the file, and a trust record that is unchanged.
@@ -1425,7 +1425,8 @@ the release-binary test asserts slice 4 until 5n.
   codes, the `answerStage` capability, `answer_open`, the two `kind` values and the `stage_fields` entries of both kinds, and the stub run model with a waiting stage, an answer, a time out of a waiting stage, and `stopRun` and `resumeRun`
   that read `waiting` as `running`.
 - **Needs:** 5b, 5c.
-- **Tests:** `npm run api:lint`, the drift test and the stub suite.
+- **Tests:** `npm run api:lint`, the drift test and the stub suite. The new gate cases are skipped against the real server,
+  each skip naming 5j, and 5j removes them.
 - **Demo:** `curl` on the stub answers a waiting stage.
 
 ### 5j: The real server

@@ -469,6 +469,8 @@ These are fixed in the first release. A per-run override can be added later with
 
 ### Stopping a run
 
+In this section, `running` includes `waiting` ([Human gates](#stop-resume-verify-and-a-dead-owner)).
+
 A user stops a run with `flow stop <run-id>` or with the canvas API's `stopRun` (D133). Either one makes the request,
 which is an empty file named `stop` in the run's folder, `.konductor/runs/<run-id>/stop`. It is created exclusively with
 mode 0600. A second request, with a regular file `stop` already there, succeeds and changes nothing, and the owner never
@@ -491,7 +493,7 @@ exit code 1.
   no session starts. The entry of a loop repeat is such a stage. That stage's `running` and `blocked` events come
   together. A gate that never waited logs `blocked` only.
 - **After the last stage.** A stop that arrives once the last stage has ended leaves the run `passed` with exit code
-  0. A gate that waits has not ended, so a stop during its wait blocks it with `STOPPED`. A request is not a result. A failed loop tail with passes left is not a last session, and a run with an exhausted
+  0. A gate that waits has not ended, so a stop during its wait blocks it with `STOPPED`. A request is not a result. A failed loop tail with passes left has not ended, and a run with an exhausted
   `continue` tail ends `halted` ([Loops](#stop-resume-and-verify-with-repeats)).
 - **Checks and verify.** A `done_when` check that is running is ended the same way, and its stage is blocked with
   `STOPPED`. `flow verify` looks for no stop file, so a request does not end it.
@@ -1124,7 +1126,7 @@ stages:
   note the person typed.
 - **Loop keys.** `on_fail`, `max_iterations` and `on_exhausted` are allowed on `human_review` and are `INVALID_VALUE` on
   `human_input`, because an answer is not a failure. `on_exhausted: continue` on `human_review` is `INVALID_VALUE`, so no
-  limit lets the run go on after a person said no.
+  limit lets the run go on after a person said no. On `human_input` this rule applies, not the needs-`on_fail` rule above.
 
 ### What a gate does
 
@@ -1163,7 +1165,8 @@ The run waits for one answer:
   arrived and ignores input for 500 milliseconds, as the trust question does. After the trust check (exit 77), a
   `flow run` of a workflow that has a gate, with standard input or standard error that is not a terminal in line mode
   and in the foreground, exits 64 before it starts anything, and the message names the first gate. Standard output may
-  be redirected. The fake harness is exempt, unless its script defers the gate to a person. End of input at a prompt blocks the stage with `NEEDS_PERSON` (detail "Input ended at a prompt."). A signal while a gate waits blocks the
+  be redirected. The fake harness is exempt, unless a script entry, in any pass, defers a gate to a person. End of input at a prompt, or a prompt that opens while the run is not in the foreground, blocks the stage with
+  `NEEDS_PERSON` (detail "Input ended at a prompt." or "No terminal in the foreground."). A signal while a gate waits blocks the
   stage with `SESSION_FAILED` and halts the run, as for a session.
 
 ### Typed text
@@ -1187,7 +1190,7 @@ prompt, because a reference may not name an output of a later stage.
 ### Stop, resume, verify and a dead owner
 
 - **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked`, and the run reads
-  `running` again once the gate passes. `answered_by` and `wait_ends_at` are kept on the stage once it has waited, except on a gate kept by a resume. A
+  `running` again once the gate passes. `answered_by` and `wait_ends_at` are kept on the stage once it has waited, until a loop reset clears them, and not on a gate kept by a resume. A
   replay adds a missing `waiting` event only for a stage that has `wait_ends_at`.
 - **Stop.** A stop acts as in [Stopping a run](#stopping-a-run), and a `waiting` run counts as `running` in the stop,
   sweep and `flow verify` rules. The owner looks when the gate starts and at most every 250 milliseconds while it waits,
@@ -1208,9 +1211,9 @@ prompt, because a reference may not name an output of a later stage.
 - The graph draws a gate with a person mark. A reject loop is the back edge of slice 4.
 - `stopRun` and `resumeRun` read `waiting` as `running`, and the page offers Stop run while a run is `waiting`.
 - The runs list shows a `waiting` run as waiting for a person, offers Stop run and offers no Resume.
-- The Execution tab marks a `waiting` stage with the waiting-for-you pattern of the page. For a review it shows
-  **Approve** and **Reject** with a note field when the stage declares a note path. For an input it shows one field for each question. It shows the time
-  left of the 60 minutes. A stage blocked with `REJECTED` says so in its pass list.
+- The Execution tab marks a `waiting` stage with the waiting-for-you pattern of the page. It shows the `outcome` and the instruction as plain text and labels each question with its output name. For a review it
+  shows **Approve** and **Reject** with a note field when the stage declares a note path. For an input it shows one field for each question. It shows the time
+  left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage blocked with `REJECTED` says so in its pass list.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
   and an input takes `{ answers: { <output>: <text> } }`, one text for each question. It answers 200 with the run, once
   the owner has taken the answer, and 409 `not_waiting` when it has not within 2 seconds. The owner takes the answer, or the route withdraws it, under one
@@ -1405,7 +1408,7 @@ never emit `2`, which the CLI reserves, or `4`, which stays reserved for a user 
 | Stage | `pending`, `running`, `waiting`, `passed`, `blocked` | A blocked stage halts the run, and later stages stay `pending`. A failed loop tail is the exception ([Loops](#what-a-failure-does)). A gate is `waiting` while it asks a person ([Human gates](#what-a-gate-does)). |
 | Check | `verified`, `deferred`                    | `verified`: Konductor ran it. `deferred`: not checked yet, or checked and failed.                                                    |
 
-**A run whose owner stops (the dead-owner rule, D22).** A run holds an OS file lock on `.konductor/runs/lock` in the
+**A run whose owner stops (the dead-owner rule, D22).** Here too, `running` includes `waiting`. A run holds an OS file lock on `.konductor/runs/lock` in the
 project root for as long as it runs. The lock is close-on-exec, so a session or check that the run starts does not
 inherit it, and the kernel frees it when the owner's process ends. Whether an owner is alive means whether the lock is
 held. The lock file also holds the owner's PID, start time, run id and kind (`run` or `verify`, where a verify has no
