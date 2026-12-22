@@ -96,6 +96,7 @@ _WORKFLOWS = _page(
                  {"k": "max_iterations", "v": "The most passes, the first one included, from 2 to 20. It defaults to 3."},
                  {"k": "on_exhausted", "v": "What happens when the last pass fails. halt, the default, ends the run. continue runs the later stages, and the run still ends halted."},
              ],
+             codeLang="YAML",
              code="  - name: review\n    agent: k-quality-assurance\n    outputs:\n      review: REVIEW.md\n    done_when: [review-passes]\n    on_fail: write\n    max_iterations: 3\n    on_exhausted: halt",
              bullets=["workflow-engine/examples/hello-loop.yml writes a README section and reviews it, and goes back to write until the review passes. The stage above is its review.",
                       "A pass fails when the stage gives no valid result or its result says failure, a declared output is missing or unchanged, or a done_when check fails. A failed session, a timeout, a stop and a check that cannot start end the run at once, with no repeat.",
