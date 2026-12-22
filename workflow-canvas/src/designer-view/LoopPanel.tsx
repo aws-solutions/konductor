@@ -55,7 +55,10 @@ export function LoopPanel({
   }, [typedNow]);
   const number = /^\d+$/.test(typed) ? Number(typed) : NaN;
   const fits = number >= MIN_PASSES && number <= MAX_PASSES;
-  const typedError = typed !== '' && !fits ? RANGE_ERROR : undefined;
+  // A draft that holds no number, as after a text typed on an earlier visit,
+  // is an error too: Save refuses it.
+  const typedError =
+    (typed !== '' && !fits) || typedNow === undefined ? RANGE_ERROR : undefined;
   const entryOption = (id: string) => {
     const found = entries.find((entry) => entry.id === id);
     return found ? { value: found.id, label: found.name } : undefined;

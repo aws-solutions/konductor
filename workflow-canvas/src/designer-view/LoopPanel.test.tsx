@@ -60,4 +60,17 @@ describe('the loop controls of a stage', () => {
     expect(field.value).toBe('2.5');
     expect(screen.getAllByText('A whole number from 2 to 20.')).not.toEqual([]);
   });
+
+  it('shows the range error on a fresh mount while the draft holds no number', () => {
+    render(
+      <LoopPanel
+        loop={{
+          entries: ENTRIES,
+          loop: { entry: 's1', maxIterations: Number.NaN },
+        }}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getAllByText('A whole number from 2 to 20.')).not.toEqual([]);
+  });
 });
