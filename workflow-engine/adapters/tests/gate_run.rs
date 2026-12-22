@@ -388,13 +388,10 @@ fn a_gate_with_no_usable_entry_is_blocked_with_needs_person() {
 }
 
 #[test]
-fn a_script_with_a_gate_entry_and_a_session_key_is_refused() {
+fn a_script_entry_that_mixes_a_session_with_a_gate_is_refused_when_it_loads() {
     for text in [
         r#"{"stages": {"approve": {"decision": "approve", "reply": "x"}}}"#,
-        r#"{"stages": {"approve": {"defer": true, "decision": "approve"}}}"#,
-        r#"{"stages": {"approve": {"defer": false}}}"#,
         r#"{"stages": {"approve": [{"decision": "approve"}]}}"#,
-        r#"{"stages": {"approve": {"note": 5}}}"#,
     ] {
         assert!(Script::parse(text).is_err(), "{text}");
     }
@@ -410,6 +407,34 @@ fn a_script_with_a_gate_entry_and_a_session_key_is_refused() {
         }
     );
     assert_eq!(script.gates["b"], GateEntry::Defer);
+}
+
+#[test]
+fn an_entry_the_rules_of_the_route_refuse_loads_and_blocks_its_stage_with_needs_person() {
+    let _serial = one_at_a_time();
+    for text in [
+        r#"{"decision": 5}"#,
+        r#"{"note": "fine"}"#,
+        r#"{"decision": "approve", "note": 5}"#,
+        r#"{"defer": false}"#,
+        r#"{"defer": true, "decision": "approve"}"#,
+        r#"{"answers": {"area": "x"}}"#,
+        r#"{"decision": "approve", "answers": {}}"#,
+    ] {
+        let parsed = Script::parse(&format!(r#"{{"stages": {{"approve": {text}}}}}"#))
+            .unwrap_or_else(|why| panic!("{text}: {why}"));
+        assert_eq!(parsed.gates["approve"], GateEntry::Refused, "{text}");
+        let project = TempDir::new("gate-refused-entry");
+        let clock = Rc::new(SimulatedClock::default());
+        let mut full = script(None);
+        full.gates = parsed.gates;
+        let ended = run_with(project.path(), plain(), full, &clock, None, None);
+        assert_eq!(
+            ended.run.stages[1].status,
+            StageStatus::Blocked(Reason::NeedsPerson),
+            "{text}"
+        );
+    }
 }
 
 // --- A gate that waits ---------------------------------------------------------------------------------------------
@@ -483,6 +508,7 @@ fn a_rejection_from_a_person_halts_the_run_like_a_scripted_one() {
         StageStatus::Blocked(Reason::Rejected)
     );
     assert!(ended.run.stages[1].wait_ends_at.is_some());
+    assert!(!ended.kept(1, "approve"));
 }
 
 #[test]
@@ -552,6 +578,7 @@ fn a_stop_during_the_wait_blocks_the_gate_with_stopped_even_with_an_answer_waiti
         StageStatus::Blocked(Reason::Stopped)
     );
     assert_eq!(ended.run.stages[2].status, StageStatus::Pending);
+    assert!(!ended.kept(1, "approve"));
 }
 
 #[test]
@@ -628,6 +655,13 @@ fn an_owner_killed_while_a_gate_waits_leaves_a_run_that_reads_halted_with_the_ga
     let recovery = recover(&mut store, "", clock.now_ms(), &mut SystemLauncher::new()).unwrap();
     assert_eq!(recovery.ended.len(), 1);
     let swept = &recovery.ended[0];
+    // No session was recorded for the gate before the owner was gone, or after.
+    let record = project
+        .path()
+        .join(".konductor/runs")
+        .join(&swept.run_id)
+        .join("stages/1-approve.jsonl");
+    assert!(!record.exists());
     assert_eq!(swept.status, RunStatus::Halted);
     assert_eq!(swept.exit_code, Some(1));
     assert_eq!(
