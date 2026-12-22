@@ -1324,7 +1324,7 @@ the release-binary test asserts slice 4 until 5n.
 - **Canvas:** a stage kind choice, the gate fields, the gate mark in the graph, a form for the waiting stage and its
   countdown.
 - **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys. `getRun` and `getRunEvents` carry the
-  `waiting` status, `answer_open`, the stage `kind` values, `wait_ends_at`, `answered_by` and the two reasons. `answerStage` is added. The contract takes the next
+  `waiting` status, `answer_open`, `kind`, `instruction` and the question names of a waiting stage, `wait_ends_at`, `answered_by` and the two reasons. `answerStage` is added. The contract takes the next
   minor version.
 - **Not doing:** typed choices, lists and yes or no questions as answers (slice 13 types); answering from a param, flag,
   environment variable or script on a real harness; a limit other than 60 minutes; showing earlier stage output inside the gate; a gate
@@ -1345,7 +1345,7 @@ the release-binary test asserts slice 4 until 5n.
   `workflow-canvas/src/api/http-api.test.ts`) move to a stage-kind
   key that stays unsupported, such as `uses`.
 - **Needs:** 4f.
-- **Tests:** unit: the exit 64 of `flow run` and the 422 of `startRun` and `resumeRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
+- **Tests:** unit: a gate output path under `.git` or `.konductor`, the exit 64 of `flow run` and the 422 of `startRun` and `resumeRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
   and a worst case with gates in a body.
 - **Demo:** `flow check` says ok on the example file and prints a code on each broken file.
 
@@ -1403,7 +1403,7 @@ the release-binary test asserts slice 4 until 5n.
 
 - **Adds:** the prompts of `flow run`, the lift of 5a's refusal on `flow run` with the exit 64 for a gate with no terminal to ask at, `NEEDS_PERSON` on end of
   input, and the matching lines of `cli/README.md` and `workflow-engine/README.md`. Each of these is one line of the
-  step: the terminal removes the characters that Typed text refuses from the outcome; a terminal is one in line mode and in the foreground; a prompt that opens in the
+  step and is not in the spec: the terminal removes the characters that Typed text refuses from the outcome; a terminal is one in line mode and in the foreground; a prompt that opens in the
   background blocks the stage with `NEEDS_PERSON` ("No terminal in the foreground."); each prompt drops input that had
   arrived and ignores input for 500 milliseconds, as the trust question does; the decision is `approve` or `reject`
   after trimming, lower case only; an empty decision or a refused answer is asked again; an empty line is an empty text
@@ -1431,7 +1431,7 @@ the release-binary test asserts slice 4 until 5n.
   that read `waiting` as `running`.
 - **Needs:** 5b, 5c.
 - **Tests:** `npm run api:lint`, the drift test and the stub suite. The new gate cases are skipped against the real server,
-  each skip naming 5j, and 5j removes them.
+  each skip naming the step that serves it (5j, or 5k for the workflow view), and that step removes it.
 - **Demo:** `curl` on the stub answers a waiting stage.
 
 ### 5j: The real server

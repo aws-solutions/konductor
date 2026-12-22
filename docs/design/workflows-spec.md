@@ -1122,6 +1122,7 @@ stages:
   path. The instruction is shown once, and each question is labeled with its
   output name. At most 8 entries
   (`INVALID_VALUE`). The answer is free text, and each answer goes to the path of its entry.
+- **Output paths.** A gate output path whose first segment is `.git` or `.konductor` is `INVALID_VALUE`.
 - **`human_review` outputs.** Optional, with at most one entry (`INVALID_VALUE`). It is the note file, which holds the
   note the person typed.
 - **Loop keys.** `on_fail`, `max_iterations` and `on_exhausted` are allowed on `human_review` and are `INVALID_VALUE` on
@@ -1158,7 +1159,7 @@ The run waits for one answer:
   limit and not part of the hour of [Limits](#limits) that the checks of a run share. Each gate in a loop waits at most
   `max_iterations` times as long, so a body with G gates can wait G times that.
 - **The terminal.** `flow run` prints the stage name, the `outcome` with the characters that [Typed text](#typed-text) refuses removed, and the instruction,
-  asks one question at a time, and writes the prompts to standard error. An answer is one line, and a longer answer or one with a line feed is entered in the canvas. After the trust check
+  asks one question at a time, and writes the prompts to standard error. An answer is one line. An answer with a line feed needs a run that `flow view` started. After the trust check
   (exit 77), a `flow run` of a workflow that has a gate, with no terminal to ask at, exits 64 before it starts
   anything, and the message names the first gate. A terminal is one where the trust question can ask ([Trust](#trust)), and a prompt that opens without one blocks the
   stage with `NEEDS_PERSON`. Only the fake harness is exempt. End of
@@ -1217,12 +1218,13 @@ prompt, because a reference may not name an output of a later stage.
   in-process lock, as for typed input, so an answer is applied or refused, never both. The form keeps the typed text after a 409 and reads the run again. It answers 404 for an unknown run or stage, 400 `bad_request` for a body whose top-level shape does not match the kind of the stage (`decision` for a review,
   `answers` for an input),
   422 `bad_answer` for a text that [Typed text](#typed-text) refuses, a `decision` other than `approve` or `reject`, a missing or unknown question or a `note` for a stage with no note path,
-  409 `not_waiting` when the stage is not waiting, and 409 `not_this_server` when this server did not start
+  409 `not_waiting` when the stage is not a waiting gate, and 409 `not_this_server` when this server did not start
   the run, as for typed input. `capabilities` lists `answerStage`. A waiting stage carries `answer_open`, true when this server can take the answer, and
   a client draws the form only when it is true. The route checks the body shape, the run, the stage, the body against the kind of the stage,
   `not_waiting`, `not_this_server` and then the answer, and answers 409 `not_waiting` when a stop or the end of the owner came first.
 - The canvas API contract takes the next minor version. It carries the two keys and the `waiting` status of a run and
-  of a stage, `wait_ends_at` (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `answered_by` on a stage, the reasons `REJECTED` and `NEEDS_PERSON`,
+  of a stage, `wait_ends_at` (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `answered_by` on a stage, `kind`, `instruction` and the question names on a waiting stage (the form draws from them, not from
+  the file as stored), `Stage.agent` required only when `kind` is `agent`, the reasons `REJECTED` and `NEEDS_PERSON`,
   the operation `answerStage` with its codes, `stage_fields` entries and the stage `kind` values `human_review` and `human_input`. Every
   passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is
   `running`, `waiting` or `blocked`, a run is `waiting` while a stage waits, the list of statuses, the replay of events
