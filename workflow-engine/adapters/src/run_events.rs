@@ -308,7 +308,7 @@ pub(crate) fn run_loop_spans(dir: &Path) -> Vec<LoopSpan> {
         workflow_core::limits::MAX_FILE_BYTES as u64,
     ) {
         Ok(Some(text)) => loop_spans(&text),
-        // A copy that is not there yet is looked for again at the next write.
+        // A copy that is not there is looked for again at the next write.
         _ => return Vec::new(),
     };
     // A process that serves many runs keeps the loops of a few.
