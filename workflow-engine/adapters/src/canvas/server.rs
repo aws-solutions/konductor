@@ -208,8 +208,9 @@ pub(super) const OPERATIONS: &[&str] = &[
 ];
 
 /// The features of an operation that the session lists among its capabilities, after the operations. `startLibraryRun`:
-/// `startRun` takes the `library/<name>` of a ready Library entry.
-pub(super) const FEATURES: &[&str] = &["startLibraryRun"];
+/// `startRun` takes the `library/<name>` of a ready Library entry. `stageOutputIteration`: `getStageOutput` takes
+/// `iteration`.
+pub(super) const FEATURES: &[&str] = &["startLibraryRun", "stageOutputIteration"];
 
 /// What the router decided a path is.
 enum Route {

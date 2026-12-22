@@ -6,6 +6,7 @@
 
 use workflow_core::events::{MAX_RECORD_BYTES, MAX_SEQ};
 use workflow_core::json::{self, Json};
+use workflow_core::limits::MAX_LOOP_ITERATIONS;
 use workflow_core::rules::is_name;
 use workflow_core::run::{RunStatus, StageStatus};
 use workflow_core::time::is_run_id;
@@ -20,8 +21,9 @@ pub const MAX_OUTPUT_READ_BYTES: u64 = 262_144;
 /// The largest `offset`: 2^53 - 1, the largest whole number that a JSON client reads exactly.
 pub const MAX_OFFSET: u64 = MAX_SEQ;
 
-/// `getStageOutput`: the query, the run, the stage and then the file, in that order. The answer has the size of the
-/// file, the whole records read, the offset to read from next, and whether the stage has ended.
+/// `getStageOutput`: the query, the run, the stage and then the file, in that order. The file is that of the pass
+/// `iteration` names, or of the newest pass without it. The answer has the size of the file, the whole records read,
+/// the offset to read from next, and whether the stage has ended.
 pub fn get_stage_output(
     shared: &Shared,
     run_id: &str,
@@ -36,6 +38,15 @@ pub fn get_stage_output(
         match whole(&limits, "limit", MAX_OUTPUT_READ_BYTES)? {
             0 => return Err(ApiError::new("bad_request").message("`limit` is not valid.")),
             limit => limit,
+        }
+    };
+    let iterations = values_in(query, "iteration");
+    let iteration = if iterations.is_empty() {
+        None
+    } else {
+        match whole(&iterations, "iteration", u64::from(MAX_LOOP_ITERATIONS))? {
+            0 => return Err(ApiError::new("bad_request").message("`iteration` is not valid.")),
+            pass => Some(pass as u32),
         }
     };
     let missing_run = || ApiError::new("not_found").message("There is no run with this id.");
@@ -61,12 +72,17 @@ pub fn get_stage_output(
         );
     };
     let kept = &run.stages[index];
+    let iteration = iteration.unwrap_or(kept.iteration);
+    // An earlier pass has ended, whatever the stage does now.
     let finished = run.status != RunStatus::Running
+        || iteration < kept.iteration
         || !matches!(kept.status, StageStatus::Pending | StageStatus::Running);
     // A file that will not grow gives its last line even with no newline, so a client that stops at `finished` has
     // read it all.
     let Some(read) = store
-        .read_stage_output(run_id, index, &kept.name, offset, limit, finished)
+        .read_stage_output(
+            run_id, index, &kept.name, iteration, offset, limit, finished,
+        )
         .map_err(io_error)?
     else {
         return Err(ApiError::new("no_output"));

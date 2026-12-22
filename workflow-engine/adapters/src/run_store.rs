@@ -399,32 +399,41 @@ impl FileRunStore {
         }
     }
 
-    /// The size in bytes of the output file of stage `stage` at `index`, or `None` when it has none that can be read:
-    /// no file, or a link or other kind of file where it should be.
-    pub fn stage_output_size(&self, run_id: &str, index: usize, stage: &str) -> Option<u64> {
-        let path = self.stage_path(run_id, index, stage, 1).ok()??;
+    /// The size in bytes of the output file of pass `iteration` of stage `stage` at `index`, or `None` when it has none
+    /// that can be read: no file, or a link or other kind of file where it should be.
+    pub fn stage_output_size(
+        &self,
+        run_id: &str,
+        index: usize,
+        stage: &str,
+        iteration: u32,
+    ) -> Option<u64> {
+        let path = self.stage_path(run_id, index, stage, iteration).ok()??;
         fs::symlink_metadata(path)
             .ok()
             .filter(fs::Metadata::is_file)
             .map(|meta| meta.len())
     }
 
-    /// Reads whole records of the output file of stage `stage` at `index`, from `offset` on, whose lines add up to at
-    /// most `limit` bytes. The first record is read even when its line alone is longer, so every read moves on. An
-    /// `offset` inside a record moves to the start of the next one, and one past the end reads as the end. A last line
-    /// with no newline yet is left for a later read, unless `ended` says the file will not grow: then it is read as a
-    /// whole line. `None` when the stage kept no file. A link at the file or at `stages`, another kind of file, a line
+    /// Reads whole records of the output file of pass `iteration` of stage `stage` at `index`, from `offset` on, whose
+    /// lines add up to at most `limit` bytes. The first record is read even when its line alone is longer, so every read
+    /// moves on. An `offset` inside a record moves to the start of the next one, and one past the end reads as the end.
+    /// A last line with no newline yet is left for a later read, unless `ended` says the file will not grow: then it is
+    /// read as a whole line. `None` when the pass kept no file. A link at the file or at `stages`, another kind of file, a line
     /// that is not UTF-8 and a line longer than any record are errors.
+    // The file is named by run, place, stage and pass, and the read by offset, limit and end: each is one plain value.
+    #[allow(clippy::too_many_arguments)]
     pub fn read_stage_output(
         &self,
         run_id: &str,
         index: usize,
         stage: &str,
+        iteration: u32,
         offset: u64,
         limit: u64,
         ended: bool,
     ) -> Result<Option<StageOutputRead>, PortError> {
-        let Some(path) = self.stage_path(run_id, index, stage, 1)? else {
+        let Some(path) = self.stage_path(run_id, index, stage, iteration)? else {
             return Ok(None);
         };
         let mut file = match open_no_follow(&path) {
@@ -1163,7 +1172,7 @@ mod tests {
             .write_stage_output(&run_id, 0, "plan", "again\n")
             .unwrap();
         assert_eq!(fs::read_to_string(&first).unwrap(), "again\n");
-        assert_eq!(store.stage_output_size(&run_id, 0, "plan"), Some(6));
+        assert_eq!(store.stage_output_size(&run_id, 0, "plan", 1), Some(6));
         // A prune removes every pass with the folder.
         store.prune_stage_outputs(0);
         assert!(!first.exists() && !second.exists() && !third.exists());
@@ -1396,7 +1405,7 @@ mod tests {
 
     fn read(store: &FileRunStore, run_id: &str, offset: u64, limit: u64) -> StageOutputRead {
         store
-            .read_stage_output(run_id, 0, "plan", offset, limit, false)
+            .read_stage_output(run_id, 0, "plan", 1, offset, limit, false)
             .unwrap()
             .unwrap()
     }
@@ -1453,7 +1462,7 @@ mod tests {
             .unwrap();
         let ended = |offset: u64| {
             store
-                .read_stage_output(&run_id, 0, "plan", offset, 1000, true)
+                .read_stage_output(&run_id, 0, "plan", 1, offset, 1000, true)
                 .unwrap()
                 .unwrap()
         };
@@ -1471,10 +1480,10 @@ mod tests {
         let long = "x".repeat(MAX_STAGE_LINE_BYTES as usize + 10) + "\n";
         store.write_stage_output(&run_id, 0, "plan", &long).unwrap();
         assert!(store
-            .read_stage_output(&run_id, 0, "plan", 0, 1, false)
+            .read_stage_output(&run_id, 0, "plan", 1, 0, 1, false)
             .is_err());
         assert!(store
-            .read_stage_output(&run_id, 0, "plan", 1, 1, false)
+            .read_stage_output(&run_id, 0, "plan", 1, 1, 1, false)
             .is_err());
     }
 
@@ -1483,21 +1492,21 @@ mod tests {
         let (_project, mut store, run_id, _path) = run_with_stage_path("workflow-run-store-none");
         assert_eq!(
             store
-                .read_stage_output(&run_id, 0, "plan", 0, 10, false)
+                .read_stage_output(&run_id, 0, "plan", 1, 0, 10, false)
                 .unwrap(),
             None
         );
-        assert_eq!(store.stage_output_size(&run_id, 0, "plan"), None);
+        assert_eq!(store.stage_output_size(&run_id, 0, "plan", 1), None);
         store
             .write_stage_output(&run_id, 1, "other", THREE)
             .unwrap();
         assert_eq!(
             store
-                .read_stage_output(&run_id, 0, "plan", 0, 10, false)
+                .read_stage_output(&run_id, 0, "plan", 1, 0, 10, false)
                 .unwrap(),
             None
         );
-        assert_eq!(store.stage_output_size(&run_id, 1, "other"), Some(31));
+        assert_eq!(store.stage_output_size(&run_id, 1, "other", 1), Some(31));
     }
 
     #[test]
@@ -1513,11 +1522,15 @@ mod tests {
         for stage in ["..", "a%2Fb", "../plan", ""] {
             assert!(
                 store
-                    .read_stage_output(&run_id, 0, stage, 0, 10, false)
+                    .read_stage_output(&run_id, 0, stage, 1, 0, 10, false)
                     .is_err(),
                 "{stage}"
             );
-            assert_eq!(store.stage_output_size(&run_id, 0, stage), None, "{stage}");
+            assert_eq!(
+                store.stage_output_size(&run_id, 0, stage, 1),
+                None,
+                "{stage}"
+            );
         }
     }
 
@@ -1533,9 +1546,9 @@ mod tests {
             .unwrap();
         std::os::unix::fs::symlink(&target, &path).unwrap();
         assert!(store
-            .read_stage_output(&run_id, 0, "plan", 0, 10, false)
+            .read_stage_output(&run_id, 0, "plan", 1, 0, 10, false)
             .is_err());
-        assert_eq!(store.stage_output_size(&run_id, 0, "plan"), None);
+        assert_eq!(store.stage_output_size(&run_id, 0, "plan", 1), None);
         // A `stages` that is a link is not looked into.
         let stages = path.parent().unwrap();
         fs::remove_dir_all(stages).unwrap();
@@ -1544,9 +1557,9 @@ mod tests {
         fs::write(outside.join("0-plan.jsonl"), THREE).unwrap();
         std::os::unix::fs::symlink(&outside, stages).unwrap();
         assert!(store
-            .read_stage_output(&run_id, 0, "plan", 0, 10, false)
+            .read_stage_output(&run_id, 0, "plan", 1, 0, 10, false)
             .is_err());
-        assert_eq!(store.stage_output_size(&run_id, 0, "plan"), None);
+        assert_eq!(store.stage_output_size(&run_id, 0, "plan", 1), None);
     }
 
     /// A record whose text is [`MAX_RECORD_BYTES`] control characters, each escaped to six bytes: the longest line a
@@ -1584,7 +1597,7 @@ mod tests {
         store.write_stage_output(&run_id, 0, "plan", THREE).unwrap();
         fs::write(&path, b"{\"kind\":\"final\",\"text\":\"\xff\"}\n").unwrap();
         assert!(store
-            .read_stage_output(&run_id, 0, "plan", 0, 10, false)
+            .read_stage_output(&run_id, 0, "plan", 1, 0, 10, false)
             .is_err());
     }
 
@@ -1595,9 +1608,9 @@ mod tests {
             .write_stage_output(&run_id, 1, "other", THREE)
             .unwrap();
         fs::create_dir(&path).unwrap();
-        assert_eq!(store.stage_output_size(&run_id, 0, "plan"), None);
+        assert_eq!(store.stage_output_size(&run_id, 0, "plan", 1), None);
         assert!(store
-            .read_stage_output(&run_id, 0, "plan", 0, 10, false)
+            .read_stage_output(&run_id, 0, "plan", 1, 0, 10, false)
             .is_err());
     }
 

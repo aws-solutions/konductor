@@ -6,7 +6,8 @@ use std::process::Command;
 use workflow_adapters::FileRunStore;
 use workflow_core::json::{self, Json};
 use workflow_core::ports::RunStore;
-use workflow_core::run::{Run, RunStatus, StageStatus};
+use workflow_core::run::{Pass, Run, RunStatus, StageStatus};
+use workflow_core::Reason;
 
 use crate::common::TempDir;
 use crate::helpers::*;
@@ -460,4 +461,78 @@ fn a_run_keeps_the_output_of_each_stage_and_the_read_gives_it_back() {
         assert_eq!(body.get("size").and_then(Json::as_u64), Some(kept));
         assert_eq!(kinds_and_next(&reply).0[..2], ["prompt", "final"]);
     }
+}
+
+/// A halted run whose `write` is on its second pass, with a record kept for each pass, and whose `review` is pending.
+fn run_with_two_passes(f: &Fixture) -> String {
+    let run_id = run_with_output(f);
+    let mut store = FileRunStore::open(f.project.path()).unwrap();
+    let mut run = Run::from_text(&store.read_state(&run_id).unwrap().unwrap()).unwrap();
+    run.stages[0].iteration = 2;
+    run.stages[0].passes = vec![Pass {
+        iteration: 1,
+        status: StageStatus::Blocked(Reason::ResultFailure),
+        detail: None,
+    }];
+    store.write_state(&run_id, &run.to_text()).unwrap();
+    store
+        .write_stage_pass_output(
+            &run_id,
+            0,
+            "write",
+            2,
+            "{\"kind\":\"final\",\"text\":\"2\"}\n",
+        )
+        .unwrap();
+    run_id
+}
+
+#[test]
+fn a_stage_output_is_the_newest_pass_unless_iteration_names_another() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let run_id = run_with_two_passes(&f);
+    let size = |query: &str| {
+        let reply = call(&f, "GET", &output_path(&run_id, "write", query), None);
+        assert_eq!(reply.status, 200, "{query}: {}", reply.body);
+        reply.json().get("size").and_then(Json::as_u64).unwrap()
+    };
+    assert_eq!(size(""), 28);
+    assert_eq!(size("?iteration=2"), 28);
+    assert_eq!(size("?iteration=1"), 94);
+    // A pass with no record, as one that has not run, is `no_output`.
+    let reply = call(
+        &f,
+        "GET",
+        &output_path(&run_id, "write", "?iteration=3"),
+        None,
+    );
+    assert_eq!((reply.status, reply.code().as_str()), (404, "no_output"));
+    for bad in [
+        "?iteration=0",
+        "?iteration=21",
+        "?iteration=01",
+        "?iteration=x",
+        "?iteration=1&iteration=1",
+    ] {
+        let reply = call(&f, "GET", &output_path(&run_id, "write", bad), None);
+        assert_eq!(
+            (reply.status, reply.code().as_str()),
+            (400, "bad_request"),
+            "{bad}"
+        );
+    }
+    // The run gives the size of the newest pass, and the passes the state keeps.
+    let run = call(&f, "GET", &format!("/api/runs/{run_id}"), None).json();
+    let write = run
+        .get("run")
+        .and_then(|r| r.get("stages"))
+        .and_then(|s| s.get("write"))
+        .unwrap();
+    assert_eq!(write.get("output_bytes"), Some(&Json::Number(28)));
+    assert_eq!(write.get("iteration"), Some(&Json::Number(2)));
+    assert_eq!(
+        write.get("passes").map(Json::compact).as_deref(),
+        Some(r#"[{"detail":null,"iteration":1,"reason":"RESULT_FAILURE","status":"blocked"}]"#)
+    );
 }
