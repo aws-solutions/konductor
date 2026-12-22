@@ -349,7 +349,9 @@ fn gate_checks(
                 return Ok(Err(ended(Reason::CheckFailed, detail(&why), &failed)));
             }
             CheckEnd::TimedOut(why) => {
-                return Ok(Err(ended(Reason::Timeout, detail(&why), &failed)))
+                // The check ran and did not pass, so it is `deferred` even if an earlier pass made it `verified`.
+                run.checks.insert(id.to_string(), CheckState::Deferred);
+                return Ok(Err(ended(Reason::Timeout, detail(&why), &failed)));
             }
             CheckEnd::Interrupted => {
                 return Ok(Err(ended(
@@ -375,6 +377,7 @@ fn gate_checks(
         reason: Reason::CheckFailed,
         detail,
         failed: failed.into_iter().map(|(id, _)| id).collect(),
-        repeats: true,
+        // Only the tail gate runs every check, and only its result can send a loop back.
+        repeats: every,
     }))
 }

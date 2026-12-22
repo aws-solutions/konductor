@@ -143,7 +143,7 @@ struct Ended {
 
 /// Runs `workflow` in `project`. `script` gets the run id, so a reply can name a file in the run folder.
 fn run_in(project: &Path, workflow: Workflow, script: impl FnOnce(&str) -> Script) -> Ended {
-    run_resumed(project, workflow, None, None, None, script)
+    run_resumed(project, workflow, None, None, None, None, script)
 }
 
 /// [`run_in`] as a resume of `old` when one is given.
@@ -153,6 +153,7 @@ fn run_resumed(
     old: Option<&Run>,
     check_clock: Option<Box<dyn Clock>>,
     stop: Option<StopCheck>,
+    check_limit_ms: Option<u64>,
     script: impl FnOnce(&str) -> Script,
 ) -> Ended {
     let text = yaml_of(&workflow);
@@ -191,6 +192,9 @@ fn run_resumed(
     let mut ports = check_ports(&mut launcher, &guard, &root);
     if let Some(clock) = check_clock {
         ports.clock = clock;
+    }
+    if let Some(limit_ms) = check_limit_ms {
+        ports.limit_ms = limit_ms;
     }
     let mut world = Project {
         files: &mut files,
@@ -403,6 +407,7 @@ fn a_stop_while_the_tail_runs_blocks_it_with_stopped_and_does_not_repeat() {
         None,
         None,
         Some(stop),
+        None,
         |_| {
             script(&[
                 ("write", vec![entry(SUCCESS)]),
@@ -694,7 +699,7 @@ fn a_resume_inside_a_body_starts_every_count_at_one_and_keeps_the_kept_pass_when
     assert_eq!(status(&old, 1), StageStatus::Blocked(Reason::LoopExhausted));
     assert_eq!(old.stages[0].iteration, 2);
     // The resume starts at the tail. Its first pass fails, so the body repeats and the kept stage runs again.
-    let ended = run_resumed(project.path(), flow(), Some(&old), None, None, |_| {
+    let ended = run_resumed(project.path(), flow(), Some(&old), None, None, None, |_| {
         script(&[
             ("write", vec![entry(SUCCESS)]),
             ("review", vec![entry(FAILURE), entry(SUCCESS)]),
@@ -729,6 +734,7 @@ fn the_checks_of_every_pass_share_the_one_hour_of_the_run() {
         workflow(5, OnExhausted::Halt, &[], accept),
         None,
         Some(Box::new(TwentyMinutes(std::cell::Cell::new(0)))),
+        None,
         None,
         |_| {
             script(&[
@@ -820,4 +826,42 @@ fn the_sweep_after_an_exhausted_continue_leaves_a_later_tail_between_its_two_wri
     );
     end_abandoned(&mut run, 1_793_881_800_000);
     assert_eq!(status(&run, 2), StageStatus::Blocked(Reason::SessionFailed));
+}
+
+#[test]
+fn a_check_that_passed_on_one_pass_and_times_out_on_the_next_is_deferred_again() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("loop-check-timeout");
+    // `ready` fails on pass 1. `quick` passes on pass 1, and on pass 2 the file it looks for makes it run past its limit.
+    let accept = vec![
+        run_check("ready", &["test", "-f", "READY"]),
+        run_check("quick", &["sh", "-c", "test ! -f SLOW || sleep 5"]),
+    ];
+    let file = |path: &str| FileWrite {
+        path: path.to_string(),
+        content: String::new(),
+        mtime_secs: None,
+    };
+    let second = Entry {
+        writes: vec![file("READY"), file("SLOW")],
+        ..entry(SUCCESS)
+    };
+    let ended = run_resumed(
+        project.path(),
+        workflow(3, OnExhausted::Halt, &[], accept),
+        None,
+        None,
+        None,
+        Some(500),
+        |_| {
+            script(&[
+                ("write", vec![entry(SUCCESS)]),
+                ("review", vec![entry(SUCCESS), second]),
+            ])
+        },
+    );
+    let run = &ended.run;
+    assert_eq!(status(run, 1), StageStatus::Blocked(Reason::Timeout));
+    assert_eq!(run.stages[1].iteration, 2);
+    assert_eq!(run.checks["quick"], CheckState::Deferred);
 }

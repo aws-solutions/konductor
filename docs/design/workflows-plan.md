@@ -1210,8 +1210,8 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
   before every pass, every `done_when` check of the tail run once the result and outputs pass, the reason precedence for
   mixed check ends, the change to the dead-owner sweep in `end_abandoned` (with no stage running, the next `pending`
   stage is blocked unless a stage is `blocked` with a reason other than `LOOP_EXHAUSTED`; a test covers an exhausted `continue` loop followed by a
-  later loop), the tail gate that runs every check (`gate_stage` in `core/src/checks.rs` returns the failed check
-  ids and whether a check could not start), the reason `LoopExhausted` with the code `LOOP_EXHAUSTED` in
+  later loop), the tail gate that runs every check (`gate_tail` beside `gate_stage` in `core/src/checks.rs`, which
+  returns the failed check ids and whether a check could not start), the reason `LoopExhausted` with the code `LOOP_EXHAUSTED` in
   `core/src/result.rs`, a check that ran and failed set back to `deferred`, the loop spans passed to `missing_with_loops` by
   `append_missing` and the canvas events look, read from the kept workflow copy as `Workflow::loop_bodies` reads them, and fake harness scripts where a stage entry
   may be a list of replies, used in pass order with the last one repeating, while a plain entry keeps working. Stop,
