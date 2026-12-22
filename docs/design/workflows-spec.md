@@ -224,7 +224,7 @@ Use "failure" as the status if you could not do the work. List each file you wro
     run](#stopping-a-run)). A stop wins over a result: a session that was ended for a stop blocks its stage even when
     its last message holds a success line, and a `done_when` check that was ended for a stop blocks it too;
   - a loop's last pass failed (`LOOP_EXHAUSTED`, see [the loop rules](#what-a-failure-does));
-  - a person rejected a gate (`REJECTED`), or input ended at the prompt of one, a fake script has no usable entry for it, a deferred gate has no terminal, or its prompt opened with no terminal in the foreground (`NEEDS_PERSON`, see [Human gates](#what-a-gate-does));
+  - a person rejected a gate (`REJECTED`), or input ended at the prompt of one, a fake script has no usable entry for it, or its prompt opened with no terminal in the foreground (`NEEDS_PERSON`, see [Human gates](#what-a-gate-does));
   - the harness reports that the session timed out, or one of the stage's checks is ended at its limit, or a gate waited 60 minutes with no answer (`TIMEOUT`, see
     [Limits](#limits) and [Human gates](#what-a-gate-does)). A check is a command that the engine starts and kills at the limit, so the verdict is the
     engine's own kill and not a late clock comparison.
@@ -1114,7 +1114,7 @@ stages:
   (`STAGE_KIND_AMBIGUOUS`). The value is the instruction the person reads. It is shown as plain text, and braces in it
   are literal. A value that is not a string is `WRONG_TYPE`, and an empty or too long one, or one with a character that [Typed text](#typed-text) refuses, is `INVALID_VALUE`.
 - **Keys a gate takes.** `name`, its kind key, `outcome` (shown with the instruction) and `outputs`, and the loop keys
-  of a `human_review` stage. Any other stage key of slices 1 to 4 except a second stage-kind key, such as `prompt`, `prompt_file`, `done_when` or `typed_input`, is `INVALID_VALUE` at the key's value, because a gate has no
+  of a `human_review` stage. Any other stage key of slices 1 to 4 (`prompt`, `prompt_file`, `done_when`, `typed_input` and the rest) is `INVALID_VALUE` at the key's value, and a second stage-kind key is `STAGE_KIND_AMBIGUOUS`, because a gate has no
   session.
 - **`human_input` outputs.** `outputs` is required (`MISSING_KEY`, with the suggestion `outputs: { answer: <stage name>.md }`), and an empty map is
   `INVALID_VALUE`, reported at the `outputs` value.
@@ -1155,8 +1155,7 @@ The run waits for one answer:
   run takes its answers where it was started: at the prompt of the terminal that runs `flow run`, or through the canvas
   route below for a run that `flow view` started. A bad answer is refused where it is typed, the stage keeps waiting, and
   the first good answer wins. A note is offered, and accepted, only when the stage declares a note path.
-- **The fake harness.** The fake harness is for tests only. It takes each gate's answer from its script, unless the script defers the gate to a person. A deferred gate waits where the run was started, as above, and a `flow run` with no terminal blocks it with
-  `NEEDS_PERSON`. An entry that does not defer is usable when it names the gate and its answer passes the checks of a typed one, and a gate with no
+- **The fake harness.** The fake harness is for tests only. It takes each gate's answer from its script, unless the script defers the gate to a person. A deferred gate waits where the run was started, as above. An entry that does not defer is usable when it names the gate and its answer passes the checks of a typed one, and a gate with no
   usable entry is blocked with `NEEDS_PERSON`.
 - **Time.** A gate waits at most 60 minutes on a monotonic clock. After that the stage is `blocked` with `TIMEOUT` and
   the detail "No answer in 60 minutes.", and the run halts with no repeat. The wait is not part of the 30 minute stage
@@ -1174,8 +1173,8 @@ The run waits for one answer:
 
 ### Typed text
 
-Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no character of Unicode category Cc other than tab and line feed, and none of U+061C, U+200B, U+200E, U+200F, U+202A
-to U+202E, U+2060, U+2066 to U+2069, U+FEFF and U+E0000 to U+E007F. The runner writes it to the declared file and nowhere else: the runner puts it in no prompt, command, path, environment
+Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no character of Unicode category Cc other than tab and line feed, and no character of category Cf other than
+U+200C and U+200D. The runner writes it to the declared file and nowhere else: the runner puts it in no prompt, command, path, environment
 variable or message, and the run state, the events and the logs hold none of it. An agent that reads the file reads it
 as it reads any file an earlier stage left ([Threats](workflows.md#threats)). The run records no identity. Whoever holds the terminal or the session token can answer, and the file holds
 no identity. A gate changes no trust rule, and the key text is part of the workflow file that the trust hash covers.
@@ -1184,14 +1183,14 @@ no identity. A gate changes no trust rule, and the key text is part of the workf
 
 A body may hold `human_review` stages. Each pass of the body asks them again and writes their files again. `REJECTED` joins the
 reasons that repeat ([What a failure does](#what-a-failure-does)), so a `human_review` tail that is rejected with passes
-left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run. A body of reviews only is allowed, and a rejection of its tail asks again until the last pass or a stop. When the last pass
+left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run. A loop body with no agent stage is `INVALID_VALUE` at the `on_fail` value, since a repeat would do no new work. When the last pass
 is rejected, the stage is `LOOP_EXHAUSTED` with `halt`. The repeat lines of the next pass say `REJECTED` and carry no
 text of the person. An agent that must read the note reads the declared file, and its author writes the path in the
 prompt, because a reference may not name an output of a later stage.
 
 ### Stop, resume, verify and a dead owner
 
-- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is decided before it asks a person, by the path check, a stop seen at the start (looked for before the path check), an unusable script entry or a deferred gate with no terminal,
+- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is decided before it asks a person, by the path check, a stop seen at the start (looked for before the path check), or an unusable script entry,
   logs `blocked` only and sets no `wait_ends_at`; a prompt that opens with no terminal, or reaches end of input, comes
   after `waiting`; a scripted answer logs `passed` or `blocked` only), and the run reads
   `running` again once the gate passes. `wait_ends_at` is kept on the stage once it has waited, until a loop reset clears it, and not on a gate kept by a resume. A
@@ -1266,7 +1265,7 @@ prompt, because a reference may not name an output of a later stage.
 | Code           | Kind         | Raised when                                                            |
 | -------------- | ------------ | ---------------------------------------------------------------------- |
 | `REJECTED`     | stage reason | A person rejected a `human_review` stage                               |
-| `NEEDS_PERSON` | stage reason | Input ended at a terminal prompt of a gate, a fake script has no usable entry, a deferred gate has no terminal, or a prompt opened with no terminal in the foreground |
+| `NEEDS_PERSON` | stage reason | Input ended at a terminal prompt of a gate, a fake script has no usable entry, or a prompt opened with no terminal in the foreground |
 | `not_waiting`  | route error  | `answerStage` names a stage that is not a waiting gate, including one that stopped waiting |
 | `bad_answer`   | route error  | `answerStage` has a text that Typed text refuses, a bad `decision`, a missing or unknown answer, or a note with no note path |
 

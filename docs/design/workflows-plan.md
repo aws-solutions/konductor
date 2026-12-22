@@ -1344,7 +1344,7 @@ the release-binary test asserts slice 4 until 5n.
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`) drop the gate entries, which `uses` already covers.
 - **Needs:** 4f.
 - **Tests:** unit: a gate output path under `.git`, `.konductor` or a tool configuration path, in any letter case, or with a bidirectional control character, the exit 64 of `flow run` and the 422 of `startRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
-  and a worst case with gates in a body.
+  and a worst case with gates in a body, a body with no agent stage.
 - **Demo:** `flow check` says ok on the example file and prints a code on each broken file.
 
 ### 5b: The stub validator
