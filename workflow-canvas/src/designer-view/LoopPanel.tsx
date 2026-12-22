@@ -86,7 +86,7 @@ export function LoopPanel({
         <Input
           type="number"
           inputMode="numeric"
-          value={off ? '' : typed}
+          value={loop ? typed : ''}
           placeholder={loop ? String(DEFAULT_PASSES) : ''}
           disabled={off}
           invalid={!off && typedError !== undefined}
@@ -102,7 +102,9 @@ export function LoopPanel({
               const left = { ...loop };
               delete left.maxIterations;
               onChange(left);
-            } else if (Number.isSafeInteger(next)) {
+            } else {
+              // A text that is no whole number reaches the draft as one the
+              // writer refuses, so Save says why and never writes another.
               onChange({ ...loop, maxIterations: next });
             }
           }}

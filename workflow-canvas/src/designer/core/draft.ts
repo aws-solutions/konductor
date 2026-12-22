@@ -160,12 +160,13 @@ export function draftOf(
     run: check.run ?? [],
   }));
   // The view of a valid file names an entry that is this stage or an earlier one.
-  const loopOf = (stage: StageKeys): DraftLoop | undefined => {
+  const loopOf = (stage: StageKeys, index: number): DraftLoop | undefined => {
     if (stage.on_fail === undefined) return undefined;
     const entry = stages.findIndex(({ name }) => name === stage.on_fail);
     return {
-      // A name that is no stage stays as written, so a save keeps it.
-      ...(entry < 0
+      // A name that is no stage, or a later one, stays as written, so a save
+      // keeps it and a move does not count it as a loop.
+      ...(entry < 0 || entry > index
         ? { entry: '', entryName: stage.on_fail }
         : { entry: idOf(entry + 1) }),
       ...(stage.max_iterations === undefined
@@ -183,7 +184,10 @@ export function draftOf(
         ...(on_fail === undefined
           ? {}
           : {
-              loop: loopOf({ ...stage, on_fail, max_iterations, on_exhausted }),
+              loop: loopOf(
+                { ...stage, on_fail, max_iterations, on_exhausted },
+                index,
+              ),
             }),
         id: idOf(index + 1),
         prompt: prompts[index] ?? '',

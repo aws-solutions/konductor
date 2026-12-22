@@ -98,4 +98,45 @@ describe('the loop keys a save writes', () => {
     expect(result.ok).toBe(false);
     expect(loopEditBlocker(TEXT, 1)).toBeUndefined();
   });
+
+  it('takes out every loop key with on_fail, one the view left out included', () => {
+    const bad = TEXT.replace(
+      '    agent: k-quality-assurance\n',
+      '    agent: k-quality-assurance\n    on_fail: write\n    max_iterations: 25\n',
+    );
+    const cleared = written(
+      [
+        { values: {}, before: {} },
+        { values: {}, before: { on_fail: 'write' } },
+        { values: {}, before: {} },
+      ],
+      bad,
+    );
+    expect(cleared).toBe(TEXT);
+    const changed = written(
+      [
+        { values: {}, before: {} },
+        {
+          values: { on_fail: 'write', on_exhausted: 'continue' },
+          before: { on_fail: 'write' },
+        },
+        { values: {}, before: {} },
+      ],
+      bad,
+    );
+    expect(changed).toContain('    max_iterations: 25\n');
+    expect(changed).toContain('    on_exhausted: continue\n');
+  });
+
+  it('refuses a max_iterations that is no whole number', () => {
+    const result = withLoops(TEXT, [
+      { values: {}, before: {} },
+      { values: { on_fail: 'write', max_iterations: 2.5 }, before: {} },
+      { values: {}, before: {} },
+    ]);
+    expect(result).toEqual({
+      ok: false,
+      reason: '`max_iterations` must be a whole number from 2 to 20.',
+    });
+  });
 });

@@ -28,6 +28,7 @@ const COMMENTED =
   'A loop key of this stage has a comment, so the editor cannot change it without moving the comment. Change it in the YAML tab.';
 const METADATA =
   'A loop key of this stage uses an anchor, alias or tag, so the editor cannot change it safely. Change it in the YAML tab.';
+const NOT_WHOLE = '`max_iterations` must be a whole number from 2 to 20.';
 const FLOW =
   'This stage is written in braces, so the editor cannot take a loop key out of it. Change it in the YAML tab.';
 
@@ -145,12 +146,26 @@ export function withLoops(
   text: string,
   requests: readonly LoopRequest[],
 ): Written {
+  if (
+    requests.some(
+      ({ values }) =>
+        values.max_iterations !== undefined &&
+        !Number.isSafeInteger(values.max_iterations),
+    )
+  ) {
+    return { ok: false, reason: NOT_WHOLE };
+  }
   let current = text;
   for (const [index, request] of requests.entries()) {
     if (same(request.values, request.before)) continue;
+    // A loop taken out takes all three keys with it, one the view left out
+    // for its diagnostic included.
+    const cleared =
+      request.values.on_fail === undefined &&
+      request.before.on_fail !== undefined;
     for (const key of KEYS) {
       // A key the request leaves as it was keeps its bytes, quotes and all.
-      if (request.values[key] === request.before[key]) continue;
+      if (!cleared && request.values[key] === request.before[key]) continue;
       const map = stageMap(current, index);
       if (typeof map === 'string') return { ok: false, reason: map };
       const patch = keyPatch(current, map, key, request.values[key]);
@@ -163,15 +178,20 @@ export function withLoops(
   if (document.errors.length > 0) return { ok: false, reason: LAYOUT };
   const read = readLoops(document.toJS());
   const want = requests.map(({ values }) => values);
-  // Only the stages the save changed: one whose text holds a key the view
-  // leaves out, as a key with a diagnostic, is not read the same.
+  // Only the keys the save changed: a key the view leaves out, as one with a
+  // diagnostic, is not read the same.
   return read !== undefined &&
     read.length === want.length &&
-    read.every(
-      (keys, index) =>
-        same(requests[index]!.values, requests[index]!.before) ||
-        same(keys, want[index]!),
-    )
+    read.every((keys, index) => {
+      const { values, before } = requests[index]!;
+      const cleared =
+        values.on_fail === undefined && before.on_fail !== undefined;
+      return KEYS.every(
+        (key) =>
+          (!cleared && values[key] === before[key]) ||
+          keys[key] === values[key],
+      );
+    })
     ? { ok: true, text: current }
     : { ok: false, reason: LAYOUT };
 }
