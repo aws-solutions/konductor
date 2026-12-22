@@ -65,9 +65,20 @@ impl Clock for MonotonicClock {
 #[derive(Debug, Default)]
 pub struct SimulatedClock {
     added_ms: Cell<u64>,
+    /// Whether [`Clock::pause`] sleeps. The default moves forward at once, which a test wants.
+    sleeps: bool,
 }
 
 impl SimulatedClock {
+    /// A clock whose pause really sleeps, for a run that a person is waited for in: only the time that a harness adds is
+    /// simulated.
+    pub fn sleeping() -> SimulatedClock {
+        SimulatedClock {
+            sleeps: true,
+            ..SimulatedClock::default()
+        }
+    }
+
     pub fn advance(&self, ms: u64) {
         self.added_ms.set(self.added_ms.get().saturating_add(ms));
     }
@@ -84,8 +95,34 @@ impl Clock for SimulatedClock {
             .saturating_add(self.added_ms.get())
     }
 
-    /// Moves forward at once, so the wait of a gate takes no time.
+    /// Moves forward at once, so the wait of a gate takes no time, unless the clock was made with
+    /// [`SimulatedClock::sleeping`].
     fn pause(&self, ms: u64) {
-        self.advance(ms);
+        if self.sleeps {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+        } else {
+            self.advance(ms);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_default_simulated_clock_pauses_at_once_and_a_sleeping_one_takes_the_time() {
+        let instant = SimulatedClock::default();
+        let begun = SystemClock.monotonic_ms();
+        instant.pause(60_000);
+        assert!(SystemClock.monotonic_ms() - begun < 5_000);
+        assert!(instant.monotonic_ms() >= 60_000);
+        let sleeping = SimulatedClock::sleeping();
+        let before = sleeping.monotonic_ms();
+        let begun = SystemClock.monotonic_ms();
+        sleeping.pause(40);
+        assert!(SystemClock.monotonic_ms() - begun >= 40);
+        // Time that really passed is counted once, and nothing is added to it.
+        assert!(sleeping.monotonic_ms() - before < 5_000);
     }
 }
