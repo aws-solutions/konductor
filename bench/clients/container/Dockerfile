@@ -13,6 +13,10 @@ RUN apt-get update \
 WORKDIR /opt/konductor
 COPY package.json ./
 COPY bench ./bench
+# Code bench/ requires from outside it (12-22, DEBT D-418: `--help` stopped on tests/scripts/stats.js): the skill bench
+# library and the shared stats helper.
+COPY scripts/bench ./scripts/bench
+COPY tests/scripts/stats.js ./tests/scripts/stats.js
 
 ENV KONDUCTOR_BENCH_DIR=/opt/konductor/bench \
     PYTHONPATH=/opt/konductor/bench/clients/python

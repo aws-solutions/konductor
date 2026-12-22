@@ -29,6 +29,10 @@ person.
 4. An A/A pair (the same arm twice under two names) shows the noise. A gap inside the noise is not a result.
    `compare --aa ARM` reads every gap against ARM run in both directories. The verdict and that compare also print
    the detectable gap at 80% power, and say "no gap over X points" when a gap is smaller, never just "no gap".
+   Measured 2026-12-22 (DEBT D-232) on the clean study judged in one pass by luna, Ergo and grok-4.7 (row 48, pack
+   7a4704facfda): each arm's run 1 against its run 2 of the same task, 32 pairs an arm. Vanilla: mean gap -0.1, 95%
+   interval -3.4 to +3.5 (half-width 3.5), median |gap| 4.9, p90 14.5 points. Konductor: mean +2.1, interval -2.2 to
+   +6.6 (half-width 4.4), median |gap| 8.3, p90 21.4. So one pair of runs moves by about 5 to 8 points by chance alone.
 
 ## From an interval to one word
 

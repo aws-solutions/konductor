@@ -272,7 +272,10 @@ Each task gives the orchestrator a situation and asks what it does next.
 ## Appendix D: which units fit quick depth
 
 At quick depth the keep arm reads its kind's frame line and the unit's text ahead of the request, and the drop arm
-reads the request alone. There are no tools, no repository and no skills server. So quick depth only shows what the
+reads the request alone. With `cap unit-stage --role-line` (FW-36, DEBT D-230), both arms first read the kind's role
+line (for context files, "You orchestrate a team of specialist agents."), so the drop arm is no longer a bare model and
+the gap does not mix knowing the rules with knowing the role; control prompts never get it (`cap-paid.test.js`, "FW-36
+role line"). There are no tools, no repository and no skills server. So quick depth only shows what the
 unit's text changes in an answer whose inputs fit in the prompt.
 
 **Stage 4, context files.** Five can run as the pilot did. `k-coordinator-digest` is listed by no agent. `k-specialist-rules`
