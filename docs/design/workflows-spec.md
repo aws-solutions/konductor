@@ -1114,7 +1114,7 @@ stages:
   (`STAGE_KIND_AMBIGUOUS`). The value is the instruction the person reads. It is shown as plain text, and braces in it
   are literal. A value that is not a string is `WRONG_TYPE`, and an empty or too long one, or one with a character that [Typed text](#typed-text) refuses, is `INVALID_VALUE`.
 - **Keys a gate takes.** `name`, its kind key, `outcome` (shown with the instruction) and `outputs`, and the loop keys
-  of a `human_review` stage. Any other stage key except a second stage-kind key, such as `prompt`, `prompt_file`, `done_when` or `typed_input`, is `INVALID_VALUE` at the key's value, because a gate has no
+  of a `human_review` stage. Any other stage key of slices 1 to 4 except a second stage-kind key, such as `prompt`, `prompt_file`, `done_when` or `typed_input`, is `INVALID_VALUE` at the key's value, because a gate has no
   session.
 - **`human_input` outputs.** `outputs` is required (`MISSING_KEY`, with the suggestion `outputs: { answer: ANSWER.md }`), and an empty map is
   `INVALID_VALUE`.
@@ -1126,7 +1126,7 @@ stages:
 - **`human_review` outputs.** Optional, with at most one entry (`INVALID_VALUE`). It is the note file, which holds the
   note the person typed.
 - **Loop keys.** `on_fail`, `max_iterations` and `on_exhausted` are allowed on `human_review` and are `INVALID_VALUE` on
-  `human_input`, because an answer is not a failure. `on_exhausted: continue` on `human_review` is `INVALID_VALUE`, so no
+  `human_input`, because an answer is not a failure. `on_exhausted: continue` on `human_review` is `INVALID_VALUE`, and with no `on_fail` only the `MISSING_KEY` of Loops is reported, so no
   limit lets the run go on after a person said no. On `human_input` a loop key is `INVALID_VALUE` even with no `on_fail`, not `MISSING_KEY`.
 
 ### What a gate does
@@ -1162,8 +1162,8 @@ The run waits for one answer:
 - **The terminal.** `flow run` prints the stage name, the `outcome` with the characters that [Typed text](#typed-text) refuses removed, and the instruction,
   asks one question at a time, and writes the prompts to standard error. An answer is one line. An answer with a line feed needs a run that `flow view` started. After the trust check
   (exit 77), a `flow run` of a workflow that has a gate, with no terminal to ask at, exits 64 before it starts
-  anything, and the message names the first gate. A terminal is one where the trust question can ask ([Trust](#trust)), and a prompt that opens without one blocks the
-  stage with `NEEDS_PERSON`. Only the fake harness is exempt. End of
+  anything, and the message names the first gate. The fake harness is exempt from this exit. A terminal is one where the trust question can ask ([Trust](#trust)), and a prompt that opens without one blocks the
+  stage with `NEEDS_PERSON`. End of
   input at a prompt blocks the stage with `NEEDS_PERSON`. A signal while a gate waits blocks the stage with
   `SESSION_FAILED` and halts the run, as for a session.
 
@@ -1210,7 +1210,7 @@ prompt, because a reference may not name an output of a later stage.
 - The graph draws a gate with a person mark. A reject loop is the back edge of slice 4.
 - `stopRun` and `resumeRun` read `waiting` as `running`, and the page offers Stop run while a run is `waiting`.
 - The runs list shows a `waiting` run as waiting for a person, offers Stop run and offers no Resume.
-- The Execution tab marks a `waiting` stage with the waiting-for-you pattern of the page. It shows the `outcome` and the instruction as plain text and labels each question with its output name. For a review it
+- The Execution tab marks a `waiting` stage with the waiting-for-you pattern of the page. It shows the `outcome` and the instruction as plain text and labels each question with its output name and its path. For a review it
   shows **Approve** and **Reject** with a note field when the stage declares a note path. For an input it shows one field for each question. It shows the time
   left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage blocked with `REJECTED` or `NEEDS_PERSON` shows one plain sentence, and a rejected earlier pass says so in its
   pass list.
@@ -1371,7 +1371,7 @@ Exit codes follow the CLI's exit-code contract in `cli/README.md`. A command tha
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `0`  | Done. `flow check`: no errors. `flow run`: run `passed`. `flow verify`: `passed` or `unverified`. `flow stop`: the request was saved, or a regular `stop` file was already there                                                                 |
 | `1`  | `flow run`: run `halted`. `flow verify`: result `failed`. `flow stop`: the run is not running, its owner is gone, another run or check holds the workspace, the lock cannot be looked at, or the request cannot be saved                         |
-| `64` | Usage error, in any command, and no `.konductor/` found for `flow run`, `flow verify`, `flow stop`, `flow trust` or `flow trust --revoke`, or `claude-acp` finds no agent in its catalog, or a `flow run` of a workflow with a gate has no terminal to ask at                                                      |
+| `64` | Usage error, in any command, and no `.konductor/` found for `flow run`, `flow verify`, `flow stop`, `flow trust` or `flow trust --revoke`, or `claude-acp` finds no agent in its catalog, or a `flow run` of a workflow with a gate on a real harness has no terminal to ask at                                                      |
 | `65` | The workflow has errors (`flow check`, `flow show`, `flow run`, `flow verify`)                                                                                                                                                                   |
 | `74` | `HOME` unset or relative in `flow run`, `flow verify`, `flow stop`, `flow trust` or `flow trust --revoke` (`home_unusable`), or the trust record cannot be kept or changed: a file error, or a record that is damaged or newer                   |
 | `75` | The workspace lock, held by a run or by a `flow verify`, refuses `flow run` (D22) and `flow verify` (D107); a run still in progress refuses `flow verify` too                                                                                    |
