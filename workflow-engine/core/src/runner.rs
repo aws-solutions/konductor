@@ -1104,6 +1104,13 @@ pub fn execute_with_answers(
     store.write_state(&run.run_id, &run.to_text())
 }
 
+/// Whether an answer passes the checks of the body of the canvas route: a note needs a note path, and a review has none
+/// until 5e.
+fn answer_is_good(ask: &GateAsk<'_>, answer: &GateAnswer) -> bool {
+    let GateAnswer::Review { note, .. } = answer;
+    note.is_none() || ask.has_outputs
+}
+
 /// What the person is told when a review is rejected.
 pub const REJECTED_DETAIL: &str = "Rejected by a person.";
 /// What a stage blocked by the end of the wait of a gate says.
@@ -1149,7 +1156,11 @@ fn ask_gate(
                 if store.stop_requested(&run.run_id) {
                     return Ok(Err(Failure::of(Reason::Stopped, None)));
                 }
-                if let Some(answer) = answers.poll(&ask) {
+                // A bad answer is refused where it is typed: the stage keeps waiting, and the first good one wins.
+                if let Some(answer) = answers
+                    .poll(&ask)
+                    .filter(|answer| answer_is_good(&ask, answer))
+                {
                     break answer;
                 }
                 if clock.monotonic_ms().saturating_sub(started) >= GATE_WAIT_MS {
@@ -1163,11 +1174,11 @@ fn ask_gate(
             answer
         }
     };
-    // The answer is checked as the canvas route checks a body: a note needs a note path, and a review has none until 5e.
-    let GateAnswer::Review { approve, note } = answer;
-    if note.is_some() {
+    // An answer that a script gives is checked the same way, and one that is refused is not usable.
+    if !answer_is_good(&ask, &answer) {
         return Ok(Err(needs_person()));
     }
+    let GateAnswer::Review { approve, .. } = answer;
     if approve {
         return Ok(Ok(()));
     }

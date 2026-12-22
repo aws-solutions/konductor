@@ -126,6 +126,8 @@ struct Person {
     /// Called with the number of the look.
     on_look: Box<dyn FnMut(u32)>,
     approve: bool,
+    /// Gives a refused answer, a note for a stage with no note path, at the first look.
+    bad_first: bool,
 }
 
 impl Person {
@@ -137,6 +139,7 @@ impl Person {
             project: project.to_path_buf(),
             on_look: Box::new(|_| {}),
             approve: true,
+            bad_first: false,
         }
     }
 
@@ -158,6 +161,12 @@ impl GateAnswers for Person {
             self.seen.borrow_mut().push(run);
         }
         (self.on_look)(self.looks);
+        if self.bad_first && self.looks == 1 {
+            return Some(GateAnswer::Review {
+                approve: true,
+                note: Some("no note path".to_string()),
+            });
+        }
         (Some(self.looks) == self.answers_at).then_some(GateAnswer::Review {
             approve: self.approve,
             note: None,
@@ -666,4 +675,44 @@ fn the_wait_of_a_gate_takes_nothing_from_the_hour_of_the_checks() {
         ended.run.stages
     );
     assert!(clock.monotonic_ms() >= 13_000 * 250 - 250);
+}
+
+#[test]
+fn a_refused_answer_keeps_the_gate_waiting_and_the_first_good_one_wins() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("gate-bad-answer");
+    let clock = Rc::new(SimulatedClock::default());
+    let mut person = Person::new(project.path(), Some(3));
+    person.bad_first = true;
+    let ended = run_with(
+        project.path(),
+        plain(),
+        script(None),
+        &clock,
+        Some(&mut person),
+        None,
+    );
+    // The first look gave a note for a stage with no note path, and the stage went on waiting until the third.
+    assert_eq!(person.looks, 3);
+    assert_eq!(ended.run.status, RunStatus::Passed);
+    assert_eq!(ended.run.stages[1].status, StageStatus::Passed);
+}
+
+#[test]
+fn a_gate_entry_for_a_stage_that_is_not_a_gate_is_not_read() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("gate-entry-for-agent");
+    let clock = Rc::new(SimulatedClock::default());
+    let mut script = script(Some(decision("approve")));
+    // `write` is an agent stage: the entry for it is not read, so it has no session to replay.
+    script.stages.remove("write");
+    script
+        .gates
+        .insert("write".to_string(), decision("approve"));
+    let ended = run_with(project.path(), plain(), script, &clock, None, None);
+    assert_eq!(ended.run.status, RunStatus::Halted);
+    assert_eq!(
+        ended.run.stages[0].status,
+        StageStatus::Blocked(Reason::SessionFailed)
+    );
 }
