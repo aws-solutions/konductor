@@ -1003,7 +1003,7 @@ run state lives](#run-stage-and-check-states)).
 - **Stop.** A stop acts as in [Stopping a run](#stopping-a-run). A stop that arrives while a pass runs blocks that stage
   with `STOPPED`, and no repeat follows. A stop that arrives after a tail failed and before the entry starts is a stop
   between stages: the repeat is recorded and the entry is `blocked` with `STOPPED`. A tail that is the last stage and
-  fails with passes left is not a last session, so the same rule holds. A stop that arrives after the last stage
+  fails with passes left has not ended, so the same rule holds. A stop that arrives after the last stage
   has ended leaves the run as its stages make it: `passed`, or `halted` after an exhausted `continue` tail.
 - **Dead owner.** The sweep follows the rule of [Run, stage and check states](#run-stage-and-check-states). If the owner
   stops while the tail runs, the tail is `blocked` with `SESSION_FAILED`. If it stops after step 1 and before step 2,
@@ -1147,31 +1147,27 @@ The run waits for one answer:
   never repeats, with nothing asked. A file that cannot be written later has the same result. The runner wrote these files
   itself, so the evidence rule of [Stage result](#stage-result) does not apply, and they get no entry in the output
   hashes.
-- **Only a person answers.** On every harness but `fake`, no key of the file, param, flag, environment variable or agent output answers a gate. On `--harness fake`,
-  which is for tests only, the script answers and `answered_by` is `script`, unless it defers the gate to a person, and a
-  script with no entry for a gate, or an entry that the answer rules refuse, blocks it with `NEEDS_PERSON`. A run takes its answers where it was started: at the prompt of the terminal that runs `flow run`, or through the canvas
-  route below for a run that `flow view` started. A script holds one entry for each gate: the stage name and the fields of the route body below, or `defer: true`. An
-  entry may be a list of such bodies, used in pass order with the last one repeating, as for agent stages. A bad answer is refused where it is typed, the stage keeps waiting,
-  and the first good answer wins. A note is offered, and accepted, only when the stage declares a note path.
+- **Only a person answers.** No key of the file, param, flag, environment variable or agent output answers a gate. A
+  run takes its answers where it was started: at the prompt of the terminal that runs `flow run`, or through the canvas
+  route below for a run that `flow view` started. A bad answer is refused where it is typed, the stage keeps waiting, and
+  the first good answer wins. A note is offered, and accepted, only when the stage declares a note path.
+- **The fake harness.** The fake harness is for tests only. It takes each gate's answer from its script, with
+  `answered_by` set to `script`, unless the script defers the gate to a person. A gate with no usable script entry is
+  blocked with `NEEDS_PERSON`.
 - **Time.** A gate waits at most 60 minutes on a monotonic clock. After that the stage is `blocked` with `TIMEOUT` and
   the detail "No answer in 60 minutes.", and the run halts with no repeat. The wait is not part of the 30 minute stage
   limit and not part of the hour of [Limits](#limits) that the checks of a run share. Each gate in a loop waits at most
   `max_iterations` times as long, so a body with G gates can wait G times that.
-- **The terminal.** `flow run` prints the stage name, the `outcome` and the instruction, with control characters (Unicode category Cc) other than line feed and tab, and bidirectional control characters (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), removed,
-  and asks one question at a time, and writes the prompts to standard error. An answer is one line. A review asks for
-  the decision first, `approve` or `reject` after trimming, in lower case only, then for the note only when a note path is
-  declared. An empty decision or a refused answer is asked again, with no count limit. An empty line is an answer to a question,
-  and for a note it means no note. Each prompt drops input that had already
-  arrived and ignores input for 500 milliseconds, as the trust question does. After the trust check (exit 77), a
-  `flow run` of a workflow that has a gate, with standard input or standard error that is not a terminal in line mode
-  and in the foreground, exits 64 before it starts anything, and the message names the first gate. Standard output may
-  be redirected. The fake harness is exempt, unless a script entry, in any pass, defers a gate to a person. End of input at a prompt, or a prompt that opens while the run is not in the foreground, blocks the stage with
-  `NEEDS_PERSON` (detail "Input ended at a prompt." or "No terminal in the foreground."). A signal while a gate waits blocks the
-  stage with `SESSION_FAILED` and halts the run, as for a session.
+- **The terminal.** `flow run` prints the stage name, the `outcome` and the instruction with control characters removed,
+  asks one question at a time, and writes the prompts to standard error. An answer is one line. After the trust check
+  (exit 77), a `flow run` of a workflow that has a gate, with no terminal to ask at, exits 64 before it starts
+  anything, and the message names the first gate. Only the fake harness is exempt ([above](#what-a-gate-does)). End of
+  input at a prompt blocks the stage with `NEEDS_PERSON`. A signal while a gate waits blocks the stage with
+  `SESSION_FAILED` and halts the run, as for a session.
 
 ### Typed text
 
-Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no control or bidirectional control character (as defined at the terminal) except tab and
+Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no control or bidirectional control character except tab and
 line feed. The runner writes it to the declared file and nowhere else: it reaches no prompt, command, path, environment
 variable or message, and the run state, the events and the logs hold none of it. An agent that reads the file reads it
 as it reads any file an earlier stage left ([Threats](workflows.md#threats)). The run records only who answered
