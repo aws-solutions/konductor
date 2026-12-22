@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterEach, beforeEach } from 'vitest';
-import { BUILD_SLICE, SLICES, type Slice } from '../core/keys.ts';
+import { buildSliceOf } from '../build-slice.ts';
+import type { Slice } from '../core/keys.ts';
 import {
   startStub,
   type RunningStub,
@@ -37,12 +38,7 @@ export interface TestStub {
  * slice its binary was built with.
  */
 export function testBuild(): Slice {
-  const given = process.env.KONDUCTOR_BUILD_SLICE;
-  if (!given) return BUILD_SLICE;
-  if (!(SLICES as readonly string[]).includes(given)) {
-    throw new Error(`KONDUCTOR_BUILD_SLICE is not a slice: ${given}`);
-  }
-  return given as Slice;
+  return buildSliceOf(process.env);
 }
 
 /** Starts a stub whose clock and run ids the test controls. */

@@ -896,3 +896,19 @@
   stroke: var(--wf-edge);
   stroke-width: 1px;
 }
+
+/*
+ * The ports of a loop's back edge: hidden, and placed near the left end of
+ * the bottom and top edges, as `BackLoopEdge.tsx` expects.
+ */
+.wf-canvas .react-flow__handle.wf-loop-port {
+  left: 16px;
+  width: 1px;
+  min-width: 1px;
+  height: 1px;
+  min-height: 1px;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+}

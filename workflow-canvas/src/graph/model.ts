@@ -160,8 +160,8 @@ export interface GraphEdge {
   ariaLabel: string;
   source: string;
   target: string;
-  sourceHandle: typeof SEQUENCE_OUT | typeof DATA_OUT;
-  targetHandle: typeof SEQUENCE_IN | typeof DATA_IN;
+  sourceHandle: typeof SEQUENCE_OUT | typeof DATA_OUT | typeof LOOP_OUT;
+  targetHandle: typeof SEQUENCE_IN | typeof DATA_IN | typeof LOOP_IN;
   /**
    * Same-stage data links use a path that clears the stage card, and a
    * loop's back edge runs down the left side from its tail to its entry.
@@ -184,6 +184,9 @@ export interface CanvasGraph {
 export const SEQUENCE_OUT = 'sequence-out';
 /** The id of the port where the previous node's run order arrives. */
 export const SEQUENCE_IN = 'sequence-in';
+/** The ids of the hidden ports a loop's back edge leaves its tail and reaches its entry at. */
+export const LOOP_OUT = 'loop-out';
+export const LOOP_IN = 'loop-in';
 /** The id of a stage's output-link source port. */
 export const DATA_OUT = 'data-out';
 /** The id of a stage's output-link target port. */

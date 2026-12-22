@@ -9,7 +9,14 @@ export {
   stageCardHeight,
   tallestGraphHeight,
 } from './layout';
-export { DATA_IN, DATA_OUT, SEQUENCE_IN, SEQUENCE_OUT } from './model';
+export {
+  DATA_IN,
+  DATA_OUT,
+  LOOP_IN,
+  LOOP_OUT,
+  SEQUENCE_IN,
+  SEQUENCE_OUT,
+} from './model';
 export { withStopMarks } from './stop-marks';
 export type {
   CanvasGraph,

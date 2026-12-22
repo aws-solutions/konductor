@@ -5,6 +5,8 @@ import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import {
   DATA_IN,
   DATA_OUT,
+  LOOP_IN,
+  LOOP_OUT,
   NODE_HEIGHT,
   NODE_WIDTH,
   NO_OUTCOME,
@@ -74,6 +76,30 @@ function SequenceOut({ joinable }: { joinable: boolean }) {
 // hold of as well as something to read, which `wf-port-join` gives it.
 function runPortClass(side: 'in' | 'out', joinable: boolean): string {
   return `wf-port wf-port-${side}${joinable ? ' wf-port-join' : ''}`;
+}
+
+// The ports of a loop's back edge, near the left end of the bottom and top
+// edges. Every stage has them, the last one too, which has no run-order out
+// dot. They show nothing and take no connection: `on_fail` draws the edge.
+function LoopPorts() {
+  return (
+    <>
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        id={LOOP_OUT}
+        isConnectable={false}
+        className="wf-loop-port"
+      />
+      <Handle
+        type="target"
+        position={Position.Top}
+        id={LOOP_IN}
+        isConnectable={false}
+        className="wf-loop-port"
+      />
+    </>
+  );
 }
 
 // A data port, where an output link starts or ends. A drawing that cannot be
@@ -388,6 +414,7 @@ export function StageNode({ id, data }: NodeProps<FlowNode<StageGraphNode>>) {
         )}
         {data.runBlock && <RunBlock run={data.run} stage={data.name} />}
       </div>
+      <LoopPorts />
       {data.endsRun ? (
         <span className="wf-node-stop">
           <StopMark stage={data.name} state={data.stopState} />

@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 import { BaseEdge, type EdgeProps } from '@xyflow/react';
-import { NODE_WIDTH } from '../graph/layout';
-
-/** How far left of a card the back edge runs, and how far it drops and rises. */
-const SIDE_GAP = 40;
-const DROP = 16;
+/**
+ * How far in from the left edge of a card its loop ports sit, which
+ * `canvas.css` sets too, how far left of the cards the back edge runs, and how
+ * far it drops and rises.
+ */
+const PORT_INSET = 16;
+const SIDE_GAP = 32;
+const DROP = 14;
 
 /**
- * The path of a loop's back edge: down from the bottom of the tail, left past
- * the cards, up past the top of the entry, and into it from above. When the
- * entry is the tail, the same path is a loop on that card.
+ * The path of a loop's back edge: down from the loop port of the tail, left
+ * past the cards, up past the top of the entry, and into its loop port from
+ * above. When the entry is the tail, the same path is a loop on that card.
  */
 export function backLoopGeometry({
   sourceX,
@@ -22,7 +25,7 @@ export function backLoopGeometry({
   targetX: number;
   targetY: number;
 }) {
-  const leftX = Math.min(sourceX, targetX) - NODE_WIDTH.stage / 2 - SIDE_GAP;
+  const leftX = Math.min(sourceX, targetX) - PORT_INSET - SIDE_GAP;
   const lowY = sourceY + DROP;
   const highY = targetY - DROP;
   return {
