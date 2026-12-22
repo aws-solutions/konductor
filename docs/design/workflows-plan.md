@@ -1324,7 +1324,7 @@ the release-binary test asserts slice 4 until 5n.
 - **Canvas:** a stage kind choice, the gate fields, the gate mark in the graph, a form for the waiting stage and its
   countdown.
 - **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys. `getRun`, `getRunEvents` and `listRuns` carry the `waiting` status, `wait_ends_at` and the two reasons. `getRun` also carries
-  `answer_open`, `kind`, `instruction`, `outcome`, the question names and paths and the note path of a waiting stage. `answerStage` is added. The contract takes the next
+  `kind` on every run stage, and `answer_open`, `instruction`, `outcome`, the question names and paths and the note path of a waiting stage. `answerStage` is added. The contract takes the next
   minor version.
 - **Not doing:** typed choices, lists and yes or no questions as answers (slice 13 types); answering from a param, flag,
   environment variable or script on a real harness; a limit other than 60 minutes; showing earlier stage output inside the gate; a gate
@@ -1421,7 +1421,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5i: Contract and stub run model
 
 - **Adds:** the contract version with the amended passages listed in the spec's Gate canvas section, the route and its
-  codes, the `answerStage` capability, `answer_open`, the two `kind` values and the `stage_fields` entries of both kinds, and the stub run model with a waiting stage, an answer, `listRuns` serving `waiting`, a 404 `no_output` for `getStageOutput` of a gate, a time out of a waiting stage, and `stopRun` and `resumeRun`
+  codes, the `answerStage` capability, `answer_open`, the two `kind` values and the `stage_fields` entries of both kinds, and the stub run model with a waiting stage, an answer, `listRuns` serving `waiting`, a rejected looping review that repeats with `loop_repeat` and a pass list, a 404 `no_output` for `getStageOutput` of a gate, a time out of a waiting stage, and `stopRun` and `resumeRun`
   that read `waiting` as `running`.
 - **Needs:** 5b, 5c.
 - **Tests:** `npm run api:lint`, the drift test and the stub suite. The new gate cases are skipped against the real server,
@@ -1433,7 +1433,7 @@ the release-binary test asserts slice 4 until 5n.
 
 - **Adds:** the route on the real server, the lift of 5a's refusal on `startRun`, a gate that waits for the route in any run that `flow view` started (a deferred fake gate is the test aid, and the
   hand check of 5n covers a real harness), with its codes, the existing `not_this_server`, `answer_open`, a 404 `no_output` for
-  `getStageOutput` of a gate, `stopRun` and `resumeRun` that read `waiting` as `running`, `waiting` and the fields of a waiting stage (`kind`, `instruction`, `outcome`, questions, note path) in `getRun`, `waiting` in `getRunEvents` and
+  `getStageOutput` of a gate, `stopRun` and `resumeRun` that read `waiting` as `running`, `waiting`, `kind` on every run stage and the fields of a waiting stage (`instruction`, `outcome`, questions, note path) in `getRun`, `waiting` in `getRunEvents` and
   `listRuns`, the capability.
 - **Needs:** 5e, 5h, 5i.
 - **Tests:** the stub suite against the real server, and a test that the route takes an answer only from the server
@@ -1447,7 +1447,7 @@ the release-binary test asserts slice 4 until 5n.
   reads back a gate, the kind choice, the instruction field, the question list, the note path, the loop controls for a review and
   the gate mark in the graph. The Designer keeps every other byte of the file when it writes the keys.
 - **Needs:** 5i.
-- **Tests:** Playwright: change a stage's kind and see the keys it does not take go, add each gate, edit its fields, set the loop controls on a review, and see no loop control on
+- **Tests:** Playwright: change a stage's kind and see the keys it does not take go, see no Human input offered in a loop body or as the target of a review's `on_fail`, add each gate, edit its fields, set the loop controls on a review, and see no loop control on
   an input. Real screenshots of the Designer, light and dark, go in the pull request.
 - **Demo:** you can draw a gate in the canvas and save the file.
 

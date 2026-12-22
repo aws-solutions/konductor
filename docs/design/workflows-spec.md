@@ -1191,7 +1191,7 @@ prompt, because a reference may not name an output of a later stage.
 
 ### Stop, resume, verify and a dead owner
 
-- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is decided before it asks a person, by the path check, a stop seen at the start (which comes first), an unusable script entry or a deferred gate with no terminal,
+- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is decided before it asks a person, by the path check, a stop seen at the start (looked for before the path check), an unusable script entry or a deferred gate with no terminal,
   logs `blocked` only and sets no `wait_ends_at`; a prompt that opens with no terminal, or reaches end of input, comes
   after `waiting`; a scripted answer logs `passed` or `blocked` only), and the run reads
   `running` again once the gate passes. `wait_ends_at` is kept on the stage once it has waited, until a loop reset clears it, and not on a gate kept by a resume. A
@@ -1209,8 +1209,8 @@ prompt, because a reference may not name an output of a later stage.
 
 ### Gate canvas
 
-- The Designer adds a stage of kind Agent, Human review or Human input. Human input is not offered for a stage in a loop body. Changing the kind asks first, and then clears `outputs` and the keys the
-  new kind does not take (an Agent stage needs its agent picked before save), and Human input starts with the suggested `answer: ANSWER.md`. The `on_fail` choice of any stage offers no
+- The Designer adds a stage of kind Agent, Human review or Human input. Human input is not offered for a stage in a loop body. Changing the kind asks first, and then clears `outputs`, an `on_exhausted: continue` and the keys the
+  new kind does not take (an Agent stage needs its agent picked before save), and Human input starts with the suggested `answer: <stage name>.md`. The `on_fail` choice of any stage offers no
   target whose body holds a Human input stage. A gate has a text field for the instruction, a
   list of questions for `human_input` (an output name and a path each, at most 8), and an optional note path for
   `human_review`, written as `note: <path>` or under the name the file already has. The loop controls show for `human_review` only, and `on_exhausted` offers `halt` alone.
@@ -1235,7 +1235,7 @@ prompt, because a reference may not name an output of a later stage.
   keeps the typed text after a 409 and reads the run again. `capabilities` lists `answerStage`. A waiting stage carries
   `answer_open`, true when this server can take the answer, and a client draws the form only when it is true.
 - The canvas API contract takes the next minor version. It carries the two keys and the `waiting` status of a run and
-  of a stage, `wait_ends_at` on a stage that has waited (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `kind` on every `Stage` and `RunStage`, and `instruction`, `outcome`, the question names and paths and the note path of a review on a waiting `RunStage` (the form draws from them, not from
+  of a stage, `wait_ends_at` on a stage that has waited (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `kind` on every `RunStage`, and `instruction`, `outcome`, the question names and paths and the note path of a review on a waiting `RunStage` (the form draws from them, not from
   the file as stored), `Stage.agent` required only when `kind` is `agent`, the reasons `REJECTED` and `NEEDS_PERSON`,
   the operation `answerStage` with its codes, `stage_fields` entries and the stage `kind` values `human_review` and `human_input`. Every
   passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is
@@ -1257,7 +1257,7 @@ prompt, because a reference may not name an output of a later stage.
   no terminal exits 64, and a gate no one answers ends `TIMEOUT`. The gate stops a file author and a param. A process of the same
   user that holds the session token, such as an agent of an earlier stage in the same run, can still answer, so a
   `human_review` approves against the file author, not against that agent ([Threats](workflows.md#threats)).
-- **A fixed wait.** The owner holds the workspace lock while it waits, so each wait has an end. For a longer wait, resume the run: a resume asks at the gate again with a new 60 minutes.
+- **A fixed wait.** The owner holds the workspace lock while it waits, so each wait has an end. For a longer wait, resume the run from the canvas: a resume asks at the gate again with a new 60 minutes.
 - **No limit passes a rejection.** `continue` after an exhausted review would run on after a person said no. A resume
   asks the rejected review again, so only a person passes it.
 
