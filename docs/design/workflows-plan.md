@@ -1454,7 +1454,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5l: The waiting form
 
-- **Adds:** a line that says where to answer when `answer_open` is false, the waiting-for-you form for each kind, its answer call, Stop run while a run is `waiting`, the runs list row of a waiting run, the countdown, and one plain sentence each for `REJECTED` and `NEEDS_PERSON`.
+- **Adds:** a line that says where to answer when `answer_open` is false, the waiting-for-you form for each kind, its answer call, Stop run while a run is `waiting`, the page reading `waiting` as `running` (parsing, following events, the header, the graph), a blocked gate's `detail` in place of the `SESSION_FAILED` sentence, a rejected earlier pass in the pass list, the runs list row of a waiting run, the countdown, and one plain sentence each for `REJECTED` and `NEEDS_PERSON`.
 - **Needs:** 5i.
 - **Tests:** Playwright on the stub: after an answer the Execution tab shows the gate `passed` and the next stage `running`, approve, reject with a note, fill and send an input, a refused answer shown, and a
   stage that times out. Real screenshots of the Execution tab, light and dark, go in the pull request.
