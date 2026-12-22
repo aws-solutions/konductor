@@ -1,0 +1,12 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A gate case.
+stages:
+  - name: a
+    human_review: Look.
+    human_input: What?
+    outputs: { x: X.md }
+  - name: b
+    agent: k-developer
+    prompt: Read {a.x}.

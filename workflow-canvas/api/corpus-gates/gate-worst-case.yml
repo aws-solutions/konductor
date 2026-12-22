@@ -1,0 +1,19 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A gate case.
+stages:
+  - name: a
+    agent: k-developer
+  - name: b
+    agent: k-developer
+  - name: c
+    agent: k-developer
+  - name: d
+    agent: k-developer
+  - name: e
+    agent: k-developer
+  - name: approve
+    human_review: Look.
+    on_fail: a
+    max_iterations: 20

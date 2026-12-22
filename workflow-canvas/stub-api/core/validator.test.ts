@@ -560,8 +560,6 @@ describe('keys of a later slice', () => {
 
   it.each([
     ['run', '3b'],
-    ['human_review', '5'],
-    ['human_input', '5'],
     ['uses', '7'],
   ])('names the slice of the stage kind %s, and is a kind', (kind, slice) => {
     const text = `${HEAD}stages:\n  - name: write\n    ${kind}: x\n`;
