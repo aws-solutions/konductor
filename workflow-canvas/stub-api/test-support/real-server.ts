@@ -381,7 +381,17 @@ export async function startRealServer(
     const blockedSession = stop &&
       blocked && { ...stop, stderr: `${blocked.reason}: exit status 1` };
     const session = { ...(blockedSession || success), ...held };
-    return [stage, writes.length > 0 ? { ...session, writes } : session];
+    const sessionOfStage = writes.length > 0 ? { ...session, writes } : session;
+    // A stage whose first passes fail replies in pass order, and the last reply repeats.
+    const fails = behavior.loopFails;
+    if (fails && index === Math.min(fails.stage, stages.length - 1)) {
+      const failed = { ...BLOCKING_REPLY.RESULT_FAILURE, ...held };
+      return [
+        stage,
+        [...Array<object>(fails.times).fill(failed), sessionOfStage],
+      ];
+    }
+    return [stage, sessionOfStage];
   });
   const script = join(dir, 'script.json');
   writeFileSync(

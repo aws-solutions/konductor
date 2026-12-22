@@ -28,6 +28,12 @@ export interface Behavior {
    * the output. A run writes every declared output otherwise.
    */
   unwrittenOutput?: { stage: string; output: string };
+  /**
+   * The stage in this place of the list ends its first `times` passes with
+   * `RESULT_FAILURE`. A tail of a loop repeats until it passes or runs out of
+   * passes, and any other stage is blocked on its first pass.
+   */
+  loopFails?: { stage: number; times: number };
 }
 
 export interface Fixture {

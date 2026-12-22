@@ -18,6 +18,9 @@ export const DIAGNOSTIC_CODES = [
   'STAGE_KIND_MISSING',
   'STAGE_KIND_AMBIGUOUS',
   'NOT_SUPPORTED_BY_THIS_BUILD',
+  'LOOP_TARGET_INVALID',
+  'LOOP_OVERLAP',
+  'LOOP_TOO_LONG',
 ] as const;
 
 export type DiagnosticCode = (typeof DIAGNOSTIC_CODES)[number];
@@ -92,6 +95,10 @@ export interface Stage {
   done_when?: string[];
   /** Present, and `true`, only when a person may type to the stage while it runs. */
   typed_input?: true;
+  /** The entry of the loop this stage ends. The view has each loop key the file writes. */
+  on_fail?: string;
+  max_iterations?: number;
+  on_exhausted?: 'halt' | 'continue';
   range: LineRange;
 }
 
@@ -166,6 +173,7 @@ export const STAGE_REASONS = [
   'OUTPUT_UNCHANGED',
   'CHECK_FAILED',
   'STOPPED',
+  'LOOP_EXHAUSTED',
 ] as const;
 
 export type StageReason = (typeof STAGE_REASONS)[number];
@@ -176,6 +184,8 @@ export interface RunStage {
   status: StageStatus;
   /** Present when the stage is `blocked`. */
   reason?: StageReason;
+  /** What blocked the stage, for a person. The stub gives it only for `LOOP_EXHAUSTED`. */
+  detail?: string;
   /** The project-relative paths the stage's result reported. Empty unless the stage passed. */
   outputs: string[];
   /** The size of the stage's output file, when it kept one. */
@@ -184,7 +194,21 @@ export interface RunStage {
   input_open?: true;
   /** With `input_open`: when the stage's time limit ends. */
   input_ends_at?: string;
+  /** The current or last pass of a stage of a loop body, left out for pass 1. */
+  iteration?: number;
+  /** The earlier passes of a stage of a loop body, oldest first, left out when there is none. */
+  passes?: StagePass[];
 }
+
+/** An earlier pass of a stage of a loop body and how it ended. */
+export type StagePass =
+  | { iteration: number; status: 'passed'; reason: null; detail: null }
+  | {
+      iteration: number;
+      status: 'blocked';
+      reason: StageReason;
+      detail: string | null;
+    };
 
 /** One line of a stage's output file. */
 export interface StageOutputRecord {
@@ -255,12 +279,26 @@ interface EventBase {
 export interface StageStateEvent extends EventBase {
   type: 'stage_state';
   stage: string;
-  /** A stage never moves back to `pending`, so no event has it. */
+  /** Only a `loop_repeat` moves a stage back to `pending`, so no event has it. */
   status: Exclude<StageStatus, 'pending'>;
   /** Present when the status is `blocked`. */
   reason?: StageReason;
+  /** With `blocked`: what blocked the stage. The stub gives it only for `LOOP_EXHAUSTED`. */
+  detail?: string;
   /** Present when the status is `passed`: the paths the stage's result reported. */
   outputs?: string[];
+  /** The pass of a stage of a loop body, from 1. Left out for a stage outside a body. */
+  iteration?: number;
+}
+
+/** A loop sent the run back from its tail to its entry. */
+export interface LoopRepeatEvent extends EventBase {
+  type: 'loop_repeat';
+  entry: string;
+  tail: string;
+  /** The number of the pass that starts. */
+  iteration: number;
+  reason: StageReason;
 }
 
 /**
@@ -281,4 +319,5 @@ export interface RunFinishedEvent extends EventBase {
   exit_code: number;
 }
 
-export type RunEvent = StageStateEvent | ConsoleEvent | RunFinishedEvent;
+export type RunEvent =
+  StageStateEvent | ConsoleEvent | LoopRepeatEvent | RunFinishedEvent;

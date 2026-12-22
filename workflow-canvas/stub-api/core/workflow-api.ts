@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
+  DEFAULT_MAX_ITERATIONS,
   HARNESS,
   HASH_PATTERN,
   isName,
@@ -31,9 +32,11 @@ import type {
   WorkflowDocument,
   WorkflowView,
 } from './model.ts';
+import { BUILD_SLICE, type Slice } from './keys.ts';
+import type { LoopPlan } from './loop-run.ts';
 import type { RunChecks, RunPlan, RunSimulator } from './runs.ts';
 import type { Behavior } from './sample.ts';
-import { readStageOutput, stageOutputText } from './stage-output.ts';
+import { readStageOutput } from './stage-output.ts';
 import { WorkflowStore } from './store.ts';
 import { checkWorkflowText } from './validator.ts';
 
@@ -71,6 +74,8 @@ export interface WorkflowApiOptions {
   library?: readonly ShippedWorkflow[];
   /** The agents the server has, which `listAgents` reports. */
   agents?: readonly Agent[];
+  /** The slice the checks read. The default is the build's own. */
+  build?: Slice;
 }
 
 /**
@@ -88,6 +93,7 @@ export class WorkflowApi {
   private readonly behavior: Behavior;
   private readonly library: readonly ShippedWorkflow[];
   private readonly agents: readonly Agent[];
+  private readonly build: Slice;
   /**
    * The hash each trusted file had, by name; the root at the start stands for
    * a terminal trust.
@@ -119,6 +125,7 @@ export class WorkflowApi {
     this.behavior = options.behavior ?? {};
     this.library = options.library ?? SHIPPED_LIBRARY;
     this.agents = options.agents ?? AGENTS;
+    this.build = options.build ?? BUILD_SLICE;
     const startHash =
       this.root === undefined
         ? undefined
@@ -136,7 +143,7 @@ export class WorkflowApi {
     }
     const file = this.rootStore.read(target);
     if (!file) return emptyDocument(target);
-    const check = checkWorkflowText(file.text, target);
+    const check = this.check(file.text, target);
     return {
       name: target,
       text: file.text,
@@ -163,7 +170,7 @@ export class WorkflowApi {
         'base_hash must be 64 hex digits or null.',
       );
     }
-    const check = checkText(request.text, target);
+    const check = checkText(request.text, target, this.build);
     if (!check.view) throw invalidWorkflow(check);
     const hash = this.rootStore.save(target, request.text, request.base_hash);
     return { hash, view: check.view, diagnostics: check.diagnostics };
@@ -173,7 +180,7 @@ export class WorkflowApi {
     name: string | undefined;
     text: string;
   }): CheckResult {
-    return checkText(request.text, this.writableName(request.name));
+    return checkText(request.text, this.writableName(request.name), this.build);
   }
 
   /**
@@ -193,7 +200,7 @@ export class WorkflowApi {
     if (!file) {
       throw new ApiError('not_found', 'The workflow has not been saved yet.');
     }
-    const check = checkWorkflowText(file.text, target);
+    const check = this.check(file.text, target);
     if (!check.view) throw invalidWorkflow(check);
     const view = check.view;
     const values = resolveParams(params, view);
@@ -229,7 +236,7 @@ export class WorkflowApi {
     this.open();
     const { text } = this.readyLibrary(name);
     const target = name.slice('library/'.length);
-    const view = checkWorkflowText(text, target).view;
+    const view = this.check(text, target).view;
     if (!view) {
       throw new ApiError(
         'io_error',
@@ -368,7 +375,7 @@ export class WorkflowApi {
       return;
     }
     const file = this.rootStore.read(root);
-    const view = file && checkWorkflowText(file.text, root).view;
+    const view = file && this.check(file.text, root).view;
     if (!view) return;
     this.otherRunStarted = true;
     const stageNames = view.stages.map((stage) => stage.name);
@@ -390,7 +397,7 @@ export class WorkflowApi {
     const entry = this.readyLibrary(name);
     const text = entry.text;
     const target = name.slice('library/'.length);
-    const check = checkWorkflowText(text, target);
+    const check = this.check(text, target);
     if (!check.view) {
       throw new ApiError(
         'io_error',
@@ -429,7 +436,7 @@ export class WorkflowApi {
    */
   createWorkflow(name: string, text: string): WorkflowDocument {
     if (!isName(name)) throw badName();
-    const check = checkText(text, name);
+    const check = checkText(text, name, this.build);
     if (!check.view) throw invalidWorkflow(check);
     return this.adopt(name, text);
   }
@@ -590,6 +597,7 @@ export class WorkflowApi {
     stage: string,
     offset: number,
     limit: number,
+    iteration?: number,
   ): StageOutput {
     this.findOtherRun();
     const run = RUN_ID_PATTERN.test(runId) ? this.runs.get(runId) : undefined;
@@ -601,17 +609,16 @@ export class WorkflowApi {
         'There is no stage with this name in the run.',
       );
     }
-    const text =
-      state.output_bytes === undefined
-        ? undefined
-        : stageOutputText(stage, state);
-    if (text === undefined) {
+    const kept = this.runs.stageOutput(runId, stage, iteration);
+    if (kept === undefined) {
       throw new ApiError('no_output', 'This stage kept no output.');
     }
+    // An earlier pass has ended, whatever the stage does now.
     const finished =
       run.status !== 'running' ||
+      kept.ended ||
       (state.status !== 'pending' && state.status !== 'running');
-    return readStageOutput(text, offset, limit, finished);
+    return readStageOutput(kept.text, offset, limit, finished);
   }
 
   /**
@@ -683,7 +690,7 @@ export class WorkflowApi {
         'The workflow changed since this run started, so it cannot be resumed.',
       );
     if (this.changedSince(runId, old.workflow, text)) throw changed();
-    const check = checkWorkflowText(text, old.workflow);
+    const check = this.check(text, old.workflow);
     if (!check.view) throw invalidWorkflow(check);
     const view = check.view;
     const names = view.stages.map((stage) => stage.name);
@@ -820,13 +827,24 @@ export class WorkflowApi {
   }
 
   private planOfRun(view: WorkflowView): RunPlan {
-    const { blocks, unwrittenOutput } = this.behavior;
+    const { blocks, unwrittenOutput, loopFails } = this.behavior;
     const checks = checksOf(view);
     const outputs = outputsOf(view);
     const typed = view.stages
       .filter((stage) => stage.typed_input === true)
       .map((stage) => stage.name);
-    const typedInput = typed.length === 0 ? {} : { typedInput: typed };
+    const typedInput = {
+      ...(typed.length === 0 ? {} : { typedInput: typed }),
+      ...loopsOf(view),
+      ...(loopFails === undefined
+        ? {}
+        : {
+            fails: {
+              at: Math.min(loopFails.stage, view.stages.length - 1),
+              times: loopFails.times,
+            },
+          }),
+    };
     if (blocks) {
       return {
         block: { at: blocks.stage, reason: blocks.reason },
@@ -865,6 +883,11 @@ export class WorkflowApi {
     return this.root;
   }
 
+  // A check at the slice the stub was started with.
+  private check(text: string, name: string): CheckResult {
+    return checkWorkflowText(text, name, this.build);
+  }
+
   private writableName(name: string | undefined): string {
     const given = this.checkedName(name);
     const root = this.open();
@@ -898,6 +921,25 @@ function checksOf(view: WorkflowView): RunChecks {
     ids: (view.intent.accept ?? []).map((check) => check.id),
     doneWhen: Object.fromEntries(named),
   };
+}
+
+// The loops of a checked workflow, by the places of their stages. The check
+// has held each `on_fail` to this stage or an earlier one.
+function loopsOf(view: WorkflowView): { loops?: LoopPlan[] } {
+  const names = view.stages.map((stage) => stage.name);
+  const loops = view.stages.flatMap((stage, tail): LoopPlan[] =>
+    stage.on_fail === undefined
+      ? []
+      : [
+          {
+            entry: names.indexOf(stage.on_fail),
+            tail,
+            max: stage.max_iterations ?? DEFAULT_MAX_ITERATIONS,
+            continues: stage.on_exhausted === 'continue',
+          },
+        ],
+  );
+  return loops.length === 0 ? {} : { loops };
 }
 
 // The paths each stage declares, in file order. A stage that passes reports
@@ -976,11 +1018,11 @@ function emptyDocument(name: string): WorkflowDocument {
 }
 
 // The size limit comes before the check, as the contract orders them.
-function checkText(text: string, name: string): CheckResult {
+function checkText(text: string, name: string, build: Slice): CheckResult {
   if (new TextEncoder().encode(text).length > MAX_TEXT_BYTES) {
     throw new ApiError('too_large', 'The workflow text is too large.');
   }
-  return checkWorkflowText(text, name);
+  return checkWorkflowText(text, name, build);
 }
 
 // How long the terminal of `flow view` waits before it asks about other bytes,

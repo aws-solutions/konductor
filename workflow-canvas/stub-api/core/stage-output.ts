@@ -12,7 +12,7 @@ const NEWLINE = 0x0a;
  */
 export function stageOutputText(
   name: string,
-  stage: RunStage,
+  stage: Pick<RunStage, 'status' | 'reason'>,
 ): string | undefined {
   const session: StageOutputRecord[] =
     stage.status === 'passed'

@@ -56,6 +56,14 @@ jobs:
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
 
+      # The loop cases need a binary at slice 4, which no release build is.
+      - name: Build the konductor binary at slice 4
+        working-directory: cli/konductor-rs
+        run: |
+          cargo build --locked --features preview-slice-4
+          mkdir -p ../../slice-4
+          cp target/debug/konductor ../../slice-4/konductor
+
       - name: Build the konductor binary
         working-directory: cli/konductor-rs
         run: cargo build --locked
@@ -65,6 +73,14 @@ jobs:
         with:
           name: konductor-real-server
           path: cli/konductor-rs/target/debug/konductor
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload the binary at slice 4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: konductor-real-server-slice-4
+          path: slice-4/konductor
           if-no-files-found: error
           retention-days: 1
 
@@ -98,6 +114,12 @@ jobs:
           name: konductor-real-server
           path: konductor-bin
 
+      - name: Download the binary at slice 4
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: konductor-real-server-slice-4
+          path: konductor-bin-slice-4
+
       - name: Install dependencies
         working-directory: workflow-canvas
         run: npm ci --ignore-scripts
@@ -114,11 +136,15 @@ jobs:
       # An artifact does not keep the file mode, so the binary is made
       # executable again before either suite starts it.
       - name: Make the binary executable
-        run: chmod +x "$GITHUB_WORKSPACE/konductor-bin/konductor"
+        run: chmod +x "$GITHUB_WORKSPACE/konductor-bin/konductor" "$GITHUB_WORKSPACE/konductor-bin-slice-4/konductor"
 
       - name: HTTP suite against the real server
         working-directory: workflow-canvas
         run: WC_SERVER_BIN="$GITHUB_WORKSPACE/konductor-bin/konductor" npm run test:stub
+
+      - name: The loop cases of the HTTP suite against a real server at slice 4
+        working-directory: workflow-canvas
+        run: KONDUCTOR_BUILD_SLICE=4 WC_SERVER_BIN="$GITHUB_WORKSPACE/konductor-bin-slice-4/konductor" npx vitest run stub-api/http/loops.test.ts
 
       - name: End-to-end tests against the real server
         working-directory: workflow-canvas

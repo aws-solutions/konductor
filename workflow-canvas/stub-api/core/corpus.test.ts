@@ -61,3 +61,32 @@ describe('the shared corpus', () => {
     expect(comparable(checkWorkflowText(text, name))).toEqual(expected);
   });
 });
+
+// The loop cases, which both loaders check at slice 4. The Rust loader reads
+// them with the `preview-slice-4` feature.
+const LOOP_DIR = fileURLToPath(
+  new URL('../../api/corpus-loops/', import.meta.url),
+);
+const loopCases = readdirSync(LOOP_DIR)
+  .filter((file) => file.endsWith('.yml'))
+  .map((file) => file.slice(0, -'.yml'.length))
+  .sort();
+
+describe('the loop corpus at slice 4', () => {
+  it('has a .json for each .yml and no other .json', () => {
+    const json = readdirSync(LOOP_DIR)
+      .filter((file) => file.endsWith('.json'))
+      .map((file) => file.slice(0, -'.json'.length))
+      .sort();
+    expect(loopCases.length).toBeGreaterThan(0);
+    expect(json).toEqual(loopCases);
+  });
+
+  it.each(loopCases)('gives the expected result for %s', (name) => {
+    const text = readFileSync(`${LOOP_DIR}${name}.yml`, 'utf8');
+    const expected = JSON.parse(
+      readFileSync(`${LOOP_DIR}${name}.json`, 'utf8'),
+    );
+    expect(comparable(checkWorkflowText(text, name, '4'))).toEqual(expected);
+  });
+});

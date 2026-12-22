@@ -29,6 +29,12 @@ export const MAX_DONE_WHEN_IDS = 64;
 export const MAX_INTENT_CHARS = 300;
 export const MAX_PROMPT_CHARS = 32_768;
 export const MAX_STAGES = 40;
+/** The fewest and the most passes of a loop, and the passes a loop takes when the file sets none. */
+export const MIN_LOOP_ITERATIONS = 2;
+export const MAX_LOOP_ITERATIONS = 20;
+export const DEFAULT_MAX_ITERATIONS = 3;
+/** The most sessions the worst case of a run may start. */
+export const MAX_LOOP_SESSIONS = 100;
 /** Mappings and lists nested inside one another, the root counting as level 1. */
 export const MAX_YAML_DEPTH = 32;
 /** What the session reports as `konductor_version`: the stub is no release. */

@@ -418,7 +418,7 @@ impl FileRunStore {
     /// Reads whole records of the output file of pass `iteration` of stage `stage` at `index`, from `offset` on, whose
     /// lines add up to at most `limit` bytes. The first record is read even when its line alone is longer, so every read
     /// moves on. An `offset` inside a record moves to the start of the next one, and one past the end reads as the end.
-    /// A last line with no newline yet is left for a later read, unless `ended` says the file will not grow: then it is
+    /// A last line with no newline is left for a later read, unless `ended` says the file will not grow: then it is
     /// read as a whole line. `None` when the pass kept no file. A link at the file or at `stages`, another kind of file, a line
     /// that is not UTF-8 and a line longer than any record are errors.
     // The file is named by run, place, stage and pass, and the read by offset, limit and end: each is one plain value.
