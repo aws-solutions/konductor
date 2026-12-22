@@ -1122,7 +1122,10 @@ stages:
   `INVALID_VALUE`, at the second path. The instruction is shown once, and each question is labeled with its
   output name and its path. At most 8 entries
   (`INVALID_VALUE`). The answer is free text, and each answer goes to the path of its entry.
-- **Output paths.** A gate output path whose first segment is `.git` or `.konductor`, compared without regard to case, or one with a character that [Typed text](#typed-text) refuses, is `INVALID_VALUE`.
+- **Output paths.** The runner writes a person's text to these paths, so a load check refuses a path that is a repo tool
+  configuration file or under one of its folders ([Trust](#trust)), that has `.git` or `.konductor` as its first
+  segment, or that holds a character [Typed text](#typed-text) refuses. Paths are compared without regard to case. The
+  check is `flow check` and every save, and the code is `INVALID_VALUE`, at the path.
 - **`human_review` outputs.** Optional, with at most one entry (`INVALID_VALUE`). It is the note file, which holds the
   note the person typed.
 - **Loop keys.** `on_fail`, `max_iterations` and `on_exhausted` are allowed on `human_review` and are `INVALID_VALUE` on
@@ -1223,9 +1226,9 @@ prompt, because a reference may not name an output of a later stage.
   `not_waiting`), that the body has the shape of the gate's kind (400 `bad_request`), that this server started the run
   (409 `not_this_server`), and the answer (422 `bad_answer` for a text that [Typed text](#typed-text) refuses, a
   `decision` other than `approve` or `reject`, a missing or unknown question, or a `note` for a stage with no note
-  path). It answers 200 with the run once the owner has taken the answer, and 409 `not_waiting` when the owner has not
-  taken it within 2 seconds or a stop or the end of the owner came first. The owner takes the answer, or the route
-  withdraws it, under one in-process lock, as for typed input, so an answer is applied or refused, never both. The form
+  path). It answers 200 with the run once the owner has taken the answer. If a stop or the end of the owner comes first, the
+  stage has stopped waiting and the answer is 409 `not_waiting`, the one meaning of that code. The owner takes the
+  answer, or the route withdraws it, under one in-process lock, as for typed input, so an answer is applied or refused, never both. The form
   keeps the typed text after a 409 and reads the run again. `capabilities` lists `answerStage`. A waiting stage carries
   `answer_open`, true when this server can take the answer, and a client draws the form only when it is true.
 - The canvas API contract takes the next minor version. It carries the two keys and the `waiting` status of a run and
@@ -1250,7 +1253,8 @@ prompt, because a reference may not name an output of a later stage.
   gate. The operator, not the file, chooses the harness, so only `fake` takes a script. On a real harness, a `flow run` with
   no terminal exits 64, and a gate no one answers ends `TIMEOUT`.
 - **A fixed wait.** The owner holds the workspace lock while it waits, so the wait has an end. For a longer wait, resume the run: a resume asks at the gate again with a new 60 minutes.
-- **A rejection cannot be skipped.** `continue` after an exhausted review would run on after a person said no.
+- **No limit passes a rejection.** `continue` after an exhausted review would run on after a person said no. A resume
+  asks the rejected review again, so only a person passes it.
 
 ### Gate codes
 
@@ -1258,7 +1262,7 @@ prompt, because a reference may not name an output of a later stage.
 | -------------- | ------------ | ---------------------------------------------------------------------- |
 | `REJECTED`     | stage reason | A person rejected a `human_review` stage                               |
 | `NEEDS_PERSON` | stage reason | Input ended at a terminal prompt of a gate, a fake script has no usable entry, or a prompt opened with no terminal in the foreground |
-| `not_waiting`  | route error  | `answerStage` names a stage that is not waiting, or the owner did not take the answer in 2 seconds |
+| `not_waiting`  | route error  | `answerStage` names a stage that is not a waiting gate, including one that stopped waiting |
 | `bad_answer`   | route error  | `answerStage` has a text that Typed text refuses, a bad `decision`, a missing or unknown answer, or a note with no note path |
 
 Gates add no diagnostic code and no exit code. `TIMEOUT`, `STOPPED` and `SESSION_FAILED` keep their meaning. A halted

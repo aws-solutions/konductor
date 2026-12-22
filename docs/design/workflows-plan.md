@@ -52,8 +52,8 @@ Claude native files. Those exports are slice 14.
 | 5j   | The answer route on the real server                                                | Answer a waiting stage from `flow view`                                                                 | 5e, 5h, 5i                           |
 | 5k   | Gate controls in the Designer                                                      | Draw a gate in the canvas                                                                               | 5i                                     |
 | 5l   | The waiting form in the Execution tab                                              | Answer a waiting stage in the canvas                                                                    | 5i                                   |
-| 5m   | End to end on the real server                                                      | Run a workflow with gates from the canvas                                                               | 5g, 5h, 5j, 5k, 5l                  |
-| 5n   | The slice 5 release                                                                | Pause for approval or an answer                                                                         | 5m                                   |
+| 5m   | End to end on the real server                                                      | Run a workflow with gates from the canvas                                                               | 5h, 5j, 5k, 5l                  |
+| 5n   | The slice 5 release                                                                | Pause for approval or an answer                                                                         | 5g, 5m                                   |
 | 6    | Parallel stages                                                                    | Run review passes at the same time                                                                      | 1g                                   |
 | 7    | Reuse                                                                              | Include or extend another workflow                                                                      | 2                                    |
 | 8    | Layers and patches                                                                 | Change a shipped workflow without copying it                                                            | 7                                    |
@@ -106,8 +106,8 @@ flowchart LR
     s5e & s5h & s5i --> s5j["5j"]
     s5i --> s5k["5k"]
     s5i --> s5l["5l"]
-    s5g & s5h & s5j & s5k & s5l --> s5m["5m"]
-    s5m --> s5n["5n"]
+    s5h & s5j & s5k & s5l --> s5m["5m"]
+    s5g & s5m --> s5n["5n"]
     s1g --> s6["6"]
     s2 --> s7["7"]
     s7 --> s8["8"]
@@ -155,8 +155,8 @@ flowchart LR
 | 5j   | 5e, 5h, 5i                           | The real server serves the state of 5c, takes answers by the rules of 5e and resumes by the rule of 5h.                                                    |
 | 5k   | 5i                                   | The Designer reads the contract of 5i and serves the gate view on the real server.                                                                         |
 | 5l   | 5i                                   | The form reads the contract of 5i, on the stub.                                                                                                            |
-| 5m   | 5g, 5h, 5j, 5k, 5l                   | It runs the whole slice through the real server.                                                                               |
-| 5n   | 5m                                   | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
+| 5m   | 5h, 5j, 5k, 5l                       | It runs the whole slice through the real server.                                                                               |
+| 5n   | 5g, 5m                               | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
 | 14   | 2, 3a                                | An export states outputs and param defaults (slice 2) and renders the checks (3a).                                                                         |
 
@@ -1343,7 +1343,7 @@ the release-binary test asserts slice 4 until 5n.
   call the runner below it. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`) drop the gate entries, which `uses` already covers.
 - **Needs:** 4f.
-- **Tests:** unit: a gate output path under `.git` or `.konductor`, in any letter case, or with a bidirectional control character, the exit 64 of `flow run` and the 422 of `startRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
+- **Tests:** unit: a gate output path under `.git`, `.konductor` or a tool configuration path, in any letter case, or with a bidirectional control character, the exit 64 of `flow run` and the 422 of `startRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
   and a worst case with gates in a body.
 - **Demo:** `flow check` says ok on the example file and prints a code on each broken file.
 
@@ -1463,7 +1463,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5m: End to end on the real server
 
 - **Adds:** Playwright cases against the real server and the fake harness, and the canvas README text.
-- **Needs:** 5g, 5h, 5j, 5k, 5l.
+- **Needs:** 5h, 5j, 5k, 5l.
 - **Tests:** approve; reject and repeat; answer an input and read the file; stop while waiting.
 - **Demo:** the example file runs from the canvas with a person at each gate.
 
@@ -1477,7 +1477,7 @@ the release-binary test asserts slice 4 until 5n.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs`, `workflow-canvas/api/library.json` and
   the stub's `library.ts` are re-checked, and each row's `waits`
   text keeps only what is still missing. A row turns ready only when its text checks clean.
-- **Needs:** 5m.
+- **Needs:** 5g, 5m.
 - **Checks:** the one-slice-per-key test passes. A run by hand on each real harness stops at a gate.
 - **Demo:** you can pause a run for an approval or an answer in the canvas.
 
