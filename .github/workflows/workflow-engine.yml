@@ -116,3 +116,9 @@ jobs:
         run: >-
           cargo test -- --exact
           --skip cli::update::tests::update_finalize_index_reflects_a_concurrently_installed_other_strategy
+
+      - name: Test with the gate keys
+        working-directory: cli/konductor-rs
+        run: >-
+          cargo test --features preview-slice-5 -- --exact
+          --skip cli::update::tests::update_finalize_index_reflects_a_concurrently_installed_other_strategy

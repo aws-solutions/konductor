@@ -249,16 +249,23 @@ pub(super) fn page_block(
     let unfilled = unfilled_prompts(&prepared.workflow);
     for (position, stage) in prepared.workflow.stages.iter().enumerate() {
         text.push('\n');
+        let kind = match &stage.gate {
+            Some(gate) => gate.kind.key().to_string(),
+            None => format!("agent '{}'", stage.agent),
+        };
         text.push_str(&quoted(&escape_text(&format!(
-            "--- stage '{}' (agent '{}') ---",
-            stage.name, stage.agent
+            "--- stage '{}' ({kind}) ---",
+            stage.name
         ))));
         text.push('\n');
         if let Some(outcome) = &stage.outcome {
             text.push_str(&quoted(&escape_text(&format!("Outcome: {outcome}"))));
             text.push('\n');
         }
-        let prompt = unfilled.get(position).map_or("", String::as_str);
+        let prompt = match &stage.gate {
+            Some(gate) => gate.instruction.as_str(),
+            None => unfilled.get(position).map_or("", String::as_str),
+        };
         text.push_str(&quoted(&escape_text(prompt)));
         text.push('\n');
     }

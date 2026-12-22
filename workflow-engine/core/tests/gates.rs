@@ -236,3 +236,69 @@ fn the_stage_prompt_lists_a_gate_with_its_kind() {
     assert!(prompt.contains("scope (human_input)"), "{prompt}");
     assert!(prompt.contains("approve (human_review)"), "{prompt}");
 }
+
+#[test]
+fn a_gate_in_a_loop_body_adds_no_sessions_to_the_worst_case() {
+    let stages = [
+        "name: a\nagent: k-developer",
+        "name: b\nagent: k-developer",
+        "name: c\nagent: k-developer",
+        "name: d\nagent: k-developer",
+        "name: e\nagent: k-developer",
+        &review("on_fail: a\nmax_iterations: 20"),
+    ];
+    assert_eq!(check(&wf(&stages)).diagnostics, vec![]);
+}
+
+/// The path of the one diagnostic, and its code.
+fn at(stages: &[&str]) -> (String, String) {
+    let c = check(&wf(stages));
+    let d = only(&c);
+    (d.code.as_str().to_string(), d.path.clone())
+}
+
+#[test]
+fn each_gate_diagnostic_is_reported_where_the_spec_says() {
+    let at_path = |stages: &[&str], code: &str, path: &str| {
+        assert_eq!(at(stages), (code.to_string(), path.to_string()));
+    };
+    at_path(
+        &["name: a\nhuman_review: [x]"],
+        "WRONG_TYPE",
+        "stages.a.human_review",
+    );
+    at_path(
+        &[&input("outputs: {}")],
+        "INVALID_VALUE",
+        "stages.ask.outputs",
+    );
+    at_path(
+        &[&review("outputs: { a: a.md, b: b.md }")],
+        "INVALID_VALUE",
+        "stages.ok.outputs.b",
+    );
+    let nine: Vec<String> = (0..9).map(|i| format!("q{i}: a{i}.md")).collect();
+    at_path(
+        &[&input(&format!("outputs: {{ {} }}", nine.join(", ")))],
+        "INVALID_VALUE",
+        "stages.ask.outputs.q8",
+    );
+    at_path(
+        &[&input("outputs: { a: a.md }\nmax_iterations: 2")],
+        "INVALID_VALUE",
+        "stages.ask.max_iterations",
+    );
+    at_path(
+        &[AGENT, &review("on_fail: write\non_exhausted: continue")],
+        "INVALID_VALUE",
+        "stages.ok.on_exhausted",
+    );
+    at_path(
+        &[
+            "name: write\nagent: k-developer\noutputs: { a: x.md }",
+            &review("outputs: { n: X.md }"),
+        ],
+        "INVALID_VALUE",
+        "stages.ok.outputs.n",
+    );
+}
