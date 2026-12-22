@@ -1116,7 +1116,8 @@ stages:
   session.
 - **`human_input` outputs.** `outputs` is required (`MISSING_KEY`, with the suggestion `outputs: { answer: ANSWER.md }`), and an empty map is
   `INVALID_VALUE`.
-  Each entry is one question, asked in file order. The instruction is shown once, and each question is labeled with its
+  Each entry is one question, asked in file order, and two entries with the same path are `INVALID_VALUE`, at the second
+  path. The instruction is shown once, and each question is labeled with its
   output name. At most 8 entries
   (`INVALID_VALUE`). The answer is free text, and each answer goes to the path of its entry.
 - **`human_review` outputs.** Optional, with at most one entry (`INVALID_VALUE`). It is the note file, which holds the
@@ -1142,7 +1143,8 @@ The run waits for one answer:
   and on reject, and is empty when no note was typed. A path is written under the [path rules](#rules-for-every-file), never through a link, and a missing parent folder is not created. When the gate starts, before it writes `waiting`, the runner checks that each
   declared path has a writable parent folder and is no link or directory, and a failed check logs `blocked` with `SESSION_FAILED`, which
   never repeats, with nothing asked. A file that cannot be written later has the same result. The runner wrote these files
-  itself, so the evidence rule of [Stage result](#stage-result) does not apply.
+  itself, so the evidence rule of [Stage result](#stage-result) does not apply, and they get no entry in the output
+  hashes.
 - **Only a person answers.** On every harness but `fake`, no key of the file, param, flag, environment variable or agent output answers a gate. On `--harness fake`,
   which is for tests only, the script answers and `answered_by` is `script`, unless it defers the gate to a person, and a
   script with no entry for a gate, or an entry that the answer rules refuse, blocks it with `NEEDS_PERSON`. A run takes its answers where it was started: at the prompt of the terminal that runs `flow run`, or through the canvas
@@ -1161,7 +1163,7 @@ The run waits for one answer:
   arrived and ignores input for 500 milliseconds, as the trust question does. After the trust check (exit 77), a
   `flow run` of a workflow that has a gate, with standard input or standard error that is not a terminal in line mode
   and in the foreground, exits 64 before it starts anything, and the message names the first gate. Standard output may
-  be redirected. The fake harness is exempt, unless its script defers the gate to a person. End of input at a prompt blocks the stage with `NEEDS_PERSON` (detail "Input ended at a prompt."). A signal at a prompt blocks the
+  be redirected. The fake harness is exempt, unless its script defers the gate to a person. End of input at a prompt blocks the stage with `NEEDS_PERSON` (detail "Input ended at a prompt."). A signal while a gate waits blocks the
   stage with `SESSION_FAILED` and halts the run, as for a session.
 
 ### Typed text
@@ -1213,7 +1215,7 @@ prompt, because a reference may not name an output of a later stage.
   and an input takes `{ answers: { <output>: <text> } }`, one text for each question. It answers 200 with the run, once
   the owner has taken the answer, and 409 `not_waiting` when it has not within 2 seconds. The owner takes the answer, or the route withdraws it, under one
   in-process lock, as for typed input, so an answer is applied or refused, never both. The form keeps the typed text after a 409 and reads the run again. It answers 404 for an unknown run or stage, 400 `bad_request` for a body that does not match the kind of the stage,
-  422 `bad_answer` for a text over a limit, a control character, a `decision` other than `approve` or `reject`, a missing or unknown question or a `note` for a stage with no note path,
+  422 `bad_answer` for a text that [Typed text](#typed-text) refuses, a `decision` other than `approve` or `reject`, a missing or unknown question or a `note` for a stage with no note path,
   409 `not_waiting` when the stage is not waiting, and 409 `not_this_server` when this server did not start
   the run, as for typed input. `capabilities` lists `answerStage`. A waiting stage carries `answer_open`, true when this server can take the answer, and
   a client draws the form only when it is true. The route checks the body shape, the run, the stage, the body against the kind of the stage,
@@ -1247,7 +1249,7 @@ prompt, because a reference may not name an output of a later stage.
 | `REJECTED`     | stage reason | A person rejected a `human_review` stage                               |
 | `NEEDS_PERSON` | stage reason | Input ended at a terminal prompt of a gate, or a fake script has no usable entry |
 | `not_waiting`  | route error  | `answerStage` names a stage that is not waiting, or the owner did not take the answer in 2 seconds |
-| `bad_answer`   | route error  | `answerStage` has a text over a limit or with a control character, a bad `decision`, a missing or unknown answer, or a note with no note path |
+| `bad_answer`   | route error  | `answerStage` has a text that Typed text refuses, a bad `decision`, a missing or unknown answer, or a note with no note path |
 
 Gates add no diagnostic code and no exit code. `TIMEOUT`, `STOPPED` and `SESSION_FAILED` keep their meaning. A halted
 run exits 1.

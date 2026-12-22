@@ -46,7 +46,7 @@ Claude native files. Those exports are slice 14.
 | 5d   | The runner waits for an answer                                                     | Run a gate on the fake harness, with a timeout and a stop                                               | 5a, 5c                               |
 | 5e   | Answer limits and the answer files                                                 | Find a typed answer in its file                                                                         | 5d                                   |
 | 5f   | Gates in loops                                                                     | Send a rejected review back to an earlier stage                                                         | 4c, 5e                               |
-| 5g   | The terminal prompts of `flow run`                                                 | Answer a gate at the terminal                                                                           | 5e                                   |
+| 5g   | The terminal prompts of `flow run`                                                 | Answer a gate at the terminal                                                                           | 5e, 5f                               |
 | 5h   | Resume and verify with gates                                                       | Resume a run and be asked at the gate that did not pass                                                 | 5f                                   |
 | 5i   | Contract and stub run model for gates                                              | Answer a waiting stage on the stub                                                                      | 5b, 5c                               |
 | 5j   | The answer route on the real server                                                | Answer a waiting stage from `flow view`                                                                 | 5e, 5h, 5i                           |
@@ -100,7 +100,7 @@ flowchart LR
     s5a & s5c --> s5d["5d"]
     s5d --> s5e["5e"]
     s4c & s5e --> s5f["5f"]
-    s5e --> s5g["5g"]
+    s5e & s5f --> s5g["5g"]
     s5f --> s5h["5h"]
     s5b & s5c --> s5i["5i"]
     s5e & s5h & s5i --> s5j["5j"]
@@ -149,7 +149,7 @@ flowchart LR
 | 5d   | 5a, 5c                               | The runner reads the loaded keys and writes the state of 5c.                                                                                               |
 | 5e   | 5d                                   | The files are written by the wait that 5d adds.                                                                                                            |
 | 5f   | 4c, 5e                               | A repeat is the runner of 4c, and the rejected review is the answer of 5e.                                                                                 |
-| 5g   | 5e                                   | The terminal gives the runner the answers that 5e checks.                                                                                                  |
+| 5g   | 5e, 5f                              | The terminal gives the runner the answers that 5e checks, for the loops that 5f runs.                                                                       |
 | 5h   | 5f                                   | A resume reads the passes and gates that 5f writes.                                                                                                         |
 | 5i   | 5b, 5c                               | The contract and stub need the keys of 5b and the state of 5c.                                                                                             |
 | 5j   | 5e, 5h, 5i                           | The real server serves the state of 5c, takes answers by the rules of 5e and resumes by the rule of 5h.                                                    |
@@ -1335,7 +1335,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5a: Format and checks in Rust
 
 - **Adds:** the `preview-slice-5` feature, the two stage-kind keys and the `outputs` and loop-key rules for a gate in
-  the core crate (types, `flow check` and `flow show` output), the gate cases in the shared corpus (two entries of one stage with the same path are `INVALID_VALUE`), and the loop rule
+  the core crate (types, `flow check` and `flow show` output), the gate cases in the shared corpus, and the loop rule
   changes: a gate in a body, `on_fail` on `human_review`, `on_exhausted: continue` refused there, and a gate that counts
   0 in the worst case. The stub's build parameter, read only by its test harness, and the CI job that builds and tests with
   `preview-slice-5`. `flow run` of a file with a gate exits 64, and `startRun` and `resumeRun` answer 422 `not_available`
@@ -1401,10 +1401,10 @@ the release-binary test asserts slice 4 until 5n.
 ### 5g: The terminal
 
 - **Adds:** the prompts of `flow run`, the removal of control and escape characters from the instruction, the exit 64
-  when a gate meets no terminal, the lift of the exit 64 for a deferred gate, `NEEDS_PERSON` on end of input, and the matching lines of `cli/README.md` and
+  when a gate meets no terminal, the lift of the exit 64 for a deferred gate, `NEEDS_PERSON` for a prompt that opens while the run is in the background, `NEEDS_PERSON` on end of input, and the matching lines of `cli/README.md` and
   `workflow-engine/README.md`.
-- **Needs:** 5e.
-- **Tests:** a script that defers a gate to a person, and a pseudo-terminal test for each gate kind, a U+009B and one character of each bidirectional range in an instruction, input typed ahead that is dropped, a bad answer asked again, end of input after the first of two
+- **Needs:** 5e, 5f.
+- **Tests:** a script that defers a gate to a person, and a pseudo-terminal test for each gate kind, a prompt that opens in the background, a U+009B and one character of each bidirectional range in an instruction, input typed ahead that is dropped, a bad answer asked again, end of input after the first of two
   answers, a run with no terminal, a `flow stop` that ends the wait within 1 second while a prompt is open, and a
   terminate signal at a prompt.
 - **Demo:** `flow run` asks, and the answer is in the file.
@@ -1412,7 +1412,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5h: Resume and verify
 
 - **Adds:** the resume rule (a gate before the start is kept, a gate that did not pass is asked again) and `flow verify`
-  that starts no gate. A gap that a test finds here is fixed in the step that owns it.
+  that starts no gate. A gap that a test finds here is fixed in this pull request.
 - **Needs:** 5f.
 - **Tests:** a resume with a kept gate and with a gate that was waiting when the run halted, `flow verify` with a gate
   in the file, and a trust record that is unchanged.
