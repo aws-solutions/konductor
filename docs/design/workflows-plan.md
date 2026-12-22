@@ -1338,11 +1338,10 @@ the release-binary test asserts slice 4 until 5n.
   the core crate (types, `flow check` and `flow show` output), the gate cases in the shared corpus, and the loop rule
   changes: a gate in a body, `on_fail` on `human_review`, `on_exhausted: continue` refused there, and a gate that counts
   0 in the worst case. The CI job builds and tests with
-  `preview-slice-5`. `flow run` of a file with a gate exits 64, and `startRun` and `resumeRun` answer 422 `not_available`
-  (a code `startRun` already has for a planned Library entry, and which the contract lists for `resumeRun` from 5i), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun` and `resumeRun`, and the tests of 5d to 5h
+  `preview-slice-5`. `flow run` of a file with a gate exits 64 (from 5g the fake harness is exempt, and until then the tests call the runner), and `startRun` answers 422 `not_available`
+  (a code it already has for a planned Library entry), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun`, and the tests of 5d to 5h
   call the runner below it. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
-  a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs` and
-  `workflow-canvas/src/api/http-api.test.ts`) move to a stage-kind
+  a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs`) move to a stage-kind
   key that stays unsupported, such as `uses`.
 - **Needs:** 4f.
 - **Tests:** unit: a gate output path under `.git` or `.konductor`, in any letter case, or with a bidirectional control character, the exit 64 of `flow run` and the 422 of `startRun` and `resumeRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
@@ -1404,14 +1403,10 @@ the release-binary test asserts slice 4 until 5n.
 ### 5g: The terminal
 
 - **Adds:** the prompts of `flow run`, the lift of 5a's refusal on `flow run` with the exit 64 for a gate with no terminal to ask at, `NEEDS_PERSON` on end of
-  input, and the matching lines of `cli/README.md` and `workflow-engine/README.md`. Each of these is one line of the
-  step, in addition to the spec's terminal rule: the terminal removes the characters that Typed text refuses from the outcome; a terminal is one in line mode and in the foreground; a prompt that opens in the
-  background blocks the stage with `NEEDS_PERSON` ("No terminal in the foreground."); each prompt drops input that had
-  arrived and ignores input for 500 milliseconds, as the trust question does; the decision is `approve` or `reject`
-  after trimming, lower case only; an empty decision or a refused answer is asked again; an empty line is an empty text
-  answer or no note; a script that defers a gate to a person asks at the terminal.
+  input, and the matching lines of `cli/README.md` and `workflow-engine/README.md`. The terminal details (what input a prompt
+  accepts and drops, the answer words, and a prompt that opens in the background) are decided in this step.
 - **Needs:** 5e, 5f.
-- **Tests:** pseudo-terminal tests for each gate kind, each line above, end of input after the first of two answers, a run
+- **Tests:** pseudo-terminal tests for each gate kind, the terminal details, end of input after the first of two answers, a run
   with no terminal, a `flow stop` that ends the wait within 1 second while a prompt is open, `TIMEOUT` at an open prompt on a fake clock, and a terminate signal at a
   prompt.
 - **Demo:** a pseudo-terminal test: `flow run` asks, and the answer is in the file.
@@ -1438,7 +1433,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5j: The real server
 
-- **Adds:** the route on the real server, the lift of 5a's refusal on `startRun` and `resumeRun`, a gate that waits for the route in any run that `flow view` started (a deferred fake gate is the test aid, and the
+- **Adds:** the route on the real server, the lift of 5a's refusal on `startRun`, a gate that waits for the route in any run that `flow view` started (a deferred fake gate is the test aid, and the
   hand check of 5n covers a real harness), with its codes, `not_this_server`, `answer_open`, a 404 `no_output` for
   `getStageOutput` of a gate, `stopRun` and `resumeRun` that read `waiting` as `running`, `waiting` in `getRun`, `getRunEvents` and
   `listRuns`, the capability, and the core view of a gate stage (`kind`, the instruction, `outputs`) with the
