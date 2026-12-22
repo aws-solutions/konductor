@@ -328,7 +328,7 @@ pub(super) fn too_large_text(text: &str) -> Result<(), ApiError> {
     Ok(())
 }
 
-/// A valid workflow that has a gate is refused where this build would show or run it: no step runs a gate yet, and
+/// A valid workflow that has a gate is refused where this build would show or run it: no step runs a gate in this build, and
 /// the contract has no code for the refusal, so it reuses `not_available`, the code of a planned library entry.
 pub(super) fn refuse_gates(checked: &Checked) -> Result<(), ApiError> {
     match &checked.workflow {
