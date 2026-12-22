@@ -29,9 +29,9 @@ pub const MAX_SEQ: u64 = (1 << 53) - 1;
 /// What happened. The stored form of each is one line of `events.jsonl` (see [`to_line`]).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EventBody {
-    /// A stage changed. `status` is `Running`, `Waiting`, `Passed` or `Blocked`, never `Pending`. `iteration` is the pass
-    /// of a stage in a loop body, from 1, and `None` for any other stage. `wait_ends_at` is when the wait of a gate ends,
-    /// in whole seconds, and is only on `Waiting`.
+    /// A stage changed. `status` is `Running`, `Waiting`, `Passed` or `Blocked`, never `Pending`. `iteration` is the
+    /// pass of a stage in a loop body, from 1, and `None` for any other stage. `wait_ends_at` is when the wait of a
+    /// gate ends, in milliseconds since the Unix epoch cut to the whole second, and is only on `Waiting`.
     StageState {
         stage: String,
         status: StageStatus,
@@ -73,8 +73,9 @@ pub struct Progress {
     pub passes: BTreeMap<String, Vec<Pass>>,
     /// How many `loop_repeat` events a log holds for each tail, by name. Only a log has them.
     pub repeats: BTreeMap<String, u32>,
-    /// When the wait of each gate that has waited ends, by name, for its current pass. A state keeps it once the gate has
-    /// waited, and a log has it from the `waiting` event, until a `loop_repeat` resets the stage.
+    /// When the wait of each gate that has waited ends, by name, for its current pass, in milliseconds since the Unix
+    /// epoch. A state keeps it once the gate has waited, and a log has it from the `waiting` event, until a
+    /// `loop_repeat` resets the stage.
     pub waits: BTreeMap<String, u64>,
 }
 

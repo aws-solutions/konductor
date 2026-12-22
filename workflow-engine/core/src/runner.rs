@@ -522,9 +522,10 @@ pub fn acquire(lock: &mut dyn RunLock, record: &LockRecord) -> Result<(), StartE
     }
 }
 
-/// Ends a run that was left `running` or `waiting` (spec: a run reads as `halted` only if its owner is gone, which holding the lock
-/// proves). The stage that was running or waiting is `blocked` with `SESSION_FAILED`. With none running, a stage already `blocked`
-/// with a reason other than `LOOP_EXHAUSTED` is the tail of a loop between its two state writes, and no stage changes.
+/// Ends a run that was left `running` or `waiting` (spec: a run reads as `halted` only if its owner is gone, which
+/// holding the lock proves). The stage that was running or waiting is `blocked` with `SESSION_FAILED`. With none
+/// running, a stage already `blocked` with a reason other than `LOOP_EXHAUSTED` is the tail of a loop between its two
+/// state writes, and no stage changes.
 /// Otherwise the next `pending` stage is `blocked`. A run with a `blocked` stage never reads as `passed`, and a run
 /// whose stages all passed reads as `passed`. This is the rule of the canvas contract's "One run per workspace".
 pub fn end_abandoned(run: &mut Run, now_ms: u64) {

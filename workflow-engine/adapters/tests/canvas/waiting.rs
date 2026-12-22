@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-//! A run that waits for a person reads as `running` wherever a live run is looked for, and as `halted` once its owner is
-//! gone. Nothing makes a run wait in this build, so each test writes the state of one.
+//! A run that waits for a person reads as `running` wherever a live run is looked for, and as `halted` once its owner
+//! is gone. Nothing makes a run wait in this build, so each test writes the state of one.
 
 use std::fs;
 use std::path::Path;
