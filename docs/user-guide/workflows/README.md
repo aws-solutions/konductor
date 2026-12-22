@@ -150,8 +150,8 @@ and reviews it, and goes back to `write` until the review passes:
 - A pass fails when the stage gives no valid result or its result says failure, a declared output is missing or
   unchanged, or a `done_when` check fails. A failed session, a timeout, a stop and a check that cannot start end
   the run at once, with no repeat.
-- Only the stage with `on_fail` repeats. Any other stage of the loop halts the run when it is blocked, as outside a
-  loop.
+- Only a failure of the stage with `on_fail` sends the run back. Any other stage of the loop halts the run when it is
+  blocked, as outside a loop.
 - Each later pass gets two lines in its prompt: which pass it is, and why the last one failed.
 - A loop that runs out of passes leaves its stage blocked with `LOOP_EXHAUSTED`, and the run exits `1`.
 - Loops do not nest or share a stage, and a run can start at most 100 sessions. `flow check` reports a file that

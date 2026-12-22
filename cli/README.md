@@ -1181,8 +1181,8 @@ directory or anything bigger is treated as not there, and a link is never follow
   `KONDUCTOR_RESULT {"status": "success", "outputs": [...]}` line. Otherwise the stage is `blocked` with a reason
   (`RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `SESSION_FAILED` or `TIMEOUT`), the run is
   `halted` unless the stage ends a loop (below), and the later stages stay `pending`. A stage that declares `outputs`
-  also needs each file new or changed since before its session: a file that is not there, or is a link, a folder or a pipe, is `OUTPUT_MISSING`, and one
-  with the same size, time and content is `OUTPUT_UNCHANGED`. The file that blocked the stage is named on standard
+  also needs each file new or changed since before its session: a file that is not there, or is a link, a folder or
+  a pipe, is `OUTPUT_MISSING`, and one with the same size, time and content is `OUTPUT_UNCHANGED`. The file that blocked the stage is named on standard
   error and in the state as its `detail`. An output path may not go through a link, so a repo with `docs -> ../shared`
   must declare the real path. A file over 16 MiB, or past 64 MiB of outputs in one stage, is judged by its size and
   time only. A reference such as `{run.topic}` or `{plan.design}` in a prompt is filled in from the params of the
@@ -1204,9 +1204,10 @@ directory or anything bigger is treated as not there, and a link is never follow
   `OUTPUT_MISSING`, `OUTPUT_UNCHANGED` or `CHECK_FAILED` from checks that ran and failed, and has passes left, the run
   does not halt. It goes back to the stage `on_fail` names and runs the stages from there again, each with two lines
   in its prompt that say which pass it is and why the last one failed. Its `max_iterations` (2 to 20, default 3)
-  caps the passes. On the last pass the stage is `blocked` with `LOOP_EXHAUSTED`, and its `detail` starts with
+  caps the passes. When its last pass fails for one of those reasons, the stage is `blocked` with `LOOP_EXHAUSTED`,
+  and its `detail` starts with
   `Last pass ended with <reason>.`; `on_exhausted: halt` (the default) halts the run there, and `continue` runs the
-  later stages first, and the run still ends `halted` with exit code `1`. `SESSION_FAILED`, `TIMEOUT`, `STOPPED` and
+  later stages, and the run still ends `halted` with exit code `1`. `SESSION_FAILED`, `TIMEOUT`, `STOPPED` and
   a check that cannot start never repeat. Each pass keeps its stage record, `stages/<index>-<stage>.<k>.jsonl` from
   pass 2 on, and the state keeps the earlier passes of each stage under `passes`. A halted run of a loop can have more
   than one `blocked` stage.
