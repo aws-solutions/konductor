@@ -87,77 +87,12 @@ impl ProjectFiles for ProjectDir {
     }
 
     fn check_gate_file(&mut self, path: &str) -> Result<(), String> {
-        self.gate_file(path).map(|_| ())
+        crate::gate_file::check(&self.root, path)
     }
 
     fn write_gate_file(&mut self, path: &str, text: &str) -> Result<(), String> {
-        use std::io::Write;
-        let target = self.gate_file(path)?;
-        let mut options = fs::OpenOptions::new();
-        options.write(true).create(true).truncate(true);
-        // The last step is opened without following a link, so a link that appeared since the look is refused.
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.custom_flags(libc::O_NOFOLLOW);
-        }
-        let mut file = options
-            .open(&target)
-            .map_err(|error| format!("it could not be opened ({})", error.kind()))?;
-        file.write_all(text.as_bytes())
-            .and_then(|()| file.flush())
-            .map_err(|error| format!("it could not be written ({})", error.kind()))
+        crate::gate_file::write(&self.root, path, text)
     }
-}
-
-impl ProjectDir {
-    /// The place of the file that a gate may write at `path`, or why it may not. Each step is looked at without following
-    /// a link, the folder that holds the file must be there and be writable, and the file, if it is there, must be a
-    /// regular file. A folder that is not there is not made.
-    fn gate_file(&self, path: &str) -> Result<PathBuf, String> {
-        if path_problem(path).is_some() {
-            return Err("it is not a path inside the project".to_string());
-        }
-        let parts: Vec<&str> = path.split('/').collect();
-        let mut current = self.root.clone();
-        for (index, part) in parts.iter().enumerate() {
-            let last = index + 1 == parts.len();
-            let parent = current.clone();
-            current.push(part);
-            let so_far = parts[..=index].join("/");
-            match fs::symlink_metadata(&current) {
-                Ok(meta) if meta.file_type().is_symlink() => {
-                    return Err(format!("there is a link at {so_far}"));
-                }
-                Ok(meta) if last && !meta.is_file() => {
-                    return Err("it is not a regular file".to_string());
-                }
-                Ok(meta) if !last && !meta.is_dir() => {
-                    return Err(format!("{so_far} is not a folder"));
-                }
-                Ok(_) => {}
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                    if !last {
-                        return Err(format!("the folder {so_far} is not there"));
-                    }
-                }
-                Err(_) => return Err(format!("{so_far} could not be read")),
-            }
-            if last && !can_write_in(&parent) {
-                return Err("its folder cannot be written".to_string());
-            }
-        }
-        Ok(current)
-    }
-}
-
-/// Whether `folder` may be written, as its mode says.
-///
-/// shortcut: this crate forbids unsafe code, so the system is not asked whether this process may write there. A folder
-/// that no one may write is refused here, and one that only another user may write fails at the write, which blocks the
-/// stage the same way. Ask the system if a gate must refuse the second kind before it starts.
-fn can_write_in(folder: &std::path::Path) -> bool {
-    fs::metadata(folder).is_ok_and(|meta| !meta.permissions().readonly())
 }
 
 /// The SHA-256 of the file. It is `Err` when the file cannot be opened, and `Ok(None)` when it opens but is not the
@@ -264,5 +199,53 @@ mod tests {
         ));
         // With no hash asked for, the look at the file is all there is, and the file is there.
         assert!(matches!(files.probe("locked.txt", 0), Probe::File { .. }));
+    }
+
+    #[test]
+    fn a_gate_file_replaces_the_one_that_is_there_and_leaves_no_other_file_behind() {
+        let dir = scratch("gate-replace");
+        fs::write(dir.join("A.md"), "old\n").unwrap();
+        let mut files = ProjectDir::new(dir.0.clone());
+        files.write_gate_file("A.md", "new\n").unwrap();
+        assert_eq!(fs::read_to_string(dir.join("A.md")).unwrap(), "new\n");
+        files.write_gate_file("A.md", "").unwrap();
+        assert_eq!(fs::read_to_string(dir.join("A.md")).unwrap(), "");
+        let names: Vec<_> = fs::read_dir(&*dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(names, ["A.md"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_gate_file_keeps_the_mode_of_the_file_it_replaces() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch("gate-mode");
+        fs::write(dir.join("A.md"), "old").unwrap();
+        fs::set_permissions(dir.join("A.md"), fs::Permissions::from_mode(0o640)).unwrap();
+        let mut files = ProjectDir::new(dir.0.clone());
+        files.write_gate_file("A.md", "new").unwrap();
+        let mode = fs::metadata(dir.join("A.md")).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o640);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_gate_file_is_never_written_through_a_link_at_the_file_or_on_a_folder() {
+        use std::os::unix::fs::symlink;
+        let dir = scratch("gate-link");
+        let elsewhere = scratch("gate-link-target");
+        fs::write(elsewhere.join("target.md"), "untouched").unwrap();
+        symlink(elsewhere.join("target.md"), dir.join("A.md")).unwrap();
+        symlink(&*elsewhere, dir.join("docs")).unwrap();
+        let mut files = ProjectDir::new(dir.0.clone());
+        assert!(files.write_gate_file("A.md", "x").is_err());
+        assert!(files.write_gate_file("docs/B.md", "x").is_err());
+        assert_eq!(
+            fs::read_to_string(elsewhere.join("target.md")).unwrap(),
+            "untouched"
+        );
+        assert_eq!(fs::read_dir(&*elsewhere).unwrap().count(), 1);
     }
 }

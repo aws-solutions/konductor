@@ -130,8 +130,9 @@ impl ProjectFiles for Files {
         if self.fail_on.as_deref() == Some(path) {
             return Err("the disk is full".to_string());
         }
+        self.inner.write_gate_file(path, text)?;
         self.written.push(path.to_string());
-        self.inner.write_gate_file(path, text)
+        Ok(())
     }
 }
 
@@ -141,6 +142,8 @@ struct Queue {
     looks: VecDeque<GatePoll>,
     opens: u32,
     polls: u32,
+    /// Called with the number of each look, before the look is answered: what happens in the project while a person waits.
+    hook: Option<Box<dyn FnMut(u32)>>,
 }
 
 impl Queue {
@@ -160,6 +163,9 @@ impl GateAnswers for Queue {
 
     fn poll(&mut self, _: &GateAsk<'_>) -> GatePoll {
         self.polls += 1;
+        if let Some(hook) = self.hook.as_mut() {
+            hook(self.polls);
+        }
         self.looks.pop_front().unwrap_or(GatePoll::Pending)
     }
 }
@@ -609,17 +615,98 @@ fn a_path_that_is_a_folder_or_has_no_parent_folder_blocks_the_gate_before_it_ask
     assert!(!project.path().join("missing").exists());
 }
 
+/// The gate waited, and then the write was refused as the early check refuses: `SESSION_FAILED`, with nothing written.
+#[cfg(unix)]
+fn assert_refused_at_the_write(ended: &Ended, files: &Files, why: &str) {
+    assert_eq!(
+        status(&ended.run, 0),
+        StageStatus::Blocked(Reason::SessionFailed),
+        "{why}"
+    );
+    assert_eq!(ended.run.status, RunStatus::Halted, "{why}");
+    assert!(ended.waited(), "{why}");
+    assert!(files.written.is_empty(), "{why}");
+    let detail = ended.run.stages[0].detail.clone().unwrap_or_default();
+    assert!(detail.contains("cannot be written"), "{why}: {detail}");
+    assert!(!detail.contains("CANARY"), "{why}: {detail}");
+}
+
 #[cfg(unix)]
 #[test]
-fn a_parent_folder_that_cannot_be_written_blocks_the_gate_before_it_asks() {
+fn a_link_that_appears_while_the_gate_waits_blocks_the_write_and_nothing_is_written_outside() {
+    use std::os::unix::fs::symlink;
+    let _serial = one_at_a_time();
+    let project = TempDir::new("files-late-link");
+    let elsewhere = TempDir::new("files-late-link-target");
+    fs::write(elsewhere.path().join("target.md"), "untouched").unwrap();
+    let mut files = Files::new(project.path());
+    let mut queue = Queue::of(vec![GatePoll::Pending, answer(&[("area", "CANARY-late")])]);
+    let (link, target) = (
+        project.path().join("SCOPE.md"),
+        elsewhere.path().join("target.md"),
+    );
+    // The check before the question passes, because there is no file. A person then waits, and a link takes its place.
+    queue.hook = Some(Box::new(move |look| {
+        if look == 1 {
+            symlink(&target, &link).unwrap();
+        }
+    }));
+    let ended = run_gate(project.path(), scope(), &mut queue, &mut files);
+    assert_refused_at_the_write(&ended, &files, "a link at the file");
+    assert_eq!(files.checked, ["SCOPE.md"]);
+    assert_eq!(
+        read(elsewhere.path(), "target.md").as_deref(),
+        Some("untouched")
+    );
+    let outside: Vec<_> = fs::read_dir(elsewhere.path()).unwrap().collect();
+    assert_eq!(outside.len(), 1);
+    // The link is still a link, and the project holds no other file.
+    assert!(fs::symlink_metadata(project.path().join("SCOPE.md"))
+        .unwrap()
+        .file_type()
+        .is_symlink());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_swapped_for_a_link_while_the_gate_waits_blocks_the_write_and_nothing_is_written_outside(
+) {
+    use std::os::unix::fs::symlink;
+    let _serial = one_at_a_time();
+    let project = TempDir::new("files-late-folder");
+    let elsewhere = TempDir::new("files-late-folder-target");
+    fs::create_dir(project.path().join("docs")).unwrap();
+    let nested = workflow(vec![gate(
+        "ask",
+        GateKind::Input,
+        &[("area", "docs/SCOPE.md")],
+    )]);
+    let mut files = Files::new(project.path());
+    let mut queue = Queue::of(vec![GatePoll::Pending, answer(&[("area", "CANARY-late")])]);
+    let (folder, target) = (project.path().join("docs"), elsewhere.path().to_path_buf());
+    queue.hook = Some(Box::new(move |look| {
+        if look == 1 {
+            fs::remove_dir(&folder).unwrap();
+            symlink(&target, &folder).unwrap();
+        }
+    }));
+    let ended = run_gate(project.path(), nested, &mut queue, &mut files);
+    assert_refused_at_the_write(&ended, &files, "a folder swapped for a link");
+    assert_eq!(fs::read_dir(elsewhere.path()).unwrap().count(), 0);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_parent_folder_that_this_process_cannot_write_blocks_the_gate_before_it_asks() {
     use std::os::unix::fs::PermissionsExt;
     let _serial = one_at_a_time();
     let project = TempDir::new("files-unwritable");
     let locked = project.path().join("locked");
     fs::create_dir(&locked).unwrap();
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
-    // A process that may write anywhere has nothing to check.
+    // A process with the privilege to write anywhere can write here, and the check must say so.
     let can_write_anyway = fs::write(locked.join("probe"), "x").is_ok();
+    let _ = fs::remove_file(locked.join("probe"));
     let nested = workflow(vec![gate(
         "ask",
         GateKind::Input,
@@ -630,9 +717,39 @@ fn a_parent_folder_that_cannot_be_written_blocks_the_gate_before_it_asks() {
     let ended = run_gate(project.path(), nested, &mut queue, &mut files);
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
     if can_write_anyway {
+        assert_eq!(ended.run.status, RunStatus::Passed);
+        assert_eq!(read(&locked, "SCOPE.md").as_deref(), Some("x\n"));
         return;
     }
     assert_blocked_before_asking(&ended, &queue, &files, "an unwritable folder");
+}
+
+/// A folder that its mode lets another user write, and not this one, is refused before the gate asks, as the mode alone
+/// would pass it.
+#[cfg(unix)]
+#[test]
+fn a_parent_folder_with_a_write_bit_for_others_only_is_refused_before_the_gate_asks() {
+    use std::os::unix::fs::PermissionsExt;
+    let _serial = one_at_a_time();
+    let project = TempDir::new("files-others-only");
+    let others = project.path().join("others");
+    fs::create_dir(&others).unwrap();
+    fs::set_permissions(&others, fs::Permissions::from_mode(0o557)).unwrap();
+    let can_write_anyway = fs::write(others.join("probe"), "x").is_ok();
+    let _ = fs::remove_file(others.join("probe"));
+    let nested = workflow(vec![gate(
+        "ask",
+        GateKind::Input,
+        &[("area", "others/SCOPE.md")],
+    )]);
+    let mut files = Files::new(project.path());
+    let mut queue = Queue::of(vec![answer(&[("area", "x")])]);
+    let ended = run_gate(project.path(), nested, &mut queue, &mut files);
+    fs::set_permissions(&others, fs::Permissions::from_mode(0o755)).unwrap();
+    if can_write_anyway {
+        return;
+    }
+    assert_blocked_before_asking(&ended, &queue, &files, "a folder only others may write");
 }
 
 #[test]
