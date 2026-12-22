@@ -49,7 +49,7 @@ Claude native files. Those exports are slice 14.
 | 5g   | The terminal prompts of `flow run`                                                 | Answer a gate at the terminal                                                                           | 5e                                   |
 | 5h   | Resume and verify with gates                                                       | Resume a run and be asked at the gate that did not pass                                                 | 5f                                   |
 | 5i   | Contract and stub run model for gates                                              | Answer a waiting stage on the stub                                                                      | 5b, 5c                               |
-| 5j   | The answer route on the real server                                                | Answer a waiting stage from `flow view`                                                                 | 5e, 5i                               |
+| 5j   | The answer route on the real server                                                | Answer a waiting stage from `flow view`                                                                 | 5e, 5h, 5i                           |
 | 5k   | Gate controls in the Designer                                                      | Draw a gate in the canvas                                                                               | 5i                                   |
 | 5l   | The waiting form in the Execution tab                                              | Answer a waiting stage in the canvas                                                                    | 5i                                   |
 | 5m   | End to end on the real server                                                      | Run a workflow with gates from the canvas                                                               | 5h, 5j, 5k, 5l                       |
@@ -103,7 +103,7 @@ flowchart LR
     s5e --> s5g["5g"]
     s5f --> s5h["5h"]
     s5b & s5c --> s5i["5i"]
-    s5e & s5i --> s5j["5j"]
+    s5e & s5h & s5i --> s5j["5j"]
     s5i --> s5k["5k"]
     s5i --> s5l["5l"]
     s5h & s5j & s5k & s5l --> s5m["5m"]
@@ -152,7 +152,7 @@ flowchart LR
 | 5g   | 5e                                   | The terminal gives the runner the answers that 5e checks.                                                                                                  |
 | 5h   | 5f                                   | A resume reads the passes and gates that 5f writes.                                                                                                         |
 | 5i   | 5b, 5c                               | The contract and stub need the keys of 5b and the state of 5c.                                                                                             |
-| 5j   | 5e, 5i                               | The real server serves the state of 5c and takes answers by the rules of 5e.                                                                               |
+| 5j   | 5e, 5h, 5i                           | The real server serves the state of 5c, takes answers by the rules of 5e and resumes by the rule of 5h.                                                    |
 | 5k   | 5i                                   | The Designer reads the contract of 5i.                                                                                                                     |
 | 5l   | 5i                                   | The form reads the contract of 5i, on the stub.                                                                                                            |
 | 5m   | 5h, 5j, 5k, 5l                       | It runs the whole slice through the real server.                                                                                                           |
@@ -1339,7 +1339,8 @@ the release-binary test asserts slice 4 until 5n.
   changes: a gate in a body, `on_fail` on `human_review`, `on_exhausted: continue` refused there, and a gate that counts
   0 in the worst case. The stub's build parameter, read only by its test harness, and the CI job that builds and tests with
   `preview-slice-5`. `flow run` of a file with a gate exits 64, and `startRun` and `resumeRun` answer 422 `not_available`, with "this build
-  does not run gates here" on every harness, until 5d lifts it for `--harness fake`, 5g for `flow run` and 5j for the canvas routes. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
+  does not run gates here" on every harness, until 5d lifts the exit 64 of `flow run --harness fake`, 5g that of `flow run` on a real harness, and 5j the 422 of
+  `startRun` and `resumeRun` on every harness. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs` and
   `workflow-canvas/stub-api/core/validator.test.ts`) move to a key that stays unsupported, such as `parallel`.
 - **Needs:** 4f.
@@ -1367,7 +1368,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5d: The wait in the runner
 
 - **Adds:** a port for the answer, with the 60 minute wait on the clock port, the stop look every 250 milliseconds, the
-  exclusion of the wait from the check hour, and fake scripts that carry answers. Approve and reject without a loop.
+  exclusion of the wait from the check hour, and fake scripts that carry answers, each entry a body or a list of bodies used in pass order. Approve and reject without a loop.
 - **Needs:** 5a, 5c.
 - **Tests:** functional, on the fake harness and the fake clock: approve; reject with a halted run; a timeout; a stop
   during the wait; an owner killed while waiting. Each asserts that no session started for the gate.
@@ -1388,7 +1389,7 @@ the release-binary test asserts slice 4 until 5n.
 - **Adds:** `REJECTED` as a repeatable reason, a gate asked again each pass, the repeat lines for `REJECTED`, and
   `LOOP_EXHAUSTED` after a last rejection.
 - **Needs:** 4c, 5e.
-- **Tests:** a review rejected once and then approved; a review rejected at the limit; a gate in the middle of a body;
+- **Tests:** a review rejected once and then approved; a review rejected at the limit; a gate in the middle of a body, which halts the run when rejected;
   `TIMEOUT` and `STOPPED` that never repeat; the session count against the worst case.
 - **Demo:** the example file on the fake harness runs two passes of `write` and `approve`.
 
@@ -1398,7 +1399,7 @@ the release-binary test asserts slice 4 until 5n.
   when a gate meets no terminal, a fake script that defers a gate to a person, `NEEDS_PERSON` on end of input, and the matching lines of `cli/README.md` and
   `workflow-engine/README.md`.
 - **Needs:** 5e.
-- **Tests:** a script that defers a gate to a person, and a pseudo-terminal test for each gate kind, input typed ahead that is dropped, a bad answer asked again, end of input after the first of two
+- **Tests:** a script that defers a gate to a person, and a pseudo-terminal test for each gate kind, a U+009B in an instruction, input typed ahead that is dropped, a bad answer asked again, end of input after the first of two
   answers, a run with no terminal, a `flow stop` that ends the wait within 1 second while a prompt is open, and a
   terminate signal at a prompt.
 - **Demo:** `flow run` asks, and the answer is in the file.
@@ -1410,7 +1411,8 @@ the release-binary test asserts slice 4 until 5n.
 - **Needs:** 5f.
 - **Tests:** a resume with a kept gate and with a gate that was waiting when the run halted, `flow verify` with a gate
   in the file, and a trust record that is unchanged.
-- **Demo:** resume a fixture run on the fake harness and see the kept gate skipped.
+- **Demo:** a test calls the engine's resume entry, below the route refusal, on the fake harness and sees the kept gate
+  skipped.
 
 ### 5i: Contract and stub run model
 
@@ -1426,7 +1428,7 @@ the release-binary test asserts slice 4 until 5n.
 - **Adds:** the route on the real server, which lifts the refusal of `startRun` and `resumeRun`, with its codes, `not_this_server`, `answer_open`, a 404 `no_output` for
   `getStageOutput` of a gate, `stopRun` and `resumeRun` that read `waiting` as `running`, `waiting` in `getRun`, `getRunEvents` and
   `listRuns`, and the capability.
-- **Needs:** 5e, 5i.
+- **Needs:** 5e, 5h, 5i.
 - **Tests:** the stub suite against the real server, and a test that the route takes an answer only from the server
   that started the run.
 - **Demo:** `curl` on a run served by `flow view` shows the waiting stage and takes an answer.
