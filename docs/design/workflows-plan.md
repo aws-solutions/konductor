@@ -1327,7 +1327,7 @@ the release-binary test asserts slice 4 until 5n.
   `waiting` status, `answer_open`, the stage `kind` values, `wait_ends_at`, `answered_by` and the two reasons. `answerStage` is added. The contract takes the next
   minor version.
 - **Not doing:** typed choices, lists and yes or no questions as answers (slice 13 types); answering from a param, flag,
-  environment variable or script; a limit other than 60 minutes; showing earlier stage output inside the gate; a gate
+  environment variable or script on a real harness; a limit other than 60 minutes; showing earlier stage output inside the gate; a gate
   that starts a session; identity of the person; a total cap on the time a run waits; a gate inside a parallel stage (slice 6 decides).
 - **Tests:** per step below. The gate cases of the shared conformance files sit in their own folder, which both loaders
   check with the `preview-slice-5` feature on.
@@ -1338,8 +1338,8 @@ the release-binary test asserts slice 4 until 5n.
   the core crate (types, `flow check` and `flow show` output), the gate cases in the shared corpus, and the loop rule
   changes: a gate in a body, `on_fail` on `human_review`, `on_exhausted: continue` refused there, and a gate that counts
   0 in the worst case. The stub's build parameter, read only by its test harness, and the CI job that builds and tests with
-  `preview-slice-5`. `flow run` and `startRun` of a file with a gate exit 64 with "this build does not run gates here" on
-  every harness, until 5d lifts it for `--harness fake`, 5g for `flow run` and 5j for the canvas. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
+  `preview-slice-5`. `flow run` of a file with a gate exits 64, and `startRun` and `resumeRun` answer 422 `not_available`, with "this build
+  does not run gates here" on every harness, until 5d lifts it for `--harness fake`, 5g for `flow run` and 5j for the canvas routes. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs` and
   `workflow-canvas/stub-api/core/validator.test.ts`) move to a key that stays unsupported, such as `parallel`.
 - **Needs:** 4f.
@@ -1361,7 +1361,8 @@ the release-binary test asserts slice 4 until 5n.
   `flow verify` reading `waiting` as `running`. No wait in the runner.
 - **Needs:** 5a.
 - **Tests:** a state with a waiting stage reads back; a replay that lags by one event; the sweep on a waiting run.
-- **Demo:** a fixture run state with a waiting stage reads as `waiting` in `flow` output.
+- **Demo:** a test reads a fixture waiting run with a live lock as `waiting`, and the same fixture with no owner as
+  `halted` with the gate `SESSION_FAILED`.
 
 ### 5d: The wait in the runner
 
@@ -1378,8 +1379,8 @@ the release-binary test asserts slice 4 until 5n.
   rules, the first-answer-wins rule, and `human_input` passing when every file is written.
 - **Needs:** 5d.
 - **Tests:** a text over 2048 characters, a control character, an empty answer, a link at the path, a note on approve and
-  on reject, a note refused when no path is declared, the order of several questions, and no file written when input
-  ends after the first of two answers.
+  on reject, a note refused when no path is declared, the order of several questions, and no file written when the answer port closes after
+  the first of two answers, and a script entry that the rules refuse blocking the stage with `NEEDS_PERSON`.
 - **Demo:** a fake run of the example file leaves `SCOPE.md` with the answer.
 
 ### 5f: Gates in loops
@@ -1414,14 +1415,15 @@ the release-binary test asserts slice 4 until 5n.
 ### 5i: Contract and stub run model
 
 - **Adds:** the contract version with the amended passages listed in the spec's Gate canvas section, the route and its
-  codes, the `answerStage` capability, `answer_open`, the two `kind` values and the `stage_fields` entries of both kinds, and the stub run model with a waiting stage and an answer.
+  codes, the `answerStage` capability, `answer_open`, the two `kind` values and the `stage_fields` entries of both kinds, and the stub run model with a waiting stage, an answer, a time out of a waiting stage, and `stopRun` and `resumeRun`
+  that read `waiting` as `running`.
 - **Needs:** 5b, 5c.
 - **Tests:** `npm run api:lint`, the drift test and the stub suite.
 - **Demo:** `curl` on the stub answers a waiting stage.
 
 ### 5j: The real server
 
-- **Adds:** the route on the real server, which lifts the refusal of `startRun`, with its codes, `not_this_server`, `answer_open`, a 404 `no_output` for
+- **Adds:** the route on the real server, which lifts the refusal of `startRun` and `resumeRun`, with its codes, `not_this_server`, `answer_open`, a 404 `no_output` for
   `getStageOutput` of a gate, `stopRun` and `resumeRun` that read `waiting` as `running`, `waiting` in `getRun`, `getRunEvents` and
   `listRuns`, and the capability.
 - **Needs:** 5e, 5i.
@@ -1440,7 +1442,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5l: The waiting form
 
-- **Adds:** the waiting-for-you form for each kind, its answer call, Stop run while a run is `waiting`, the countdown, and the `REJECTED` line in the pass
+- **Adds:** the waiting-for-you form for each kind, its answer call, Stop run while a run is `waiting`, the runs list row of a waiting run, the countdown, and the `REJECTED` line in the pass
   list.
 - **Needs:** 5i.
 - **Tests:** Playwright on the stub: approve, reject with a note, fill and send an input, a refused answer shown, and a
@@ -1461,7 +1463,8 @@ the release-binary test asserts slice 4 until 5n.
   `tools/build-user-guide/html_workflow_edits.py`, and `docs/guides/your-first-workflow.md`. It updates `cli/README.md`, adds the canvas guide screenshots, removes
   the gate rows from the later-slice table of `workflow-canvas/stub-api/core/validator.test.ts`, and removes the
   `preview-slice-5` feature and the stub setting. The design-docs line of `[Unreleased]` in `CHANGELOG.md` is replaced by an `### Added` line that says gates are supported.
-- **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs` are re-checked, and each row's `waits`
+- **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs`, `workflow-canvas/api/library.json` and
+  the stub's `library.ts` are re-checked, and each row's `waits`
   text keeps only what is still missing. A row turns ready only when its text checks clean.
 - **Needs:** 5g, 5h, 5m.
 - **Checks:** the one-slice-per-key test passes. A run by hand on each real harness stops at a gate.
