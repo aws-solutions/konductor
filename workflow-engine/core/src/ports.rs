@@ -57,6 +57,8 @@ pub struct GateAsk<'a> {
     /// The outputs the stage declares, in file order, as names and paths: the questions of a `human_input` stage, or the
     /// note file of a review.
     pub outputs: &'a [(String, String)],
+    /// The pass of the stage, from 1: a gate in a loop body is asked again on each pass.
+    pub iteration: u32,
 }
 
 /// A person's answer to a gate. Typed text is data: it goes to a declared file and nowhere else.

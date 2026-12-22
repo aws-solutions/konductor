@@ -1200,6 +1200,7 @@ fn ask_gate(
         gate,
         outcome: stage.outcome.as_deref(),
         outputs: &stage.outputs,
+        iteration: run.stages[index].iteration,
     };
     for (_, path) in &stage.outputs {
         if let Err(why) = files.check_gate_file(path) {
