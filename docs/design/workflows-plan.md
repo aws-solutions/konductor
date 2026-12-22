@@ -1337,7 +1337,9 @@ the release-binary test asserts slice 4 until 5n.
 - **Adds:** the `preview-slice-5` feature, the two stage-kind keys and the `outputs` and loop-key rules for a gate in
   the core crate (types, `flow check` and `flow show` output), the gate cases in the shared corpus, and the loop rule
   changes: a gate in a body, `on_fail` on `human_review`, `on_exhausted: continue` refused there, and a gate that counts
-  0 in the worst case. `flow run` of a file with a gate exits 64 with "this build does not run gates on a real harness" until 5g. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
+  0 in the worst case. The stub's build parameter, read only by its test harness, and the CI job that builds and tests with
+  `preview-slice-5`. `flow run` and `startRun` of a file with a gate exit 64 with "this build does not run gates here" on
+  every harness, until 5d lifts it for `--harness fake`, 5g for `flow run` and 5j for the canvas. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs` and
   `workflow-canvas/stub-api/core/validator.test.ts`) move to a key that stays unsupported, such as `parallel`.
 - **Needs:** 4f.
@@ -1364,7 +1366,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5d: The wait in the runner
 
 - **Adds:** a port for the answer, with the 60 minute wait on the clock port, the stop look every 250 milliseconds, the
-  exclusion of the wait from the check hour, and fake scripts that carry answers or defer a gate to a person. Approve and reject without a loop.
+  exclusion of the wait from the check hour, and fake scripts that carry answers. Approve and reject without a loop.
 - **Needs:** 5a, 5c.
 - **Tests:** functional, on the fake harness and the fake clock: approve; reject with a halted run; a timeout; a stop
   during the wait; an owner killed while waiting. Each asserts that no session started for the gate.
@@ -1392,10 +1394,10 @@ the release-binary test asserts slice 4 until 5n.
 ### 5g: The terminal
 
 - **Adds:** the prompts of `flow run`, the removal of control and escape characters from the instruction, the exit 64
-  when a gate meets no terminal, `NEEDS_PERSON` on end of input, and the matching lines of `cli/README.md` and
+  when a gate meets no terminal, a fake script that defers a gate to a person, `NEEDS_PERSON` on end of input, and the matching lines of `cli/README.md` and
   `workflow-engine/README.md`.
 - **Needs:** 5e.
-- **Tests:** a pseudo-terminal test for each gate kind, input typed ahead that is dropped, a bad answer asked again, end of input after the first of two
+- **Tests:** a script that defers a gate to a person, and a pseudo-terminal test for each gate kind, input typed ahead that is dropped, a bad answer asked again, end of input after the first of two
   answers, a run with no terminal, a `flow stop` that ends the wait within 1 second while a prompt is open, and a
   terminate signal at a prompt.
 - **Demo:** `flow run` asks, and the answer is in the file.
@@ -1412,14 +1414,14 @@ the release-binary test asserts slice 4 until 5n.
 ### 5i: Contract and stub run model
 
 - **Adds:** the contract version with the amended passages listed in the spec's Gate canvas section, the route and its
-  codes, the `answerStage` capability, `answer_open` and the two `kind` values, and the stub run model with a waiting stage and an answer.
+  codes, the `answerStage` capability, `answer_open`, the two `kind` values and the `stage_fields` entries of both kinds, and the stub run model with a waiting stage and an answer.
 - **Needs:** 5b, 5c.
 - **Tests:** `npm run api:lint`, the drift test and the stub suite.
 - **Demo:** `curl` on the stub answers a waiting stage.
 
 ### 5j: The real server
 
-- **Adds:** the route on the real server with its codes, `not_this_server`, `answer_open`, a 404 `no_output` for
+- **Adds:** the route on the real server, which lifts the refusal of `startRun`, with its codes, `not_this_server`, `answer_open`, a 404 `no_output` for
   `getStageOutput` of a gate, `stopRun` and `resumeRun` that read `waiting` as `running`, `waiting` in `getRun`, `getRunEvents` and
   `listRuns`, and the capability.
 - **Needs:** 5e, 5i.
@@ -1456,7 +1458,7 @@ the release-binary test asserts slice 4 until 5n.
 
 - **Adds:** `BUILD_SLICE` moves to 5 in the engine and the stub. The user guide takes human gates out of "Not in this
   build" and has a section and an example file, in the Markdown guide and in
-  `tools/build-user-guide/html_workflow_edits.py`. It updates `cli/README.md`, adds the canvas guide screenshots, removes
+  `tools/build-user-guide/html_workflow_edits.py`, and `docs/guides/your-first-workflow.md`. It updates `cli/README.md`, adds the canvas guide screenshots, removes
   the gate rows from the later-slice table of `workflow-canvas/stub-api/core/validator.test.ts`, and removes the
   `preview-slice-5` feature and the stub setting. The design-docs line of `[Unreleased]` in `CHANGELOG.md` is replaced by an `### Added` line that says gates are supported.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs` are re-checked, and each row's `waits`
