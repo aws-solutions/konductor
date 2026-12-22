@@ -312,6 +312,35 @@ describe('the events of a simulated run', () => {
     });
   });
 
+  it('give a carried entry pass 2 when a resume from the tail repeats, in the events and the state', () => {
+    const runId = runs.start('hello', ORDER, GOAL, {
+      loops: [LOOP],
+      fails: { at: 1, times: 1 },
+      from: 1,
+    });
+    clock.advance(STAGE_MS * 4);
+    const run = runs.get(runId)!;
+    expect(run.status).toBe('passed');
+    expect(run.stages['draft']).toMatchObject({
+      status: 'passed',
+      iteration: 2,
+      passes: [{ iteration: 1, status: 'passed', reason: null, detail: null }],
+    });
+    const running = runs
+      .events(runId)!
+      .events.filter(
+        (e) =>
+          e.type === 'stage_state' &&
+          e.stage === 'draft' &&
+          e.status === 'running',
+      )
+      .map((e) => (e.type === 'stage_state' ? e.iteration : 0));
+    expect(running).toEqual([1, 2]);
+    expect(stateOf(ORDER, runs.events(runId)!.events).stages).toEqual(
+      withoutSizes(run.stages),
+    );
+  });
+
   it('stay in the first stage of a run that never ends', () => {
     const runId = runs.start('hello', ORDER, GOAL, { neverEnds: true });
     clock.advance(STAGE_MS * 10);

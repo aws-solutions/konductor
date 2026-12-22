@@ -91,6 +91,8 @@ export function slotsOf(plan: SlotPlan): Slot[] {
         end: { status: 'blocked', reason },
         repeat,
       });
+      // Every stage of the body takes the next pass, a stage a resume carried included.
+      for (let at = loop.entry; at <= index; at++) passes.set(at, iteration);
       index = loop.entry;
       continue;
     }

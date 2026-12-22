@@ -795,9 +795,9 @@ fn run_json(store: &FileRunStore, run: &Run, inputs: Option<&StageInputs>) -> Js
 }
 
 /// The `stages` of a run: each stage as the state keeps it, plus `outputs`, the paths its result reported, and
-/// `output_bytes`, the size of the output file of its newest pass when it kept one. A stage that has not passed has no paths. A stage
-/// that takes a typed message now also has `input_open`, and `input_ends_at` when its harness said when its time limit
-/// ends.
+/// `output_bytes`, the size of the output file of its newest pass when it kept one. A stage that has not passed has no
+/// paths. A stage that takes a typed message now also has `input_open`, and `input_ends_at` when its harness said when
+/// its time limit ends.
 fn stages_json(
     store: &FileRunStore,
     run: &Run,
