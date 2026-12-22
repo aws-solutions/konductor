@@ -1182,16 +1182,18 @@ no identity. A gate changes no trust rule, and the key text is part of the workf
 
 ### Gates and loops
 
-A body may hold gates. Each pass of the body asks its gates again and writes their files again. `REJECTED` joins the
+A body may hold `human_review` stages. Each pass of the body asks them again and writes their files again. `REJECTED` joins the
 reasons that repeat ([What a failure does](#what-a-failure-does)), so a `human_review` tail that is rejected with passes
-left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run. A body of gates only is allowed. When the last pass
+left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run. A body of reviews only is allowed. When the last pass
 is rejected, the stage is `LOOP_EXHAUSTED` with `halt`. The repeat lines of the next pass say `REJECTED` and carry no
 text of the person. An agent that must read the note reads the declared file, and its author writes the path in the
 prompt, because a reference may not name an output of a later stage.
 
 ### Stop, resume, verify and a dead owner
 
-- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is blocked before it waits logs `blocked` only and sets no `wait_ends_at`), and the run reads
+- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is decided before it asks a person, by the path check, the script entry or a deferred gate with no terminal,
+  logs `blocked` only and sets no `wait_ends_at`; a prompt that opens with no terminal, or reaches end of input, comes
+  after `waiting`; a scripted answer logs `passed` only), and the run reads
   `running` again once the gate passes. `wait_ends_at` is kept on the stage once it has waited, until a loop reset clears it, and not on a gate kept by a resume. A
   replay adds a missing `waiting` event only for a stage that has `wait_ends_at`.
 - **Stop.** A stop acts as in [Stopping a run](#stopping-a-run), and a `waiting` run counts as `running` in the stop,
@@ -1207,7 +1209,7 @@ prompt, because a reference may not name an output of a later stage.
 
 ### Gate canvas
 
-- The Designer adds a stage of kind Agent, Human review or Human input. Changing the kind removes the keys the new kind
+- The Designer adds a stage of kind Agent, Human review or Human input. Human input is not offered for a stage in a loop body. Changing the kind removes the keys the new kind
   does not take, and `on_exhausted: continue` and any output after the first when the new kind is Human review. A gate has a text field for the instruction, a
   list of questions for `human_input` (an output name and a path each, at most 8), and an optional note path for
   `human_review`, written as `note: <path>` or under the name the file already has. The loop controls show for `human_review` only, and `on_exhausted` offers `halt` alone.
@@ -1222,7 +1224,7 @@ prompt, because a reference may not name an output of a later stage.
   pass list.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
   and an input takes `{ answers: { <output>: <text> } }`, one text for each question. The route checks, in this order: a
-  body that has neither shape (400 `bad_request`), the run and the stage (404), that the stage is a waiting gate (409
+  body that has neither shape, or both, or an unknown key (400 `bad_request`), the run and the stage (404), that the stage is a waiting gate (409
   `not_waiting`), that the body has the shape of the gate's kind (400 `bad_request`), that this server started the run
   (409 `not_this_server`), and the answer (422 `bad_answer` for a text that [Typed text](#typed-text) refuses, a
   `decision` other than `approve` or `reject`, a missing or unknown question, or a `note` for a stage with no note
@@ -1251,9 +1253,10 @@ prompt, because a reference may not name an output of a later stage.
   and lists need types that wait for slice 13.
 - **No key of the workflow file answers a gate.** A param or a flag that approved would let a pull request author pass the
   gate. The operator, not the file, chooses the harness, so only `fake` takes a script. On a real harness, a `flow run` with
-  no terminal exits 64, and a gate no one answers ends `TIMEOUT`. The gate stops a file author and a param. It does not stop a process of
-  the same user that holds the session token ([Threats](workflows.md#threats)).
-- **A fixed wait.** The owner holds the workspace lock while it waits, so the wait has an end. For a longer wait, resume the run: a resume asks at the gate again with a new 60 minutes.
+  no terminal exits 64, and a gate no one answers ends `TIMEOUT`. The gate stops a file author and a param. A process of the same
+  user that holds the session token, such as an agent of an earlier stage in the same run, can still answer, so a
+  `human_review` approves against the file author, not against that agent ([Threats](workflows.md#threats)).
+- **A fixed wait.** The owner holds the workspace lock while it waits, so each wait has an end. For a longer wait, resume the run: a resume asks at the gate again with a new 60 minutes.
 - **No limit passes a rejection.** `continue` after an exhausted review would run on after a person said no. A resume
   asks the rejected review again, so only a person passes it.
 
