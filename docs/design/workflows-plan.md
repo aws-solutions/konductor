@@ -1310,7 +1310,7 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 ## Slice 5: Human gates
 
 A run can stop at a stage for a person's decision or typed answers. The rules are in the
-[spec](workflows-spec.md#human-gates-slice-5). The slice has fourteen steps, each its own pull request and small. Steps
+[spec](workflows-spec.md#human-gates-slice-5). The slice has fourteen steps, each its own pull request. Steps
 5a to 5m leave `BUILD_SLICE` at 4, the value 4f sets, so a gate key reports `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 5n raises the
 constant in the engine and the stub together. The engine key and the canvas control reach a user in the same release
 (D13). 5a adds a cargo feature, `preview-slice-5`, to the core crate, and the adapters and CLI crates forward it. With
@@ -1403,8 +1403,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5g: The terminal
 
 - **Adds:** the prompts of `flow run`, the lift of 5a's refusal on `flow run` with the exit 64 for a gate with no terminal to ask at, `NEEDS_PERSON` on end of
-  input, and the matching lines of `cli/README.md` and `workflow-engine/README.md`. The terminal details (the answer words and a prompt that opens in the background) are decided in this step, and the
-  spec's terminal paragraph states them in the same pull request.
+  input, and the matching lines of `cli/README.md` and `workflow-engine/README.md`. The terminal rules are those of the spec's terminal paragraph.
 - **Needs:** 5e, 5f.
 - **Tests:** pseudo-terminal tests for each gate kind, the terminal details, end of input after the first of two answers, a run
   with no terminal, a `flow stop` that ends the wait within 1 second while a prompt is open, `TIMEOUT` at an open prompt on a fake clock, and a terminate signal at a
@@ -1448,7 +1447,7 @@ the release-binary test asserts slice 4 until 5n.
 - **Adds:** a stub-suite case that saves and reads back a gate, the kind choice, the instruction field, the question list, the note path, the loop controls for a review and
   the gate mark in the graph. The Designer keeps every other byte of the file when it writes the keys.
 - **Needs:** 5i, 5j.
-- **Tests:** Playwright: add each gate, edit its fields, set the loop controls on a review, and see no loop control on
+- **Tests:** Playwright: change a stage's kind and see the keys it does not take go, add each gate, edit its fields, set the loop controls on a review, and see no loop control on
   an input. Real screenshots of the Designer, light and dark, go in the pull request.
 - **Demo:** you can draw a gate in the canvas and save the file.
 

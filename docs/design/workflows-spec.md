@@ -1154,13 +1154,16 @@ The run waits for one answer:
   the first good answer wins. A note is offered, and accepted, only when the stage declares a note path.
 - **The fake harness.** The fake harness is for tests only. It takes each gate's answer from its script, with
   `answered_by` set to `script`, unless the script defers the gate to a person. A deferred gate waits where the run was started, as above, and a `flow run` with no terminal blocks it with
-  `NEEDS_PERSON`. A gate with no usable script entry is blocked with `NEEDS_PERSON`.
+  `NEEDS_PERSON`. A script entry is usable when it names the gate and its answer passes the checks of a typed one, and a gate with no
+  usable entry is blocked with `NEEDS_PERSON`.
 - **Time.** A gate waits at most 60 minutes on a monotonic clock. After that the stage is `blocked` with `TIMEOUT` and
   the detail "No answer in 60 minutes.", and the run halts with no repeat. The wait is not part of the 30 minute stage
   limit and not part of the hour of [Limits](#limits) that the checks of a run share. Each gate in a loop waits at most
   `max_iterations` times as long, so a body with G gates can wait G times `max_iterations` times 60 minutes. `flow stop` ends any wait.
 - **The terminal.** `flow run` prints the stage name, the `outcome` with the characters that [Typed text](#typed-text) refuses removed, and the instruction,
-  asks one question at a time, and writes the prompts to standard error. An answer is one line. An answer with a line feed needs a run that `flow view` started. After the trust check
+  asks one question at a time, and writes the prompts to standard error. An answer is one line. A review asks for
+  `approve` or `reject`, then for the note when the stage declares a note path, and a refused answer is asked again. Each
+  prompt drops input that had already arrived and ignores input for the next 500 milliseconds, as the trust question does. An answer with a line feed needs a run that `flow view` started. After the trust check
   (exit 77), a `flow run` of a workflow that has a gate, with no terminal to ask at, exits 64 before it starts
   anything, and the message names the first gate. The fake harness is exempt from this exit. A terminal is one where the trust question can ask ([Trust](#trust)), and a prompt that opens without one blocks the
   stage with `NEEDS_PERSON`. End of
@@ -1204,7 +1207,8 @@ prompt, because a reference may not name an output of a later stage.
 
 ### Gate canvas
 
-- The Designer adds a stage of kind Agent, Human review or Human input. A gate has a text field for the instruction, a
+- The Designer adds a stage of kind Agent, Human review or Human input. Changing the kind removes the keys the new kind
+  does not take. A gate has a text field for the instruction, a
   list of questions for `human_input` (an output name and a path each, at most 8), and an optional note path for
   `human_review`, written as `note: <path>` or under the name the file already has. The loop controls show for `human_review` only, and `on_exhausted` offers `halt` alone.
 - The graph draws a gate with a person mark. A reject loop is the back edge of slice 4.
