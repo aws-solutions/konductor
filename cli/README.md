@@ -1197,7 +1197,8 @@ directory or anything bigger is treated as not there, and a link is never follow
   the run halts, and the check and the last 20 lines of its output are on standard error, with secret-looking values
   shown as `(not shown)`. That is best effort: it can miss a secret that does not look like one. The blocked stage
   keeps the same text as its `detail` in the state, at most 4096 bytes. A workflow with a `run` check asks for your
-  confirmation in every scope, and the summary shows the whole command.
+  confirmation in every scope, and the summary shows the whole command. Where there is no `timeout` or `gtimeout`
+  program, the limit of a check lasts only while this command runs, and a warning says so.
 
   A stage with `on_fail` ends a loop: when it is blocked with `RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`,
   `OUTPUT_MISSING`, `OUTPUT_UNCHANGED` or `CHECK_FAILED` from checks that ran and failed, and has passes left, the run
@@ -1209,8 +1210,8 @@ directory or anything bigger is treated as not there, and a link is never follow
   a check that cannot start never repeat. Each pass keeps its stage record, `stages/<index>-<stage>.<k>.jsonl` from
   pass 2 on, and the state keeps the earlier passes of each stage under `passes`. A halted run of a loop can have more
   than one `blocked` stage.
-  Where there is no `timeout` or `gtimeout` program, the limit of a check lasts only while this command runs, and a
-  warning says so. `--goal` sets the goal, at most 2048 characters, and without it the workflow's default goal is
+
+  `--goal` sets the goal, at most 2048 characters, and without it the workflow's default goal is
   used. A
   `--goal` that is empty or only white space is a usage error, and so is a rendered stage prompt over 100 KiB.
   `--param name=value` gives a param that the workflow declares, once for each param. A param left out takes its
