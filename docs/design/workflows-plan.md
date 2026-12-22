@@ -50,7 +50,7 @@ Claude native files. Those exports are slice 14.
 | 5h   | Resume and verify with gates                                                       | Resume a run and be asked at the gate that did not pass                                                 | 5f                                   |
 | 5i   | Contract and stub run model for gates                                              | Answer a waiting stage on the stub                                                                      | 5b, 5c                               |
 | 5j   | The answer route and gate view on the real server                                              | Answer a waiting stage from `flow view`                                                                 | 5e, 5h, 5i                           |
-| 5k   | Gate controls in the Designer                                                      | Draw a gate in the canvas                                                                               | 5i                                     |
+| 5k   | Gate controls in the Designer                                                      | Draw a gate in the canvas                                                                               | 5i, 5j                                |
 | 5l   | The waiting form in the Execution tab                                              | Answer a waiting stage in the canvas                                                                    | 5i                                   |
 | 5m   | End to end on the real server                                                      | Run a workflow with gates from the canvas                                                               | 5h, 5j, 5k, 5l                  |
 | 5n   | The slice 5 release                                                                | Pause for approval or an answer                                                                         | 5g, 5m                                   |
@@ -104,7 +104,7 @@ flowchart LR
     s5f --> s5h["5h"]
     s5b & s5c --> s5i["5i"]
     s5e & s5h & s5i --> s5j["5j"]
-    s5i --> s5k["5k"]
+    s5i & s5j --> s5k["5k"]
     s5i --> s5l["5l"]
     s5h & s5j & s5k & s5l --> s5m["5m"]
     s5g & s5m --> s5n["5n"]
@@ -153,7 +153,7 @@ flowchart LR
 | 5h   | 5f                                   | A resume reads the passes and gates that 5f writes.                                                                                                         |
 | 5i   | 5b, 5c                               | The contract and stub need the keys of 5b and the state of 5c.                                                                                             |
 | 5j   | 5e, 5h, 5i                           | The real server serves the state of 5c, takes answers by the rules of 5e, resumes by the rule of 5h and serves the gate view.                                                    |
-| 5k   | 5i                                   | The Designer reads the contract of 5i and edits gates on the stub.                                                                                            |
+| 5k   | 5i, 5j                               | The Designer reads the contract of 5i and the gate view that 5j serves.                                                                                            |
 | 5l   | 5i                                   | The form reads the contract of 5i, on the stub.                                                                                                            |
 | 5m   | 5h, 5j, 5k, 5l                       | It runs the whole slice through the real server.                                                                               |
 | 5n   | 5g, 5m                               | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
@@ -1343,7 +1343,8 @@ the release-binary test asserts slice 4 until 5n.
   `invalid_workflow`), and the real server's workflow routes refuse a gate file the same way, with "this build does not run
   gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun` and the workflow routes, and the tests of 5d to 5f and 5h
   call the runner below it. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
-  a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`) drop the gate entries, which `uses` already covers.
+  a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`) drop the gate entries, which `uses` already covers, and `workflow-engine/core/tests/keys.rs`
+  gets a value for each gate key and asserts slice 5 with the feature on.
 - **Needs:** 4f.
 - **Tests:** unit: a gate output path under `.git`, `.konductor` or a tool configuration path, in any letter case, or with a bidirectional control character, the exit 64 of `flow run` and the 422 of `startRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
   and a worst case with gates in a body.
@@ -1439,14 +1440,14 @@ the release-binary test asserts slice 4 until 5n.
   `listRuns`, the capability.
 - **Needs:** 5e, 5h, 5i.
 - **Tests:** the stub suite against the real server, and a test that the route takes an answer only from the server
-  that started the run.
+  that started the run, and a stop that lands while an answer is in flight answers 409 `not_waiting` and leaves no file.
 - **Demo:** `curl` on a run served by `flow view` shows the waiting stage and takes an answer.
 
 ### 5k: Designer controls
 
-- **Adds:** a stub-suite case that saves and reads back a gate (skipped against the real server, naming 5j, which removes the skip), the kind choice, the instruction field, the question list, the note path, the loop controls for a review and
+- **Adds:** a stub-suite case that saves and reads back a gate, the kind choice, the instruction field, the question list, the note path, the loop controls for a review and
   the gate mark in the graph. The Designer keeps every other byte of the file when it writes the keys.
-- **Needs:** 5i.
+- **Needs:** 5i, 5j.
 - **Tests:** Playwright: change a stage's kind and see the keys it does not take go, see no Human input offered in a loop body and no `on_fail` target offered whose body holds a Human input stage, add each gate, edit its fields, set the loop controls on a review, and see no loop control on
   an input. Real screenshots of the Designer, light and dark, go in the pull request.
 - **Demo:** you can draw a gate in the canvas and save the file.

@@ -1115,7 +1115,7 @@ stages:
   are literal. A value that is not a string is `WRONG_TYPE`, and an empty or too long one, or one with a character that [Typed text](#typed-text) refuses, is `INVALID_VALUE`.
 - **Keys a gate takes.** `name`, its kind key, `outcome` (shown with the instruction) and `outputs`, and the loop keys
   of a `human_review` stage. Any other stage key that this build reads (`prompt`, `prompt_file`, `done_when`, `typed_input` and the rest) is `INVALID_VALUE` at the key's value, because a gate has no
-  session.
+  session, except a second stage-kind key, which is only `STAGE_KIND_AMBIGUOUS`.
 - **`human_input` outputs.** `outputs` is required (`MISSING_KEY`, with the suggestion `outputs: { answer: <stage name>.md }`), and an empty map is
   `INVALID_VALUE`, reported at the `outputs` value.
   Each entry is one question, asked in file order, and two entries whose paths are equal without regard to case are
