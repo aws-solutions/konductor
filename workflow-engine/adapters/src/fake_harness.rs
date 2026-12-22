@@ -34,9 +34,11 @@
 //!
 //! The entry of a gate, a `human_review` or `human_input` stage, has the fields of the body of the canvas route that answers
 //! it, or `defer`, and no `reply`: `{"decision": "approve"}` or `{"decision": "reject"}` answers a review, and `{"defer":
-//! true}` leaves the answer to a person. A gate takes one entry. An entry that the rules of the route refuse blocks the
-//! stage with `NEEDS_PERSON`, as does a gate with no entry. An entry of this shape for a stage that is not a gate is
-//! not read, and that stage is a session that could not start.
+//! true}` leaves the answer to a person. A gate takes one entry. An entry that has a key of a gate and that the rules of
+//! the route refuse blocks the stage with `NEEDS_PERSON`, as does a gate with no entry. The script is read before the
+//! workflow is known, so an entry that has no key of a gate is read as a session: one that is neither shape, or a
+//! list for a gate, refuses the script when it loads. An entry of a gate's shape for a stage that is not a gate is not
+//! read, and that stage is a session that could not start.
 //!
 //! A stage with no entry is a session that could not start.
 
