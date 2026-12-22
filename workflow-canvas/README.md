@@ -790,8 +790,8 @@ The real-server suite needs the `flock(1)` program on the host, which the clock 
 has given the workspace lock back. Linux has it, and a stock macOS does not.
 
 The loop cases in `stub-api/http/loops.test.ts` use keys that only a build at slice 4 reads, so they run only with
-`KONDUCTOR_BUILD_SLICE=4`, which only the test harnesses set: this suite, and the stub that Playwright starts. Against the real server they need a binary built
-with the `preview-slice-4` feature:
+`KONDUCTOR_BUILD_SLICE=4`, which only the test harnesses set: this suite, and the stub that Playwright starts. Against
+the real server they need a binary built with the `preview-slice-4` feature:
 
 ```bash
 KONDUCTOR_BUILD_SLICE=4 WC_SERVER_BIN=/path/to/konductor npx vitest run stub-api/http/loops.test.ts

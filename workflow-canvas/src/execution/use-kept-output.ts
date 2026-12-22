@@ -40,14 +40,13 @@ export function useKeptOutput(
   const ready = iteration !== undefined || stageOutputReady(stage);
   const key =
     read !== undefined && runId !== undefined && ready
-      ? JSON.stringify([
-          runId,
-          stage.name,
-          stage.status,
-          stage.endedAt,
-          stage.reason,
-          iteration,
-        ])
+      ? JSON.stringify(
+          // An earlier pass does not change, so the newest pass moving on does
+          // not read it again.
+          iteration === undefined
+            ? [runId, stage.name, stage.status, stage.endedAt, stage.reason]
+            : [runId, stage.name, iteration],
+        )
       : undefined;
   const [held, setHeld] = useState<{ key: string; output: KeptOutput }>();
   const name = stage.name;

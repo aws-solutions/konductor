@@ -277,7 +277,10 @@ function drawnLoop(
   const { on_fail, max_iterations } = loopKeysOf(draft, stage);
   return {
     ...(on_fail === undefined ? {} : { on_fail }),
-    ...(max_iterations === undefined ? {} : { max_iterations }),
+    // A typed text that is no whole number draws the default until Save refuses it.
+    ...(max_iterations === undefined || !Number.isInteger(max_iterations)
+      ? {}
+      : { max_iterations }),
   };
 }
 
