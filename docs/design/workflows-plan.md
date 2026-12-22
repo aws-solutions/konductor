@@ -1337,12 +1337,12 @@ the release-binary test asserts slice 4 until 5n.
 - **Adds:** the `preview-slice-5` feature, the two stage-kind keys and the `outputs` and loop-key rules for a gate in
   the core crate (types, `flow check` and `flow show` output), the gate cases in the shared corpus, and the loop rule
   changes: a gate in a body, `on_fail` on `human_review`, `on_exhausted: continue` refused there, and a gate that counts
-  0 in the worst case. The stub's build parameter, read only by its test harness, and the CI job that builds and tests with
+  0 in the worst case. The CI job builds and tests with
   `preview-slice-5`. `flow run` of a file with a gate exits 64, and `startRun` and `resumeRun` answer 422 `not_available`
   (outside the contract), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun` and `resumeRun`, and the tests of 5d to 5f
   call the runner below it. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs` and
-  `workflow-canvas/stub-api/core/validator.test.ts`) move to a key that stays unsupported, such as `parallel`.
+  `workflow-canvas/stub-api/core/validator.test.ts`) move to a stage-kind key that stays unsupported, such as `uses`.
 - **Needs:** 4f.
 - **Tests:** unit: the exit 64 of `flow run` and the 422 of `startRun` and `resumeRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
   and a worst case with gates in a body.
@@ -1350,7 +1350,9 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5b: The stub validator
 
-- **Adds:** the same rules in `workflow-canvas/stub-api/core`, and the corpus check against the stub loader.
+- **Adds:** the same rules in `workflow-canvas/stub-api/core`, the corpus check against the stub loader, the stub's build
+  parameter (read only by its test harness) and the move of the gate cases of `validator.test.ts` and `keys.test.ts` to
+  `uses`.
 - **Needs:** 5a.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders.
 - **Demo:** the stub refuses and accepts the same files as `flow check`.
@@ -1368,7 +1370,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5d: The wait in the runner
 
 - **Adds:** a port for the answer, with the 60 minute wait on the clock port, the stop look every 250 milliseconds, the
-  exclusion of the wait from the check hour, and fake scripts that carry answers. A script has one entry for each gate,
+  and fake scripts that carry answers. A script has one entry for each gate,
   the stage name with the fields of the route body or `defer: true`, and an entry may be a list of bodies used in pass
   order with the last one repeating. Approve and reject without a loop.
 - **Needs:** 5a, 5c.
@@ -1404,7 +1406,7 @@ the release-binary test asserts slice 4 until 5n.
   background blocks the stage with `NEEDS_PERSON` ("No terminal in the foreground."); each prompt drops input that had
   arrived and ignores input for 500 milliseconds, as the trust question does; the decision is `approve` or `reject`
   after trimming, lower case only; an empty decision or a refused answer is asked again; an empty line is an empty text
-  answer or no note; a script that defers a gate to a person asks at the terminal.
+  answer or no note; a script that defers a gate to a person asks at the terminal, or in a run that `flow view` started waits for the route.
 - **Needs:** 5e, 5f.
 - **Tests:** pseudo-terminal tests for each gate kind, each line above, end of input after the first of two answers, a run
   with no terminal, a `flow stop` that ends the wait within 1 second while a prompt is open, and a terminate signal at a
@@ -1424,7 +1426,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5i: Contract and stub run model
 
 - **Adds:** the contract version with the amended passages listed in the spec's Gate canvas section, the route and its
-  codes, the `answerStage` capability, `answer_open`, the two `kind` values and the `stage_fields` entries of both kinds, and the stub run model with a waiting stage, an answer, a time out of a waiting stage, and `stopRun` and `resumeRun`
+  codes, the `answerStage` capability, `answer_open`, the two `kind` values and the `stage_fields` entries of both kinds, and the stub run model with a waiting stage, an answer, `listRuns` serving `waiting`, a 404 `no_output` for `getStageOutput` of a gate, a time out of a waiting stage, and `stopRun` and `resumeRun`
   that read `waiting` as `running`.
 - **Needs:** 5b, 5c.
 - **Tests:** `npm run api:lint`, the drift test and the stub suite. The new gate cases are skipped against the real server,
@@ -1472,8 +1474,7 @@ the release-binary test asserts slice 4 until 5n.
 
 - **Adds:** `BUILD_SLICE` moves to 5 in the engine and the stub. The user guide takes human gates out of "Not in this
   build" and has a section and an example file, in the Markdown guide and in
-  `tools/build-user-guide/html_workflow_edits.py`, and `docs/guides/your-first-workflow.md`. It updates `cli/README.md`, adds the canvas guide screenshots, removes
-  the gate rows from the later-slice table of `workflow-canvas/stub-api/core/validator.test.ts`, and removes the
+  `tools/build-user-guide/html_workflow_edits.py`, and `docs/guides/your-first-workflow.md`. It updates `cli/README.md`, adds the canvas guide screenshots, and removes the
   `preview-slice-5` feature and the stub setting, so the release-binary test asserts slice 5. The design-docs line of `[Unreleased]` in `CHANGELOG.md` is replaced by an `### Added` line that says gates are supported.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs`, `workflow-canvas/api/library.json` and
   the stub's `library.ts` are re-checked, and each row's `waits`

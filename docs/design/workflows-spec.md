@@ -1126,7 +1126,7 @@ stages:
   note the person typed.
 - **Loop keys.** `on_fail`, `max_iterations` and `on_exhausted` are allowed on `human_review` and are `INVALID_VALUE` on
   `human_input`, because an answer is not a failure. `on_exhausted: continue` on `human_review` is `INVALID_VALUE`, so no
-  limit lets the run go on after a person said no. On `human_input` this rule applies, not the needs-`on_fail` rule above.
+  limit lets the run go on after a person said no. On `human_input` a loop key is `INVALID_VALUE` even with no `on_fail`, not `MISSING_KEY`.
 
 ### What a gate does
 
@@ -1147,18 +1147,18 @@ The run waits for one answer:
   never repeats, with nothing asked. A file that cannot be written later has the same result. The runner wrote these files
   itself, so the evidence rule of [Stage result](#stage-result) does not apply, and they get no entry in the output
   hashes.
-- **Only a person answers.** No key of the file, param, flag, environment variable or agent output answers a gate. A
+- **Only a person answers.** On a real harness, no key of the file, param, flag, environment variable or agent output answers a gate. A
   run takes its answers where it was started: at the prompt of the terminal that runs `flow run`, or through the canvas
   route below for a run that `flow view` started. A bad answer is refused where it is typed, the stage keeps waiting, and
   the first good answer wins. A note is offered, and accepted, only when the stage declares a note path.
 - **The fake harness.** The fake harness is for tests only. It takes each gate's answer from its script, with
-  `answered_by` set to `script`, unless the script defers the gate to a person. A gate with no usable script entry, or deferred with no terminal, is
-  blocked with `NEEDS_PERSON`.
+  `answered_by` set to `script`, unless the script defers the gate to a person. A deferred gate waits where the run was started, as above, and a `flow run` with no terminal blocks it with
+  `NEEDS_PERSON`. A gate with no usable script entry is blocked with `NEEDS_PERSON`.
 - **Time.** A gate waits at most 60 minutes on a monotonic clock. After that the stage is `blocked` with `TIMEOUT` and
   the detail "No answer in 60 minutes.", and the run halts with no repeat. The wait is not part of the 30 minute stage
   limit and not part of the hour of [Limits](#limits) that the checks of a run share. Each gate in a loop waits at most
   `max_iterations` times as long, so a body with G gates can wait G times that.
-- **The terminal.** `flow run` prints the stage name, the `outcome` and the instruction with control characters removed,
+- **The terminal.** `flow run` prints the stage name, the `outcome` with the characters that [Typed text](#typed-text) refuses removed, and the instruction,
   asks one question at a time, and writes the prompts to standard error. An answer is one line. After the trust check
   (exit 77), a `flow run` of a workflow that has a gate, with no terminal to ask at, exits 64 before it starts
   anything, and the message names the first gate. Only the fake harness is exempt. End of
@@ -1167,7 +1167,7 @@ The run waits for one answer:
 
 ### Typed text
 
-Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no character of Unicode category Cc other than tab and line feed, and none of U+061C, U+200E, U+200F, U+202A
+The trust question shows a gate's instruction as the text of its stage. Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no character of Unicode category Cc other than tab and line feed, and none of U+061C, U+200E, U+200F, U+202A
 to U+202E and U+2066 to U+2069. The runner writes it to the declared file and nowhere else: it reaches no prompt, command, path, environment
 variable or message, and the run state, the events and the logs hold none of it. An agent that reads the file reads it
 as it reads any file an earlier stage left ([Threats](workflows.md#threats)). The run records only who answered
