@@ -1385,7 +1385,7 @@ the release-binary test asserts slice 4 until 5n.
   file is written.
 - **Needs:** 5d.
 - **Tests:** a text over 2048 characters, a control character, an empty answer, a link at the path, a note on approve and
-  on reject, a reject with no note that empties the file from the pass before, a note refused when no path is declared, the order of several questions, and no file written when the answer port closes after
+  on reject, an approve or a reject with no note that empties a file already at the path, a note refused when no path is declared, the order of several questions, and no file written when the answer port closes after
   the first of two answers, and a script entry that the rules refuse blocking the stage with `NEEDS_PERSON`, and an answer path that is a directory or has
   an unwritable parent folder.
 - **Demo:** a functional test of a file whose only gate is the example's `scope` stage leaves `SCOPE.md` with the answer.

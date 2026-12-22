@@ -1147,7 +1147,7 @@ The run waits for one answer:
   after others were written leaves those files in place.
 - **The files.** The runner writes each answer, and the note when the stage declares one, to its declared path, as the
   text and, when the text is not empty, one line feed, over a file that is there. The note file is written on approve
-  and on reject. An approve writes it only when a note was typed, and a reject writes it empty when none was. A path is written under the [path rules](#rules-for-every-file), never through a link, and a missing parent folder is not created. When the gate starts, before it writes `waiting`, the runner checks that each
+  and on reject, empty when no note was typed. A path is written under the [path rules](#rules-for-every-file), never through a link, and a missing parent folder is not created. When the gate starts, before it writes `waiting`, the runner checks that each
   declared path has a writable parent folder, no folder on the path is a link, and the path is no link or directory, and a failed check logs `blocked` with `SESSION_FAILED`, which
   never repeats (the name is reused, a gate has no session), with nothing asked. A file that cannot be written later has the same result. The runner wrote these files
   itself, so the evidence rule of [Stage result](#stage-result) does not apply. The runner records the hash of each file it wrote when the gate passes, as for any stage with outputs, so a resume can keep the gate.
@@ -1159,8 +1159,8 @@ The run waits for one answer:
   usable entry is blocked with `NEEDS_PERSON`.
 - **Time.** A gate waits at most 60 minutes on a monotonic clock. After that the stage is `blocked` with `TIMEOUT` and
   the detail "No answer in 60 minutes.", and the run halts with no repeat. The wait is not part of the 30 minute stage
-  limit and not part of the hour of [Limits](#limits) that the checks of a run share. Each gate in a loop waits at most
-  `max_iterations` of its loop times as long. `flow stop` ends any wait.
+  limit and not part of the hour of [Limits](#limits) that the checks of a run share. Each pass of a loop asks again and waits its own 60 minutes.
+  `flow stop` ends any wait.
 - **The terminal.** `flow run` prints the stage name, the `outcome` with the characters that [Typed text](#typed-text) refuses removed, and the instruction,
   asks one question at a time, and writes the prompts to standard error. An answer is one line. A review asks for
   `approve` or `reject`, in any letter case after trimming, then for the note, shown with its path, when the stage declares a note path, and a refused answer is asked again. Each
