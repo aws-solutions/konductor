@@ -77,8 +77,8 @@ stages:
 
 - **Stage**: one step of a workflow, with a stable `name`. An **agent stage** hands work to one installed Konductor
   agent. The **runner** starts one fresh session per agent stage (D21).
-- **Gate**: a stage that waits for a person and starts no session, `human_review` or `human_input`. A run that waits at
-  one is `waiting`.
+- **Human gate**, or gate: a stage that waits for a person and starts no session, `human_review` or `human_input`. A run
+  that waits at one is `waiting`. The trust confirmation and the check of a stage are other things.
 - **Check**: a test of the outcome in `intent.accept`. A `file` check passes when the file exists and a `run` check when
   a program exits 0. A stage can require some with `done_when`, and `flow verify` runs them.
 - **Evidence** of a stage: a valid [stage result](workflows-spec.md#stage-result) from the session and every output the
@@ -232,8 +232,8 @@ stages:
 | D139 | The `Harness` enum has the ACP names, and the ACP adapter gets an absolute-only `PATH`      | [Harness invocation](workflows-spec.md#harness-invocation)     |
 | D140 | The page opens its trust dialog at once on Run, from a trust answer of the server (#678, #679) | [Trust](workflows-spec.md#trust)                               |
 | D141 | The 10 second pause after an unanswered question spares the same bytes after a timeout (#678) | [Trust](workflows-spec.md#trust)                           |
-| D142 | Loops are stage keys with a fixed limit, and only agent-work failures repeat                        | [Loops](workflows-spec.md#loops-slice-4)                   |
-| D143 | A gate is a stage kind that waits for a person, writes answers to files, and no script can answer it | [Human gates](workflows-spec.md#human-gates-slice-5)       |
+| D142 | Loops are stage keys with a fixed limit, and only failures of a stage's own work repeat                     | [Loops](workflows-spec.md#loops-slice-4)                   |
+| D143 | A gate is a stage kind that waits for a person, writes answers to files, and no workflow key can answer it | [Human gates](workflows-spec.md#human-gates-slice-5)       |
 
 - **D1. One YAML file per workflow, with an ordered list of stages.** Why: a flat list reads in order, and it maps onto
   Kiro's `sequence` and Claude's `pipeline()`, which keeps exports possible. Rejected: Kiro's node tree, which authors
@@ -1843,7 +1843,7 @@ stages:
   risk, because the person had the time to read them. Rules: [Trust](workflows-spec.md#trust). Reverse: restore the
   pause for all bytes (drop the `in_cooldown` exemption in `trust_ask.rs`); the page still works and shows the pause
   text.
-- **D142. Loops are stage keys with a fixed limit, and only failures of the agent's work repeat.** The keys are
+- **D142. Loops are stage keys with a fixed limit, and only failures of a stage's own work repeat.** The keys are
   `on_fail`, `max_iterations` and `on_exhausted` on an agent stage, and a loop adds no stage kind. Why: the file order is
   the order of the run, so a loop is a range of it, and a limit written in the file ends a loop that goes wrong.
   Rules: [Loops](workflows-spec.md#loops-slice-4). Rejected: a named label to jump to, which needs syntax and allows a
@@ -1854,8 +1854,9 @@ stages:
   rules and the canvas contract carry the exceptions. A run has a worst case of 100 sessions, checked at load. A build
   skips the slices in a list (3b), so "slices 1 to N" has that exception. Reversible: nested loops can be added without
   changing a released key (D20). A new repeatable reason would change what a released `on_fail` does, so it needs a new
-  key or a version bump.
-- **D143. A gate is a stage kind that waits for a person, writes answers to files, and no script can answer it.** The
+  key or a version bump. D143 adds `REJECTED`, which repeats only on `human_review`, a kind that could not carry
+  `on_fail` before.
+- **D143. A gate is a stage kind that waits for a person, writes answers to files, and no workflow key can answer it.** The
   kinds are `human_review` and `human_input`. Why: a workflow that must stop for a decision needs a stage that costs no
   session and that no param, flag or agent can pass. Rules: [Human gates](workflows-spec.md#human-gates-slice-5).
   Rejected: an approval that a param, flag or environment variable sets, which a script or the author of a pull request

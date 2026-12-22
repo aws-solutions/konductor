@@ -216,7 +216,7 @@ Use "failure" as the status if you could not do the work. List each file you wro
     rules](#rules-for-every-file) (`RESULT_INVALID`);
   - `status` is `failure` (`RESULT_FAILURE`);
   - the session cannot start, exits with a non-zero status, or its owner was ended by a signal (also while a check
-    runs), the repo tool configuration changed, or an ACP permission was denied, or an ACP adapter serves only v2
+    runs), the repo tool configuration changed, or an ACP permission was denied, or an ACP adapter serves only v2, or a gate's answer file cannot be written
     (`SESSION_FAILED`, one code for all of these, with the cause in the stage message, and the denied tool for a denied
     permission);
   - the user asked the run to stop while the stage ran, or before it started (`STOPPED`, see [Stopping a
@@ -803,7 +803,7 @@ the hash when the project sits at or below `$HOME` ([deferred](#deferred-to-a-la
 
 A loop sends a run back to an earlier stage when a stage fails, and repeats the stages in between, up to a limit. A
 build that does not read slice 4 reports `NOT_SUPPORTED_BY_THIS_BUILD` for each key below. The keys belong to agent
-stages, and a loop adds no stage kind. A key only adds (D20), and the canvas edits each key with a control in the same
+stages and, from slice 5, to `human_review` stages. A loop adds no stage kind. A key only adds (D20), and the canvas edits each key with a control in the same
 slice (D13). All three keys carry the tag `4`, because they ship together. A build at slice 4 still skips the slice 3b
 keys.
 
@@ -858,8 +858,8 @@ stages:
   order, and a loop overlaps only an earlier loop that has no diagnostic. The diagnostic is at the `on_fail` of the
   later tail, and the message names the later tail and the first earlier tail it overlaps.
 - **A run has a worst case.** The worst case is the sum, over every stage, of its most passes: the `max_iterations` of
-  its loop for an agent stage in a body, 1 for any other agent stage and 0 for a gate. A worst case over 100 sessions is `LOOP_TOO_LONG`. A file has at
-  most 40 stages, so only a loop can take the total over 100. Only a loop with no diagnostic has a body, and a stage of
+  its loop for an agent stage in a body, 0 for a gate and 1 for any other stage. A worst case over 100 sessions is
+  `LOOP_TOO_LONG`. A file has at most 40 stages, so only a loop can take the total over 100. Only a loop with no diagnostic has a body, and a stage of
   a loop with a diagnostic counts 1. Add the stages in file order. The stage that takes the total over 100 sets the
   position, which is the `on_fail` of its own loop, or of the nearest earlier loop with no diagnostic when it is in no
   body. `flow check` reports it, so no run starts on a file whose worst case is over the cap. The cap bounds sessions,
@@ -872,7 +872,7 @@ stages:
 
 A stage with `on_fail` is a tail. A pass of the tail fails when the stage would be `blocked` with one of these reasons:
 `RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `OUTPUT_MISSING`, `OUTPUT_UNCHANGED` and `CHECK_FAILED`. Each one
-says the agent's work missed the stage's own bar, which another pass can change. `REJECTED` of a `human_review` stage
+says the stage's own work missed its bar, which another pass can change. `REJECTED` of a `human_review` stage
 joins them ([Human gates](#gates-and-loops)). `SESSION_FAILED`, `TIMEOUT` and
 `STOPPED` halt the run at once with no repeat, as they do for any stage. So does a check that cannot start, such as a
 missing program, although its reason is `CHECK_FAILED`. A stage of a body that is not the tail halts the run when it is
@@ -1097,7 +1097,7 @@ stages:
     outputs: { area: SCOPE.md }
   - name: write
     agent: k-developer
-    prompt: Read SCOPE.md and write the feature. If REVIEW-NOTES.md has text, fix what it says.
+    prompt: Read SCOPE.md and write the feature. If REVIEW-NOTES.md exists and has text, fix what it says.
     outputs: { code: src/feature.py }
   - name: approve
     human_review: Read src/feature.py. Approve it, or reject it and say what to fix.
@@ -1107,13 +1107,15 @@ stages:
 ```
 
 - **Stage kind.** `human_review` and `human_input` are stage-kind keys beside `agent`, and a stage has exactly one
-  (`STAGE_KIND_AMBIGUOUS`). Their value is the instruction the person reads. It is shown as plain text, and braces in it
+  (`STAGE_KIND_AMBIGUOUS`). The value is the instruction the person reads. It is shown as plain text, and braces in it
   are literal. A value that is not a string is `WRONG_TYPE`, and an empty or too long one is `INVALID_VALUE`.
-- **Keys a gate takes.** `name`, its kind key, `outcome` and `outputs`, and the loop keys of a `human_review` stage.
+- **Keys a gate takes.** `name`, its kind key, `outcome` (shown with the instruction) and `outputs`, and the loop keys
+  of a `human_review` stage.
   `prompt`, `prompt_file`, `done_when` and `typed_input` are `INVALID_VALUE` at the key's value, because a gate has no
   session.
 - **`human_input` outputs.** `outputs` is required (`MISSING_KEY`, with the suggestion `outputs: { answer: ANSWER.md }`).
-  Each entry is one question, labeled with the output name and asked in file order. At most 8 entries
+  Each entry is one question, asked in file order. The instruction is shown once, and each question is labeled with its
+  output name. At most 8 entries
   (`INVALID_VALUE`). The answer is free text, and each answer goes to the path of its entry.
 - **`human_review` outputs.** Optional, with at most one entry (`INVALID_VALUE`). It is the note file, which holds the
   note the person typed.
@@ -1124,34 +1126,39 @@ stages:
 ### What a gate does
 
 When a gate starts, the stage and the run read `waiting`. The runner starts no session. The owner keeps the workspace
-lock, so another run, a `flow verify` or a canvas start is refused as for any live run. The run waits for one answer:
+lock, so another run, a `flow verify` or a canvas start is refused as for any live run. A gate counts in `<N>` and
+`<M>` of the [stage prompt](#stage-prompts) of an agent stage, and `<earlier>` and `<later>` list it as `name (person)`.
+The run waits for one answer:
 
 - **`human_review`.** The answer is `approve` or `reject`, and an optional note of at most 2048 characters. Approve
   passes the stage. Reject blocks it with the reason `REJECTED`, which halts the run (exit 1) unless the stage has
   `on_fail` and passes left ([below](#gates-and-loops)).
 - **`human_input`.** The answer is one text for each question, at most 2048 characters each. An empty text is an
-  answer. The stage passes once every file is written.
+  answer. No file is written until every answer is accepted, and the stage passes once every file is written.
 - **The files.** The runner writes each answer, and the note when the stage declares one, to its declared path, as the
-  text and one line feed, over a file that is there. The note file is written on approve and on reject, and is empty
-  when no note was typed. A path is written under the [path rules](#rules-for-every-file), never through a link. A
+  text and, when the text is not empty, one line feed, over a file that is there. The note file is written on approve
+  and on reject, and is empty when no note was typed. A path is written under the [path rules](#rules-for-every-file), never through a link. A
   file that cannot be written blocks the stage with `SESSION_FAILED`, which never repeats. The runner wrote these files
   itself, so the evidence rule of [Stage result](#stage-result) does not apply.
-- **Only a person answers.** No key of the file, param, flag, environment variable or agent output answers a gate. A
+- **Only a person answers.** No key of the file, param, flag, environment variable or agent output answers a gate. The
+  fake harness, which is for tests only, takes its answers from its script. A
   run takes its answers where it was started: at the prompt of the terminal that runs `flow run`, or through the canvas
   route below for a run that `flow view` started. A bad answer is refused where it is typed, the stage keeps waiting,
-  and the first good answer wins.
+  and the first good answer wins. A note is offered, and accepted, only when the stage declares a note path.
 - **Time.** A gate waits at most 60 minutes on a monotonic clock. After that the stage is `blocked` with `TIMEOUT` and
   the detail "No answer in 60 minutes.", and the run halts with no repeat. The wait is not part of the 30 minute stage
-  limit and not part of the hour of [Limits](#limits) that the checks of a run share.
+  limit and not part of the hour of [Limits](#limits) that the checks of a run share. A gate in a loop waits at most
+  `max_iterations` times as long.
 - **The terminal.** `flow run` prints the stage name and the instruction, with control and escape characters removed,
-  and asks one question at a time. A `flow run` of a workflow that has a gate, with standard input or output that is
-  not a terminal, exits 64 before it starts anything, and the message names the first gate. End of input at a prompt
-  blocks the stage with `NEEDS_PERSON`. A signal acts as for any stage ([Run, stage and check
-  states](#run-stage-and-check-states)).
+  and asks one question at a time, and writes the prompts to standard error. An answer is one line, and a review takes
+  `approve` or `reject`. After the trust check (exit 77), a `flow run` of a workflow that has a gate, with standard input
+  or output that is not a terminal, exits 64 before it starts anything, and the message names the first gate. The
+  fake harness is exempt. End of input at a prompt blocks the stage with `NEEDS_PERSON`. A signal at a prompt blocks the
+  stage with `SESSION_FAILED` and halts the run, as for a session.
 
 ### Typed text
 
-Text typed at a gate is data. A person's text has at most 2048 characters and holds no control character except tab and
+Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no control character except tab and
 line feed. The runner writes it to the declared file and nowhere else: it reaches no prompt, command, path, environment
 variable or message, and the run state, the events and the logs hold none of it. An agent that reads the file reads it
 as it reads any file an earlier stage left ([Threats](workflows.md#threats)). The run records only who answered
@@ -1165,13 +1172,17 @@ reasons that repeat ([What a failure does](#what-a-failure-does)), so a `human_r
 left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. When the last pass
 is rejected, the stage is `LOOP_EXHAUSTED` with `halt`. The repeat lines of the next pass say `REJECTED` and carry no
 text of the person. An agent that must read the note reads the declared file, and its author writes the path in the
-prompt, because a reference may not name an output of a later stage. A gate is not a session, so it adds 0 to the
-worst case of 100 sessions.
+prompt, because a reference may not name an output of a later stage.
 
 ### Stop, resume, verify and a dead owner
 
-- **Stop.** A stop acts as in [Stopping a run](#stopping-a-run). It ends the wait at the owner's next look: the stage is
-  `blocked` with `STOPPED` and the run `halted`. A stop wins over an answer that the owner has not taken.
+- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked`, and the run reads
+  `running` again once the gate passes. `answered_by` is kept on the stage. A replay adds a missing `waiting` event
+  before the event that follows it.
+- **Stop.** A stop acts as in [Stopping a run](#stopping-a-run), and a `waiting` run counts as `running` in the stop,
+  sweep and `flow verify` rules. The owner looks when the gate starts and at most every 250 milliseconds while it waits,
+  also while a terminal prompt is open. It ends the wait: the stage is `blocked` with `STOPPED` and the run `halted`. A
+  stop wins over an answer that the owner has not taken.
 - **Dead owner.** A `waiting` run whose owner is gone reads `halted`. The sweep treats the `waiting` stage as the stage
   that was running and blocks it with `SESSION_FAILED`.
 - **Resume.** `resumeRun` starts at the first stage that did not pass, so a gate that passed is not asked again and its
@@ -1191,20 +1202,22 @@ worst case of 100 sessions.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
   and an input takes `{ answers: { <output>: <text> } }`, one text for each question. It answers 200 with the run, once
   the owner has taken the answer. It answers 404 for an unknown run or stage, 400 `bad_request` for a body of the wrong
-  shape, 422 `bad_answer` for a text over a limit, a control character, a missing or unknown question or a body for the
+  shape, 422 `bad_answer` for a text over a limit, a control character, a missing or unknown question, a `note` for a stage with no note path or a body for the
   other kind, 409 `not_waiting` when the stage is not waiting, and 409 `not_this_server` when this server did not start
-  the run, as for typed input. `capabilities` lists `answerStage`, and a client that does not find it draws no form.
+  the run, as for typed input. `capabilities` lists `answerStage`. A waiting stage carries `answer_open`, true when this server can take the answer, and
+  a client draws the form only when it is true. The route checks the body, the run, the stage, `not_waiting`,
+  `not_this_server` and then the answer, and answers 409 `not_waiting` when a stop or the end of the owner came first.
 - The canvas API contract takes the next minor version. It carries the two keys and the `waiting` status of a run and
-  of a stage, `wait_ends_at` on a waiting stage, `answered_by` on a stage, the reasons `REJECTED` and `NEEDS_PERSON`,
+  of a stage, `wait_ends_at` and `answer_open` on a waiting stage, `answered_by` on a stage, the reasons `REJECTED` and `NEEDS_PERSON`,
   the operation `answerStage` with its codes, and the stage `kind` values `human_review` and `human_input`. Every
   passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is
   `running`, `waiting` or `blocked`, a run is `waiting` while a stage waits, the list of statuses, the replay of events
-  into the state of `getRun`, the dead-owner sweep and a stop between two stages.
+  into the state of `getRun`, the stop and dead-owner rules and a stop between two stages.
 - **Older programs.** A program from before the version reads a run whose state holds `waiting`, `REJECTED` or
   `NEEDS_PERSON` as unreadable, as it does for `STOPPED` (contract 1.17.13). Versions are not mixed on one workspace
   while a run with a gate exists.
 
-### Why this shape
+### Why gates take this shape
 
 - **A gate is a stage kind.** The file order is the order of the run, so a gate needs no new syntax. A gate has no
   session, so it takes no prompt and no checks.
