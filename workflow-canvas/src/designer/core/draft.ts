@@ -607,6 +607,25 @@ export function setLoop(
   };
 }
 
+/** Why a stage list cannot stand: a loop whose entry comes after its tail. */
+export const LOOP_ORDER_ERROR =
+  'A loop must go back to its own stage or an earlier one, so this move would break the loop of';
+
+/** Why the stages cannot stand in this order, or `undefined` when they can. */
+export function loopOrderBlocker(
+  stages: readonly DraftStage[],
+): string | undefined {
+  const tail = stages.find((stage, index) => {
+    const entry = stage.loop?.entry;
+    return (
+      entry !== undefined && stages.findIndex(({ id }) => id === entry) > index
+    );
+  });
+  return tail === undefined
+    ? undefined
+    : `${LOOP_ORDER_ERROR} \`${tail.name}\`.`;
+}
+
 /** The loop keys of a stage as the file would write them, with the entry by name. */
 export function loopKeysOf(
   draft: Draft,

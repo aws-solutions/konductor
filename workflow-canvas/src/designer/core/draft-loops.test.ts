@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   draftOf,
   loopKeysOf,
+  loopOrderBlocker,
+  moveStage,
   removeStage,
   renameStage,
   setLoop,
@@ -39,5 +41,14 @@ describe('the loop of a draft stage', () => {
     expect(loopKeysOf(cleared, cleared.stages[1]!)).toEqual({});
     const gone = removeStage(looping(), 's1');
     expect(gone.stages[0]?.loop).toBeUndefined();
+  });
+
+  it('says a move that puts the entry after its tail would break the loop', () => {
+    const draft = looping();
+    expect(loopOrderBlocker(draft.stages)).toBeUndefined();
+    const moved = moveStage(draft, 's1', 1);
+    expect(loopOrderBlocker(moved.stages)).toMatch(
+      /break the loop of `review`/,
+    );
   });
 });

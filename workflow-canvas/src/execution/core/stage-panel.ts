@@ -51,10 +51,6 @@ export function stagePanelView(
   };
 }
 
-/**
- * The output paths and `done_when` ids that `view` declares for `stage`, or
- * `undefined` for a stage it does not have.
- */
 /** The passes a loop takes when the file sets no `max_iterations`. */
 const DEFAULT_PASSES = 3;
 
@@ -81,6 +77,10 @@ export function stageLoopPasses(
   return undefined;
 }
 
+/**
+ * The output paths and `done_when` ids that `view` declares for `stage`, or
+ * `undefined` for a stage it does not have.
+ */
 export function stageDeclared(
   view: WorkflowView,
   stage: string,

@@ -4,6 +4,7 @@ import {
   doneWhenIds,
   linkOutput,
   loopKeysOf,
+  loopOrderBlocker,
   moveStage,
   outputLinkPromptError,
   sameStages,
@@ -105,7 +106,7 @@ export function moveBlocker(
   if (blocked !== undefined) return blocked;
   const draft = moveStage(state.draft, id, to);
   if (draft === state.draft) return undefined;
-  const order = orderBlocker(draft.stages);
+  const order = orderBlocker(draft.stages) ?? loopOrderBlocker(draft.stages);
   if (order !== undefined) return order;
   const written = writtenOf({ ...state, draft });
   return written.ok ? undefined : written.reason;
