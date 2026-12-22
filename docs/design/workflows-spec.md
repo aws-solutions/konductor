@@ -1114,7 +1114,7 @@ stages:
   (`STAGE_KIND_AMBIGUOUS`). The value is the instruction the person reads. It is shown as plain text, and braces in it
   are literal. A value that is not a string is `WRONG_TYPE`, and an empty or too long one, or one with a character that [Typed text](#typed-text) refuses, is `INVALID_VALUE`.
 - **Keys a gate takes.** `name`, its kind key, `outcome` (shown with the instruction) and `outputs`, and the loop keys
-  of a `human_review` stage. `prompt`, `prompt_file`, `done_when` and `typed_input` are `INVALID_VALUE` at the key's value, because a gate has no
+  of a `human_review` stage. Any other stage key except a second stage-kind key, such as `prompt`, `prompt_file`, `done_when` or `typed_input`, is `INVALID_VALUE` at the key's value, because a gate has no
   session.
 - **`human_input` outputs.** `outputs` is required (`MISSING_KEY`, with the suggestion `outputs: { answer: ANSWER.md }`), and an empty map is
   `INVALID_VALUE`.
@@ -1122,7 +1122,7 @@ stages:
   `INVALID_VALUE`, at the second path. The instruction is shown once, and each question is labeled with its
   output name and its path. At most 8 entries
   (`INVALID_VALUE`). The answer is free text, and each answer goes to the path of its entry.
-- **Output paths.** A gate output path whose first segment is `.git` or `.konductor`, compared without regard to case, is `INVALID_VALUE`.
+- **Output paths.** A gate output path whose first segment is `.git` or `.konductor`, compared without regard to case, or one with a character that [Typed text](#typed-text) refuses, is `INVALID_VALUE`.
 - **`human_review` outputs.** Optional, with at most one entry (`INVALID_VALUE`). It is the note file, which holds the
   note the person typed.
 - **Loop keys.** `on_fail`, `max_iterations` and `on_exhausted` are allowed on `human_review` and are `INVALID_VALUE` on
@@ -1169,7 +1169,7 @@ The run waits for one answer:
 
 ### Typed text
 
-The trust question shows a gate's instruction as the text of its stage, and its output paths. Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no character of Unicode category Cc other than tab and line feed, and none of U+061C, U+200E, U+200F, U+202A
+Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no character of Unicode category Cc other than tab and line feed, and none of U+061C, U+200E, U+200F, U+202A
 to U+202E and U+2066 to U+2069. The runner writes it to the declared file and nowhere else: it reaches no prompt, command, path, environment
 variable or message, and the run state, the events and the logs hold none of it. An agent that reads the file reads it
 as it reads any file an earlier stage left ([Threats](workflows.md#threats)). The run records only who answered
@@ -1180,7 +1180,7 @@ no identity. A gate changes no trust rule, and the key text is part of the workf
 
 A body may hold gates. Each pass of the body asks its gates again and writes their files again. `REJECTED` joins the
 reasons that repeat ([What a failure does](#what-a-failure-does)), so a `human_review` tail that is rejected with passes
-left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run. When the last pass
+left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run. A body of gates only is allowed. When the last pass
 is rejected, the stage is `LOOP_EXHAUSTED` with `halt`. The repeat lines of the next pass say `REJECTED` and carry no
 text of the person. An agent that must read the note reads the declared file, and its author writes the path in the
 prompt, because a reference may not name an output of a later stage.

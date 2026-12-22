@@ -1345,7 +1345,7 @@ the release-binary test asserts slice 4 until 5n.
   `workflow-canvas/src/api/http-api.test.ts`) move to a stage-kind
   key that stays unsupported, such as `uses`.
 - **Needs:** 4f.
-- **Tests:** unit: a gate output path under `.git` or `.konductor`, in any letter case, the exit 64 of `flow run` and the 422 of `startRun` and `resumeRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
+- **Tests:** unit: a gate output path under `.git` or `.konductor`, in any letter case, or with a bidirectional control character, the exit 64 of `flow run` and the 422 of `startRun` and `resumeRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
   and a worst case with gates in a body.
 - **Demo:** `flow check` says ok on the example file and prints a code on each broken file.
 
@@ -1371,7 +1371,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5d: The wait in the runner
 
 - **Adds:** a port for the answer, with the 60 minute wait on the clock port, the stop look every 250 milliseconds,
-  and fake scripts that carry answers (until 5g a deferred gate is blocked with `NEEDS_PERSON`), passed as `--fake-script` or `KONDUCTOR_FAKE_SCRIPT` as for any fake run. A script has one entry for each gate,
+  and fake scripts that carry answers (until 5g a deferred gate, and until 5e a `human_input` gate, is blocked with `NEEDS_PERSON`), passed as `--fake-script` or `KONDUCTOR_FAKE_SCRIPT` as for any fake run. A script has one entry for each gate,
   the stage name with the fields of the route body or `defer: true`, and an entry may be a list of bodies used in pass
   order with the last one repeating. Approve and reject without a loop.
 - **Needs:** 5a, 5c.
@@ -1439,7 +1439,8 @@ the release-binary test asserts slice 4 until 5n.
 - **Adds:** the route on the real server, the lift of 5a's refusal on `startRun` and `resumeRun`, a gate that waits for the route in any run that `flow view` started (a deferred fake gate is the test aid, and the
   hand check of 5n covers a real harness), with its codes, `not_this_server`, `answer_open`, a 404 `no_output` for
   `getStageOutput` of a gate, `stopRun` and `resumeRun` that read `waiting` as `running`, `waiting` in `getRun`, `getRunEvents` and
-  `listRuns` and the capability.
+  `listRuns`, the capability, and the core view of a gate stage (`kind`, the instruction, `outputs`) with the
+  `stage_fields` entries of both kinds on the real server, served by `getWorkflow`, `saveWorkflow` and `checkWorkflow`.
 - **Needs:** 5e, 5h, 5i.
 - **Tests:** the stub suite against the real server, and a test that the route takes an answer only from the server
   that started the run.
@@ -1447,9 +1448,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5k: Designer controls
 
-- **Adds:** the core view of a gate stage (`kind`, the instruction, `outputs`) and the `stage_fields` entries of both kinds on the
-  real server, served by `getWorkflow`, `saveWorkflow` and `checkWorkflow`, with a stub-suite case that saves and reads
-  back a gate, the kind choice, the instruction field, the question list, the note path, the loop controls for a review and
+- **Adds:** a stub-suite case that saves and reads back a gate, the kind choice, the instruction field, the question list, the note path, the loop controls for a review and
   the gate mark in the graph. The Designer keeps every other byte of the file when it writes the keys.
 - **Needs:** 5i.
 - **Tests:** Playwright: add each gate, edit its fields, set the loop controls on a review, and see no loop control on
