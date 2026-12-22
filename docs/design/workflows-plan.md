@@ -1344,7 +1344,7 @@ the release-binary test asserts slice 4 until 5n.
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs`) move to a stage-kind
   key that stays unsupported, such as `uses`.
 - **Needs:** 4f.
-- **Tests:** unit: a gate output path under `.git` or `.konductor`, in any letter case, or with a bidirectional control character, the exit 64 of `flow run` and the 422 of `startRun` and `resumeRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
+- **Tests:** unit: a gate output path under `.git` or `.konductor`, in any letter case, or with a bidirectional control character, the exit 64 of `flow run` and the 422 of `startRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
   and a worst case with gates in a body.
 - **Demo:** `flow check` says ok on the example file and prints a code on each broken file.
 
@@ -1370,7 +1370,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5d: The wait in the runner
 
 - **Adds:** a port for the answer, with the 60 minute wait on the clock port, the stop look every 250 milliseconds,
-  and fake scripts that carry answers (until 5g, or 5j for a run that `flow view` started, a deferred gate is blocked with `NEEDS_PERSON`, and until 5e so is a
+  and fake scripts that carry answers (until 5g, or 5j for a run that `flow view` started, a gate that would wait for a person is blocked with `NEEDS_PERSON`, and until 5e so is a
   `human_input` gate or a review with a note path), passed as `--fake-script` or `KONDUCTOR_FAKE_SCRIPT` as for any fake run. A script has one entry for each gate,
   the stage name with the fields of the route body or `defer: true`, and an entry may be a list of bodies used in pass
   order with the last one repeating. Approve and reject without a loop.
@@ -1418,7 +1418,7 @@ the release-binary test asserts slice 4 until 5n.
 - **Needs:** 5f.
 - **Tests:** a resume with a kept gate and with a gate that was waiting when the run halted, `flow verify` with a gate
   in the file, and a trust record that is unchanged.
-- **Demo:** a test calls the engine's resume entry, below the route refusal, on the fake harness and sees the kept gate
+- **Demo:** a test calls the engine's resume entry on the fake harness and sees the kept gate
   skipped.
 
 ### 5i: Contract and stub run model
