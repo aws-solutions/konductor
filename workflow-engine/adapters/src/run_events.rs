@@ -20,14 +20,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use workflow_core::events::{
-    console_text, from_line, missing, to_line, ConsoleTap, ConsoleTaps, Event, EventBody, Progress,
-    CONSOLE_KEEP_MS, MAX_CONSOLE_LINES, MAX_SEQ,
+    console_text, from_line, loop_spans, missing_with_loops, to_line, ConsoleTap, ConsoleTaps,
+    Event, EventBody, LoopSpan, Progress, CONSOLE_KEEP_MS, MAX_CONSOLE_LINES, MAX_SEQ,
 };
 use workflow_core::ports::{Clock, PortError};
 use workflow_core::run::{whole_second, Run};
 
 #[cfg(unix)]
 use crate::run_store::PRIVATE_FILE;
+use crate::run_store::{read_regular, WORKFLOW_FILE};
 
 /// The file in each run folder that holds its events.
 pub const EVENTS_FILE: &str = "events.jsonl";
@@ -238,16 +239,17 @@ pub(crate) fn append_missing(
     let lock = append_lock(run_id);
     let _guard = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let to = Progress::from_run(run);
+    let loops = run_loop_spans(dir);
     // A first look that makes no file, so a run with nothing to add leaves no empty log.
     let seen = read_log(&path, true)?;
-    if missing(&Progress::replay(&seen.events), &to).is_empty() {
+    if missing_with_loops(&Progress::replay(&seen.events), &to, &loops).is_empty() {
         return Ok(());
     }
     // The look is taken again under the file lock, in case another process wrote since.
     let mut file = open_locked(&path)?;
     let log = read_open(&file, true)?;
     let mut progress = Progress::replay(&log.events);
-    let bodies = missing(&progress, &to);
+    let bodies = missing_with_loops(&progress, &to, &loops);
     let mut size = log.len;
     let mut last = log.events.last().map_or(0, |event| event.seq);
     // A cut last line gets its newline first, so the next event is not glued to it.
@@ -290,6 +292,18 @@ pub(crate) fn append_missing(
         }
     }
     Ok(())
+}
+
+/// The loops of the workflow kept in the run folder `dir`, so the events of a stage in a loop body carry its pass. A
+/// copy that cannot be read gives none, and the log then gets no pass and no repeat event.
+pub(crate) fn run_loop_spans(dir: &Path) -> Vec<LoopSpan> {
+    match read_regular(
+        &dir.join(WORKFLOW_FILE),
+        workflow_core::limits::MAX_FILE_BYTES as u64,
+    ) {
+        Ok(Some(text)) => loop_spans(&text),
+        _ => Vec::new(),
+    }
 }
 
 /// How many runs may hold console lines at once.

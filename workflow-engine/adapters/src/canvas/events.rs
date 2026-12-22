@@ -18,7 +18,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::{Duration, Instant};
 
-use workflow_core::events::{missing, to_line, Event, EventBody, Progress, MAX_SEQ};
+use workflow_core::events::{missing_with_loops, to_line, Event, EventBody, Progress, MAX_SEQ};
 use workflow_core::json::{self, Json};
 use workflow_core::ports::{Claim, LockRecord, RunLock};
 use workflow_core::run::{Run, RunStatus, StageStatus};
@@ -311,7 +311,8 @@ fn heal(shared: &Shared, store: &FileRunStore, run: &Run) -> Result<(), ApiError
         return Ok(());
     }
     let log = store.read_events(&run.run_id).map_err(io_error)?;
-    if missing(&Progress::replay(&log), &Progress::from_run(run)).is_empty() {
+    let loops = store.loop_spans(run);
+    if missing_with_loops(&Progress::replay(&log), &Progress::from_run(run), &loops).is_empty() {
         return Ok(());
     }
     let Some(_quiet) = quiet(shared) else {

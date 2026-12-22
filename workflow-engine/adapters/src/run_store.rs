@@ -125,6 +125,13 @@ impl FileRunStore {
         append_missing(&dir, run_id, &run, &*self.sink, SystemClock.now_ms())
     }
 
+    /// The loops of the workflow kept for `run`, for the catch-up of its log. A run whose copy cannot be read has none.
+    pub fn loop_spans(&self, run: &Run) -> Vec<workflow_core::events::LoopSpan> {
+        self.run_dir(&run.run_id)
+            .map(|dir| crate::run_events::run_loop_spans(&dir))
+            .unwrap_or_default()
+    }
+
     /// The events in the log of a run, in file order. A line that is not an event is skipped, and so is one whose
     /// number does not rise. A run with no log has none, and a link, a pipe or a file over 1 MiB is an error.
     pub fn read_events(&self, run_id: &str) -> Result<Vec<Event>, PortError> {

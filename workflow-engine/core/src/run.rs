@@ -193,6 +193,14 @@ impl Run {
         self.session_group = None;
     }
 
+    /// Ends the run as `halted` at `now_ms` with no stage changed: a stage is already `blocked`.
+    pub fn end_halted(&mut self, now_ms: u64) {
+        self.status = RunStatus::Halted;
+        self.finished_at = Some(whole_second(now_ms));
+        self.exit_code = Some(HALTED_EXIT_CODE);
+        self.session_group = None;
+    }
+
     /// Ends the run as `passed` at `now_ms`.
     pub fn pass(&mut self, now_ms: u64) {
         self.status = RunStatus::Passed;

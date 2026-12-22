@@ -238,11 +238,15 @@ pub(crate) fn now_ms(project: &Project) -> u64 {
 pub struct Blocked {
     pub reason: Reason,
     pub detail: String,
+    /// The ids of the checks that ran and failed, in the order of `done_when`.
+    pub failed: Vec<String>,
+    /// Whether a loop may repeat the stage for this: only checks that ran and failed, and nothing that ended the checks.
+    pub repeats: bool,
 }
 
 /// Runs the checks of `stage` in order and stops at the first that does not pass, as the gate of the stage (spec: "Run,
-/// stage and check states"). Each check that passes is `verified` and the state is written at once. A check that does
-/// not pass stays `deferred`. The outer `Err` is a state that could not be written.
+/// stage and check states"). Each check that passes is `verified` and the state is written at once. A check that ran and
+/// failed is `deferred`. The outer `Err` is a state that could not be written.
 pub fn gate_stage(
     stage: &Stage,
     workflow: &Workflow,
@@ -251,19 +255,54 @@ pub fn gate_stage(
     store: &mut dyn RunStore,
     budget: &mut CheckBudget,
 ) -> Result<Result<(), Blocked>, PortError> {
+    gate_checks(stage, workflow, run, project, store, budget, false)
+}
+
+/// [`gate_stage`] for the tail of a loop: a check that fails does not stop the others, so the ids of every failed check
+/// are known. A check that cannot start or hits its limit, a stop and a session failure still end the remaining checks,
+/// and the stage then does not repeat (spec: "What a failure does").
+pub fn gate_tail(
+    stage: &Stage,
+    workflow: &Workflow,
+    run: &mut Run,
+    project: &mut Project,
+    store: &mut dyn RunStore,
+    budget: &mut CheckBudget,
+) -> Result<Result<(), Blocked>, PortError> {
+    gate_checks(stage, workflow, run, project, store, budget, true)
+}
+
+fn gate_checks(
+    stage: &Stage,
+    workflow: &Workflow,
+    run: &mut Run,
+    project: &mut Project,
+    store: &mut dyn RunStore,
+    budget: &mut CheckBudget,
+    every: bool,
+) -> Result<Result<(), Blocked>, PortError> {
+    let mut failed: Vec<(String, String)> = Vec::new();
+    let ended = |reason, detail: String, failed: &[(String, String)]| Blocked {
+        reason,
+        detail,
+        failed: failed.iter().map(|(id, _)| id.clone()).collect(),
+        repeats: false,
+    };
     for id in ids_to_run(stage) {
         let Some(check) = workflow.intent.accept.iter().find(|c| c.id == id) else {
-            return Ok(Err(Blocked {
-                reason: Reason::CheckFailed,
-                detail: format!("check {id}: the workflow has no such check"),
-            }));
+            return Ok(Err(ended(
+                Reason::CheckFailed,
+                format!("check {id}: the workflow has no such check"),
+                &failed,
+            )));
         };
         // Only a `run` check spends the time of the run, so a `file` check is still judged when it is gone.
         if budget.left_ms == 0 && matches!(check.kind, CheckKind::Run(_)) {
-            return Ok(Err(Blocked {
-                reason: Reason::Timeout,
-                detail: format!("check {id}: not started, the checks of this run used their time"),
-            }));
+            return Ok(Err(ended(
+                Reason::Timeout,
+                format!("check {id}: not started, the checks of this run used their time"),
+                &failed,
+            )));
         }
         let per_check = project
             .checks
@@ -285,24 +324,51 @@ pub fn gate_stage(
         budget.left_ms = budget
             .left_ms
             .saturating_sub(now_ms(project).saturating_sub(begun));
-        let blocked = |reason, what: &str| Blocked {
-            reason,
-            detail: format!("check {id}: {what}"),
-        };
+        let detail = |what: &str| format!("check {id}: {what}");
         match end {
             CheckEnd::Passed => {
                 run.checks.insert(id.to_string(), CheckState::Verified);
                 store.write_state(&run.run_id, &run.to_text())?;
             }
-            CheckEnd::Failed(why) | CheckEnd::NotStarted(why) => {
-                return Ok(Err(blocked(Reason::CheckFailed, &why)));
+            CheckEnd::Failed(why) => {
+                // The state of a check is that of the last time it ran, so a check that passed on an earlier pass and
+                // fails now is `deferred` again.
+                run.checks.insert(id.to_string(), CheckState::Deferred);
+                failed.push((id.to_string(), detail(&why)));
+                if !every {
+                    break;
+                }
             }
-            CheckEnd::TimedOut(why) => return Ok(Err(blocked(Reason::Timeout, &why))),
+            CheckEnd::NotStarted(why) => {
+                return Ok(Err(ended(Reason::CheckFailed, detail(&why), &failed)));
+            }
+            CheckEnd::TimedOut(why) => {
+                return Ok(Err(ended(Reason::Timeout, detail(&why), &failed)))
+            }
             CheckEnd::Interrupted => {
-                return Ok(Err(blocked(Reason::SessionFailed, "interrupted")));
+                return Ok(Err(ended(
+                    Reason::SessionFailed,
+                    detail("interrupted"),
+                    &failed,
+                )));
             }
-            CheckEnd::Stopped => return Ok(Err(blocked(Reason::Stopped, "stopped"))),
+            CheckEnd::Stopped => {
+                return Ok(Err(ended(Reason::Stopped, detail("stopped"), &failed)));
+            }
         }
     }
-    Ok(Ok(()))
+    if failed.is_empty() {
+        return Ok(Ok(()));
+    }
+    let detail = failed
+        .iter()
+        .map(|(_, line)| line.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    Ok(Err(Blocked {
+        reason: Reason::CheckFailed,
+        detail,
+        failed: failed.into_iter().map(|(id, _)| id).collect(),
+        repeats: true,
+    }))
 }

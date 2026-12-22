@@ -29,6 +29,9 @@
 //!   as the file it replaces. `writes` makes the fake harness write files, so a script is code you run, and it needs
 //!   [`FakeHarness::with_root`].
 //!
+//! A stage's entry may also be a list of such objects, one for each pass of a stage that a loop repeats: the first is
+//! the first session of the stage, the next the second, and the last is used again for every later session.
+//!
 //! A stage with no entry is a session that could not start.
 
 use std::collections::BTreeMap;
@@ -90,7 +93,10 @@ impl Entry {
 /// The scripted sessions, by stage name.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Script {
+    /// The first session of each stage.
     pub stages: BTreeMap<String, Entry>,
+    /// The sessions after the first, by stage name, for a stage whose entry is a list. The last is used again.
+    pub later: BTreeMap<String, Vec<Entry>>,
 }
 
 impl Script {
@@ -118,8 +124,19 @@ impl Script {
         };
         let mut script = Script::default();
         for (name, entry) in stages {
-            let entry = parse_entry(entry).map_err(|why| format!("stage `{name}` {why}"))?;
-            script.stages.insert(name.clone(), entry);
+            let mut entries = match entry {
+                Json::Array(list) if !list.is_empty() => list.iter().collect::<Vec<_>>(),
+                Json::Array(_) => return Err(format!("stage `{name}` has an empty list")),
+                entry => vec![entry],
+            }
+            .into_iter()
+            .map(|entry| parse_entry(entry).map_err(|why| format!("stage `{name}` {why}")))
+            .collect::<Result<Vec<_>, _>>()?;
+            let first = entries.remove(0);
+            script.stages.insert(name.clone(), first);
+            if !entries.is_empty() {
+                script.later.insert(name.clone(), entries);
+            }
         }
         Ok(script)
     }
@@ -292,6 +309,8 @@ pub struct FakeHarness {
     root: Option<PathBuf>,
     stop: Option<StopCheck>,
     stop_poll: Duration,
+    /// How many sessions of each stage have started, by stage name.
+    started: BTreeMap<String, usize>,
 }
 
 impl FakeHarness {
@@ -303,6 +322,22 @@ impl FakeHarness {
             root: None,
             stop: None,
             stop_poll: STOP_POLL,
+            started: BTreeMap::new(),
+        }
+    }
+
+    /// The entry for the next session of `stage`: the first, then each later one in turn, then the last again.
+    fn next_entry(&mut self, stage: &str) -> Option<Entry> {
+        let count = self.started.entry(stage.to_string()).or_default();
+        let nth = *count;
+        *count += 1;
+        let first = self.script.stages.get(stage)?;
+        if nth == 0 {
+            return Some(first.clone());
+        }
+        match self.script.later.get(stage) {
+            Some(later) => later.get(nth - 1).or(later.last()).cloned(),
+            None => Some(first.clone()),
         }
     }
 
@@ -350,9 +385,10 @@ impl FakeHarness {
 
 impl Harness for FakeHarness {
     fn run_session(&mut self, session: &Session) -> SessionOutcome {
-        let Some(entry) = self.script.stages.get(session.stage) else {
+        let Some(entry) = self.next_entry(session.stage) else {
             return ended(SessionEnd::NotStarted);
         };
+        let entry = &entry;
         if self.stop.as_ref().is_some_and(StopCheck::look) {
             return ended(SessionEnd::Stopped);
         }
