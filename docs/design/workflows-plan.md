@@ -1434,7 +1434,7 @@ the release-binary test asserts slice 4 until 5n.
 
 - **Adds:** the route on the real server, the lift of 5a's refusal on `startRun`, a gate that waits for the route in any run that `flow view` started (a deferred fake gate is the test aid, and the
   hand check of 5n covers a real harness), with its codes, the existing `not_this_server`, `answer_open`, a 404 `no_output` for
-  `getStageOutput` of a gate, `stopRun` and `resumeRun` that read `waiting` as `running`, `waiting` in `getRun`, `getRunEvents` and
+  `getStageOutput` of a gate, `stopRun` and `resumeRun` that read `waiting` as `running`, `waiting` and the fields of a waiting stage (`kind`, `instruction`, `outcome`, questions, note path) in `getRun`, `waiting` in `getRunEvents` and
   `listRuns`, the capability.
 - **Needs:** 5e, 5h, 5i.
 - **Tests:** the stub suite against the real server, and a test that the route takes an answer only from the server

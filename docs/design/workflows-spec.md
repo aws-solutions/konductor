@@ -224,7 +224,7 @@ Use "failure" as the status if you could not do the work. List each file you wro
     run](#stopping-a-run)). A stop wins over a result: a session that was ended for a stop blocks its stage even when
     its last message holds a success line, and a `done_when` check that was ended for a stop blocks it too;
   - a loop's last pass failed (`LOOP_EXHAUSTED`, see [the loop rules](#what-a-failure-does));
-  - a person rejected a gate (`REJECTED`), or input ended at the prompt of one, a fake script has no usable entry for it, or its prompt opened with no terminal in the foreground (`NEEDS_PERSON`, see [Human gates](#what-a-gate-does));
+  - a person rejected a gate (`REJECTED`), or input ended at the prompt of one, a fake script has no usable entry for it, a deferred gate has no terminal, or its prompt opened with no terminal in the foreground (`NEEDS_PERSON`, see [Human gates](#what-a-gate-does));
   - the harness reports that the session timed out, or one of the stage's checks is ended at its limit, or a gate waited 60 minutes with no answer (`TIMEOUT`, see
     [Limits](#limits) and [Human gates](#what-a-gate-does)). A check is a command that the engine starts and kills at the limit, so the verdict is the
     engine's own kill and not a late clock comparison.
@@ -1156,7 +1156,7 @@ The run waits for one answer:
   route below for a run that `flow view` started. A bad answer is refused where it is typed, the stage keeps waiting, and
   the first good answer wins. A note is offered, and accepted, only when the stage declares a note path.
 - **The fake harness.** The fake harness is for tests only. It takes each gate's answer from its script, unless the script defers the gate to a person. A deferred gate waits where the run was started, as above, and a `flow run` with no terminal blocks it with
-  `NEEDS_PERSON`. A script entry is usable when it names the gate and its answer passes the checks of a typed one, and a gate with no
+  `NEEDS_PERSON`. An entry that does not defer is usable when it names the gate and its answer passes the checks of a typed one, and a gate with no
   usable entry is blocked with `NEEDS_PERSON`.
 - **Time.** A gate waits at most 60 minutes on a monotonic clock. After that the stage is `blocked` with `TIMEOUT` and
   the detail "No answer in 60 minutes.", and the run halts with no repeat. The wait is not part of the 30 minute stage
@@ -1184,16 +1184,16 @@ no identity. A gate changes no trust rule, and the key text is part of the workf
 
 A body may hold `human_review` stages. Each pass of the body asks them again and writes their files again. `REJECTED` joins the
 reasons that repeat ([What a failure does](#what-a-failure-does)), so a `human_review` tail that is rejected with passes
-left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run. A body of reviews only is allowed. When the last pass
+left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run. A body of reviews only is allowed, and a rejection there asks again until the last pass or a stop. When the last pass
 is rejected, the stage is `LOOP_EXHAUSTED` with `halt`. The repeat lines of the next pass say `REJECTED` and carry no
 text of the person. An agent that must read the note reads the declared file, and its author writes the path in the
 prompt, because a reference may not name an output of a later stage.
 
 ### Stop, resume, verify and a dead owner
 
-- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is decided before it asks a person, by the path check, the script entry or a deferred gate with no terminal,
+- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is decided before it asks a person, by the path check, a stop seen at the start, the script entry or a deferred gate with no terminal,
   logs `blocked` only and sets no `wait_ends_at`; a prompt that opens with no terminal, or reaches end of input, comes
-  after `waiting`; a scripted answer logs `passed` only), and the run reads
+  after `waiting`; a scripted answer logs `passed` or `blocked` only), and the run reads
   `running` again once the gate passes. `wait_ends_at` is kept on the stage once it has waited, until a loop reset clears it, and not on a gate kept by a resume. A
   replay adds a missing `waiting` event only for a stage that has `wait_ends_at`.
 - **Stop.** A stop acts as in [Stopping a run](#stopping-a-run), and a `waiting` run counts as `running` in the stop,
@@ -1209,8 +1209,9 @@ prompt, because a reference may not name an output of a later stage.
 
 ### Gate canvas
 
-- The Designer adds a stage of kind Agent, Human review or Human input. Human input is not offered for a stage in a loop body. Changing the kind removes the keys the new kind
-  does not take, and `on_exhausted: continue` and any output after the first when the new kind is Human review. A gate has a text field for the instruction, a
+- The Designer adds a stage of kind Agent, Human review or Human input. Human input is not offered for a stage in a loop body. Changing the kind to a gate clears `outputs` and the keys the
+  new kind does not take, and Human input starts with the suggested `answer: ANSWER.md`. The `on_fail` choice of a review offers no
+  target whose body holds a Human input stage. A gate has a text field for the instruction, a
   list of questions for `human_input` (an output name and a path each, at most 8), and an optional note path for
   `human_review`, written as `note: <path>` or under the name the file already has. The loop controls show for `human_review` only, and `on_exhausted` offers `halt` alone.
 - The graph draws a gate with a person mark. A reject loop is the back edge of slice 4.
@@ -1226,7 +1227,7 @@ prompt, because a reference may not name an output of a later stage.
   and an input takes `{ answers: { <output>: <text> } }`, one text for each question. The route checks, in this order: a
   body that has neither shape, or both, or an unknown key (400 `bad_request`), the run and the stage (404), that the stage is a waiting gate (409
   `not_waiting`), that the body has the shape of the gate's kind (400 `bad_request`), that this server started the run
-  (409 `not_this_server`), and the answer (422 `bad_answer` for a text that [Typed text](#typed-text) refuses, a
+  (403 `not_this_server`), and the answer (422 `bad_answer` for a text that [Typed text](#typed-text) refuses, a
   `decision` other than `approve` or `reject`, a missing or unknown question, or a `note` for a stage with no note
   path). It answers 200 with the run once the owner has taken the answer. If a stop or the end of the owner comes first, the
   stage has stopped waiting and the answer is 409 `not_waiting`, the one meaning of that code. The owner takes the
@@ -1234,7 +1235,7 @@ prompt, because a reference may not name an output of a later stage.
   keeps the typed text after a 409 and reads the run again. `capabilities` lists `answerStage`. A waiting stage carries
   `answer_open`, true when this server can take the answer, and a client draws the form only when it is true.
 - The canvas API contract takes the next minor version. It carries the two keys and the `waiting` status of a run and
-  of a stage, `wait_ends_at` on a stage that has waited (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `kind`, `instruction`, `outcome`, the question names and paths and the note path of a review on a waiting stage (the form draws from them, not from
+  of a stage, `wait_ends_at` on a stage that has waited (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `kind` on every `Stage` and `RunStage`, and `instruction`, `outcome`, the question names and paths and the note path of a review on a waiting `RunStage` (the form draws from them, not from
   the file as stored), `Stage.agent` required only when `kind` is `agent`, the reasons `REJECTED` and `NEEDS_PERSON`,
   the operation `answerStage` with its codes, `stage_fields` entries and the stage `kind` values `human_review` and `human_input`. Every
   passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is
@@ -1265,7 +1266,7 @@ prompt, because a reference may not name an output of a later stage.
 | Code           | Kind         | Raised when                                                            |
 | -------------- | ------------ | ---------------------------------------------------------------------- |
 | `REJECTED`     | stage reason | A person rejected a `human_review` stage                               |
-| `NEEDS_PERSON` | stage reason | Input ended at a terminal prompt of a gate, a fake script has no usable entry, or a prompt opened with no terminal in the foreground |
+| `NEEDS_PERSON` | stage reason | Input ended at a terminal prompt of a gate, a fake script has no usable entry, a deferred gate has no terminal, or a prompt opened with no terminal in the foreground |
 | `not_waiting`  | route error  | `answerStage` names a stage that is not a waiting gate, including one that stopped waiting |
 | `bad_answer`   | route error  | `answerStage` has a text that Typed text refuses, a bad `decision`, a missing or unknown answer, or a note with no note path |
 
@@ -1590,7 +1591,7 @@ needs the changes below.
 - **Run stages.** `RunStage` gains `reason`, present when the stage is `blocked`. It is a stable upper snake case code
   (D4): the reasons named under [Stage result](#stage-result) and [Limits](#limits), `LOOP_EXHAUSTED`, and `STOPPED` (contract 1.17.13,
   see [Stopping a run](#stopping-a-run)). `RunStage` also gains `outputs`, the project-relative paths that a passed
-  stage reported, and `[]` for every other stage. A `passed` `stage_state` event carries the same list (contract 1.17.11,
+  stage reported (for a gate, the paths it wrote), and `[]` for every other stage. A `passed` `stage_state` event carries the same list (contract 1.17.11,
   D131). A run in `listRuns` carries `finished_at` (`null` while it runs) and `harness`, with the values `getRun` gives
   (contract 1.17.10).
 - **Stopping a run.** `stopRun` is `POST /api/runs/{id}/stop` with the body `{}` (contract 1.17.14). It answers 202 with
