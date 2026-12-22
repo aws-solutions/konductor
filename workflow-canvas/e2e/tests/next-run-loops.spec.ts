@@ -3,6 +3,12 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../support/fixtures';
 import { openWith } from '../support/fixtures';
 import {
+  answerEachPass,
+  FIRST_PASS,
+  pass,
+  serveLoop,
+} from '../support/loop-routes';
+import {
   answerRunWith,
   blocked,
   passed,
@@ -11,81 +17,7 @@ import {
   running,
   type RunEventBody,
 } from '../support/run-routes';
-import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
-
-// The sample has two stages, `draft` and `review`. These add a loop from
-// `review` back to `draft`, and a `wrap-up` stage after it.
-async function serveLoop(page: Page, continues = false): Promise<void> {
-  await page.route('**/api/workflow', async (route) => {
-    if (route.request().method() !== 'GET') return route.continue();
-    const reply = await route.fetch();
-    const body = (await reply.json()) as {
-      view: { stages: Record<string, unknown>[] };
-    };
-    const [draft, review] = body.view.stages;
-    await route.fulfill({
-      json: {
-        ...body,
-        view: {
-          ...body.view,
-          stages: [
-            draft,
-            {
-              ...review,
-              on_fail: 'draft',
-              max_iterations: 2,
-              ...(continues ? { on_exhausted: 'continue' } : {}),
-            },
-            { ...review, name: 'wrap-up', agent: 'k-developer' },
-          ],
-        },
-      },
-    });
-  });
-}
-
-const pass = (event: RunEventBody, iteration: number): RunEventBody => ({
-  ...event,
-  iteration,
-});
-
-const repeat = (seq: number): RunEventBody => ({
-  seq,
-  type: 'loop_repeat',
-  entry: 'draft',
-  tail: 'review',
-  iteration: 2,
-  reason: 'CHECK_FAILED',
-});
-
-// The review fails its first pass, and the loop sends the run back to `draft`.
-const FIRST_PASS: readonly RunEventBody[] = [
-  pass(running(1, 'draft'), 1),
-  pass(passed(2, 'draft'), 1),
-  pass(running(3, 'review'), 1),
-  pass(blocked(4, 'review', 'CHECK_FAILED'), 1),
-  repeat(5),
-  pass(running(6, 'draft'), 2),
-  pass(passed(7, 'draft'), 2),
-  pass(running(8, 'review'), 2),
-];
-
-// Answers each pass of the kept output with its own final message.
-async function answerEachPass(page: Page): Promise<void> {
-  await page.route('**/api/runs/*/stages/*/output*', (route) => {
-    const pass = new URL(route.request().url()).searchParams.get('iteration');
-    const text = `Final message of pass ${pass ?? 'newest'}.`;
-    const size = text.length + 30;
-    return route.fulfill({
-      json: {
-        size,
-        next_offset: size,
-        records: [{ kind: 'final', text }],
-        finished: true,
-      },
-    });
-  });
-}
+import type { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 
 async function runLoop(
   page: Page,
