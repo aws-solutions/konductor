@@ -1190,6 +1190,7 @@ pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, A
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
+    refuse_gates(&checked)?;
     let workflow = checked
         .workflow
         .clone()
