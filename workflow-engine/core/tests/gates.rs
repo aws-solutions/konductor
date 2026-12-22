@@ -61,7 +61,8 @@ fn a_review_needs_no_outputs() {
 fn a_gate_with_an_agent_key_is_ambiguous_alone() {
     let text = wf(&["name: a\nagent: k-developer\nhuman_review: Look.\nprompt: x"]);
     assert_eq!(codes(&check(&text)), vec!["STAGE_KIND_AMBIGUOUS"]);
-    let text = wf(&["name: a\nhuman_review: Look.\nhuman_input: What?\noutputs: { a: a.md }"]);
+    let text =
+        wf(&["name: a\nhuman_review: Look.\nhuman_input: What?\noutputs: { a: a.md, b: b.md }"]);
     assert_eq!(codes(&check(&text)), vec!["STAGE_KIND_AMBIGUOUS"]);
 }
 
@@ -225,7 +226,7 @@ fn a_dot_dot_path_never_reaches_the_gate_check() {
 }
 
 #[test]
-fn the_stage_prompt_lists_a_gate_with_its_kind() {
+fn the_stage_prompt_with_a_gate_before_and_after_matches_its_golden_file() {
     let text = wf(&[
         "name: scope\nhuman_input: What?\noutputs: { a: SCOPE.md }",
         AGENT,
@@ -233,8 +234,12 @@ fn the_stage_prompt_lists_a_gate_with_its_kind() {
     ]);
     let workflow = check(&text).workflow.unwrap();
     let prompt = workflow_core::stage_prompt("g", "o", &workflow.stages, 1);
-    assert!(prompt.contains("scope (human_input)"), "{prompt}");
-    assert!(prompt.contains("approve (human_review)"), "{prompt}");
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/golden/gates-middle-stage.txt");
+    if std::env::var_os("UPDATE_GOLDEN").is_some() {
+        std::fs::write(&path, &prompt).unwrap();
+    }
+    assert_eq!(prompt, std::fs::read_to_string(&path).unwrap());
 }
 
 #[test]

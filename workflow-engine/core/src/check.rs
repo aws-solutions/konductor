@@ -688,6 +688,8 @@ impl<'a> Checker<'a> {
         // nothing more is said about them.
         let gate_kind = if entries.contains_key("agent") {
             None
+        } else if entries.contains_key("human_review") && entries.contains_key("human_input") {
+            return None;
         } else if entries.contains_key("human_review") {
             Some(GateKind::Review)
         } else if entries.contains_key("human_input") {

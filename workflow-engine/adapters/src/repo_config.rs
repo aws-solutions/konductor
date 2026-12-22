@@ -44,19 +44,7 @@ use workflow_core::trust::{sha256_hex, ConfigFile, UnreadableConfig};
 
 use crate::agent_catalog::{front_matter_keys, FrontMatterKeys};
 
-const FILES: &[&str] = &[
-    ".claude/settings.json",
-    ".claude/settings.local.json",
-    ".mcp.json",
-    ".kiro/settings/mcp.json",
-];
-const DIRECTORIES: &[&str] = &[
-    ".kiro/agents",
-    ".claude/agents",
-    ".claude/commands",
-    ".claude/hooks",
-    ".claude/skills",
-];
+use workflow_core::rules::{TOOL_CONFIG_FILES as FILES, TOOL_CONFIG_FOLDERS as DIRECTORIES};
 /// A file over this many bytes is reported as unreadable and not read.
 const MAX_BYTES: u64 = 1024 * 1024;
 /// How deep below one of the folders in `DIRECTORIES` the scan goes. The folder itself is depth 0.

@@ -244,6 +244,23 @@ pub fn is_refused_char(c: char) -> bool {
     )
 }
 
+/// The files that a tool loads by itself from a project. The trust scan and the gate output check both read this list.
+pub const TOOL_CONFIG_FILES: [&str; 4] = [
+    ".claude/settings.json",
+    ".claude/settings.local.json",
+    ".mcp.json",
+    ".kiro/settings/mcp.json",
+];
+
+/// The folders of such files, without a trailing slash.
+pub const TOOL_CONFIG_FOLDERS: [&str; 5] = [
+    ".kiro/agents",
+    ".claude/agents",
+    ".claude/commands",
+    ".claude/hooks",
+    ".claude/skills",
+];
+
 /// Why a path may not be a gate output: the runner writes a person's text there, so it may not name a file the engine
 /// or a tool loads by itself (spec: "Output paths"). The paths are compared without regard to case.
 pub fn gate_path_problem(path: &str) -> Option<&'static str> {
@@ -258,20 +275,12 @@ pub fn gate_path_problem(path: &str) -> Option<&'static str> {
     if segments.first() == Some(&".konductor") {
         return Some("is inside the `.konductor` folder");
     }
-    const TOOL_FILES: [&str; 4] = [
-        ".claude/settings.json",
-        ".claude/settings.local.json",
-        ".mcp.json",
-        ".kiro/settings/mcp.json",
-    ];
-    const TOOL_FOLDERS: [&str; 5] = [
-        ".kiro/agents/",
-        ".claude/agents/",
-        ".claude/commands/",
-        ".claude/skills/",
-        ".claude/hooks/",
-    ];
-    if TOOL_FILES.contains(&lower.as_str()) || TOOL_FOLDERS.iter().any(|dir| lower.starts_with(dir))
+    if TOOL_CONFIG_FILES.contains(&lower.as_str())
+        || TOOL_CONFIG_FOLDERS.iter().any(|dir| {
+            lower
+                .strip_prefix(dir)
+                .is_some_and(|rest| rest.starts_with('/'))
+        })
     {
         return Some("is a tool configuration file");
     }

@@ -1537,6 +1537,24 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "preview-slice-5")]
+    #[test]
+    fn a_gate_is_shown_with_its_kind_and_its_instruction_and_no_runner_prompt() {
+        let text = TWO_STAGES.replace(
+            "    agent: k-quality-assurance\n    prompt_file: review.md\n",
+            "    human_review: Read <the> plan.\n",
+        );
+        let prepared = prepared_with(&[], &text);
+        let block = page_block("plan", None, "Workflow: plan\n", &prepared).unwrap();
+        assert!(
+            block.contains("| --- stage 'review' (human_review) ---"),
+            "{block}"
+        );
+        assert!(block.contains("| Read <the> plan."), "{block}");
+        assert!(!block.contains("agent ''"), "{block}");
+        assert!(!block.contains("Do the part of this work"), "{block}");
+    }
+
     #[test]
     fn the_text_of_a_stage_keeps_its_references_and_the_goal_has_a_line_of_its_own() {
         let prepared = prepared_with(&[("review.md", "Check {run.topic}.")], TWO_STAGES);
