@@ -505,7 +505,7 @@ fn a_gate_that_waits_each_pass_is_asked_on_each_and_is_waiting_on_each() {
 // --- The session count ---------------------------------------------------------------------------------------------
 
 #[test]
-fn the_sessions_of_a_run_stay_within_the_worst_case_and_a_gate_counts_none() {
+fn a_gate_in_a_body_starts_no_session_so_a_run_that_does_not_repeat_starts_two() {
     let _serial = one_at_a_time();
     let project = TempDir::new("loops-worst-case");
     let flow = workflow(vec![
@@ -522,7 +522,86 @@ fn the_sessions_of_a_run_stay_within_the_worst_case_and_a_gate_counts_none() {
         script(vec![decision("approve", None)]),
     );
     assert_eq!(ended.run.status, RunStatus::Passed);
-    assert!(ended.sessions().len() <= worst);
+    // Nothing repeats here, so the two sessions are well within the bound. The next test reaches it.
+    assert_eq!(ended.sessions().len(), 2);
+}
+
+/// Answers from a script, and the pass of each time a gate was asked.
+struct Recording {
+    inner: ScriptAnswers,
+    asked: Vec<(String, u32)>,
+}
+
+impl GateAnswers for Recording {
+    fn open(&mut self, ask: &GateAsk<'_>) -> GateOpen {
+        self.asked.push((ask.stage.to_string(), ask.iteration));
+        self.inner.open(ask)
+    }
+
+    fn poll(&mut self, ask: &GateAsk<'_>) -> GatePoll {
+        self.inner.poll(ask)
+    }
+}
+
+#[test]
+fn an_approved_review_in_the_middle_of_a_body_is_asked_again_on_each_pass_of_a_failing_tail() {
+    let _serial = one_at_a_time();
+    let failure = "KONDUCTOR_RESULT {\"status\": \"failure\", \"outputs\": []}";
+    let entry = |reply: &str| Entry {
+        duration_ms: 1,
+        ..Entry::new(reply)
+    };
+    let flow = workflow(vec![
+        agent("write"),
+        review("approve", None),
+        looping(agent("check"), "write", 3),
+    ]);
+    let worst = worst_sessions(&flow);
+    assert_eq!(worst, 6);
+    // `check` fails twice and then passes: three passes of the body, and the review asked on each.
+    let project = TempDir::new("loops-middle-passes");
+    let mut passes = script(vec![decision("approve", None)]);
+    passes.stages.insert("check".to_string(), entry(failure));
+    passes
+        .later
+        .insert("check".to_string(), vec![entry(failure), entry(SUCCESS)]);
+    let mut answers = Recording {
+        inner: ScriptAnswers::new(&passes),
+        asked: Vec::new(),
+    };
+    let ended = run_with(project.path(), flow.clone(), passes, &mut answers, None);
+    assert_eq!(ended.run.status, RunStatus::Passed);
+    assert_eq!(
+        answers.asked,
+        [
+            ("approve".to_string(), 1),
+            ("approve".to_string(), 2),
+            ("approve".to_string(), 3)
+        ]
+    );
+    assert_eq!(ended.run.stages[1].iteration, 3);
+    assert_eq!(ended.run.stages[1].passes.len(), 2);
+    assert!(ended.run.stages[1]
+        .passes
+        .iter()
+        .all(|pass| pass.status == StageStatus::Passed));
+    assert_eq!(ended.sessions().len(), worst);
+    // `check` fails on every pass: the loop is exhausted, and the sessions are exactly the worst case.
+    let project = TempDir::new("loops-middle-exhausted");
+    let mut always = script(vec![decision("approve", None)]);
+    always.stages.insert("check".to_string(), entry(failure));
+    let mut answers = Recording {
+        inner: ScriptAnswers::new(&always),
+        asked: Vec::new(),
+    };
+    let ended = run_with(project.path(), flow, always, &mut answers, None);
+    assert_eq!(ended.run.status, RunStatus::Halted);
+    assert_eq!(
+        status(&ended.run, 2),
+        StageStatus::Blocked(Reason::LoopExhausted)
+    );
+    assert_eq!(answers.asked.len(), 3);
+    assert_eq!(ended.sessions().len(), worst);
 }
 
 // --- The example of the spec ---------------------------------------------------------------------------------------
