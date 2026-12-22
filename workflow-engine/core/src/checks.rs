@@ -282,9 +282,15 @@ fn gate_checks(
     every: bool,
 ) -> Result<Result<(), Blocked>, PortError> {
     let mut failed: Vec<(String, String)> = Vec::new();
+    // The checks that failed before the one that ended them are named too, so a person sees every failure.
     let ended = |reason, detail: String, failed: &[(String, String)]| Blocked {
         reason,
-        detail,
+        detail: failed
+            .iter()
+            .map(|(_, line)| line.clone())
+            .chain([detail])
+            .collect::<Vec<_>>()
+            .join("\n"),
         failed: failed.iter().map(|(id, _)| id.clone()).collect(),
         repeats: false,
     };

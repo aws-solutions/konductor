@@ -298,3 +298,47 @@ fn the_position_of_loop_too_long_is_the_nearest_earlier_loop_and_not_the_last_on
     assert_eq!(d.code, Code::LoopTooLong);
     assert_eq!(d.path, "stages.s3.on_fail");
 }
+
+#[test]
+fn the_loops_read_from_a_kept_copy_are_the_loop_bodies_of_the_checked_workflow() {
+    use workflow_core::events::loop_spans;
+    let corpus = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../workflow-canvas/api/corpus-loops/loop-valid.yml");
+    let texts = [
+        std::fs::read_to_string(corpus).unwrap(),
+        workflow(&[("fix", "on_fail: fix")]),
+        workflow(&[("a", ""), ("b", "on_fail: a"), ("c", ""), ("d", "on_fail: d")]),
+        workflow(&[("a", ""), ("b", "")]),
+        format!(
+            "{HEAD}  - {{name: a, agent: k-architect}}\n  - {{name: b, agent: k-architect, on_fail: a}}\n"
+        ),
+    ];
+    for text in &texts {
+        let checked = check(text);
+        let workflow = checked
+            .workflow
+            .unwrap_or_else(|| panic!("{:#?}", checked.diagnostics));
+        let bodies: Vec<(String, String)> = workflow
+            .loop_bodies()
+            .into_iter()
+            .map(|(entry, tail)| {
+                (
+                    workflow.stages[entry].name.clone(),
+                    workflow.stages[tail].name.clone(),
+                )
+            })
+            .collect();
+        let spans: Vec<(String, String)> = loop_spans(text)
+            .into_iter()
+            .map(|span| (span.entry, span.tail))
+            .collect();
+        assert_eq!(spans, bodies, "{text}");
+    }
+    // A target that names no stage at or before its tail is no loop in either reader.
+    for text in [
+        workflow(&[("a", "on_fail: b"), ("b", "")]),
+        workflow(&[("a", "on_fail: nowhere")]),
+    ] {
+        assert!(loop_spans(&text).is_empty(), "{text}");
+    }
+}

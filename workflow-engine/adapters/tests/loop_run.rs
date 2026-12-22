@@ -598,12 +598,20 @@ fn the_sweep_leaves_a_tail_blocked_between_the_two_writes_of_a_repeat() {
     assert_eq!(run.status, RunStatus::Halted);
     assert_eq!(status(&run, 1), StageStatus::Blocked(Reason::ResultFailure));
     assert_eq!(status(&run, 2), StageStatus::Pending);
-    // The owner stopped after step 2: the body is pending, and the entry is blocked.
+    // The owner stopped after step 2: the body is pending on pass 2 with the tail's pass kept, and the entry is blocked.
     let mut run = abandoned(&[
         StageStatus::Pending,
         StageStatus::Pending,
         StageStatus::Pending,
     ]);
+    for state in &mut run.stages[..2] {
+        state.iteration = 2;
+    }
+    run.stages[1].passes.push(workflow_core::run::Pass {
+        iteration: 1,
+        status: StageStatus::Blocked(Reason::ResultFailure),
+        detail: None,
+    });
     end_abandoned(&mut run, 1_793_881_800_000);
     assert_eq!(status(&run, 0), StageStatus::Blocked(Reason::SessionFailed));
 }
@@ -768,6 +776,11 @@ fn a_check_that_passed_on_one_pass_and_fails_on_the_next_is_deferred_again() {
     assert_eq!(status(run, 1), StageStatus::Blocked(Reason::LoopExhausted));
     assert_eq!(run.checks["ready"], CheckState::Verified);
     assert_eq!(run.checks["clean"], CheckState::Deferred);
+    let detail = run.stages[1].detail.as_deref().unwrap_or_default();
+    assert!(
+        detail.starts_with("Last pass ended with CHECK_FAILED. Failed checks: clean."),
+        "{detail}"
+    );
 }
 
 #[test]
