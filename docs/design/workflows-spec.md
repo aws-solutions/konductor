@@ -877,8 +877,8 @@ stages:
 A stage with `on_fail` is a tail. A pass of the tail fails when the stage would be `blocked` with one of these reasons:
 `RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `OUTPUT_MISSING`, `OUTPUT_UNCHANGED` and `CHECK_FAILED`. Each one
 says the stage's own work missed its bar, which another pass can change. `REJECTED` of a `human_review` stage
-joins them ([Human gates](#gates-and-loops)). `SESSION_FAILED`, `TIMEOUT` and
-`STOPPED` halt the run at once with no repeat, as they do for any stage. So does a check that cannot start, such as a
+joins them ([Human gates](#gates-and-loops)). `SESSION_FAILED`, `TIMEOUT`, `STOPPED` and `NEEDS_PERSON`
+halt the run at once with no repeat, as they do for any stage. So does a check that cannot start, such as a
 missing program, although its reason is `CHECK_FAILED`. A stage of a body that is not the tail halts the run when it is
 blocked, whatever the reason.
 
@@ -1118,8 +1118,8 @@ stages:
   session.
 - **`human_input` outputs.** `outputs` is required (`MISSING_KEY`, with the suggestion `outputs: { answer: ANSWER.md }`), and an empty map is
   `INVALID_VALUE`.
-  Each entry is one question, asked in file order, and two entries with the same path are `INVALID_VALUE`, at the second
-  path. The instruction is shown once, and each question is labeled with its
+  Each entry is one question, asked in file order, and two entries whose paths are equal without regard to case are
+  `INVALID_VALUE`, at the second path. The instruction is shown once, and each question is labeled with its
   output name and its path. At most 8 entries
   (`INVALID_VALUE`). The answer is free text, and each answer goes to the path of its entry.
 - **Output paths.** A gate output path whose first segment is `.git` or `.konductor`, compared without regard to case, is `INVALID_VALUE`.
@@ -1140,7 +1140,8 @@ The run waits for one answer:
   passes the stage. Reject blocks it with the reason `REJECTED` (detail "Rejected by a person."), which halts the run (exit 1) unless the stage has
   `on_fail` and passes left ([below](#gates-and-loops)).
 - **`human_input`.** The answer is one text for each question, at most 2048 characters each. An empty text is an
-  answer. No file is written until every answer is accepted, and the stage passes once every file is written.
+  answer. No file is written until every answer is accepted, and the stage passes once every file is written. A write that fails
+  after others were written leaves those files in place.
 - **The files.** The runner writes each answer, and the note when the stage declares one, to its declared path, as the
   text and, when the text is not empty, one line feed, over a file that is there. The note file is written on approve
   and on reject, and is empty when no note was typed. A path is written under the [path rules](#rules-for-every-file), never through a link, and a missing parent folder is not created. When the gate starts, before it writes `waiting`, the runner checks that each
@@ -1157,7 +1158,7 @@ The run waits for one answer:
 - **Time.** A gate waits at most 60 minutes on a monotonic clock. After that the stage is `blocked` with `TIMEOUT` and
   the detail "No answer in 60 minutes.", and the run halts with no repeat. The wait is not part of the 30 minute stage
   limit and not part of the hour of [Limits](#limits) that the checks of a run share. Each gate in a loop waits at most
-  `max_iterations` times as long, so a body with G gates can wait G times `max_iterations` times 60 minutes.
+  `max_iterations` times as long, so a body with G gates can wait G times `max_iterations` times 60 minutes. `flow stop` ends any wait.
 - **The terminal.** `flow run` prints the stage name, the `outcome` with the characters that [Typed text](#typed-text) refuses removed, and the instruction,
   asks one question at a time, and writes the prompts to standard error. An answer is one line. An answer with a line feed needs a run that `flow view` started. After the trust check
   (exit 77), a `flow run` of a workflow that has a gate, with no terminal to ask at, exits 64 before it starts
@@ -1168,7 +1169,7 @@ The run waits for one answer:
 
 ### Typed text
 
-The trust question shows a gate's instruction as the text of its stage. Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no character of Unicode category Cc other than tab and line feed, and none of U+061C, U+200E, U+200F, U+202A
+The trust question shows a gate's instruction as the text of its stage, and its output paths. Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no character of Unicode category Cc other than tab and line feed, and none of U+061C, U+200E, U+200F, U+202A
 to U+202E and U+2066 to U+2069. The runner writes it to the declared file and nowhere else: it reaches no prompt, command, path, environment
 variable or message, and the run state, the events and the logs hold none of it. An agent that reads the file reads it
 as it reads any file an earlier stage left ([Threats](workflows.md#threats)). The run records only who answered
@@ -1186,7 +1187,8 @@ prompt, because a reference may not name an output of a later stage.
 
 ### Stop, resume, verify and a dead owner
 
-- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked`, and the run reads
+- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that never waited logs `blocked`
+  only), and the run reads
   `running` again once the gate passes. `answered_by` and `wait_ends_at` are kept on the stage once it has waited, until a loop reset clears them, and not on a gate kept by a resume. A
   replay adds a missing `waiting` event only for a stage that has `wait_ends_at`.
 - **Stop.** A stop acts as in [Stopping a run](#stopping-a-run), and a `waiting` run counts as `running` in the stop,

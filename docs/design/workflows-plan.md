@@ -1339,7 +1339,7 @@ the release-binary test asserts slice 4 until 5n.
   changes: a gate in a body, `on_fail` on `human_review`, `on_exhausted: continue` refused there, and a gate that counts
   0 in the worst case. The CI job builds and tests with
   `preview-slice-5`. `flow run` of a file with a gate exits 64, and `startRun` and `resumeRun` answer 422 `not_available`
-  (outside the contract), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun` and `resumeRun`, and the tests of 5d to 5h
+  (a code `startRun` already has for a planned Library entry), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun` and `resumeRun`, and the tests of 5d to 5h
   call the runner below it. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs` and
   `workflow-canvas/src/api/http-api.test.ts`) move to a stage-kind
@@ -1371,7 +1371,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5d: The wait in the runner
 
 - **Adds:** a port for the answer, with the 60 minute wait on the clock port, the stop look every 250 milliseconds,
-  and fake scripts that carry answers, passed as `--fake-script` or `KONDUCTOR_FAKE_SCRIPT` as for any fake run. A script has one entry for each gate,
+  and fake scripts that carry answers (until 5g a deferred gate is blocked with `NEEDS_PERSON`), passed as `--fake-script` or `KONDUCTOR_FAKE_SCRIPT` as for any fake run. A script has one entry for each gate,
   the stage name with the fields of the route body or `defer: true`, and an entry may be a list of bodies used in pass
   order with the last one repeating. Approve and reject without a loop.
 - **Needs:** 5a, 5c.
