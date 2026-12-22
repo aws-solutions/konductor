@@ -43,7 +43,7 @@ flowchart LR
     canvas["Canvas: visual editor"] <--> engine["Engine: checks the file, writes the stage prompts"]
     engine <--> file["Workflow file: YAML"]
     engine --> gate{"Trust check: did the user confirm this workflow?"}
-    gate -- yes --> runner["Run: one session per stage"]
+    gate -- yes --> runner["Run: one session per agent stage"]
     runner --> verify["Verify: run the checks"]
 ```
 

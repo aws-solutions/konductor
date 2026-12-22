@@ -1207,7 +1207,7 @@ prompt, because a reference may not name an output of a later stage.
 ### Gate canvas
 
 - The Designer adds a stage of kind Agent, Human review or Human input. Changing the kind removes the keys the new kind
-  does not take. A gate has a text field for the instruction, a
+  does not take, and `on_exhausted: continue` and any output after the first when the new kind is Human review. A gate has a text field for the instruction, a
   list of questions for `human_input` (an output name and a path each, at most 8), and an optional note path for
   `human_review`, written as `note: <path>` or under the name the file already has. The loop controls show for `human_review` only, and `on_exhausted` offers `halt` alone.
 - The graph draws a gate with a person mark. A reject loop is the back edge of slice 4.
@@ -1239,7 +1239,8 @@ prompt, because a reference may not name an output of a later stage.
   into the state of `getRun`, the stop and dead-owner rules, a stop between two stages and the slice 5 row of the
   reserved-keys table.
 - **Older programs.** A program from before the version reads a run whose state holds `waiting`, `REJECTED` or
-  `NEEDS_PERSON` as unreadable, as it does for `STOPPED` (contract 1.17.13). A client reads `kind` first, because a gate stage has no `agent`.
+  `NEEDS_PERSON` as unreadable, as it does for `STOPPED` (contract 1.17.13). A client reads `kind` first, because a gate stage has no `agent`. Versions are not mixed on one workspace while a run
+  holds any of them.
 
 ### Why gates take this shape
 
@@ -1773,7 +1774,7 @@ Each item has a slice or a design that owns it, and a rule until then.
 - **Stage agents editing the trust record.** Decided in: the runner design. A stage agent with a broad write tool can
   edit `~/.konductor/trust.json`. Until then the Threats table records it as a residual risk.
 - **Per-run limit overrides, a per-stage harness and an opt-in shared session.** Not scheduled. Each is added without
-  changing a released key (D20). Until then the limits are fixed, a run uses one harness and every stage starts a fresh
+  changing a released key (D20). Until then the limits are fixed, a run uses one harness and every agent stage starts a fresh
   session.
 - **How a test server accepts `fake`.** Owner: [step
   1d](workflows-plan.md#1d-stage-prompt-and-the-runner-on-the-fake-harness), which adds the `fake` harness. The stub and

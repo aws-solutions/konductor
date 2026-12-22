@@ -1323,7 +1323,7 @@ the release-binary test asserts slice 4 until 5n.
   `human_review`.
 - **Canvas:** a stage kind choice, the gate fields, the gate mark in the graph, a form for the waiting stage and its
   countdown.
-- **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys. `getRun` and `getRunEvents` carry the `waiting` status, `wait_ends_at`, `answered_by` and the two reasons. `getRun` also carries
+- **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys. `getRun` and `getRunEvents` carry the `waiting` status, `wait_ends_at` and the two reasons. `getRun` also carries `answered_by` and
   `answer_open`, `kind`, `instruction`, `outcome`, the question names and paths and the note path of a waiting stage. `answerStage` is added. The contract takes the next
   minor version.
 - **Not doing:** typed choices, lists and yes or no questions as answers (slice 13 types); answering from a param, flag,
@@ -1341,8 +1341,7 @@ the release-binary test asserts slice 4 until 5n.
   `preview-slice-5`. `flow run` of a file with a gate exits 64 (from 5g the fake harness is exempt, and until then the tests call the runner), and `startRun` answers 422 `not_available`
   (a code it already has for a planned Library entry), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun`, and the tests of 5d to 5f and 5h
   call the runner below it. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
-  a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs`) move to a stage-kind
-  key that stays unsupported, such as `uses`.
+  a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`) drop the gate entries, which `uses` already covers.
 - **Needs:** 4f.
 - **Tests:** unit: a gate output path under `.git` or `.konductor`, in any letter case, or with a bidirectional control character, the exit 64 of `flow run` and the 422 of `startRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
   and a worst case with gates in a body.
@@ -1351,7 +1350,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5b: The stub validator
 
 - **Adds:** the same rules in `workflow-canvas/stub-api/core`, the corpus check against the stub loader, the stub's build
-  parameter (read only by its test harness) and the move of the gate cases of `validator.test.ts` and `keys.test.ts` to
+  parameter (read only by its test harness) and the move of the gate cases of `validator.test.ts` to
   `uses`.
 - **Needs:** 5a.
 - **Tests:** the stub validator suite and the shared conformance files against both loaders.
