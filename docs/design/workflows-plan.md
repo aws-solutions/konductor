@@ -1318,7 +1318,7 @@ the feature on, the build slice is 5 and 3b stays skipped. The stub reads `KONDU
 only. Tests, demos and CI jobs of 5a to 5m build with the feature, and
 the release-binary test asserts slice 4 until 5n.
 
-- **Why:** a workflow needs to stop for an approval or an answer that only a person can give, and no script may give it.
+- **Why:** a workflow needs to stop for an approval or an answer that only a person can give, and no workflow key may give it.
 - **YAML keys:** `stages[].human_review` and `stages[].human_input`, with `outputs` on both and the loop keys on
   `human_review`.
 - **Canvas:** a stage kind choice, the gate fields, the gate mark in the graph, a form for the waiting stage and its
@@ -1345,7 +1345,7 @@ the release-binary test asserts slice 4 until 5n.
   `workflow-canvas/src/api/http-api.test.ts`) move to a stage-kind
   key that stays unsupported, such as `uses`.
 - **Needs:** 4f.
-- **Tests:** unit: a gate output path under `.git` or `.konductor`, the exit 64 of `flow run` and the 422 of `startRun` and `resumeRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
+- **Tests:** unit: a gate output path under `.git` or `.konductor`, in any letter case, the exit 64 of `flow run` and the 422 of `startRun` and `resumeRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
   and a worst case with gates in a body.
 - **Demo:** `flow check` says ok on the example file and prints a code on each broken file.
 
@@ -1371,7 +1371,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5d: The wait in the runner
 
 - **Adds:** a port for the answer, with the 60 minute wait on the clock port, the stop look every 250 milliseconds,
-  and fake scripts that carry answers. A script has one entry for each gate,
+  and fake scripts that carry answers, passed as `--fake-script` or `KONDUCTOR_FAKE_SCRIPT` as for any fake run. A script has one entry for each gate,
   the stage name with the fields of the route body or `defer: true`, and an entry may be a list of bodies used in pass
   order with the last one repeating. Approve and reject without a loop.
 - **Needs:** 5a, 5c.
@@ -1403,7 +1403,7 @@ the release-binary test asserts slice 4 until 5n.
 
 - **Adds:** the prompts of `flow run`, the lift of 5a's refusal on `flow run` with the exit 64 for a gate with no terminal to ask at, `NEEDS_PERSON` on end of
   input, and the matching lines of `cli/README.md` and `workflow-engine/README.md`. Each of these is one line of the
-  step and is not in the spec: the terminal removes the characters that Typed text refuses from the outcome; a terminal is one in line mode and in the foreground; a prompt that opens in the
+  step, in addition to the spec's terminal rule: the terminal removes the characters that Typed text refuses from the outcome; a terminal is one in line mode and in the foreground; a prompt that opens in the
   background blocks the stage with `NEEDS_PERSON` ("No terminal in the foreground."); each prompt drops input that had
   arrived and ignores input for 500 milliseconds, as the trust question does; the decision is `approve` or `reject`
   after trimming, lower case only; an empty decision or a refused answer is asked again; an empty line is an empty text

@@ -1120,9 +1120,9 @@ stages:
   `INVALID_VALUE`.
   Each entry is one question, asked in file order, and two entries with the same path are `INVALID_VALUE`, at the second
   path. The instruction is shown once, and each question is labeled with its
-  output name. At most 8 entries
+  output name and its path. At most 8 entries
   (`INVALID_VALUE`). The answer is free text, and each answer goes to the path of its entry.
-- **Output paths.** A gate output path whose first segment is `.git` or `.konductor` is `INVALID_VALUE`.
+- **Output paths.** A gate output path whose first segment is `.git` or `.konductor`, compared without regard to case, is `INVALID_VALUE`.
 - **`human_review` outputs.** Optional, with at most one entry (`INVALID_VALUE`). It is the note file, which holds the
   note the person typed.
 - **Loop keys.** `on_fail`, `max_iterations` and `on_exhausted` are allowed on `human_review` and are `INVALID_VALUE` on
@@ -1157,7 +1157,7 @@ The run waits for one answer:
 - **Time.** A gate waits at most 60 minutes on a monotonic clock. After that the stage is `blocked` with `TIMEOUT` and
   the detail "No answer in 60 minutes.", and the run halts with no repeat. The wait is not part of the 30 minute stage
   limit and not part of the hour of [Limits](#limits) that the checks of a run share. Each gate in a loop waits at most
-  `max_iterations` times as long, so a body with G gates can wait G times that.
+  `max_iterations` times as long, so a body with G gates can wait G times `max_iterations` times 60 minutes.
 - **The terminal.** `flow run` prints the stage name, the `outcome` with the characters that [Typed text](#typed-text) refuses removed, and the instruction,
   asks one question at a time, and writes the prompts to standard error. An answer is one line. An answer with a line feed needs a run that `flow view` started. After the trust check
   (exit 77), a `flow run` of a workflow that has a gate, with no terminal to ask at, exits 64 before it starts
@@ -1215,7 +1215,7 @@ prompt, because a reference may not name an output of a later stage.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
   and an input takes `{ answers: { <output>: <text> } }`, one text for each question. It answers 200 with the run, once
   the owner has taken the answer, and 409 `not_waiting` when it has not within 2 seconds. The owner takes the answer, or the route withdraws it, under one
-  in-process lock, as for typed input, so an answer is applied or refused, never both. The form keeps the typed text after a 409 and reads the run again. It answers 404 for an unknown run or stage, 400 `bad_request` for a body whose top-level shape does not match the kind of the stage (`decision` for a review,
+  in-process lock, as for typed input, so an answer is applied or refused, never both. The form keeps the typed text after a 409 and reads the run again. It answers 404 for an unknown run or stage, 400 `bad_request` for a body whose top-level shape does not match the kind of a gate stage (`decision` for a review,
   `answers` for an input),
   422 `bad_answer` for a text that [Typed text](#typed-text) refuses, a `decision` other than `approve` or `reject`, a missing or unknown question or a `note` for a stage with no note path,
   409 `not_waiting` when the stage is not a waiting gate, and 409 `not_this_server` when this server did not start
@@ -1231,8 +1231,7 @@ prompt, because a reference may not name an output of a later stage.
   into the state of `getRun`, the stop and dead-owner rules, a stop between two stages and the slice 5 row of the
   reserved-keys table.
 - **Older programs.** A program from before the version reads a run whose state holds `waiting`, `REJECTED` or
-  `NEEDS_PERSON` as unreadable, as it does for `STOPPED` (contract 1.17.13). Versions are not mixed on one workspace
-  while a run with a gate exists.
+  `NEEDS_PERSON` as unreadable, as it does for `STOPPED` (contract 1.17.13). A client reads `kind` first, because a gate stage has no `agent`.
 
 ### Why gates take this shape
 

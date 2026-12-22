@@ -148,7 +148,7 @@ stages:
 | D54 | The sweep ends no group for a passed deadline alone                                         | [Run states](workflows-spec.md#run-stage-and-check-states)     |
 | D55 | Comments above the first stage travel with it on delete or move                             | [1b decisions](workflows-1b-decisions.md#saving-in-place)      |
 | D56 | The strict whole-group deadline holds for GNU `timeout` only                                | [Limits](workflows-spec.md#limits)                             |
-| D57 | A stage is TIMEOUT only when the harness reports TimedOut                                   | [Limits](workflows-spec.md#limits)                             |
+| D57 | An agent stage is TIMEOUT only when the harness reports TimedOut                                   | [Limits](workflows-spec.md#limits)                             |
 | D58 | The shipped agents name their model once, and the synth system converts it per tool         | [Open questions](workflows-plan.md#open-questions)             |
 | D59 | The manifest exempts only a markdown file whose front matter has no config key              | [Trust](workflows-spec.md#trust)                               |
 | D60 | A link to a regular file is read as a file, and a refusal names its path and cause          | [Trust](workflows-spec.md#trust)                               |
@@ -232,7 +232,7 @@ stages:
 | D139 | The `Harness` enum has the ACP names, and the ACP adapter gets an absolute-only `PATH`      | [Harness invocation](workflows-spec.md#harness-invocation)     |
 | D140 | The page opens its trust dialog at once on Run, from a trust answer of the server (#678, #679) | [Trust](workflows-spec.md#trust)                               |
 | D141 | The 10 second pause after an unanswered question spares the same bytes after a timeout (#678) | [Trust](workflows-spec.md#trust)                           |
-| D142 | Loops are stage keys with a fixed limit, and only failures of a stage's own work repeat                     | [Loops](workflows-spec.md#loops-slice-4)                   |
+| D142 | Loops are stage keys with a fixed limit, and only failures of a stage's own bar repeat                     | [Loops](workflows-spec.md#loops-slice-4)                   |
 | D143 | A gate is a stage kind that waits for a person, writes answers to files, and no workflow key can answer it | [Human gates](workflows-spec.md#human-gates-slice-5)       |
 
 - **D1. One YAML file per workflow, with an ordered list of stages.** Why: a flat list reads in order, and it maps onto
@@ -782,7 +782,7 @@ stages:
   [sessions that outlive a killed owner](workflows-spec.md#run-stage-and-check-states), plan step
   [1f-1](workflows-plan.md#1f-1-process-launcher-and-kiro-cli). Reverse: build the watchdog and state the guarantee for
   both flavors.
-- **D57. A stage is `TIMEOUT` only when the harness reports that the session timed out.** The harness verdict is
+- **D57. An agent stage is `TIMEOUT` only when the harness reports that the session timed out.** The harness verdict is
   `SessionEnd::TimedOut`. The runner reads that verdict and never compares elapsed time itself. Under `timeout`, the
   launcher reports a status of 124 or 137 as `TimedOut` only when its own clock has reached the limit (D52), so the
   clock can veto a status but never supplies the verdict. Why: a suspend or a clock step must not turn a finished stage
@@ -1843,7 +1843,7 @@ stages:
   risk, because the person had the time to read them. Rules: [Trust](workflows-spec.md#trust). Reverse: restore the
   pause for all bytes (drop the `in_cooldown` exemption in `trust_ask.rs`); the page still works and shows the pause
   text.
-- **D142. Loops are stage keys with a fixed limit, and only failures of a stage's own work repeat.** The keys are
+- **D142. Loops are stage keys with a fixed limit, and only failures of a stage's own bar repeat.** The keys are
   `on_fail`, `max_iterations` and `on_exhausted` on an agent stage, and a loop adds no stage kind. Slice 5 also allows them on a `human_review` stage. Why: the file order is
   the order of the run, so a loop is a range of it, and a limit written in the file ends a loop that goes wrong.
   Rules: [Loops](workflows-spec.md#loops-slice-4). Rejected: a named label to jump to, which needs syntax and allows a
