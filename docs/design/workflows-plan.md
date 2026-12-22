@@ -1339,7 +1339,7 @@ the release-binary test asserts slice 4 until 5n.
   changes: a gate in a body, `on_fail` on `human_review`, `on_exhausted: continue` refused there, and a gate that counts
   0 in the worst case. The CI job builds and tests with
   `preview-slice-5`. `flow run` of a file with a gate exits 64 (from 5g the fake harness is exempt, and until then the tests call the runner), and `startRun` answers 422 `not_available`
-  (a code it already has for a planned Library entry), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun`, and the tests of 5d to 5h
+  (a code it already has for a planned Library entry), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun`, and the tests of 5d to 5f and 5h
   call the runner below it. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs`) move to a stage-kind
   key that stays unsupported, such as `uses`.
@@ -1403,8 +1403,8 @@ the release-binary test asserts slice 4 until 5n.
 ### 5g: The terminal
 
 - **Adds:** the prompts of `flow run`, the lift of 5a's refusal on `flow run` with the exit 64 for a gate with no terminal to ask at, `NEEDS_PERSON` on end of
-  input, and the matching lines of `cli/README.md` and `workflow-engine/README.md`. The terminal details (what input a prompt
-  accepts and drops, the answer words, and a prompt that opens in the background) are decided in this step.
+  input, and the matching lines of `cli/README.md` and `workflow-engine/README.md`. The terminal details (the answer words and a prompt that opens in the background) are decided in this step, and the
+  spec's terminal paragraph states them in the same pull request.
 - **Needs:** 5e, 5f.
 - **Tests:** pseudo-terminal tests for each gate kind, the terminal details, end of input after the first of two answers, a run
   with no terminal, a `flow stop` that ends the wait within 1 second while a prompt is open, `TIMEOUT` at an open prompt on a fake clock, and a terminate signal at a
@@ -1472,7 +1472,8 @@ the release-binary test asserts slice 4 until 5n.
 - **Adds:** `BUILD_SLICE` moves to 5 in the engine and the stub. The user guide takes human gates out of "Not in this
   build" and has a section and an example file, in the Markdown guide and in
   `tools/build-user-guide/html_workflow_edits.py`, and `docs/guides/your-first-workflow.md`. It updates `cli/README.md`, adds the canvas guide screenshots, and removes the
-  `preview-slice-5` feature and the stub setting, so the release-binary test asserts slice 5. The design-docs line of `[Unreleased]` in `CHANGELOG.md` is replaced by an `### Added` line that says gates are supported.
+  `preview-slice-5` feature and the stub setting, so the release-binary test asserts slice 5. It adds an `### Added` line to `CHANGELOG.md` that says gates are supported, and removes the design-docs line if it is
+  still under `[Unreleased]`.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs`, `workflow-canvas/api/library.json` and
   the stub's `library.ts` are re-checked, and each row's `waits`
   text keeps only what is still missing. A row turns ready only when its text checks clean.
