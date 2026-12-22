@@ -1346,7 +1346,7 @@ the release-binary test asserts slice 4 until 5n.
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`) drop the gate entries, which `uses` already covers, and `workflow-engine/core/tests/keys.rs`
   gets a value for each gate key and asserts slice 5 with the feature on.
 - **Needs:** 4f.
-- **Tests:** unit: a gate output path under `.git`, `.konductor` or a tool configuration path, in any letter case, or with a bidirectional control character, the exit 64 of `flow run` and the 422 of `startRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
+- **Tests:** unit: a gate output path under `.git`, `.konductor` or a tool configuration path or equal to another stage's output, in any letter case, or with a bidirectional control character, the exit 64 of `flow run` and the 422 of `startRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
   and a worst case with gates in a body.
 - **Demo:** `flow check` says ok on the example file and prints a code on each broken file.
 
@@ -1371,7 +1371,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5d: The wait in the runner
 
 - **Adds:** a port for the answer, with the 60 minute wait on the clock port, the stop look every 250 milliseconds,
-  and fake scripts that carry answers (until 5g, or 5j for a run that `flow view` started, a gate that would wait for a person is blocked with `NEEDS_PERSON`, and until 5e so is a
+  and the shared check hour pausing while a gate waits, fake scripts that carry answers (until 5g, or 5j for a run that `flow view` started, a gate that would wait for a person is blocked with `NEEDS_PERSON`, and until 5e so is a
   `human_input` gate or a review with a note path); tests hold the wait with a test answer port that answers late or never. A script has one entry for each gate,
   the stage name with the fields of the route body or `defer: true`. Approve and reject without a loop.
 - **Needs:** 5a, 5c.
@@ -1386,7 +1386,7 @@ the release-binary test asserts slice 4 until 5n.
   file is written.
 - **Needs:** 5d.
 - **Tests:** a text over 2048 characters, a control character, an empty answer, a link at the path, a note on approve and
-  on reject, an approve or a reject with no note that empties a file already at the path, a note refused when no path is declared, the order of several questions, and no file written when the answer port closes after
+  on reject, an approve or a reject with no note that empties a file already at the path, a note refused when no path is declared, the order of several questions, a canary answer that appears only in the declared file and not in the state, the events, the stage records or the next prompt, and no file written when the answer port closes after
   the first of two answers, and a script entry that the rules refuse blocking the stage with `NEEDS_PERSON`, and an answer path that is a directory or has
   an unwritable parent folder.
 - **Demo:** a functional test of a file whose only gate is the example's `scope` stage leaves `SCOPE.md` with the answer.
