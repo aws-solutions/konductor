@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 /**
  * A loop over HTTP: its keys in a check, and a run that repeats, as getRun,
- * getRunEvents and getStageOutput give it. The keys are read only at slice 4,
- * so the cases run only when `KONDUCTOR_BUILD_SLICE` is `4`, and against the
- * real server only with a binary built with `preview-slice-4`.
+ * getRunEvents and getStageOutput give it.
  */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_STAGE_MS } from '../core/runs.ts';
 import type { Run, RunEvent } from '../core/model.ts';
 import { expectContract, expectError } from '../test-support/contract.ts';
-import { testBuild, useStub, type TestStub } from '../test-support/harness.ts';
+import { useStub, type TestStub } from '../test-support/harness.ts';
 
 const LOOP = `format: konductor/1
 name: loop
@@ -44,7 +42,7 @@ async function finishedRun(
   return { runId, run: (reply.body as { run: Run }).run };
 }
 
-describe.skipIf(testBuild() !== '4')('a loop at slice 4', () => {
+describe('a loop', () => {
   describe('in a check', () => {
     const stub = useStub(OPTIONS);
 

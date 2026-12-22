@@ -78,8 +78,7 @@ impl Checked {
 /// follow the name pattern. Prompt files are read through `source`.
 ///
 /// A build checks only the slice it is: a key beyond [`BUILD_SLICE`] is not read, so a build that took it would accept
-/// a key it ignores. The `preview-slice-4` feature raises [`BUILD_SLICE`] for tests and demos. How a build at another
-/// slice treats each key is [`crate::keys::status`].
+/// a key it ignores. How a build at another slice treats each key is [`crate::keys::status`].
 pub fn check_text(name: &str, text: &str, source: &dyn WorkflowSource) -> Checked {
     let build = BUILD_SLICE;
     let map = SourceMap::new(text);

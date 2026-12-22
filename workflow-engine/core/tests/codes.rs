@@ -6,15 +6,7 @@ mod common;
 use common::{check, check_with, codes, only, place, MemorySource, VALID};
 use workflow_core::Code;
 
-fn is_loop_code(code: Code) -> bool {
-    matches!(
-        code,
-        Code::LoopTargetInvalid | Code::LoopOverlap | Code::LoopTooLong
-    )
-}
-
 /// A workflow whose worst case is 101 sessions: five stages that loop alone 20 times, and one more stage.
-#[cfg(feature = "preview-slice-4")]
 fn too_long() -> String {
     let mut text = VALID.to_string();
     for n in 0..5 {
@@ -111,8 +103,6 @@ fn every_code_is_raised_by_some_case() {
             ),
         ),
     ];
-    // The loop codes need a build that reads the loop keys.
-    #[cfg(feature = "preview-slice-4")]
     let cases = {
         let mut cases = cases;
         cases.extend([
@@ -141,11 +131,7 @@ fn every_code_is_raised_by_some_case() {
         );
     }
     let raised: Vec<Code> = cases.iter().map(|(code, _)| *code).collect();
-    let reachable: Vec<Code> = Code::ALL
-        .into_iter()
-        .filter(|code| cfg!(feature = "preview-slice-4") || !is_loop_code(*code))
-        .collect();
-    assert_eq!(raised, reachable);
+    assert_eq!(raised, Code::ALL.to_vec());
 }
 
 #[test]

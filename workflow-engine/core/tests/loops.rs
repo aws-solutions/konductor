@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-//! The loop keys of slice 4: `on_fail`, `max_iterations` and `on_exhausted`, and the rules that need every stage. A
-//! build reads them only with the `preview-slice-4` feature.
-#![cfg(feature = "preview-slice-4")]
+//! The loop keys of slice 4: `on_fail`, `max_iterations` and `on_exhausted`, and the rules that need every stage.
 
 mod common;
 

@@ -18,10 +18,11 @@ once in a file, and Konductor runs them the same way each time.
 3. [Run a recipe from the terminal](#run-a-recipe-from-the-terminal)
 4. [Trust](#trust)
 5. [Stop and verify a run](#stop-and-verify-a-run)
-6. [Where things are kept](#where-things-are-kept)
-7. [Exit codes](#exit-codes)
-8. [Not in this build](#not-in-this-build)
-9. [Use the canvas](use-the-canvas.md): the same work in a browser page
+6. [Loops](#loops)
+7. [Where things are kept](#where-things-are-kept)
+8. [Exit codes](#exit-codes)
+9. [Not in this build](#not-in-this-build)
+10. [Use the canvas](use-the-canvas.md): the same work in a browser page
 
 ---
 
@@ -31,7 +32,7 @@ once in a file, and Konductor runs them the same way each time.
 | --- | --- |
 | **Recipe** | A YAML file that lists stages. The command line and the file paths call it a workflow. |
 | **Stage** | One step of a recipe. Each stage hands its prompt to one Konductor agent, in a fresh session. |
-| **Run** | One pass through a recipe. Stages run one after the other. A blocked stage halts the run. |
+| **Run** | One pass through a recipe. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back. |
 | **Goal** and **params** | What you give a run when you start it. The goal says what the run should achieve. Params are the other values the recipe asks for. |
 | **Trust** | Your approval of a recipe before it runs. Konductor asks again when the recipe text changes. |
 | **Library** | The recipes that ship inside `konductor`. You name one as `library/<name>`. |
@@ -121,6 +122,49 @@ The run id is the name of the run's folder in `.konductor/runs/`.
 
 ---
 
+## Loops
+
+A loop sends the run back to an earlier stage when a stage fails, and runs the stages in between again, up to a
+limit. Set the keys on the stage that judges the work, such as a review:
+
+| Key | What it does |
+| --- | --- |
+| `on_fail` | The stage to go back to: this stage or an earlier one. |
+| `max_iterations` | The most passes, the first one included, from 2 to 20. It defaults to 3. |
+| `on_exhausted` | What happens when the last pass fails. `halt`, the default, ends the run. `continue` runs the later stages, and the run still ends halted. |
+
+[`workflow-engine/examples/hello-loop.yml`](../../../workflow-engine/examples/hello-loop.yml) writes a README section
+and reviews it, and goes back to `write` until the review passes:
+
+```yaml
+  - name: review
+    agent: k-quality-assurance
+    outputs:
+      review: REVIEW.md
+    done_when: [review-passes]
+    on_fail: write
+    max_iterations: 3
+    on_exhausted: halt
+```
+
+- A pass fails when the stage's result says failure, a declared output is missing or unchanged, or a `done_when`
+  check fails. A session that does not start, a timeout and a stop end the run at once, with no repeat.
+- Each later pass gets two lines in its prompt: which pass it is, and why the last one failed.
+- A loop that runs out of passes leaves its stage blocked with `LOOP_EXHAUSTED`, and the run exits `1`.
+- Loops do not nest or share a stage, and a run can start at most 100 sessions. `flow check` reports a file that
+  breaks either rule.
+
+To watch one repeat with no AI, copy `hello-loop.yml` into `.konductor/workflows/` of a git project and
+`hello-loop.fake.json` into its root, then run there:
+
+```bash
+konductor flow run hello-loop --harness fake --fake-script hello-loop.fake.json
+```
+
+The canvas edits the three keys too. See [Draw a loop](use-the-canvas.md#draw-a-loop).
+
+---
+
 ## Where things are kept
 
 | Path | What it holds |
@@ -156,7 +200,6 @@ The [CLI reference](../reference.md#exit-code-contract) has the codes of every c
 
 This build does not have the items below. `flow check` reports each key it does not read as `NOT_SUPPORTED_BY_THIS_BUILD`.
 
-- loops (`on_fail`, `max_iterations`)
 - human gates (`human_review`, `human_input`)
 - parallel stages (`parallel`)
 - one recipe that uses another (`uses`)

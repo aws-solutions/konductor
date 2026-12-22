@@ -350,24 +350,18 @@ fn check_of_broken_files_exits_65_with_the_expected_codes() {
     }
 }
 
-/// A build without the `preview-slice-4` feature, which every release is, does not read the loop keys.
-#[cfg(not(feature = "preview-slice-4"))]
+/// The release binary is slice 4, so it reads the loop keys.
 #[test]
-fn a_loop_key_is_not_supported_by_a_build_without_the_preview_feature() {
+fn a_release_build_reads_the_loop_keys() {
     let project = Project::new("loop-key");
     let text = hello_plan().replace(
         "    agent: k-architect\n",
-        "    agent: k-architect\n    on_fail: plan\n",
+        "    agent: k-architect\n    on_fail: plan\n    max_iterations: 2\n",
     );
     project.write("hello-plan.yml", &text);
     let output = project.flow(&["check", "hello-plan", "--json"]);
-    assert_eq!(exit(&output), 65, "{}", stdout(&output));
-    assert_eq!(
-        codes_of(&output),
-        ["NOT_SUPPORTED_BY_THIS_BUILD"],
-        "{}",
-        stdout(&output)
-    );
+    assert_eq!(exit(&output), 0, "{}", stdout(&output));
+    assert!(codes_of(&output).is_empty(), "{}", stdout(&output));
 }
 
 #[test]

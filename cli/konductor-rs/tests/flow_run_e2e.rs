@@ -1588,3 +1588,30 @@ fn flow_run_adds_the_runs_line_once_and_keeps_the_other_lines() {
         "# mine\n*.key\nruns/\n"
     );
 }
+
+// --- a loop ------------------------------------------------------------------------------------------------------
+
+#[test]
+fn the_loop_example_repeats_its_review_once_and_passes() {
+    let project = Project::new("loop-run");
+    let example = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../workflow-engine/examples");
+    let text =
+        std::fs::read_to_string(example.join("hello-loop.yml")).expect("read hello-loop.yml");
+    project.write(".konductor/workflows/hello-loop.yml", &text);
+    let script = example.join("hello-loop.fake.json");
+    let output = project.flow(&[
+        "run",
+        "hello-loop",
+        "--harness",
+        "fake",
+        "--fake-script",
+        script.to_str().unwrap(),
+    ]);
+    assert_eq!(exit(&output), 0, "{}{}", stdout(&output), stderr(&output));
+    let printed = stdout(&output);
+    assert!(
+        printed.contains("stage review: blocked (CHECK_FAILED)")
+            && printed.matches("stage review: passed").count() == 1,
+        "{printed}"
+    );
+}

@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+format: konductor/1
+name: hello-loop
+version: 0.1.0
+intent:
+  outcome: A README section explains how to run the tests, and a review of it says it passes.
+  accept:
+    - id: review-passes
+      run: [grep, -q, "Verdict pass", REVIEW.md]
+params:
+  goal:
+    description: What the workflow should accomplish.
+    default: Add a README section that explains how to run the tests.
+stages:
+  - name: write
+    agent: k-developer
+    prompt: >-
+      Write a README section for the goal. On a later pass, read REVIEW.md first and fix what it lists.
+    outputs:
+      section: README.md
+  - name: review
+    agent: k-quality-assurance
+    prompt: >-
+      Review the README section. Write REVIEW.md with the problems you find and one last line, Verdict pass or Verdict
+      fail.
+    outputs:
+      review: REVIEW.md
+    done_when: [review-passes]
+    on_fail: write
+    max_iterations: 3
+    on_exhausted: halt

@@ -2294,7 +2294,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.40.0');
+      expect(info.version).toBe('1.40.1');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -2894,9 +2894,9 @@ describe('workflow canvas API contract', () => {
       expect(description).not.toMatch(/every run that/);
     });
 
-    it('says it reads the keys of slices 1, 2 and 3a', () => {
+    it('says it reads the keys of slices 1, 2, 3a and 4', () => {
       expect(words(spec.info.description)).toContain(
-        'This version reads the keys of slices 1, 2 and 3a.',
+        'This version reads the keys of slices 1, 2, 3a and 4.',
       );
     });
 
