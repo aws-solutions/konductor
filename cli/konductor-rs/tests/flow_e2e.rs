@@ -364,6 +364,17 @@ fn a_release_build_reads_the_loop_keys() {
     assert!(codes_of(&output).is_empty(), "{}", stdout(&output));
 }
 
+/// The release binary has no gate keys: they are not supported until the canvas can show them.
+#[cfg(not(feature = "preview-slice-5"))]
+#[test]
+fn a_release_build_does_not_support_the_gate_keys() {
+    let project = Project::new("gate-release");
+    let text = "format: konductor/1\nversion: 0.1.0\nname: gate\nintent:\n  outcome: Ask.\nstages:\n  - name: ask\n    human_review: Look at it.\n";
+    project.write("gate.yml", text);
+    let output = project.flow(&["check", "gate", "--json"]);
+    assert_eq!(codes_of(&output), vec!["NOT_SUPPORTED_BY_THIS_BUILD"]);
+}
+
 /// A build with the gate keys reads a gate file, and `flow run` refuses it as a usage error.
 #[cfg(feature = "preview-slice-5")]
 #[test]

@@ -316,3 +316,14 @@ fn a_stage_with_two_gate_keys_still_has_its_outputs_for_references() {
     ]);
     assert_eq!(codes(&check(&text)), vec!["STAGE_KIND_AMBIGUOUS"]);
 }
+
+#[test]
+fn a_bad_path_that_is_also_shared_is_reported_once() {
+    let c = check(&wf(&[&review("outputs: { n: n.md, m: N.md }")]));
+    assert_eq!(codes(&c), vec!["INVALID_VALUE"]);
+    let c = check(&wf(&[
+        "name: write\nagent: k-developer\noutputs: { a: .git/x }",
+        &review("outputs: { n: .GIT/x }"),
+    ]));
+    assert_eq!(codes(&c), vec!["INVALID_VALUE"]);
+}

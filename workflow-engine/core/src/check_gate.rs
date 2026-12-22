@@ -69,7 +69,9 @@ impl<'a> Checker<'a> {
 
         let outputs = self.read_gate_outputs(kind, map, at, entries.get("outputs").copied(), &name);
         complete &= outputs.is_some();
-        self.note_outputs(entries.get("outputs").copied(), at, index, true);
+        if outputs.is_some() {
+            self.note_outputs(entries.get("outputs").copied(), at, index, true);
+        }
 
         let on_fail = if kind == GateKind::Review {
             self.read_loop(entries, map, at, index, true)
