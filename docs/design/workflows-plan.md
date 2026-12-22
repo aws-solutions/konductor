@@ -1323,12 +1323,12 @@ the release-binary test asserts slice 4 until 5n.
   `human_review`.
 - **Canvas:** a stage kind choice, the gate fields, the gate mark in the graph, a form for the waiting stage and its
   countdown.
-- **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys. `getRun`, `getRunEvents` and `listRuns` carry the `waiting` status, `wait_ends_at` and the two reasons. `getRun` also carries
+- **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys. `listRuns` carries the `waiting` status. `getRun` and `getRunEvents` carry the `waiting` status, `wait_ends_at` and the two reasons. `getRun` also carries
   `kind` on every run stage, and `answer_open`, `instruction`, `outcome`, the question names and paths and the note path of a waiting stage. `answerStage` is added. The contract takes the next
   minor version.
 - **Not doing:** typed choices, lists and yes or no questions as answers (slice 13 types); answering from a param, flag,
   environment variable or script on a real harness; a limit other than 60 minutes; showing earlier stage output inside the gate; a gate
-  that starts a session; identity of the person; a total cap on the time a run waits; a gate inside a parallel stage (slice 6 decides).
+  that starts a session; identity of the person; a total cap on the time a run waits (a resume starts a new wait); a gate inside a parallel stage (slice 6 decides).
 - **Tests:** per step below. The gate cases of the shared conformance files sit in their own folder, which both loaders
   check with the `preview-slice-5` feature on, the stub loader from 5b.
 
@@ -1339,7 +1339,8 @@ the release-binary test asserts slice 4 until 5n.
   changes: a `human_review` in a body, `human_input` refused in a body, `on_fail` on `human_review`, `on_exhausted: continue` refused there, and a gate that counts
   0 in the worst case. The CI job builds and tests with
   `preview-slice-5`. `flow run` of a file with a gate exits 64 (from 5g the fake harness is exempt, and until then the tests call the runner), and `startRun` answers 422 `not_available`
-  (a code it already has for a planned Library entry), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun`, and the tests of 5d to 5f and 5h
+  (a code it already has for a planned Library entry, a preview-only answer outside the contract, checked after
+  `invalid_workflow`), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun`, and the tests of 5d to 5f and 5h
   call the runner below it. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`) drop the gate entries, which `uses` already covers.
 - **Needs:** 4f.
@@ -1453,7 +1454,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5l: The waiting form
 
-- **Adds:** a line that says where to answer when `answer_open` is false, the waiting-for-you form for each kind, its answer call, Stop run while a run is `waiting`, the page reading `waiting` as `running` (parsing, following events, the header, the graph), a blocked gate's `detail` in place of the `SESSION_FAILED` sentence, a rejected earlier pass in the pass list, the runs list row of a waiting run, the countdown, and one plain sentence each for `REJECTED` and `NEEDS_PERSON`.
+- **Adds:** a line that says where to answer when `answer_open` is false, the waiting-for-you form for each kind, its answer call, Stop run while a run is `waiting`, the page reading `waiting` as `running` (parsing, following events, the header, the graph), a blocked gate's `detail`, or one plain gate sentence, in place of the `SESSION_FAILED` sentence, a rejected earlier pass in the pass list, the runs list row of a waiting run, the countdown, and one plain sentence each for `REJECTED` and `NEEDS_PERSON`.
 - **Needs:** 5i.
 - **Tests:** Playwright on the stub: after an answer the Execution tab shows the gate `passed` and the next stage `running`, approve, reject with a note, fill and send an input, a refused answer shown, and a
   stage that times out. Real screenshots of the Execution tab, light and dark, go in the pull request.

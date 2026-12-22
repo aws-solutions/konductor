@@ -443,7 +443,7 @@ These are fixed in the first release. A per-run override can be added later with
   absolute folders of the owner's `PATH` only, so a file in the project cannot stand in for a program that an
   interpreter line looks up by name (#296). Where `timeout` is not found, `flow run` warns and runs the checks with the limit of the owner, while `flow
   verify` refuses a `run` check, on purpose: it has no run to halt and records no process group. All the checks of one
-  run, or of one `flow verify`, share one hour, counted on a monotonic clock started with the run and not on the wall clock (D121), and the cap also ends a running check as `TIMEOUT`. On expiry the whole
+  run, or of one `flow verify`, share one hour, counted on a monotonic clock started with the run, not counting the time a gate waits, and not on the wall clock (D121), and the cap also ends a running check as `TIMEOUT`. On expiry the whole
   process group gets a terminate signal, and is killed after the grace. On an ACP harness it sends `session/cancel` in
   the same step as the terminate signal, so there is one wait in total (D45). It sends `session/cancel` at the stage
   limit only, and never on a signal to the owner (D53). The stage is `blocked` with the reason `TIMEOUT`.
@@ -1087,8 +1087,8 @@ keys carry the tag `5`, because they ship together.
 
 | Key                     | Type                         | Required                     | Default | Slice |
 | ----------------------- | ---------------------------- | ---------------------------- | ------- | ----- |
-| `stages[].human_review` | string, 1 to 2048 characters | one of                       | absent  | 5     |
-| `stages[].human_input`  | string, 1 to 2048 characters | one of                       | absent  | 5     |
+| `stages[].human_review` | string, 1 to 2048 characters | one stage-kind key           | absent  | 5     |
+| `stages[].human_input`  | string, 1 to 2048 characters | one stage-kind key           | absent  | 5     |
 
 ```yaml
 format: konductor/1
@@ -1114,7 +1114,7 @@ stages:
   (`STAGE_KIND_AMBIGUOUS`). The value is the instruction the person reads. It is shown as plain text, and braces in it
   are literal. A value that is not a string is `WRONG_TYPE`, and an empty or too long one, or one with a character that [Typed text](#typed-text) refuses, is `INVALID_VALUE`.
 - **Keys a gate takes.** `name`, its kind key, `outcome` (shown with the instruction) and `outputs`, and the loop keys
-  of a `human_review` stage. Any other stage key of slices 1 to 4 (`prompt`, `prompt_file`, `done_when`, `typed_input` and the rest) is `INVALID_VALUE` at the key's value, and a second stage-kind key is `STAGE_KIND_AMBIGUOUS`, because a gate has no
+  of a `human_review` stage. Any other stage key that this build reads (`prompt`, `prompt_file`, `done_when`, `typed_input` and the rest) is `INVALID_VALUE` at the key's value, because a gate has no
   session.
 - **`human_input` outputs.** `outputs` is required (`MISSING_KEY`, with the suggestion `outputs: { answer: <stage name>.md }`), and an empty map is
   `INVALID_VALUE`, reported at the `outputs` value.
@@ -1194,7 +1194,7 @@ prompt, because a reference may not name an output of a later stage.
   logs `blocked` only and sets no `wait_ends_at`; a prompt that opens with no terminal, or reaches end of input, comes
   after `waiting`; a scripted answer logs `passed` or `blocked` only), and the run reads
   `running` again once the gate passes. `wait_ends_at` is kept on the stage once it has waited, until a loop reset clears it, and not on a gate kept by a resume. A
-  replay adds a missing `waiting` event only for a stage that has `wait_ends_at`.
+  replay adds a missing `waiting` event only for a stage that has `wait_ends_at`, and never for an earlier pass.
 - **Stop.** A stop acts as in [Stopping a run](#stopping-a-run), and a `waiting` run counts as `running` in the stop,
   sweep and `flow verify` rules. The owner looks when the gate starts and at most every 250 milliseconds while it waits,
   also while a terminal prompt is open. It ends the wait: the stage is `blocked` with `STOPPED` and the run `halted`. A
@@ -1219,8 +1219,8 @@ prompt, because a reference may not name an output of a later stage.
 - The runs list shows a `waiting` run as waiting for a person, offers Stop run and offers no Resume.
 - The Execution tab marks a `waiting` stage with the waiting-for-you pattern of the page. It shows the `outcome`, with the characters that [Typed text](#typed-text) refuses removed, and the instruction as plain text and labels each question with its output name and its path. For a review it
   shows **Approve** and **Reject** with a note field and its path when the stage declares a note path. For an input it shows one field for each question. It shows the time
-  left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage blocked with `REJECTED` or `NEEDS_PERSON` shows one plain sentence, and a blocked gate shows its `detail` in place
-  of the `SESSION_FAILED` sentence, and a rejected earlier pass says so in its
+  left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage blocked with `REJECTED` or `NEEDS_PERSON` shows one plain sentence, and a blocked gate shows its `detail` when it has one, else one plain gate sentence, in place of the
+  `SESSION_FAILED` sentence, and a rejected earlier pass says so in its
   pass list.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
   and an input takes `{ answers: { <output>: <text> } }`, one text for each question. The route checks, in this order: a
