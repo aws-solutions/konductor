@@ -1140,7 +1140,7 @@ The run waits for one answer:
 - **The files.** The runner writes each answer, and the note when the stage declares one, to its declared path, as the
   text and, when the text is not empty, one line feed, over a file that is there. The note file is written on approve
   and on reject, and is empty when no note was typed. A path is written under the [path rules](#rules-for-every-file), never through a link, and a missing parent folder is not created. When the gate starts, before it writes `waiting`, the runner checks that each
-  declared path has its parent folder and is no link, and a failed check logs `blocked` with `SESSION_FAILED`, which
+  declared path has a writable parent folder and is no link or directory, and a failed check logs `blocked` with `SESSION_FAILED`, which
   never repeats, with nothing asked. A file that cannot be written later has the same result. The runner wrote these files
   itself, so the evidence rule of [Stage result](#stage-result) does not apply.
 - **Only a person answers.** On every harness but `fake`, no key of the file, param, flag, environment variable or agent output answers a gate. On `--harness fake`,
@@ -1153,7 +1153,7 @@ The run waits for one answer:
   the detail "No answer in 60 minutes.", and the run halts with no repeat. The wait is not part of the 30 minute stage
   limit and not part of the hour of [Limits](#limits) that the checks of a run share. Each gate in a loop waits at most
   `max_iterations` times as long, so a body with G gates can wait G times that.
-- **The terminal.** `flow run` prints the stage name, the `outcome` and the instruction, with control characters (Unicode category Cc) other than line feed and tab, and bidirectional control characters, removed,
+- **The terminal.** `flow run` prints the stage name, the `outcome` and the instruction, with control characters (Unicode category Cc) other than line feed and tab, and bidirectional control characters (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), removed,
   and asks one question at a time, and writes the prompts to standard error. An answer is one line. A review asks for
   the decision first, `approve` or `reject` in lower case after trimming, then for the note only when a note path is
   declared. An empty decision or a refused answer is asked again, with no count limit. An empty line is an answer to a question,
@@ -1234,8 +1234,9 @@ prompt, because a reference may not name an output of a later stage.
   session, so it takes no prompt and no checks.
 - **Answers go to files.** Outputs are paths already, so a later agent reads an answer like any output. Typed choices
   and lists need types that wait for slice 13.
-- **No script answers a gate.** A param or a flag that approved would let a pull request author or a script pass the
-  gate. A run with no person exits 64 and never passes a gate.
+- **Nothing in the workflow answers a gate.** A param or a flag that approved would let a pull request author pass the
+  gate. The operator, not the file, chooses the harness, so only `fake` takes a script. A run with no person exits 64
+  and never passes a gate.
 - **A fixed wait.** The owner holds the workspace lock while it waits, so the wait has an end. For a longer wait, resume the run: a resume asks at the gate again with a new 60 minutes.
 - **A rejection cannot be skipped.** `continue` after an exhausted review would run on after a person said no.
 

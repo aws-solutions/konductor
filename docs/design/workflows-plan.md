@@ -1339,7 +1339,8 @@ the release-binary test asserts slice 4 until 5n.
   changes: a gate in a body, `on_fail` on `human_review`, `on_exhausted: continue` refused there, and a gate that counts
   0 in the worst case. The stub's build parameter, read only by its test harness, and the CI job that builds and tests with
   `preview-slice-5`. `flow run` of a file with a gate exits 64, and `startRun` and `resumeRun` answer 422 `not_available`, with "this build
-  does not run gates here" on every harness, until 5d lifts the exit 64 of `flow run --harness fake`, 5g that of `flow run` on a real harness, and 5j the 422 of
+  does not run gates here" on every harness, until 5d lifts the exit 64 of `flow run --harness fake` for a file whose gates are all `human_review` (5e for
+  `human_input`), 5g that of `flow run` on a real harness, and 5j the 422 of
   `startRun` and `resumeRun` on every harness. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs` and
   `workflow-canvas/stub-api/core/validator.test.ts`) move to a key that stays unsupported, such as `parallel`.
@@ -1381,7 +1382,8 @@ the release-binary test asserts slice 4 until 5n.
 - **Needs:** 5d.
 - **Tests:** a text over 2048 characters, a control character, an empty answer, a link at the path, a note on approve and
   on reject, a note refused when no path is declared, the order of several questions, and no file written when the answer port closes after
-  the first of two answers, and a script entry that the rules refuse blocking the stage with `NEEDS_PERSON`.
+  the first of two answers, and a script entry that the rules refuse blocking the stage with `NEEDS_PERSON`, and an answer path that is a directory or has
+  an unwritable parent folder.
 - **Demo:** a fake run of the example file leaves `SCOPE.md` with the answer.
 
 ### 5f: Gates in loops
@@ -1399,7 +1401,7 @@ the release-binary test asserts slice 4 until 5n.
   when a gate meets no terminal, a fake script that defers a gate to a person, `NEEDS_PERSON` on end of input, and the matching lines of `cli/README.md` and
   `workflow-engine/README.md`.
 - **Needs:** 5e.
-- **Tests:** a script that defers a gate to a person, and a pseudo-terminal test for each gate kind, a U+009B in an instruction, input typed ahead that is dropped, a bad answer asked again, end of input after the first of two
+- **Tests:** a script that defers a gate to a person, and a pseudo-terminal test for each gate kind, a U+009B and one character of each bidirectional range in an instruction, input typed ahead that is dropped, a bad answer asked again, end of input after the first of two
   answers, a run with no terminal, a `flow stop` that ends the wait within 1 second while a prompt is open, and a
   terminate signal at a prompt.
 - **Demo:** `flow run` asks, and the answer is in the file.
