@@ -32,7 +32,7 @@ once in a file, and Konductor runs them the same way each time.
 | --- | --- |
 | **Recipe** | A YAML file that lists stages. The command line and the file paths call it a workflow. |
 | **Stage** | One step of a recipe. Each stage hands its prompt to one Konductor agent, in a fresh session. |
-| **Run** | One pass through a recipe. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back. |
+| **Run** | One start of a recipe, from its first stage to its end. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back. |
 | **Goal** and **params** | What you give a run when you start it. The goal says what the run should achieve. Params are the other values the recipe asks for. |
 | **Trust** | Your approval of a recipe before it runs. Konductor asks again when the recipe text changes. |
 | **Library** | The recipes that ship inside `konductor`. You name one as `library/<name>`. |
@@ -150,12 +150,14 @@ and reviews it, and goes back to `write` until the review passes:
 - A pass fails when the stage gives no valid result or its result says failure, a declared output is missing or
   unchanged, or a `done_when` check fails. A failed session, a timeout, a stop and a check that cannot start end
   the run at once, with no repeat.
+- Only the stage with `on_fail` repeats. Any other stage of the loop halts the run when it is blocked, as outside a
+  loop.
 - Each later pass gets two lines in its prompt: which pass it is, and why the last one failed.
 - A loop that runs out of passes leaves its stage blocked with `LOOP_EXHAUSTED`, and the run exits `1`.
 - Loops do not nest or share a stage, and a run can start at most 100 sessions. `flow check` reports a file that
   breaks either rule.
 
-To watch one repeat with no AI, copy `hello-loop.yml` into `.konductor/workflows/` of a git project and
+To watch one repeat with no AI, copy `hello-loop.yml` into `.konductor/workflows/` of a new, empty git project and
 `hello-loop.fake.json` into its root, then run there:
 
 ```bash

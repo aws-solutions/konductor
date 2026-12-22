@@ -51,7 +51,7 @@ _WORKFLOWS = _page(
         _sec("wf-words", "The words", "The words", h1="WORD", h2="WHAT IT IS", rows=[
             {"k": "Recipe", "v": "A YAML file that lists stages. The command line and the file paths call it a workflow."},
             {"k": "Stage", "v": "One step of a recipe. Each stage hands its prompt to one Konductor agent, in a fresh session."},
-            {"k": "Run", "v": "One pass through a recipe. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back."},
+            {"k": "Run", "v": "One start of a recipe, from its first stage to its end. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back."},
             {"k": "Goal and params", "v": "What you give a run when you start it. The goal says what the run should achieve. Params are the other values the recipe asks for."},
             {"k": "Trust", "v": "Your approval of a recipe before it runs. Konductor asks again when the recipe text changes."},
             {"k": "Library", "v": "The recipes that ship inside konductor. You name one as library/<name>."},
@@ -99,10 +99,11 @@ _WORKFLOWS = _page(
              code="  - name: review\n    agent: k-quality-assurance\n    outputs:\n      review: REVIEW.md\n    done_when: [review-passes]\n    on_fail: write\n    max_iterations: 3\n    on_exhausted: halt",
              bullets=["workflow-engine/examples/hello-loop.yml writes a README section and reviews it, and goes back to write until the review passes. The stage above is its review.",
                       "A pass fails when the stage gives no valid result or its result says failure, a declared output is missing or unchanged, or a done_when check fails. A failed session, a timeout, a stop and a check that cannot start end the run at once, with no repeat.",
+                      "Only the stage with on_fail repeats. Any other stage of the loop halts the run when it is blocked, as outside a loop.",
                       "Each later pass gets two lines in its prompt: which pass it is, and why the last one failed.",
                       "A loop that runs out of passes leaves its stage blocked with LOOP_EXHAUSTED, and the run exits 1.",
                       "Loops do not nest or share a stage, and a run can start at most 100 sessions. flow check reports a file that breaks either rule.",
-                      "To watch one repeat with no AI, copy hello-loop.yml into .konductor/workflows/ of a git project and hello-loop.fake.json into its root, then run there: konductor flow run hello-loop --harness fake --fake-script hello-loop.fake.json"],
+                      "To watch one repeat with no AI, copy hello-loop.yml into .konductor/workflows/ of a new, empty git project and hello-loop.fake.json into its root, then run there: konductor flow run hello-loop --harness fake --fake-script hello-loop.fake.json"],
              note="The canvas edits the three keys too. See Draw a loop on Use the canvas."),
         _sec("wf-paths", "Where things are kept", "Where things are kept", h1="PATH", h2="WHAT IT HOLDS", rows=[
             {"k": ".konductor/workflows/<name>.yml", "v": "Recipes of this project"},

@@ -1180,8 +1180,8 @@ directory or anything bigger is treated as not there, and a link is never follow
   given the stage prompt, and the stage passes when the session exits 0 and its final message ends with a valid
   `KONDUCTOR_RESULT {"status": "success", "outputs": [...]}` line. Otherwise the stage is `blocked` with a reason
   (`RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `SESSION_FAILED` or `TIMEOUT`), the run is
-  `halted` unless the stage ends a loop (below), and the later stages stay `pending`. A stage that declares `outputs` also needs each file new or changed
-  since before its session: a file that is not there, or is a link, a folder or a pipe, is `OUTPUT_MISSING`, and one
+  `halted` unless the stage ends a loop (below), and the later stages stay `pending`. A stage that declares `outputs`
+  also needs each file new or changed since before its session: a file that is not there, or is a link, a folder or a pipe, is `OUTPUT_MISSING`, and one
   with the same size, time and content is `OUTPUT_UNCHANGED`. The file that blocked the stage is named on standard
   error and in the state as its `detail`. An output path may not go through a link, so a repo with `docs -> ../shared`
   must declare the real path. A file over 16 MiB, or past 64 MiB of outputs in one stage, is judged by its size and
@@ -1220,7 +1220,8 @@ directory or anything bigger is treated as not there, and a link is never follow
   value or prompt that holds a NUL character are usage errors. The limit is in characters, and one command-line
   argument is limited by the system (about 128 KiB), so a longer value needs the canvas. A rendered stage prompt is
   refused past 102,400 bytes (100 KiB), and that cap counts bytes where the param limit counts characters, so a param
-  that a prompt names leaves less room for the rest of that prompt. In the review workflow every stage that names
+  that a prompt names leaves less room for the rest of that prompt. A stage inside a loop is refused past 94,208
+  bytes, which keeps room for the two lines of a repeat. In the review workflow every stage that names
   `diff_input` names it once: a `diff_input` of up to 65536 characters is accepted, and ASCII text of that length fits in every
   stage. Text with accents, CJK or emoji takes two to four bytes a character, so it can reach the byte cap first, at
   about 99,000 bytes of diff. A long `pr_url` or `output_file` takes room from the same cap. A message names a param

@@ -26,8 +26,8 @@ start_server
 # below: a half title split over two shell lines once went on skipping a test that had been renamed, and nothing said
 # so. The list goes to Playwright in WC_E2E_SKIP, one title per line, and playwright.shared.ts turns it into the
 # config's grepInvert: --grep-invert would not reach `functional` when it runs as the dependency of `editing`.
-# No case is left out. The expansions of `skips` are guarded so that the empty
-# list also works in a shell older than bash 4.4.
+# No case is left out. The expansions of `skips` are guarded so that the empty list also works in a shell older than
+# bash 4.4.
 skips=(
 )
 for title in ${skips[@]+"${skips[@]}"}; do

@@ -1,9 +1,15 @@
 {
   "stages": {
-    "write": {
-      "reply": "I wrote the README section.\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": [\"README.md\"]}",
-      "writes": [{ "path": "README.md", "content": "## Tests\n\nRun make test.\n" }]
-    },
+    "write": [
+      {
+        "reply": "I wrote the README section.\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": [\"README.md\"]}",
+        "writes": [{ "path": "README.md", "content": "## Tests\n\nRun make test.\n" }]
+      },
+      {
+        "reply": "I said where the tests live.\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": [\"README.md\"]}",
+        "writes": [{ "path": "README.md", "content": "## Tests\n\nThe tests live in tests/. Run make test.\n" }]
+      }
+    ],
     "review": [
       {
         "reply": "The section does not say where the tests live.\nKONDUCTOR_RESULT {\"status\": \"success\", \"outputs\": [\"REVIEW.md\"]}",
