@@ -429,7 +429,7 @@ These are fixed in the first release. A per-run override can be added later with
   the process. Output with "GNU coreutils" means GNU, and anything else is the weaker flavor. The strict whole-group
   guarantee is stated for GNU only. With the other flavor, the owner loop still kills the group while the owner lives
   (D56). Under `timeout`, the launcher reports an exit status of 124 or 137 as `TimedOut` only when its own clock has
-  reached the limit. An earlier 124 or 137 is a normal exit and becomes `SESSION_FAILED` (D52). A stage is `TIMEOUT`
+  reached the limit. An earlier 124 or 137 is a normal exit and becomes `SESSION_FAILED` (D52). An agent stage is `TIMEOUT`
   only when the harness reports `TimedOut`. Elapsed time alone is no verdict, so a laptop suspend or a clock step does
   not make a finished stage `TIMEOUT` (D57). If neither program is on the PATH, the launcher runs the program directly
   and prints one warning, the limit then depends on the owner, and an exit status is never reinterpreted. The Kiro
@@ -975,7 +975,7 @@ session, so each pass has its own.
   `tail` and `reason` come from the state and the workflow, and a replay never adds a repeat the state lacks.
 - `iteration` on a `stage_state` event of a stage in a body, from 1.
 
-A reader treats the stages of the body as `pending` from a `loop_repeat` event until each one's next `running` event. No
+A reader treats the stages of the body as `pending` from a `loop_repeat` event until each one's next `running` or `waiting` event. No
 event is written for the reset. A run that repeats once logs the tail `blocked`, then `loop_repeat`, then the entry
 `running`, and so on to `run_finished`. The log is display data: the runner and every decision read `state.json` ([Where
 run state lives](#run-stage-and-check-states)).
@@ -1155,7 +1155,7 @@ The run waits for one answer:
   `max_iterations` times as long, so a body with G gates can wait G times that.
 - **The terminal.** `flow run` prints the stage name, the `outcome` and the instruction, with control characters (Unicode category Cc) other than line feed and tab, and bidirectional control characters (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), removed,
   and asks one question at a time, and writes the prompts to standard error. An answer is one line. A review asks for
-  the decision first, `approve` or `reject` in lower case after trimming, then for the note only when a note path is
+  the decision first, `approve` or `reject` after trimming, in lower case only, then for the note only when a note path is
   declared. An empty decision or a refused answer is asked again, with no count limit. An empty line is an answer to a question,
   and for a note it means no note. Each prompt drops input that had already
   arrived and ignores input for 500 milliseconds, as the trust question does. After the trust check (exit 77), a
@@ -1207,7 +1207,7 @@ prompt, because a reference may not name an output of a later stage.
 - `stopRun` and `resumeRun` read `waiting` as `running`, and the page offers Stop run while a run is `waiting`.
 - The runs list shows a `waiting` run as waiting for a person, offers Stop run and offers no Resume.
 - The Execution tab marks a `waiting` stage with the waiting-for-you pattern of the page. For a review it shows
-  **Approve** and **Reject** with a note field. For an input it shows one field for each question. It shows the time
+  **Approve** and **Reject** with a note field when the stage declares a note path. For an input it shows one field for each question. It shows the time
   left of the 60 minutes. A stage blocked with `REJECTED` says so in its pass list.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
   and an input takes `{ answers: { <output>: <text> } }`, one text for each question. It answers 200 with the run, once
