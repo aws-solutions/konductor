@@ -335,6 +335,11 @@ pub fn gate_names(text: &str) -> std::collections::BTreeSet<String> {
     for node in &stages.items {
         let Node::Map(stage) = node else { continue };
         let has = |key: &str| stage.entries.iter().any(|e| e.key.text == key);
+        let has_text = |key: &str| {
+            stage.entries.iter().any(|e| {
+                e.key.text == key && matches!(&e.value, Node::Scalar(value) if value.is_string())
+            })
+        };
         let name = stage
             .entries
             .iter()
@@ -344,7 +349,7 @@ pub fn gate_names(text: &str) -> std::collections::BTreeSet<String> {
                 _ => None,
             });
         if let (Some(name), false) = (name, has("agent")) {
-            if has("human_review") || has("human_input") {
+            if has_text("human_review") || has_text("human_input") {
                 names.insert(name);
             }
         }
@@ -428,7 +433,7 @@ pub fn missing_with_loops(from: &Progress, to: &Progress, loops: &[LoopSpan]) ->
         // A gate logs no `running`. One that waited logs `waiting`, and only the pass that the state is in gets it.
         let gate = to.gates.contains(stage);
         let waited = to.waits.get(stage).copied();
-        let waiting = waited.is_some() || *target == StageStatus::Waiting;
+        let waiting = waited.is_some();
         if !gate && !waiting && at < (wanted.0, 1) {
             bodies.push(EventBody::StageState {
                 stage: stage.clone(),

@@ -335,3 +335,22 @@ fn a_gate_gets_no_running_event_whether_or_not_it_waited() {
         ]
     );
 }
+
+#[test]
+fn a_waiting_stage_with_no_end_of_a_wait_is_given_no_waiting_event() {
+    // A state this build did not write: the stage waits and has no `wait_ends_at`. The log is left as it is.
+    let mut run = waiting_run();
+    run.stages[1].wait_ends_at = None;
+    let to = Progress::from_run(&run).with_gates(["approve".to_string()].into());
+    let log = log_of(vec![
+        body("write", StageStatus::Running, None),
+        body("write", StageStatus::Passed, None),
+    ]);
+    assert_eq!(missing(&log, &to), vec![]);
+}
+
+#[test]
+fn a_gate_key_with_no_string_value_does_not_name_a_gate() {
+    let text = "format: konductor/1\nstages:\n  - name: a\n    human_review: [x]\n  - name: b\n    human_input: 5\n";
+    assert!(gate_names(text).is_empty());
+}
