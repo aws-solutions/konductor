@@ -236,6 +236,11 @@ describe('progressText', () => {
       'Blocked at review. 1 of 3 stages passed.',
     ],
     [
+      'a stage at work after a loop exhausted with continue',
+      { ...base, running: 'ship', blocked: { name: 'review' } },
+      'Running ship. 1 of 3 stages passed.',
+    ],
+    [
       'a run that is over with no last event',
       { ...base, ended: true as const },
       'The run ended. 1 of 3 stages passed.',

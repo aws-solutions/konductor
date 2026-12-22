@@ -44,7 +44,14 @@ export function useKeptOutput(
           // An earlier pass does not change, so the newest pass moving on does
           // not read it again.
           iteration === undefined
-            ? [runId, stage.name, stage.status, stage.endedAt, stage.reason]
+            ? [
+                runId,
+                stage.name,
+                stage.status,
+                stage.endedAt,
+                stage.reason,
+                stage.iteration,
+              ]
             : [runId, stage.name, iteration],
         )
       : undefined;

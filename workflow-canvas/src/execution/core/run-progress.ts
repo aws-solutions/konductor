@@ -168,6 +168,11 @@ function whereRunIs(progress: RunProgress): string {
     const at = progress.blocked ? ` at ${progress.blocked.name}` : '';
     return `Run halted${at}.`;
   }
+  // After a loop exhausted with `continue`, its tail stays blocked while the
+  // later stages run, and the run reads running.
+  if (progress.running && !progress.ended) {
+    return `Running ${progress.running}.`;
+  }
   if (progress.blocked) return `Blocked at ${progress.blocked.name}.`;
   if (progress.ended) return 'The run ended.';
   if (progress.running) return `Running ${progress.running}.`;
