@@ -155,7 +155,7 @@ flowchart LR
 | 5j   | 5e, 5h, 5i                           | The real server serves the state of 5c, takes answers by the rules of 5e and resumes by the rule of 5h.                                                    |
 | 5k   | 5i                                   | The Designer reads the contract of 5i.                                                                                                                     |
 | 5l   | 5i                                   | The form reads the contract of 5i, on the stub.                                                                                                            |
-| 5m   | 5g, 5h, 5j, 5k, 5l                   | It lifts the refusal of 5a and runs the whole slice through the real server.                                                                               |
+| 5m   | 5g, 5h, 5j, 5k, 5l                   | It runs the whole slice through the real server.                                                                               |
 | 5n   | 5m                                   | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
 | 14   | 2, 3a                                | An export states outputs and param defaults (slice 2) and renders the checks (3a).                                                                         |
@@ -1339,12 +1339,12 @@ the release-binary test asserts slice 4 until 5n.
   changes: a gate in a body, `on_fail` on `human_review`, `on_exhausted: continue` refused there, and a gate that counts
   0 in the worst case. The stub's build parameter, read only by its test harness, and the CI job that builds and tests with
   `preview-slice-5`. `flow run` of a file with a gate exits 64, and `startRun` and `resumeRun` answer 422 `not_available`
-  (outside the contract), with "this build does not run gates here". This refusal is the only one, and 5m lifts it; the
-  tests of 5d to 5l call the runner and the server below it. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
+  (outside the contract), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun` and `resumeRun`, and the tests of 5d to 5f
+  call the runner below it. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs` and
   `workflow-canvas/stub-api/core/validator.test.ts`) move to a key that stays unsupported, such as `parallel`.
 - **Needs:** 4f.
-- **Tests:** unit: the exit 64 of `flow run`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
+- **Tests:** unit: the exit 64 of `flow run` and the 422 of `startRun` and `resumeRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
   and a worst case with gates in a body.
 - **Demo:** `flow check` says ok on the example file and prints a code on each broken file.
 
@@ -1398,10 +1398,9 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5g: The terminal
 
-- **Adds:** the prompts of `flow run`, the exit 64 when a gate has no terminal to ask at, `NEEDS_PERSON` on end of
+- **Adds:** the prompts of `flow run`, the lift of 5a's refusal on `flow run` with the exit 64 for a gate with no terminal to ask at, `NEEDS_PERSON` on end of
   input, and the matching lines of `cli/README.md` and `workflow-engine/README.md`. Each of these is one line of the
-  step: the removed characters are Unicode category Cc other than line feed and tab, and U+061C, U+200E, U+200F, U+202A
-  to U+202E and U+2066 to U+2069; a terminal is one in line mode and in the foreground; a prompt that opens in the
+  step: the terminal removes the characters that Typed text refuses from the outcome; a terminal is one in line mode and in the foreground; a prompt that opens in the
   background blocks the stage with `NEEDS_PERSON` ("No terminal in the foreground."); each prompt drops input that had
   arrived and ignores input for 500 milliseconds, as the trust question does; the decision is `approve` or `reject`
   after trimming, lower case only; an empty decision or a refused answer is asked again; an empty line is an empty text
@@ -1434,7 +1433,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5j: The real server
 
-- **Adds:** the route on the real server with its codes, `not_this_server`, `answer_open`, a 404 `no_output` for
+- **Adds:** the route on the real server, the lift of 5a's refusal on `startRun` and `resumeRun`, with its codes, `not_this_server`, `answer_open`, a 404 `no_output` for
   `getStageOutput` of a gate, `stopRun` and `resumeRun` that read `waiting` as `running`, `waiting` in `getRun`, `getRunEvents` and
   `listRuns`, the capability, and the core view of a gate stage (`kind`, the instruction, `outputs`) with the `stage_fields`
   entries of both kinds, served by `getWorkflow`, `saveWorkflow` and `checkWorkflow`, with a stub-suite case that saves and
@@ -1464,8 +1463,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5m: End to end on the real server
 
-- **Adds:** the lift of the refusal of 5a on `flow run`, `startRun` and `resumeRun` (`flow run` then keeps only the
-  no-terminal rule of 5g), Playwright cases against the real server and the fake harness, and the canvas README text.
+- **Adds:** Playwright cases against the real server and the fake harness, and the canvas README text.
 - **Needs:** 5g, 5h, 5j, 5k, 5l.
 - **Tests:** approve; reject and repeat; answer an input and read the file; stop while waiting.
 - **Demo:** the example file runs from the canvas with a person at each gate.

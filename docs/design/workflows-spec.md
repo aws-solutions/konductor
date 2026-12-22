@@ -224,7 +224,7 @@ Use "failure" as the status if you could not do the work. List each file you wro
     run](#stopping-a-run)). A stop wins over a result: a session that was ended for a stop blocks its stage even when
     its last message holds a success line, and a `done_when` check that was ended for a stop blocks it too;
   - a loop's last pass failed (`LOOP_EXHAUSTED`, see [the loop rules](#what-a-failure-does));
-  - a person rejected a gate (`REJECTED`), or input ended at the prompt of one or a fake script has no usable entry for it (`NEEDS_PERSON`, see [Human gates](#what-a-gate-does));
+  - a person rejected a gate (`REJECTED`), or input ended at the prompt of one, a fake script has no usable entry for it, or its prompt opened with no terminal in the foreground (`NEEDS_PERSON`, see [Human gates](#what-a-gate-does));
   - the harness reports that the session timed out, or one of the stage's checks is ended at its limit, or a gate waited 60 minutes with no answer (`TIMEOUT`, see
     [Limits](#limits) and [Human gates](#what-a-gate-does)). A check is a command that the engine starts and kills at the limit, so the verdict is the
     engine's own kill and not a late clock comparison.
@@ -1112,7 +1112,7 @@ stages:
 
 - **Stage kind.** `human_review` and `human_input` are stage-kind keys beside `agent`, and a stage has exactly one
   (`STAGE_KIND_AMBIGUOUS`). The value is the instruction the person reads. It is shown as plain text, and braces in it
-  are literal. A value that is not a string is `WRONG_TYPE`, and an empty or too long one is `INVALID_VALUE`.
+  are literal. A value that is not a string is `WRONG_TYPE`, and an empty or too long one, or one with a character that [Typed text](#typed-text) refuses, is `INVALID_VALUE`.
 - **Keys a gate takes.** `name`, its kind key, `outcome` (shown with the instruction) and `outputs`, and the loop keys
   of a `human_review` stage. `prompt`, `prompt_file`, `done_when` and `typed_input` are `INVALID_VALUE` at the key's value, because a gate has no
   session.
@@ -1152,7 +1152,7 @@ The run waits for one answer:
   route below for a run that `flow view` started. A bad answer is refused where it is typed, the stage keeps waiting, and
   the first good answer wins. A note is offered, and accepted, only when the stage declares a note path.
 - **The fake harness.** The fake harness is for tests only. It takes each gate's answer from its script, with
-  `answered_by` set to `script`, unless the script defers the gate to a person. A gate with no usable script entry is
+  `answered_by` set to `script`, unless the script defers the gate to a person. A gate with no usable script entry, or deferred with no terminal, is
   blocked with `NEEDS_PERSON`.
 - **Time.** A gate waits at most 60 minutes on a monotonic clock. After that the stage is `blocked` with `TIMEOUT` and
   the detail "No answer in 60 minutes.", and the run halts with no repeat. The wait is not part of the 30 minute stage
@@ -1161,14 +1161,14 @@ The run waits for one answer:
 - **The terminal.** `flow run` prints the stage name, the `outcome` and the instruction with control characters removed,
   asks one question at a time, and writes the prompts to standard error. An answer is one line. After the trust check
   (exit 77), a `flow run` of a workflow that has a gate, with no terminal to ask at, exits 64 before it starts
-  anything, and the message names the first gate. Only the fake harness is exempt ([above](#what-a-gate-does)). End of
+  anything, and the message names the first gate. Only the fake harness is exempt. End of
   input at a prompt blocks the stage with `NEEDS_PERSON`. A signal while a gate waits blocks the stage with
   `SESSION_FAILED` and halts the run, as for a session.
 
 ### Typed text
 
-Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no control or bidirectional control character except tab and
-line feed. The runner writes it to the declared file and nowhere else: it reaches no prompt, command, path, environment
+Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no character of Unicode category Cc other than tab and line feed, and none of U+061C, U+200E, U+200F, U+202A
+to U+202E and U+2066 to U+2069. The runner writes it to the declared file and nowhere else: it reaches no prompt, command, path, environment
 variable or message, and the run state, the events and the logs hold none of it. An agent that reads the file reads it
 as it reads any file an earlier stage left ([Threats](workflows.md#threats)). The run records only who answered
 (`answered_by`: `terminal`, `canvas` or `script`, set only when an answer was accepted). Whoever holds the terminal or the session token can answer, and the file holds
@@ -1246,7 +1246,7 @@ prompt, because a reference may not name an output of a later stage.
 | Code           | Kind         | Raised when                                                            |
 | -------------- | ------------ | ---------------------------------------------------------------------- |
 | `REJECTED`     | stage reason | A person rejected a `human_review` stage                               |
-| `NEEDS_PERSON` | stage reason | Input ended at a terminal prompt of a gate, or a fake script has no usable entry |
+| `NEEDS_PERSON` | stage reason | Input ended at a terminal prompt of a gate, a fake script has no usable entry, or a prompt opened with no terminal in the foreground |
 | `not_waiting`  | route error  | `answerStage` names a stage that is not waiting, or the owner did not take the answer in 2 seconds |
 | `bad_answer`   | route error  | `answerStage` has a text that Typed text refuses, a bad `decision`, a missing or unknown answer, or a note with no note path |
 
