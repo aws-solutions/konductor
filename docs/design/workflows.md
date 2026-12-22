@@ -1864,7 +1864,7 @@ stages:
   workspace lock; and `on_exhausted: continue` on a review, which would run on after a person said no. Consequences: a
   run and a stage get the state `waiting`, so the run-state table, the dead-owner sweep, the stop rules and the canvas
   contract carry it, and `flow run` of a file with a gate needs a terminal. `REJECTED` repeats only on `human_review`,
-  which cannot carry `on_fail` before slice 5, so no released `on_fail` changes meaning (D20). A gate's `TIMEOUT` is the owner's own clock, because no harness runs, and is the one exception to D57. Reversible: a key for a
+  which cannot carry `on_fail` before slice 5, so no released `on_fail` changes meaning (D20). A gate's `TIMEOUT` is the owner's own clock, because no harness runs, and is an exception to D57. Reversible: a key for a
   longer wait, typed answers and an answer from a script can be added without changing a released key.
 
 ## How it works
