@@ -480,7 +480,9 @@ info:
     `Last pass ended with <reason>.` With `on_exhausted: halt` the run ends
     `halted`. With `continue` the stages after the tail run, and the run ends
     `halted` whatever they do. Any other reason, and a blocked stage of the
-    body that is not the tail, halt the run at once. [The
+    body that is not the tail, halt the run at once. A rendered prompt of a
+    stage of a body may be at most 94208 bytes, so the repeat lines fit, and a
+    longer one is 422 `bad_params` when the run starts. [The
     specification](../../docs/design/workflows-spec.md#loops-slice-4) has
     the rules.
 
