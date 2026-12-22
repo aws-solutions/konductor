@@ -977,7 +977,7 @@ session, so each pass has its own.
   `tail` and `reason` come from the state and the workflow, and a replay never adds a repeat the state lacks.
 - `iteration` on a `stage_state` event of a stage in a body, from 1.
 
-A reader treats the stages of the body as `pending` from a `loop_repeat` event until each one's next `running`, `waiting` or `blocked` event. No
+A reader treats the stages of the body as `pending` from a `loop_repeat` event until each one's next `running`, `waiting`, `passed` or `blocked` event. No
 event is written for the reset. A run that repeats once logs the tail `blocked`, then `loop_repeat`, then the entry
 `running`, and so on to `run_finished`. The log is display data: the runner and every decision read `state.json` ([Where
 run state lives](#run-stage-and-check-states)).
@@ -1122,7 +1122,7 @@ stages:
   `INVALID_VALUE`, at the second path. The instruction is shown once, and each question is labeled with its
   output name and its path. At most 8 entries
   (`INVALID_VALUE`). The answer is free text, and each answer goes to the path of its entry.
-- **Output paths.** The runner writes a person's text to these paths, so a load check refuses a path that is a repo tool
+- **Output paths.** The runner writes a person's text to the output paths of either gate kind, the note path included, so a load check refuses a path that is a repo tool
   configuration file or under one of its folders ([Trust](#trust)), that has `.git` or `.konductor` as its first
   segment, or that holds a character [Typed text](#typed-text) refuses. Paths are compared without regard to case. The
   check is `flow check` and every save, and the code is `INVALID_VALUE`, at the path.
@@ -1150,7 +1150,7 @@ The run waits for one answer:
   and on reject, and is empty when no note was typed. A path is written under the [path rules](#rules-for-every-file), never through a link, and a missing parent folder is not created. When the gate starts, before it writes `waiting`, the runner checks that each
   declared path has a writable parent folder, no folder on the path is a link, and the path is no link or directory, and a failed check logs `blocked` with `SESSION_FAILED`, which
   never repeats, with nothing asked. A file that cannot be written later has the same result. The runner wrote these files
-  itself, so the evidence rule of [Stage result](#stage-result) does not apply. The runner records the hash of each file it wrote when the gate passes.
+  itself, so the evidence rule of [Stage result](#stage-result) does not apply. The runner records the hash of each file it wrote when the gate passes, which a resume reads.
 - **No workflow key answers.** On a real harness, no key of the file, param, flag or environment variable answers a gate. A
   run takes its answers where it was started: at the prompt of the terminal that runs `flow run`, or through the canvas
   route below for a run that `flow view` started. A bad answer is refused where it is typed, the stage keeps waiting, and
@@ -1184,14 +1184,14 @@ no identity. A gate changes no trust rule, and the key text is part of the workf
 
 A body may hold `human_review` stages. Each pass of the body asks them again and writes their files again. `REJECTED` joins the
 reasons that repeat ([What a failure does](#what-a-failure-does)), so a `human_review` tail that is rejected with passes
-left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run. A body of reviews only is allowed, and a rejection there asks again until the last pass or a stop. When the last pass
+left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run. A body of reviews only is allowed, and a rejection of its tail asks again until the last pass or a stop. When the last pass
 is rejected, the stage is `LOOP_EXHAUSTED` with `halt`. The repeat lines of the next pass say `REJECTED` and carry no
 text of the person. An agent that must read the note reads the declared file, and its author writes the path in the
 prompt, because a reference may not name an output of a later stage.
 
 ### Stop, resume, verify and a dead owner
 
-- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is decided before it asks a person, by the path check, a stop seen at the start, the script entry or a deferred gate with no terminal,
+- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is decided before it asks a person, by the path check, a stop seen at the start (which comes first), an unusable script entry or a deferred gate with no terminal,
   logs `blocked` only and sets no `wait_ends_at`; a prompt that opens with no terminal, or reaches end of input, comes
   after `waiting`; a scripted answer logs `passed` or `blocked` only), and the run reads
   `running` again once the gate passes. `wait_ends_at` is kept on the stage once it has waited, until a loop reset clears it, and not on a gate kept by a resume. A
@@ -1209,7 +1209,7 @@ prompt, because a reference may not name an output of a later stage.
 
 ### Gate canvas
 
-- The Designer adds a stage of kind Agent, Human review or Human input. Human input is not offered for a stage in a loop body. Changing the kind to a gate clears `outputs` and the keys the
+- The Designer adds a stage of kind Agent, Human review or Human input. Human input is not offered for a stage in a loop body. Changing the kind to a gate asks first, and then clears `outputs` and the keys the
   new kind does not take, and Human input starts with the suggested `answer: ANSWER.md`. The `on_fail` choice of a review offers no
   target whose body holds a Human input stage. A gate has a text field for the instruction, a
   list of questions for `human_input` (an output name and a path each, at most 8), and an optional note path for
@@ -1384,7 +1384,7 @@ Exit codes follow the CLI's exit-code contract in `cli/README.md`. A command tha
 | Code | Meaning in the `flow` commands                                                                                                                                                                                                                   |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `0`  | Done. `flow check`: no errors. `flow run`: run `passed`. `flow verify`: `passed` or `unverified`. `flow stop`: the request was saved, or a regular `stop` file was already there                                                                 |
-| `1`  | `flow run`: run `halted`. `flow verify`: result `failed`. `flow stop`: the run is not running, its owner is gone, another run or check holds the workspace, the lock cannot be looked at, or the request cannot be saved                         |
+| `1`  | `flow run`: run `halted`. `flow verify`: result `failed`. `flow stop`: the run is not running (`waiting` counts as running), its owner is gone, another run or check holds the workspace, the lock cannot be looked at, or the request cannot be saved                         |
 | `64` | Usage error, in any command, and no `.konductor/` found for `flow run`, `flow verify`, `flow stop`, `flow trust` or `flow trust --revoke`, or `claude-acp` finds no agent in its catalog, or a `flow run` of a workflow with a gate on a real harness has no terminal to ask at                                                      |
 | `65` | The workflow has errors (`flow check`, `flow show`, `flow run`, `flow verify`)                                                                                                                                                                   |
 | `74` | `HOME` unset or relative in `flow run`, `flow verify`, `flow stop`, `flow trust` or `flow trust --revoke` (`home_unusable`), or the trust record cannot be kept or changed: a file error, or a record that is damaged or newer                   |

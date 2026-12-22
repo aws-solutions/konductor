@@ -1323,7 +1323,7 @@ the release-binary test asserts slice 4 until 5n.
   `human_review`.
 - **Canvas:** a stage kind choice, the gate fields, the gate mark in the graph, a form for the waiting stage and its
   countdown.
-- **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys. `getRun` and `getRunEvents` carry the `waiting` status, `wait_ends_at` and the two reasons. `getRun` also carries
+- **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys. `getRun`, `getRunEvents` and `listRuns` carry the `waiting` status, `wait_ends_at` and the two reasons. `getRun` also carries
   `answer_open`, `kind`, `instruction`, `outcome`, the question names and paths and the note path of a waiting stage. `answerStage` is added. The contract takes the next
   minor version.
 - **Not doing:** typed choices, lists and yes or no questions as answers (slice 13 types); answering from a param, flag,
@@ -1371,8 +1371,7 @@ the release-binary test asserts slice 4 until 5n.
 - **Adds:** a port for the answer, with the 60 minute wait on the clock port, the stop look every 250 milliseconds,
   and fake scripts that carry answers (until 5g, or 5j for a run that `flow view` started, a gate that would wait for a person is blocked with `NEEDS_PERSON`, and until 5e so is a
   `human_input` gate or a review with a note path); tests hold the wait with a test answer port that answers late or never. A script has one entry for each gate,
-  the stage name with the fields of the route body or `defer: true`, and an entry may be a list of bodies used in pass
-  order with the last one repeating. Approve and reject without a loop.
+  the stage name with the fields of the route body or `defer: true`. Approve and reject without a loop.
 - **Needs:** 5a, 5c.
 - **Tests:** functional, on the fake harness and the fake clock: approve; reject with a halted run; a timeout; a stop
   during the wait; an owner killed while waiting. Each asserts that no session started for the gate.
@@ -1392,7 +1391,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5f: Gates in loops
 
-- **Adds:** `REJECTED` as a repeatable reason, a gate asked again each pass, the repeat lines for `REJECTED`, and
+- **Adds:** a script entry that is a list of bodies used in pass order with the last one repeating, `REJECTED` as a repeatable reason, a gate asked again each pass, the repeat lines for `REJECTED`, and
   `LOOP_EXHAUSTED` after a last rejection.
 - **Needs:** 4c, 5e.
 - **Tests:** a review rejected once and then approved; a review rejected at the limit; a gate in the middle of a body, which halts the run when rejected;
