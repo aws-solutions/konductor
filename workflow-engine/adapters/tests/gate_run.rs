@@ -420,6 +420,7 @@ fn an_entry_the_rules_of_the_route_refuse_loads_and_blocks_its_stage_with_needs_
         r#"{"defer": true, "decision": "approve"}"#,
         r#"{"answers": {"area": "x"}}"#,
         r#"{"decision": "approve", "answers": {}}"#,
+        r#"{"decision": "approve", "foo": 1}"#,
     ] {
         let parsed = Script::parse(&format!(r#"{{"stages": {{"approve": {text}}}}}"#))
             .unwrap_or_else(|why| panic!("{text}: {why}"));

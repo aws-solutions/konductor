@@ -115,8 +115,8 @@ pub struct Script {
 pub enum GateEntry {
     /// The gate waits for a person, where the run was started.
     Defer,
-    /// An entry that the rules of the route refuse: a decision or note that is not a string, no decision, both a
-    /// `defer` and another key, or `answers`, which step 5e reads.
+    /// An entry that the rules of the route refuse: a decision or note that is not a string, no decision, a key that the
+    /// route does not take, both a `defer` and another key, or `answers`, which step 5e reads.
     Refused,
     /// `decision` as written, and the note if there is one. The rules of the route judge them when the gate asks.
     Review {
@@ -186,8 +186,21 @@ fn parse_gate_entry(value: &Json) -> Result<Option<GateEntry>, String> {
     if !map.keys().any(|k| GATE_KEYS.contains(&k.as_str())) {
         return Ok(None);
     }
-    if let Some(key) = map.keys().find(|k| !GATE_KEYS.contains(&k.as_str())) {
+    const SESSION_KEYS: [&str; 7] = [
+        "reply",
+        "exit_status",
+        "stderr",
+        "duration_ms",
+        "wait_for",
+        "console",
+        "writes",
+    ];
+    if let Some(key) = map.keys().find(|k| SESSION_KEYS.contains(&k.as_str())) {
         return Err(format!("is a gate, and has the key `{key}` of a session"));
+    }
+    // Any other key is one that the route refuses in a body, so the entry is refused when its gate asks.
+    if map.keys().any(|k| !GATE_KEYS.contains(&k.as_str())) {
+        return Ok(Some(GateEntry::Refused));
     }
     if map.contains_key("defer") {
         let alone = map.len() == 1 && value.get("defer") == Some(&Json::Bool(true));
