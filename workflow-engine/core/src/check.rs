@@ -689,6 +689,15 @@ impl<'a> Checker<'a> {
         let gate_kind = if entries.contains_key("agent") {
             None
         } else if entries.contains_key("human_review") && entries.contains_key("human_input") {
+            // Reported as ambiguous and read no further, but the stage still exists for the references to its outputs.
+            self.stage_infos.push(StageInfo {
+                name,
+                outputs: entries
+                    .get("outputs")
+                    .map(|entry| Self::well_formed_output_names(entry))
+                    .unwrap_or_default(),
+                references: None,
+            });
             return None;
         } else if entries.contains_key("human_review") {
             Some(GateKind::Review)

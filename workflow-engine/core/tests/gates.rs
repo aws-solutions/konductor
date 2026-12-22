@@ -307,3 +307,12 @@ fn each_gate_diagnostic_is_reported_where_the_spec_says() {
         "stages.ok.outputs.n",
     );
 }
+
+#[test]
+fn a_stage_with_two_gate_keys_still_has_its_outputs_for_references() {
+    let text = wf(&[
+        "name: a\nhuman_review: R\nhuman_input: I\noutputs: { x: X.md }",
+        "name: b\nagent: k-developer\nprompt: Read {a.x}.",
+    ]);
+    assert_eq!(codes(&check(&text)), vec!["STAGE_KIND_AMBIGUOUS"]);
+}
