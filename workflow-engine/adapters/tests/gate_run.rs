@@ -388,13 +388,10 @@ fn a_gate_with_no_usable_entry_is_blocked_with_needs_person() {
 }
 
 #[test]
-fn a_script_entry_that_mixes_a_session_with_a_gate_is_refused_when_it_loads() {
-    for text in [
-        r#"{"stages": {"approve": {"decision": "approve", "reply": "x"}}}"#,
-        r#"{"stages": {"approve": [{"decision": "approve"}]}}"#,
-    ] {
-        assert!(Script::parse(text).is_err(), "{text}");
-    }
+fn a_list_of_entries_for_a_gate_is_refused_when_the_script_loads() {
+    // A gate takes one entry. A list for it is read as the sessions of an agent stage, which it is not.
+    let text = r#"{"stages": {"approve": [{"decision": "approve"}]}}"#;
+    assert!(Script::parse(text).is_err(), "{text}");
     let script = Script::parse(
         r#"{"stages": {"a": {"decision": "reject", "note": "no"}, "b": {"defer": true}}}"#,
     )
@@ -421,6 +418,7 @@ fn an_entry_the_rules_of_the_route_refuse_loads_and_blocks_its_stage_with_needs_
         r#"{"answers": {"area": "x"}}"#,
         r#"{"decision": "approve", "answers": {}}"#,
         r#"{"decision": "approve", "foo": 1}"#,
+        r#"{"decision": "approve", "reply": "x"}"#,
     ] {
         let parsed = Script::parse(&format!(r#"{{"stages": {{"approve": {text}}}}}"#))
             .unwrap_or_else(|why| panic!("{text}: {why}"));
@@ -688,7 +686,8 @@ fn the_wait_of_a_gate_takes_nothing_from_the_hour_of_the_checks() {
     }
     let project = TempDir::new("gate-check-hour");
     let clock = Rc::new(SimulatedClock::default());
-    // The checks of the run have 10 minutes in all, counted on the same clock that the wait is counted on.
+    // The checks of the run have 10 minutes in all, and the gate waits for 54. A runner that took the wait out of that
+    // budget would leave the check of `ship` no time, and it would be blocked with `TIMEOUT`.
     let accept = vec![Check {
         id: "fine".to_string(),
         kind: CheckKind::Run(vec!["true".to_string()]),

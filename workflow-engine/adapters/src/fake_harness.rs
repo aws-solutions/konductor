@@ -150,9 +150,7 @@ impl Script {
         };
         let mut script = Script::default();
         for (name, entry) in stages {
-            if let Some(gate) =
-                parse_gate_entry(entry).map_err(|why| format!("stage `{name}` {why}"))?
-            {
+            if let Some(gate) = parse_gate_entry(entry) {
                 script.gates.insert(name.clone(), gate);
                 continue;
             }
@@ -175,40 +173,27 @@ impl Script {
 }
 
 /// The entry of a gate, or `None` for an entry that has none of the keys of one. The keys are those of the body of the
-/// canvas route that answers a gate, and `defer`. An entry that the rules of the route would refuse is kept as
-/// [`GateEntry::Refused`] and blocks its stage when it asks, so a test can script a bad answer. Only an entry that no
-/// rule of the route speaks to is refused when the script loads: one that mixes in a key of a session.
-fn parse_gate_entry(value: &Json) -> Result<Option<GateEntry>, String> {
+/// canvas route that answers a gate, and `defer`. An entry that the rules of the route would refuse, a key of a session
+/// among them, is kept as [`GateEntry::Refused`] and blocks its stage when it asks, so a test can script a bad answer.
+fn parse_gate_entry(value: &Json) -> Option<GateEntry> {
     let Json::Object(map) = value else {
-        return Ok(None);
+        return None;
     };
     const GATE_KEYS: [&str; 4] = ["defer", "decision", "note", "answers"];
     if !map.keys().any(|k| GATE_KEYS.contains(&k.as_str())) {
-        return Ok(None);
+        return None;
     }
-    const SESSION_KEYS: [&str; 7] = [
-        "reply",
-        "exit_status",
-        "stderr",
-        "duration_ms",
-        "wait_for",
-        "console",
-        "writes",
-    ];
-    if let Some(key) = map.keys().find(|k| SESSION_KEYS.contains(&k.as_str())) {
-        return Err(format!("is a gate, and has the key `{key}` of a session"));
-    }
-    // Any other key is one that the route refuses in a body, so the entry is refused when its gate asks.
+    // Any other key is one that the route refuses in a body.
     if map.keys().any(|k| !GATE_KEYS.contains(&k.as_str())) {
-        return Ok(Some(GateEntry::Refused));
+        return Some(GateEntry::Refused);
     }
     if map.contains_key("defer") {
         let alone = map.len() == 1 && value.get("defer") == Some(&Json::Bool(true));
-        return Ok(Some(if alone {
+        return Some(if alone {
             GateEntry::Defer
         } else {
             GateEntry::Refused
-        }));
+        });
     }
     // shortcut: `answers` is the body of a `human_input` gate, which step 5e reads. Until then it is refused.
     let decision = value.get("decision").and_then(Json::as_str);
@@ -216,13 +201,13 @@ fn parse_gate_entry(value: &Json) -> Result<Option<GateEntry>, String> {
         None => Some(None),
         Some(text) => text.as_str().map(|text| Some(text.to_string())),
     };
-    Ok(Some(match (decision, note, map.contains_key("answers")) {
+    Some(match (decision, note, map.contains_key("answers")) {
         (Some(decision), Some(note), false) => GateEntry::Review {
             decision: decision.to_string(),
             note,
         },
         _ => GateEntry::Refused,
-    }))
+    })
 }
 
 /// The answers of a script to the gates of a run. A deferred gate has no person to wait for in this build, so it is
