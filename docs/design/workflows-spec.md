@@ -1116,17 +1116,17 @@ stages:
 - **Keys a gate takes.** `name`, its kind key, `outcome` (shown with the instruction) and `outputs`, and the loop keys
   of a `human_review` stage. Any other stage key of slices 1 to 4 except a second stage-kind key, such as `prompt`, `prompt_file`, `done_when` or `typed_input`, is `INVALID_VALUE` at the key's value, because a gate has no
   session.
-- **`human_input` outputs.** `outputs` is required (`MISSING_KEY`, with the suggestion `outputs: { answer: ANSWER.md }`), and an empty map is
-  `INVALID_VALUE`.
+- **`human_input` outputs.** `outputs` is required (`MISSING_KEY`, with the suggestion `outputs: { answer: <stage name>.md }`), and an empty map is
+  `INVALID_VALUE`, reported at the `outputs` value.
   Each entry is one question, asked in file order, and two entries whose paths are equal without regard to case are
   `INVALID_VALUE`, at the second path. The instruction is shown once, and each question is labeled with its
   output name and its path. At most 8 entries
-  (`INVALID_VALUE`). The answer is free text, and each answer goes to the path of its entry.
+  (`INVALID_VALUE`, at the first entry over the limit). The answer is free text, and each answer goes to the path of its entry.
 - **Output paths.** The runner writes a person's text to the output paths of either gate kind, the note path included, so a load check refuses a path that is a repo tool
   configuration file or under one of its folders ([Trust](#trust)), that has `.git` or `.konductor` as its first
   segment, or that holds a character [Typed text](#typed-text) refuses. Paths are compared without regard to case. The
   check is `flow check` and every save, and the code is `INVALID_VALUE`, at the path.
-- **`human_review` outputs.** Optional, with at most one entry (`INVALID_VALUE`). It is the note file, which holds the
+- **`human_review` outputs.** Optional, with at most one entry (`INVALID_VALUE`, at the second entry). It is the note file, which holds the
   note the person typed.
 - **Loop keys.** `on_fail`, `max_iterations` and `on_exhausted` are allowed on `human_review` and are `INVALID_VALUE` on
   `human_input`, because an answer is not a failure. A `human_input` stage in a loop body is `INVALID_VALUE`, at the `on_fail` value of that loop, because a repeat would ask the same questions again. `on_exhausted: continue` on `human_review` is `INVALID_VALUE`, and with no `on_fail` only the `MISSING_KEY` of Loops is reported, so no
@@ -1175,7 +1175,7 @@ The run waits for one answer:
 ### Typed text
 
 Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no character of Unicode category Cc other than tab and line feed, and none of U+061C, U+200B, U+200E, U+200F, U+202A
-to U+202E, U+2060, U+2066 to U+2069, U+FEFF and U+E0000 to U+E007F. The runner writes it to the declared file and nowhere else: it reaches no prompt, command, path, environment
+to U+202E, U+2060, U+2066 to U+2069, U+FEFF and U+E0000 to U+E007F. The runner writes it to the declared file and nowhere else: the runner puts it in no prompt, command, path, environment
 variable or message, and the run state, the events and the logs hold none of it. An agent that reads the file reads it
 as it reads any file an earlier stage left ([Threats](workflows.md#threats)). The run records no identity. Whoever holds the terminal or the session token can answer, and the file holds
 no identity. A gate changes no trust rule, and the key text is part of the workflow file that the trust hash covers.
@@ -1213,7 +1213,7 @@ prompt, because a reference may not name an output of a later stage.
   new kind does not take (an Agent stage needs its agent picked before save), and Human input starts with the suggested `answer: <stage name>.md`. The `on_fail` choice of any stage offers no
   target whose body holds a Human input stage. A gate has a text field for the instruction, a
   list of questions for `human_input` (an output name and a path each, at most 8), and an optional note path for
-  `human_review`, written as `note: <path>` or under the name the file already has. The loop controls show for `human_review` only, and `on_exhausted` offers `halt` alone.
+  `human_review`, written as `note: <path>` or under the name the file already has. Of the gate kinds, the loop controls show for `human_review` only, and `on_exhausted` offers `halt` alone.
 - The graph draws a gate with a person mark. A reject loop is the back edge of slice 4.
 - `stopRun` and `resumeRun` read `waiting` as `running`. The page reads `waiting` as `running` wherever it reads a live run
   (parsing, following events, the header, the runs list, the graph), and offers Stop run while a run is `waiting`.
