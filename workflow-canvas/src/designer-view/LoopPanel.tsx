@@ -42,11 +42,17 @@ export function LoopPanel({
 }) {
   const { entries, loop, disabled, disabledReason } = view;
   const off = disabled === true || loop === undefined;
-  const typedNow = loop?.maxIterations?.toString() ?? '';
+  // The value of the draft as text, or `undefined` for a text that is no
+  // number, which the field keeps as typed.
+  const kept = loop?.maxIterations;
+  const typedNow =
+    kept === undefined ? '' : Number.isFinite(kept) ? String(kept) : undefined;
   // What the field holds as typed, so a number on its way to a valid one is
   // kept until it is one.
-  const [typed, setTyped] = useState(typedNow);
-  useEffect(() => setTyped(typedNow), [typedNow]);
+  const [typed, setTyped] = useState(typedNow ?? '');
+  useEffect(() => {
+    if (typedNow !== undefined) setTyped(typedNow);
+  }, [typedNow]);
   const number = /^\d+$/.test(typed) ? Number(typed) : NaN;
   const fits = number >= MIN_PASSES && number <= MAX_PASSES;
   const typedError = typed !== '' && !fits ? RANGE_ERROR : undefined;

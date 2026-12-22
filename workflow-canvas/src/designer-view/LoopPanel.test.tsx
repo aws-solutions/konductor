@@ -43,4 +43,21 @@ describe('the loop controls of a stage', () => {
     fireEvent.change(field, { target: { value: '' } });
     expect(onChange).toHaveBeenLastCalledWith({ entry: 's1' });
   });
+
+  it('keeps a text that is no whole number as typed once the draft holds it', () => {
+    const loop = { entries: ENTRIES, loop: { entry: 's1' } };
+    const { rerender } = render(<LoopPanel loop={loop} onChange={vi.fn()} />);
+    const field = screen.getByRole('spinbutton', {
+      name: 'max_iterations',
+    }) as HTMLInputElement;
+    fireEvent.change(field, { target: { value: '2.5' } });
+    rerender(
+      <LoopPanel
+        loop={{ ...loop, loop: { entry: 's1', maxIterations: Number.NaN } }}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(field.value).toBe('2.5');
+    expect(screen.getAllByText('A whole number from 2 to 20.')).not.toEqual([]);
+  });
 });
