@@ -1145,7 +1145,7 @@ The run waits for one answer:
   and on reject, and is empty when no note was typed. A path is written under the [path rules](#rules-for-every-file), never through a link, and a missing parent folder is not created. When the gate starts, before it writes `waiting`, the runner checks that each
   declared path has a writable parent folder and is no link or directory, and a failed check logs `blocked` with `SESSION_FAILED`, which
   never repeats, with nothing asked. A file that cannot be written later has the same result. The runner wrote these files
-  itself, so the evidence rule of [Stage result](#stage-result) does not apply.
+  itself, so the evidence rule of [Stage result](#stage-result) does not apply. The runner records the hash of each file it wrote when the gate passes.
 - **Only a person answers.** On a real harness, no key of the file, param, flag or environment variable answers a gate. A
   run takes its answers where it was started: at the prompt of the terminal that runs `flow run`, or through the canvas
   route below for a run that `flow view` started. A bad answer is refused where it is typed, the stage keeps waiting, and
@@ -1158,7 +1158,7 @@ The run waits for one answer:
   limit and not part of the hour of [Limits](#limits) that the checks of a run share. Each gate in a loop waits at most
   `max_iterations` times as long, so a body with G gates can wait G times that.
 - **The terminal.** `flow run` prints the stage name, the `outcome` with the characters that [Typed text](#typed-text) refuses removed, and the instruction,
-  asks one question at a time, and writes the prompts to standard error. An answer is one line. After the trust check
+  asks one question at a time, and writes the prompts to standard error. An answer is one line, and a longer answer or one with a line feed is entered in the canvas. After the trust check
   (exit 77), a `flow run` of a workflow that has a gate, with no terminal to ask at, exits 64 before it starts
   anything, and the message names the first gate. A terminal is one where the trust question can ask ([Trust](#trust)), and a prompt that opens without one blocks the
   stage with `NEEDS_PERSON`. Only the fake harness is exempt. End of
@@ -1178,7 +1178,7 @@ no identity. A gate changes no trust rule, and the key text is part of the workf
 
 A body may hold gates. Each pass of the body asks its gates again and writes their files again. `REJECTED` joins the
 reasons that repeat ([What a failure does](#what-a-failure-does)), so a `human_review` tail that is rejected with passes
-left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run, and one that is its own entry asks again. When the last pass
+left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run. When the last pass
 is rejected, the stage is `LOOP_EXHAUSTED` with `halt`. The repeat lines of the next pass say `REJECTED` and carry no
 text of the person. An agent that must read the note reads the declared file, and its author writes the path in the
 prompt, because a reference may not name an output of a later stage.
@@ -1214,7 +1214,8 @@ prompt, because a reference may not name an output of a later stage.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
   and an input takes `{ answers: { <output>: <text> } }`, one text for each question. It answers 200 with the run, once
   the owner has taken the answer, and 409 `not_waiting` when it has not within 2 seconds. The owner takes the answer, or the route withdraws it, under one
-  in-process lock, as for typed input, so an answer is applied or refused, never both. The form keeps the typed text after a 409 and reads the run again. It answers 404 for an unknown run or stage, 400 `bad_request` for a body that does not match the kind of the stage,
+  in-process lock, as for typed input, so an answer is applied or refused, never both. The form keeps the typed text after a 409 and reads the run again. It answers 404 for an unknown run or stage, 400 `bad_request` for a body whose top-level shape does not match the kind of the stage (`decision` for a review,
+  `answers` for an input),
   422 `bad_answer` for a text that [Typed text](#typed-text) refuses, a `decision` other than `approve` or `reject`, a missing or unknown question or a `note` for a stage with no note path,
   409 `not_waiting` when the stage is not waiting, and 409 `not_this_server` when this server did not start
   the run, as for typed input. `capabilities` lists `answerStage`. A waiting stage carries `answer_open`, true when this server can take the answer, and
@@ -1238,8 +1239,8 @@ prompt, because a reference may not name an output of a later stage.
 - **Answers go to files.** Outputs are paths already, so a later agent reads an answer like any output. Typed choices
   and lists need types that wait for slice 13.
 - **Nothing in the workflow answers a gate.** A param or a flag that approved would let a pull request author pass the
-  gate. The operator, not the file, chooses the harness, so only `fake` takes a script. A run with no person exits 64
-  and never passes a gate.
+  gate. The operator, not the file, chooses the harness, so only `fake` takes a script. On a real harness, a run with no
+  person exits 64 and never passes a gate.
 - **A fixed wait.** The owner holds the workspace lock while it waits, so the wait has an end. For a longer wait, resume the run: a resume asks at the gate again with a new 60 minutes.
 - **A rejection cannot be skipped.** `continue` after an exhausted review would run on after a person said no.
 
