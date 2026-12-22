@@ -218,7 +218,7 @@ Use "failure" as the status if you could not do the work. List each file you wro
   - `status` is `failure` (`RESULT_FAILURE`);
   - the session cannot start, exits with a non-zero status, or its owner was ended by a signal (also while a check
     runs), the repo tool configuration changed, or an ACP permission was denied, or an ACP adapter serves only v2, 
-    or a gate's answer file cannot be written (`SESSION_FAILED`, one code for all of these, with the cause in the stage message, and the denied tool for a denied
+    or a gate's declared path fails its start check or cannot be written (`SESSION_FAILED`, one code for all of these, with the cause in the stage message, and the denied tool for a denied
     permission; for a gate the cause is in its `detail`);
   - the user asked the run to stop while the stage ran, or before it started (`STOPPED`, see [Stopping a
     run](#stopping-a-run)). A stop wins over a result: a session that was ended for a stop blocks its stage even when

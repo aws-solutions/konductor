@@ -18,7 +18,7 @@ reference.
 
 ### Changed
 
-- Design docs specify workflow human gates (`human_review`, `human_input`). This build reports the keys as `NOT_SUPPORTED_BY_THIS_BUILD`.
+- Design docs specify workflow human gates (`human_review`, `human_input`). This build does not run them.
 
 ## [2.2.1] - 2026-12-17
 

@@ -1340,7 +1340,8 @@ the release-binary test asserts slice 4 until 5n.
   0 in the worst case. The CI job builds and tests with
   `preview-slice-5`. `flow run` of a file with a gate exits 64 (from 5g the fake harness is exempt, and until then the tests call the runner), and `startRun` answers 422 `not_available`
   (a code it already has for a planned Library entry, a preview-only answer outside the contract, checked after
-  `invalid_workflow`; until 5k the real server's workflow routes refuse a gate file the same way), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun`, and the tests of 5d to 5f and 5h
+  `invalid_workflow`), and the real server's workflow routes refuse a gate file the same way, with "this build does not run
+  gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun` and the workflow routes, and the tests of 5d to 5f and 5h
   call the runner below it. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`) drop the gate entries, which `uses` already covers.
 - **Needs:** 4f.
@@ -1379,7 +1380,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5e: Answers and files
 
-- **Adds:** the answer limits and the control character rule, the writes of the answer and note files under the path
+- **Adds:** the answer limits and 5a's control character rule applied to answers, the writes of the answer and note files under the path
   rules, the first-answer-wins rule, the hash of each written file when the gate passes, and `human_input` passing when every
   file is written.
 - **Needs:** 5d.
@@ -1410,8 +1411,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5h: Resume and verify
 
-- **Adds:** the resume rule (a gate before the start is kept, a gate that did not pass is asked again) and `flow verify`
-  that starts no gate.
+- **Adds:** the resume rule (a gate before the start is kept, a gate that did not pass is asked again).
 - **Needs:** 5f.
 - **Tests:** a resume with a kept gate and with a gate that was waiting when the run halted, `flow verify` with a gate
   in the file, and a trust record that is unchanged.
@@ -1425,13 +1425,15 @@ the release-binary test asserts slice 4 until 5n.
   that read `waiting` as `running`.
 - **Needs:** 5b, 5c.
 - **Tests:** `npm run api:lint`, the drift test and the stub suite. The new gate cases are skipped against the real server,
-  each skip naming the step that serves it (5j for the route and the run, 5k for the workflow view), and that step
+  each skip naming the step that serves it (5j), and that step
   removes it.
 - **Demo:** `curl` on the stub answers a waiting stage.
 
 ### 5j: The real server
 
-- **Adds:** the route on the real server, the lift of 5a's refusal on `startRun`, a gate that waits for the route in any run that `flow view` started (a deferred fake gate is the test aid, and the
+- **Adds:** the route on the real server, the lift of 5a's refusal on `startRun` and the workflow routes, the core view of a
+  gate stage (`kind`, the instruction, `outputs`) with the `stage_fields` entries of both kinds, served by `getWorkflow`,
+  `saveWorkflow` and `checkWorkflow`, a gate that waits for the route in any run that `flow view` started (a deferred fake gate is the test aid, and the
   hand check of 5n covers a real harness), with its codes, the existing `not_this_server`, `answer_open`, a 404 `no_output` for
   `getStageOutput` of a gate, `stopRun` and `resumeRun` that read `waiting` as `running`, `waiting`, `kind` on every run stage and the fields of a waiting stage (`instruction`, `outcome`, questions, note path) in `getRun`, `waiting` in `getRunEvents` and
   `listRuns`, the capability.
@@ -1442,9 +1444,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5k: Designer controls
 
-- **Adds:** the core view of a gate stage (`kind`, the instruction, `outputs`) with the `stage_fields` entries of both
-  kinds on the real server, served by `getWorkflow`, `saveWorkflow` and `checkWorkflow`, a stub-suite case that saves and
-  reads back a gate, the kind choice, the instruction field, the question list, the note path, the loop controls for a review and
+- **Adds:** a stub-suite case that saves and reads back a gate, the kind choice, the instruction field, the question list, the note path, the loop controls for a review and
   the gate mark in the graph. The Designer keeps every other byte of the file when it writes the keys.
 - **Needs:** 5i.
 - **Tests:** Playwright: change a stage's kind and see the keys it does not take go, see no Human input offered in a loop body and no `on_fail` target offered whose body holds a Human input stage, add each gate, edit its fields, set the loop controls on a review, and see no loop control on
