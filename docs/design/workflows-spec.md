@@ -1148,7 +1148,7 @@ The run waits for one answer:
   declared path has a writable parent folder, no folder on the path is a link, and the path is no link or directory, and a failed check logs `blocked` with `SESSION_FAILED`, which
   never repeats, with nothing asked. A file that cannot be written later has the same result. The runner wrote these files
   itself, so the evidence rule of [Stage result](#stage-result) does not apply. The runner records the hash of each file it wrote when the gate passes.
-- **Only a person answers.** On a real harness, no key of the file, param, flag or environment variable answers a gate. A
+- **No workflow key answers.** On a real harness, no key of the file, param, flag or environment variable answers a gate. A
   run takes its answers where it was started: at the prompt of the terminal that runs `flow run`, or through the canvas
   route below for a run that `flow view` started. A bad answer is refused where it is typed, the stage keeps waiting, and
   the first good answer wins. A note is offered, and accepted, only when the stage declares a note path.
@@ -1162,7 +1162,7 @@ The run waits for one answer:
   `max_iterations` times as long, so a body with G gates can wait G times `max_iterations` times 60 minutes. `flow stop` ends any wait.
 - **The terminal.** `flow run` prints the stage name, the `outcome` with the characters that [Typed text](#typed-text) refuses removed, and the instruction,
   asks one question at a time, and writes the prompts to standard error. An answer is one line. A review asks for
-  `approve` or `reject`, then for the note when the stage declares a note path, and a refused answer is asked again. Each
+  `approve` or `reject`, in any letter case after trimming, then for the note, shown with its path, when the stage declares a note path, and a refused answer is asked again. Each
   prompt drops input that had already arrived and ignores input for the next 500 milliseconds, as the trust question does. An answer with a line feed needs a run that `flow view` started. After the trust check
   (exit 77), a `flow run` of a workflow that has a gate, with no terminal to ask at, exits 64 before it starts
   anything, and the message names the first gate. The fake harness is exempt from this exit. A terminal is one where the trust question can ask ([Trust](#trust)), and a prompt that opens without one blocks the
@@ -1190,8 +1190,8 @@ prompt, because a reference may not name an output of a later stage.
 
 ### Stop, resume, verify and a dead owner
 
-- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that never waited logs `blocked`
-  only), and the run reads
+- **Events.** A gate logs its stage `waiting` with `wait_ends_at`, then `passed` or `blocked` (a gate that is blocked before it asks anyone, whether by the start check, a script with no usable entry or a deferred
+  gate with no terminal, logs `blocked` only and sets no `wait_ends_at`), and the run reads
   `running` again once the gate passes. `answered_by` and `wait_ends_at` are kept on the stage once it has waited, until a loop reset clears them, and not on a gate kept by a resume. A
   replay adds a missing `waiting` event only for a stage that has `wait_ends_at`.
 - **Stop.** A stop acts as in [Stopping a run](#stopping-a-run), and a `waiting` run counts as `running` in the stop,
@@ -1212,11 +1212,13 @@ prompt, because a reference may not name an output of a later stage.
   list of questions for `human_input` (an output name and a path each, at most 8), and an optional note path for
   `human_review`, written as `note: <path>` or under the name the file already has. The loop controls show for `human_review` only, and `on_exhausted` offers `halt` alone.
 - The graph draws a gate with a person mark. A reject loop is the back edge of slice 4.
-- `stopRun` and `resumeRun` read `waiting` as `running`, and the page offers Stop run while a run is `waiting`.
+- `stopRun` and `resumeRun` read `waiting` as `running`. The page reads `waiting` as `running` wherever it reads a live run
+  (parsing, following events, the header, the runs list, the graph), and offers Stop run while a run is `waiting`.
 - The runs list shows a `waiting` run as waiting for a person, offers Stop run and offers no Resume.
 - The Execution tab marks a `waiting` stage with the waiting-for-you pattern of the page. It shows the `outcome`, with the characters that [Typed text](#typed-text) refuses removed, and the instruction as plain text and labels each question with its output name and its path. For a review it
-  shows **Approve** and **Reject** with a note field when the stage declares a note path. For an input it shows one field for each question. It shows the time
-  left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage blocked with `REJECTED` or `NEEDS_PERSON` shows one plain sentence, and a rejected earlier pass says so in its
+  shows **Approve** and **Reject** with a note field and its path when the stage declares a note path. For an input it shows one field for each question. It shows the time
+  left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage blocked with `REJECTED` or `NEEDS_PERSON` shows one plain sentence, and a blocked gate shows its `detail` in place
+  of the `SESSION_FAILED` sentence, and a rejected earlier pass says so in its
   pass list.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
   and an input takes `{ answers: { <output>: <text> } }`, one text for each question. The route checks, in this order: a
@@ -1230,7 +1232,7 @@ prompt, because a reference may not name an output of a later stage.
   keeps the typed text after a 409 and reads the run again. `capabilities` lists `answerStage`. A waiting stage carries
   `answer_open`, true when this server can take the answer, and a client draws the form only when it is true.
 - The canvas API contract takes the next minor version. It carries the two keys and the `waiting` status of a run and
-  of a stage, `wait_ends_at` (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `answered_by` on a stage, `kind`, `instruction`, `outcome`, the question names and paths and whether a review has a note path on a waiting stage (the form draws from them, not from
+  of a stage, `wait_ends_at` (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `answered_by` on a stage, `kind`, `instruction`, `outcome`, the question names and paths and the note path of a review on a waiting stage (the form draws from them, not from
   the file as stored), `Stage.agent` required only when `kind` is `agent`, the reasons `REJECTED` and `NEEDS_PERSON`,
   the operation `answerStage` with its codes, `stage_fields` entries and the stage `kind` values `human_review` and `human_input`. Every
   passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is
