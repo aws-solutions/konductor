@@ -1144,7 +1144,7 @@ The run waits for one answer:
 - **The files.** The runner writes each answer, and the note when the stage declares one, to its declared path, as the
   text and, when the text is not empty, one line feed, over a file that is there. The note file is written on approve
   and on reject, and is empty when no note was typed. A path is written under the [path rules](#rules-for-every-file), never through a link, and a missing parent folder is not created. When the gate starts, before it writes `waiting`, the runner checks that each
-  declared path has a writable parent folder and is no link or directory, and a failed check logs `blocked` with `SESSION_FAILED`, which
+  declared path has a writable parent folder, no folder on the path is a link, and the path is no link or directory, and a failed check logs `blocked` with `SESSION_FAILED`, which
   never repeats, with nothing asked. A file that cannot be written later has the same result. The runner wrote these files
   itself, so the evidence rule of [Stage result](#stage-result) does not apply. The runner records the hash of each file it wrote when the gate passes.
 - **Only a person answers.** On a real harness, no key of the file, param, flag or environment variable answers a gate. A
@@ -1220,10 +1220,10 @@ prompt, because a reference may not name an output of a later stage.
   422 `bad_answer` for a text that [Typed text](#typed-text) refuses, a `decision` other than `approve` or `reject`, a missing or unknown question or a `note` for a stage with no note path,
   409 `not_waiting` when the stage is not a waiting gate, and 409 `not_this_server` when this server did not start
   the run, as for typed input. `capabilities` lists `answerStage`. A waiting stage carries `answer_open`, true when this server can take the answer, and
-  a client draws the form only when it is true. The route checks the body shape, the run, the stage, the body against the kind of the stage,
-  `not_waiting`, `not_this_server` and then the answer, and answers 409 `not_waiting` when a stop or the end of the owner came first.
+  a client draws the form only when it is true. The route checks the body shape, the run, the stage, `not_waiting` for a stage that is not a waiting gate, the body against the kind of the gate,
+  `not_this_server` and then the answer, and answers 409 `not_waiting` when a stop or the end of the owner came first.
 - The canvas API contract takes the next minor version. It carries the two keys and the `waiting` status of a run and
-  of a stage, `wait_ends_at` (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `answered_by` on a stage, `kind`, `instruction` and the question names on a waiting stage (the form draws from them, not from
+  of a stage, `wait_ends_at` (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `answered_by` on a stage, `kind`, `instruction`, `outcome`, the question names and paths and whether a review has a note path on a waiting stage (the form draws from them, not from
   the file as stored), `Stage.agent` required only when `kind` is `agent`, the reasons `REJECTED` and `NEEDS_PERSON`,
   the operation `answerStage` with its codes, `stage_fields` entries and the stage `kind` values `human_review` and `human_input`. Every
   passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is
@@ -1240,8 +1240,8 @@ prompt, because a reference may not name an output of a later stage.
 - **Answers go to files.** Outputs are paths already, so a later agent reads an answer like any output. Typed choices
   and lists need types that wait for slice 13.
 - **Nothing in the workflow answers a gate.** A param or a flag that approved would let a pull request author pass the
-  gate. The operator, not the file, chooses the harness, so only `fake` takes a script. On a real harness, a run with no
-  person exits 64 and never passes a gate.
+  gate. The operator, not the file, chooses the harness, so only `fake` takes a script. On a real harness, a `flow run` with
+  no terminal exits 64, and a gate no one answers ends `TIMEOUT`.
 - **A fixed wait.** The owner holds the workspace lock while it waits, so the wait has an end. For a longer wait, resume the run: a resume asks at the gate again with a new 60 minutes.
 - **A rejection cannot be skipped.** `continue` after an exhausted review would run on after a person said no.
 
@@ -1369,7 +1369,7 @@ Exit codes follow the CLI's exit-code contract in `cli/README.md`. A command tha
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `0`  | Done. `flow check`: no errors. `flow run`: run `passed`. `flow verify`: `passed` or `unverified`. `flow stop`: the request was saved, or a regular `stop` file was already there                                                                 |
 | `1`  | `flow run`: run `halted`. `flow verify`: result `failed`. `flow stop`: the run is not running, its owner is gone, another run or check holds the workspace, the lock cannot be looked at, or the request cannot be saved                         |
-| `64` | Usage error, in any command, and no `.konductor/` found for `flow run`, `flow verify`, `flow stop`, `flow trust` or `flow trust --revoke`, or `claude-acp` finds no agent in its catalog                                                         |
+| `64` | Usage error, in any command, and no `.konductor/` found for `flow run`, `flow verify`, `flow stop`, `flow trust` or `flow trust --revoke`, or `claude-acp` finds no agent in its catalog, or a `flow run` of a workflow with a gate has no terminal to ask at                                                      |
 | `65` | The workflow has errors (`flow check`, `flow show`, `flow run`, `flow verify`)                                                                                                                                                                   |
 | `74` | `HOME` unset or relative in `flow run`, `flow verify`, `flow stop`, `flow trust` or `flow trust --revoke` (`home_unusable`), or the trust record cannot be kept or changed: a file error, or a record that is damaged or newer                   |
 | `75` | The workspace lock, held by a run or by a `flow verify`, refuses `flow run` (D22) and `flow verify` (D107); a run still in progress refuses `flow verify` too                                                                                    |
@@ -1661,7 +1661,7 @@ needs the changes below.
 - **Stub and tests.** The stub validator, its fixtures and the example texts in the contract change in the same change
   as the contract, so the stub never accepts or refuses a file that the contract does not.
 - **Unchanged.** The base contract matches this design on these points:
-  - the run and stage status words;
+  - the run and stage status words, except `waiting` ([Human gates](#gate-canvas));
   - the limits: 262144 bytes of text, 40 stages, 300 characters of `outcome` and 2048 characters of goal;
   - the name pattern and saving with `base_hash`;
   - the loopback, launch code and token rules.

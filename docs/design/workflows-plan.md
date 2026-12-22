@@ -1324,7 +1324,7 @@ the release-binary test asserts slice 4 until 5n.
 - **Canvas:** a stage kind choice, the gate fields, the gate mark in the graph, a form for the waiting stage and its
   countdown.
 - **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys. `getRun` and `getRunEvents` carry the
-  `waiting` status, `answer_open`, `kind`, `instruction` and the question names of a waiting stage, `wait_ends_at`, `answered_by` and the two reasons. `answerStage` is added. The contract takes the next
+  `waiting` status, `answer_open`, `kind`, `instruction`, `outcome`, the question names and paths and the note path flag of a waiting stage, `wait_ends_at`, `answered_by` and the two reasons. `answerStage` is added. The contract takes the next
   minor version.
 - **Not doing:** typed choices, lists and yes or no questions as answers (slice 13 types); answering from a param, flag,
   environment variable or script on a real harness; a limit other than 60 minutes; showing earlier stage output inside the gate; a gate
@@ -1339,7 +1339,7 @@ the release-binary test asserts slice 4 until 5n.
   changes: a gate in a body, `on_fail` on `human_review`, `on_exhausted: continue` refused there, and a gate that counts
   0 in the worst case. The CI job builds and tests with
   `preview-slice-5`. `flow run` of a file with a gate exits 64, and `startRun` and `resumeRun` answer 422 `not_available`
-  (outside the contract), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun` and `resumeRun`, and the tests of 5d to 5f
+  (outside the contract), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun` and `resumeRun`, and the tests of 5d to 5h
   call the runner below it. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs` and
   `workflow-canvas/src/api/http-api.test.ts`) move to a stage-kind
