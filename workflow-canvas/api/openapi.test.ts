@@ -65,7 +65,7 @@ const HTTP_METHODS = ['get', 'put', 'post', 'patch', 'delete'];
 const VERSION_HEADER = 'X-Konductor-Api';
 
 /** The capabilities that name a feature of an operation, not an operation. */
-const FEATURES = ['startLibraryRun'];
+const FEATURES = ['startLibraryRun', 'stageOutputIteration'];
 
 // A client picks what to call by these ids, so renaming one breaks it.
 const STABLE_OPERATION_IDS = [
@@ -2294,7 +2294,7 @@ describe('workflow canvas API contract', () => {
         api_version: number;
       };
       const info = (spec as unknown as { info: { version: string } }).info;
-      expect(info.version).toBe('1.39.0');
+      expect(info.version).toBe('1.40.0');
       expect(Number(info.version.split('.')[0])).toBe(apiVersion);
       const xHeader = spec.components as unknown as {
         headers: { XKonductorApi: { schema: { const: string } } };
@@ -2338,6 +2338,9 @@ describe('workflow canvas API contract', () => {
       const capabilities = property('SessionResponse', 'capabilities');
       expect(words(capabilities['description'] as string)).toMatch(
         /`startLibraryRun` means `startRun` takes the `library\/<name>` of a ready Library entry\. A client that does not find it does not offer such a run\./,
+      );
+      expect(words(capabilities['description'] as string)).toMatch(
+        /`stageOutputIteration` means `getStageOutput` takes `iteration`\. A client that does not find it offers no choice of pass\./,
       );
     });
 
@@ -2702,10 +2705,28 @@ describe('workflow canvas API contract', () => {
         }
       });
 
-      it('says a server of this version sends only the three known types', () => {
+      it('says a server of this version sends only the four known types', () => {
         expect(words(runEvent()['description'] as string)).toMatch(
-          /A server of this version sends only the three known types/,
+          /A server of this version sends only the four known types/,
         );
+      });
+
+      it('takes a loop_repeat event and refuses one with no entry', () => {
+        const repeat = {
+          ...common,
+          type: 'loop_repeat',
+          entry: 'write',
+          tail: 'review',
+          iteration: 2,
+          reason: 'CHECK_FAILED',
+        };
+        expect(valueMatchesSchema(runEvent(), repeat)).toBe(true);
+        const noEntry: Record<string, unknown> = { ...repeat };
+        delete noEntry['entry'];
+        expect(valueMatchesSchema(runEvent(), noEntry)).toBe(false);
+        expect(
+          valueMatchesSchema(runEvent(), { ...repeat, iteration: 1 }),
+        ).toBe(false);
       });
     });
 
@@ -2969,7 +2990,81 @@ describe('workflow canvas API contract', () => {
       'OUTPUT_UNCHANGED',
       'CHECK_FAILED',
       'STOPPED',
+      'LOOP_EXHAUSTED',
     ];
+
+    it('gives a stage of a loop body its pass and its earlier passes', () => {
+      const stage = {
+        status: 'running',
+        outputs: [],
+        iteration: 2,
+        passes: [
+          {
+            iteration: 1,
+            status: 'blocked',
+            reason: 'CHECK_FAILED',
+            detail: null,
+          },
+        ],
+      };
+      expect(valueMatchesSchema(schema('RunStage'), stage)).toBe(true);
+      const passedWithReason = {
+        ...stage,
+        passes: [
+          { iteration: 1, status: 'passed', reason: 'TIMEOUT', detail: null },
+        ],
+      };
+      expect(valueMatchesSchema(schema('RunStage'), passedWithReason)).toBe(
+        false,
+      );
+      const blockedWithNone = {
+        ...stage,
+        passes: [
+          { iteration: 1, status: 'blocked', reason: null, detail: null },
+        ],
+      };
+      expect(valueMatchesSchema(schema('RunStage'), blockedWithNone)).toBe(
+        false,
+      );
+      expect(
+        valueMatchesSchema(schema('RunStage'), { ...stage, iteration: 21 }),
+      ).toBe(false);
+    });
+
+    it('says that a halted run has at least one blocked stage', () => {
+      expect(words(schema('Run')['description'] as string)).toMatch(
+        /A `halted` run has at least one stage `blocked` and `exit_code` above 0\. Only a run with a tail `blocked` with `LOOP_EXHAUSTED` has more than one\./,
+      );
+    });
+
+    it('says that version 1.40.0 only adds loops', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /Version 1\.40\.0 only adds loops \(see \*\*Loops\*\*\), which a build reads only at slice 4/,
+      );
+      expect(description).toMatch(
+        /Versions are not mixed on one workspace while a run that repeated exists\./,
+      );
+      expect(description.indexOf('Version 1.40.0')).toBeGreaterThan(
+        description.indexOf('Version 1.39.0'),
+      );
+    });
+
+    it('takes iteration on getStageOutput, from 1 to 20', () => {
+      const operation = spec.paths['/api/runs/{id}/stages/{stage}/output']![
+        'get'
+      ] as {
+        parameters: { name: string; schema: Schema }[];
+      };
+      const iteration = operation.parameters.find(
+        (p) => p.name === 'iteration',
+      );
+      expect(iteration?.schema).toEqual({
+        type: 'integer',
+        minimum: 1,
+        maximum: 20,
+      });
+    });
 
     it('takes an optional project workflow name on a run', () => {
       const request = schema('RunRequest');
