@@ -1342,7 +1342,8 @@ the release-binary test asserts slice 4 until 5n.
   (outside the contract), with "this build does not run gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun` and `resumeRun`, and the tests of 5d to 5f
   call the runner below it. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
   a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`, `workflow-engine/core/tests/keys.rs` and
-  `workflow-canvas/stub-api/core/validator.test.ts`) move to a stage-kind key that stays unsupported, such as `uses`.
+  `workflow-canvas/stub-api/core/validator.test.ts` and `workflow-canvas/src/api/http-api.test.ts`) move to a stage-kind
+  key that stays unsupported, such as `uses`.
 - **Needs:** 4f.
 - **Tests:** unit: the exit 64 of `flow run` and the 422 of `startRun` and `resumeRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
   and a worst case with gates in a body.
@@ -1369,7 +1370,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5d: The wait in the runner
 
-- **Adds:** a port for the answer, with the 60 minute wait on the clock port, the stop look every 250 milliseconds, the
+- **Adds:** a port for the answer, with the 60 minute wait on the clock port, the stop look every 250 milliseconds,
   and fake scripts that carry answers. A script has one entry for each gate,
   the stage name with the fields of the route body or `defer: true`, and an entry may be a list of bodies used in pass
   order with the last one repeating. Approve and reject without a loop.
@@ -1406,7 +1407,7 @@ the release-binary test asserts slice 4 until 5n.
   background blocks the stage with `NEEDS_PERSON` ("No terminal in the foreground."); each prompt drops input that had
   arrived and ignores input for 500 milliseconds, as the trust question does; the decision is `approve` or `reject`
   after trimming, lower case only; an empty decision or a refused answer is asked again; an empty line is an empty text
-  answer or no note; a script that defers a gate to a person asks at the terminal, or in a run that `flow view` started waits for the route.
+  answer or no note; a script that defers a gate to a person asks at the terminal.
 - **Needs:** 5e, 5f.
 - **Tests:** pseudo-terminal tests for each gate kind, each line above, end of input after the first of two answers, a run
   with no terminal, a `flow stop` that ends the wait within 1 second while a prompt is open, and a terminate signal at a
@@ -1435,7 +1436,8 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5j: The real server
 
-- **Adds:** the route on the real server, the lift of 5a's refusal on `startRun` and `resumeRun`, with its codes, `not_this_server`, `answer_open`, a 404 `no_output` for
+- **Adds:** the route on the real server, the lift of 5a's refusal on `startRun` and `resumeRun`, a deferred fake gate that
+  waits for the route in a run that `flow view` started, with its codes, `not_this_server`, `answer_open`, a 404 `no_output` for
   `getStageOutput` of a gate, `stopRun` and `resumeRun` that read `waiting` as `running`, `waiting` in `getRun`, `getRunEvents` and
   `listRuns`, the capability, and the core view of a gate stage (`kind`, the instruction, `outputs`) with the `stage_fields`
   entries of both kinds, served by `getWorkflow`, `saveWorkflow` and `checkWorkflow`, with a stub-suite case that saves and
@@ -1456,8 +1458,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5l: The waiting form
 
-- **Adds:** a line that says where to answer when `answer_open` is false, the waiting-for-you form for each kind, its answer call, Stop run while a run is `waiting`, the runs list row of a waiting run, the countdown, and the `REJECTED` line in the pass
-  list.
+- **Adds:** a line that says where to answer when `answer_open` is false, the waiting-for-you form for each kind, its answer call, Stop run while a run is `waiting`, the runs list row of a waiting run, the countdown, and one plain sentence each for `REJECTED` and `NEEDS_PERSON`.
 - **Needs:** 5i.
 - **Tests:** Playwright on the stub: approve, reject with a note, fill and send an input, a refused answer shown, and a
   stage that times out. Real screenshots of the Execution tab, light and dark, go in the pull request.

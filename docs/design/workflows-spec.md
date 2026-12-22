@@ -1145,9 +1145,8 @@ The run waits for one answer:
   and on reject, and is empty when no note was typed. A path is written under the [path rules](#rules-for-every-file), never through a link, and a missing parent folder is not created. When the gate starts, before it writes `waiting`, the runner checks that each
   declared path has a writable parent folder and is no link or directory, and a failed check logs `blocked` with `SESSION_FAILED`, which
   never repeats, with nothing asked. A file that cannot be written later has the same result. The runner wrote these files
-  itself, so the evidence rule of [Stage result](#stage-result) does not apply, and they get no entry in the output
-  hashes.
-- **Only a person answers.** On a real harness, no key of the file, param, flag, environment variable or agent output answers a gate. A
+  itself, so the evidence rule of [Stage result](#stage-result) does not apply.
+- **Only a person answers.** On a real harness, no key of the file, param, flag or environment variable answers a gate. A
   run takes its answers where it was started: at the prompt of the terminal that runs `flow run`, or through the canvas
   route below for a run that `flow view` started. A bad answer is refused where it is typed, the stage keeps waiting, and
   the first good answer wins. A note is offered, and accepted, only when the stage declares a note path.
@@ -1161,7 +1160,8 @@ The run waits for one answer:
 - **The terminal.** `flow run` prints the stage name, the `outcome` with the characters that [Typed text](#typed-text) refuses removed, and the instruction,
   asks one question at a time, and writes the prompts to standard error. An answer is one line. After the trust check
   (exit 77), a `flow run` of a workflow that has a gate, with no terminal to ask at, exits 64 before it starts
-  anything, and the message names the first gate. Only the fake harness is exempt. End of
+  anything, and the message names the first gate. A terminal is one where the trust question can ask ([Trust](#trust)), and a prompt that opens without one blocks the
+  stage with `NEEDS_PERSON`. Only the fake harness is exempt. End of
   input at a prompt blocks the stage with `NEEDS_PERSON`. A signal while a gate waits blocks the stage with
   `SESSION_FAILED` and halts the run, as for a session.
 
@@ -1178,7 +1178,7 @@ no identity. A gate changes no trust rule, and the key text is part of the workf
 
 A body may hold gates. Each pass of the body asks its gates again and writes their files again. `REJECTED` joins the
 reasons that repeat ([What a failure does](#what-a-failure-does)), so a `human_review` tail that is rejected with passes
-left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run. When the last pass
+left sends the run back as any failed tail does. `NEEDS_PERSON`, `TIMEOUT` and `STOPPED` never repeat. A rejected `human_review` that is not the tail halts the run, and one that is its own entry asks again. When the last pass
 is rejected, the stage is `LOOP_EXHAUSTED` with `halt`. The repeat lines of the next pass say `REJECTED` and carry no
 text of the person. An agent that must read the note reads the declared file, and its author writes the path in the
 prompt, because a reference may not name an output of a later stage.
@@ -1203,13 +1203,14 @@ prompt, because a reference may not name an output of a later stage.
 
 - The Designer adds a stage of kind Agent, Human review or Human input. A gate has a text field for the instruction, a
   list of questions for `human_input` (an output name and a path each, at most 8), and an optional note path for
-  `human_review`. The loop controls show for `human_review` only, and `on_exhausted` offers `halt` alone.
+  `human_review`, written as `note: <path>` or under the name the file already has. The loop controls show for `human_review` only, and `on_exhausted` offers `halt` alone.
 - The graph draws a gate with a person mark. A reject loop is the back edge of slice 4.
 - `stopRun` and `resumeRun` read `waiting` as `running`, and the page offers Stop run while a run is `waiting`.
 - The runs list shows a `waiting` run as waiting for a person, offers Stop run and offers no Resume.
 - The Execution tab marks a `waiting` stage with the waiting-for-you pattern of the page. It shows the `outcome` and the instruction as plain text and labels each question with its output name. For a review it
   shows **Approve** and **Reject** with a note field when the stage declares a note path. For an input it shows one field for each question. It shows the time
-  left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage blocked with `REJECTED` says so in its pass list.
+  left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage blocked with `REJECTED` or `NEEDS_PERSON` shows one plain sentence, and a rejected earlier pass says so in its
+  pass list.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
   and an input takes `{ answers: { <output>: <text> } }`, one text for each question. It answers 200 with the run, once
   the owner has taken the answer, and 409 `not_waiting` when it has not within 2 seconds. The owner takes the answer, or the route withdraws it, under one
@@ -1224,7 +1225,8 @@ prompt, because a reference may not name an output of a later stage.
   the operation `answerStage` with its codes, `stage_fields` entries and the stage `kind` values `human_review` and `human_input`. Every
   passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is
   `running`, `waiting` or `blocked`, a run is `waiting` while a stage waits, the list of statuses, the replay of events
-  into the state of `getRun`, the stop and dead-owner rules and a stop between two stages.
+  into the state of `getRun`, the stop and dead-owner rules, a stop between two stages and the slice 5 row of the
+  reserved-keys table.
 - **Older programs.** A program from before the version reads a run whose state holds `waiting`, `REJECTED` or
   `NEEDS_PERSON` as unreadable, as it does for `STOPPED` (contract 1.17.13). Versions are not mixed on one workspace
   while a run with a gate exists.
