@@ -49,7 +49,7 @@ Claude native files. Those exports are slice 14.
 | 5g   | The terminal prompts of `flow run`                                                 | Answer a gate at the terminal                                                                           | 5e, 5f                               |
 | 5h   | Resume and verify with gates                                                       | Resume a run and be asked at the gate that did not pass                                                 | 5f                                   |
 | 5i   | Contract and stub run model for gates                                              | Answer a waiting stage on the stub                                                                      | 5b, 5c                               |
-| 5j   | The answer route on the real server                                                | Answer a waiting stage from `flow view`                                                                 | 5e, 5h, 5i                           |
+| 5j   | The answer route and gate view on the real server                                              | Answer a waiting stage from `flow view`                                                                 | 5e, 5h, 5i                           |
 | 5k   | Gate controls in the Designer                                                      | Draw a gate in the canvas                                                                               | 5i                                     |
 | 5l   | The waiting form in the Execution tab                                              | Answer a waiting stage in the canvas                                                                    | 5i                                   |
 | 5m   | End to end on the real server                                                      | Run a workflow with gates from the canvas                                                               | 5h, 5j, 5k, 5l                  |
@@ -152,8 +152,8 @@ flowchart LR
 | 5g   | 5e, 5f                              | The terminal gives the runner the answers that 5e checks, for the loops that 5f runs.                                                                       |
 | 5h   | 5f                                   | A resume reads the passes and gates that 5f writes.                                                                                                         |
 | 5i   | 5b, 5c                               | The contract and stub need the keys of 5b and the state of 5c.                                                                                             |
-| 5j   | 5e, 5h, 5i                           | The real server serves the state of 5c, takes answers by the rules of 5e and resumes by the rule of 5h.                                                    |
-| 5k   | 5i                                   | The Designer reads the contract of 5i and serves the gate view on the real server.                                                                         |
+| 5j   | 5e, 5h, 5i                           | The real server serves the state of 5c, takes answers by the rules of 5e, resumes by the rule of 5h and serves the gate view.                                                    |
+| 5k   | 5i                                   | The Designer reads the contract of 5i and edits gates on the stub.                                                                                            |
 | 5l   | 5i                                   | The form reads the contract of 5i, on the stub.                                                                                                            |
 | 5m   | 5h, 5j, 5k, 5l                       | It runs the whole slice through the real server.                                                                               |
 | 5n   | 5g, 5m                               | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
@@ -1380,7 +1380,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5e: Answers and files
 
-- **Adds:** the answer limits and 5a's control character rule applied to answers, the writes of the answer and note files under the path
+- **Adds:** the answer limits, 5a's control character rule applied to answers, the start check of each declared path before `waiting`, the writes of the answer and note files under the path
   rules, the first-answer-wins rule, the hash of each written file when the gate passes, and `human_input` passing when every
   file is written.
 - **Needs:** 5d.
@@ -1444,7 +1444,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5k: Designer controls
 
-- **Adds:** a stub-suite case that saves and reads back a gate, the kind choice, the instruction field, the question list, the note path, the loop controls for a review and
+- **Adds:** a stub-suite case that saves and reads back a gate (skipped against the real server, naming 5j, which removes the skip), the kind choice, the instruction field, the question list, the note path, the loop controls for a review and
   the gate mark in the graph. The Designer keeps every other byte of the file when it writes the keys.
 - **Needs:** 5i.
 - **Tests:** Playwright: change a stage's kind and see the keys it does not take go, see no Human input offered in a loop body and no `on_fail` target offered whose body holds a Human input stage, add each gate, edit its fields, set the loop controls on a review, and see no loop control on

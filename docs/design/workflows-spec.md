@@ -1129,7 +1129,7 @@ stages:
 - **`human_review` outputs.** Optional, with at most one entry (`INVALID_VALUE`, at the second entry). It is the note file, which holds the
   note the person typed.
 - **Loop keys.** `on_fail`, `max_iterations` and `on_exhausted` are allowed on `human_review` and are `INVALID_VALUE` on
-  `human_input`, because an answer is not a failure. A `human_input` stage in a loop body is `INVALID_VALUE`, at the `on_fail` value of that loop, because a repeat would ask the same questions again. `on_exhausted: continue` on `human_review` is `INVALID_VALUE`, and with no `on_fail` only the `MISSING_KEY` of Loops is reported, so no
+  `human_input`, because an answer is not a failure. A `human_input` stage in a loop body is `INVALID_VALUE`, at the `on_fail` value of that loop, because a repeat would ask the same questions again. A `human_input` tail reports only the loop-key `INVALID_VALUE`. `on_exhausted: continue` on `human_review` is `INVALID_VALUE`, and with no `on_fail` only the `MISSING_KEY` of Loops is reported, so no
   limit lets the run go on after a person said no. On `human_input` a loop key is `INVALID_VALUE` even with no `on_fail`, not `MISSING_KEY`.
 
 ### What a gate does
@@ -1155,7 +1155,7 @@ The run waits for one answer:
   run takes its answers where it was started: at the prompt of the terminal that runs `flow run`, or through the canvas
   route below for a run that `flow view` started. A bad answer is refused where it is typed, the stage keeps waiting, and
   the first good answer wins. A note is offered, and accepted, only when the stage declares a note path.
-- **The fake harness.** The fake harness is for tests only. It takes each gate's answer from its script, unless the script defers the gate to a person. A deferred gate waits where the run was started, as above. An entry that does not defer is usable when it names the gate and its answer passes the checks of a typed one, and a gate with no
+- **The fake harness.** The fake harness is for tests only. It takes each gate's answer from its script, unless the script defers the gate to a person. A deferred gate waits where the run was started, as above. An entry that does not defer is usable when it names the gate and its answer passes the checks of an `answerStage` body, and a gate with no
   usable entry is blocked with `NEEDS_PERSON`.
 - **Time.** A gate waits at most 60 minutes on a monotonic clock. After that the stage is `blocked` with `TIMEOUT` and
   the detail "No answer in 60 minutes.", and the run halts with no repeat. The wait is not part of the 30 minute stage
