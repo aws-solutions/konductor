@@ -55,6 +55,32 @@ export function stagePanelView(
  * The output paths and `done_when` ids that `view` declares for `stage`, or
  * `undefined` for a stage it does not have.
  */
+/** The passes a loop takes when the file sets no `max_iterations`. */
+const DEFAULT_PASSES = 3;
+
+/**
+ * The most passes of the loop whose body holds `stage`: from the entry its
+ * tail names to the tail, in the order of the file. `undefined` for a stage
+ * in no body.
+ */
+export function stageLoopPasses(
+  view: WorkflowView,
+  stage: string,
+): number | undefined {
+  const at = view.stages.findIndex(({ name }) => name === stage);
+  if (at < 0) return undefined;
+  for (const [tail, candidate] of view.stages.entries()) {
+    if (candidate.on_fail === undefined || tail < at) continue;
+    const entry = view.stages.findIndex(
+      ({ name }) => name === candidate.on_fail,
+    );
+    if (entry >= 0 && entry <= at) {
+      return candidate.max_iterations ?? DEFAULT_PASSES;
+    }
+  }
+  return undefined;
+}
+
 export function stageDeclared(
   view: WorkflowView,
   stage: string,

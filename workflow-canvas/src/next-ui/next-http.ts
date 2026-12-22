@@ -1010,10 +1010,10 @@ export function createNextPorts(
         throw error;
       }
     },
-    readStageOutput: async (runId, stage, offset, signal) =>
+    readStageOutput: async (runId, stage, offset, signal, iteration) =>
       parseStageOutput(
         await send(
-          `/api/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stage)}/output?offset=${offset}`,
+          `/api/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stage)}/output?offset=${offset}${iteration === undefined ? '' : `&iteration=${iteration}`}`,
           {},
           signal,
         ),

@@ -377,6 +377,7 @@ export function RunsView({
   reasonSentence,
   outputReason,
   readStageOutput,
+  readStagePass,
   recipe,
   resumeRun,
   resumes,
@@ -442,6 +443,8 @@ export function RunsView({
    * server that does not serve it.
    */
   readStageOutput?: ReadStageOutput | undefined;
+  /** Whether the server reads a chosen pass of a stage's output. */
+  readStagePass?: boolean;
   /** The name of the recipe whose runs these are. */
   recipe?: string | undefined;
   /**
@@ -710,6 +713,7 @@ export function RunsView({
           reasonSentence={reasonSentence}
           outputReason={outputReason}
           readStageOutput={readStageOutput}
+          readStagePass={readStagePass}
           // Any run but the live one is read here from when this place
           // opened it, so a time it watched is counted from then.
           runJoined={isLive ? live.joined : true}

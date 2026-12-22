@@ -3,6 +3,7 @@ import type { EditableDocument, EditState } from './edit-state';
 import {
   doneWhenIds,
   linkOutput,
+  loopKeysOf,
   moveStage,
   outputLinkPromptError,
   sameStages,
@@ -24,6 +25,7 @@ import {
 } from './link-validation';
 import { checkCollectionBlocker, withAcceptanceChecks } from './checks-spots';
 import { doneWhenEditBlocker, withDoneWhen } from './done-when-text';
+import { loopEditBlocker, withLoops } from './loop-text';
 import {
   outcomeError,
   outcomeLayoutBlocker,
@@ -223,6 +225,36 @@ function doneWhenRequests(state: EditState) {
   });
 }
 
+// The loop keys each stage of the draft would write, and those it was read with.
+function loopRequests(state: EditState) {
+  return state.draft.stages.map((stage) => {
+    const source = state.bases.indexOf(stage.id);
+    const view = source < 0 ? undefined : state.saved.view.stages[source];
+    const before = view
+      ? {
+          ...(view.on_fail === undefined ? {} : { on_fail: view.on_fail }),
+          ...(view.max_iterations === undefined
+            ? {}
+            : { max_iterations: view.max_iterations }),
+          ...(view.on_exhausted === undefined
+            ? {}
+            : { on_exhausted: view.on_exhausted }),
+        }
+      : {};
+    return { values: loopKeysOf(state.draft, stage), before };
+  });
+}
+
+/** Whether any stage's loop keys differ from the saved view. */
+export function loopsDirty(state: EditState): boolean {
+  return loopRequests(state).some(
+    ({ values, before }) =>
+      values.on_fail !== before.on_fail ||
+      values.max_iterations !== before.max_iterations ||
+      values.on_exhausted !== before.on_exhausted,
+  );
+}
+
 /** Whether any stage output declaration differs from the saved view. */
 export function outputsDirty(state: EditState): boolean {
   return state.draft.stages.some((stage) => {
@@ -271,6 +303,7 @@ function formDirty(state: EditState): boolean {
   if (outputsDirty(state)) return true;
   if (acceptanceChecksDirty(state)) return true;
   if (doneWhenDirty(state)) return true;
+  if (loopsDirty(state)) return true;
   // A file whose prompts cannot be read has none that the draft could change.
   const spots = savedPrompts(state.saved);
   return (
@@ -336,10 +369,14 @@ export function writtenOf(state: EditState): Written {
           new Set((draft.checks ?? []).map(({ id }) => id)),
         )
       : withChecks;
+  const withStageLoops =
+    withCompletionChecks.ok && loopsDirty(state)
+      ? withLoops(withCompletionChecks.text, loopRequests(state))
+      : withCompletionChecks;
   const result =
-    withCompletionChecks.ok && paramsDirty(state)
+    withStageLoops.ok && paramsDirty(state)
       ? withParams(
-          withCompletionChecks.text,
+          withStageLoops.text,
           paramsForWrite(state).map((param) => {
             const from = state.paramBases.indexOf(param.id);
             const original =
@@ -366,7 +403,7 @@ export function writtenOf(state: EditState): Written {
           }),
           saved.view.params !== undefined,
         )
-      : withCompletionChecks;
+      : withStageLoops;
   const withIntent =
     result.ok && outcomeDirty(state)
       ? withOutcome(result.text, draft.outcome!)
@@ -528,6 +565,19 @@ export function doneWhenBlocker(
   return sourceIndex < 0
     ? undefined
     : doneWhenEditBlocker(state.saved.text, sourceIndex);
+}
+
+/** Why one stage's loop keys cannot be changed. */
+export function loopBlocker(
+  state: EditState,
+  stageId: string,
+): string | undefined {
+  const blocked = changeBlocker(state);
+  if (blocked) return blocked;
+  const sourceIndex = state.bases.indexOf(stageId);
+  return sourceIndex < 0
+    ? undefined
+    : loopEditBlocker(state.saved.text, sourceIndex);
 }
 
 /** Why one generated data link cannot be removed from its prompt. */

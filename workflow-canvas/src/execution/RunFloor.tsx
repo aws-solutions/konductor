@@ -58,6 +58,7 @@ export function RunFloor({
   nowMs = 0,
   outputReason,
   readStageOutput,
+  readStagePass,
   attention,
   onAttention,
   focusRequest = 0,
@@ -137,6 +138,8 @@ export function RunFloor({
    * server that does not serve it.
    */
   readStageOutput?: ReadStageOutput | undefined;
+  /** Whether the server reads a chosen pass of a stage's output. */
+  readStagePass?: boolean;
   /**
    * What the run is waiting for the person to do, when it is waiting. The
    * stage it names takes the ribbon on its card and the first row of the
@@ -304,6 +307,7 @@ export function RunFloor({
             runFinished={runFinished}
             outputReason={outputReason}
             readStageOutput={readStageOutput}
+            readStagePass={readStagePass}
             checks={stageCheckRows(shown.name, checks)}
             reasonSentence={reasonSentence}
             runJoined={runJoined}

@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: Apache-2.0
+import { describe, expect, it } from 'vitest';
+import {
+  draftOf,
+  loopKeysOf,
+  removeStage,
+  renameStage,
+  setLoop,
+} from './draft';
+
+const looping = () =>
+  draftOf([
+    { name: 'write', agent: 'k-developer' },
+    {
+      name: 'review',
+      agent: 'k-developer',
+      on_fail: 'write',
+      max_iterations: 4,
+    },
+  ]);
+
+describe('the loop of a draft stage', () => {
+  it('reads the keys the file writes, with the entry by stage id', () => {
+    const draft = looping();
+    expect(draft.stages[1]?.loop).toEqual({ entry: 's1', maxIterations: 4 });
+    expect(loopKeysOf(draft, draft.stages[1]!)).toEqual({
+      on_fail: 'write',
+      max_iterations: 4,
+    });
+  });
+
+  it('follows a rename of the entry into on_fail', () => {
+    const draft = renameStage(looping(), 's1', 'draft');
+    expect(loopKeysOf(draft, draft.stages[1]!).on_fail).toBe('draft');
+  });
+
+  it('drops all three keys when on_fail is cleared, and the loop with its entry', () => {
+    const cleared = setLoop(looping(), 's2', undefined);
+    expect(loopKeysOf(cleared, cleared.stages[1]!)).toEqual({});
+    const gone = removeStage(looping(), 's1');
+    expect(gone.stages[0]?.loop).toBeUndefined();
+  });
+});

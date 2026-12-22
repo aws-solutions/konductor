@@ -17,9 +17,11 @@ import { FieldForm, type FieldFormChange } from './FieldForm';
 import { ParamsPanel, type ParamChange } from './ParamsPanel';
 import { OutputsPanel, type OutputChange } from './OutputsPanel';
 import { ChecksPanel } from './ChecksPanel';
+import { LoopPanel, type LayoutLoop } from './LoopPanel';
 import { IntentPanel, type LayoutIntent } from './IntentPanel';
 import type {
   DraftCheck,
+  DraftLoop,
   DraftOutput,
   DraftParam,
 } from '../designer/core/draft';
@@ -56,6 +58,8 @@ export interface LayoutStage {
   readonly doneWhenDisabled?: boolean;
   readonly doneWhenDisabledReason?: string;
   readonly doneWhenError?: string;
+  /** The loop keys of the stage; left out, the tab shows no loop controls. */
+  readonly loop?: LayoutLoop;
   readonly linkTargets?: readonly { id: string; name: string }[];
   readonly linkDisabled?: boolean;
   readonly linkDisabledReason?: string;
@@ -127,6 +131,7 @@ export function DesignerLayout({
   onCheckAdd,
   onCheckRemove,
   onDoneWhenChange,
+  onLoopChange,
   onLinkOutput,
   onStageChange,
   onOutputChange,
@@ -186,6 +191,8 @@ export function DesignerLayout({
   onCheckAdd?: () => void;
   onCheckRemove?: (key: string) => void;
   onDoneWhenChange?: (ids: readonly string[]) => void;
+  /** Takes the loop as set in the form, or `undefined` to take its keys out. */
+  onLoopChange?: (loop: DraftLoop | undefined) => void;
   onLinkOutput?: (targetId: string) => void;
   onStageChange: (change: FieldFormChange) => void;
   onOutputChange?: (id: string, change: OutputChange) => void;
@@ -346,6 +353,9 @@ export function DesignerLayout({
             }
           />
         </FormField>
+      )}
+      {onLoopChange && stage.loop && (
+        <LoopPanel loop={stage.loop} onChange={onLoopChange} />
       )}
       {onLinkOutput && (stage.linkTargets?.length ?? 0) > 0 && (
         <ButtonDropdown

@@ -18,6 +18,7 @@ import {
   liveOutputReasonOf,
   runResumeServed,
   runStopServed,
+  stageOutputIterationServed,
   stageOutputServed,
   stageInputServed,
   runWorkflowServed,
@@ -309,6 +310,7 @@ export function App({
   const readStageOutput = stageOutputServed(capabilities)
     ? nextPorts?.readStageOutput
     : undefined;
+  const readStagePass = stageOutputIterationServed(capabilities);
   const resumeServed = runResumeServed(capabilities);
   // The run each resume this page made picked up, by the new run's id. The
   // Runs place is dropped when it is left, so this lives here.
@@ -548,6 +550,7 @@ export function App({
                 workflowChanged={runSource.changed}
                 reasonSentence={reasonSentence}
                 readStageOutput={readStageOutput}
+                readStagePass={readStagePass}
                 stageInput={stageInput}
                 unsaved={libraryRun ? false : unsaved}
                 {...(runName === undefined ? {} : { workflowName: runName })}
@@ -678,6 +681,7 @@ export function App({
           readRunHarness={nextPorts.readRunHarness}
           readRunWorkflow={readRunWorkflow}
           readStageOutput={readStageOutput}
+          readStagePass={readStagePass}
           readChecks={nextPorts.readChecks}
           readRunParams={nextPorts.readRunParams}
           {...(workflowName === undefined ? {} : { recipe: workflowName })}

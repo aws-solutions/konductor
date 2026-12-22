@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { EditableCheck, ParamView, StageKeys } from '../../api/types';
+import type {
+  EditableCheck,
+  OnExhausted,
+  ParamView,
+  StageKeys,
+} from '../../api/types';
 import { holdsName, referenceNameError } from './link-validation';
 import { REFERENCE_SOURCE } from './reference-pattern';
 import { movedStages, placeOf } from './stage-order';
@@ -51,11 +56,24 @@ export interface DraftStage {
   nextOutputId?: number;
   /** Stable check keys, or unresolved source ids. */
   doneWhen?: readonly DraftCheckReference[];
+  /** The loop this stage ends, when it has `on_fail`. */
+  loop?: DraftLoop;
   /**
    * The name the prompts still use for this stage's outputs, kept while
    * they cannot follow its own name, so a later rename can still find them.
    */
   refName?: string;
+}
+
+/**
+ * The loop a stage ends. The entry is a stage id, so a rename of the entry
+ * follows into `on_fail`. The other two keys are as written: left out, the
+ * file takes the default.
+ */
+export interface DraftLoop {
+  readonly entry: string;
+  readonly maxIterations?: number;
+  readonly onExhausted?: OnExhausted;
 }
 
 /** The editable workflow declaration. */
@@ -139,22 +157,43 @@ export function draftOf(
     file: check.file ?? '',
     run: check.run ?? [],
   }));
+  // The view of a valid file names an entry that is this stage or an earlier one.
+  const loopOf = (stage: StageKeys): DraftLoop | undefined => {
+    const entry = stages.findIndex(({ name }) => name === stage.on_fail);
+    if (stage.on_fail === undefined || entry < 0) return undefined;
+    return {
+      entry: idOf(entry + 1),
+      ...(stage.max_iterations === undefined
+        ? {}
+        : { maxIterations: stage.max_iterations }),
+      ...(stage.on_exhausted === undefined
+        ? {}
+        : { onExhausted: stage.on_exhausted }),
+    };
+  };
   return {
-    stages: stages.map((stage, index) => ({
-      ...stage,
-      id: idOf(index + 1),
-      prompt: prompts[index] ?? '',
-      outputs: Object.entries(stage.outputs ?? {}).map(
-        ([name, path], outputIndex) => ({
-          id: `${idOf(index + 1)}-o${outputIndex + 1}`,
-          sourceIndex: outputIndex,
-          name,
-          path,
-        }),
-      ),
-      nextOutputId: Object.keys(stage.outputs ?? {}).length + 1,
-      doneWhen: checkReferences(stage.done_when ?? [], draftChecks),
-    })),
+    stages: stages.map(
+      ({ on_fail, max_iterations, on_exhausted, ...stage }, index) => ({
+        ...stage,
+        ...(on_fail === undefined
+          ? {}
+          : {
+              loop: loopOf({ ...stage, on_fail, max_iterations, on_exhausted }),
+            }),
+        id: idOf(index + 1),
+        prompt: prompts[index] ?? '',
+        outputs: Object.entries(stage.outputs ?? {}).map(
+          ([name, path], outputIndex) => ({
+            id: `${idOf(index + 1)}-o${outputIndex + 1}`,
+            sourceIndex: outputIndex,
+            name,
+            path,
+          }),
+        ),
+        nextOutputId: Object.keys(stage.outputs ?? {}).length + 1,
+        doneWhen: checkReferences(stage.done_when ?? [], draftChecks),
+      }),
+    ),
     params: draftParams,
     checks: draftChecks,
     ...(outcome === undefined ? {} : { outcome }),
@@ -546,6 +585,47 @@ export function setDoneWhen(
   });
 }
 
+/**
+ * Gives the stage the loop as set in the form, or none. Clearing the loop
+ * drops all three keys, since the other two need `on_fail`.
+ */
+export function setLoop(
+  draft: Draft,
+  stageId: string,
+  loop: DraftLoop | undefined,
+): Draft {
+  if (!draft.stages.some((stage) => stage.id === stageId)) return draft;
+  return {
+    ...draft,
+    stages: draft.stages.map((stage) => {
+      if (stage.id !== stageId) return stage;
+      if (loop) return { ...stage, loop };
+      const left = { ...stage };
+      delete left.loop;
+      return left;
+    }),
+  };
+}
+
+/** The loop keys of a stage as the file would write them, with the entry by name. */
+export function loopKeysOf(
+  draft: Draft,
+  stage: DraftStage,
+): Pick<StageKeys, 'on_fail' | 'max_iterations' | 'on_exhausted'> {
+  const { loop } = stage;
+  if (!loop) return {};
+  const entry = draft.stages.find(({ id }) => id === loop.entry);
+  return {
+    on_fail: entry?.name ?? '',
+    ...(loop.maxIterations === undefined
+      ? {}
+      : { max_iterations: loop.maxIterations }),
+    ...(loop.onExhausted === undefined
+      ? {}
+      : { on_exhausted: loop.onExhausted }),
+  };
+}
+
 /** Resolves stable check references to the ids written in YAML. */
 export function doneWhenIds(
   draft: Draft,
@@ -702,7 +782,15 @@ export function removeParam(draft: Draft, id: string): Draft {
  */
 export function removeStage(draft: Draft, id: string): Draft {
   if (!canRemoveStage(draft)) return draft;
-  const stages = draft.stages.filter((stage) => stage.id !== id);
+  // A loop whose entry goes goes with it: `on_fail` would name no stage.
+  const stages = draft.stages
+    .filter((stage) => stage.id !== id)
+    .map((stage) => {
+      if (stage.loop?.entry !== id) return stage;
+      const left = { ...stage };
+      delete left.loop;
+      return left;
+    });
   return stages.length === draft.stages.length
     ? draft
     : followNames({ ...draft, stages });

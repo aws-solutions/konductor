@@ -57,13 +57,34 @@ export interface StageView {
   done_when?: string[];
   /** Set only when the file turns typed messages on for the stage. */
   typed_input?: true;
+  /** The stage the run goes back to when this one fails; set only when the file has it. */
+  on_fail?: string;
+  /** The most passes of the loop; set only when the file has it. */
+  max_iterations?: number;
+  /** What the run does when the last pass fails; set only when the file has it. */
+  on_exhausted?: OnExhausted;
   range: LineRange;
 }
+
+/** What a run does when the last pass of a loop fails. */
+export type OnExhausted = 'halt' | 'continue';
+
+/** The loop keys of a stage, as the file writes them. */
+export type LoopKeys = Pick<
+  StageView,
+  'on_fail' | 'max_iterations' | 'on_exhausted'
+>;
 
 /** The keys of a stage that the editor reads and writes. */
 export type StageKeys = Pick<
   StageView,
-  'name' | 'agent' | 'outputs' | 'done_when'
+  | 'name'
+  | 'agent'
+  | 'outputs'
+  | 'done_when'
+  | 'on_fail'
+  | 'max_iterations'
+  | 'on_exhausted'
 >;
 
 /** One parameter declaration in a workflow file. */

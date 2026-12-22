@@ -18,6 +18,7 @@ export {
   type Draft,
   type DraftCheck,
   type DraftCheckReference,
+  type DraftLoop,
   type DraftOutput,
   type DraftStage,
 } from './draft';
@@ -42,6 +43,7 @@ export {
   checksBlocker,
   dataUnlinkBlocker,
   doneWhenBlocker,
+  loopBlocker,
   canSave,
   dataLinkBlocker,
   dataLinkStructureBlocker,

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+import FormField from '@cloudscape-design/components/form-field';
+import Select from '@cloudscape-design/components/select';
 import Tabs from '@cloudscape-design/components/tabs';
-import { useId, useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
 import type { WorkflowView } from '../api/types';
 import { CodeLines } from '../code-pane/CodeLines';
 import { textLines } from '../designer-view/text-lines';
@@ -16,6 +18,7 @@ import { formatElapsed } from './core/run-progress';
 import { stageElapsedMs, type StageSpans } from './core/stage-clock';
 import {
   stageDeclared,
+  stageLoopPasses,
   stagePanelView,
   type StagePanelView,
 } from './core/stage-panel';
@@ -117,6 +120,7 @@ function AgentTab({
   elapsedMs,
   outputReason,
   readStageOutput,
+  passChoice,
   input,
 }: {
   stage: FollowedStage;
@@ -131,11 +135,22 @@ function AgentTab({
   /** Why no output is reported at all, on a server that reports none. */
   outputReason: string | undefined;
   readStageOutput: ReadStageOutput | undefined;
+  /** Whether a person may pick the pass whose output is read. */
+  passChoice: boolean;
   /** The typed-message box under the output, when the run can have one. */
   input:
     { ports: StageInputPorts; turnedOn: boolean; nowMs: number } | undefined;
 }) {
-  const kept = useKeptOutput(readStageOutput, runId, stage);
+  // The pass picked, by run and stage, so another stage opens on its newest.
+  const [picked, setPicked] = useState<{ key: string; iteration: number }>();
+  const pickKey = `${runId ?? ''}/${stage.name}`;
+  const newest = stage.iteration ?? 1;
+  const earlier = passChoice ? (stage.passes ?? []) : [];
+  const chosen =
+    picked?.key === pickKey && picked.iteration < newest
+      ? picked.iteration
+      : undefined;
+  const kept = useKeptOutput(readStageOutput, runId, stage, chosen);
   return (
     <div className="wf-stage-agent">
       <div className="wf-stage-tiles">
@@ -166,6 +181,28 @@ function AgentTab({
         runFinished={runFinished}
         reason={outputReason}
       />
+      {readStageOutput !== undefined && earlier.length > 0 && (
+        <FormField label="Pass">
+          <Select
+            selectedOption={{
+              value: String(chosen ?? newest),
+              label: `Pass ${chosen ?? newest}`,
+            }}
+            options={[...earlier.map((pass) => pass.iteration), newest].map(
+              (iteration) => ({
+                value: String(iteration),
+                label: `Pass ${iteration}`,
+              }),
+            )}
+            onChange={({ detail }) =>
+              setPicked({
+                key: pickKey,
+                iteration: Number(detail.selectedOption.value),
+              })
+            }
+          />
+        </FormField>
+      )}
       {kept !== undefined && <KeptOutput output={kept} stage={stage.name} />}
       {input && (
         <StageInputBox
@@ -306,6 +343,7 @@ export function StagePanel({
   runFinished,
   outputReason,
   readStageOutput,
+  readStagePass = false,
   checks,
   reasonSentence,
   spans,
@@ -357,6 +395,11 @@ export function StagePanel({
    * `getStageOutput`, where the Agent tab shows only the live lines.
    */
   readStageOutput?: ReadStageOutput | undefined;
+  /**
+   * Whether the server reads a chosen pass of a stage's output, as one that
+   * lists `stageOutputIteration` does. Without it no pass can be picked.
+   */
+  readStagePass?: boolean;
   /** The checks this stage waits for, in the order of the file. */
   checks: readonly CheckRow[];
   reasonSentence: ReasonSentence;
@@ -394,6 +437,7 @@ export function StagePanel({
         focusRequest={focusRequest}
         reasonSentence={reasonSentence}
         declared={ofThisRun ? stageDeclared(workflow, stage.name) : undefined}
+        passes={ofThisRun ? stageLoopPasses(workflow, stage.name) : undefined}
       />
       {keys !== undefined && (
         <p className="wf-stage-agent-line">
@@ -435,6 +479,7 @@ export function StagePanel({
                   elapsedMs={elapsedMs}
                   outputReason={outputReason}
                   readStageOutput={readStageOutput}
+                  passChoice={readStagePass}
                   input={
                     stageInput && !runFinished && recipeTakesInput(workflow)
                       ? {

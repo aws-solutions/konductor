@@ -13,6 +13,8 @@ export type ReadStageOutput = (
   stage: string,
   offset: number,
   signal: AbortSignal,
+  /** The pass of a stage of a loop body to read; left out, the newest. */
+  iteration?: number,
 ) => Promise<StageOutput>;
 
 /** What the Agent view knows of the output a stage kept. */
@@ -89,6 +91,7 @@ export async function readKeptOutput(
   runId: string,
   stage: string,
   signal: AbortSignal,
+  iteration?: number,
 ): Promise<KeptOutput> {
   const records: StageOutputRecord[] = [];
   let offset = 0;
@@ -96,7 +99,10 @@ export async function readKeptOutput(
   // is about 1 MiB at most. Resume from the last next_offset, and cap what is
   // held, once the file grows while a stage runs.
   for (;;) {
-    const part = await read(runId, stage, offset, signal);
+    const part =
+      iteration === undefined
+        ? await read(runId, stage, offset, signal)
+        : await read(runId, stage, offset, signal, iteration);
     records.push(...part.records);
     if (part.nextOffset >= part.size || part.nextOffset <= offset) break;
     offset = part.nextOffset;

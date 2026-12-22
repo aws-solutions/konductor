@@ -38,6 +38,10 @@ export interface StageSpec {
   prompt?: string;
   prompt_file?: string;
   outputs?: Readonly<Record<string, string>>;
+  /** The stage this one goes back to when it fails: the entry of its loop. */
+  on_fail?: string;
+  /** The most passes of that loop; left out, the loop takes 3. */
+  max_iterations?: number;
   /** Check findings placed on this stage card. */
   problems?: readonly string[];
   /** Where the stage is in the run being drawn, in Run mode. */
@@ -158,8 +162,11 @@ export interface GraphEdge {
   target: string;
   sourceHandle: typeof SEQUENCE_OUT | typeof DATA_OUT;
   targetHandle: typeof SEQUENCE_IN | typeof DATA_IN;
-  /** Same-stage data links use a path that clears the stage card. */
-  type?: 'data-loop';
+  /**
+   * Same-stage data links use a path that clears the stage card, and a
+   * loop's back edge runs down the left side from its tail to its entry.
+   */
+  type?: 'data-loop' | 'back-loop';
   /** Data links carry an output reference; absent for run order. */
   output?: string;
   label?: string;

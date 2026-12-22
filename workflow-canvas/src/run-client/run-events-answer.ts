@@ -14,6 +14,7 @@ export interface RunEventsAnswer {
 const KNOWN_TYPES: ReadonlySet<string> = new Set([
   'stage_state',
   'console',
+  'loop_repeat',
   'run_finished',
 ]);
 const STAGE_STATUSES: ReadonlySet<unknown> = new Set([
@@ -50,7 +51,7 @@ function isTimestamp(value: unknown): value is string {
 // passes, so on another status it is dropped and the stage still moves, as
 // the read of the run does.
 function stageStateOf(seq: number, fields: Fields): RunEvent | undefined {
-  const { stage, status, reason, at, outputs } = fields;
+  const { stage, status, reason, at, outputs, detail, iteration } = fields;
   if (!isText(stage) || !STAGE_STATUSES.has(status)) return undefined;
   if (status === 'blocked' && !isText(reason)) return undefined;
   if (status !== 'blocked' && reason !== undefined) return undefined;
@@ -66,7 +67,17 @@ function stageStateOf(seq: number, fields: Fields): RunEvent | undefined {
     ...(isText(reason) ? { reason } : {}),
     ...(isTimestamp(at) ? { at } : {}),
     ...(passed && isStageOutputs(outputs) ? { outputs } : {}),
+    ...(status === 'blocked' && isText(detail) ? { detail } : {}),
+    // A pass the page cannot read is left out, and the stage still moves.
+    ...(isWholeAtLeast(iteration, 1) ? { iteration } : {}),
   };
+}
+
+function loopRepeatOf(seq: number, fields: Fields): RunEvent | undefined {
+  const { entry, tail, iteration, reason } = fields;
+  if (!isText(entry) || !isText(tail) || !isText(reason)) return undefined;
+  if (!isWholeAtLeast(iteration, 2)) return undefined;
+  return { seq, type: 'loop_repeat', entry, tail, iteration, reason };
 }
 
 function consoleOf(seq: number, fields: Fields): RunEvent | undefined {
@@ -99,6 +110,7 @@ function eventOf(value: unknown): RunEvent | undefined {
   if (!KNOWN_TYPES.has(type)) return { seq, type };
   if (type === 'stage_state') return stageStateOf(seq, value);
   if (type === 'console') return consoleOf(seq, value);
+  if (type === 'loop_repeat') return loopRepeatOf(seq, value);
   return runFinishedOf(seq, value);
 }
 

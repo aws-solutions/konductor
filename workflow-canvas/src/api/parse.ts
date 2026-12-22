@@ -6,6 +6,8 @@ import type {
   EditableCheck,
   Harness,
   LineRange,
+  LoopKeys,
+  OnExhausted,
   ParamView,
   RunStatus,
   RunSummary,
@@ -75,6 +77,30 @@ function stringMapOf(value: unknown): Record<string, string> {
   );
 }
 
+// The loop keys the view has, each only when the file writes it.
+function loopKeysOf(stage: Json): LoopKeys {
+  const { on_fail, max_iterations, on_exhausted } = stage;
+  if (max_iterations !== undefined && !Number.isInteger(max_iterations)) {
+    fail();
+  }
+  if (
+    on_exhausted !== undefined &&
+    on_exhausted !== 'halt' &&
+    on_exhausted !== 'continue'
+  ) {
+    fail();
+  }
+  return {
+    ...(on_fail === undefined ? {} : { on_fail: stringOf(on_fail) }),
+    ...(max_iterations === undefined
+      ? {}
+      : { max_iterations: max_iterations as number }),
+    ...(on_exhausted === undefined
+      ? {}
+      : { on_exhausted: on_exhausted as OnExhausted }),
+  };
+}
+
 function parseStage(value: unknown): StageView {
   const stage = objectOf(value);
   const outcome =
@@ -99,6 +125,7 @@ function parseStage(value: unknown): StageView {
     ...(outputs === undefined ? {} : { outputs }),
     ...(doneWhen === undefined ? {} : { done_when: doneWhen }),
     ...(stage.typed_input === true ? { typed_input: true as const } : {}),
+    ...loopKeysOf(stage),
     range: parseRange(stage.range),
   };
 }

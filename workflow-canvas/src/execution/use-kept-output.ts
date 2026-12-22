@@ -33,15 +33,20 @@ export function useKeptOutput(
   read: ReadStageOutput | undefined,
   runId: string | undefined,
   stage: FollowedStage,
+  /** An earlier pass of a stage of a loop body to read; left out, the newest. */
+  iteration?: number,
 ): KeptOutput | undefined {
+  // An earlier pass has ended, whatever the stage does now.
+  const ready = iteration !== undefined || stageOutputReady(stage);
   const key =
-    read !== undefined && runId !== undefined && stageOutputReady(stage)
+    read !== undefined && runId !== undefined && ready
       ? JSON.stringify([
           runId,
           stage.name,
           stage.status,
           stage.endedAt,
           stage.reason,
+          iteration,
         ])
       : undefined;
   const [held, setHeld] = useState<{ key: string; output: KeptOutput }>();
@@ -52,7 +57,7 @@ export function useKeptOutput(
     }
     const controller = new AbortController();
     setHeld({ key, output: { kind: 'reading' } });
-    readKeptOutput(read, runId, name, controller.signal).then(
+    readKeptOutput(read, runId, name, controller.signal, iteration).then(
       (output) => setHeld({ key, output }),
       (error: unknown) => {
         if (!controller.signal.aborted) {
@@ -61,7 +66,7 @@ export function useKeptOutput(
       },
     );
     return () => controller.abort();
-  }, [key, read, runId, name]);
+  }, [key, read, runId, name, iteration]);
   if (key === undefined) return undefined;
   // Until the effect has run for a new key, what is held is another stage's.
   return held?.key === key ? held.output : { kind: 'reading' };

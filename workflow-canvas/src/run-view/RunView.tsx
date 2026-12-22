@@ -90,6 +90,7 @@ export function RunView({
   liveOutputReason,
   stageOutputReason,
   readStageOutput,
+  readStagePass,
   stageInput,
 }: {
   /** Where the run is, and the ways to act on it, as the page holds them. */
@@ -138,6 +139,8 @@ export function RunView({
    * serve it.
    */
   readStageOutput?: ReadStageOutput | undefined;
+  /** Whether the server reads a chosen pass of a stage's output. */
+  readStagePass?: boolean;
   /** The calls of the Agent tab's typed-message box, on a server that has them. */
   stageInput?: StageInputPorts | undefined;
 }) {
@@ -239,6 +242,7 @@ export function RunView({
         nowMs={controller.nowMs}
         outputReason={stageOutputReason}
         readStageOutput={readStageOutput}
+        readStagePass={readStagePass}
         attention={controller.attention}
         // The notice's button opens the trust dialog again: closing it does
         // not trust the recipe, so the run is still waiting for the person.
