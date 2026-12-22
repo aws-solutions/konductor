@@ -853,7 +853,7 @@ stages:
   the message names `on_fail`. The diagnostic is at the stage mapping, as for any `MISSING_KEY`, with the suggestion
   `on_fail: <stage>`.
 - **Other stage kinds.** A loop key on a stage that is neither an agent stage nor a `human_review` stage, and a stage
-  in a body that is neither an agent stage nor a gate, are `INVALID_VALUE`, reported at the value of the loop key, or for a body at the `on_fail` value of the loop
+  in a body that is neither an agent stage nor a `human_review` stage, are `INVALID_VALUE`, reported at the value of the loop key, or for a body at the `on_fail` value of the loop
   that holds it. The slice that adds a stage kind may allow it.
 
 ### Load rules
@@ -1129,7 +1129,7 @@ stages:
 - **`human_review` outputs.** Optional, with at most one entry (`INVALID_VALUE`). It is the note file, which holds the
   note the person typed.
 - **Loop keys.** `on_fail`, `max_iterations` and `on_exhausted` are allowed on `human_review` and are `INVALID_VALUE` on
-  `human_input`, because an answer is not a failure. `on_exhausted: continue` on `human_review` is `INVALID_VALUE`, and with no `on_fail` only the `MISSING_KEY` of Loops is reported, so no
+  `human_input`, because an answer is not a failure. A `human_input` stage in a loop body is `INVALID_VALUE`, at the `on_fail` value of that loop. `on_exhausted: continue` on `human_review` is `INVALID_VALUE`, and with no `on_fail` only the `MISSING_KEY` of Loops is reported, so no
   limit lets the run go on after a person said no. On `human_input` a loop key is `INVALID_VALUE` even with no `on_fail`, not `MISSING_KEY`.
 
 ### What a gate does
@@ -1174,8 +1174,8 @@ The run waits for one answer:
 
 ### Typed text
 
-Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no character of Unicode category Cc other than tab and line feed, and none of U+061C, U+200E, U+200F, U+202A
-to U+202E and U+2066 to U+2069. The runner writes it to the declared file and nowhere else: it reaches no prompt, command, path, environment
+Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no character of Unicode category Cc other than tab and line feed, and none of U+061C, U+200B, U+200E, U+200F, U+202A
+to U+202E, U+2060, U+2066 to U+2069, U+FEFF and U+E0000 to U+E007F. The runner writes it to the declared file and nowhere else: it reaches no prompt, command, path, environment
 variable or message, and the run state, the events and the logs hold none of it. An agent that reads the file reads it
 as it reads any file an earlier stage left ([Threats](workflows.md#threats)). The run records no identity. Whoever holds the terminal or the session token can answer, and the file holds
 no identity. A gate changes no trust rule, and the key text is part of the workflow file that the trust hash covers.
@@ -1251,7 +1251,8 @@ prompt, because a reference may not name an output of a later stage.
   and lists need types that wait for slice 13.
 - **No key of the workflow file answers a gate.** A param or a flag that approved would let a pull request author pass the
   gate. The operator, not the file, chooses the harness, so only `fake` takes a script. On a real harness, a `flow run` with
-  no terminal exits 64, and a gate no one answers ends `TIMEOUT`.
+  no terminal exits 64, and a gate no one answers ends `TIMEOUT`. The gate stops a file author and a param. It does not stop a process of
+  the same user that holds the session token ([Threats](workflows.md#threats)).
 - **A fixed wait.** The owner holds the workspace lock while it waits, so the wait has an end. For a longer wait, resume the run: a resume asks at the gate again with a new 60 minutes.
 - **No limit passes a rejection.** `continue` after an exhausted review would run on after a person said no. A resume
   asks the rejected review again, so only a person passes it.
