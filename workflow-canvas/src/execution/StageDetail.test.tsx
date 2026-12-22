@@ -144,3 +144,34 @@ describe('StageDetail of a stage the run did not report', () => {
     ).toBe('draft');
   });
 });
+
+describe('a stage of a loop body', () => {
+  it('shows its pass, its earlier passes and the detail of an exhausted loop', () => {
+    render(
+      <StageDetail
+        stage={stageOf({
+          status: 'blocked',
+          reason: 'LOOP_EXHAUSTED',
+          detail: 'Last pass ended with CHECK_FAILED.',
+          iteration: 2,
+          passes: [{ iteration: 1, status: 'blocked', reason: 'CHECK_FAILED' }],
+        })}
+        runFinished
+        reasonSentence={reasonSentence}
+        passes={2}
+      />,
+    );
+    expect(screen.getByText('pass 2 of 2').textContent).toBe('pass 2 of 2');
+    expect(
+      screen.getByRole('list', { name: 'Earlier passes' }).textContent,
+    ).toBe('Pass 1: blocked, CHECK_FAILED');
+    expect(
+      screen.getAllByText('Last pass ended with CHECK_FAILED.'),
+    ).toHaveLength(1);
+  });
+
+  it('shows no pass for a stage in no body', () => {
+    renderDetail();
+    expect(screen.queryByText(/^pass /)).toBeNull();
+  });
+});

@@ -96,11 +96,13 @@ export function LoopPanel({
             const next = /^\d+$/.test(detail.value)
               ? Number(detail.value)
               : NaN;
+            // A whole number out of range is written too, so the check of
+            // the text reports it and holds Save back.
             if (detail.value === '') {
               const left = { ...loop };
               delete left.maxIterations;
               onChange(left);
-            } else if (next >= MIN_PASSES && next <= MAX_PASSES) {
+            } else if (Number.isSafeInteger(next)) {
               onChange({ ...loop, maxIterations: next });
             }
           }}
@@ -109,6 +111,9 @@ export function LoopPanel({
       <FormField
         label="on_exhausted"
         description="What the run does when the last pass fails."
+        constraintText={
+          disabled === true ? undefined : loop ? undefined : OFF_REASON
+        }
       >
         <SegmentedControl
           label="on_exhausted"

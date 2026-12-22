@@ -69,14 +69,14 @@ function stageStateOf(seq: number, fields: Fields): RunEvent | undefined {
     ...(passed && isStageOutputs(outputs) ? { outputs } : {}),
     ...(status === 'blocked' && isText(detail) ? { detail } : {}),
     // A pass the page cannot read is left out, and the stage still moves.
-    ...(isWholeAtLeast(iteration, 1) ? { iteration } : {}),
+    ...(isWholeAtLeast(iteration, 1) && iteration <= 20 ? { iteration } : {}),
   };
 }
 
 function loopRepeatOf(seq: number, fields: Fields): RunEvent | undefined {
   const { entry, tail, iteration, reason } = fields;
   if (!isText(entry) || !isText(tail) || !isText(reason)) return undefined;
-  if (!isWholeAtLeast(iteration, 2)) return undefined;
+  if (!isWholeAtLeast(iteration, 2) || iteration > 20) return undefined;
   return { seq, type: 'loop_repeat', entry, tail, iteration, reason };
 }
 

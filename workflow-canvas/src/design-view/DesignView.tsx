@@ -269,6 +269,18 @@ function shortcutKeyOf(event: globalThis.KeyboardEvent): ShortcutKey {
   };
 }
 
+// The loop of a stage as the drawing takes it: the entry by name and the passes.
+function drawnLoop(
+  draft: Draft,
+  stage: DraftStage,
+): { on_fail?: string; max_iterations?: number } {
+  const { on_fail, max_iterations } = loopKeysOf(draft, stage);
+  return {
+    ...(on_fail === undefined ? {} : { on_fail }),
+    ...(max_iterations === undefined ? {} : { max_iterations }),
+  };
+}
+
 /**
  * The Design view: the drawing in the middle, the components on the left,
  * and a side column with the text of the workflow and the keys of the stage
@@ -288,18 +300,6 @@ function shortcutKeyOf(event: globalThis.KeyboardEvent): ShortcutKey {
  * is shown. Those steps belong to the load in `loaded`: another load is
  * another workflow, and the history starts over for it.
  */
-// The loop of a stage as the drawing takes it: the entry by name and the passes.
-function drawnLoop(
-  draft: Draft,
-  stage: DraftStage,
-): { on_fail?: string; max_iterations?: number } {
-  const { on_fail, max_iterations } = loopKeysOf(draft, stage);
-  return {
-    ...(on_fail === undefined ? {} : { on_fail }),
-    ...(max_iterations === undefined ? {} : { max_iterations }),
-  };
-}
-
 export function DesignView({
   editor,
   loaded,

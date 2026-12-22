@@ -23,6 +23,12 @@ export interface RunStageState {
    * the epoch.
    */
   readonly inputEndsAt?: number;
+  /** With `blocked`: what blocked the stage, when the server had a line. */
+  readonly detail?: string;
+  /** The pass of a stage of a loop body; left out for pass 1. */
+  readonly iteration?: number;
+  /** The earlier passes of a stage of a loop body, oldest first. */
+  readonly passes?: FollowedStage['passes'];
 }
 
 /**
@@ -71,10 +77,21 @@ function stageWith(
     reported.status === 'passed'
       ? (reported.outputs ?? stage.outputs)
       : undefined;
+  // The state leaves out pass 1 and an empty list, and the events may hold
+  // more passes than a read taken before them, so the larger one is kept.
+  const iteration = Math.max(reported.iteration ?? 1, stage.iteration ?? 1);
+  const passes =
+    (reported.passes?.length ?? 0) >= (stage.passes?.length ?? 0)
+      ? reported.passes
+      : stage.passes;
+  const detail = reported.detail ?? stage.detail;
   if (
     reported.status === stage.status &&
     reported.reason === stage.reason &&
-    samePaths(outputs, stage.outputs)
+    samePaths(outputs, stage.outputs) &&
+    iteration === (stage.iteration ?? 1) &&
+    (passes?.length ?? 0) === (stage.passes?.length ?? 0) &&
+    detail === stage.detail
   ) {
     return stage;
   }
@@ -86,6 +103,11 @@ function stageWith(
     ...stageTimes(stage),
     ...(reported.reason === undefined ? {} : { reason: reported.reason }),
     ...(outputs === undefined ? {} : { outputs }),
+    ...(reported.status === 'blocked' && detail !== undefined
+      ? { detail }
+      : {}),
+    ...(iteration > 1 || stage.iteration !== undefined ? { iteration } : {}),
+    ...(passes === undefined || passes.length === 0 ? {} : { passes }),
   };
 }
 

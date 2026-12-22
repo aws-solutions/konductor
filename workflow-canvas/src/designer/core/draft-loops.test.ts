@@ -51,4 +51,11 @@ describe('the loop of a draft stage', () => {
       /break the loop of `review`/,
     );
   });
+
+  it('keeps an on_fail that names no stage as written, so a save does not take it out', () => {
+    const draft = draftOf([
+      { name: 'write', agent: 'k-developer', on_fail: 'nosuch' },
+    ]);
+    expect(loopKeysOf(draft, draft.stages[0]!)).toEqual({ on_fail: 'nosuch' });
+  });
 });

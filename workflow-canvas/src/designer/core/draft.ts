@@ -72,6 +72,8 @@ export interface DraftStage {
  */
 export interface DraftLoop {
   readonly entry: string;
+  /** The `on_fail` as written, kept when it names no stage of the draft. */
+  readonly entryName?: string;
   readonly maxIterations?: number;
   readonly onExhausted?: OnExhausted;
 }
@@ -159,10 +161,13 @@ export function draftOf(
   }));
   // The view of a valid file names an entry that is this stage or an earlier one.
   const loopOf = (stage: StageKeys): DraftLoop | undefined => {
+    if (stage.on_fail === undefined) return undefined;
     const entry = stages.findIndex(({ name }) => name === stage.on_fail);
-    if (stage.on_fail === undefined || entry < 0) return undefined;
     return {
-      entry: idOf(entry + 1),
+      // A name that is no stage stays as written, so a save keeps it.
+      ...(entry < 0
+        ? { entry: '', entryName: stage.on_fail }
+        : { entry: idOf(entry + 1) }),
       ...(stage.max_iterations === undefined
         ? {}
         : { maxIterations: stage.max_iterations }),
@@ -635,7 +640,7 @@ export function loopKeysOf(
   if (!loop) return {};
   const entry = draft.stages.find(({ id }) => id === loop.entry);
   return {
-    on_fail: entry?.name ?? '',
+    on_fail: entry?.name ?? loop.entryName ?? '',
     ...(loop.maxIterations === undefined
       ? {}
       : { max_iterations: loop.maxIterations }),

@@ -355,7 +355,7 @@ export function DesignerLayout({
         </FormField>
       )}
       {onLoopChange && stage.loop && (
-        <LoopPanel loop={stage.loop} onChange={onLoopChange} />
+        <LoopPanel key={stage.name} loop={stage.loop} onChange={onLoopChange} />
       )}
       {onLinkOutput && (stage.linkTargets?.length ?? 0) > 0 && (
         <ButtonDropdown

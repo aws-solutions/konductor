@@ -121,6 +121,9 @@ export function loopEditBlocker(
 ): string | undefined {
   const map = stageMap(text, stageIndex);
   if (typeof map === 'string') return map;
+  if (map.flow && KEYS.some((key) => uniquePair(map, key) !== undefined)) {
+    return FLOW;
+  }
   for (const key of KEYS) {
     const pair = uniquePair(map, key);
     if (pair === 'duplicate') return DUPLICATE;
@@ -160,9 +163,15 @@ export function withLoops(
   if (document.errors.length > 0) return { ok: false, reason: LAYOUT };
   const read = readLoops(document.toJS());
   const want = requests.map(({ values }) => values);
+  // Only the stages the save changed: one whose text holds a key the view
+  // leaves out, as a key with a diagnostic, is not read the same.
   return read !== undefined &&
     read.length === want.length &&
-    read.every((keys, index) => same(keys, want[index]!))
+    read.every(
+      (keys, index) =>
+        same(requests[index]!.values, requests[index]!.before) ||
+        same(keys, want[index]!),
+    )
     ? { ok: true, text: current }
     : { ok: false, reason: LAYOUT };
 }

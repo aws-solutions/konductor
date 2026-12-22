@@ -254,6 +254,8 @@ function repeated(run: FollowedRun, event: LoopRepeatEvent): FollowedRun {
     ...run,
     stages: run.stages.map((stage, index) => {
       if (index < from || index > to) return stage;
+      // A read of the run may have moved the stage to this pass already.
+      if ((stage.iteration ?? 1) >= event.iteration) return stage;
       const pass: FollowedPass = {
         iteration: stage.iteration ?? 1,
         status: stage.status,
