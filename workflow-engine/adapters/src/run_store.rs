@@ -132,6 +132,13 @@ impl FileRunStore {
             .unwrap_or_default()
     }
 
+    /// The names of the gates of the workflow kept for `run`, for the catch-up of its log.
+    pub fn gate_names(&self, run: &Run) -> std::collections::BTreeSet<String> {
+        self.run_dir(&run.run_id)
+            .map(|dir| crate::run_events::run_gate_names(&dir))
+            .unwrap_or_default()
+    }
+
     /// The events in the log of a run, in file order. A line that is not an event is skipped, and so is one whose
     /// number does not rise. A run with no log has none, and a link, a pipe or a file over 1 MiB is an error.
     pub fn read_events(&self, run_id: &str) -> Result<Vec<Event>, PortError> {

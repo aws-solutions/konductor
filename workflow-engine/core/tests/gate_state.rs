@@ -5,7 +5,8 @@
 use std::collections::BTreeMap;
 
 use workflow_core::events::{
-    from_line, missing, missing_with_loops, to_line, Event, EventBody, LoopSpan, Progress,
+    from_line, gate_names, missing, missing_with_loops, to_line, Event, EventBody, LoopSpan,
+    Progress,
 };
 use workflow_core::ports::Owner;
 use workflow_core::run::{Pass, Run, RunStatus, StageState, StageStatus};
@@ -253,6 +254,8 @@ fn a_replay_keeps_the_end_of_a_wait_until_a_loop_repeat_resets_the_stage() {
     assert!(repeated.waits.is_empty());
 }
 
+const GATE_TAIL: &str = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Do it.\nstages:\n  - name: write\n    agent: k-developer\n  - name: approve\n    human_review: Look.\n    on_fail: write\n";
+
 #[test]
 fn an_earlier_pass_of_a_gate_is_given_no_waiting_event() {
     let mut approve = stage("approve", StageStatus::Waiting, Some(ENDS));
@@ -264,7 +267,8 @@ fn an_earlier_pass_of_a_gate_is_given_no_waiting_event() {
     }];
     let mut write = stage("write", StageStatus::Passed, None);
     write.iteration = 2;
-    let to = Progress::from_run(&run_with(RunStatus::Waiting, vec![write, approve]));
+    let to = Progress::from_run(&run_with(RunStatus::Waiting, vec![write, approve]))
+        .with_gates(gate_names(GATE_TAIL));
     let spans = vec![LoopSpan {
         entry: "write".to_string(),
         tail: "approve".to_string(),
@@ -282,6 +286,12 @@ fn an_earlier_pass_of_a_gate_is_given_no_waiting_event() {
         })
         .collect();
     assert_eq!(waits, vec![Some(2)], "{events:?}");
+    // A gate logs no `running` event for any pass.
+    assert!(
+        !events.iter().any(|body| matches!(body,
+            EventBody::StageState { stage, status: StageStatus::Running, .. } if stage == "approve")),
+        "{events:?}"
+    );
 }
 
 // --- A dead owner --------------------------------------------------------------------------------------------------
@@ -299,4 +309,29 @@ fn the_sweep_blocks_the_waiting_stage_as_the_stage_that_was_running() {
     assert_eq!(run.stages[0].status, StageStatus::Passed);
     // The end of the wait stays on the stage, as it does for any stage that has waited.
     assert_eq!(run.stages[1].wait_ends_at, Some(ENDS));
+}
+
+#[test]
+fn a_gate_gets_no_running_event_whether_or_not_it_waited() {
+    let text = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Do it.\nstages:\n  - name: write\n    agent: k-developer\n  - name: scripted\n    human_review: Look.\n  - name: both\n    human_review: Look.\n    human_input: What?\n  - name: ask\n    human_input: What?\n    agent: k-developer\n";
+    assert_eq!(
+        gate_names(text).into_iter().collect::<Vec<_>>(),
+        ["both", "scripted"]
+    );
+    let run = run_with(
+        RunStatus::Running,
+        vec![
+            stage("write", StageStatus::Passed, None),
+            stage("scripted", StageStatus::Passed, None),
+        ],
+    );
+    let to = Progress::from_run(&run).with_gates(gate_names(text));
+    assert_eq!(
+        missing(&Progress::default(), &to),
+        vec![
+            body("write", StageStatus::Running, None),
+            body("write", StageStatus::Passed, None),
+            body("scripted", StageStatus::Passed, None),
+        ]
+    );
 }

@@ -20,8 +20,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use workflow_core::events::{
-    console_text, from_line, loop_spans, missing_with_loops, to_line, ConsoleTap, ConsoleTaps,
-    Event, EventBody, LoopSpan, Progress, CONSOLE_KEEP_MS, MAX_CONSOLE_LINES, MAX_SEQ,
+    console_text, from_line, gate_names, loop_spans, missing_with_loops, to_line, ConsoleTap,
+    ConsoleTaps, Event, EventBody, LoopSpan, Progress, CONSOLE_KEEP_MS, MAX_CONSOLE_LINES, MAX_SEQ,
 };
 use workflow_core::ports::{Clock, PortError};
 use workflow_core::run::{whole_second, Run};
@@ -238,7 +238,7 @@ pub(crate) fn append_missing(
     let path = dir.join(EVENTS_FILE);
     let lock = append_lock(run_id);
     let _guard = lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    let to = Progress::from_run(run);
+    let to = Progress::from_run(run).with_gates(run_gate_names(dir));
     let loops = run_loop_spans(dir);
     // A first look that makes no file, so a run with nothing to add leaves no empty log.
     let seen = read_log(&path, true)?;
@@ -294,29 +294,43 @@ pub(crate) fn append_missing(
     Ok(())
 }
 
-/// The loops of the workflow kept in the run folder `dir`, so the events of a stage in a loop body carry its pass. A
-/// copy that cannot be read gives none, and the log then gets no pass and no repeat event. The copy does not change
-/// once a run starts, so its loops are read once per run folder and kept for the next state writes.
-pub(crate) fn run_loop_spans(dir: &Path) -> Vec<LoopSpan> {
-    static KEPT: Mutex<BTreeMap<std::path::PathBuf, Vec<LoopSpan>>> = Mutex::new(BTreeMap::new());
+/// What the kept workflow copy says that the log of a run needs: its loops and the names of its gates.
+type KeptFacts = (Vec<LoopSpan>, std::collections::BTreeSet<String>);
+
+/// The facts of the workflow kept in the run folder `dir`, so the events of a stage in a loop body carry its pass and a
+/// gate gets no `running` event. A copy that cannot be read gives none, and the log then gets no pass, no repeat event
+/// and a `running` event for a gate. The copy does not change once a run starts, so its facts are read once per run
+/// folder and kept for the next state writes.
+fn kept_facts(dir: &Path) -> KeptFacts {
+    static KEPT: Mutex<BTreeMap<std::path::PathBuf, KeptFacts>> = Mutex::new(BTreeMap::new());
     let mut kept = KEPT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    if let Some(spans) = kept.get(dir) {
-        return spans.clone();
+    if let Some(facts) = kept.get(dir) {
+        return facts.clone();
     }
-    let spans = match read_regular(
+    let facts = match read_regular(
         &dir.join(WORKFLOW_FILE),
         workflow_core::limits::MAX_FILE_BYTES as u64,
     ) {
-        Ok(Some(text)) => loop_spans(&text),
+        Ok(Some(text)) => (loop_spans(&text), gate_names(&text)),
         // A copy that is not there is looked for again at the next write.
-        _ => return Vec::new(),
+        _ => return Default::default(),
     };
-    // A process that serves many runs keeps the loops of a few.
+    // A process that serves many runs keeps the facts of a few.
     if kept.len() >= MAX_KEPT_RUNS * 4 {
         kept.clear();
     }
-    kept.insert(dir.to_path_buf(), spans.clone());
-    spans
+    kept.insert(dir.to_path_buf(), facts.clone());
+    facts
+}
+
+/// The loops of the workflow kept in the run folder `dir`.
+pub(crate) fn run_loop_spans(dir: &Path) -> Vec<LoopSpan> {
+    kept_facts(dir).0
+}
+
+/// The names of the gates of the workflow kept in the run folder `dir`.
+pub(crate) fn run_gate_names(dir: &Path) -> std::collections::BTreeSet<String> {
+    kept_facts(dir).1
 }
 
 /// How many runs may hold console lines at once.

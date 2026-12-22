@@ -77,6 +77,9 @@ pub struct Progress {
     /// epoch. A state keeps it once the gate has waited, and a log has it from the `waiting` event, until a
     /// `loop_repeat` resets the stage.
     pub waits: BTreeMap<String, u64>,
+    /// The names of the gates of the workflow, which log `waiting`, `passed` or `blocked` and never `running`. Only a
+    /// caller that has the workflow's text can give them: see [`gate_names`] and [`Progress::with_gates`].
+    pub gates: std::collections::BTreeSet<String>,
 }
 
 impl Progress {
@@ -113,12 +116,19 @@ impl Progress {
                 .map(|stage| (stage.name.clone(), stage.passes.clone()))
                 .collect(),
             repeats: BTreeMap::new(),
+            gates: Default::default(),
             waits: run
                 .stages
                 .iter()
                 .filter_map(|stage| Some((stage.name.clone(), stage.wait_ends_at?)))
                 .collect(),
         }
+    }
+
+    /// The progress with the names of the gates of the workflow, so a catch-up gives them no `running` event.
+    pub fn with_gates(mut self, gates: std::collections::BTreeSet<String>) -> Progress {
+        self.gates = gates;
+        self
     }
 
     /// What the events say, applied in the order given. A map of stage names keeps the cost linear in the number of
@@ -305,8 +315,45 @@ pub fn loop_spans(text: &str) -> Vec<LoopSpan> {
     spans
 }
 
-/// The events that take `from` to `to`, in order: for each stage of `to` in run order, `running` and then its end,
-/// then the end of the run. A stage that `to` has not started has no event. Nothing is given for a stage that `from`
+/// The names of the gates of a workflow text: each stage with a string `human_review` or `human_input` and no `agent`.
+/// A text that does not load gives none. Like [`loop_spans`], it reads a kept copy without its prompt files.
+pub fn gate_names(text: &str) -> std::collections::BTreeSet<String> {
+    use crate::yaml::{load, Node};
+    let map = crate::source_map::SourceMap::new(text);
+    let Some(Node::Map(root)) = load(text, &map).root else {
+        return Default::default();
+    };
+    let Some(Node::Seq(stages)) = root
+        .entries
+        .iter()
+        .find(|e| e.key.text == "stages")
+        .map(|e| &e.value)
+    else {
+        return Default::default();
+    };
+    let mut names = std::collections::BTreeSet::new();
+    for node in &stages.items {
+        let Node::Map(stage) = node else { continue };
+        let has = |key: &str| stage.entries.iter().any(|e| e.key.text == key);
+        let name = stage
+            .entries
+            .iter()
+            .find(|e| e.key.text == "name")
+            .and_then(|e| match &e.value {
+                Node::Scalar(value) if value.is_string() => Some(value.text.clone()),
+                _ => None,
+            });
+        if let (Some(name), false) = (name, has("agent")) {
+            if has("human_review") || has("human_input") {
+                names.insert(name);
+            }
+        }
+    }
+    names
+}
+
+/// The events that take `from` to `to`, in order: for each stage of `to` in run order, `running` (a gate has none) and
+/// then its end, then the end of the run. A stage that `to` has not started has no event. Nothing is given for a stage that `from`
 /// has already taken as far or further than `to`, so a log that is ahead of the state is left as it is and never
 /// corrected.
 pub fn missing(from: &Progress, to: &Progress) -> Vec<EventBody> {
@@ -343,7 +390,7 @@ pub fn missing_with_loops(from: &Progress, to: &Progress, loops: &[LoopSpan]) ->
                 known.apply(&body);
                 bodies.push(body);
             };
-            if position < (pass.iteration, 1) {
+            if position < (pass.iteration, 1) && !to.gates.contains(&span.tail) {
                 let running = EventBody::StageState {
                     stage: span.tail.clone(),
                     status: StageStatus::Running,
@@ -378,13 +425,11 @@ pub fn missing_with_loops(from: &Progress, to: &Progress, loops: &[LoopSpan]) ->
             continue;
         }
         let iteration = in_body(stage).then(|| to.iteration(stage));
-        // A gate that waited logs `waiting` and no `running`, and only the pass that the state is in gets the event.
-        //
-        // shortcut: a gate that was decided before it asked a person has no wait to show, so the catch-up cannot tell
-        // it from an agent stage and gives it a `running` event. Pass the gate names in if a log can lag that far.
+        // A gate logs no `running`. One that waited logs `waiting`, and only the pass that the state is in gets it.
+        let gate = to.gates.contains(stage);
         let waited = to.waits.get(stage).copied();
         let waiting = waited.is_some() || *target == StageStatus::Waiting;
-        if !waiting && at < (wanted.0, 1) {
+        if !gate && !waiting && at < (wanted.0, 1) {
             bodies.push(EventBody::StageState {
                 stage: stage.clone(),
                 status: StageStatus::Running,

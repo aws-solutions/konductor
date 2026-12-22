@@ -323,7 +323,8 @@ fn heal(shared: &Shared, store: &FileRunStore, run: &Run) -> Result<(), ApiError
     }
     let log = store.read_events(&run.run_id).map_err(io_error)?;
     let loops = store.loop_spans(run);
-    if missing_with_loops(&Progress::replay(&log), &Progress::from_run(run), &loops).is_empty() {
+    let to = Progress::from_run(run).with_gates(store.gate_names(run));
+    if missing_with_loops(&Progress::replay(&log), &to, &loops).is_empty() {
         return Ok(());
     }
     let Some(_quiet) = quiet(shared) else {

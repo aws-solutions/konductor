@@ -37,7 +37,7 @@ fn one_at_a_time() -> MutexGuard<'static, ()> {
 const FINISHED_AT: &str = "2026-11-05T12:00:49Z";
 
 fn run_of(run_id: &str, stages: &[(&str, StageStatus)], status: RunStatus) -> Run {
-    let finished = status != RunStatus::Running;
+    let finished = !status.is_live();
     Run {
         run_id: run_id.to_string(),
         workflow: "hello-plan".to_string(),
@@ -976,4 +976,32 @@ fn a_failed_append_prints_a_warning_line_on_standard_error() {
     // The line names the file and not its folder, and standard output is left alone.
     assert!(!stderr.contains(f.project.path().to_str().unwrap()));
     assert!(!String::from_utf8_lossy(&output.stdout).contains("warning:"));
+}
+
+const GATE_WORKFLOW: &str = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Do it.\nstages:\n  - name: plan\n    agent: k-architect\n  - name: approve\n    human_review: Look.\n";
+
+#[test]
+fn a_gate_that_never_waited_is_logged_with_no_running_event() {
+    let _serial = one_at_a_time();
+    let f = Fixture::new("events-gate");
+    fs::write(f.dir().join("workflow.yml"), GATE_WORKFLOW).unwrap();
+    let mut store = f.store();
+    store
+        .write_state(
+            &f.run_id,
+            &f.state(&[("plan", Passed), ("approve", Passed)], RunStatus::Passed),
+        )
+        .unwrap();
+    assert_eq!(
+        bodies(&f.events()),
+        vec![
+            stage("plan", Running),
+            stage("plan", Passed),
+            stage("approve", Passed),
+            EventBody::RunFinished {
+                status: RunStatus::Passed,
+                exit_code: 0
+            },
+        ]
+    );
 }
