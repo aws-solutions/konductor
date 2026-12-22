@@ -219,7 +219,7 @@ Use "failure" as the status if you could not do the work. List each file you wro
   - the session cannot start, exits with a non-zero status, or its owner was ended by a signal (also while a check
     runs), the repo tool configuration changed, or an ACP permission was denied, or an ACP adapter serves only v2, 
     or a gate's answer file cannot be written (`SESSION_FAILED`, one code for all of these, with the cause in the stage message, and the denied tool for a denied
-    permission);
+    permission; for a gate the cause is in its `detail`);
   - the user asked the run to stop while the stage ran, or before it started (`STOPPED`, see [Stopping a
     run](#stopping-a-run)). A stop wins over a result: a session that was ended for a stop blocks its stage even when
     its last message holds a success line, and a `done_when` check that was ended for a stop blocks it too;
@@ -1147,7 +1147,7 @@ The run waits for one answer:
   after others were written leaves those files in place.
 - **The files.** The runner writes each answer, and the note when the stage declares one, to its declared path, as the
   text and, when the text is not empty, one line feed, over a file that is there. The note file is written on approve
-  and on reject, and is empty when no note was typed. A path is written under the [path rules](#rules-for-every-file), never through a link, and a missing parent folder is not created. When the gate starts, before it writes `waiting`, the runner checks that each
+  and on reject, only when a note was typed. A path is written under the [path rules](#rules-for-every-file), never through a link, and a missing parent folder is not created. When the gate starts, before it writes `waiting`, the runner checks that each
   declared path has a writable parent folder, no folder on the path is a link, and the path is no link or directory, and a failed check logs `blocked` with `SESSION_FAILED`, which
   never repeats (the name is reused, a gate has no session), with nothing asked. A file that cannot be written later has the same result. The runner wrote these files
   itself, so the evidence rule of [Stage result](#stage-result) does not apply. The runner records the hash of each file it wrote when the gate passes, as for any stage with outputs, so a resume can keep the gate.
@@ -1160,7 +1160,7 @@ The run waits for one answer:
 - **Time.** A gate waits at most 60 minutes on a monotonic clock. After that the stage is `blocked` with `TIMEOUT` and
   the detail "No answer in 60 minutes.", and the run halts with no repeat. The wait is not part of the 30 minute stage
   limit and not part of the hour of [Limits](#limits) that the checks of a run share. Each gate in a loop waits at most
-  `max_iterations` times as long, so a body with G gates can wait G times `max_iterations` times 60 minutes. `flow stop` ends any wait.
+  `max_iterations` times as long, `flow stop` ends any wait.
 - **The terminal.** `flow run` prints the stage name, the `outcome` with the characters that [Typed text](#typed-text) refuses removed, and the instruction,
   asks one question at a time, and writes the prompts to standard error. An answer is one line. A review asks for
   `approve` or `reject`, in any letter case after trimming, then for the note, shown with its path, when the stage declares a note path, and a refused answer is asked again. Each
@@ -1224,9 +1224,9 @@ prompt, because a reference may not name an output of a later stage.
   pass list.
 - **The answer route.** `answerStage` is `POST /api/runs/{id}/stages/{stage}/answer`. A review takes `{ decision, note? }`
   and an input takes `{ answers: { <output>: <text> } }`, one text for each question. The route checks, in this order: a
-  body that has neither shape, or both, or an unknown key (400 `bad_request`), the run and the stage (404), that the stage is a waiting gate (409
-  `not_waiting`), that the body has the shape of the gate's kind (400 `bad_request`), that this server started the run
-  (403 `not_this_server`), and the answer (422 `bad_answer` for a text that [Typed text](#typed-text) refuses, a
+  body that has neither shape, or both, or an unknown key (400 `bad_request`), the run and the stage (404), that this server started the run (403
+  `not_this_server`), that the stage is a waiting gate (409 `not_waiting`), that the body has the shape of the gate's
+  kind (400 `bad_request`), and the answer (422 `bad_answer` for a text that [Typed text](#typed-text) refuses, a
   `decision` other than `approve` or `reject`, a missing or unknown question, or a `note` for a stage with no note
   path). It answers 200 with the run once the owner has taken the answer. If a stop or the end of the owner comes first, the
   stage has stopped waiting and the answer is 409 `not_waiting`, the one meaning of that code. The owner takes the
@@ -1234,7 +1234,7 @@ prompt, because a reference may not name an output of a later stage.
   keeps the typed text after a 409 and reads the run again. `capabilities` lists `answerStage`. A waiting stage carries
   `answer_open`, true when this server can take the answer, and a client draws the form only when it is true.
 - The canvas API contract takes the next minor version. It carries the two keys and the `waiting` status of a run and
-  of a stage, `wait_ends_at` on a stage that has waited (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `kind` on every `RunStage`, and `instruction`, `outcome`, the question names and paths and the note path of a review on a waiting `RunStage` (the form draws from them, not from
+  of a stage, `wait_ends_at` on a stage that has waited (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `kind` on every `RunStage`, and `instruction`, `outcome`, the question names and paths and the note path of a review on a waiting `RunStage` (the form draws from them, which the server reads from the workflow copy the run kept, not from
   the file as stored), `Stage.agent` required only when `kind` is `agent`, the reasons `REJECTED` and `NEEDS_PERSON`,
   the operation `answerStage` with its codes, `stage_fields` entries and the stage `kind` values `human_review` and `human_input`. Every
   passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is
