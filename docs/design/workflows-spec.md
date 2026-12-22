@@ -1129,12 +1129,12 @@ stages:
 - **`human_review` outputs.** Optional, with at most one entry (`INVALID_VALUE`). It is the note file, which holds the
   note the person typed.
 - **Loop keys.** `on_fail`, `max_iterations` and `on_exhausted` are allowed on `human_review` and are `INVALID_VALUE` on
-  `human_input`, because an answer is not a failure. A `human_input` stage in a loop body is `INVALID_VALUE`, at the `on_fail` value of that loop. `on_exhausted: continue` on `human_review` is `INVALID_VALUE`, and with no `on_fail` only the `MISSING_KEY` of Loops is reported, so no
+  `human_input`, because an answer is not a failure. A `human_input` stage in a loop body is `INVALID_VALUE`, at the `on_fail` value of that loop, because a repeat would ask the same questions again. `on_exhausted: continue` on `human_review` is `INVALID_VALUE`, and with no `on_fail` only the `MISSING_KEY` of Loops is reported, so no
   limit lets the run go on after a person said no. On `human_input` a loop key is `INVALID_VALUE` even with no `on_fail`, not `MISSING_KEY`.
 
 ### What a gate does
 
-When a gate starts, the stage and the run read `waiting`. The runner starts no session. The owner keeps the workspace
+When a gate asks a person, the stage and the run read `waiting`. The runner starts no session. The owner keeps the workspace
 lock, so another run, a `flow verify` or a canvas start is refused as for any live run. A gate counts in `<N>` and
 `<M>` of the [stage prompt](#stage-prompts) of an agent stage, and `<earlier>` and `<later>` list it as `name (human_review)` or `name (human_input)`.
 The run waits for one answer:
@@ -1149,8 +1149,8 @@ The run waits for one answer:
   text and, when the text is not empty, one line feed, over a file that is there. The note file is written on approve
   and on reject, and is empty when no note was typed. A path is written under the [path rules](#rules-for-every-file), never through a link, and a missing parent folder is not created. When the gate starts, before it writes `waiting`, the runner checks that each
   declared path has a writable parent folder, no folder on the path is a link, and the path is no link or directory, and a failed check logs `blocked` with `SESSION_FAILED`, which
-  never repeats, with nothing asked. A file that cannot be written later has the same result. The runner wrote these files
-  itself, so the evidence rule of [Stage result](#stage-result) does not apply. The runner records the hash of each file it wrote when the gate passes, which a resume reads.
+  never repeats (the name is reused, a gate has no session), with nothing asked. A file that cannot be written later has the same result. The runner wrote these files
+  itself, so the evidence rule of [Stage result](#stage-result) does not apply. The runner records the hash of each file it wrote when the gate passes, as for any stage with outputs, so a resume can keep the gate.
 - **No workflow key answers.** On a real harness, no key of the file, param, flag or environment variable answers a gate. A
   run takes its answers where it was started: at the prompt of the terminal that runs `flow run`, or through the canvas
   route below for a run that `flow view` started. A bad answer is refused where it is typed, the stage keeps waiting, and
@@ -1209,8 +1209,8 @@ prompt, because a reference may not name an output of a later stage.
 
 ### Gate canvas
 
-- The Designer adds a stage of kind Agent, Human review or Human input. Human input is not offered for a stage in a loop body. Changing the kind to a gate asks first, and then clears `outputs` and the keys the
-  new kind does not take, and Human input starts with the suggested `answer: ANSWER.md`. The `on_fail` choice of a review offers no
+- The Designer adds a stage of kind Agent, Human review or Human input. Human input is not offered for a stage in a loop body. Changing the kind asks first, and then clears `outputs` and the keys the
+  new kind does not take (an Agent stage needs its agent picked before save), and Human input starts with the suggested `answer: ANSWER.md`. The `on_fail` choice of any stage offers no
   target whose body holds a Human input stage. A gate has a text field for the instruction, a
   list of questions for `human_input` (an output name and a path each, at most 8), and an optional note path for
   `human_review`, written as `note: <path>` or under the name the file already has. The loop controls show for `human_review` only, and `on_exhausted` offers `halt` alone.
