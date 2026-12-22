@@ -12,8 +12,8 @@
 //! there and follows nothing, so a link at the final path is replaced and never written through.
 //!
 //! shortcut: elsewhere than Unix the folders are looked at by path and the file is made and renamed by path, so a folder
-//! swapped in that instant is not caught, and a link on a folder is looked at but the open follows nothing only on the
-//! last step. Use the handle calls of that system if a gate must close the gap there.
+//! swapped in that instant is not caught, and the start check makes a file in the folder and takes it away again, to
+//! learn that the folder can be written. Use the handle calls of that system if a gate must close the gap there.
 
 use std::path::Path;
 
@@ -166,15 +166,18 @@ mod imp {
     }
 }
 
-#[cfg(not(unix))]
-mod imp {
+/// The same checks and write by path, for a system that has no folder handles here. It is built on every system so that a
+/// test can run it, and used where there is no Unix.
+#[cfg(any(not(unix), test))]
+mod portable {
     use std::fs;
     use std::io::Write;
     use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     use super::problem;
 
-    /// The place of the file, or why a gate may not write it.
+    /// The place of the file, and its folder, or why a gate may not write it.
     fn place(root: &Path, path: &str) -> Result<PathBuf, String> {
         let parts = problem(path)?;
         let mut current = root.to_path_buf();
@@ -204,19 +207,42 @@ mod imp {
         Ok(current)
     }
 
+    /// A name for a new file in `folder` that no text of a person is in.
+    fn temp_beside(folder: &Path) -> PathBuf {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        folder.join(format!(
+            ".konductor-gate-{}-{}.tmp",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::SeqCst)
+        ))
+    }
+
+    /// Makes a new file in `folder` and returns it with its name. `Err` when the folder takes none.
+    fn make_in(folder: &Path) -> Result<(fs::File, PathBuf), String> {
+        let temp = temp_beside(folder);
+        fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp)
+            .map(|file| (file, temp))
+            .map_err(|error| format!("it could not be made ({})", error.kind()))
+    }
+
     pub(super) fn check(root: &Path, path: &str) -> Result<(), String> {
-        place(root, path).map(|_| ())
+        let target = place(root, path)?;
+        let folder = target.parent().ok_or("it has no folder")?;
+        // A file is made in the folder and taken away again, because a folder's mode says little on this system.
+        let (file, temp) =
+            make_in(folder).map_err(|_| "its folder cannot be written".to_string())?;
+        drop(file);
+        let _ = fs::remove_file(temp);
+        Ok(())
     }
 
     pub(super) fn write(root: &Path, path: &str, text: &str) -> Result<(), String> {
         let target = place(root, path)?;
         let folder = target.parent().ok_or("it has no folder")?;
-        let temp = folder.join(format!(".konductor-gate-{}.tmp", std::process::id()));
-        let mut file = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temp)
-            .map_err(|error| format!("it could not be made ({})", error.kind()))?;
+        let (mut file, temp) = make_in(folder)?;
         let written = file
             .write_all(text.as_bytes())
             .and_then(|()| file.sync_all())
@@ -231,6 +257,9 @@ mod imp {
         written
     }
 }
+
+#[cfg(not(unix))]
+use portable as imp;
 
 #[cfg(all(test, unix))]
 mod tests {
@@ -352,5 +381,44 @@ mod tests {
             .unwrap_err()
             .contains("regular file"));
         assert!(check(&project.0, "../A.md").is_err());
+    }
+
+    #[test]
+    fn the_portable_check_and_write_refuse_a_link_and_a_folder_that_takes_no_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let project = scratch("portable");
+        let elsewhere = scratch("portable-target");
+        fs::write(elsewhere.0.join("target.md"), "untouched").unwrap();
+        symlink(elsewhere.0.join("target.md"), project.0.join("A.md")).unwrap();
+        symlink(&elsewhere.0, project.0.join("docs")).unwrap();
+        assert!(portable::check(&project.0, "A.md")
+            .unwrap_err()
+            .contains("link"));
+        assert!(portable::write(&project.0, "docs/B.md", "x")
+            .unwrap_err()
+            .contains("link"));
+        assert!(portable::check(&project.0, "missing/A.md").is_err());
+        // A new file is written, and the check leaves nothing in the folder.
+        portable::check(&project.0, "C.md").unwrap();
+        portable::write(&project.0, "C.md", "text\n").unwrap();
+        assert_eq!(
+            fs::read_to_string(project.0.join("C.md")).unwrap(),
+            "text\n"
+        );
+        let mut names: Vec<_> = fs::read_dir(&project.0)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["A.md", "C.md", "docs"]);
+        assert_eq!(fs::read_dir(&elsewhere.0).unwrap().count(), 1);
+        // A folder that takes no new file is refused by the check.
+        let locked = project.0.join("locked");
+        fs::create_dir(&locked).unwrap();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+        let checked = portable::check(&project.0, "locked/D.md");
+        let can_write_anyway = fs::write(locked.join("probe"), "x").is_ok();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(checked.is_err(), !can_write_anyway);
     }
 }
