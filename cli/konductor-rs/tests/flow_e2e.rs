@@ -364,6 +364,24 @@ fn a_release_build_reads_the_loop_keys() {
     assert!(codes_of(&output).is_empty(), "{}", stdout(&output));
 }
 
+/// A build with the gate keys reads a gate file, and `flow run` refuses it as a usage error.
+#[cfg(feature = "preview-slice-5")]
+#[test]
+fn a_gate_file_checks_clean_and_flow_run_refuses_it() {
+    let project = Project::new("gate");
+    let text = "format: konductor/1\nversion: 0.1.0\nname: gate\nintent:\n  outcome: Ask.\nstages:\n  - name: ask\n    human_review: Look at it.\n";
+    project.write("gate.yml", text);
+    let output = project.flow(&["check", "gate", "--json"]);
+    assert_eq!(exit(&output), 0, "{}", stdout(&output));
+    let output = project.flow(&["run", "gate", "--harness", "claude"]);
+    assert_eq!(exit(&output), 64, "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("does not run gates"),
+        "{}",
+        stderr(&output)
+    );
+}
+
 #[test]
 fn check_reports_the_place_of_each_problem_in_text_mode() {
     let project = Project::new("place");

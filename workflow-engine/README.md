@@ -320,6 +320,9 @@ of slices 1 to N, except the slices in `SKIPPED_SLICES`, which hold keys that no
 (3b). A key of a later or skipped slice is `NOT_SUPPORTED_BY_THIS_BUILD`, and a key that no slice plans is
 `UNKNOWN_KEY`. The message is plain, and the slice is in the `slice` field of the diagnostic. `BUILD_SLICE` is the slice
 of this build. To add a slice, raise `BUILD_SLICE` and add the code that reads its keys.
+The `preview-slice-5` cargo feature (core, adapters and the CLI) raises `BUILD_SLICE` to 5 and reads the gate keys
+(`human_review`, `human_input`). A release build leaves it off. With it on, `flow check` accepts a gate file, and `flow run`
+and the canvas refuse one until the runner serves gates.
 
 ## Reading agent definitions
 

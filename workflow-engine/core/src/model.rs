@@ -61,6 +61,11 @@ impl Workflow {
         self.stages.iter().any(|stage| stage.typed_input)
     }
 
+    /// Whether any stage waits for a person.
+    pub fn has_gate(&self) -> bool {
+        self.stages.iter().any(|stage| stage.gate.is_some())
+    }
+
     /// Whether any check of `intent.accept` runs a program.
     pub fn has_run_check(&self) -> bool {
         self.intent
@@ -105,6 +110,38 @@ pub struct Stage {
     pub template: Option<Template>,
     /// The loop this stage ends, when the file gives it `on_fail`. The stage is the tail of the loop.
     pub on_fail: Option<LoopRule>,
+    /// Set for a stage that waits for a person. A gate has no agent, so `agent` is empty, and it has no prompt, checks or
+    /// typed input.
+    pub gate: Option<Gate>,
+}
+
+/// What a refusal says while no step runs a gate. Steps 5g and 5j of the plan lift it.
+pub const GATES_NOT_RUN: &str = "This build does not run gates here.";
+
+/// The kind of a gate, the stage-kind key that names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GateKind {
+    /// `human_review`: a person approves or rejects.
+    Review,
+    /// `human_input`: a person types the answers to the questions in `outputs`.
+    Input,
+}
+
+impl GateKind {
+    /// The key of the file that names the kind.
+    pub const fn key(self) -> &'static str {
+        match self {
+            GateKind::Review => "human_review",
+            GateKind::Input => "human_input",
+        }
+    }
+}
+
+/// A stage that waits for a person: its kind and the instruction the person reads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Gate {
+    pub kind: GateKind,
+    pub instruction: String,
 }
 
 /// What a failed tail does: where the run goes back to, how many passes the body may have, and what happens when the
@@ -200,7 +237,10 @@ impl Workflow {
             .map(|stage| {
                 let mut object = Json::object();
                 object.insert("name", Json::str(&stage.name));
-                object.insert("agent", Json::str(&stage.agent));
+                match &stage.gate {
+                    Some(gate) => object.insert(gate.kind.key(), Json::str(&gate.instruction)),
+                    None => object.insert("agent", Json::str(&stage.agent)),
+                }
                 if let Some(outcome) = &stage.outcome {
                     object.insert("outcome", Json::str(outcome));
                 }

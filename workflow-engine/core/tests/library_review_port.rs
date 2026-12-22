@@ -182,6 +182,7 @@ fn stages_of(text: &str) -> Vec<Stage> {
             done_when: Vec::new(),
             typed_input: false,
             on_fail: None,
+            gate: None,
         })
         .collect()
 }

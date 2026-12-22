@@ -8,6 +8,7 @@ mod common;
 mod create;
 mod events;
 mod events_store;
+mod gates;
 mod helpers;
 mod http;
 mod kept_workflow;

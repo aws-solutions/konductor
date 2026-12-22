@@ -210,6 +210,74 @@ pub fn decode_file(bytes: Vec<u8>) -> Option<String> {
     String::from_utf8(bytes).ok()
 }
 
+/// Whether a person's text may hold `c`: no character of category Cc other than tab and line feed, and none of category
+/// Cf other than U+200C and U+200D (spec: "Typed text"). The list of Cf is that of Unicode 16.
+pub fn is_refused_char(c: char) -> bool {
+    if c.is_control() {
+        return c != '\t' && c != '\n';
+    }
+    let cp = c as u32;
+    matches!(
+        cp,
+        0x00AD
+            | 0x0600..=0x0605
+            | 0x061C
+            | 0x06DD
+            | 0x070F
+            | 0x0890..=0x0891
+            | 0x08E2
+            | 0x180E
+            | 0x200B
+            | 0x200E..=0x200F
+            | 0x202A..=0x202E
+            | 0x2060..=0x2064
+            | 0x2066..=0x206F
+            | 0xFEFF
+            | 0xFFF9..=0xFFFB
+            | 0x110BD
+            | 0x110CD
+            | 0x13430..=0x1343F
+            | 0x1BCA0..=0x1BCA3
+            | 0x1D173..=0x1D17A
+            | 0xE0001
+            | 0xE0020..=0xE007F
+    )
+}
+
+/// Why a path may not be a gate output: the runner writes a person's text there, so it may not name a file the engine
+/// or a tool loads by itself (spec: "Output paths"). The paths are compared without regard to case.
+pub fn gate_path_problem(path: &str) -> Option<&'static str> {
+    if path.chars().any(is_refused_char) {
+        return Some("holds a character that typed text cannot hold");
+    }
+    let lower = path.to_lowercase();
+    let segments: Vec<&str> = lower.split('/').collect();
+    if segments.contains(&".git") {
+        return Some("is inside a `.git` folder");
+    }
+    if segments.first() == Some(&".konductor") {
+        return Some("is inside the `.konductor` folder");
+    }
+    const TOOL_FILES: [&str; 4] = [
+        ".claude/settings.json",
+        ".claude/settings.local.json",
+        ".mcp.json",
+        ".kiro/settings/mcp.json",
+    ];
+    const TOOL_FOLDERS: [&str; 5] = [
+        ".kiro/agents/",
+        ".claude/agents/",
+        ".claude/commands/",
+        ".claude/skills/",
+        ".claude/hooks/",
+    ];
+    if TOOL_FILES.contains(&lower.as_str()) || TOOL_FOLDERS.iter().any(|dir| lower.starts_with(dir))
+    {
+        return Some("is a tool configuration file");
+    }
+    None
+}
+
 /// The number of code points in a text, which is how every length limit counts.
 pub fn code_points(text: &str) -> usize {
     text.chars().count()

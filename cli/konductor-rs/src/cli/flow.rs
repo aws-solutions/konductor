@@ -659,6 +659,9 @@ fn run_workflow(
         print_show(&checked, found.scope, &skipped, context.json, out, err);
         return EXIT_WORKFLOW_ERRORS;
     };
+    if workflow.has_gate() {
+        return usage_error(workflow_core::GATES_NOT_RUN, context, out, err);
+    }
     let params = match parse_params(&args.params) {
         Ok(params) => params,
         Err(message) => return usage_error(&message, context, out, err),

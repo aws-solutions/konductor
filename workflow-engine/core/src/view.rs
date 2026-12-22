@@ -76,9 +76,17 @@ pub fn workflow_view(workflow: &Workflow, text: &str) -> Json {
         .map(|(index, stage)| {
             let mut object = Json::object();
             object.insert("name", Json::str(&stage.name));
-            // The first release has one kind of stage, named by its `agent` key.
-            object.insert("kind", Json::str("agent"));
-            object.insert("agent", Json::str(&stage.agent));
+            // The kind is the key that names it. A gate has no agent.
+            match &stage.gate {
+                Some(gate) => {
+                    object.insert("kind", Json::str(gate.kind.key()));
+                    object.insert(gate.kind.key(), Json::str(&gate.instruction));
+                }
+                None => {
+                    object.insert("kind", Json::str("agent"));
+                    object.insert("agent", Json::str(&stage.agent));
+                }
+            }
             // Present only when the file sets it.
             if let Some(outcome) = &stage.outcome {
                 object.insert("outcome", Json::str(outcome));

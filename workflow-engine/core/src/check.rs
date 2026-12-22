@@ -18,7 +18,8 @@ use crate::limits::{
     MIN_ITERATIONS, MIN_STAGES,
 };
 use crate::model::{
-    Check, CheckKind, Intent, LoopRule, OnExhausted, Stage, Workflow, DEFAULT_MAX_ITERATIONS,
+    Check, CheckKind, GateKind, Intent, LoopRule, OnExhausted, Stage, Workflow,
+    DEFAULT_MAX_ITERATIONS,
 };
 use crate::report::{quote, to_diagnostics, Problem, Seg, Span};
 use crate::rules::{
@@ -95,6 +96,8 @@ pub fn check_text(name: &str, text: &str, source: &dyn WorkflowSource) -> Checke
         declared_params: BTreeSet::new(),
         stage_infos: Vec::new(),
         loops: Vec::new(),
+        gates: BTreeMap::new(),
+        output_paths: Vec::new(),
         prompt_bytes: BTreeMap::new(),
         prompt_reads: BTreeMap::new(),
     };
@@ -209,6 +212,10 @@ pub(crate) struct Checker<'a> {
     pub(crate) stage_infos: Vec<StageInfo>,
     // The loops the stages declare, to be checked once every stage is read.
     loops: Vec<LoopInfo>,
+    // The kind of each stage that is a gate, by the stage's place in the list.
+    pub(crate) gates: BTreeMap<usize, GateKind>,
+    // The paths that the stages declare as outputs, for the paths of the gates.
+    pub(crate) output_paths: Vec<crate::check_gate::OutputPath>,
     // The bytes of each prompt file as read, for the trust hash.
     prompt_bytes: BTreeMap<String, Vec<u8>>,
     // What the source gave for each prompt file, the first time it was asked. Two stages that name one file get the
@@ -292,7 +299,13 @@ impl<'a> Checker<'a> {
         None
     }
 
-    fn missing(&mut self, mapping: &Map, path: &[Seg], key: &str, suggestion: Option<&str>) {
+    pub(crate) fn missing(
+        &mut self,
+        mapping: &Map,
+        path: &[Seg],
+        key: &str,
+        suggestion: Option<&str>,
+    ) {
         let message = format!("The mapping needs the key `{key}`.");
         let mut problem = Problem::new(Code::MissingKey, path, mapping.span, message);
         if let Some(text) = suggestion {
@@ -325,7 +338,12 @@ impl<'a> Checker<'a> {
     }
 
     /// A string between 1 and `max` code points.
-    fn text_of<'n>(&mut self, entry: &'n Entry, path: &[Seg], max: usize) -> Option<&'n str> {
+    pub(crate) fn text_of<'n>(
+        &mut self,
+        entry: &'n Entry,
+        path: &[Seg],
+        max: usize,
+    ) -> Option<&'n str> {
         let text = self.string_of(entry, path)?;
         self.length_ok(text, entry, path, max).then_some(text)
     }
@@ -498,7 +516,7 @@ impl<'a> Checker<'a> {
         })
     }
 
-    fn read_outcome(&mut self, entry: &Entry, at: &[Seg]) -> Option<String> {
+    pub(crate) fn read_outcome(&mut self, entry: &Entry, at: &[Seg]) -> Option<String> {
         let text = self.string_of(entry, at)?;
         let problem = if text.is_empty() {
             Some("must not be empty".to_string())
@@ -632,6 +650,7 @@ impl<'a> Checker<'a> {
         }
         self.check_references();
         self.check_loops();
+        self.check_gate_paths();
         complete.then_some(stages)
     }
 
@@ -664,6 +683,20 @@ impl<'a> Checker<'a> {
         } else if kinds > 1 {
             let message = "A stage must have exactly one kind key, and this one has more than one.";
             self.report(Code::StageKindAmbiguous, at, map.span, message);
+        }
+        // A stage with `agent` is an agent stage whatever other kind keys it has: those are reported as ambiguous and
+        // nothing more is said about them.
+        let gate_kind = if entries.contains_key("agent") {
+            None
+        } else if entries.contains_key("human_review") {
+            Some(GateKind::Review)
+        } else if entries.contains_key("human_input") {
+            Some(GateKind::Input)
+        } else {
+            None
+        };
+        if let Some(kind) = gate_kind {
+            return self.read_gate(kind, map, at, index, &entries, name);
         }
         let agent = entries
             .get("agent")
@@ -715,7 +748,8 @@ impl<'a> Checker<'a> {
         let typed_input = entries
             .get("typed_input")
             .map(|entry| self.read_typed_input(entry, &child(at, "typed_input")));
-        let on_fail = self.read_loop(&entries, map, at, index);
+        let on_fail = self.read_loop(&entries, map, at, index, false);
+        self.note_outputs(entries.get("outputs").copied(), at, index, false);
         let declared: BTreeSet<String> = entries
             .get("outputs")
             .map(|entry| Self::well_formed_output_names(entry))
@@ -754,17 +788,19 @@ impl<'a> Checker<'a> {
             done_when: done_when.flatten().unwrap_or_default(),
             typed_input: typed_input.flatten().unwrap_or(false),
             on_fail: on_fail.flatten(),
+            gate: None,
         })
     }
 
     /// The loop keys of a stage. `None` when the stage has no `on_fail`, and `Some(None)` after a report on one of the
     /// three keys.
-    fn read_loop(
+    pub(crate) fn read_loop(
         &mut self,
         entries: &BTreeMap<&str, &Entry>,
         map: &Map,
         at: &[Seg],
         index: usize,
+        review: bool,
     ) -> Option<Option<LoopRule>> {
         let Some(on_fail) = entries.get("on_fail") else {
             if entries.contains_key("max_iterations") || entries.contains_key("on_exhausted") {
@@ -782,7 +818,16 @@ impl<'a> Checker<'a> {
             .map(|entry| self.read_on_exhausted(entry, &child(at, "on_exhausted")));
         let target = target?;
         let max = max.unwrap_or(Some(DEFAULT_MAX_ITERATIONS));
-        let exhausted = exhausted.unwrap_or(Some(OnExhausted::Halt));
+        let mut exhausted = exhausted.unwrap_or(Some(OnExhausted::Halt));
+        // No limit lets a run go on after a person said no.
+        if review && exhausted == Some(OnExhausted::Continue) {
+            if let Some(entry) = entries.get("on_exhausted") {
+                let message = "`on_exhausted` of a `human_review` stage must be `halt`.";
+                let place = child(at, "on_exhausted");
+                self.report(Code::InvalidValue, &place, entry.value_span(), message);
+            }
+            exhausted = None;
+        }
         let rule = match (max, exhausted) {
             (Some(max_iterations), Some(on_exhausted)) => Some(LoopRule {
                 target: target.clone(),
@@ -877,15 +922,32 @@ impl<'a> Checker<'a> {
                 self.report(Code::LoopOverlap, &body.at, body.span, message);
                 continue;
             }
+            // A repeat would ask the same questions again, so a body holds reviews and agent stages only.
+            if let Some(input) =
+                (body.entry..=body.tail).find(|i| self.gates.get(i) == Some(&GateKind::Input))
+            {
+                let message = format!(
+                    "The loop of `{}` holds the `human_input` stage `{}`, and a loop body cannot hold one.",
+                    stage_label(&names, body.tail),
+                    stage_label(&names, input)
+                );
+                self.report(Code::InvalidValue, &body.at, body.span, message);
+                continue;
+            }
             accepted.push(body);
         }
         // Stages past the limit are not read, and `stages` reports their count once.
         self.check_loop_sessions(&accepted, names.len().min(MAX_STAGES));
     }
 
-    /// The most sessions a run can start: each stage counts the passes of the body that holds it, or 1.
+    /// The most sessions a run can start: each agent stage counts the passes of the body that holds it, or 1, and a gate
+    /// starts no session.
     fn check_loop_sessions(&mut self, bodies: &[Body], stages: usize) {
+        let gates = self.gates.clone();
         let passes = |stage: usize| {
+            if gates.contains_key(&stage) {
+                return 0;
+            }
             bodies
                 .iter()
                 .find(|b| b.entry <= stage && stage <= b.tail)

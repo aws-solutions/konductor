@@ -394,7 +394,7 @@ pub fn ambiguous_agents(workflow: &Workflow, catalog: &dyn AgentCatalog) -> Vec<
 /// The distinct agent ids of the stages, in the order they first appear.
 fn agent_ids(workflow: &Workflow) -> Vec<&str> {
     let mut seen: Vec<&str> = Vec::new();
-    for stage in &workflow.stages {
+    for stage in workflow.stages.iter().filter(|stage| stage.gate.is_none()) {
         if !seen.contains(&stage.agent.as_str()) {
             seen.push(&stage.agent);
         }

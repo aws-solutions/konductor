@@ -16,6 +16,9 @@ name = "workflow_adapters"
 [lints]
 workspace = true
 
+[features]
+preview-slice-5 = ["workflow-core/preview-slice-5"]
+
 [dependencies]
 workflow-core = { path = "../core" }
 

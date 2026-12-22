@@ -158,6 +158,7 @@ fn stage(name: &str, done_when: &[&str]) -> Stage {
         done_when: done_when.iter().map(|id| id.to_string()).collect(),
         typed_input: false,
         on_fail: None,
+        gate: None,
     }
 }
 

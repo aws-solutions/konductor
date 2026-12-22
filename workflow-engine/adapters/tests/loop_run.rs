@@ -49,6 +49,7 @@ fn stage(name: &str) -> Stage {
         done_when: Vec::new(),
         typed_input: false,
         on_fail: None,
+        gate: None,
     }
 }
 
