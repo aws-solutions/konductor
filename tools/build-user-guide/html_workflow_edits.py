@@ -15,11 +15,12 @@ import json
 
 # The Markdown links the screenshots by a path outside docs/, which GitHub Pages does
 # not serve. shortcut: pinned to a commit that holds these PNGs, so the pictures do not
-# move when the e2e captures are retaken. The loop captures are not on main, so this
-# commit is the head of the canvas loop PR (#716). Re-pin to a main commit once it merges.
+# move when the e2e captures are retaken. The loop and Library captures of this release
+# are not on main, so this is the commit of the release PR that took them. Re-pin to a
+# main commit once it merges.
 _SHOTS = (
     "https://raw.githubusercontent.com/aws-solutions/konductor/"
-    "b01d61e05e13f160d0e7eff17fd4adc527f06434/workflow-canvas/e2e/screenshots/"
+    "37c7146d62b1985a8f9f293f45caad654567cda2/workflow-canvas/e2e/screenshots/"
 )
 
 
