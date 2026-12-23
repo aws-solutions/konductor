@@ -33,6 +33,8 @@ export interface GateMemory {
 /** The ports of the form with the memory the floor lends it. */
 export type GatePanelPorts = GatePorts & GateMemory;
 
+const SESSION_LOST_STATUS = 401;
+
 /** How long the page waits before it reads the run again for what a gate asks. */
 export const GATE_READ_MS = 3000;
 
@@ -96,6 +98,8 @@ export function useGateAnswer({
           if (!signal.aborted) {
             setFailure(reply.ok ? undefined : { key, value: reply.message });
           }
+          // A lost session stays lost, as the poller takes it: the server's sentence stays on screen.
+          if (!reply.ok && reply.status === SESSION_LOST_STATUS) return;
           const of = reply.ok ? reply.state.stages[stage.name] : undefined;
           if (
             of?.waiting === true &&

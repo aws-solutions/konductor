@@ -337,6 +337,36 @@ describe('GateForm, what happens around an answer', () => {
     });
   });
 
+  it('stops reading when the server does not know the session, and keeps its sentence', async () => {
+    const read = vi.fn<GatePorts['readRunState']>(() =>
+      Promise.resolve({
+        ok: false,
+        status: 401,
+        message: 'The session is gone.',
+      } as unknown as RunStateReply),
+    );
+    const { ports, waits } = portsOf({ read });
+    drawn(
+      {
+        name: 'approve',
+        status: 'running',
+        console: [],
+        dropped: false,
+        waiting: true,
+        waitEndsAt: ENDS,
+      } as FollowedStage,
+      ports,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-reading').textContent).toBe(
+        'The session is gone.',
+      ),
+    );
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(waits).toHaveLength(0);
+  });
+
   it('says why the run could not be read for what the gate asks', async () => {
     const read = vi.fn<GatePorts['readRunState']>(() =>
       Promise.resolve({

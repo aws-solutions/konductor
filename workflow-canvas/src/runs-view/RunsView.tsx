@@ -725,7 +725,12 @@ export function RunsView({
           spans={isLive ? live.stageSpans : pastSpans}
           nowMs={isLive ? live.nowMs : clockNow}
           stageInput={stageInput}
-          gate={gate}
+          // The form is offered while the run is followed: otherwise the page learns nothing of the stage.
+          gate={
+            (isLive ? live.status : follow.status).kind === 'following'
+              ? gate
+              : undefined
+          }
         />
       </OpenedRun>
     );

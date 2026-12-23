@@ -254,7 +254,8 @@ export function RunView({
         focusRequest={startFocus.current.request}
         reasonSentence={reasonSentence}
         stageInput={stageInput}
-        gate={gate}
+        // The form is offered while the run is followed: otherwise the page learns nothing of the stage.
+        gate={controller.follow.status.kind === 'following' ? gate : undefined}
       />
     </SpaceBetween>
   );
