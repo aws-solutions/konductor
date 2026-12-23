@@ -342,7 +342,10 @@ export async function answerGateRun(
       .concat('Z'),
     refuse = [],
     expireAfterMs,
+    order = ['draft', 'review'],
   }: {
+    /** The stages of the recipe in order; those before `gateStage` have passed. */
+    readonly order?: readonly string[];
     /** The gate times out this long after the run was set up: it is blocked with `TIMEOUT`, and the run halts. */
     readonly expireAfterMs?: number;
     readonly gateStage?: string;
@@ -354,8 +357,11 @@ export async function answerGateRun(
     }[];
   } = {},
 ): Promise<GateAnswerCall[]> {
-  const before =
-    gateStage === 'draft' ? [] : [running(1, 'draft'), passed(2, 'draft')];
+  const earlier = order.slice(0, Math.max(order.indexOf(gateStage), 0));
+  const before = earlier.flatMap((name, at) => [
+    running(2 * at + 1, name),
+    passed(2 * at + 2, name),
+  ]);
   const events: RunEventBody[] = [
     ...before,
     waiting(before.length + 1, gateStage, ends),
@@ -382,14 +388,17 @@ export async function answerGateRun(
       : answered
         ? { status: 'passed' }
         : { status: 'waiting', wait_ends_at: ends, ...gate };
-    // After the answer the stage `next` runs, or the run has ended.
-    const other: RunStageBody = {
-      status: answered && next !== undefined ? 'running' : 'pending',
-    };
-    const stages: Record<string, RunStageBody> =
-      gateStage === 'draft'
-        ? { draft: gateBody, review: other }
-        : { draft: { status: 'passed' }, review: gateBody };
+    // The stages before the gate have passed; after the answer the stage `next` runs, or the run has ended.
+    const stages: Record<string, RunStageBody> = Object.fromEntries(
+      order.map((name): [string, RunStageBody] => [
+        name,
+        name === gateStage
+          ? gateBody
+          : earlier.includes(name)
+            ? { status: 'passed' }
+            : { status: answered && name === next ? 'running' : 'pending' },
+      ]),
+    );
     return route.fulfill({
       json: runBody(
         stages,

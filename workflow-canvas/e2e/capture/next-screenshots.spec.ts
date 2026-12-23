@@ -2209,7 +2209,8 @@ const asReviewGate = (
         ),
         name: 'review',
         kind: 'human_review',
-        human_review: 'Read the draft and say if the greeting can go on.',
+        human_review:
+          'Read the change and check that its tests cover the limit.',
       }
     : stage;
 
@@ -2221,11 +2222,14 @@ async function showWaitingReview(canvas: WorkflowCanvasPage) {
     {
       kind: 'human_review',
       answer_open: true,
-      instruction: 'Read the draft and say if the greeting can go on.',
-      outcome: 'The greeting is ready to ship.',
+      instruction: 'Read the change and check that its tests cover the limit.',
+      outcome: 'Review the change and check that the tests cover the limit',
       note_path: 'REVIEW-NOTE.md',
     },
-    { ends: '2026-10-24T05:11:23Z' },
+    {
+      order: ['plan', 'implement', 'review'],
+      ends: '2026-10-24T05:11:23Z',
+    },
   );
   await canvas.selectTab('Run');
   await canvas.startRun();
