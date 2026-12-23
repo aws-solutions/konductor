@@ -120,6 +120,7 @@ describe('StagePanel', () => {
       scheduler: { wait: () => Promise.resolve() },
       held: {},
       hold: () => undefined,
+      onLeave: () => undefined,
     };
     renderPanel({
       stage: stageOf({
@@ -153,6 +154,7 @@ describe('StagePanel', () => {
       scheduler: { wait: () => Promise.resolve() },
       held: {},
       hold: () => undefined,
+      onLeave: () => undefined,
     };
     renderPanel({ gate });
 

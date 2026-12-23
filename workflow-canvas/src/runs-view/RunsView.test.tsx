@@ -10,6 +10,7 @@ import type { WorkflowView } from '../api/types';
 import type { RunSummaryRow } from '../execution/core/run-history';
 import { localTimeText } from '../execution/local-time';
 import { runProgress } from '../execution/core/run-progress';
+import type { GatePorts } from '../execution/use-gate-answer';
 import {
   DURATION_NOT_IN_LIST,
   type ReadRunHarness,
@@ -129,7 +130,9 @@ function drawn({
   recipe,
   readChecks,
   readRunParams,
+  gate,
 }: {
+  gate?: GatePorts;
   runs?: readonly RunSummaryRow[];
   failure?: string;
   live?: LiveRun;
@@ -164,6 +167,7 @@ function drawn({
       recipe={recipe}
       readChecks={readChecks}
       readRunParams={readRunParams}
+      gate={gate}
     />
   );
   const { rerender } = render(view(runs));
@@ -628,6 +632,74 @@ describe('RunsView, the stage time of a run that is opened', () => {
     ]
       .map((tile) => tile.textContent ?? '')
       .find((text) => text.startsWith('Time')) ?? '';
+
+  const asking = (over: Partial<LiveRun> = {}): LiveRun => {
+    const run = applyRunEvents(startFollowing(['draft', 'review']), [
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+      {
+        seq: 2,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: '2026-10-24T05:12:05Z',
+      },
+    ]);
+    const withFields = {
+      ...run,
+      stages: run.stages.map((stage) =>
+        stage.name === 'review'
+          ? {
+              ...stage,
+              kind: 'human_review',
+              answerOpen: true,
+              instruction: 'Look at it.',
+            }
+          : stage,
+      ),
+    };
+    return liveRunOf({
+      run: withFields,
+      progress: runProgress(withFields, { startedAt: 0 }, () => 65_000),
+      ...over,
+    });
+  };
+  const GATE: GatePorts = {
+    answer: vi.fn(() => Promise.resolve()),
+    readRunState: vi.fn(),
+    scheduler: { wait: () => Promise.resolve() },
+  };
+
+  it('offers the form of a gate that waits in a run it follows', async () => {
+    drawn({ live: asking(), gate: GATE });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(screen.getByTestId('run-gate-form')).toBeTruthy();
+  });
+
+  it('offers no form for a gate when the follow of its run has failed', async () => {
+    drawn({
+      live: asking({ status: { kind: 'failed', message: 'It stopped.' } }),
+      gate: GATE,
+    });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(screen.queryByTestId('run-gate-form')).toBeNull();
+    expect(screen.queryByTestId('attention-notice')).toBeNull();
+  });
+
+  it('offers no form for a gate when the page has no answer call', async () => {
+    drawn({ live: asking() });
+
+    openRun(LIVE_ID);
+    await settle();
+
+    expect(screen.queryByTestId('run-gate-form')).toBeNull();
+  });
 
   it('shows what the page watched of the live run it is given', async () => {
     drawn({

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { expectNoAccessibilityViolations } from '../support/accessibility';
 import { expect, openWith, test } from '../support/fixtures';
 import { answerGateRun, type GateBody } from '../support/run-routes';
 
@@ -23,10 +24,16 @@ const INPUT: GateBody = {
 async function startWaiting(
   page: Parameters<typeof openWith>[0],
   gate: GateBody,
-  options?: Parameters<typeof answerGateRun>[2],
+  {
+    dark = false,
+    ...options
+  }: Parameters<typeof answerGateRun>[2] & {
+    dark?: boolean;
+  } = {},
 ) {
   const calls = await answerGateRun(page, gate, options);
   const canvas = await openWith(page, ['answerStage']);
+  if (dark) await canvas.switchTheme();
   await canvas.selectTab('Run');
   await canvas.startRun();
   await expect(page.getByTestId('run-gate-form')).toBeVisible();
@@ -184,3 +191,18 @@ test('takes the form away when the gate times out, and reads the stage as blocke
   await expect(page.getByTestId('run-gate-form')).toHaveCount(0);
   await expect(page.getByTestId('node-stage-review')).toContainText(/blocked/i);
 });
+
+for (const [name, gate] of [
+  ['a review', REVIEW],
+  ['an input', INPUT],
+] as const) {
+  for (const dark of [false, true]) {
+    test(`the form of ${name} has no axe violations${dark ? ' in the dark mode' : ''}`, async ({
+      page,
+    }) => {
+      await startWaiting(page, gate, { dark });
+
+      await expectNoAccessibilityViolations(page);
+    });
+  }
+}

@@ -85,16 +85,19 @@ function Held({
   ports,
   stage,
   nowMs = AT,
+  onLeave = () => undefined,
 }: {
   ports: GatePorts;
   stage: FollowedStage;
   nowMs?: number;
+  onLeave?: () => void;
 }) {
   const [held, setHeld] = useState<Readonly<Record<string, GateHeld>>>({});
   return (
     <GateForm
       ports={{
         ...ports,
+        onLeave,
         held,
         hold: (key, patch) =>
           setHeld((held) => ({
@@ -109,8 +112,15 @@ function Held({
   );
 }
 
-function drawn(stage: FollowedStage, ports: GatePorts, nowMs = AT) {
-  return render(<Held ports={ports} stage={stage} nowMs={nowMs} />);
+function drawn(
+  stage: FollowedStage,
+  ports: GatePorts,
+  nowMs = AT,
+  onLeave?: () => void,
+) {
+  return render(
+    <Held ports={ports} stage={stage} nowMs={nowMs} onLeave={onLeave} />,
+  );
 }
 
 const typed = (label: string | RegExp, value: string) =>
@@ -249,6 +259,21 @@ describe('GateForm, a review', () => {
 });
 
 describe('GateForm, what happens around an answer', () => {
+  it('hands the keyboard on when it goes with the keyboard inside it, and not otherwise', () => {
+    const onLeave = vi.fn();
+    const { ports } = portsOf();
+    const first = drawn(stageOf(), ports, AT, onLeave);
+    screen.getByLabelText('Note').focus();
+
+    first.unmount();
+    expect(onLeave).toHaveBeenCalledTimes(1);
+
+    const second = drawn(stageOf(), ports, AT, onLeave);
+    (document.activeElement as HTMLElement | null)?.blur();
+    second.unmount();
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
   it('sends once for a second click while the first is on its way, and again for none once it is taken', async () => {
     let finish: () => void = () => undefined;
     const answer = vi.fn<GatePorts['answer']>(

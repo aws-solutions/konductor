@@ -34,11 +34,13 @@
   margin: 0;
   font-weight: 700;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .wf-gate-instruction {
   margin: 0;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .wf-gate-controls {

@@ -2,7 +2,7 @@
 import Button from '@cloudscape-design/components/button';
 import FormField from '@cloudscape-design/components/form-field';
 import Textarea from '@cloudscape-design/components/textarea';
-import { useId } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import {
   answerOf,
   hasQuestions,
@@ -54,7 +54,6 @@ export function GateForm({
   readonly stage: FollowedStage;
   readonly nowMs: number;
 }) {
-  const heading = useId();
   // What was typed and the state of the last answer are kept by the floor, with the stage and pass they are of.
   const draftKey = `${runId ?? ''}:${stage.name}:${stage.iteration ?? 1}`;
   const { note, answers, send: held } = ports.held[draftKey] ?? NOTHING_HELD;
@@ -68,17 +67,26 @@ export function GateForm({
   const timeLeft = gateTimeLeft(stage.waitEndsAt, nowMs);
   const text = statusText(send);
   // No button is turned off by an answer, so the keyboard stays where it was; `submit` sends nothing a second time.
+  // A form that goes with the keyboard inside it (its answer was taken, or the wait ended) hands the keyboard on.
+  const root = useRef<HTMLElement>(null);
+  const leave = useRef(ports.onLeave);
+  leave.current = ports.onLeave;
+  useLayoutEffect(() => {
+    const section = root.current;
+    return () => {
+      if (section?.contains(document.activeElement)) leave.current();
+    };
+  }, []);
   const sending = send.kind === 'sending';
   const sent = send.kind === 'sent';
   return (
     <section
+      ref={root}
       className="wf-gate-form"
       data-testid="run-gate-form"
-      aria-labelledby={heading}
+      aria-label={`Gate ${stage.name}, waiting for you`}
     >
-      <p className="wf-gate-pill" id={heading}>
-        waiting for you
-      </p>
+      <p className="wf-gate-pill">waiting for you</p>
       {gate === undefined ? (
         <p className="wf-stage-note" data-testid="run-gate-reading">
           {readFailure ?? 'Reading what this gate asks.'}

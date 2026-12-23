@@ -26,6 +26,8 @@ export interface GatePorts {
 
 /** What the run floor keeps of the form, for the stages and passes it has been asked about. */
 export interface GateMemory {
+  /** Told by the form when it goes with the keyboard inside it, so the floor can take the keyboard somewhere. */
+  readonly onLeave: () => void;
   readonly held: Readonly<Record<string, GateHeld>>;
   readonly hold: (key: string, patch: Partial<GateHeld>) => void;
 }

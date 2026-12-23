@@ -172,10 +172,10 @@ export function RunFloor({
     () =>
       gate && {
         ...gate,
+        // The form goes once the stage stops waiting: the keyboard is taken to the panel's heading.
+        onLeave: () => setFocusBump((bump) => bump + 1),
         held: gateHeld,
         hold: (key, patch) => {
-          // The form goes once the stage stops waiting, so the keyboard is taken to the panel's heading.
-          if (patch.send?.kind === 'sent') setFocusBump((bump) => bump + 1);
           setGateHeld((held) => ({
             ...held,
             [key]: { ...(held[key] ?? NOTHING_HELD), ...patch },
