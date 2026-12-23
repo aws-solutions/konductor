@@ -14,6 +14,7 @@ import {
 } from './core/run-follow';
 import { CARD_CONSOLE_LINES } from './core/run-drawing';
 import { attentionFor, type Attention } from './core/attention';
+import type { GatePorts } from './use-gate-answer';
 import type { CheckRow } from './core/run-checks';
 import { runProgress } from './core/run-progress';
 import { watchStages } from './core/stage-clock';
@@ -65,6 +66,7 @@ function floor(
     onAttention,
     checksFailure,
     workflow = HELLO_VIEW,
+    gate,
   }: {
     runId?: string;
     ended?: boolean;
@@ -77,6 +79,7 @@ function floor(
     onAttention?: () => void;
     checksFailure?: string;
     workflow?: WorkflowView;
+    gate?: GatePorts;
   } = {},
 ) {
   return (
@@ -87,6 +90,7 @@ function floor(
       runJoined={runJoined}
       {...(attention ? { attention } : {})}
       {...(onAttention ? { onAttention } : {})}
+      gate={gate}
       text={HELLO_TEXT}
       workflowOfThisRun={workflowOfThisRun}
       run={run}
@@ -471,6 +475,54 @@ describe('RunFloor', () => {
     fireEvent.click(screen.getByTestId('attention-action'));
 
     expect(pickedCard('review')).toBeTruthy();
+  });
+
+  it('keeps what was typed at a gate while another stage is open', () => {
+    const waiting = applyRunEvents(startFollowing(['draft', 'review']), [
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+      {
+        seq: 2,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: '2026-10-24T05:12:05Z',
+      },
+    ]);
+    const withFields = {
+      ...waiting,
+      stages: waiting.stages.map((stage) =>
+        stage.name === 'review'
+          ? {
+              ...stage,
+              kind: 'human_review',
+              answerOpen: true,
+              instruction: 'Look.',
+              notePath: 'NOTE.md',
+            }
+          : stage,
+      ),
+    };
+    render(
+      floor(withFields, {
+        gate: {
+          answer: vi.fn(() => Promise.resolve()),
+          readRunState: vi.fn(),
+          scheduler: { wait: () => Promise.resolve() },
+        },
+      }),
+    );
+    fireEvent.change(screen.getByLabelText('Note'), {
+      target: { value: 'Kept.' },
+    });
+
+    fireEvent.click(card('draft'));
+    expect(screen.queryByTestId('run-gate-form')).toBeNull();
+    fireEvent.click(card('review'));
+
+    expect((screen.getByLabelText('Note') as HTMLTextAreaElement).value).toBe(
+      'Kept.',
+    );
   });
 
   it('leaves the past runs to the Runs place', () => {

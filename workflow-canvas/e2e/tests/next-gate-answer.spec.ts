@@ -122,3 +122,38 @@ test('draws no controls and says where to answer when the server cannot take the
   await expect(page.getByTestId('run-gate-reject')).toHaveCount(0);
   await expect(page.getByTestId('run-gate-instruction')).toBeVisible();
 });
+
+test('goes on to the next stage once the answer is taken', async ({ page }) => {
+  const calls = await startWaiting(page, REVIEW, {
+    gateStage: 'draft',
+    next: 'review',
+  });
+
+  await page.getByTestId('run-gate-approve').click();
+
+  await expect(page.getByTestId('run-gate-form')).toHaveCount(0);
+  await expect(page.getByTestId('run-progress')).toContainText(
+    'Running review.',
+  );
+  expect(calls).toHaveLength(1);
+});
+
+test('rejects a review with a note', async ({ page }) => {
+  const calls = await startWaiting(page, REVIEW);
+
+  await page.getByLabel('Note').fill('Needs work.');
+  await page.getByTestId('run-gate-reject').click();
+
+  await expect(page.getByTestId('run-gate-form')).toHaveCount(0);
+  expect(calls).toEqual([
+    { stage: 'review', body: { decision: 'reject', note: 'Needs work.' } },
+  ]);
+});
+
+test('says when the time of the wait is up', async ({ page }) => {
+  await startWaiting(page, REVIEW, { ends: '2020-01-01T00:00:00Z' });
+
+  await expect(page.getByTestId('run-gate-time')).toContainText(
+    'The time is up',
+  );
+});

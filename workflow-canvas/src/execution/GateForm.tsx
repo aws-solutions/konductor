@@ -2,13 +2,14 @@
 import Button from '@cloudscape-design/components/button';
 import FormField from '@cloudscape-design/components/form-field';
 import Textarea from '@cloudscape-design/components/textarea';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import {
   answersFilled,
   GATE_NOT_OPEN,
   GATE_SENDING,
   GATE_SENT,
   gateTakesAnswer,
+  NOTHING_HELD,
   gateTimeLeft,
   inputAnswer,
   reviewAnswer,
@@ -16,7 +17,7 @@ import {
   type GateSendState,
 } from './core/gate-form';
 import type { FollowedStage } from './core/run-follow';
-import { useGateAnswer, type GatePorts } from './use-gate-answer';
+import { useGateAnswer, type GatePanelPorts } from './use-gate-answer';
 import './gate-form.css';
 
 function statusText(send: GateSendState): string {
@@ -44,30 +45,28 @@ export function GateForm({
   stage,
   nowMs,
 }: {
-  readonly ports: GatePorts;
+  readonly ports: GatePanelPorts;
   readonly runId: string | undefined;
   /** A stage that waits, as the follower keeps it. */
   readonly stage: FollowedStage;
   readonly nowMs: number;
 }) {
   const heading = useId();
+  // What was typed and the state of the last answer are kept by the floor, with the stage and pass they are of.
+  const draftKey = `${runId ?? ''}:${stage.name}:${stage.iteration ?? 1}`;
+  const { note, answers, send: held } = ports.held[draftKey] ?? NOTHING_HELD;
   const { gate, readFailure, send, submit } = useGateAnswer({
     ports,
     runId,
     stage,
+    send: held,
+    setSend: (value) => ports.hold(draftKey, { send: value }),
   });
-  // What was typed is kept with the stage and pass it was typed for.
-  const draftKey = `${runId ?? ''}:${stage.name}:${stage.iteration ?? 1}`;
-  const [draft, setDraft] = useState<{
-    key: string;
-    note: string;
-    answers: Readonly<Record<string, string>>;
-  }>({ key: draftKey, note: '', answers: {} });
-  const note = draft.key === draftKey ? draft.note : '';
-  const answers = draft.key === draftKey ? draft.answers : {};
   const timeLeft = gateTimeLeft(stage.waitEndsAt, nowMs);
   const text = statusText(send);
-  const done = send.kind === 'sending' || send.kind === 'sent';
+  // A button that is only busy keeps the keyboard where it was; one that has been answered is off.
+  const sending = send.kind === 'sending';
+  const sent = send.kind === 'sent';
   return (
     <section
       className="wf-gate-form"
@@ -106,9 +105,9 @@ export function GateForm({
                   <Textarea
                     value={note}
                     rows={3}
-                    disabled={done}
+                    readOnly={sending || sent}
                     onChange={({ detail }) =>
-                      setDraft({ key: draftKey, note: detail.value, answers })
+                      ports.hold(draftKey, { note: detail.value })
                     }
                   />
                 </FormField>
@@ -117,14 +116,16 @@ export function GateForm({
                 <Button
                   variant="primary"
                   data-testid="run-gate-approve"
-                  disabled={done}
+                  loading={sending}
+                  disabled={sent}
                   onClick={() => submit(reviewAnswer(gate, 'approve', note))}
                 >
                   Approve
                 </Button>
                 <Button
                   data-testid="run-gate-reject"
-                  disabled={done}
+                  loading={sending}
+                  disabled={sent}
                   onClick={() => submit(reviewAnswer(gate, 'reject', note))}
                 >
                   Reject
@@ -143,11 +144,9 @@ export function GateForm({
                   <Textarea
                     value={answers[question.name] ?? ''}
                     rows={3}
-                    disabled={done}
+                    readOnly={sending || sent}
                     onChange={({ detail }) =>
-                      setDraft({
-                        key: draftKey,
-                        note,
+                      ports.hold(draftKey, {
                         answers: { ...answers, [question.name]: detail.value },
                       })
                     }
@@ -158,7 +157,8 @@ export function GateForm({
                 <Button
                   variant="primary"
                   data-testid="run-gate-send"
-                  disabled={done || !answersFilled(gate, answers)}
+                  loading={sending}
+                  disabled={sent || !answersFilled(gate, answers)}
                   onClick={() => submit(inputAnswer(gate, answers))}
                 >
                   Send

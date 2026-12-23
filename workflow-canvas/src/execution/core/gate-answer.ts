@@ -12,7 +12,7 @@ export type GateAnswer =
  * Answers a waiting gate. It resolves once the owner of the run has taken the answer, and rejects with the server's
  * `ApiError` on any refusal (400 `bad_request`, 403 `not_this_server`, 409 `not_waiting`, 413 `too_large`, 422
  * `bad_answer`), and when its signal aborts. A POST that gets no answer rejects with status 0: the answer may have been
- * taken, so the page reads the run again before it asks twice.
+ * taken, and the form says so.
  */
 export type AnswerStage = (
   runId: string,

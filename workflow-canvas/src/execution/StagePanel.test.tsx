@@ -9,7 +9,7 @@ import type { CheckRow } from './core/run-checks';
 import type { FollowedStage } from './core/run-follow';
 import type { StageSpans } from './core/stage-clock';
 import { stageRows } from './core/stage-rows';
-import type { GatePorts } from './use-gate-answer';
+import type { GatePanelPorts } from './use-gate-answer';
 
 const SENTENCES: Record<string, string> = {
   TIMEOUT: 'The stage ran out of time.',
@@ -50,7 +50,7 @@ function renderPanel({
   gate,
   readStageOutput,
 }: {
-  gate?: GatePorts;
+  gate?: GatePanelPorts;
   readStageOutput?: ComponentProps<typeof StagePanel>['readStageOutput'];
   stage?: FollowedStage;
   workflow?: WorkflowView;
@@ -114,10 +114,12 @@ const panel = (name: string) => screen.getByRole('tabpanel', { name });
 describe('StagePanel', () => {
   it('shows the form of a gate that waits in place of its output, and reads no output for it', () => {
     const readStageOutput = vi.fn();
-    const gate: GatePorts = {
+    const gate: GatePanelPorts = {
       answer: vi.fn(() => Promise.resolve()),
       readRunState: vi.fn(),
       scheduler: { wait: () => Promise.resolve() },
+      held: {},
+      hold: () => undefined,
     };
     renderPanel({
       stage: stageOf({
@@ -138,10 +140,12 @@ describe('StagePanel', () => {
   });
 
   it('shows no form for a stage that does not wait', () => {
-    const gate: GatePorts = {
+    const gate: GatePanelPorts = {
       answer: vi.fn(),
       readRunState: vi.fn(),
       scheduler: { wait: () => Promise.resolve() },
+      held: {},
+      hold: () => undefined,
     };
     renderPanel({ gate });
 

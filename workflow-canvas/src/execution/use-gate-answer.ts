@@ -11,6 +11,7 @@ import {
 import type { AnswerStage, GateAnswer } from './core/gate-answer';
 import type { Scheduler } from './core/ports';
 import type { FollowedStage, GateFields } from './core/run-follow';
+import type { GateHeld } from './core/gate-form';
 
 /** The calls the form needs, given only by a server that lists `answerStage`. */
 export interface GatePorts {
@@ -19,10 +20,17 @@ export interface GatePorts {
   readonly scheduler: Scheduler;
 }
 
+/** What the run floor keeps of the form, for the stages and passes it has been asked about. */
+export interface GateMemory {
+  readonly held: Readonly<Record<string, GateHeld>>;
+  readonly hold: (key: string, patch: Partial<GateHeld>) => void;
+}
+
+/** The ports of the form with the memory the floor lends it. */
+export type GatePanelPorts = GatePorts & GateMemory;
+
 /** How long the page waits before it reads the run again for what a gate asks. */
 export const GATE_READ_MS = 3000;
-
-const IDLE: GateSendState = { kind: 'idle' };
 
 interface Held<T> {
   readonly key: string;
@@ -49,18 +57,20 @@ export function useGateAnswer({
   ports,
   runId,
   stage,
+  send,
+  setSend,
 }: {
   readonly ports: GatePorts;
   readonly runId: string | undefined;
   readonly stage: FollowedStage;
+  /** The state of the last answer of this stage and pass, which the floor keeps. */
+  readonly send: GateSendState;
+  readonly setSend: (send: GateSendState) => void;
 }): GateAnswering {
   const key = `${runId ?? ''}:${stage.name}:${stage.iteration ?? 1}`;
   const known = stage.instruction !== undefined;
   const [read, setRead] = useState<Held<GateFields>>();
   const [failure, setFailure] = useState<Held<string>>();
-  const [sends, setSends] = useState<Readonly<Record<string, GateSendState>>>(
-    {},
-  );
   const inFlight = useRef(new Set<string>());
 
   useEffect(() => {
@@ -92,17 +102,16 @@ export function useGateAnswer({
     return () => controller.abort();
   }, [ports, runId, stage.name, stage.iteration, key, known]);
 
-  const hold = (at: string, value: GateSendState) =>
-    setSends((held) => ({ ...held, [at]: value }));
-
   const submit = (answer: GateAnswer) => {
+    // The floor keeps `sending` across a remount of the form, and the set stands for two clicks in one render.
     if (runId === undefined || inFlight.current.has(key)) return;
+    if (send.kind === 'sending' || send.kind === 'sent') return;
     inFlight.current.add(key);
     const settle = (value: GateSendState) => {
       inFlight.current.delete(key);
-      hold(key, value);
+      setSend(value);
     };
-    hold(key, { kind: 'sending' });
+    setSend({ kind: 'sending' });
     ports.answer(runId, stage.name, answer, new AbortController().signal).then(
       () => settle({ kind: 'sent' }),
       (error: unknown) => {
@@ -121,7 +130,7 @@ export function useGateAnswer({
   return {
     readFailure: known || failure?.key !== key ? undefined : failure.value,
     gate: known ? stage : read?.key === key ? read.value : undefined,
-    send: sends[key] ?? IDLE,
+    send,
     submit,
   };
 }

@@ -6,10 +6,12 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ApiError } from '../api/api';
 import type { RunStateReply } from '../run-client/poll-run';
 import { GateForm } from './GateForm';
+import { NOTHING_HELD, type GateHeld } from './core/gate-form';
 import { GATE_MAYBE_SENT, GATE_NOT_OPEN, GATE_SENT } from './core/gate-form';
 import type { FollowedStage, GateFields } from './core/run-follow';
 import type { GatePorts } from './use-gate-answer';
@@ -74,10 +76,37 @@ function portsOf({
   return { ports, answer, read, waits };
 }
 
-function drawn(stage: FollowedStage, ports: GatePorts, nowMs = AT) {
-  return render(
-    <GateForm ports={ports} runId={RUN_ID} stage={stage} nowMs={nowMs} />,
+/** The form with the memory the run floor lends it. */
+function Held({
+  ports,
+  stage,
+  nowMs = AT,
+}: {
+  ports: GatePorts;
+  stage: FollowedStage;
+  nowMs?: number;
+}) {
+  const [held, setHeld] = useState<Readonly<Record<string, GateHeld>>>({});
+  return (
+    <GateForm
+      ports={{
+        ...ports,
+        held,
+        hold: (key, patch) =>
+          setHeld((held) => ({
+            ...held,
+            [key]: { ...(held[key] ?? NOTHING_HELD), ...patch },
+          })),
+      }}
+      runId={RUN_ID}
+      stage={stage}
+      nowMs={nowMs}
+    />
   );
+}
+
+function drawn(stage: FollowedStage, ports: GatePorts, nowMs = AT) {
+  return render(<Held ports={ports} stage={stage} nowMs={nowMs} />);
 }
 
 const typed = (label: string | RegExp, value: string) =>
@@ -266,14 +295,7 @@ describe('GateForm, what happens around an answer', () => {
       expect(screen.getByTestId('run-gate-status').textContent).toBe(GATE_SENT),
     );
 
-    rerender(
-      <GateForm
-        ports={ports}
-        runId={RUN_ID}
-        stage={{ ...stageOf(), iteration: 2 }}
-        nowMs={AT}
-      />,
-    );
+    rerender(<Held ports={ports} stage={{ ...stageOf(), iteration: 2 }} />);
 
     expect((screen.getByLabelText('Note') as HTMLTextAreaElement).value).toBe(
       '',

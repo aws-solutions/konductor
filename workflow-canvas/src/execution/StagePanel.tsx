@@ -11,7 +11,7 @@ import { KeptOutput } from './KeptOutput';
 import { StageInputBox } from './StageInputBox';
 import type { StageInputPorts } from './use-stage-input';
 import { GateForm } from './GateForm';
-import type { GatePorts } from './use-gate-answer';
+import type { GatePanelPorts } from './use-gate-answer';
 import { StageDetail } from './StageDetail';
 import { StagesList } from './StagesList';
 import type { CheckRow } from './core/run-checks';
@@ -144,7 +144,7 @@ function AgentTab({
   input:
     { ports: StageInputPorts; turnedOn: boolean; nowMs: number } | undefined;
   /** The form of a gate that waits for a person, which shows in place of the output. */
-  gate: { ports: GatePorts; nowMs: number } | undefined;
+  gate: { ports: GatePanelPorts; nowMs: number } | undefined;
 }) {
   // The pass picked, by run and stage, so another stage opens on its newest.
   const [picked, setPicked] = useState<{ key: string; iteration: number }>();
@@ -449,7 +449,7 @@ export function StagePanel({
    */
   stageInput?: StageInputPorts | undefined;
   /** The calls of the form that answers a waiting gate, on a server that has them. */
-  gate?: GatePorts | undefined;
+  gate?: GatePanelPorts | undefined;
 }) {
   const keys = stagePanelView(workflow, stage.name, harness);
   const elapsedMs = stageElapsedMs(spans, stage.name, nowMs);

@@ -325,20 +325,25 @@ export interface GateAnswerCall {
 }
 
 /**
- * Answers the calls of a run whose stage `review` waits for a person. The events are held in a list, so the run
- * goes on once the answer is taken: the gate passes and the run ends. `refuse` answers the next answers with that
- * status and body first. The returned `calls` holds every answer the page sent.
+ * Answers the calls of a run whose stage `gateStage` waits for a person. The events are held in a list, so the run
+ * goes on once the answer is taken: the gate passes, and then `next` runs, or the run ends when there is none.
+ * `refuse` answers the first answers with that status and body. The returned `calls` holds every answer the page
+ * sent.
  */
 export async function answerGateRun(
   page: Page,
   gate: GateBody,
   {
+    gateStage = 'review',
+    next,
     ends = new Date(Date.now() + (59 * 60 + 12) * 1000)
       .toISOString()
       .slice(0, 19)
       .concat('Z'),
     refuse = [],
   }: {
+    readonly gateStage?: string;
+    readonly next?: string;
     readonly ends?: string;
     readonly refuse?: readonly {
       readonly status: number;
@@ -346,24 +351,29 @@ export async function answerGateRun(
     }[];
   } = {},
 ): Promise<GateAnswerCall[]> {
+  const before =
+    gateStage === 'draft' ? [] : [running(1, 'draft'), passed(2, 'draft')];
   const events: RunEventBody[] = [
-    running(1, 'draft'),
-    passed(2, 'draft'),
-    waiting(3, 'review', ends),
+    ...before,
+    waiting(before.length + 1, gateStage, ends),
   ];
-  let finished = false;
+  let answered = false;
   await answerRunWith(page, events, [runRow('waiting')], { finished: false });
-  await page.route('**/api/runs/*', (route) =>
-    route.fulfill({
+  await page.route('**/api/runs/*', (route) => {
+    const gateBody: RunStageBody = answered
+      ? { status: 'passed' }
+      : { status: 'waiting', wait_ends_at: ends, ...gate };
+    const stages: Record<string, RunStageBody> =
+      gateStage === 'draft'
+        ? { draft: gateBody, review: { status: 'pending' } }
+        : { draft: { status: 'passed' }, review: gateBody };
+    return route.fulfill({
       json: runBody(
-        {
-          draft: { status: 'passed' },
-          review: { status: 'waiting', wait_ends_at: ends, ...gate },
-        },
-        'waiting',
+        stages,
+        answered && next === undefined ? 'passed' : 'waiting',
       ),
-    }),
-  );
+    });
+  });
   await page.route('**/api/runs/*/events*', (route) => {
     const after = Number(
       new URL(route.request().url()).searchParams.get('after') ?? 0,
@@ -372,7 +382,7 @@ export async function answerGateRun(
       json: {
         events: events.filter((event) => event.seq > after),
         next: events.at(-1)?.seq ?? 0,
-        finished,
+        finished: answered && next === undefined,
       },
     });
   });
@@ -387,8 +397,12 @@ export async function answerGateRun(
     if (refused) {
       return route.fulfill({ status: refused.status, json: refused.body });
     }
-    events.push(passed(4, 'review'), runPassed(5));
-    finished = true;
+    const seq = events.length + 1;
+    events.push(
+      passed(seq, gateStage),
+      next === undefined ? runPassed(seq + 1) : running(seq + 1, next),
+    );
+    answered = true;
     return route.fulfill({
       json: runBody(
         { draft: { status: 'passed' }, review: { status: 'passed' } },

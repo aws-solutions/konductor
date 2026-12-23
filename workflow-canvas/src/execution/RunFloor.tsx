@@ -20,7 +20,8 @@ import { stageRows } from './core/stage-rows';
 import type { ReasonSentence } from './core/stage-detail';
 import type { ReadStageOutput } from './core/stage-output';
 import type { StageInputPorts } from './use-stage-input';
-import type { GatePorts } from './use-gate-answer';
+import type { GatePorts, GatePanelPorts } from './use-gate-answer';
+import { NOTHING_HELD, type GateHeld } from './core/gate-form';
 import './run-floor.css';
 
 /** A run whose checks the caller does not pass, as one object for every render. */
@@ -162,6 +163,24 @@ export function RunFloor({
   gate?: GatePorts | undefined;
 }) {
   const [picked, setPicked] = useState<string>();
+  // The form's typed text and answer state, kept here so a pick of another stage does not lose them.
+  const [gateHeld, setGateHeld] = useState<Readonly<Record<string, GateHeld>>>(
+    {},
+  );
+  const gatePanel = useMemo<GatePanelPorts | undefined>(
+    () =>
+      gate && {
+        ...gate,
+        held: gateHeld,
+        hold: (key, patch) =>
+          setGateHeld((held) => ({
+            ...held,
+            [key]: { ...(held[key] ?? NOTHING_HELD), ...patch },
+          })),
+      },
+    [gate, gateHeld],
+  );
+  const [focusBump, setFocusBump] = useState(0);
   // The chosen tab is held here, above the panel: with no stage picked the
   // panel follows the stage at work, so someone who opened YAML to read a
   // stage would otherwise have to choose it again at each stage.
@@ -197,6 +216,7 @@ export function RunFloor({
       : () => {
           setPicked(asked.stage);
           setTab(STAGE_PANEL_FIRST_TAB);
+          setFocusBump((bump) => bump + 1);
         };
   const shown = run ? shownStage(run, picked) : undefined;
   // A stage carries a state of this run when the run named it, or when the
@@ -340,11 +360,11 @@ export function RunFloor({
             nowMs={nowMs}
             rows={rows}
             onPick={setPicked}
-            focusRequest={focusRequest}
+            focusRequest={focusRequest + focusBump}
             tab={tab}
             onTab={setTab}
             stageInput={stageInput}
-            gate={gate}
+            gate={gatePanel}
           />
         )}
       </div>

@@ -10,8 +10,21 @@ export type GateSendState =
   | { readonly kind: 'sent' }
   | { readonly kind: 'refused'; readonly message: string };
 
+/** What the form keeps for a stage and pass, above the panel so that it outlives a pick of another stage. */
+export interface GateHeld {
+  readonly note: string;
+  readonly answers: Readonly<Record<string, string>>;
+  readonly send: GateSendState;
+}
+
+export const NOTHING_HELD: GateHeld = {
+  note: '',
+  answers: {},
+  send: { kind: 'idle' },
+};
+
 export const GATE_SENDING = 'Sending.';
-export const GATE_SENT = 'Sent. The run goes on once the gate has taken it.';
+export const GATE_SENT = 'Sent. The gate has taken the answer.';
 
 // A failure with no code of the API, such as a dropped connection, may come after the owner took the answer.
 export const GATE_MAYBE_SENT =
@@ -61,8 +74,10 @@ export function answersFilled(
   gate: GateFields,
   answers: Readonly<Record<string, string>>,
 ): boolean {
-  return (gate.questions ?? []).every(
-    (question) => (answers[question.name] ?? '').trim() !== '',
+  const questions = gate.questions ?? [];
+  return (
+    questions.length > 0 &&
+    questions.every((question) => (answers[question.name] ?? '').trim() !== '')
   );
 }
 
