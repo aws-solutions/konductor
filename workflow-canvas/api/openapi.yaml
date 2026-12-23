@@ -5413,7 +5413,8 @@ components:
         `kind`, which a client reads first, because a gate has no agent. The
         schema leaves `kind` optional so that a server that does not read
         gates still matches it. A stage with no `kind` is an agent stage, and
-        a client reads `agent`. A `blocked` stage has a
+        its agent is the
+        `agent` of its `Stage` in the workflow. A `blocked` stage has a
         `reason`, and no other stage has one. A `blocked` stage may have a
         `detail`, and no other stage has one. Every stage has `outputs`. A
         `waiting` stage has the fields that its form draws from.
@@ -5949,7 +5950,7 @@ components:
       description: |
         A loop sent the run back from its tail to its entry. It comes after
         the `stage_state` event that blocked the tail and before the entry's
-        `running` event. Every stage of the body, from `entry` to `tail` in
+        `running` or `waiting` event. Every stage of the body, from `entry` to `tail` in
         `order`, is `pending` from this event until its next `running` or
         `waiting` event.
       properties:
@@ -6066,8 +6067,8 @@ components:
           is `passed` before the one that is `running`, `waiting` or `blocked`,
           and `pending` after it. The exception is a tail `blocked` with
           `LOOP_EXHAUSTED` in a run that went on: the stages after it may be
-          `running`, `passed` or `blocked`, and follow the same rule among
-          themselves. At most one stage is `running`.
+          `running`, `waiting`, `passed` or `blocked`, and follow the same
+          rule among themselves. At most one stage is `running` or `waiting`.
         - A `running` or `waiting` run has no `finished_at` or `exit_code`.
           A run is `waiting` while a stage is `waiting`.
         - A `passed` run has every stage `passed` and `exit_code` 0.
