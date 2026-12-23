@@ -3,7 +3,7 @@ import FormField from '@cloudscape-design/components/form-field';
 import Select from '@cloudscape-design/components/select';
 import Tabs from '@cloudscape-design/components/tabs';
 import { useId, useMemo, useState } from 'react';
-import type { WorkflowView } from '../api/types';
+import { gateKindOf, type WorkflowView } from '../api/types';
 import { CodeLines } from '../code-pane/CodeLines';
 import { textLines } from '../designer-view/text-lines';
 import { HarnessOutput } from './HarnessOutput';
@@ -125,6 +125,7 @@ function AgentTab({
   passChoice,
   input,
   gate,
+  isGate,
 }: {
   stage: FollowedStage;
   keys: StagePanelView;
@@ -145,6 +146,8 @@ function AgentTab({
     { ports: StageInputPorts; turnedOn: boolean; nowMs: number } | undefined;
   /** The form of a gate that waits for a person, which shows in place of the output. */
   gate: { ports: GatePanelPorts; nowMs: number } | undefined;
+  /** Whether the stage is a gate: it has no harness, no output to read and no message to type. */
+  isGate: boolean;
 }) {
   // The pass picked, by run and stage, so another stage opens on its newest.
   const [picked, setPicked] = useState<{ key: string; iteration: number }>();
@@ -155,10 +158,9 @@ function AgentTab({
     picked?.key === pickKey && picked.iteration < newest
       ? picked.iteration
       : undefined;
-  // A gate that waits has no session, so there is no output to read and no message to type.
   const asking = gate !== undefined && stage.waiting === true;
   const kept = useKeptOutput(
-    asking ? undefined : readStageOutput,
+    isGate ? undefined : readStageOutput,
     runId,
     stage,
     chosen,
@@ -191,21 +193,23 @@ function AgentTab({
               : formatElapsed(elapsedMs)
           }
         />
-        <Tile label="Harness" value={keys.harness} />
+        {!isGate && <Tile label="Harness" value={keys.harness} />}
       </div>
-      {!harnessOfThisRun && (
+      {!isGate && !harnessOfThisRun && (
         <p className="wf-stage-note">{HARNESS_NOT_OF_RUN}</p>
       )}
       {timeFromJoin && elapsedMs !== undefined && (
         <p className="wf-stage-note">{TIME_FROM_WATCHING}</p>
       )}
-      <HarnessOutput
-        stage={stage}
-        runId={runId}
-        runFinished={runFinished}
-        reason={outputReason}
-      />
-      {readStageOutput !== undefined && earlier.length > 0 && (
+      {!isGate && (
+        <HarnessOutput
+          stage={stage}
+          runId={runId}
+          runFinished={runFinished}
+          reason={outputReason}
+        />
+      )}
+      {!isGate && readStageOutput !== undefined && earlier.length > 0 && (
         <FormField label="Pass">
           <Select
             selectedOption={{
@@ -228,7 +232,7 @@ function AgentTab({
         </FormField>
       )}
       {kept !== undefined && <KeptOutput output={kept} stage={stage.name} />}
-      {input && (
+      {!isGate && input && (
         <StageInputBox
           ports={input.ports}
           runId={runId}
@@ -518,6 +522,15 @@ export function StagePanel({
                   }
                   gate={
                     gate && !runFinished ? { ports: gate, nowMs } : undefined
+                  }
+                  isGate={
+                    stage.waiting === true ||
+                    gateKindOf(stage) !== undefined ||
+                    gateKindOf(
+                      workflow.stages.find(
+                        (declared) => declared.name === stage.name,
+                      ) ?? {},
+                    ) !== undefined
                   }
                 />
               ),

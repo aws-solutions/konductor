@@ -171,11 +171,28 @@ describe('StagePanel', () => {
     expect(container.querySelector('.wf-stage-agent-line')).toBeNull();
   });
 
-  it('draws a waiting stage as before when the server has no answer call', () => {
+  it('draws no harness for a waiting gate when the page has no way to answer it', () => {
     renderPanel({ stage: stageOf({ waiting: true, waitEndsAt: 100_000 }) });
 
     expect(screen.queryByTestId('run-gate-form')).toBeNull();
-    expect(tiles()).toHaveLength(3);
+    expect(tiles()).toHaveLength(2);
+    expect(tiles().join(' ')).not.toContain('Harness');
+  });
+
+  it('draws no harness for a gate the recipe declares, whatever its state', () => {
+    const gateView: WorkflowView = {
+      ...HELLO_VIEW,
+      stages: HELLO_VIEW.stages.map((stage) =>
+        stage.name === 'draft' ? { ...stage, kind: 'human_review' } : stage,
+      ),
+    };
+
+    renderPanel({
+      stage: stageOf({ status: 'passed' }),
+      workflow: gateView,
+    });
+
+    expect(tiles().join(' ')).not.toContain('Harness');
   });
 
   it('shows no form for a stage that does not wait', () => {
