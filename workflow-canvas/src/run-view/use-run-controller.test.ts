@@ -160,6 +160,34 @@ describe('useRunController, what it tells the page', () => {
     );
   });
 
+  it('says nothing of a waiting stage once the follow has failed', async () => {
+    const { events, result, started } = following();
+    await started();
+    await act(async () => {
+      events.answer({
+        events: [
+          {
+            seq: 1,
+            type: 'stage_state',
+            stage: 'draft',
+            status: 'waiting',
+            wait_ends_at: '2026-10-24T05:12:05Z',
+          },
+        ],
+        next: 1,
+        finished: false,
+      });
+    });
+    expect(result.current.lifecycle.attention).toBeTruthy();
+
+    await act(async () => {
+      events.answer({ error: 'No such run.', code: 'not_found' }, 404);
+    });
+
+    expect(result.current.follow.status.kind).toBe('failed');
+    expect(result.current.lifecycle.attention).toBeUndefined();
+  });
+
   it('says nothing of a waiting stage when the page cannot answer it', async () => {
     const { events, result, started } = following({ answer: undefined });
     await started();

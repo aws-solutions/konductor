@@ -89,7 +89,7 @@ export function GateForm({
             </p>
           )}
           <p className="wf-gate-instruction" data-testid="run-gate-instruction">
-            {gate.instruction}
+            {shownGateText(gate.instruction ?? '')}
           </p>
           {gate.answerOpen !== true && (
             <p className="wf-stage-note" data-testid="run-gate-not-open">

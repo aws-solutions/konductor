@@ -593,7 +593,10 @@ export function useRunController({
   // A stage that waits for a person is said once, in the same region.
   const gateWaiting = attention
     ? undefined
-    : gateAttention(run, ports.answer !== undefined);
+    : gateAttention(
+        run,
+        ports.answer !== undefined && !runFinished && !unfollowed,
+      );
   const lifecycle: RunLifecycle = {
     active: atRisk && !runFinished && !unfollowed,
     status: progress ? progressText(progress) : '',
