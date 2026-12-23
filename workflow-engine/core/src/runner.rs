@@ -1128,7 +1128,7 @@ pub fn execute_with_answers(
 /// Whether an answer passes the checks of the body of the canvas route: a review takes a note only when it declares a
 /// note path, and an input takes one text for each of its questions and no other. Every text is within the limit and
 /// holds no character that typed text refuses.
-fn answer_is_good(ask: &GateAsk<'_>, answer: &GateAnswer) -> bool {
+pub fn answer_is_good(ask: &GateAsk<'_>, answer: &GateAnswer) -> bool {
     match (ask.gate.kind, answer) {
         (GateKind::Review, GateAnswer::Review { note, .. }) => match note {
             None => true,

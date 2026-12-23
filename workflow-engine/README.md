@@ -322,7 +322,8 @@ of slices 1 to N, except the slices in `SKIPPED_SLICES`, which hold keys that no
 of this build. To add a slice, raise `BUILD_SLICE` and add the code that reads its keys.
 The `preview-slice-5` cargo feature (core, adapters and the CLI) raises `BUILD_SLICE` to 5 and reads the gate keys
 (`human_review`, `human_input`). A release build leaves it off. With it on, `flow check` accepts a gate file and `flow run` asks its gates at the terminal
-(`adapters/src/gate_terminal.rs`). The canvas refuses a gate file until its route answers gates.
+(`adapters/src/gate_terminal.rs`). The canvas of `flow view` shows, runs and answers a gate: the run waits, and `answerStage`
+(`adapters/src/canvas/answers.rs`) gives the answer of a person to the runner, which writes the files.
 
 ## Reading agent definitions
 

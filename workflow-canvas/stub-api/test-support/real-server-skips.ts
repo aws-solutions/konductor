@@ -37,10 +37,11 @@ const STEERS_LIBRARY =
 const TYPED_INPUT =
   'the fake harness opens no stage for typed input, and only the stub takes one for a recipe that turns typing on';
 
-const GATES_NOT_SERVED =
-  'the real server serves gates and the answer route in step 5j of the slice 5 plan, and that step removes this skip';
-
 const SKIPS: Skip[] = [
+  {
+    test: /^a gate that waits > ends at 60 minutes with TIMEOUT when nobody answers$/,
+    why: 'moves the stub clock by an hour, which the real server times on its own monotonic clock, and the Rust tests move one',
+  },
   {
     test: /POST \/api\/runs\/\{id}\/stages\/\{stage}\/input for (a stage whose recipe turns typing on|a resumed run) > /,
     why: TYPED_INPUT,
@@ -140,14 +141,6 @@ const SKIPS: Skip[] = [
   {
     test: /^a run blocked for STOPPED > /,
     why: 'a script of the fake harness has no way to ask for a stop, which a marker in the run folder does, and the Rust tests make one',
-  },
-  {
-    test: /^(a gate that waits|the answer route|a human_input gate|a rejected review in a loop|a gate in a run that another program started|a stub at slice 5|a gate that a resume keeps|GET \/api\/workflow of a stub that reads slice 5) > /,
-    why: GATES_NOT_SERVED,
-  },
-  {
-    test: /^a run blocked for (REJECTED|NEEDS_PERSON) > /,
-    why: 'a fake reply ends one pass of an agent stage, and these reasons come from a gate, which the real server serves in step 5j of the slice 5 plan, and that step removes this skip',
   },
   {
     test: /^a run blocked for LOOP_EXHAUSTED > /,

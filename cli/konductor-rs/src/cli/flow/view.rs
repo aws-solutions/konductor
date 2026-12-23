@@ -28,9 +28,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use workflow_adapters::canvas::{
-    new_secret, probe_port, CanvasConfig, CanvasError, CanvasServer, OpenRoot, QuestionSlot,
-    RunEntry, StartRefusal, StartRequest, StartedRun, TrustAnswer, TrustState, MAX_WAITS_IN_ALL,
-    MAX_WAITS_PER_RUN, OWNER_CHECK, WAIT_TICK,
+    new_secret, probe_port, CanvasAnswers, CanvasConfig, CanvasError, CanvasServer, OpenRoot,
+    QuestionSlot, RunEntry, StartRefusal, StartRequest, StartedRun, TrustAnswer, TrustState,
+    MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN, OWNER_CHECK, WAIT_TICK,
 };
 use workflow_adapters::process::current_owner;
 use workflow_adapters::run_events::RunEvents;
@@ -38,15 +38,15 @@ use workflow_adapters::run_lock::Peek;
 use workflow_adapters::{
     check_ports, config_folders, find_program, resolve_harness, FileAgentCatalog, FileRunLock,
     FileRunStore, FileSource, FileTrustStore, HarnessChoice, HarnessRefusal, InstalledFiles,
-    Library, ProjectDir, Scope, Script, SimulatedClock, Status, StdTerminal, StopCheck, StopMarker,
-    SystemClock, SystemLauncher, NO_TIMEOUT_WARNING,
+    Library, ProjectDir, Scope, Script, ScriptAnswers, SimulatedClock, Status, StdTerminal,
+    StopCheck, StopMarker, SystemClock, SystemLauncher, NO_TIMEOUT_WARNING,
 };
 use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
 use workflow_core::input::StageInputs;
 use workflow_core::ports::{RunLock, Terminal, TrustStore};
 use workflow_core::run::Run;
-use workflow_core::runner::{execute, start, GuardedHarness, StartError};
+use workflow_core::runner::{execute_with_answers, start, GuardedHarness, StartError};
 use workflow_core::trust::{decide, ConfigFile, Verdict};
 use workflow_core::{parse_reference, Reference, ReferenceError};
 
@@ -1053,6 +1053,12 @@ impl RunEntry for ViewEntry {
         let run_id = started.run.run_id.clone();
         let console = Some(console_taps(request.events, &started.run));
         let typed = request.inputs.for_run(&run_id);
+        // The fake harness answers a gate that its script does not defer. A gate that it defers, and any gate of a real
+        // harness, waits for the canvas route.
+        let gates = request
+            .gates
+            .for_run(&run_id, self.script.as_ref().map(ScriptAnswers::new))
+            .with_interrupt(Arc::clone(&self.interrupt));
         let (cwd, home, root) = (self.cwd.clone(), self.home.clone(), root.clone());
         let (choice, script, color) = (self.choice.clone(), self.script.clone(), self.color);
         let interrupt = Arc::clone(&self.interrupt);
@@ -1084,6 +1090,7 @@ impl RunEntry for ViewEntry {
                 &hash,
                 console,
                 typed,
+                gates,
             );
         });
         Ok(StartedRun { run_id, handle })
@@ -1123,6 +1130,7 @@ fn run_in_background(
     confirmed_hash: &str,
     console: Option<ConsoleTaps>,
     typed: StageInputs,
+    mut gates: CanvasAnswers,
 ) {
     // The wait of a gate takes real time here: only the time that the fake harness adds is simulated.
     let clock = Rc::new(SimulatedClock::sleeping());
@@ -1182,13 +1190,14 @@ fn run_in_background(
         files: &mut files,
         checks: Some(check_ports(&mut check_launcher, &unchanged, &root_text)),
     };
-    if let Err(error) = execute(
+    if let Err(error) = execute_with_answers(
         &mut run,
         prepared,
         &mut harness,
         &*clock,
         store,
         &mut project,
+        &mut gates,
         &mut |stage, detail| {
             // The stage keeps what blocked it, cleaned, for the page. The server's log gets the line as well.
             if let Some(detail) = detail {
@@ -2254,6 +2263,7 @@ mod ask_tests {
                 prepared: &prepared,
                 events: &events,
                 inputs: &workflow_core::input::StageInputs::new(),
+                gates: &workflow_adapters::canvas::GateBox::new(),
             };
             entry.ask_to_trust(&request)
         }
@@ -2389,6 +2399,7 @@ mod ask_tests {
             prepared: &prepared,
             events: &events,
             inputs: &workflow_core::input::StageInputs::new(),
+            gates: &workflow_adapters::canvas::GateBox::new(),
         };
         let untrusted =
             |entry: &ViewEntry| matches!(entry.start(&request), Err(StartRefusal::TrustRequired));
@@ -2444,6 +2455,7 @@ mod ask_tests {
                 prepared: &prepared,
                 events: &events,
                 inputs: &workflow_core::input::StageInputs::new(),
+                gates: &workflow_adapters::canvas::GateBox::new(),
             };
             let untrusted = |entry: &ViewEntry| {
                 matches!(entry.start(&request), Err(StartRefusal::TrustRequired))
@@ -2567,6 +2579,7 @@ mod ask_tests {
             prepared: &prepared,
             events: &events,
             inputs: &workflow_core::input::StageInputs::new(),
+            gates: &workflow_adapters::canvas::GateBox::new(),
         };
         assert!(matches!(
             entry.start(&request),

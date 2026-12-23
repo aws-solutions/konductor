@@ -16,7 +16,6 @@ import {
   signIn,
   useStub,
   type TestStub,
-  AGENT_KIND,
 } from '../test-support/harness.ts';
 import { oneStageWorkflow } from '../test-support/workflows.ts';
 import type { Behavior } from '../core/sample.ts';
@@ -242,8 +241,8 @@ describe('GET /api/runs/{id}', () => {
         exit_code: null,
         order: ['draft', 'review'],
         stages: {
-          draft: { ...AGENT_KIND, status: 'running', outputs: [] },
-          review: { ...AGENT_KIND, status: 'pending', outputs: [] },
+          draft: { kind: 'agent', status: 'running', outputs: [] },
+          review: { kind: 'agent', status: 'pending', outputs: [] },
         },
         checks: { 'readme-exists': 'deferred' },
         params: { goal: 'Add a greeting to the README' },
@@ -518,19 +517,19 @@ describe('a run that ends with a blocked stage', () => {
         order: ['draft', 'review', 'wrap-up'],
         stages: {
           draft: {
-            ...AGENT_KIND,
+            kind: 'agent',
             status: 'passed',
             outputs: [],
             output_bytes: expect.any(Number),
           },
           review: {
-            ...AGENT_KIND,
+            kind: 'agent',
             status: 'blocked',
             reason: 'RESULT_MISSING',
             outputs: [],
             output_bytes: expect.any(Number),
           },
-          'wrap-up': { ...AGENT_KIND, status: 'pending', outputs: [] },
+          'wrap-up': { kind: 'agent', status: 'pending', outputs: [] },
         },
         checks: { 'readme-exists': 'deferred' },
         params: { goal: 'Add a greeting to the README' },
@@ -879,7 +878,7 @@ describe('POST /api/run when a declared output is left unwritten', () => {
     expect(run.status).toBe('halted');
     const { detail, ...stage } = run.stages['draft'] as { detail?: unknown };
     expect(stage).toEqual({
-      ...AGENT_KIND,
+      kind: 'agent',
       status: 'blocked',
       reason: 'OUTPUT_MISSING',
       outputs: [],

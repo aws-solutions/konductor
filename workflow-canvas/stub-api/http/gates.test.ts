@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { STAGE_FIELDS } from '../core/fields.ts';
 import { DEFAULT_STAGE_MS } from '../core/runs.ts';
+import { GATED_WORKFLOW, SAMPLE_FILES } from '../core/sample.ts';
 import type { Run, RunEvent } from '../core/model.ts';
 import { expectContract, expectError } from '../test-support/contract.ts';
 import { useStub, type TestStub } from '../test-support/harness.ts';
@@ -258,6 +259,8 @@ describe('a gate that waits', () => {
     const runId = await waiting(stub());
     const stopped = await stub().client.post(`/api/runs/${runId}/stop`, {});
     expect(stopped.status).toBe(202);
+    // The server ends the wait at its next look, which moving time waits for.
+    stub().clock.advance(DEFAULT_STAGE_MS);
     const run = await runOf(stub(), runId);
     expect(run.status).toBe('halted');
     expect(run.stages['approve']).toMatchObject({
@@ -579,7 +582,11 @@ describe('a gate in a run that another program started', () => {
 });
 
 describe('a stub at slice 5 with the gated workflow of STUB_WORKFLOW=gated', () => {
-  const stub = useStub({ build: '5' as const, root: 'gated' });
+  const stub = useStub({
+    build: '5' as const,
+    root: 'gated',
+    files: { ...SAMPLE_FILES, gated: GATED_WORKFLOW },
+  });
 
   it('runs it to the gate and takes the answer, as the README says', async () => {
     const runId = await start(stub());

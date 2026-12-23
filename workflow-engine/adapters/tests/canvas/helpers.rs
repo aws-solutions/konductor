@@ -28,11 +28,12 @@ use workflow_core::checks::Project;
 use workflow_core::input::{LinePipe, PipeClosed, StageInputs, TurnEnd, UserLines};
 use workflow_core::json::{self, Json};
 use workflow_core::model::{Check, CheckKind};
+use workflow_core::ports::ProjectFiles;
 use workflow_core::ports::{
     Harness, Launch, LaunchEnd, LockRecord, Owner, ProcessGroup, ProcessLauncher, RunLock, Session,
     SessionEnd, SessionOutcome, TrustStore,
 };
-use workflow_core::runner::{execute, start};
+use workflow_core::runner::{execute_with_answers, start};
 use workflow_core::trust::{decide, Verdict};
 
 use crate::common::{NoFiles, TempDir};
@@ -362,9 +363,15 @@ impl RunEntry for TestEntry {
             workflow_core::runner::StartError::Port(error) => StartRefusal::Storage(error.0),
         })?;
         let run_id = started.run.run_id.clone();
-        let taps = request
-            .events
-            .taps(&run_id, vec!["write".to_string(), "review".to_string()]);
+        let names = prepared
+            .workflow
+            .stages
+            .iter()
+            .map(|stage| stage.name.clone())
+            .collect();
+        let taps = request.events.taps(&run_id, names);
+        // A gate waits for the route, as it does in `flow view`.
+        let mut answers = request.gates.for_run(&run_id, None);
         let hold = self.hold.clone();
         let live = self.live.clone();
         let typed = self.typed.lock().unwrap().clone();
@@ -412,22 +419,30 @@ impl RunEntry for TestEntry {
                 .with_stop_check(stop)
                 .with_stop_poll(STOP_POLL_FOR_TESTS);
             let unchanged = || Ok(());
-            let mut files = NoFiles;
+            // A gate writes its answers to the files that it declares, so a workflow with a gate has the project folder.
+            let mut no_files = NoFiles;
+            let mut folder = workflow_adapters::ProjectDir::new(&cwd_for_checks);
+            let files: &mut dyn ProjectFiles = if prepared.workflow.has_gate() {
+                &mut folder
+            } else {
+                &mut no_files
+            };
             let mut project = Project {
-                files: &mut files,
+                files,
                 checks: Some(check_ports(
                     &mut check_launcher,
                     &unchanged,
                     &cwd_for_checks,
                 )),
             };
-            let _ = execute(
+            let _ = execute_with_answers(
                 &mut run,
                 &prepared,
                 &mut *harness,
                 &*clock,
                 &mut store,
                 &mut project,
+                &mut answers,
                 &mut |_, _| {},
             );
             lock.release();

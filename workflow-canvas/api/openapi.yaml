@@ -5408,14 +5408,10 @@ components:
       examples: ['DESIGN.md: not there']
     RunStage:
       type: object
-      required: [status, outputs]
+      required: [kind, status, outputs]
       description: |
-        The state of one stage. A server that reads gates gives every stage its
-        `kind`, which a client reads first, because a gate has no agent. The
-        schema leaves `kind` optional so that a server that does not read
-        gates still matches it. A stage with no `kind` is an agent stage, and
-        its agent is the
-        `agent` of its `Stage` in the workflow. A `blocked` stage has a
+        The state of one stage. Every stage has its `kind`, which a client
+        reads first, because a gate has no agent. A `blocked` stage has a
         `reason`, and no other stage has one. A `blocked` stage may have a
         `detail`, and no other stage has one. Every stage has `outputs`. A
         `waiting` stage has the fields that its form draws from.

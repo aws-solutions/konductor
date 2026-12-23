@@ -39,7 +39,6 @@ pub fn create_workflow(shared: &Shared, body: &Json) -> Result<Reply, ApiError> 
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
-    super::api::refuse_gates(&checked)?;
     adopt(shared, &name, &text, &checked)
 }
 

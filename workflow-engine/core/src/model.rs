@@ -115,9 +115,6 @@ pub struct Stage {
     pub gate: Option<Gate>,
 }
 
-/// What a refusal says while no step runs a gate. Steps 5g and 5j of the plan lift it.
-pub const GATES_NOT_RUN: &str = "This build does not run gates here.";
-
 /// The kind of a gate, the stage-kind key that names it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GateKind {

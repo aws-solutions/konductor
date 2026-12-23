@@ -128,12 +128,26 @@ interface Output {
   path: string;
 }
 
+/** The stages that wait for a person: those with a `human_review` or a `human_input` key. */
+function gateStages(text: string): Set<string> {
+  const gates = new Set<string>();
+  let stage = '';
+  for (const line of text.split('\n')) {
+    const named = /^ {2}- name: ([a-z0-9-]+)$/.exec(line);
+    if (named) stage = named[1] ?? '';
+    else if (/^ {4}human_(review|input):/.test(line) && stage) gates.add(stage);
+  }
+  return gates;
+}
+
 /**
  * The outputs that each stage of a workflow declares, in the order of the
  * file, read from its text. Only the block style that the samples use is read.
+ * A gate declares its outputs in any style, and the fake harness writes none of them.
  */
 function declaredOutputs(text: string): Map<string, Output[]> {
   const found = new Map<string, Output[]>();
+  const gates = gateStages(text);
   let stage = '';
   let inOutputs = false;
   for (const line of text.split('\n')) {
@@ -142,6 +156,8 @@ function declaredOutputs(text: string): Map<string, Output[]> {
       stage = named[1] ?? '';
       inOutputs = false;
       found.set(stage, []);
+    } else if (gates.has(stage)) {
+      continue;
     } else if (/^ {4}outputs:\s*$/.test(line)) {
       inOutputs = true;
     } else if (/^ {4}outputs:/.test(line)) {
@@ -216,6 +232,39 @@ export function withBlockedCheck(text: string, stage: string): string {
   return changed;
 }
 
+/** The reasons that only a gate gives, with the answer that the fake script gives the gate for each. */
+const GATE_REASONS: Partial<Record<StageReason, object>> = {
+  REJECTED: { decision: 'reject' },
+  // An answer that the route refuses is not usable, so the gate has no one to ask.
+  NEEDS_PERSON: { decision: 'maybe' },
+};
+
+/**
+ * The workflow with a gate in place of a stage: the `agent` line and the prompt keys of the stage give way to
+ * `human_review`, which a person answers and a script can reject.
+ */
+export function withGate(text: string, stage: string): string {
+  const lines = text.split('\n');
+  const at = lines.indexOf(`  - name: ${stage}`);
+  if (at < 0 || !/^ {4}agent: /.test(lines[at + 1] ?? '')) {
+    throw new Error(
+      `stage ${stage} has no \`agent\` line right after its name`,
+    );
+  }
+  lines[at + 1] = '    human_review: Read it and decide.';
+  for (
+    let i = at + 2;
+    i < lines.length && !/^ {2}- name: /.test(lines[i] ?? '');
+    i += 1
+  ) {
+    if (/^ {4}prompt(_file)?: /.test(lines[i] ?? '')) {
+      lines.splice(i, 1);
+      i -= 1;
+    }
+  }
+  return lines.join('\n');
+}
+
 /** The workflow with a stage that declares the output a blocked stage leaves alone. */
 export function withBlockedOutput(text: string, stage: string): string {
   const agent = new RegExp(`(^ {2}- name: ${stage}\\n {4}agent: .*\\n)`, 'm');
@@ -260,18 +309,26 @@ function holdWorkspace(
   const runs = join(project, '.konductor/runs');
   mkdirSync(join(runs, BUSY_RUN_ID), { recursive: true });
   const owner = { pid: 1, started: '2026-10-24T04:12:05Z' };
+  // A gate that the other program asks waits, and a run that waits reads as live.
+  const gates = gateStages(text);
+  const first = stages[0] ?? '';
   const run = {
     run_id: BUSY_RUN_ID,
     workflow: 'busy',
     harness: 'fake',
     goal: goalOfOther(text),
-    status: 'running',
+    status: gates.has(first) ? 'waiting' : 'running',
     started_at: '2026-10-24T04:12:05Z',
     finished_at: null,
     exit_code: null,
     order: stages,
     stages: Object.fromEntries(
-      stages.map((s, i) => [s, { status: i === 0 ? 'running' : 'pending' }]),
+      stages.map((s, i) => {
+        if (i !== 0) return [s, { status: 'pending' }];
+        return gates.has(s)
+          ? [s, { status: 'waiting', wait_ends_at: '2026-10-24T05:12:05Z' }]
+          : [s, { status: 'running' }];
+      }),
     ),
     reported_outputs: {},
     checks: {},
@@ -281,6 +338,9 @@ function holdWorkspace(
     join(runs, BUSY_RUN_ID, 'state.json'),
     JSON.stringify(run, null, 2),
   );
+  // The server reads what a waiting gate shows from the workflow that the run kept.
+  if (gates.size > 0)
+    writeFileSync(join(runs, BUSY_RUN_ID, 'workflow.yml'), text);
   const lock = join(runs, 'lock');
   writeFileSync(lock, JSON.stringify({ ...owner, run_id: BUSY_RUN_ID }));
   // The shell opens the lock file, takes the lock and becomes `sleep`.
@@ -319,6 +379,9 @@ export async function startRealServer(
   let text = original;
   if (forOutput && blockedStage) text = withBlockedOutput(text, blockedStage);
   if (forCheck && blockedStage) text = withBlockedCheck(text, blockedStage);
+  const gateReason =
+    blocked && blockedStage ? GATE_REASONS[blocked.reason] : undefined;
+  if (gateReason && blockedStage) text = withGate(text, blockedStage);
   const files = {
     ...(options.files ?? SAMPLE_FILES),
     ...(root === undefined ? {} : { [root]: text }),
@@ -357,7 +420,15 @@ export async function startRealServer(
     forOutput && blockedStage
       ? { stage: blockedStage, output: BLOCKED_OUTPUT.name }
       : behavior.unwrittenOutput;
+  const gates = gateStages(text);
   const entries = stages.map((stage, index) => {
+    // A gate is left to the route, which a test answers.
+    if (gates.has(stage)) {
+      return [
+        stage,
+        stage === blockedStage && gateReason ? gateReason : { defer: true },
+      ];
+    }
     const stop =
       blocked && index === Math.min(blocked.stage, stages.length - 1)
         ? BLOCKING_REPLY[blocked.reason]

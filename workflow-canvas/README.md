@@ -794,6 +794,11 @@ To run the HTTP tests of the stub against the real server, set `WC_SERVER_BIN` t
 WC_SERVER_BIN=/path/to/konductor npx vitest run stub-api
 ```
 
+Build the binary with the `preview-slice-5` feature (`cargo build --features preview-slice-5` in `cli/konductor-rs`), so that
+it reads the gate keys and the gate cases of the suite run. A binary without it serves the `agent` kind of stage only, and those
+cases fail. The gate cases give the fake harness an entry that defers each gate to the route, and moving time waits for a run
+that waits for a person.
+
 The real-server suite needs the `flock(1)` program on the host, which the clock of the tests uses to see that the server
 has given the workspace lock back. Linux has it, and a stock macOS does not.
 

@@ -38,7 +38,7 @@ pub mod yaml;
 pub use check::{check_text, Checked};
 pub use diagnostic::{Code, Diagnostic, Severity};
 pub use keys::{is_honored, Slice, BUILD_SLICE, SKIPPED_SLICES};
-pub use model::{Gate, GateKind, Workflow, GATES_NOT_RUN};
+pub use model::{Gate, GateKind, Workflow};
 pub use prompt::{
     rendered_runner_prompt_in_pass, runner_prompt, stage_prompt, stage_prompt_in_pass,
     RepeatContext,

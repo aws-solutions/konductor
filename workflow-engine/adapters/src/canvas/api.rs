@@ -8,11 +8,13 @@ use std::fs;
 use std::io::Write;
 use std::sync::atomic::Ordering;
 
+use workflow_core::events::{kept_gates, KeptGate};
 use workflow_core::input::{is_blank, is_command_like, InputRefusal, StageInputs, MAX_INPUT_BYTES};
 use workflow_core::json::Json;
 use workflow_core::limits::{
     MAX_FILE_BYTES, MAX_GOAL_CHARS, MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS, MAX_STAGES,
 };
+use workflow_core::model::GateKind;
 use workflow_core::ports::{Claim, Clock, LockRecord, PortError, RunLock, RunStore};
 use workflow_core::rules::{
     code_points, decode_file, is_name, path_problem, MAX_SERVED_OUTPUTS, MAX_SERVED_PATH_BYTES,
@@ -38,6 +40,7 @@ use crate::run_lock::FileRunLock;
 use crate::run_store::{FileRunStore, RUNS_DIR};
 use crate::stop::{holder, StopMarker, STOP_FILE};
 
+use super::answers::{Body, Refusal, TAKE_WAIT};
 use super::{Active, OpenRoot, Root, Shared, StartRefusal, StartRequest, TrustAnswer, TrustState};
 
 /// A refusal, with the status and fields that go with its code.
@@ -85,6 +88,7 @@ impl ApiError {
                 400,
                 "A typed message may not start with `/` or hold an `@` that does not follow a letter or digit.",
             ),
+            "not_waiting" => (409, "The stage is not waiting for an answer."),
             "no_workflow_open" => (409, "No workflow is open. Open or create one first."),
             "harness_unavailable" => (409, "The harness is not available."),
             "trust_required" => (409, CANNOT_ASK_MESSAGE),
@@ -100,6 +104,7 @@ impl ApiError {
             ),
             "too_large" => (413, "The request body is too large."),
             "invalid_workflow" => (422, "The workflow has errors."),
+            "bad_answer" => (422, "The answer is not valid for this gate."),
             "bad_params" => (422, "The run needs a goal."),
             "not_available" => (422, "This library workflow is not available yet."),
             _ => (500, "The server could not read or write its files."),
@@ -308,7 +313,6 @@ pub fn get_workflow(shared: &Shared, names: &[String]) -> Result<Reply, ApiError
         }
         RootFile::There { bytes, text } => {
             let checked = check(root, &target, &text);
-            refuse_gates(&checked)?;
             // The file as `startRun` reads it: the same text, folder and scope, so the same hash.
             let found = Found {
                 scope: root.scope,
@@ -326,17 +330,6 @@ pub(super) fn too_large_text(text: &str) -> Result<(), ApiError> {
         return Err(ApiError::new("too_large").message("The workflow text is too large."));
     }
     Ok(())
-}
-
-/// A valid workflow that has a gate is refused where this build would show or run it: no step runs a gate in this build, and
-/// the contract has no code for the refusal, so it reuses `not_available`, the code of a planned library entry.
-pub(super) fn refuse_gates(checked: &Checked) -> Result<(), ApiError> {
-    match &checked.workflow {
-        Some(workflow) if checked.is_valid() && workflow.has_gate() => {
-            Err(ApiError::new("not_available").message(workflow_core::GATES_NOT_RUN))
-        }
-        _ => Ok(()),
-    }
 }
 
 pub(super) fn invalid(checked: &Checked) -> ApiError {
@@ -359,7 +352,6 @@ pub fn check_workflow(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
     let (root, target) = writable_name(&current, name)?;
     too_large_text(&text)?;
     let checked = check(root, &target, &text);
-    refuse_gates(&checked)?;
     ok(check_response(&checked, &text))
 }
 
@@ -393,7 +385,6 @@ pub(super) fn save_workflow_with(
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
-    refuse_gates(&checked)?;
     before_lock();
     let _one_save = shared
         .saves
@@ -627,7 +618,6 @@ pub(super) fn start_run_with(
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
-    refuse_gates(&checked)?;
     // The params against the declaration, and the rendered prompts, come before trust: a refused call reveals nothing
     // about the state of a run.
     let workflow = checked
@@ -644,6 +634,7 @@ pub(super) fn start_run_with(
         prepared: &prepared,
         events: &shared.events,
         inputs: &shared.inputs,
+        gates: &shared.gates,
     };
     // A create holds `starts` while it moves the root, so a start of the root that waited for it sees the move here.
     // A Library run does not read the root, so a move does not refuse it.
@@ -782,7 +773,12 @@ fn launch(
 /// The contract's `Run`: the fields of the state document that it names, and no others, so the owner's process id and
 /// a session's process group stay on disk. `store` gives the size of each stage's output file, and `inputs` is the
 /// typed input of this server when it started the run.
-fn run_json(store: &FileRunStore, run: &Run, inputs: Option<&StageInputs>) -> Json {
+fn run_json(
+    store: &FileRunStore,
+    run: &Run,
+    inputs: Option<&StageInputs>,
+    answers_here: bool,
+) -> Json {
     let state = run.to_json();
     let mut out = Json::object();
     for key in [
@@ -805,7 +801,7 @@ fn run_json(store: &FileRunStore, run: &Run, inputs: Option<&StageInputs>) -> Js
     }
     out.insert(
         "stages",
-        stages_json(store, run, state.get("stages"), inputs),
+        stages_json(store, run, state.get("stages"), inputs, answers_here),
     );
     out
 }
@@ -813,13 +809,22 @@ fn run_json(store: &FileRunStore, run: &Run, inputs: Option<&StageInputs>) -> Js
 /// The `stages` of a run: each stage as the state keeps it, plus `outputs`, the paths its result reported, and
 /// `output_bytes`, the size of the output file of its newest pass when it kept one. A stage that has not passed has no
 /// paths. A stage that takes a typed message now also has `input_open`, and `input_ends_at` when its harness said when
-/// its time limit ends.
+/// its time limit ends. Every stage has its `kind`, read from the workflow the run kept, and a gate that waits has what its
+/// form draws from. `answers_here` is whether this server started the run, so it can take the answer.
 fn stages_json(
     store: &FileRunStore,
     run: &Run,
     kept: Option<&Json>,
     inputs: Option<&StageInputs>,
+    answers_here: bool,
 ) -> Json {
+    // A run whose copy cannot be read has no gate to show, and every stage of it reads as an agent stage.
+    let gates = store
+        .read_workflow(&run.run_id)
+        .ok()
+        .flatten()
+        .map(|text| kept_gates(&text))
+        .unwrap_or_default();
     let mut stages = Json::object();
     for (index, stage) in run.stages.iter().enumerate() {
         let mut entry = kept
@@ -831,6 +836,14 @@ fn stages_json(
             .map(|p| Json::str(p))
             .collect();
         entry.insert("outputs", Json::Array(paths));
+        let gate = gates.get(&stage.name);
+        entry.insert(
+            "kind",
+            Json::str(gate.map_or("agent", |gate| gate.kind.key())),
+        );
+        if let (Some(gate), StageStatus::Waiting) = (gate, stage.status) {
+            add_form(&mut entry, gate, answers_here);
+        }
         if let Some(bytes) =
             store.stage_output_size(&run.run_id, index, &stage.name, stage.iteration)
         {
@@ -845,6 +858,36 @@ fn stages_json(
         stages.insert(&stage.name, entry);
     }
     stages
+}
+
+/// What the form of a waiting gate draws from: the instruction, the outcome, the questions of an input or the note path of
+/// a review, and whether this server can take the answer.
+fn add_form(entry: &mut Json, gate: &KeptGate, answers_here: bool) {
+    entry.insert("answer_open", Json::Bool(answers_here));
+    entry.insert("instruction", Json::str(&gate.instruction));
+    if let Some(outcome) = &gate.outcome {
+        entry.insert("outcome", Json::str(outcome));
+    }
+    match gate.kind {
+        GateKind::Input => {
+            let questions = gate
+                .outputs
+                .iter()
+                .map(|(name, path)| {
+                    let mut question = Json::object();
+                    question.insert("name", Json::str(name));
+                    question.insert("path", Json::str(path));
+                    question
+                })
+                .collect();
+            entry.insert("questions", Json::Array(questions));
+        }
+        GateKind::Review => {
+            if let Some((_, path)) = gate.outputs.first() {
+                entry.insert("note_path", Json::str(path));
+            }
+        }
+    }
 }
 
 /// The paths a stage is shown with: what its result reported once it passed, and none before. A path that breaks the
@@ -991,7 +1034,7 @@ pub fn get_run(shared: &Shared, run_id: &str) -> Result<Reply, ApiError> {
         .ok_or_else(missing)?;
     let run = settled(shared, &mut store, run)?.ok_or_else(missing)?;
     let inputs = shared.inputs.for_run(&run.run_id);
-    let mut answer = run_json(&store, &run, Some(&inputs));
+    let mut answer = run_json(&store, &run, Some(&inputs), started_here(shared, run_id));
     if let Some(params) = kept_params(&store, run_id) {
         answer.insert("params", params);
     }
@@ -1190,7 +1233,6 @@ pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, A
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
-    refuse_gates(&checked)?;
     let workflow = checked
         .workflow
         .clone()
@@ -1227,6 +1269,7 @@ pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, A
         prepared: &prepared,
         events: &shared.events,
         inputs: &shared.inputs,
+        gates: &shared.gates,
     };
     let workflow = &prepared.workflow;
     let unchanged = || {
@@ -1373,6 +1416,110 @@ pub(super) fn send_stage_input_with(
     }
 }
 
+/// The body of `answerStage`, by shape: a review has `decision` and may have `note`, and an input has `answers`. A body
+/// with neither, with both, with another key, or with a value of another type is `bad_request`, so it is refused before
+/// any run is looked at.
+fn read_answer(body: &Json) -> Result<Body, ApiError> {
+    let bad = || ApiError::new("bad_request");
+    let Json::Object(map) = body else {
+        return Err(bad());
+    };
+    if map
+        .keys()
+        .any(|key| !matches!(key.as_str(), "decision" | "note" | "answers"))
+    {
+        return Err(bad());
+    }
+    match (map.get("decision"), map.get("answers")) {
+        (Some(Json::Str(decision)), None) => Ok(Body::Review {
+            decision: decision.clone(),
+            note: text_of(body, "note")?,
+        }),
+        (None, Some(Json::Object(answers))) if !map.contains_key("note") => {
+            let mut texts = BTreeMap::new();
+            for (name, text) in answers {
+                let Json::Str(text) = text else {
+                    return Err(bad());
+                };
+                texts.insert(name.clone(), text.clone());
+            }
+            Ok(Body::Input { answers: texts })
+        }
+        _ => Err(bad()),
+    }
+}
+
+/// How long the answer waits for the run to leave the gate once the owner took the answer, so that the run it gives is the
+/// run after the gate and not before it.
+const AFTER_TAKEN: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// `answerStage`: the body, the run, the stage, the server that started the run, whether the stage waits, the shape of
+/// its kind, and then the answer, in that order. The text goes to the owner of the run and to the files that the gate
+/// declares, and nowhere else: no answer of this route, no log line, no event and no state holds it.
+pub fn answer_stage(
+    shared: &Shared,
+    run_id: &str,
+    stage: &str,
+    body: &Json,
+) -> Result<Reply, ApiError> {
+    let body = read_answer(body)?;
+    let missing = || ApiError::new("not_found").message("There is no run with this id.");
+    if !is_run_id(run_id) {
+        return Err(missing());
+    }
+    let Some(mut store) = shared.store().map_err(io_error)? else {
+        return Err(missing());
+    };
+    let run = read_run(&store, run_id)
+        .map_err(io_error)?
+        .ok_or_else(missing)?;
+    // The dead-owner rule first, so a run whose owner is gone reads as halted and is not waiting.
+    let run = settled(shared, &mut store, run)?.ok_or_else(missing)?;
+    if !run.stages.iter().any(|known| known.name == stage) {
+        return Err(ApiError::new("not_found").message("The run has no stage with this name."));
+    }
+    let waits = |run: &Run| {
+        run.stages
+            .iter()
+            .any(|known| known.name == stage && known.status == StageStatus::Waiting)
+    };
+    // A run that has ended has nothing to answer, whoever started it. A live run that another program started is that
+    // program's to answer.
+    if !started_here(shared, run_id) {
+        return Err(if run.status.is_live() {
+            ApiError::new("not_this_server")
+                .message("This server did not start the run, so it cannot answer its gate.")
+        } else {
+            ApiError::new("not_waiting")
+        });
+    }
+    if !waits(&run) {
+        return Err(ApiError::new("not_waiting"));
+    }
+    shared
+        .gates
+        .offer(run_id, stage, body, TAKE_WAIT)
+        .map_err(|refusal| match refusal {
+            Refusal::NotWaiting => ApiError::new("not_waiting"),
+            Refusal::Shape => ApiError::new("bad_request"),
+            Refusal::Answer => ApiError::new("bad_answer"),
+        })?;
+    // The owner has the answer and is writing the files. The run is read again once it has left the gate.
+    let until = std::time::Instant::now() + AFTER_TAKEN;
+    let mut after = run;
+    loop {
+        let read = read_run(&store, run_id).map_err(io_error)?;
+        if let Some(run) = read {
+            after = run;
+        }
+        if !waits(&after) || std::time::Instant::now() >= until {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    ok(wrap(shared, &store, &after))
+}
+
 /// How many runs `listRuns` gives when `limit` is left out, and the most it gives.
 const DEFAULT_RUNS: usize = 50;
 const MAX_RUNS: usize = 200;
@@ -1507,7 +1654,10 @@ pub fn list_runs(shared: &Shared, limits: &[String]) -> Result<Reply, ApiError> 
 fn wrap(shared: &Shared, store: &FileRunStore, run: &Run) -> Json {
     let inputs = shared.inputs.for_run(&run.run_id);
     let mut body = Json::object();
-    body.insert("run", run_json(store, run, Some(&inputs)));
+    body.insert(
+        "run",
+        run_json(store, run, Some(&inputs), started_here(shared, &run.run_id)),
+    );
     body
 }
 
