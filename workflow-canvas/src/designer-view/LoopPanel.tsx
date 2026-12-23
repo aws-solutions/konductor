@@ -26,6 +26,8 @@ const DEFAULT_PASSES = 3;
 
 const NONE = '';
 const OFF_REASON = 'Pick a stage for on_fail first.';
+const HALT_ONLY =
+  'A person decides a review, so a run cannot go on past a rejection.';
 const RANGE_ERROR = `A whole number from ${MIN_PASSES} to ${MAX_PASSES}.`;
 
 /**
@@ -125,7 +127,13 @@ export function LoopPanel({
         label="on_exhausted"
         description="What the run does when the last pass fails."
         constraintText={
-          disabled === true ? undefined : loop ? undefined : OFF_REASON
+          disabled === true
+            ? undefined
+            : !loop
+              ? OFF_REASON
+              : haltOnly === true
+                ? HALT_ONLY
+                : undefined
         }
       >
         <SegmentedControl

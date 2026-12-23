@@ -414,7 +414,10 @@ export function StageNode({ id, data }: NodeProps<FlowNode<StageGraphNode>>) {
             {data.agent} · {data.harness}
           </div>
         ) : (
-          <div className="wf-node-sub" title={GATE_WORDS[data.gate]}>
+          <div
+            className="wf-node-sub"
+            title={`${GATE_WORDS[data.gate]} · waits for a person`}
+          >
             {GATE_WORDS[data.gate]} · waits for a person
           </div>
         )}

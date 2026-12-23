@@ -87,6 +87,11 @@ describe('the loop controls of a review', () => {
     const buttons = [...container.querySelectorAll('button')];
     const choice = buttons.find((button) => button.textContent === 'continue');
     expect(choice?.hasAttribute('disabled')).toBe(true);
+    expect(
+      screen.getByText(
+        'A person decides a review, so a run cannot go on past a rejection.',
+      ),
+    ).toBeTruthy();
   });
 
   it('offers continue as well for any other stage with a loop', () => {
@@ -100,5 +105,6 @@ describe('the loop controls of a review', () => {
     const buttons = [...container.querySelectorAll('button')];
     const choice = buttons.find((button) => button.textContent === 'continue');
     expect(choice?.hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByText(/A person decides a review/)).toBeNull();
   });
 });
