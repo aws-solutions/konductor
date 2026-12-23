@@ -134,7 +134,8 @@
     {
       "id": "20b", "title": "re-freeze 4 skills from e2501685f (michael21)", "checkout": "skill-review-against", "script": "bench/ops/workspace/run-skill-review.sh",
       "args": ["--set", "michael21", "--against", "e2501685f", "{caps}"], "planArgs": ["--set", "michael21", "--against", "e2501685f", "--dry-run"],
-      "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 120, "unit": "credits" }], "approved": "owner 12-08 release freeze"
+      "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 120, "unit": "credits" }], "approved": "owner 12-08 release freeze",
+      "superseded": "by row 71b (owner ruling 12-22): its 4 skills were re-authored by D-475 with the vote and signed and frozen by the owner in f32347a21 (12-21); a re-freeze from e2501685f would redo that work on older text"
     },
     {
       "id": "45b", "title": "rewrite 23 stale skills (d-rewrite) from e2501685f", "checkout": "skill-review-against", "script": "bench/ops/workspace/run-skill-review.sh",
@@ -160,7 +161,8 @@
     {
       "id": "47b", "title": "review 2 skills (group-g) from e2501685f", "checkout": "skill-review-against", "script": "bench/ops/workspace/run-skill-review.sh",
       "args": ["--set", "group-g", "--against", "e2501685f", "{caps}"], "planArgs": ["--set", "group-g", "--against", "e2501685f", "--dry-run"],
-      "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 60, "unit": "credits" }], "approved": "owner 12-08 release freeze"
+      "caps": [{ "via": "arg", "flag": "--cap-credits", "value": 60, "unit": "credits" }], "approved": "owner 12-08 release freeze",
+      "superseded": "by rows 71 and 71b (owner ruling 12-22): adversarial-design-review and doc-accuracy-analyzer were re-authored by D-475 part 1 (row 71, run with 71b) and signed and frozen by the owner in f32347a21 (12-21); a review from e2501685f would redo that work on older text"
     },
     {
       "id": "21a", "title": "plant scenario generator pilot, conveyor (20 cases)", "checkout": "gen-pilot", "pinned": true, "script": "bench/ops/workspace/run-plant-generator-pilot.sh",

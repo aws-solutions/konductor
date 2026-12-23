@@ -115,6 +115,12 @@ test('rows 71 and 71b (D-475) carry the owner\'s 12-18 approval: part 1, then pa
   assert.deepEqual(b.each, [2, 3, 4].map((p, i) => ['--set', `d475-${p}`, '--vote', ...(p === 2 ? redo : []), '--cap-credits', String([2350, 2700, 2750][i])]));
   assert.deepEqual(b.caps, [{ via: 'fixed', value: 2750, unit: 'credits' }]);
   assert.match(by('45b').superseded, /rows 71 and 71b/);
+  // 12-22 (owner ruling): 20b and 47b would redo baselines D-475 already re-authored and the owner signed (f32347a21).
+  for (const id of ['20b', '47b']) {
+    assert.match(by(id).superseded, /71b/, id);
+    assert.match(by(id).superseded, /f32347a21/, id);
+    assert.ok(by(id).script, `${id} keeps its start line, so the record stays readable`);
+  }
   assert.deepEqual(by('56-b3').needs, ['66', '71b']);
   // 12-21: row 72a (approved 20:26) runs after 56-b3.
   assert.deepEqual(loadRegistry(REAL_ROWS).order, ['70', '71', '71b', '66', '67', '56-b3', '72a']);
