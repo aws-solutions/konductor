@@ -385,6 +385,18 @@ describe('the answer route', () => {
     expect(good.status).toBe(200);
   });
 
+  it('is 413 for a body over 256 KiB, which is read no further, and keeps waiting', async () => {
+    const runId = await waiting(stub());
+    const reply = await answer(stub(), runId, 'approve', {
+      decision: 'approve',
+      note: 'x'.repeat(300 * 1024),
+    });
+    expectError(reply, 413, 'too_large');
+    expect((await runOf(stub(), runId)).stages['approve']?.status).toBe(
+      'waiting',
+    );
+  });
+
   it('asks for the token, its own Host and Origin, and a POST', async () => {
     const runId = await waiting(stub());
     const path = `/api/runs/${runId}/stages/approve/answer`;

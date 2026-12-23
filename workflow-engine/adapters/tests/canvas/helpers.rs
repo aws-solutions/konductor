@@ -371,7 +371,10 @@ impl RunEntry for TestEntry {
             .collect();
         let taps = request.events.taps(&run_id, names);
         // A gate waits for the route, as it does in `flow view`.
-        let mut answers = request.gates.for_run(&run_id, None);
+        let mut answers = request
+            .gates
+            .for_run(&run_id, None)
+            .with_stop(StopMarker::of_run(&self.project, &run_id));
         let hold = self.hold.clone();
         let live = self.live.clone();
         let typed = self.typed.lock().unwrap().clone();

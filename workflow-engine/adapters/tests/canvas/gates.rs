@@ -517,6 +517,9 @@ fn a_stop_ends_the_wait_and_a_late_answer_is_409_and_writes_no_file() {
     let run_id = start_at_gate(&f, REVIEW);
     let stopped = call(&f, "POST", &format!("/api/runs/{run_id}/stop"), Some("{}"));
     assert_eq!(stopped.status, 202, "{}", stopped.body);
+    // The stop came first, so an answer that follows at once is late, and it writes no file.
+    let in_flight = answer(&f, &run_id, "approve", "{\"decision\":\"approve\"}");
+    assert_eq!(code_of(&in_flight), (409, "not_waiting".to_string()));
     let run = wait_for_status(&f, &run_id, "halted");
     assert_eq!(
         text_of(&stage_of(&run, "approve"), "reason").as_deref(),

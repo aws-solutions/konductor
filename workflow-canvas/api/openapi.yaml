@@ -3805,8 +3805,10 @@ paths:
         or holding a control character other than tab and line feed, or a
         format character other than U+200C and U+200D), a `decision` other
         than `approve` or `reject`, a missing or unknown question, or a `note`
-        for a stage with no note path. It answers 200 with the run once the
-        owner has taken the answer. If a stop, or the end of the owner, comes
+        for a stage with no note path. The body is at most 256 KiB, and a
+        larger one is 413 `too_large`. A run that has ended is 409
+        `not_waiting` whoever started it, since it has nothing to answer. It
+        answers 200 with the run once the owner has taken the answer. If a stop, or the end of the owner, comes
         first, the stage has stopped waiting and the answer is 409
         `not_waiting`, which has that one meaning. The owner takes the answer
         or the route withdraws it, under one lock, so an answer is applied or

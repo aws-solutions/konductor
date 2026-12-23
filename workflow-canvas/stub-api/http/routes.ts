@@ -20,6 +20,7 @@ import {
   readStageInputRequest,
   readStopRequest,
 } from './readers.ts';
+import { MAX_ANSWER_BODY_BYTES } from './body.ts';
 import { readLimit, readOutputQuery } from './queries.ts';
 import { followRunEvents, readEventsQuery, type Waiter } from './run-events.ts';
 import type { SessionGate } from './session.ts';
@@ -44,6 +45,8 @@ export interface Operation {
   id: string;
   /** Whether the call needs the session token. */
   secured: boolean;
+  /** The most bytes of a body that the call reads, when it is fewer than the limit of every call. */
+  maxBody?: number;
   handle(call: Call): Reply | Promise<Reply>;
 }
 
@@ -342,6 +345,7 @@ export function buildRoutes(
         POST: {
           id: 'answerStage',
           secured: true,
+          maxBody: MAX_ANSWER_BODY_BYTES,
           handle: ({ params, body }) =>
             ok({
               run: api.answerStage(

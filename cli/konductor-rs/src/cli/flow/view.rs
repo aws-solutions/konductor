@@ -1058,7 +1058,8 @@ impl RunEntry for ViewEntry {
         let gates = request
             .gates
             .for_run(&run_id, self.script.as_ref().map(ScriptAnswers::new))
-            .with_interrupt(Arc::clone(&self.interrupt));
+            .with_interrupt(Arc::clone(&self.interrupt))
+            .with_stop(StopMarker::of_run(root, &run_id));
         let (cwd, home, root) = (self.cwd.clone(), self.home.clone(), root.clone());
         let (choice, script, color) = (self.choice.clone(), self.script.clone(), self.color);
         let interrupt = Arc::clone(&self.interrupt);

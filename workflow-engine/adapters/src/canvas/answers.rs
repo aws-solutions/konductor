@@ -4,11 +4,13 @@
 //! The route and the runner of the run meet in one place, the [`GateBox`]. A gate that waits for a person opens a slot in
 //! it. The route checks an answer against that slot and leaves it there, and the runner takes it at its next look. Both
 //! sides work under one lock, so an answer is applied or refused, never both: the route either sees its answer taken, or
-//! withdraws it. A text that a person typed passes through here to the runner and nowhere else. It is held in memory
-//! until it is taken, and no path, message or log line of this module holds it.
+//! withdraws it. A stop wins over an answer that the runner has not taken: the slot holds the stop marker of its run,
+//! and both sides look at it under the lock before an answer is left or taken. A text that a person typed passes through
+//! here to the runner and nowhere else. It is held in memory until it is taken, and no path, message or log line of this
+//! module holds it.
 
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -18,14 +20,24 @@ use workflow_core::ports::{GateAnswer, GateAnswers, GateAsk, GateOpen, GatePoll}
 use workflow_core::runner::answer_is_good;
 
 use crate::fake_harness::ScriptAnswers;
+use crate::stop::StopMarker;
 
 /// How long the route waits for the runner to take an answer it has left. The runner looks every
-/// [`GATE_LOOK_MS`] milliseconds, so a runner that is alive takes it at once. One that has stopped looking, as when a
-/// stop came first, never does, and the route withdraws the answer after this time.
+/// [`GATE_LOOK_MS`] milliseconds, so a runner that is alive takes it at once. One that has stopped looking never does,
+/// and the route withdraws the answer after this time.
 pub(super) const TAKE_WAIT: Duration = Duration::from_secs(5);
+
+/// An answer that the route has left. `taken` is set by the runner under the lock when it takes the answer, so the route
+/// knows its answer was applied even when the gate has opened again for the next pass by the time the route looks.
+struct Offered {
+    answer: GateAnswer,
+    taken: Arc<AtomicBool>,
+}
 
 /// The gate that waits, with what the route needs to check an answer against it.
 struct Slot {
+    /// Which opening of a gate this is: every opening has its own, so a gate that asks again is another slot.
+    id: u64,
     run_id: String,
     stage: String,
     iteration: u32,
@@ -33,14 +45,23 @@ struct Slot {
     outcome: Option<String>,
     outputs: Vec<(String, String)>,
     /// An answer that the route has left and the runner has not taken.
-    pending: Option<GateAnswer>,
+    pending: Option<Offered>,
     /// Whether the runner has taken an answer. A gate takes one: the first good answer wins.
     answered: bool,
+    /// The marker that asks the run to stop. A slot of a run that was asked to stop takes no answer.
+    stop: Option<StopMarker>,
+}
+
+impl Slot {
+    fn stopped(&self) -> bool {
+        self.stop.as_ref().is_some_and(StopMarker::is_requested)
+    }
 }
 
 struct Inner {
     slot: Mutex<Option<Slot>>,
     changed: Condvar,
+    opened: AtomicU64,
 }
 
 /// The slot that the route and the runner of a run share.
@@ -83,6 +104,7 @@ impl GateBox {
             inner: Arc::new(Inner {
                 slot: Mutex::new(None),
                 changed: Condvar::new(),
+                opened: AtomicU64::new(0),
             }),
         }
     }
@@ -95,6 +117,7 @@ impl GateBox {
             run_id: run_id.to_string(),
             script,
             interrupt: None,
+            stop: None,
         }
     }
 
@@ -105,8 +128,9 @@ impl GateBox {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Checks `body` against the gate that waits, leaves the answer for the runner, and waits until the runner has taken
-    /// it. A stop or the end of the run before that withdraws it, and the answer is [`Refusal::NotWaiting`].
+    /// Checks `body` against the gate that waits, leaves the answer for the runner, and waits up to `wait` until the
+    /// runner has taken it. A stop, the end of the run or the end of the time withdraws it, and the answer is
+    /// [`Refusal::NotWaiting`].
     pub(super) fn offer(
         &self,
         run_id: &str,
@@ -124,6 +148,10 @@ impl GateBox {
                     && !slot.answered
             })
             .ok_or(Refusal::NotWaiting)?;
+        // A run that was asked to stop is not asked for an answer: the stop came first.
+        if slot.stopped() {
+            return Err(Refusal::NotWaiting);
+        }
         let answer = match (slot.gate.kind, body) {
             (GateKind::Review, Body::Review { decision, note }) => {
                 let approve = match decision.as_str() {
@@ -146,22 +174,29 @@ impl GateBox {
         if !answer_is_good(&ask, &answer) {
             return Err(Refusal::Answer);
         }
-        slot.pending = Some(answer);
+        let id = slot.id;
+        let taken = Arc::new(AtomicBool::new(false));
+        slot.pending = Some(Offered {
+            answer,
+            taken: Arc::clone(&taken),
+        });
         self.inner.changed.notify_all();
         let until = Instant::now() + wait;
         loop {
-            match guard.as_mut() {
-                // The runner has taken it.
-                Some(slot) if slot.run_id == run_id && slot.stage == stage && slot.answered => {
-                    return Ok(())
-                }
-                Some(slot) if slot.run_id == run_id && slot.stage == stage => {}
-                // The gate ended, or another one opened, and nobody took the answer.
-                _ => return Err(Refusal::NotWaiting),
+            // Looked at first: a gate that has opened again for the next pass is another slot, and this answer was taken.
+            if taken.load(Ordering::SeqCst) {
+                return Ok(());
+            }
+            // The slot is this one, and the answer is still left. Anything else means it was withdrawn or the gate ended.
+            let mine = guard
+                .as_ref()
+                .is_some_and(|slot| slot.id == id && slot.pending.is_some());
+            if !mine {
+                return Err(Refusal::NotWaiting);
             }
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
-                if let Some(slot) = guard.as_mut() {
+                if let Some(slot) = guard.as_mut().filter(|slot| slot.id == id) {
                     slot.pending = None;
                 }
                 return Err(Refusal::NotWaiting);
@@ -184,6 +219,8 @@ pub struct CanvasAnswers {
     script: Option<ScriptAnswers>,
     /// Set by a signal that ends the server. A gate that waits then ends its wait, as a session ends with the signal.
     interrupt: Option<Arc<AtomicBool>>,
+    /// The marker that asks this run to stop.
+    stop: Option<StopMarker>,
 }
 
 impl CanvasAnswers {
@@ -193,13 +230,19 @@ impl CanvasAnswers {
         self
     }
 
-    /// Closes the slot of this run, if it is the one that is open, and wakes a route that waits on it. A slot whose
-    /// answer was taken stays as it is, so a route that wakes after the runner has gone on still sees its answer taken.
+    /// The marker of the run's stop request, so that a stop wins over an answer that has not been taken.
+    pub fn with_stop(mut self, marker: StopMarker) -> CanvasAnswers {
+        self.stop = Some(marker);
+        self
+    }
+
+    /// Closes the slot of this run, if it is the one that is open, and wakes a route that waits on it. A route knows by
+    /// its own flag whether its answer was taken, so the slot can go.
     fn close(&self) {
         let mut guard = self.shared.lock();
         if guard
             .as_ref()
-            .is_some_and(|slot| slot.run_id == self.run_id && !slot.answered)
+            .is_some_and(|slot| slot.run_id == self.run_id)
         {
             *guard = None;
         }
@@ -222,6 +265,7 @@ impl GateAnswers for CanvasAnswers {
         }
         let mut guard = self.shared.lock();
         *guard = Some(Slot {
+            id: self.shared.inner.opened.fetch_add(1, Ordering::SeqCst),
             run_id: self.run_id.clone(),
             stage: ask.stage.to_string(),
             iteration: ask.iteration,
@@ -230,6 +274,7 @@ impl GateAnswers for CanvasAnswers {
             outputs: ask.outputs.to_vec(),
             pending: None,
             answered: false,
+            stop: self.stop.clone(),
         });
         self.shared.inner.changed.notify_all();
         GateOpen::Wait
@@ -252,10 +297,20 @@ impl GateAnswers for CanvasAnswers {
             else {
                 return GatePoll::Closed;
             };
-            if let Some(answer) = slot.pending.take() {
-                slot.answered = true;
-                self.shared.inner.changed.notify_all();
-                return GatePoll::Answer(answer);
+            if slot.pending.is_some() {
+                // A stop that came first wins: the answer is withdrawn, and the route answers that the stage stopped
+                // waiting.
+                if slot.stopped() {
+                    slot.pending = None;
+                    self.shared.inner.changed.notify_all();
+                    return GatePoll::Pending;
+                }
+                if let Some(offered) = slot.pending.take() {
+                    slot.answered = true;
+                    offered.taken.store(true, Ordering::SeqCst);
+                    self.shared.inner.changed.notify_all();
+                    return GatePoll::Answer(offered.answer);
+                }
             }
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
@@ -290,26 +345,7 @@ mod tests {
         }
     }
 
-    /// Opens a review gate with a note path, as the runner does when the gate starts.
-    fn opened(boxed: &GateBox, run_id: &str) -> CanvasAnswers {
-        let mut answers = boxed.for_run(run_id, None);
-        let gate = Gate {
-            kind: GateKind::Review,
-            instruction: "Look.".to_string(),
-        };
-        let outputs = vec![("note".to_string(), "NOTE.md".to_string())];
-        let ask = GateAsk {
-            stage: "approve",
-            gate: &gate,
-            outcome: None,
-            outputs: &outputs,
-            iteration: 1,
-        };
-        assert_eq!(answers.open(&ask), GateOpen::Wait);
-        answers
-    }
-
-    fn ask() -> (Gate, Vec<(String, String)>) {
+    fn gate() -> (Gate, Vec<(String, String)>) {
         (
             Gate {
                 kind: GateKind::Review,
@@ -319,23 +355,58 @@ mod tests {
         )
     }
 
+    /// Opens a review gate with a note path, as the runner does when the gate starts. `pass` is the iteration.
+    fn open_pass(answers: &mut CanvasAnswers, pass: u32) {
+        let (gate, outputs) = gate();
+        let ask = GateAsk {
+            stage: "approve",
+            gate: &gate,
+            outcome: None,
+            outputs: &outputs,
+            iteration: pass,
+        };
+        assert_eq!(answers.open(&ask), GateOpen::Wait);
+    }
+
+    fn opened(boxed: &GateBox, run_id: &str) -> CanvasAnswers {
+        let mut answers = boxed.for_run(run_id, None);
+        open_pass(&mut answers, 1);
+        answers
+    }
+
+    fn look(answers: &mut CanvasAnswers) -> GatePoll {
+        let (gate, outputs) = gate();
+        let ask = GateAsk {
+            stage: "approve",
+            gate: &gate,
+            outcome: None,
+            outputs: &outputs,
+            iteration: 1,
+        };
+        answers.poll(&ask)
+    }
+
+    /// A folder of its own, so the stop marker of a test is not another test's.
+    fn scratch(label: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "answers-{label}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
     #[test]
     fn an_answer_is_applied_when_the_runner_takes_it() {
         let boxed = GateBox::new();
         let mut answers = opened(&boxed, "r1");
-        let (gate, outputs) = ask();
-        let looking = std::thread::spawn(move || {
-            let ask = GateAsk {
-                stage: "approve",
-                gate: &gate,
-                outcome: None,
-                outputs: &outputs,
-                iteration: 1,
-            };
-            loop {
-                if let GatePoll::Answer(answer) = answers.poll(&ask) {
-                    return answer;
-                }
+        let looking = std::thread::spawn(move || loop {
+            if let GatePoll::Answer(answer) = look(&mut answers) {
+                return answer;
             }
         });
         let offered = boxed.offer("r1", "approve", review(Some("ok")), Duration::from_secs(5));
@@ -358,15 +429,7 @@ mod tests {
             Err(Refusal::NotWaiting)
         );
         // The runner looks afterwards and finds nothing: the answer is gone, not waiting for it.
-        let (gate, outputs) = ask();
-        let ask = GateAsk {
-            stage: "approve",
-            gate: &gate,
-            outcome: None,
-            outputs: &outputs,
-            iteration: 1,
-        };
-        assert_eq!(answers.poll(&ask), GatePoll::Pending);
+        assert_eq!(look(&mut answers), GatePoll::Pending);
     }
 
     #[test]
@@ -388,17 +451,36 @@ mod tests {
     }
 
     #[test]
+    fn an_answer_that_was_taken_is_applied_though_the_gate_has_opened_again_for_the_next_pass() {
+        let boxed = GateBox::new();
+        let mut answers = opened(&boxed, "r1");
+        let route = {
+            let boxed = boxed.clone();
+            std::thread::spawn(move || {
+                boxed.offer("r1", "approve", review(None), Duration::from_secs(5))
+            })
+        };
+        // The runner takes the answer, and the loop asks the same stage again before the route has looked.
+        let taken = loop {
+            if let GatePoll::Answer(answer) = look(&mut answers) {
+                break answer;
+            }
+        };
+        open_pass(&mut answers, 2);
+        assert!(matches!(taken, GateAnswer::Review { approve: true, .. }));
+        assert_eq!(route.join().unwrap(), Ok(()));
+        // The new pass waits for an answer of its own.
+        assert_eq!(look(&mut answers), GatePoll::Pending);
+        assert_eq!(
+            boxed.offer("r1", "approve", review(None), SHORT),
+            Err(Refusal::NotWaiting)
+        );
+    }
+
+    #[test]
     fn the_first_good_answer_wins_and_a_later_one_is_late() {
         let boxed = GateBox::new();
         let mut answers = opened(&boxed, "r1");
-        let (gate, outputs) = ask();
-        let ask = GateAsk {
-            stage: "approve",
-            gate: &gate,
-            outcome: None,
-            outputs: &outputs,
-            iteration: 1,
-        };
         let first = {
             let boxed = boxed.clone();
             std::thread::spawn(move || {
@@ -406,7 +488,7 @@ mod tests {
             })
         };
         let taken = loop {
-            if let GatePoll::Answer(answer) = answers.poll(&ask) {
+            if let GatePoll::Answer(answer) = look(&mut answers) {
                 break answer;
             }
         };
@@ -449,15 +531,54 @@ mod tests {
             boxed.offer("r1", "approve", other_kind, SHORT),
             Err(Refusal::Shape)
         );
-        let (gate, outputs) = ask();
-        let ask = GateAsk {
-            stage: "approve",
-            gate: &gate,
-            outcome: None,
-            outputs: &outputs,
-            iteration: 1,
+        assert_eq!(look(&mut answers), GatePoll::Pending);
+    }
+
+    #[test]
+    fn a_stop_that_came_first_refuses_the_answer_and_leaves_nothing_for_the_runner() {
+        let dir = scratch("first");
+        let boxed = GateBox::new();
+        let mut answers = boxed
+            .for_run("r1", None)
+            .with_stop(StopMarker::in_run_dir(&dir));
+        open_pass(&mut answers, 1);
+        std::fs::write(dir.join("stop"), "").unwrap();
+        let started = Instant::now();
+        assert_eq!(
+            boxed.offer("r1", "approve", review(None), Duration::from_secs(5)),
+            Err(Refusal::NotWaiting)
+        );
+        assert!(started.elapsed() < Duration::from_secs(4));
+        assert_eq!(look(&mut answers), GatePoll::Pending);
+    }
+
+    #[test]
+    fn a_stop_that_lands_while_an_answer_is_in_flight_wins_over_it() {
+        let dir = scratch("flight");
+        let boxed = GateBox::new();
+        let mut answers = boxed
+            .for_run("r1", None)
+            .with_stop(StopMarker::in_run_dir(&dir));
+        open_pass(&mut answers, 1);
+        let route = {
+            let boxed = boxed.clone();
+            std::thread::spawn(move || {
+                boxed.offer("r1", "approve", review(None), Duration::from_secs(5))
+            })
         };
-        assert_eq!(answers.poll(&ask), GatePoll::Pending);
+        // The answer is left, and the stop lands before the runner looks.
+        while boxed
+            .lock()
+            .as_ref()
+            .is_some_and(|slot| slot.pending.is_none())
+        {
+            std::thread::yield_now();
+        }
+        std::fs::write(dir.join("stop"), "").unwrap();
+        let started = Instant::now();
+        assert_eq!(look(&mut answers), GatePoll::Pending);
+        assert_eq!(route.join().unwrap(), Err(Refusal::NotWaiting));
+        assert!(started.elapsed() < Duration::from_secs(4));
     }
 
     #[test]
@@ -465,15 +586,7 @@ mod tests {
         let boxed = GateBox::new();
         let flag = Arc::new(AtomicBool::new(false));
         let mut answers = opened(&boxed, "r1").with_interrupt(Arc::clone(&flag));
-        let (gate, outputs) = ask();
-        let ask = GateAsk {
-            stage: "approve",
-            gate: &gate,
-            outcome: None,
-            outputs: &outputs,
-            iteration: 1,
-        };
         flag.store(true, Ordering::SeqCst);
-        assert_eq!(answers.poll(&ask), GatePoll::Interrupted);
+        assert_eq!(look(&mut answers), GatePoll::Interrupted);
     }
 }

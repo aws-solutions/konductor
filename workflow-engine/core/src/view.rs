@@ -9,7 +9,7 @@ use crate::check::Checked;
 use crate::diagnostic::Diagnostic;
 use crate::json::Json;
 use crate::keys::{is_honored, Slice, BUILD_SLICE};
-use crate::limits::{MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS};
+use crate::limits::{MAX_GATE_TEXT_CHARS, MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS};
 use crate::model::{Check, Param, ParamType, Workflow};
 use crate::rules::{NAME, PATH_PATTERN, RESERVED_STAGE_NAMES};
 use crate::source_map::SourceMap;
@@ -254,15 +254,12 @@ fn keys(names: &[&str]) -> Json {
     Json::Array(names.iter().map(|name| Json::str(name)).collect())
 }
 
-/// The most characters of the instruction of a gate.
-const MAX_INSTRUCTION_CHARS: usize = 2048;
-
 /// The fields of a gate: its name, the key that names its kind and holds its instruction, and an outcome. The key comes
 /// right after `name`, where `agent` is for an agent stage.
 fn gate_fields(kind: &str, mut name: Json, outcome: Json) -> Json {
     let mut instruction = field(kind, "text", true);
     instruction.insert("min_length", Json::number(1));
-    instruction.insert("max_length", Json::number(MAX_INSTRUCTION_CHARS));
+    instruction.insert("max_length", Json::number(MAX_GATE_TEXT_CHARS));
     name.insert("reserved", keys(&RESERVED_STAGE_NAMES));
     Json::Array(vec![name, instruction, outcome])
 }
