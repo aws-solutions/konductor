@@ -526,11 +526,12 @@ export function StagePanel({
                   isGate={
                     stage.waiting === true ||
                     gateKindOf(stage) !== undefined ||
-                    gateKindOf(
-                      workflow.stages.find(
-                        (declared) => declared.name === stage.name,
-                      ) ?? {},
-                    ) !== undefined
+                    (ofThisRun &&
+                      gateKindOf(
+                        workflow.stages.find(
+                          (declared) => declared.name === stage.name,
+                        ) ?? {},
+                      ) !== undefined)
                   }
                 />
               ),

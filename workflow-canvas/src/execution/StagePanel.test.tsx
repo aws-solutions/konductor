@@ -185,6 +185,23 @@ describe('StagePanel', () => {
     expect(screen.queryByTestId('run-harness-output')).toBeNull();
   });
 
+  it('keeps the harness for a stage that the saved file declares a gate, when the run is not of that file', () => {
+    const gateView: WorkflowView = {
+      ...HELLO_VIEW,
+      stages: HELLO_VIEW.stages.map((stage) =>
+        stage.name === 'draft' ? { ...stage, kind: 'human_review' } : stage,
+      ),
+    };
+
+    renderPanel({
+      stage: stageOf({ status: 'passed' }),
+      workflow: gateView,
+      ofThisRun: false,
+    });
+
+    expect(tiles().join(' ')).toContain('Harness');
+  });
+
   it('shows no agent or harness line for a gate, which has no agent', () => {
     const gateView: WorkflowView = {
       ...HELLO_VIEW,

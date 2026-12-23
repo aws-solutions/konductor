@@ -610,7 +610,11 @@ export function RunsView({
     !isLive && gateOffered(gate !== undefined, follow.status.kind, !over)
       ? gateAttention(run, true)
       : undefined;
-  const askedKey = asked === undefined ? undefined : `${opened}:${asked.stage}`;
+  const askedStage = run?.stages.find((stage) => stage.name === asked?.stage);
+  const askedKey =
+    asked === undefined
+      ? undefined
+      : `${opened}:${asked.stage}:${askedStage?.iteration ?? 1}`;
   const announce = useRef(onAnnounce);
   announce.current = onAnnounce;
   useEffect(() => {
