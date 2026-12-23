@@ -603,6 +603,10 @@ function gateFieldsOf(
   }
   if (waiting) {
     // The contract gives every waiting stage `wait_ends_at`, `answer_open` and `instruction`, and a waiting `human_input` its `questions`.
+    // Only a gate waits for a person.
+    if (kind !== 'human_review' && kind !== 'human_input') {
+      throw new ApiError(BAD_REPLY, 200);
+    }
     const needs = [endsAt, answerOpen, instruction];
     if (kind === 'human_input') needs.push(questions);
     if (needs.some((field) => field === undefined)) {
