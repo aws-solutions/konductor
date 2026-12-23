@@ -148,7 +148,11 @@ export function kindChangeBlocker(
   const draft = setKind(state.draft, id, kind);
   if (draft === state.draft) return undefined;
   const written = writtenDraft({ ...state, draft });
-  return written.ok ? undefined : written.reason;
+  if (written.ok) return undefined;
+  // Every refusal of a change of kind points to the YAML tab.
+  return written.reason.includes('YAML tab')
+    ? written.reason
+    : 'The editor cannot change the kind of a stage in this file. Change it in the YAML tab.';
 }
 
 /**

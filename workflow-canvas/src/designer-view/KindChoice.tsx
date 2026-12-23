@@ -106,6 +106,10 @@ export function KindChoice({
             <Box>
               This takes out of the stage {clearedBy(kind, asked).join(', ')}.
             </Box>
+            <Box>
+              A prompt of another stage that reads its outputs fails the check
+              until you change it.
+            </Box>
             {asked === 'agent' && <Box>Pick its agent before you save.</Box>}
             {asked === 'human_input' && (
               <Box>It then starts with an answer file named for the stage.</Box>

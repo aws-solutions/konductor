@@ -4110,6 +4110,7 @@ describe('DesignView, the kind of a stage and new gates', () => {
 
     expect(screen.getByText('Make scope a Human review?')).toBeTruthy();
     expect(document.body.textContent).toContain('its outputs');
+    expect(document.body.textContent).toContain('reads its outputs');
     // Nothing is written until the question is answered.
     expect(textOf(editorOf().state)).toBe(GATES_TEXT);
 

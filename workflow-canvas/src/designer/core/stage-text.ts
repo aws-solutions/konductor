@@ -322,12 +322,20 @@ const simpleValue = (value: string, flow = false) =>
 
 function understood(item: Item, column: number): boolean {
   let under: string | undefined;
+  let promptIndent: number | undefined;
+  let digit = 0;
   for (let i = item.lead; i < item.lines.length; i += 1) {
     const text = item.lines[i]!.text;
     if (BLANK.test(text)) continue;
     if (COMMENT.test(text) && under !== 'prompt') return false;
     if (i > item.lead && indentOf(item.lines[i]!).length > column) {
-      if (under === 'prompt') continue;
+      if (under === 'prompt') {
+        // The text of a block scalar sits at one indent: a line less deep ends the block, so it is no text of it.
+        const indent = indentOf(item.lines[i]!).length;
+        promptIndent ??= digit ? column + digit : indent;
+        if (indent < promptIndent) return false;
+        continue;
+      }
       const row = text.trim();
       const fits =
         ((under === 'outputs' || under === 'done_when') &&
@@ -349,6 +357,8 @@ function understood(item: Item, column: number): boolean {
     // The prompt may be a block scalar, which the Designer writes for a prompt of several lines.
     if (found[1] === 'prompt' && /^[|>][-+0-9]*$/.test(found[2] ?? '')) {
       under = 'prompt';
+      promptIndent = undefined;
+      digit = Number(/[0-9]/.exec(found[2]!)?.[0] ?? 0);
       continue;
     }
     const structured = ['outputs', 'done_when'].includes(found[1]!);

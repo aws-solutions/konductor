@@ -410,6 +410,12 @@ stages:
       AGENT_BACK,
     ],
     [
+      'a comment line less deep than the text of a block prompt',
+      '  - name: draft\n    agent: k-developer\n    prompt: |\n      Write\n     # owner\n',
+      DRAFT,
+      REVIEW,
+    ],
+    [
       'an item written as a flow map',
       '  - {name: draft, agent: k-developer}\n',
       DRAFT,
