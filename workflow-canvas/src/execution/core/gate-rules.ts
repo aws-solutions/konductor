@@ -97,7 +97,7 @@ export const GATE_TABLE = {
     note_path: 'forbidden',
   },
   eventWaiting: { wait_ends_at: 'required' },
-  eventIdle: { wait_ends_at: 'forbidden' },
+  eventIdle: { wait_ends_at: 'allowed' },
 } as const satisfies Record<string, GateRow>;
 
 /** The row for a stage of a read: a waiting stage must be a gate, and only a gate waits. */

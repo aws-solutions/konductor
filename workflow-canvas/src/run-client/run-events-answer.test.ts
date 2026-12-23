@@ -152,6 +152,14 @@ describe('parseRunEventsAnswer', () => {
     ).toBeUndefined();
   });
 
+  it('reads a stage that does not wait whose event keeps a wait end, and drops it', () => {
+    const [event] = parseRunEventsAnswer(
+      one({ ...STAGE, status: 'passed', wait_ends_at: '2026-10-24T05:12:05Z' }),
+    )!.events;
+
+    expect(event).not.toHaveProperty('wait_ends_at');
+  });
+
   it('refuses a wait end that is not a time on a stage that does not wait', () => {
     expect(
       parseRunEventsAnswer(
