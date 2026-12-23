@@ -243,15 +243,15 @@ function edited(
       changes.push([key, before[key], after[key]]);
   }
   const was = instructionOf(before);
-  const now = instructionOf(after);
+  const later = instructionOf(after);
   if (
     before.kind !== undefined &&
     before.kind === after.kind &&
     was !== undefined &&
-    now !== undefined &&
-    was !== now
+    later !== undefined &&
+    was !== later
   ) {
-    changes.push([before.kind, was, now]);
+    changes.push([before.kind, was, later]);
   }
   for (const [key, from, to] of changes) {
     const field = fieldOf(item, column, key, from);
