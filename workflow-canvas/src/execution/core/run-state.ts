@@ -150,6 +150,13 @@ function stageWith(
   reported: RunStageState | undefined,
 ): FollowedStage {
   if (reported === undefined) return stage;
+  // A read of an earlier pass says nothing of a stage that waits on a later one.
+  if (
+    stage.waiting === true &&
+    (reported.iteration ?? 1) < (stage.iteration ?? 1)
+  ) {
+    return stage;
+  }
   const gate = gateOf(stage, reported);
   // A read with no paths does not take away the ones the events gave.
   const outputs =

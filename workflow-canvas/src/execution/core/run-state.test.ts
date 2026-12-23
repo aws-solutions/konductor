@@ -417,10 +417,9 @@ describe('applyRunState', () => {
         stages: {
           draft: { status: 'passed' },
           review: {
-            status: 'running',
-            waiting: true,
+            status: 'blocked',
+            reason: 'REJECTED',
             iteration: 1,
-            waitEndsAt: 1,
             instruction: 'Old.',
           },
         },
@@ -428,6 +427,7 @@ describe('applyRunState', () => {
     );
 
     expect(read.stages[1]).toMatchObject({
+      status: 'running',
       waiting: true,
       waitEndsAt: Date.parse(ends),
     });

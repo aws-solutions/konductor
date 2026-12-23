@@ -58,7 +58,7 @@ function stageStateOf(seq: number, fields: Fields): RunEvent | undefined {
   // A stage that is `waiting` for a person reads as `running`. Its wait ends at a time of the contract, and one that
   // is there and cannot be read is an event this page does not read.
   const waiting = status === 'waiting';
-  if (waiting && waitEndsAt !== undefined && !isTimestamp(waitEndsAt)) {
+  if (waiting && !isTimestamp(waitEndsAt)) {
     return undefined;
   }
   if (status === 'blocked' && !isText(reason)) return undefined;

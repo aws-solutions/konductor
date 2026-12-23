@@ -2431,6 +2431,7 @@ describe('createNextPorts, a run that waits for a person', () => {
     ['an empty outcome', { outcome: '' }],
     ['an empty note path', { note_path: '' }],
     ['an empty list of questions', { questions: [] }],
+    ['no wait end', { wait_ends_at: undefined }],
     ['no answer_open', { answer_open: undefined }],
     ['no instruction', { instruction: undefined }],
     ['questions on a review', { questions: [{ name: 'a', path: 'A.md' }] }],

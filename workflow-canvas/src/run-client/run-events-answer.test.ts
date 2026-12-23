@@ -141,10 +141,10 @@ describe('parseRunEventsAnswer', () => {
     });
   });
 
-  it('reads a waiting stage that has no end, and refuses one whose end is not a time', () => {
+  it('refuses a waiting stage that has no end or whose end is not a time', () => {
     expect(
-      parseRunEventsAnswer(one({ ...STAGE, status: 'waiting' }))?.events[0],
-    ).toMatchObject({ status: 'running', waiting: true });
+      parseRunEventsAnswer(one({ ...STAGE, status: 'waiting' })),
+    ).toBeUndefined();
     expect(
       parseRunEventsAnswer(
         one({ ...STAGE, status: 'waiting', wait_ends_at: 'soon' }),

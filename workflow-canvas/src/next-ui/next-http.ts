@@ -602,8 +602,8 @@ function gateFieldsOf(
     throw new ApiError(BAD_REPLY, 200);
   }
   if (waiting) {
-    // The contract gives every waiting stage `answer_open` and `instruction`, a waiting `human_input` its `questions`, and a waiting `human_review` its `note_path`.
-    const needs = [answerOpen, instruction];
+    // The contract gives every waiting stage `wait_ends_at`, `answer_open` and `instruction`, and a waiting `human_input` its `questions`.
+    const needs = [endsAt, answerOpen, instruction];
     if (kind === 'human_input') needs.push(questions);
     if (needs.some((field) => field === undefined)) {
       throw new ApiError(BAD_REPLY, 200);
