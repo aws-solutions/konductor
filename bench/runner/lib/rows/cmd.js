@@ -6,6 +6,7 @@
 // or any other paid row is running, or it is done already. Rows come from ops/rows.json; see lib/rows/registry.js.
 
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { loadRegistry, rowsFilePath, checkoutDir } = require('./registry.js');
@@ -164,6 +165,15 @@ function runAll(cmds, ws, deps, continueOn = [], stopped = () => null, seen = {}
     deps.out(`> ${shown(c)}`);
     const from = seen.log ? logSize(seen.log) : 0;
     const r = spawn(c.cmd, c.args, { env: { ...process.env, ...c.env }, stdio: 'inherit', cwd: ws, ...(seen.log ? { log: seen.log } : {}) });
+    // A stage whose shell a signal killed has no status, only r.signal. run-row's own handler cannot have run yet (it
+    // waits for spawnSync to return), so the signal is read here and ends the row (12-23: 56-b3 stamped 'exit 1').
+    const killed = (r.status === null || r.status === undefined) && r.signal ? r.signal : null;
+    if (killed) {
+      const line = seen.log ? stopLine(seen.log, from) : null;
+      seen.signal = killed;
+      seen.stop = `stage ended by ${killed}${line ? `; last output: ${line}` : ''}`;
+      return 128 + (os.constants.signals[killed] || 0);
+    }
     const code = r.status === null || r.status === undefined ? 1 : r.status;
     if (code !== 0 && seen.log) {
       const line = stopLine(seen.log, from);
@@ -207,9 +217,10 @@ function startRow(row, c, cmds, deps, extra = {}) {
     (deps.err || console.error)(`run-row: row ${row.id} stopped: ${error}`);
   } finally {
     for (const [s, h] of handlers) signals.removeListener(s, h);
-    if (signal) exit = 128 + STOP_SIGNALS[signal];
+    const sig = signal || seen.signal;
+    if (sig) exit = 128 + (STOP_SIGNALS[sig] || os.constants.signals[sig] || 0);
     const stop = exit && seen.stop ? { stop: seen.stop } : {};
-    writeRecord(c.ws, row.id, { ...rec, ended: new Date().toISOString(), exit, ...(signal ? { signal } : {}), ...(error ? { error } : {}), ...stop });
+    writeRecord(c.ws, row.id, { ...rec, ended: new Date().toISOString(), exit, ...(sig ? { signal: sig } : {}), ...(error ? { error } : {}), ...stop });
   }
   return exit;
 }

@@ -674,6 +674,32 @@ test('run-row on SIGHUP, SIGINT or SIGTERM starts no further stage and stamps en
   }
 });
 
+// 12-23 10:17: 56-b3's rep 2 items judge ended mid-call and the row stamped 'exit 1 with no STOP line' with no signal.
+// A real signal reaches run-row's handler only after spawnSync returns, too late for the check; spawnSync's own
+// r.signal says the stage's shell was killed. So a stage ended by a signal stops the row, stamped 128 + n and the signal.
+test('run-row stamps a stage killed by a signal its handler never saw: 128 + n, the signal, no further stage', () => {
+  for (const [sig, code] of [['SIGHUP', 129], ['SIGTERM', 143], ['SIGKILL', 137]]) {
+    const s = setUp([row('7', { each: [['a'], ['b']] })]);
+    const ran = [];
+    s.deps.spawn = (cmd, args, o) => { ran.push(args); fs.appendFileSync(o.log, 'x:items:grok:with: score 5.00\n'); return { status: null, signal: sig }; };
+    assert.equal(cmdRunRow({ _: ['7'] }, s.deps), code, sig);
+    assert.equal(ran.length, 1, `${sig}: the second stage is not started`);
+    const rec = record(s.ws, '7');
+    assert.equal(rec.exit, code);
+    assert.equal(rec.signal, sig);
+    assert.equal(rec.stop, `stage ended by ${sig}; last output: x:items:grok:with: score 5.00`);
+  }
+});
+
+test('teeSpawn reports the signal that killed the stage shell, as runAll reads it', () => {
+  const { teeSpawn } = require('../lib/rows/cmd.js');
+  const dir = fs.realpathSync(mkScratch('tee-'));
+  // The stage kills the bash that runs it and its tee: what an outside SIGTERM to the row's shell does.
+  const r = teeSpawn('bash', ['-c', 'echo working; kill -TERM $PPID; sleep 5'], { env: process.env, stdio: 'pipe', cwd: dir, log: path.join(dir, 'row.log') });
+  assert.equal(r.status, null);
+  assert.equal(r.signal, 'SIGTERM');
+});
+
 // 12-18 07:12: 56-b2 stopped on exit 4 and its record held only the exit; the STOP line naming the failed grok call went
 // to the terminal alone. A start now keeps the stages' output in reports/rows/<id>.log and puts the last STOP line in the record.
 test('run-row puts the STOP line of the stage that ended the row in its record, read from the row log', () => {
