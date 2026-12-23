@@ -20,6 +20,7 @@ import {
   runStopServed,
   stageOutputIterationServed,
   stageOutputServed,
+  stageAnswerServed,
   stageInputServed,
   runWorkflowServed,
   serves,
@@ -327,6 +328,18 @@ export function App({
         : undefined,
     [inputServed, nextPorts, scheduler],
   );
+  const answerServed = stageAnswerServed(capabilities);
+  const gate = useMemo(
+    () =>
+      answerServed && nextPorts
+        ? {
+            answer: nextPorts.answerStage,
+            readRunState: nextPorts.readRunState,
+            scheduler,
+          }
+        : undefined,
+    [answerServed, nextPorts, scheduler],
+  );
   const [view, setView] = useState<ViewId>('designer');
   const [canvasView, setCanvasView] = useState<CanvasView>('designer');
   const [submittedText, setSubmittedText] = useState<string>();
@@ -552,6 +565,7 @@ export function App({
                 readStageOutput={readStageOutput}
                 readStagePass={readStagePass}
                 stageInput={stageInput}
+                gate={gate}
                 unsaved={libraryRun ? false : unsaved}
                 {...(runName === undefined ? {} : { workflowName: runName })}
                 {...(session?.projectRoot === undefined
@@ -675,6 +689,7 @@ export function App({
           readEvents={readEvents}
           readRunState={readRunState}
           stageInput={stageInput}
+          gate={gate}
           {...(liveOutputReason === undefined
             ? {}
             : { outputReason: STAGE_OUTPUT_UNAVAILABLE })}

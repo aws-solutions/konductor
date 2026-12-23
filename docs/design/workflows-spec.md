@@ -1231,7 +1231,7 @@ prompt, because a reference may not name an output of a later stage.
   path). The body is at most 256 KiB (413 `too_large`), and a run that has ended is 409 `not_waiting` whoever started it. It answers 200 with the run once the owner has taken the answer. If a stop or the end of the owner comes first, the
   stage has stopped waiting and the answer is 409 `not_waiting`, the one meaning of that code. The owner takes the
   answer, or the route withdraws it, under one in-process lock, as for typed input, so an answer is applied or refused, never both. The form
-  keeps the typed text after a 409 and reads the run again. `capabilities` lists `answerStage`. A waiting stage carries
+  keeps the typed text after a 409 or a refusal, and the events the page already reads say what became of the stage. `capabilities` lists `answerStage`. A waiting stage carries
   `answer_open`, true when this server can take the answer, and a client draws the form only when it is true.
 - The canvas API contract takes the next minor version. It carries the two keys and the `waiting` status of a run and
   of a stage, `wait_ends_at` on a stage that has waited (for display only: the 60 minutes run on the owner's monotonic clock, so after a suspend the countdown can differ) and `answer_open` on a waiting stage, `kind` on every `RunStage`, and `instruction`, `outcome`, the question names and paths and the note path of a review on a waiting `RunStage` (the form draws from them, which the server reads from the workflow copy the run kept, not from

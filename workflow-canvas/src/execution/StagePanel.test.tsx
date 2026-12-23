@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState, type ComponentProps } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { WorkflowView } from '../api/types';
 import { HELLO_TEXT, HELLO_VIEW } from '../test-support/fixtures';
 import { StagePanel, STAGE_PANEL_FIRST_TAB } from './StagePanel';
@@ -9,6 +9,7 @@ import type { CheckRow } from './core/run-checks';
 import type { FollowedStage } from './core/run-follow';
 import type { StageSpans } from './core/stage-clock';
 import { stageRows } from './core/stage-rows';
+import type { GatePorts } from './use-gate-answer';
 
 const SENTENCES: Record<string, string> = {
   TIMEOUT: 'The stage ran out of time.',
@@ -46,7 +47,11 @@ function renderPanel({
   nowMs = 9_000,
   outputReason,
   ofThisRun = true,
+  gate,
+  readStageOutput,
 }: {
+  gate?: GatePorts;
+  readStageOutput?: ComponentProps<typeof StagePanel>['readStageOutput'];
   stage?: FollowedStage;
   workflow?: WorkflowView;
   text?: string;
@@ -75,6 +80,8 @@ function renderPanel({
       reasonSentence={reasonSentence}
       spans={spans}
       nowMs={nowMs}
+      gate={gate}
+      readStageOutput={readStageOutput}
       rows={stageRows(
         [
           { name: 'draft', agent: 'k-developer' },
@@ -105,6 +112,42 @@ const tab = (name: string) => screen.getByRole('tab', { name });
 const panel = (name: string) => screen.getByRole('tabpanel', { name });
 
 describe('StagePanel', () => {
+  it('shows the form of a gate that waits in place of its output, and reads no output for it', () => {
+    const readStageOutput = vi.fn();
+    const gate: GatePorts = {
+      answer: vi.fn(() => Promise.resolve()),
+      readRunState: vi.fn(),
+      scheduler: { wait: () => Promise.resolve() },
+    };
+    renderPanel({
+      stage: stageOf({
+        waiting: true,
+        kind: 'human_review',
+        answerOpen: true,
+        instruction: 'Look at it.',
+        waitEndsAt: 100_000,
+      }),
+      gate,
+      readStageOutput,
+    });
+
+    expect(screen.getByTestId('run-gate-form')).toBeTruthy();
+    expect(screen.getByTestId('run-gate-approve')).toBeTruthy();
+    expect(screen.queryByTestId('run-stage-input')).toBeNull();
+    expect(readStageOutput).not.toHaveBeenCalled();
+  });
+
+  it('shows no form for a stage that does not wait', () => {
+    const gate: GatePorts = {
+      answer: vi.fn(),
+      readRunState: vi.fn(),
+      scheduler: { wait: () => Promise.resolve() },
+    };
+    renderPanel({ gate });
+
+    expect(screen.queryByTestId('run-gate-form')).toBeNull();
+  });
+
   it('says it is the Agent view, with the agent and harness of the stage', () => {
     renderPanel();
 

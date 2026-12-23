@@ -447,6 +447,32 @@ describe('RunFloor', () => {
     ).toBe('true');
   });
 
+  it('marks a stage that waits for a person, and opens its panel from the notice', () => {
+    const waiting = applyRunEvents(startFollowing(['draft', 'review']), [
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+      {
+        seq: 2,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: '2026-10-24T05:12:05Z',
+      },
+    ]);
+    render(floor(waiting));
+
+    expect(screen.getByTestId('attention-notice').textContent).toContain(
+      'This run is waiting for you: answer the gate',
+    );
+    fireEvent.click(card('draft'));
+    expect(
+      screen.queryByRole('group', { name: /^Stage review, .*, selected$/ }),
+    ).toBeNull();
+    fireEvent.click(screen.getByTestId('attention-action'));
+
+    expect(pickedCard('review')).toBeTruthy();
+  });
+
   it('leaves the past runs to the Runs place', () => {
     renderFloor(RUNNING);
 

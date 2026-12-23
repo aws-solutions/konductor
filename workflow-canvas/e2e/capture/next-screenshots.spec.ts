@@ -12,6 +12,7 @@ import {
   answerKeptOutputWith,
   answerNoKeptOutput,
   answerRunStates,
+  answerGateRun,
   answerRunWith,
   blocked,
   runBody,
@@ -2194,4 +2195,44 @@ test('capture a run that waits for a person in the Runs place in the dark mode',
   await listWaitingRun(canvas);
 
   await saveFullPageScreenshot(canvas.page, 'next-runs-list-waiting-dark');
+});
+
+// A review that waits for a person, in the Agent view of the Run view.
+async function showWaitingReview(canvas: WorkflowCanvasPage) {
+  // The time left is read from the clock, which is held so the label is the same in every capture.
+  await canvas.page.clock.setFixedTime(new Date('2026-10-24T04:12:11Z'));
+  await answerGateRun(
+    canvas.page,
+    {
+      kind: 'human_review',
+      answer_open: true,
+      instruction: 'Read the draft and say if the greeting can go on.',
+      outcome: 'The greeting is ready to ship.',
+      note_path: 'REVIEW-NOTE.md',
+    },
+    { ends: '2026-10-24T05:11:23Z' },
+  );
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.page.getByTestId('run-gate-form')).toBeVisible();
+  await canvas.page.getByLabel('Note').fill('Looks right to me.');
+}
+
+test('capture a review that waits for a person in the Run view', async ({
+  page,
+}) => {
+  const canvas = await openDocsRecipe(page);
+  await showWaitingReview(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-gate-review');
+});
+
+test('capture a review that waits for a person in the Run view in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openDocsRecipe(page);
+  await canvas.switchTheme();
+  await showWaitingReview(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-run-gate-review-dark');
 });

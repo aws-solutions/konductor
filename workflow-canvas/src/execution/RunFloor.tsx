@@ -13,13 +13,14 @@ import { withoutStageCount, type RunProgress } from './core/run-progress';
 import { runDrawingSpec } from './core/run-drawing';
 import { shownOutcome } from '../designer/core/outcome-text';
 import { stageCheckRows, type CheckRow } from './core/run-checks';
-import type { Attention } from './core/attention';
+import { gateAttention, type Attention } from './core/attention';
 import type { StageSpans } from './core/stage-clock';
 import { NO_STAGE_SPANS } from './core/stage-clock';
 import { stageRows } from './core/stage-rows';
 import type { ReasonSentence } from './core/stage-detail';
 import type { ReadStageOutput } from './core/stage-output';
 import type { StageInputPorts } from './use-stage-input';
+import type { GatePorts } from './use-gate-answer';
 import './run-floor.css';
 
 /** A run whose checks the caller does not pass, as one object for every render. */
@@ -64,6 +65,7 @@ export function RunFloor({
   focusRequest = 0,
   reasonSentence,
   stageInput,
+  gate,
 }: {
   /**
    * The workflow to draw this run against: the file kept for a run this page
@@ -156,6 +158,8 @@ export function RunFloor({
   reasonSentence: ReasonSentence;
   /** The calls of the Agent tab's typed-message box, on a server that has them. */
   stageInput?: StageInputPorts | undefined;
+  /** The calls of the form that answers a waiting gate, on a server that has them. */
+  gate?: GatePorts | undefined;
 }) {
   const [picked, setPicked] = useState<string>();
   // The chosen tab is held here, above the panel: with no stage picked the
@@ -173,6 +177,17 @@ export function RunFloor({
     if (picked !== undefined) setPicked(undefined);
   }
   const runFinished = run?.outcome !== undefined || ended;
+  // A stage that waits for a person is marked as the trust refusal is, and its notice opens the stage's panel.
+  const asked =
+    attention === undefined && !runFinished ? gateAttention(run) : undefined;
+  attention = attention ?? asked;
+  const onAct =
+    asked === undefined
+      ? onAttention
+      : () => {
+          setPicked(asked.stage);
+          setTab(STAGE_PANEL_FIRST_TAB);
+        };
   const shown = run ? shownStage(run, picked) : undefined;
   // A stage carries a state of this run when the run named it, or when the
   // file drawn is the one the run used and its pending stages are the run's.
@@ -245,7 +260,7 @@ export function RunFloor({
                   the drawing: nothing of the drawing is ever under it. */}
               <AttentionNotice
                 attention={attention}
-                onAct={onAttention ?? (() => undefined)}
+                onAct={onAct ?? (() => undefined)}
               />
               {progress && (
                 <RunProgressStrip
@@ -319,6 +334,7 @@ export function RunFloor({
             tab={tab}
             onTab={setTab}
             stageInput={stageInput}
+            gate={gate}
           />
         )}
       </div>

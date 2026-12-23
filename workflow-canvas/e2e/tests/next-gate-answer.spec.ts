@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: Apache-2.0
+import { expect, openWith, test } from '../support/fixtures';
+import { answerGateRun, type GateBody } from '../support/run-routes';
+
+const REVIEW: GateBody = {
+  kind: 'human_review',
+  answer_open: true,
+  instruction: 'Look at the draft and say if it can go on.',
+  outcome: 'The draft is read.',
+  note_path: 'NOTE.md',
+};
+
+const INPUT: GateBody = {
+  kind: 'human_input',
+  answer_open: true,
+  instruction: 'Say what is in scope.',
+  questions: [
+    { name: 'area', path: 'AREA.md' },
+    { name: 'limit', path: 'LIMIT.md' },
+  ],
+};
+
+async function startWaiting(
+  page: Parameters<typeof openWith>[0],
+  gate: GateBody,
+  options?: Parameters<typeof answerGateRun>[2],
+) {
+  const calls = await answerGateRun(page, gate, options);
+  const canvas = await openWith(page, ['answerStage']);
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(page.getByTestId('run-gate-form')).toBeVisible();
+  return calls;
+}
+
+test('shows what a review asks, with the time left, and approves it with a note', async ({
+  page,
+}) => {
+  const calls = await startWaiting(page, REVIEW);
+
+  await expect(page.getByTestId('run-gate-outcome')).toHaveText(
+    'The draft is read.',
+  );
+  await expect(page.getByTestId('run-gate-instruction')).toHaveText(
+    'Look at the draft and say if it can go on.',
+  );
+  await expect(page.getByTestId('run-gate-time')).toHaveText(
+    /^Time left 5\d:\d\d$/,
+  );
+  await page.getByLabel('Note').fill('Fine.');
+  await page.getByTestId('run-gate-approve').click();
+
+  await expect(page.getByTestId('run-gate-form')).toHaveCount(0);
+  expect(calls).toEqual([
+    { stage: 'review', body: { decision: 'approve', note: 'Fine.' } },
+  ]);
+});
+
+test('rejects a review that has no note path, with no note field', async ({
+  page,
+}) => {
+  const calls = await startWaiting(page, { ...REVIEW, note_path: undefined });
+
+  await expect(page.getByLabel('Note')).toHaveCount(0);
+  await page.getByTestId('run-gate-reject').click();
+
+  await expect(page.getByTestId('run-gate-form')).toHaveCount(0);
+  expect(calls).toEqual([{ stage: 'review', body: { decision: 'reject' } }]);
+});
+
+test('sends an input once every question has a text', async ({ page }) => {
+  const calls = await startWaiting(page, INPUT);
+  const send = page.getByTestId('run-gate-send');
+
+  await expect(send).toBeDisabled();
+  await page.getByLabel('area').fill('The CLI.');
+  await expect(send).toBeDisabled();
+  await page.getByLabel('limit').fill('One day.');
+  await send.click();
+
+  await expect(page.getByTestId('run-gate-form')).toHaveCount(0);
+  expect(calls).toEqual([
+    {
+      stage: 'review',
+      body: { answers: { area: 'The CLI.', limit: 'One day.' } },
+    },
+  ]);
+});
+
+test('shows a refused answer and keeps what was typed', async ({ page }) => {
+  const calls = await startWaiting(page, REVIEW, {
+    refuse: [
+      {
+        status: 422,
+        body: {
+          error: 'That note has a character it refuses.',
+          code: 'bad_answer',
+        },
+      },
+    ],
+  });
+
+  await page.getByLabel('Note').fill('A note.');
+  await page.getByTestId('run-gate-approve').click();
+
+  await expect(page.getByTestId('run-gate-status')).toHaveText(
+    'That note has a character it refuses.',
+  );
+  await expect(page.getByLabel('Note')).toHaveValue('A note.');
+  await page.getByTestId('run-gate-approve').click();
+  await expect(page.getByTestId('run-gate-form')).toHaveCount(0);
+  expect(calls).toHaveLength(2);
+});
+
+test('draws no controls and says where to answer when the server cannot take the answer', async ({
+  page,
+}) => {
+  await startWaiting(page, { ...REVIEW, answer_open: false });
+
+  await expect(page.getByTestId('run-gate-not-open')).toBeVisible();
+  await expect(page.getByTestId('run-gate-approve')).toHaveCount(0);
+  await expect(page.getByTestId('run-gate-reject')).toHaveCount(0);
+  await expect(page.getByTestId('run-gate-instruction')).toBeVisible();
+});

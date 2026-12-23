@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: Apache-2.0
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { describe, expect, it, vi, type Mock } from 'vitest';
+import { ApiError } from '../api/api';
+import type { RunStateReply } from '../run-client/poll-run';
+import { GateForm } from './GateForm';
+import { GATE_MAYBE_SENT, GATE_NOT_OPEN, GATE_SENT } from './core/gate-form';
+import type { FollowedStage, GateFields } from './core/run-follow';
+import type { GatePorts } from './use-gate-answer';
+import { GATE_READ_MS } from './use-gate-answer';
+
+const RUN_ID = '20261024-0412-a7b3c';
+const ENDS = Date.parse('2026-10-24T05:12:05Z');
+const AT = ENDS - (59 * 60 + 12) * 1000;
+
+const REVIEW: GateFields = {
+  kind: 'human_review',
+  waiting: true,
+  waitEndsAt: ENDS,
+  answerOpen: true,
+  instruction: 'Look at the draft.',
+  outcome: 'The draft is read.',
+  notePath: 'NOTE.md',
+};
+
+const INPUT: GateFields = {
+  kind: 'human_input',
+  waiting: true,
+  waitEndsAt: ENDS,
+  answerOpen: true,
+  instruction: 'Say what is in scope.',
+  questions: [
+    { name: 'area', path: 'AREA.md' },
+    { name: 'limit', path: 'LIMIT.md' },
+  ],
+};
+
+function stageOf(gate: GateFields | undefined = REVIEW): FollowedStage {
+  return {
+    name: 'approve',
+    status: 'running',
+    console: [],
+    dropped: false,
+    ...(gate ?? {}),
+  } as FollowedStage;
+}
+
+function portsOf({
+  answer = vi.fn<GatePorts['answer']>(() => Promise.resolve()),
+  read = vi.fn<GatePorts['readRunState']>(() =>
+    Promise.resolve({ ok: false } as unknown as RunStateReply),
+  ),
+}: {
+  answer?: Mock<GatePorts['answer']>;
+  read?: GatePorts['readRunState'];
+} = {}) {
+  const waits: (() => void)[] = [];
+  const ports: GatePorts = {
+    answer,
+    readRunState: read,
+    scheduler: {
+      wait: (_ms, signal) =>
+        new Promise<void>((resolve) => {
+          waits.push(resolve);
+          signal.addEventListener('abort', () => resolve());
+        }),
+    },
+  };
+  return { ports, answer, read, waits };
+}
+
+function drawn(stage: FollowedStage, ports: GatePorts, nowMs = AT) {
+  return render(
+    <GateForm ports={ports} runId={RUN_ID} stage={stage} nowMs={nowMs} />,
+  );
+}
+
+const typed = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+describe('GateForm, a review', () => {
+  it('shows the outcome without the characters typed text refuses, the instruction and the time left', () => {
+    const { ports } = portsOf();
+    drawn(
+      stageOf({ ...REVIEW, outcome: 'Read\u0007 it\u202e\u200d here.' }),
+      ports,
+    );
+
+    expect(screen.getByTestId('run-gate-outcome').textContent).toBe(
+      'Read it\u200d here.',
+    );
+    expect(screen.getByTestId('run-gate-instruction').textContent).toBe(
+      'Look at the draft.',
+    );
+    expect(screen.getByTestId('run-gate-time').textContent).toBe(
+      'Time left 59:12',
+    );
+  });
+
+  it('approves, and sends the note when the stage declares a note path', async () => {
+    const { ports, answer } = portsOf();
+    drawn(stageOf(), ports);
+
+    typed('Note', 'Fine.');
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-status').textContent).toBe(GATE_SENT),
+    );
+    expect(answer).toHaveBeenCalledWith(
+      RUN_ID,
+      'approve',
+      { decision: 'approve', note: 'Fine.' },
+      expect.anything(),
+    );
+  });
+
+  it('rejects with no note field and no note when the stage has no note path', async () => {
+    const { ports, answer } = portsOf();
+    drawn(stageOf({ ...REVIEW, notePath: undefined }), ports);
+
+    expect(screen.queryByLabelText('Note')).toBeNull();
+    fireEvent.click(screen.getByTestId('run-gate-reject'));
+
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+    expect(answer.mock.calls[0]?.[2]).toEqual({ decision: 'reject' });
+  });
+
+  it('draws no controls and says where to answer when the server cannot take the answer', () => {
+    const { ports } = portsOf();
+    drawn(stageOf({ ...REVIEW, answerOpen: false }), ports);
+
+    expect(screen.getByTestId('run-gate-not-open').textContent).toBe(
+      GATE_NOT_OPEN,
+    );
+    expect(screen.queryByTestId('run-gate-approve')).toBeNull();
+    expect(screen.queryByTestId('run-gate-reject')).toBeNull();
+    expect(screen.getByTestId('run-gate-instruction')).toBeTruthy();
+  });
+
+  it('shows a refusal with the typed note kept, and answers again once the person acts', async () => {
+    const answer = vi
+      .fn<GatePorts['answer']>()
+      .mockRejectedValueOnce(
+        new ApiError(
+          'That text has a character it refuses.',
+          422,
+          'bad_answer',
+        ),
+      )
+      .mockResolvedValueOnce(undefined);
+    const { ports } = portsOf({ answer });
+    drawn(stageOf(), ports);
+    typed('Note', 'A note.');
+
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-status').textContent).toBe(
+        'That text has a character it refuses.',
+      ),
+    );
+    expect((screen.getByLabelText('Note') as HTMLTextAreaElement).value).toBe(
+      'A note.',
+    );
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(2));
+  });
+
+  it('says the answer may have been taken when the post gets no answer', async () => {
+    const answer = vi.fn<GatePorts['answer']>(() =>
+      Promise.reject(new ApiError('The server did not answer.', 0)),
+    );
+    const { ports } = portsOf({ answer });
+    drawn(stageOf(), ports);
+
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-status').textContent).toBe(
+        GATE_MAYBE_SENT,
+      ),
+    );
+  });
+
+  it('keeps what was typed after a 409 for a stage that stopped waiting', async () => {
+    const answer = vi.fn<GatePorts['answer']>(() =>
+      Promise.reject(
+        new ApiError(
+          'The stage is not waiting for an answer.',
+          409,
+          'not_waiting',
+        ),
+      ),
+    );
+    const { ports } = portsOf({ answer });
+    drawn(stageOf(), ports);
+    typed('Note', 'Late.');
+
+    fireEvent.click(screen.getByTestId('run-gate-reject'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-status').textContent).toBe(
+        'The stage is not waiting for an answer.',
+      ),
+    );
+    expect((screen.getByLabelText('Note') as HTMLTextAreaElement).value).toBe(
+      'Late.',
+    );
+  });
+});
+
+describe('GateForm, an input', () => {
+  it('shows one field for each question with its path, and sends once every one has a text', async () => {
+    const { ports, answer } = portsOf();
+    drawn(stageOf(INPUT), ports);
+    const send = screen.getByTestId('run-gate-send') as HTMLButtonElement;
+
+    expect(screen.getByText('Written to AREA.md')).toBeTruthy();
+    expect(send.disabled).toBe(true);
+    typed('area', 'The CLI.');
+    expect(send.disabled).toBe(true);
+    typed('limit', 'One day.');
+    expect(send.disabled).toBe(false);
+    fireEvent.click(send);
+
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+    expect(answer.mock.calls[0]?.[2]).toEqual({
+      answers: { area: 'The CLI.', limit: 'One day.' },
+    });
+  });
+});
+
+describe('GateForm, a stage the events gave with no fields', () => {
+  const EVENT_ONLY = {
+    name: 'approve',
+    status: 'running',
+    console: [],
+    dropped: false,
+    waiting: true,
+    waitEndsAt: ENDS,
+  } as FollowedStage;
+
+  const replyOf = (gate: GateFields, iteration?: number): RunStateReply =>
+    ({
+      ok: true,
+      state: {
+        status: 'running',
+        order: ['approve'],
+        stages: {
+          approve: {
+            status: 'running',
+            ...gate,
+            ...(iteration ? { iteration } : {}),
+          },
+        },
+        exitCode: null,
+      },
+    }) as unknown as RunStateReply;
+
+  it('reads the run for what the gate asks, and draws the form from that read', async () => {
+    const read = vi.fn<GatePorts['readRunState']>(() =>
+      Promise.resolve(replyOf(REVIEW)),
+    );
+    const { ports } = portsOf({ read });
+    drawn(EVENT_ONLY, ports);
+
+    expect(screen.getByTestId('run-gate-reading')).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-instruction').textContent).toBe(
+        'Look at the draft.',
+      ),
+    );
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('run-gate-approve')).toBeTruthy();
+  });
+
+  it('reads again after a failed read, and after a read that does not say the stage waits', async () => {
+    const read = vi
+      .fn<GatePorts['readRunState']>()
+      .mockResolvedValueOnce({ ok: false } as unknown as RunStateReply)
+      .mockResolvedValueOnce(replyOf({ kind: 'human_review' }))
+      .mockResolvedValue(replyOf(REVIEW));
+    const { ports, waits } = portsOf({ read });
+    drawn(EVENT_ONLY, ports);
+
+    await waitFor(() => expect(waits).toHaveLength(1));
+    act(() => waits[0]?.());
+    await waitFor(() => expect(waits).toHaveLength(2));
+    act(() => waits[1]?.());
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-instruction')).toBeTruthy(),
+    );
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(GATE_READ_MS).toBeGreaterThan(0);
+  });
+
+  it('does not take what a read says of another pass', async () => {
+    const read = vi.fn<GatePorts['readRunState']>(() =>
+      Promise.resolve(replyOf(REVIEW, 2)),
+    );
+    const { ports, waits } = portsOf({ read });
+    drawn(EVENT_ONLY, ports);
+
+    await waitFor(() => expect(waits).toHaveLength(1));
+    expect(screen.queryByTestId('run-gate-instruction')).toBeNull();
+  });
+});

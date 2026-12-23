@@ -10,6 +10,8 @@ import { HarnessOutput } from './HarnessOutput';
 import { KeptOutput } from './KeptOutput';
 import { StageInputBox } from './StageInputBox';
 import type { StageInputPorts } from './use-stage-input';
+import { GateForm } from './GateForm';
+import type { GatePorts } from './use-gate-answer';
 import { StageDetail } from './StageDetail';
 import { StagesList } from './StagesList';
 import type { CheckRow } from './core/run-checks';
@@ -122,6 +124,7 @@ function AgentTab({
   readStageOutput,
   passChoice,
   input,
+  gate,
 }: {
   stage: FollowedStage;
   keys: StagePanelView;
@@ -140,6 +143,8 @@ function AgentTab({
   /** The typed-message box under the output, when the run can have one. */
   input:
     { ports: StageInputPorts; turnedOn: boolean; nowMs: number } | undefined;
+  /** The form of a gate that waits for a person, which shows in place of the output. */
+  gate: { ports: GatePorts; nowMs: number } | undefined;
 }) {
   // The pass picked, by run and stage, so another stage opens on its newest.
   const [picked, setPicked] = useState<{ key: string; iteration: number }>();
@@ -150,7 +155,26 @@ function AgentTab({
     picked?.key === pickKey && picked.iteration < newest
       ? picked.iteration
       : undefined;
-  const kept = useKeptOutput(readStageOutput, runId, stage, chosen);
+  // A gate that waits has no session, so there is no output to read and no message to type.
+  const asking = gate !== undefined && stage.waiting === true;
+  const kept = useKeptOutput(
+    asking ? undefined : readStageOutput,
+    runId,
+    stage,
+    chosen,
+  );
+  if (asking) {
+    return (
+      <div className="wf-stage-agent">
+        <GateForm
+          ports={gate.ports}
+          runId={runId}
+          stage={stage}
+          nowMs={gate.nowMs}
+        />
+      </div>
+    );
+  }
   return (
     <div className="wf-stage-agent">
       <div className="wf-stage-tiles">
@@ -354,6 +378,7 @@ export function StagePanel({
   tab,
   onTab,
   stageInput,
+  gate,
 }: {
   /** The stage as `applyRunEvents` keeps it. */
   stage: FollowedStage;
@@ -423,6 +448,8 @@ export function StagePanel({
    * a stage that turns typing on.
    */
   stageInput?: StageInputPorts | undefined;
+  /** The calls of the form that answers a waiting gate, on a server that has them. */
+  gate?: GatePorts | undefined;
 }) {
   const keys = stagePanelView(workflow, stage.name, harness);
   const elapsedMs = stageElapsedMs(spans, stage.name, nowMs);
@@ -488,6 +515,9 @@ export function StagePanel({
                           nowMs,
                         }
                       : undefined
+                  }
+                  gate={
+                    gate && !runFinished ? { ports: gate, nowMs } : undefined
                   }
                 />
               ),

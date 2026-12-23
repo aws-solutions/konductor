@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: Apache-2.0
+import type { GateAnswer } from './gate-answer';
+import type { GateFields } from './run-follow';
+import { formatElapsed } from './run-progress';
+
+/** What the form shows of the answer it sent last. */
+export type GateSendState =
+  | { readonly kind: 'idle' }
+  | { readonly kind: 'sending' }
+  | { readonly kind: 'sent' }
+  | { readonly kind: 'refused'; readonly message: string };
+
+export const GATE_SENDING = 'Sending.';
+export const GATE_SENT = 'Sent. The run goes on once the gate has taken it.';
+
+// A failure with no code of the API, such as a dropped connection, may come after the owner took the answer.
+export const GATE_MAYBE_SENT =
+  'The page did not hear back, so the answer may have been taken. It is reading the run again.';
+
+/** The line for a gate this server cannot answer: it did not start the run. */
+export const GATE_NOT_OPEN =
+  'This run takes its answers in the window or terminal that started it. This page can only read it.';
+
+export const GATE_READ_FAILED =
+  'The page could not read what this gate asks. It tries again.';
+
+/**
+ * The time left of the 60 minutes, as `Time left 59:12`, or nothing when the stage has no end. For display only: the
+ * run counts the 60 minutes on the clock of its owner, so after a suspend the two can differ.
+ */
+export function gateTimeLeft(
+  endsAt: number | undefined,
+  nowMs: number,
+): string | undefined {
+  if (endsAt === undefined) return undefined;
+  return endsAt <= nowMs
+    ? 'The time is up. The run decides what happens next.'
+    : `Time left ${formatElapsed(endsAt - nowMs)}`;
+}
+
+/**
+ * The outcome as the form shows it: without the characters that [Typed text] refuses, which are the control
+ * characters other than tab and line feed and the format characters other than the two joiners.
+ */
+export function shownGateText(text: string): string {
+  return text.replace(/[\p{Cc}\p{Cf}]/gu, (char) =>
+    ['\t', '\n', '\u200c', '\u200d'].includes(char) ? char : '',
+  );
+}
+
+/** Whether the form draws its controls: the server can take the answer, and the stage says which kind it is. */
+export function gateTakesAnswer(gate: GateFields): boolean {
+  return (
+    gate.answerOpen === true &&
+    (gate.kind === 'human_review' || gate.kind === 'human_input')
+  );
+}
+
+/** Whether every question has a text, so the input can be sent. */
+export function answersFilled(
+  gate: GateFields,
+  answers: Readonly<Record<string, string>>,
+): boolean {
+  return (gate.questions ?? []).every(
+    (question) => (answers[question.name] ?? '').trim() !== '',
+  );
+}
+
+/** The answer of a review: its decision, and the note when the stage has a note path and a note was typed. */
+export function reviewAnswer(
+  gate: GateFields,
+  decision: 'approve' | 'reject',
+  note: string,
+): GateAnswer {
+  return gate.notePath !== undefined && note.trim() !== ''
+    ? { decision, note }
+    : { decision };
+}
+
+/** The answer of an input: one text for each question, and no other key. */
+export function inputAnswer(
+  gate: GateFields,
+  answers: Readonly<Record<string, string>>,
+): GateAnswer {
+  return {
+    answers: Object.fromEntries(
+      (gate.questions ?? []).map((question) => [
+        question.name,
+        answers[question.name] ?? '',
+      ]),
+    ),
+  };
+}

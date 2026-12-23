@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { attentionFor, isWaitingStage } from './attention';
+import { attentionFor, gateAttention, isWaitingStage } from './attention';
+import { applyRunEvents, startFollowing } from './run-follow';
 
 describe('attentionFor', () => {
   it('names the stage and the reason it is waiting on', () => {
@@ -43,5 +44,37 @@ describe('isWaitingStage', () => {
 
   it('marks nothing when nothing is waiting', () => {
     expect(isWaitingStage(undefined, 'draft')).toBe(false);
+  });
+});
+
+describe('gateAttention', () => {
+  const ORDER = ['draft', 'approve'];
+  const waiting = applyRunEvents(startFollowing(ORDER), [
+    { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+    {
+      seq: 2,
+      type: 'stage_state',
+      stage: 'approve',
+      status: 'running',
+      waiting: true,
+      wait_ends_at: '2026-10-24T05:12:05Z',
+    },
+  ]);
+
+  it('names the stage that waits for a person, with the words of its reason', () => {
+    expect(gateAttention(waiting)).toMatchObject({
+      stage: 'approve',
+      reason: 'gate_waiting',
+      pill: 'waiting for you',
+      action: 'Answer',
+    });
+  });
+
+  it('names none for a run with no waiting stage, no run, or an ended run', () => {
+    expect(gateAttention(undefined)).toBeUndefined();
+    expect(gateAttention(startFollowing(ORDER))).toBeUndefined();
+    expect(
+      gateAttention({ ...waiting, outcome: { status: 'halted' } } as never),
+    ).toBeUndefined();
   });
 });

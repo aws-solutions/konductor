@@ -1,21 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
+import type { FollowedRun } from './run-follow';
 
 /**
  * Why a run is waiting for the person.
  *
- * `trust_required` is the only one this release has: the server refused the
- * start because the recipe is not trusted, and only a person can trust it, in
- * a terminal.
+ * `trust_required`: the server refused the start because the recipe is not
+ * trusted, and only a person can trust it, in a terminal.
  *
- * The next one is a human-gate stage (`review` or `input`): the run stops at
- * that stage until a person answers it. Adding it is a member here and a row
- * in `WORDS` below. Everything that draws the pattern (the ribbon on the
- * card, the row at the top of the Stages list, the notice in the floor bar
- * and the one announcement) is keyed by the stage and the reason and needs
- * no change. The gate's own Approve and Reject are not part of this pattern
- * and are not built.
+ * `gate_waiting`: a human-gate stage (`review` or `input`) holds the run until
+ * a person answers it. A new reason is a member here and a row in `WORDS`
+ * below. Everything that draws the pattern (the ribbon on the card, the row
+ * at the top of the Stages list, the notice in the floor bar and the one
+ * announcement) is keyed by the stage and the reason and needs no change.
+ * The gate's own Approve and Reject are in the stage panel, not here.
  */
-export type AttentionReason = 'trust_required';
+export type AttentionReason = 'trust_required' | 'gate_waiting';
 
 /** What a stage waiting for the person shows, in its three places. */
 export interface Attention {
@@ -42,6 +41,11 @@ const WORDS: Readonly<
     sentence: 'This recipe is waiting for you: trust it to run',
     action: 'Trust this recipe',
   },
+  gate_waiting: {
+    pill: 'waiting for you',
+    sentence: 'This run is waiting for you: answer the gate',
+    action: 'Answer',
+  },
 };
 
 /** What `stage` waiting on `reason` shows. */
@@ -50,6 +54,19 @@ export function attentionFor(
   reason: AttentionReason,
 ): Attention {
   return { stage, reason, ...WORDS[reason] };
+}
+
+/** The stage of a run that waits for a person, which a run that has ended has none of. */
+export function gateAttention(
+  run: FollowedRun | undefined,
+): Attention | undefined {
+  const stage =
+    run?.outcome === undefined
+      ? run?.stages.find((candidate) => candidate.waiting === true)
+      : undefined;
+  return stage === undefined
+    ? undefined
+    : attentionFor(stage.name, 'gate_waiting');
 }
 
 /**
