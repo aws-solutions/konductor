@@ -1508,8 +1508,8 @@ pub fn answer_stage(
     let until = std::time::Instant::now() + AFTER_TAKEN;
     let mut after = run;
     loop {
-        let read = read_run(&store, run_id).map_err(io_error)?;
-        if let Some(run) = read {
+        // The answer was taken, so a read that fails is not a failure of the answer: the last run read is given.
+        if let Ok(Some(run)) = read_run(&store, run_id) {
             after = run;
         }
         if !waits(&after) || std::time::Instant::now() >= until {
