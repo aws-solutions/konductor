@@ -47,7 +47,7 @@ struct Typed {
     said: Vec<String>,
     shown: Vec<(String, String)>,
     discards: usize,
-    /// The number of questions after which the terminal is no longer one that can be asked.
+    /// The number of questions after which the terminal cannot be asked.
     lost_after_shows: Option<usize>,
     /// How many reads were made.
     reads: usize,
