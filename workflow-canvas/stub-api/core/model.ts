@@ -261,7 +261,7 @@ export interface StageOutput {
 export interface RunSummary {
   run_id: string;
   started_at: string;
-  /** `null` while the run is `running`. */
+  /** `null` while the run is `running` or `waiting`. */
   finished_at: string | null;
   harness: string;
   status: RunStatus;
