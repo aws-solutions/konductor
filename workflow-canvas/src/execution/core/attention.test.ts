@@ -66,7 +66,7 @@ describe('gateAttention', () => {
       stage: 'approve',
       reason: 'gate_waiting',
       pill: 'waiting for you',
-      action: 'Answer',
+      action: 'Open the gate',
     });
   });
 
@@ -81,14 +81,7 @@ describe('gateAttention', () => {
     ).toBeUndefined();
   });
 
-  it('names none when the page has no answer call, or the stage says its run takes answers elsewhere', () => {
+  it('names none when the page has no answer call to open it with', () => {
     expect(gateAttention(waiting, false)).toBeUndefined();
-    const elsewhere = {
-      ...waiting,
-      stages: waiting.stages.map((stage) =>
-        stage.name === 'approve' ? { ...stage, answerOpen: false } : stage,
-      ),
-    };
-    expect(gateAttention(elsewhere, true)).toBeUndefined();
   });
 });

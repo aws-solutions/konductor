@@ -156,7 +156,7 @@ describe('useRunController, what it tells the page', () => {
     });
 
     expect(result.current.lifecycle.attention).toBe(
-      'This run is waiting for you: answer the gate',
+      'This run is waiting for a person: open the gate',
     );
   });
 

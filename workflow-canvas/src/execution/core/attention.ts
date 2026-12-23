@@ -7,7 +7,7 @@ import type { FollowedRun } from './run-follow';
  * `trust_required`: the server refused the start because the recipe is not
  * trusted, and only a person can trust it, in a terminal.
  *
- * `gate_waiting`: a human-gate stage (`review` or `input`) holds the run until
+ * `gate_waiting`: a human-gate stage (`human_review` or `human_input`) holds the run until
  * a person answers it. A new reason is a member here and a row in `WORDS`
  * below. Everything that draws the pattern (the ribbon on the card, the row
  * at the top of the Stages list, the notice in the floor bar and the one
@@ -43,8 +43,8 @@ const WORDS: Readonly<
   },
   gate_waiting: {
     pill: 'waiting for you',
-    sentence: 'This run is waiting for you: answer the gate',
-    action: 'Answer',
+    sentence: 'This run is waiting for a person: open the gate',
+    action: 'Open the gate',
   },
 };
 
@@ -57,8 +57,9 @@ export function attentionFor(
 }
 
 /**
- * The stage of a run that waits for a person and that this page can answer: it has the answer call, and the stage does
- * not say that its run takes answers elsewhere. A run that has ended has none.
+ * The stage of a run that waits for a person, where this page has the answer call to open it with. Its words hold when
+ * the run takes its answers elsewhere, which the events do not say: the form says so once it has read the stage. A
+ * run that has ended has none.
  */
 export function gateAttention(
   run: FollowedRun | undefined,
@@ -66,10 +67,7 @@ export function gateAttention(
 ): Attention | undefined {
   const stage =
     canAnswer && run?.outcome === undefined
-      ? run?.stages.find(
-          (candidate) =>
-            candidate.waiting === true && candidate.answerOpen !== false,
-        )
+      ? run?.stages.find((candidate) => candidate.waiting === true)
       : undefined;
   return stage === undefined
     ? undefined
