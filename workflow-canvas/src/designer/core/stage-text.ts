@@ -59,6 +59,8 @@ const CANNOT_EDIT = {
     'The editor cannot tell where each stage of this file starts, so it cannot change the stages in place. Make the change in a text editor.',
   stage: (name: string) =>
     `The stage \`${name}\` is not written with one key to a line under its dash, so the editor cannot change it in place. Make the change in a text editor.`,
+  tagged: (name: string) =>
+    `The stage \`${name}\` has an anchor, an alias or a tag in the keys that the change takes out, so the editor cannot change its kind. Change it in the YAML tab.`,
   missing: (key: string, name: string) =>
     `The stage \`${name}\` has no \`${key}\` key, so the editor cannot change its kind. Add the key in the YAML tab.`,
   value: (key: string, name: string) =>
@@ -355,6 +357,11 @@ function switched(
     if (CLEARED_KEYS.includes(block.key)) drop(block);
   }
   if (dropped.has(item.lead)) return CANNOT_EDIT.stage(before.name);
+  // A key that is taken out may hold an anchor that another key uses, or a tag that the editor does not read: not changed.
+  const tagged = /(^|[\s:[,{-])[&*!]\S/;
+  if ([...dropped, own.from].some((i) => tagged.test(item.lines[i]!.text))) {
+    return CANNOT_EDIT.tagged(before.name);
+  }
   lines = lines.filter((_, i) => !dropped.has(i));
   return lines;
 }

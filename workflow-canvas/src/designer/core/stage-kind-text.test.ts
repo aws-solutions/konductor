@@ -330,4 +330,16 @@ stages:
       `${HEAD}  - name: draft\n    human_review: Read it.\n    outcome: Done.\n`,
     );
   });
+
+  it('refuses a change that takes out an anchor', () => {
+    const view: StageKeys = { ...APPROVE, name: 'draft' };
+    const written = run(
+      '  - name: draft\n    human_review: &a Look  # who\n',
+      view,
+      AGENT,
+    );
+
+    expect(written.ok).toBe(false);
+    expect(written.ok ? '' : written.reason).toContain('anchor');
+  });
 });
