@@ -358,6 +358,20 @@ function withReported(run: FollowedRun, name: string): FollowedRun {
     : { ...run, reported: [...run.reported, name] };
 }
 
+// What a read of the run gave a stage about the gate it asks, kept while the stage goes on waiting: a `waiting` event
+// that comes after the read, or again, does not say it again.
+function gateOfStage(stage: FollowedStage): GateFields {
+  return {
+    ...(stage.answerOpen === undefined ? {} : { answerOpen: stage.answerOpen }),
+    ...(stage.instruction === undefined
+      ? {}
+      : { instruction: stage.instruction }),
+    ...(stage.outcome === undefined ? {} : { outcome: stage.outcome }),
+    ...(stage.questions === undefined ? {} : { questions: stage.questions }),
+    ...(stage.notePath === undefined ? {} : { notePath: stage.notePath }),
+  };
+}
+
 // What a `waiting` event says: the stage asks a person until `wait_ends_at`.
 function waitOf(
   event: StageStateEvent,
@@ -386,7 +400,9 @@ function applyOne(run: FollowedRun, event: RunEvent): FollowedRun {
       ...stageTimes(stage),
       ...time,
       ...(stage.kind === undefined ? {} : { kind: stage.kind }),
-      ...(event.waiting === true ? waitOf(event) : {}),
+      ...(event.waiting === true
+        ? { ...gateOfStage(stage), ...waitOf(event) }
+        : {}),
       ...(event.reason === undefined ? {} : { reason: event.reason }),
       ...(event.outputs === undefined ? {} : { outputs: event.outputs }),
       ...(event.detail === undefined ? {} : { detail: event.detail }),

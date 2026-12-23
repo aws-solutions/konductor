@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
+import { applyRunState } from './run-state';
 import {
   applyRunEvents,
   CONSOLE_LINES_PER_RUN,
@@ -450,5 +451,51 @@ describe('applyRunEvents, a stage that waits for a person', () => {
     expect(run.stages[1]?.passes).toEqual([
       { iteration: 1, status: 'blocked', reason: 'REJECTED' },
     ]);
+  });
+
+  it('keeps what a read gave the gate when a waiting event comes again', () => {
+    const waiting = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'approve',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ends,
+      },
+    ]);
+    const read = applyRunState(waiting, {
+      status: 'running',
+      waiting: true,
+      order: ORDER,
+      stages: {
+        draft: { status: 'passed' },
+        approve: {
+          status: 'running',
+          waiting: true,
+          answerOpen: true,
+          instruction: 'Look.',
+          notePath: 'NOTE.md',
+        },
+      },
+      exitCode: null,
+    });
+
+    const again = applyRunEvents(read, [
+      {
+        seq: 2,
+        type: 'stage_state',
+        stage: 'approve',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ends,
+      },
+    ]);
+
+    expect(again.stages[1]).toMatchObject({
+      answerOpen: true,
+      instruction: 'Look.',
+      notePath: 'NOTE.md',
+    });
   });
 });
