@@ -52,8 +52,7 @@ impl Terminal for StdTerminal {
     }
 
     fn drop_input_within(&mut self, window: Duration) -> bool {
-        CARRY.with(|carry| carry.borrow_mut().clear());
-        discard_input(rustix::stdio::stdin(), window)
+        drop_stdin_within(window)
     }
 
     fn discard_pending_input(&mut self) {
@@ -152,6 +151,19 @@ fn discard_stdin() -> bool {
     discard_input(rustix::stdio::stdin(), DRAIN_WINDOW)
 }
 
+/// Drops the waiting input and what arrives in `window`, and the part of a line that was kept. `true` when something
+/// was dropped, including what was waiting before the call.
+#[cfg(unix)]
+fn drop_stdin_within(window: Duration) -> bool {
+    CARRY.with(|carry| carry.borrow_mut().clear());
+    // shortcut: an unfinished line that is still being typed is flushed with no note, as the flush of the trust
+    // question does it. Only a finished line or a Ctrl-D chunk is seen. Upgrade when a terminal API reports the line
+    // buffer.
+    let waiting = rustix::io::ioctl_fionread(rustix::stdio::stdin()).is_ok_and(|count| count > 0);
+    let arrived = discard_input(rustix::stdio::stdin(), window);
+    waiting || arrived
+}
+
 #[cfg(unix)]
 fn read_stdin_line() -> Option<String> {
     read_line(rustix::stdio::stdin())
@@ -194,6 +206,11 @@ fn read_line_within_from<Fd: AsFd + Copy>(
 ) -> Reply {
     let deadline = Instant::now() + limit;
     let mut buffer = [0u8; MAX_ANSWER];
+    // A line that an earlier look cut at the size of an answer is still being dropped: it stays full, with no line end,
+    // until its tail reaches the Enter or the input ends, however many looks that takes.
+    if line.len() >= MAX_ANSWER && !line.contains(&b'\n') {
+        return drop_to_the_line_end_within(fd, deadline, stop, &mut buffer);
+    }
     loop {
         match wait_for_input(fd, deadline.saturating_duration_since(Instant::now()), stop) {
             Waited::Ready => {}
@@ -209,7 +226,6 @@ fn read_line_within_from<Fd: AsFd + Copy>(
                 // limit nor hides the stop: the limit ends it as TimedOut and the stop as Cancelled, and only a tail
                 // that reaches its Enter or the end of the input is TooLong.
                 if line.len() >= MAX_ANSWER && !line.contains(&b'\n') {
-                    line.clear();
                     return drop_to_the_line_end_within(fd, deadline, stop, &mut buffer);
                 }
                 return match finish_line(fd, line, &mut buffer) {
@@ -228,6 +244,11 @@ fn read_line_within_from<Fd: AsFd + Copy>(
 #[cfg(not(unix))]
 fn terminal_problem() -> Option<&'static str> {
     Some(NO_TERMINAL)
+}
+
+#[cfg(not(unix))]
+fn drop_stdin_within(_: Duration) -> bool {
+    false
 }
 
 #[cfg(not(unix))]
@@ -586,6 +607,31 @@ mod tests {
                 second,
                 workflow_core::ports::Reply::Line("approve".to_string())
             );
+        }
+
+        /// The tail of a line that was cut for its length is dropped across looks: what comes after the cut is never an
+        /// answer, even when the look that cut it ended first.
+        #[test]
+        fn the_tail_of_a_cut_line_is_dropped_across_looks() {
+            let (reader, mut writer) = std::io::pipe().expect("pipe");
+            let stop = std::sync::atomic::AtomicBool::new(false);
+            let mut line = Vec::new();
+            writer.write_all(&[b'a'; MAX_ANSWER]).expect("write");
+            let first = super::super::read_line_within_from(
+                &reader,
+                Duration::from_millis(60),
+                &stop,
+                &mut line,
+            );
+            assert_eq!(first, workflow_core::ports::Reply::TimedOut);
+            writer.write_all(b"approve\n").expect("write");
+            let second = super::super::read_line_within_from(
+                &reader,
+                Duration::from_millis(60),
+                &stop,
+                &mut line,
+            );
+            assert_eq!(second, workflow_core::ports::Reply::TooLong);
         }
 
         /// Bytes that are not text are not an answer, and are not changed into other text.

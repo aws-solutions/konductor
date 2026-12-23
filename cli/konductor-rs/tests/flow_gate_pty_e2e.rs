@@ -446,6 +446,43 @@ fn a_terminate_signal_at_a_prompt_ends_the_run_as_a_failed_session() {
     assert!(project.state().contains("SESSION_FAILED"));
 }
 
+/// A signal during an agent stage of a run with a gate ends the run too: the handler is installed for the prompt, so the
+/// fake harness has to end its sessions when the flag is set.
+#[test]
+fn a_terminate_signal_during_an_agent_stage_of_a_run_with_a_gate_ends_the_run() {
+    const TEXT: &str = "format: konductor/1
+version: 0.1.0
+name: review
+intent:
+  outcome: Get the change approved.
+stages:
+  - name: ship
+    agent: k-developer
+    prompt: Ship it.
+  - name: approve
+    human_review: Read the change and decide.
+";
+    let project = Project::new("term-agent", "review", TEXT, "approve");
+    let pipe = project.root.join("hold");
+    let made = Command::new("mkfifo").arg(&pipe).status().expect("mkfifo");
+    assert!(made.success());
+    project.write(
+        "script.json",
+        &format!(
+            r#"{{"stages": {{"ship": {{"reply": "{SUCCESS}", "wait_for": "{}"}}, "approve": {{"defer": true}}}}}}"#,
+            pipe.display()
+        ),
+    );
+    let mut person = Person::start(&project, "review");
+    project.run_id();
+    std::thread::sleep(Duration::from_millis(1000));
+    let pid = rustix::process::Pid::from_child(&person.child);
+    rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("kill");
+    let status = person.finish();
+    assert_eq!(status.code(), Some(1), "{}", person.screen());
+    assert!(project.state().contains("SESSION_FAILED"));
+}
+
 // --- No terminal ---------------------------------------------------------------------------------------------------
 
 #[test]

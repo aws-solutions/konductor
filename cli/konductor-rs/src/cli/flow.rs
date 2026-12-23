@@ -797,7 +797,8 @@ fn run_workflow(
     // The wait of a gate takes real time here: only the time that the fake harness adds is simulated.
     let clock = Rc::new(SimulatedClock::sleeping());
     // From here on a Ctrl-C, SIGTERM or SIGHUP does not end this process by itself on a real harness: it ends the session's
-    // group through the launcher and halts the run. The fake harness starts no process, so it keeps the default.
+    // group through the launcher and halts the run. The fake harness starts no process, so it keeps the default, except
+    // in a run with a gate: the prompt reads the flag, and the fake harness ends its sessions when it is set.
     let interrupt = Arc::new(AtomicBool::new(false));
     // A `run` check starts a program on any harness, so it needs the handler too.
     let has_run_check = prepared.workflow.has_run_check();
@@ -891,6 +892,7 @@ fn run_workflow(
         None,
         stop,
         None,
+        Some(Arc::clone(&interrupt)),
     );
     // The confirmation covers what was on disk when it was given. The runner reads the tool configuration files again
     // before each session, so an edit made while the summary was on screen, or by an earlier stage, does not run under
@@ -968,14 +970,19 @@ fn build_harness<'a>(
     console: Option<ConsoleTaps>,
     stop: StopCheck,
     input: Option<StageInputs>,
+    interrupt: Option<Arc<AtomicBool>>,
 ) -> Box<dyn Harness + 'a> {
     match script {
-        Some(script) => Box::new(
-            FakeHarness::new(script, Rc::clone(clock))
+        Some(script) => {
+            let fake = FakeHarness::new(script, Rc::clone(clock))
                 .with_console(console)
                 .with_root(project_root)
-                .with_stop_check(stop),
-        ),
+                .with_stop_check(stop);
+            Box::new(match interrupt {
+                Some(flag) => fake.with_interrupt(flag),
+                None => fake,
+            })
+        }
         None => {
             let cwd = project_root.to_string_lossy();
             let prefix = output::error_prefix(color, "konductor flow:");
