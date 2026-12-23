@@ -257,6 +257,34 @@ stages:
       '  - name: draft\n    agent: k-tpm\n    outcome: Done.\n',
     ],
     [
+      'a quoted prompt with an escape and a hash, and a quoted output path',
+      '  - name: draft\n    agent: k-developer\n    prompt: "Fix issue #12, say \\"hi\\""\n    outputs:\n      note: "a #b.md"\n',
+      DRAFT,
+      REVIEW,
+      '  - name: draft\n    human_review: Read it.\n',
+    ],
+    [
+      'a prompt written as a block scalar, a line that starts with a hash among its lines',
+      '  - name: draft\n    agent: k-developer\n    prompt: |\n      Write it\n      # not a comment\n    outcome: Done.\n',
+      DRAFT,
+      REVIEW,
+      '  - name: draft\n    human_review: Read it.\n    outcome: Done.\n',
+    ],
+    [
+      'a done_when list on one line, as the Designer adds it',
+      '  - name: draft\n    agent: k-developer\n    done_when: [readme-exists, lint]\n',
+      DRAFT,
+      REVIEW,
+      '  - name: draft\n    human_review: Read it.\n',
+    ],
+    [
+      'a review whose instruction is quoted because of a hash',
+      '  - name: draft\n    human_review: "Fix issue #3"\n',
+      GATE_VIEW,
+      AGENT_BACK,
+      '  - name: draft\n    agent: k-tpm\n',
+    ],
+    [
       'a CRLF file',
       '  - name: draft\r\n    agent: k-developer\r\n    outcome: Done.\r\n',
       DRAFT,
@@ -318,8 +346,8 @@ stages:
       REVIEW,
     ],
     [
-      'a block scalar',
-      '  - name: draft\n    agent: k-developer\n    prompt: |\n      Write it\n',
+      'a block scalar that is not a prompt',
+      '  - name: draft\n    agent: k-developer\n    outcome: |\n      Done\n',
       DRAFT,
       REVIEW,
     ],
@@ -361,6 +389,8 @@ stages:
     ],
   ];
   it.each(refused)('refuses %s', (_name, body, view, change) => {
-    expect(run(body, view, change).ok).toBe(false);
+    const written = run(body, view, change);
+    expect(written.ok).toBe(false);
+    expect(written.ok ? '' : written.reason).toContain('YAML tab');
   });
 });

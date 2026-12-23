@@ -357,7 +357,8 @@ export function DesignView({
   const savedText = state.saved.text;
   // The text a save would write. A draft the writer cannot write in place has
   // none: `refusal` then says why, Save is shut, and the pane shows the file
-  // as it stands rather than a text no save could produce.
+  // as it stands. A gate made an agent stage waits for its agent: the pane shows its text with the empty agent, and Save
+  // is shut until one is picked.
   const written = useMemo(() => textOf(state), [state]);
   const rawText = rawTextOf(state);
   // The text the save in flight sent, kept so a later edit does not change
@@ -490,7 +491,10 @@ export function DesignView({
           agent: stage.agent,
           // A stage of a kind the page does not know keeps the kind the file gave it.
           ...(stage.kind === undefined
-            ? source && !isGate(String(source.kind))
+            ? source &&
+              source.kind !== undefined &&
+              source.kind !== 'agent' &&
+              !isGate(String(source.kind))
               ? { kind: String(source.kind) }
               : {}
             : { kind: stage.kind }),

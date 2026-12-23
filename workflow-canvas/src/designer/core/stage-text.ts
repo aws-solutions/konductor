@@ -59,6 +59,8 @@ const CANNOT_EDIT = {
     'The editor cannot tell where each stage of this file starts, so it cannot change the stages in place. Make the change in a text editor.',
   stage: (name: string) =>
     `The stage \`${name}\` is not written with one key to a line under its dash, so the editor cannot change it in place. Make the change in a text editor.`,
+  kind: (name: string) =>
+    `The stage \`${name}\` is not written in the plain form that a change of kind reads: known keys, one value to a line, no comments. Change it in the YAML tab.`,
   missing: (key: string, name: string) =>
     `The stage \`${name}\` has no \`${key}\` key, so the editor cannot change its kind. Add the key in the YAML tab.`,
   value: (key: string, name: string) =>
@@ -259,9 +261,18 @@ function keyBlocks(item: Item, column: number): KeyBlock[] {
     const found = atColumn ? KEY.exec(line.text.slice(column)) : null;
     if (!found) continue;
     let to = i + 1;
+    // A line under the block scalar of a prompt is text of it, whatever it starts with.
+    const block = /^prompt:[ \t]*[|>][-+0-9]*[ \t]*$/.test(
+      line.text.slice(column),
+    );
     for (let j = i + 1; j < lines.length; j += 1) {
       const next = lines[j]!;
-      if (isFiller(next)) continue;
+      if (isFiller(next)) {
+        if (block && !BLANK.test(next.text) && indentOf(next).length > column) {
+          to = j + 1;
+        }
+        continue;
+      }
       if (indentOf(next).length <= column) break;
       to = j + 1;
     }
@@ -289,12 +300,15 @@ const STAGE_KEYS = [
   'human_input',
 ];
 const PLAIN_VALUE = /^[^\s#&*!|>[{"'%@`-][^#]*$/;
-const QUOTED_VALUE = /^(?:"[^"\\#]*"|'[^'#]*')$/;
+const QUOTED_VALUE = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')$/;
 const EMPTY_FLOW = /^(?:\{\}|\[\])$/;
+// The list of check ids that the Designer writes for a `done_when` it adds.
+const ID_LIST = /^\[[\w., -]*\]$/;
 const simpleValue = (value: string) =>
   (PLAIN_VALUE.test(value) && !value.includes(': ')) ||
   QUOTED_VALUE.test(value) ||
-  EMPTY_FLOW.test(value);
+  EMPTY_FLOW.test(value) ||
+  ID_LIST.test(value);
 
 function understood(item: Item, column: number): boolean {
   let under: string | undefined;
@@ -302,6 +316,7 @@ function understood(item: Item, column: number): boolean {
     const text = item.lines[i]!.text;
     if (BLANK.test(text)) continue;
     if (i > item.lead && indentOf(item.lines[i]!).length > column) {
+      if (under === 'prompt') continue;
       const row = text.trim();
       const fits =
         EMPTY_FLOW.test(row) ||
@@ -318,6 +333,11 @@ function understood(item: Item, column: number): boolean {
       text.slice(column),
     );
     if (!found || !STAGE_KEYS.includes(found[1]!)) return false;
+    // The prompt may be a block scalar, which the Designer writes for a prompt of several lines.
+    if (found[1] === 'prompt' && /^[|>][-+0-9]*$/.test(found[2] ?? '')) {
+      under = 'prompt';
+      continue;
+    }
     if (found[2] !== undefined && !simpleValue(found[2])) return false;
     under =
       found[2] === undefined && ['outputs', 'done_when'].includes(found[1]!)
@@ -344,7 +364,7 @@ function switched(
   const own = blocks.find((block) => block.key === (was ?? 'agent'));
   if (!own) return CANNOT_EDIT.missing(was ?? 'agent', before.name);
   if (own.from === item.lead || !understood(item, column)) {
-    return CANNOT_EDIT.stage(before.name);
+    return CANNOT_EDIT.kind(before.name);
   }
   const dropped = new Set<number>();
   const drop = (block: KeyBlock) => {
@@ -383,7 +403,7 @@ function switched(
   for (const block of blocks) {
     if (CLEARED_KEYS.includes(block.key)) drop(block);
   }
-  if (dropped.has(item.lead)) return CANNOT_EDIT.stage(before.name);
+  if (dropped.has(item.lead)) return CANNOT_EDIT.kind(before.name);
   return lines.filter((_, i) => !dropped.has(i));
 }
 
