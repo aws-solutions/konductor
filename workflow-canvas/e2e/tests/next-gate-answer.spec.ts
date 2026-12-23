@@ -134,6 +134,7 @@ test('goes on to the next stage once the answer is taken', async ({ page }) => {
   await expect(page.getByTestId('run-progress')).toContainText(
     'Running review.',
   );
+  await expect(page.getByTestId('node-stage-draft')).toContainText(/passed/i);
   expect(calls).toHaveLength(1);
 });
 

@@ -363,14 +363,18 @@ export async function answerGateRun(
     const gateBody: RunStageBody = answered
       ? { status: 'passed' }
       : { status: 'waiting', wait_ends_at: ends, ...gate };
+    // After the answer the stage `next` runs, or the run has ended.
+    const other: RunStageBody = {
+      status: answered && next !== undefined ? 'running' : 'pending',
+    };
     const stages: Record<string, RunStageBody> =
       gateStage === 'draft'
-        ? { draft: gateBody, review: { status: 'pending' } }
+        ? { draft: gateBody, review: other }
         : { draft: { status: 'passed' }, review: gateBody };
     return route.fulfill({
       json: runBody(
         stages,
-        answered && next === undefined ? 'passed' : 'waiting',
+        !answered ? 'waiting' : next === undefined ? 'passed' : 'running',
       ),
     });
   });
