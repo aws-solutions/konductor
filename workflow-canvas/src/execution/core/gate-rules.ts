@@ -18,7 +18,8 @@ export type GateField =
   | 'note_path';
 
 export type Presence = 'required' | 'allowed' | 'forbidden';
-export type GateRow = Readonly<Record<GateField, Presence>>;
+/** A field a row leaves out is not checked: a client ignores a field it does not know. */
+export type GateRow = Readonly<Partial<Record<GateField, Presence>>>;
 
 // The `OutputName` and `Path` schemas of the contract.
 const OUTPUT_NAME = /^[a-z][a-z0-9-]{0,63}$/;
@@ -95,22 +96,8 @@ export const GATE_TABLE = {
     questions: 'forbidden',
     note_path: 'forbidden',
   },
-  eventWaiting: {
-    wait_ends_at: 'required',
-    answer_open: 'forbidden',
-    instruction: 'forbidden',
-    outcome: 'forbidden',
-    questions: 'forbidden',
-    note_path: 'forbidden',
-  },
-  eventIdle: {
-    wait_ends_at: 'forbidden',
-    answer_open: 'forbidden',
-    instruction: 'forbidden',
-    outcome: 'forbidden',
-    questions: 'forbidden',
-    note_path: 'forbidden',
-  },
+  eventWaiting: { wait_ends_at: 'required' },
+  eventIdle: { wait_ends_at: 'forbidden' },
 } as const satisfies Record<string, GateRow>;
 
 /** The row for a stage of a read: a waiting stage must be a gate, and only a gate waits. */
@@ -128,7 +115,7 @@ export function fitsRow(
 ): boolean {
   return (Object.keys(row) as GateField[]).every((name) => {
     const value = fields[name];
-    const presence = row[name];
+    const presence = row[name]!;
     if (value === undefined) return presence !== 'required';
     return presence !== 'forbidden' && GATE_FIELD_OK[name](value);
   });

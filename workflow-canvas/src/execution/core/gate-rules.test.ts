@@ -6,6 +6,7 @@ import {
   GATE_TABLE,
   stageRow,
   type GateField,
+  type GateRow,
 } from './gate-rules';
 
 // One value of the right form for each field, and one of the wrong form.
@@ -49,36 +50,40 @@ describe('the table of gate fields', () => {
     }
   });
 
-  describe.each(Object.entries(GATE_TABLE))('the row of %s', (_, row) => {
-    const base = Object.fromEntries(
-      FIELDS.filter((name) => row[name] === 'required').map((name) => [
-        name,
-        GOOD[name],
-      ]),
-    );
-
-    it('keeps to a stage with every required field', () => {
-      expect(fitsRow(row, base)).toBe(true);
-    });
-
-    it.each(FIELDS)('says what a missing %s means', (name) => {
-      expect(fitsRow(row, { ...base, [name]: undefined })).toBe(
-        row[name] !== 'required',
+  describe.each(Object.entries<GateRow>(GATE_TABLE))(
+    'the row of %s',
+    (_, row) => {
+      const FIELDS = (Object.keys(row) as GateField[]).filter(Boolean);
+      const base = Object.fromEntries(
+        FIELDS.filter((name) => row[name] === 'required').map((name) => [
+          name,
+          GOOD[name],
+        ]),
       );
-    });
 
-    it.each(FIELDS)('says what a good %s means', (name) => {
-      expect(fitsRow(row, { ...base, [name]: GOOD[name] })).toBe(
-        row[name] !== 'forbidden',
-      );
-    });
+      it('keeps to a stage with every required field', () => {
+        expect(fitsRow(row, base)).toBe(true);
+      });
 
-    it.each(FIELDS)('refuses a %s of the wrong form', (name) => {
-      for (const bad of BAD[name]) {
-        expect(fitsRow(row, { ...base, [name]: bad })).toBe(false);
-      }
-    });
-  });
+      it.each(FIELDS)('says what a missing %s means', (name) => {
+        expect(fitsRow(row, { ...base, [name]: undefined })).toBe(
+          row[name] !== 'required',
+        );
+      });
+
+      it.each(FIELDS)('says what a good %s means', (name) => {
+        expect(fitsRow(row, { ...base, [name]: GOOD[name] })).toBe(
+          row[name] !== 'forbidden',
+        );
+      });
+
+      it.each(FIELDS)('refuses a %s of the wrong form', (name) => {
+        for (const bad of BAD[name]) {
+          expect(fitsRow(row, { ...base, [name]: bad })).toBe(false);
+        }
+      });
+    },
+  );
 
   it('counts the length of a text in code points', () => {
     expect(GATE_FIELD_OK.instruction('\u{1F600}'.repeat(2048))).toBe(true);

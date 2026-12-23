@@ -160,6 +160,19 @@ describe('parseRunEventsAnswer', () => {
     ).toBeUndefined();
   });
 
+  it('ignores a field of a gate that an event does not carry', () => {
+    expect(
+      parseRunEventsAnswer(
+        one({
+          ...STAGE,
+          status: 'running',
+          answer_open: true,
+          instruction: 'x',
+        }),
+      )?.events[0],
+    ).toMatchObject({ status: 'running' });
+  });
+
   it('reads a passed stage with no paths, as an older server sends it', () => {
     const [event] = parseRunEventsAnswer(
       one({ ...STAGE, status: 'passed' }),
