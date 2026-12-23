@@ -225,8 +225,6 @@ export function readStageAnswerRequest(body: unknown): StageAnswer {
       typeof answers !== 'object' ||
       answers === null ||
       Array.isArray(answers) ||
-      Object.keys(answers).length === 0 ||
-      Object.keys(answers).length > 8 ||
       !Object.values(answers).every((value) => typeof value === 'string')
     ) {
       throw badRequest();

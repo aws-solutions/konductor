@@ -3125,6 +3125,50 @@ describe('workflow canvas API contract', () => {
       ).toBe(true);
     });
 
+    it('requires agent on an agent stage and refuses it on a gate', () => {
+      const stage = schema('Stage');
+      const range = { line: 1, end_line: 2 };
+      const agent = {
+        name: 'write',
+        kind: 'agent',
+        agent: 'k-developer',
+        range,
+      };
+      const review = {
+        name: 'approve',
+        kind: 'human_review',
+        human_review: 'Read it.',
+        range,
+      };
+      expect(valueMatchesSchema(stage, agent)).toBe(true);
+      expect(valueMatchesSchema(stage, review)).toBe(true);
+      expect(valueMatchesSchema(stage, { ...agent, agent: undefined })).toBe(
+        false,
+      );
+      expect(
+        valueMatchesSchema(stage, { ...review, agent: 'k-developer' }),
+      ).toBe(false);
+    });
+
+    it('amends the passages on loops and on the replay of events', () => {
+      const description = words(spec.info.description);
+      expect(description).toMatch(
+        /or with `REJECTED`, when the tail is a `human_review` that a person rejected/,
+      );
+      expect(description).toMatch(
+        /`stage_state` when a stage moves to `running`, `waiting`, `passed` or `blocked`/,
+      );
+      expect(description).toMatch(
+        /A `waiting` event makes the stage `waiting` and the run `waiting`/,
+      );
+      expect(description).toMatch(
+        /A replay adds a missing `waiting` event only for a stage that has a `wait_ends_at`, and never for an earlier pass\./,
+      );
+      expect(words(schema('LoopRepeatEvent')['description'] as string)).toMatch(
+        /until its next `running` or `waiting` event/,
+      );
+    });
+
     it('takes a review or an input as the body of answerStage, and nothing else', () => {
       const request = schema('StageAnswerRequest');
       expect(valueMatchesSchema(request, { decision: 'approve' })).toBe(true);
@@ -3138,11 +3182,13 @@ describe('workflow canvas API contract', () => {
       expect(
         valueMatchesSchema(request, { decision: 'approve', answers: {} }),
       ).toBe(false);
-      expect(valueMatchesSchema(request, { decision: 'maybe' })).toBe(false);
       expect(valueMatchesSchema(request, { decision: 'approve', x: 1 })).toBe(
         false,
       );
-      expect(valueMatchesSchema(request, { answers: {} })).toBe(false);
+      // The rules of the answer are 422, so the schema holds shape and types only.
+      expect(valueMatchesSchema(request, { answers: {} })).toBe(true);
+      expect(valueMatchesSchema(request, { decision: 'maybe' })).toBe(true);
+      expect(valueMatchesSchema(request, { answers: { area: 1 } })).toBe(false);
     });
 
     it('answers a gate with 409 not_waiting and 422 bad_answer, and lists the operation', () => {

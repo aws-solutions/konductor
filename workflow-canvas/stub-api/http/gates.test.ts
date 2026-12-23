@@ -404,6 +404,20 @@ describe('a human_input gate', () => {
     expect((await runOf(stub(), runId)).status).toBe('passed');
   });
 
+  it('is 404 and then 422 for an answers map that holds no question, as the order of the checks says', async () => {
+    const runId = await start(stub());
+    expectError(
+      await answer(stub(), '20260101-0000-zzzzz', 'scope', { answers: {} }),
+      404,
+      'not_found',
+    );
+    expectError(
+      await answer(stub(), runId, 'scope', { answers: {} }),
+      422,
+      'bad_answer',
+    );
+  });
+
   it('is 422 for a missing question, an unknown one, a refused text and a note', async () => {
     const runId = await start(stub());
     for (const body of [

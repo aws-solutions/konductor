@@ -501,7 +501,8 @@ info:
     tail and every stage between them. A pass of the tail fails when it is
     `blocked` with `RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`,
     `OUTPUT_MISSING`, `OUTPUT_UNCHANGED` or `CHECK_FAILED` from checks that
-    ran and failed. When it fails and its pass number is below
+    ran and failed, or with `REJECTED`, when the tail is a `human_review`
+    that a person rejected. When it fails and its pass number is below
     `max_iterations`, the run stays `running`: the tail is `blocked` first,
     then every stage of the body moves its pass to its `passes`, takes the
     next `iteration` and goes back to `pending`, a `loop_repeat` event says
@@ -636,12 +637,19 @@ info:
     run as an ordered list of events, each with a `seq` that goes up by one
     from 1 within the run. A client resumes from the last `seq` it read. This
     version has four types: `stage_state` when a stage moves to `running`,
-    `passed` or `blocked`, `console` for a line of a stage's standard output,
+    `waiting`, `passed` or `blocked`, `console` for a line of a stage's
+    standard output,
     `loop_repeat` when a loop sends the run back to its entry, and
     `run_finished` when the run ends. Applied in order, the `stage_state`,
     `loop_repeat` and `run_finished` events give the same state as
     `GET /api/runs/{id}` at the same moment, where a `loop_repeat` sets every
-    stage of its body, from `entry` to `tail`, to `pending`.
+    stage of its body, from `entry` to `tail`, to `pending` and clears its
+    `wait_ends_at`. A `waiting` event makes the stage `waiting` and the run
+    `waiting`, with the `wait_ends_at` of the event, and the next `passed` or
+    `blocked` event of the stage makes the run `running` again or ends it. A
+    stage keeps its `wait_ends_at` once it has waited, until a `loop_repeat`
+    clears it. A replay adds a missing `waiting` event only for a stage that
+    has a `wait_ends_at`, and never for an earlier pass.
 
     A console line is live only. Before it leaves the server, any value that
     looks like a secret is removed from it (the note below says which), and it
@@ -3827,8 +3835,9 @@ paths:
               $ref: '#/components/headers/XKonductorApi'
           description: |
             The body is not valid (`bad_request`): it has neither shape of the
-            request, or both, or a key this document does not name, or it has
-            the shape of the other kind of gate. Sending it again cannot help.
+            request, or both, or a key this document does not name, or a value
+            of another type, or it has the shape of the other kind of gate.
+            Sending it again cannot help.
           content:
             application/json:
               schema:
@@ -4549,6 +4558,23 @@ components:
         `kind` and `range`, which the server works out from the text. `agent`
         is there only when `kind` is `agent`, and a gate has the instruction
         under the key that names its kind.
+      allOf:
+        - if:
+            properties:
+              kind:
+                const: agent
+          then:
+            required: [agent]
+            properties:
+              agent:
+                $ref: '#/components/schemas/Name'
+        - if:
+            properties:
+              kind:
+                enum: [human_review, human_input]
+          then:
+            properties:
+              agent: false
       properties:
         name:
           $ref: '#/components/schemas/StageName'
@@ -5490,10 +5516,13 @@ components:
     StageAnswerRequest:
       description: |
         The answer to a gate: `decision` and an optional `note` for a
-        `human_review`, or `answers` for a `human_input`. A body with both
-        shapes, or neither, or a key that is not named here is refused. Each
-        text has at most 2048 characters and holds no character that typed
-        text refuses.
+        `human_review`, or `answers` for a `human_input`. The schema holds the
+        shape and the types only: a body with both shapes, or neither, or a key
+        that is not named here, or a value of another type, is 400
+        `bad_request`. The rules of the answer are 422 `bad_answer`, after the
+        other checks: `decision` is `approve` or `reject`, each text has at
+        most 2048 characters and holds no character that typed text refuses,
+        and `answers` has one text for each question and no other.
       oneOf:
         - type: object
           additionalProperties: false
@@ -5501,21 +5530,16 @@ components:
           properties:
             decision:
               type: string
-              enum: [approve, reject]
             note:
               type: string
-              maxLength: 2048
         - type: object
           additionalProperties: false
           required: [answers]
           properties:
             answers:
               type: object
-              minProperties: 1
-              maxProperties: 8
               additionalProperties:
                 type: string
-                maxLength: 2048
     StageInputRequest:
       type: object
       additionalProperties: false
@@ -5795,7 +5819,8 @@ components:
         A loop sent the run back from its tail to its entry. It comes after
         the `stage_state` event that blocked the tail and before the entry's
         `running` event. Every stage of the body, from `entry` to `tail` in
-        `order`, is `pending` from this event until its next `running` event.
+        `order`, is `pending` from this event until its next `running` or
+        `waiting` event.
       properties:
         seq:
           $ref: '#/components/schemas/EventSeq'

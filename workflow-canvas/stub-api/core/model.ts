@@ -202,7 +202,7 @@ export interface RunStage {
   status: StageStatus;
   /** Present when the stage is `blocked`. */
   reason?: StageReason;
-  /** What blocked the stage, for a person. The stub gives it only for `LOOP_EXHAUSTED`. */
+  /** What blocked the stage, for a person. The stub gives it for `LOOP_EXHAUSTED` and for the `TIMEOUT` of a gate. */
   detail?: string;
   /** The project-relative paths the stage's result reported. Empty unless the stage passed. */
   outputs: string[];
@@ -315,7 +315,7 @@ export interface StageStateEvent extends EventBase {
   wait_ends_at?: string;
   /** Present when the status is `blocked`. */
   reason?: StageReason;
-  /** With `blocked`: what blocked the stage. The stub gives it only for `LOOP_EXHAUSTED`. */
+  /** With `blocked`: what blocked the stage. The stub gives it for `LOOP_EXHAUSTED` and for the `TIMEOUT` of a gate. */
   detail?: string;
   /** Present when the status is `passed`: the paths the stage's result reported. */
   outputs?: string[];
