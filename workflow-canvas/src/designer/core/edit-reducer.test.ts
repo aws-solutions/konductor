@@ -1792,19 +1792,19 @@ describe('the kind of a stage', () => {
     ).not.toBe(state);
   });
 
-  it('needs an agent for a gate that is made an agent stage again, and writes none until one is picked', () => {
-    const asReview = run(loaded(), {
-      type: 'set-kind',
-      id: 's1',
-      kind: 'human_review',
-    });
-    const back = run(asReview, { type: 'set-kind', id: 's1', kind: 'agent' });
+  it('needs an agent for a gate that is made an agent stage, and writes none until one is picked', () => {
+    const { text, state } = single(
+      '  - name: ship\n    human_review: Look at it.\n',
+      { kind: 'human_review', agent: '', human_review: 'Look at it.' },
+    );
+    const back = run(state, { type: 'set-kind', id: 's1', kind: 'agent' });
 
     expect(back.draft.stages[0]?.agent).toBe('');
     expect(textOf(back)).toBeUndefined();
     const picked = run(back, { type: 'set-agent', id: 's1', agent: 'k-tpm' });
-    expect(textOf(picked)).toContain('  - name: draft\n    agent: k-tpm\n');
-    expect(textOf(picked)).not.toContain('prompt: Write the greeting.');
+    expect(textOf(picked)).toBe(
+      text.replace('human_review: Look at it.', 'agent: k-tpm'),
+    );
   });
 
   it('adds a gate at the end, and a gate that is added keeps every other byte', () => {
@@ -1956,11 +1956,46 @@ describe('the kind of a stage', () => {
     );
   });
 
+  it('puts a stage back as it was when its kind goes back to the one the file has', () => {
+    const { text, state } = single(
+      '  - name: ship\n    agent: k-developer\n    prompt_file: p.md\n    typed_input: true\n    done_when:\n      - lint\n    outputs:\n      note: NOTE.md\n',
+      { outputs: { note: 'NOTE.md' } },
+    );
+    const asReview = run(state, {
+      type: 'set-kind',
+      id: 's1',
+      kind: 'human_review',
+    });
+    const back = run(asReview, {
+      type: 'set-kind',
+      id: 's1',
+      kind: 'agent',
+    });
+
+    expect(textOf(asReview)).not.toContain('prompt_file');
+    expect(textOf(back)).toBe(text);
+  });
+
+  it('gives an input the starting instruction of an input when it still has the one of a review', () => {
+    const state = run(loaded(), {
+      type: 'insert',
+      index: 3,
+      agent: 'human_review',
+    });
+    const asInput = run(state, {
+      type: 'set-kind',
+      id: 's4',
+      kind: 'human_input',
+    });
+
+    expect(textOf(asInput)).toContain('human_input: Answer the questions.');
+  });
+
   it('says why a stage laid out in a way the writer cannot change cannot be given another kind', () => {
     const { state } = single('  - name: ship\n    prompt: Hi.\n', {
       agent: '',
     });
 
-    expect(kindChangeBlocker(state, 's1', 'human_review')).toContain('ship');
+    expect(kindChangeBlocker(state, 's1', 'human_review')).toContain('agent');
   });
 });

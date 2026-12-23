@@ -153,3 +153,45 @@ test('keeps the page free of accessibility violations with the kind dialog open'
   ).toBeVisible();
   await expectNoAccessibilityViolations(page);
 });
+
+test('edits the instruction of a gate added from the tray before the save', async ({
+  designer,
+}) => {
+  const page = designer.page;
+  await page.getByRole('button', { name: /Human review/ }).click();
+  await designer.stage('review-1').click();
+  await panelOf(page)
+    .getByRole('textbox', { name: 'human_review' })
+    .fill('Check the greeting.');
+  await designer.save.click();
+  await designer.expectStatus('Saved');
+  await designer.openYaml();
+  await expect(page.getByTestId('yaml-text')).toHaveValue(
+    `${GATES_TEXT}  - name: review-1\n    human_review: Check the greeting.\n`,
+  );
+});
+
+test('offers no on_fail target whose body would hold a Human input', async ({
+  designer,
+  request,
+  canvas,
+}) => {
+  await overwriteWorkflow(
+    request,
+    GATES_TEXT.replace('    on_fail: draft\n', '')
+      .replace(/  # The person[\s\S]*?\n  - name: scope\n/, '  - name: scope\n')
+      .concat('  - name: approve\n    human_review: Look at the draft.\n'),
+  );
+  await canvas.page.reload();
+  await designer.openProperties();
+  const page = designer.page;
+  await designer.stage('approve').click();
+  await panelOf(page)
+    .getByRole('button', { name: /^on_fail/ })
+    .click();
+
+  const options = page.getByRole('option');
+  await expect(options.filter({ hasText: /^approve/ })).toHaveCount(1);
+  await expect(options.filter({ hasText: /^draft/ })).toHaveCount(0);
+  await expect(options.filter({ hasText: /^scope/ })).toHaveCount(0);
+});

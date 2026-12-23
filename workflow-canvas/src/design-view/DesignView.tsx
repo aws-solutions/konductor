@@ -921,6 +921,21 @@ export function DesignView({
     ...(renameNote === undefined ? {} : { name: renameNote }),
     ...(prompt?.kind === 'blocked' ? { prompt: prompt.reason } : {}),
   };
+  // The reasons that a kind is off for the picked stage. The writer is asked, so it is asked once for a draft.
+  const kindRefusals = useMemo(
+    () =>
+      Object.fromEntries(
+        (['agent', 'human_review', 'human_input'] as const).flatMap((kind) => {
+          if (!picked) return [];
+          const reason =
+            kind === 'agent' || offered.includes(kind)
+              ? kindChangeBlocker(state, picked.id, kind)
+              : 'This server does not offer it.';
+          return reason === undefined ? [] : [[kind, reason] as const];
+        }),
+      ),
+    [state.draft, state.saved, state.bases, picked?.id, offered],
+  );
   const stage: LayoutStage | undefined = picked && {
     name: picked.name,
     ...(Object.keys(notes).length === 0 ? {} : { notes }),
@@ -936,15 +951,7 @@ export function DesignView({
     doneWhenDisabledReason: doneWhenSourceBlocker,
     doneWhenError: pickedDoneWhenError,
     ...(picked.kind === undefined ? {} : { gate: picked.kind }),
-    kindRefusals: Object.fromEntries(
-      (['agent', 'human_review', 'human_input'] as const).flatMap((kind) => {
-        const reason =
-          kind === 'agent' || offered.includes(kind)
-            ? kindChangeBlocker(state, picked.id, kind)
-            : 'This server does not offer it.';
-        return reason === undefined ? [] : [[kind, reason] as const];
-      }),
-    ),
+    kindRefusals,
     ...(frozen === undefined ? {} : { kindDisabledReason: frozen }),
     // An input gate has no loop controls, and a review can only halt.
     ...(picked.kind === 'human_input'

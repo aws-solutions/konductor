@@ -293,7 +293,8 @@ function switched(
   const will = gateKindOf(after);
   const blocks = keyBlocks(item, column);
   const own = blocks.find((block) => block.key === (was ?? 'agent'));
-  if (!own || own.from === item.lead) return CANNOT_EDIT.stage(before.name);
+  if (!own) return CANNOT_EDIT.value(was ?? 'agent', before.name);
+  if (own.from === item.lead) return CANNOT_EDIT.stage(before.name);
   const dropped = new Set<number>();
   const drop = (block: KeyBlock) => {
     for (let i = block.from; i < block.to; i += 1) dropped.add(i);

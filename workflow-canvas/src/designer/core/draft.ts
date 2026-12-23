@@ -76,6 +76,11 @@ export interface DraftStage {
    * is written under the name the file had.
    */
   noteName?: string;
+  /**
+   * The stage as it was before its kind first changed. A change back to that kind puts it back as it was, so a round trip
+   * leaves the file's bytes alone.
+   */
+  origin?: DraftStage;
 }
 
 /**
@@ -496,11 +501,25 @@ export function setKind(
   const stage = draft.stages.find((candidate) => candidate.id === id);
   if (!stage || (stage.kind ?? 'agent') === kind) return draft;
   if (kindBlocker(draft, id, kind) !== undefined) return draft;
+  if (stage.origin && (stage.origin.kind ?? 'agent') === kind) {
+    const back = { ...stage.origin, name: stage.name };
+    return {
+      ...draft,
+      stages: draft.stages.map((candidate) =>
+        candidate.id === id ? back : candidate,
+      ),
+    };
+  }
   // The keys of a gate that the other kinds do not have go with the change.
   const rest: DraftStage = { ...stage };
   delete rest.kind;
   delete rest.instruction;
   delete rest.noteName;
+  delete rest.origin;
+  // A review and an input swap their starting instructions, when the stage still has the one it was given.
+  const given =
+    stage.kind !== undefined &&
+    stage.instruction === DEFAULT_INSTRUCTION[stage.kind];
   const dropContinue = (loop: DraftLoop | undefined) => {
     if (loop === undefined || loop.onExhausted !== 'continue') return loop;
     const kept: { -readonly [K in keyof DraftLoop]: DraftLoop[K] } = {
@@ -509,10 +528,12 @@ export function setKind(
     delete kept.onExhausted;
     return kept;
   };
+  const origin: DraftStage = stage.origin ?? { ...stage };
   const changed: DraftStage =
     kind === 'agent'
       ? {
           ...rest,
+          origin,
           agent: '',
           prompt: '',
           outputs: [],
@@ -521,8 +542,12 @@ export function setKind(
         }
       : {
           ...rest,
+          origin,
           kind,
-          instruction: stage.instruction ?? DEFAULT_INSTRUCTION[kind],
+          instruction:
+            stage.instruction === undefined || given
+              ? DEFAULT_INSTRUCTION[kind]
+              : stage.instruction,
           agent: '',
           prompt: '',
           doneWhen: [],
