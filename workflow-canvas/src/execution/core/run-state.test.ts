@@ -283,21 +283,21 @@ describe('applyRunState', () => {
         wait_ends_at: ends,
       },
     ]);
-    // A read taken just before the wait began says only `running`.
-    const stale = applyRunState(
-      followed,
-      stateOf({
-        stages: {
-          draft: { status: 'passed' },
-          review: { status: 'running', kind: 'human_review' },
-        },
-      }),
-    );
-    expect(stale.stages[1]).toMatchObject({
-      waiting: true,
-      waitEndsAt: Date.parse(ends),
-      kind: 'human_review',
-    });
+    // A read taken just before the wait began says `pending`, as a gate goes from `pending` to `waiting`.
+    for (const status of ['pending', 'running'] as const) {
+      const stale = applyRunState(
+        followed,
+        stateOf({
+          stages: { draft: { status: 'passed' }, review: { status } },
+        }),
+      );
+      expect(stale.stages[1]).toMatchObject({
+        status: 'running',
+        waiting: true,
+        waitEndsAt: Date.parse(ends),
+      });
+    }
+    const stale = followed;
 
     const read = applyRunState(
       stale,
@@ -343,7 +343,7 @@ describe('applyRunState', () => {
     ).toBe(read);
   });
 
-  it('drops the wait when a read says the stage passed or went back to pending', () => {
+  it('drops the wait when a read says the stage passed', () => {
     const ends = '2026-10-24T05:12:05Z';
     const waiting = applyRunEvents(startFollowing(ORDER), [
       {
@@ -356,17 +356,47 @@ describe('applyRunState', () => {
       },
     ]);
 
-    for (const status of ['passed', 'pending'] as const) {
-      const read = applyRunState(
-        waiting,
-        stateOf({
-          stages: { draft: { status: 'passed' }, review: { status } },
-        }),
-      );
-      expect(read.stages[1]).toMatchObject({ status });
-      expect(read.stages[1]).not.toHaveProperty('waiting');
-      expect(read.stages[1]).not.toHaveProperty('waitEndsAt');
-    }
+    const read = applyRunState(
+      waiting,
+      stateOf({
+        stages: { draft: { status: 'passed' }, review: { status: 'passed' } },
+      }),
+    );
+    expect(read.stages[1]).toMatchObject({ status: 'passed' });
+    expect(read.stages[1]).not.toHaveProperty('waiting');
+    expect(read.stages[1]).not.toHaveProperty('waitEndsAt');
+  });
+
+  it('does not bring a wait back to a gate the events already passed', () => {
+    const passed = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: '2026-10-24T05:12:05Z',
+      },
+      { seq: 2, type: 'stage_state', stage: 'review', status: 'passed' },
+    ]);
+
+    const read = applyRunState(
+      passed,
+      stateOf({
+        stages: {
+          draft: { status: 'passed' },
+          review: {
+            status: 'running',
+            waiting: true,
+            kind: 'human_review',
+            waitEndsAt: 1,
+          },
+        },
+      }),
+    );
+
+    expect(read.stages[1]).toMatchObject({ status: 'passed' });
+    expect(read.stages[1]).not.toHaveProperty('waiting');
   });
 
   it('does not carry the wait of a pass over to a later pass that a read reports', () => {

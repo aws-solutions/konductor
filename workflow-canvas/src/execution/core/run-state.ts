@@ -73,8 +73,7 @@ function samePaths(
   );
 }
 
-// The gate fields a read of the run reports. A stage that the events already say is waiting stays waiting when a
-// read taken just before the wait began says only `running`.
+// The gate fields a read of the run reports.
 function gateOf(stage: FollowedStage, reported: RunStageState): GateFields {
   // A read of an earlier pass says nothing of the gate of this one.
   if ((reported.iteration ?? 1) < (stage.iteration ?? 1)) {
@@ -101,13 +100,7 @@ function gateOf(stage: FollowedStage, reported: RunStageState): GateFields {
   }
   // A read that is on a later pass says nothing of the wait of the pass before it.
   const samePass = (reported.iteration ?? 1) <= (stage.iteration ?? 1);
-  const keepWait =
-    reported.status === 'running' &&
-    stage.status === 'running' &&
-    reported.waiting === undefined &&
-    stage.waiting === true &&
-    samePass;
-  const waiting = reported.waiting === true || keepWait;
+  const waiting = reported.waiting === true;
   // A read that gives no end keeps the one the events gave a stage that goes on waiting.
   const waitEndsAt =
     reported.waitEndsAt ??
@@ -150,7 +143,19 @@ function stageWith(
   reported: RunStageState | undefined,
 ): FollowedStage {
   if (reported === undefined) return stage;
-  // A read of an earlier pass says nothing of a stage that waits on a later one.
+  // A read taken before the events says nothing new of a stage they already have: a read of an earlier pass, a read
+  // that says `running` or `pending` of a stage that waits (a gate goes from `pending` to `waiting`), and a read that
+  // says `waiting` of a stage that has passed or been blocked.
+  if ((reported.iteration ?? 1) <= (stage.iteration ?? 1)) {
+    const staleBefore =
+      stage.waiting === true &&
+      reported.waiting === undefined &&
+      (reported.status === 'running' || reported.status === 'pending');
+    const staleAfter =
+      reported.waiting === true &&
+      (stage.status === 'passed' || stage.status === 'blocked');
+    if (staleBefore || staleAfter) return stage;
+  }
   if (
     stage.waiting === true &&
     (reported.iteration ?? 1) < (stage.iteration ?? 1)
