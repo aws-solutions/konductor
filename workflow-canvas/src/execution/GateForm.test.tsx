@@ -302,6 +302,29 @@ describe('GateForm, what happens around an answer', () => {
     expect(answer).toHaveBeenCalledTimes(1);
   });
 
+  it('says why there are no controls for a gate of a kind it does not draw, and says a refusal as an alert', async () => {
+    const answer = vi.fn<GatePorts['answer']>(() =>
+      Promise.reject(new ApiError('No.', 422, 'bad_answer')),
+    );
+    const { ports } = portsOf({ answer });
+    const { unmount } = drawn(stageOf({ ...REVIEW, kind: 'newer' }), ports);
+    expect(screen.getByTestId('run-gate-not-open')).toBeTruthy();
+    expect(screen.queryByTestId('run-gate-approve')).toBeNull();
+    unmount();
+
+    drawn(stageOf(), ports);
+    expect(screen.getByTestId('run-gate-status').getAttribute('role')).toBe(
+      'status',
+    );
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-status').getAttribute('role')).toBe(
+        'alert',
+      ),
+    );
+  });
+
   it('shows the sentence of the server for a lost session, not the one for a post that got no answer', async () => {
     const answer = vi.fn<GatePorts['answer']>(() =>
       Promise.reject(new ApiError('The session is gone.', 401)),

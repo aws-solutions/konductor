@@ -219,8 +219,8 @@ describe('StagePanel', () => {
     renderPanel({ stage: stageOf({ waiting: true, waitEndsAt: 100_000 }) });
 
     expect(screen.queryByTestId('run-gate-form')).toBeNull();
-    expect(tiles()).toHaveLength(2);
-    expect(tiles().join(' ')).not.toContain('Harness');
+    expect(screen.getByTestId('run-gate-not-followed')).toBeTruthy();
+    expect(screen.queryByTestId('run-harness-output')).toBeNull();
   });
 
   it('draws no harness for a gate the recipe declares, whatever its state', () => {

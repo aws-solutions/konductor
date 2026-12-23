@@ -37,6 +37,10 @@ export const GATE_MAYBE_SENT =
 export const GATE_NOT_OPEN =
   'This run takes its answers in the window or terminal that started it. This page can only read it.';
 
+/** What a gate that waits says when the page is not following its run: it cannot read or answer it. */
+export const GATE_NOT_FOLLOWED =
+  'The page is not following this run, so it can not read or answer this gate. Answer where the run was started.';
+
 export const GATE_READ_FAILED =
   'The page could not read what this gate asks. It tries again.';
 

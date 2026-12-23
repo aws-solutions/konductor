@@ -101,7 +101,7 @@ export function GateForm({
           <p className="wf-gate-instruction" data-testid="run-gate-instruction">
             {shownGateText(gate.instruction ?? '')}
           </p>
-          {gate.answerOpen !== true && (
+          {!gateTakesAnswer(gate) && (
             <p className="wf-stage-note" data-testid="run-gate-not-open">
               {GATE_NOT_OPEN}
             </p>
@@ -197,8 +197,9 @@ export function GateForm({
       )}
       <p
         className="wf-stage-note"
-        role="status"
-        aria-live="polite"
+        // A refusal is an error the person must act on; sending and sent are only said.
+        role={send.kind === 'refused' ? 'alert' : 'status'}
+        aria-live={send.kind === 'refused' ? 'assertive' : 'polite'}
         data-testid="run-gate-status"
       >
         {text}
