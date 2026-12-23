@@ -170,6 +170,10 @@ impl GateAnswers for TerminalAnswers<'_> {
             return GatePoll::Answer(finished(asking));
         };
         if !asking.shown {
+            // Each question is a prompt: one that opens where nobody can be asked is the end of input.
+            if !self.terminal.is_available() {
+                return GatePoll::Closed;
+            }
             if let Some(intro) = asking.intro.take() {
                 for line in intro.lines() {
                     self.terminal.say(line);

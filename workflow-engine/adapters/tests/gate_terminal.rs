@@ -47,6 +47,8 @@ struct Typed {
     said: Vec<String>,
     shown: Vec<(String, String)>,
     discards: usize,
+    /// The number of questions after which the terminal is no longer one that can be asked.
+    lost_after_shows: Option<usize>,
     /// How many reads were made.
     reads: usize,
     /// Set after the replies are used up, so a test can end the wait with a signal.
@@ -61,6 +63,7 @@ impl Typed {
             said: Vec::new(),
             shown: Vec::new(),
             discards: 0,
+            lost_after_shows: None,
             reads: 0,
             raise_when_empty: None,
         }
@@ -83,6 +86,9 @@ impl Typed {
 impl Terminal for Typed {
     fn is_available(&self) -> bool {
         self.available
+            && self
+                .lost_after_shows
+                .is_none_or(|shows| self.shown.len() < shows)
     }
     fn show(&mut self, summary: &str, question: &str) {
         self.shown.push((summary.to_string(), question.to_string()));
@@ -444,6 +450,19 @@ fn a_signal_is_interrupted_and_the_end_of_input_is_closed() {
     let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
     answers.open(&ask);
     assert_eq!(settle(&mut answers, &ask), GatePoll::Closed);
+}
+
+#[test]
+fn a_later_question_that_opens_where_nobody_can_be_asked_is_the_end_of_input() {
+    let gate = review_gate();
+    let outputs = [pair("note", "NOTE.md")];
+    let mut terminal = Typed::lines(&["approve", "a note"]);
+    terminal.lost_after_shows = Some(1);
+    let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
+    let ask = ask(&gate, &outputs, None);
+    answers.open(&ask);
+    assert_eq!(settle(&mut answers, &ask), GatePoll::Closed);
+    assert_eq!(terminal.shown.len(), 1);
 }
 
 #[test]
