@@ -519,7 +519,8 @@ function unchanged(
     view.length === stages.length &&
     stages.every(
       (stage, i) =>
-        (stage.from === undefined || stage.from === i) &&
+        (stage.from === i ||
+          (stage.from === undefined && stage.kind === undefined)) &&
         sameStage(stage, view[i]!),
     )
   );
@@ -548,7 +549,11 @@ function bodyOf(
       body.push(...lines);
       continue;
     }
-    const at = unused.findIndex((i) => sameStage(view.stages[i]!, stage));
+    // A gate is written new: the outputs that the page asks for are written with it, and not found in an item of the file.
+    const at =
+      stage.kind === undefined
+        ? unused.findIndex((i) => sameStage(view.stages[i]!, stage))
+        : -1;
     if (at < 0) {
       body.push(...generated(stage, eol, plan.layout.dash));
     } else {

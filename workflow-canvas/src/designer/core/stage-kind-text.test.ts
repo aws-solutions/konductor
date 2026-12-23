@@ -421,4 +421,35 @@ stages:
     expect(written.ok).toBe(false);
     expect(written.ok ? '' : written.reason).toContain('YAML tab');
   });
+
+  it('writes a gate that takes the place of a deleted one as a new item, with no outputs of the old one', () => {
+    const text = `${HEAD}  - name: draft\n    agent: k-developer\n  - name: input-1\n    human_input: Answer the questions.\n    outputs:\n      answer: input-1.md\n`;
+    const written = withStages(
+      text,
+      {
+        stages: [
+          DRAFT,
+          {
+            name: 'input-1',
+            agent: '',
+            kind: 'human_input',
+            human_input: 'Answer the questions.',
+          },
+        ],
+      },
+      [
+        { ...DRAFT, from: 0 },
+        {
+          name: 'input-1',
+          agent: '',
+          kind: 'human_input',
+          human_input: 'Answer the questions.',
+        },
+      ],
+    );
+
+    expect(textOf(written)).toBe(
+      `${HEAD}  - name: draft\n    agent: k-developer\n  - name: input-1\n    human_input: Answer the questions.\n`,
+    );
+  });
 });
