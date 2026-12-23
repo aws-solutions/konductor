@@ -67,7 +67,7 @@ import {
 } from './run-resume';
 import { useRunHarness } from './use-run-harness';
 import { useRunResume } from './use-run-resume';
-import { gateOffered } from '../execution/core/attention';
+import { gateAttention, gateOffered } from '../execution/core/attention';
 import type { StageInputPorts } from '../execution/use-stage-input';
 import type { GatePorts } from '../execution/use-gate-answer';
 import './runs-view.css';
@@ -605,6 +605,20 @@ export function RunsView({
     : copy.kind === 'read' && copy.copy.changed;
   const ended = isLive ? live.ended : follow.status.kind === 'finished';
   const over = ended || run?.outcome !== undefined;
+  // A run the page follows here, which the Run view does not announce, is told once when a stage of it waits.
+  const asked =
+    !isLive && gateOffered(gate !== undefined, follow.status.kind, !over)
+      ? gateAttention(run, true)
+      : undefined;
+  const askedKey = asked === undefined ? undefined : `${opened}:${asked.stage}`;
+  const announce = useRef(onAnnounce);
+  announce.current = onAnnounce;
+  useEffect(() => {
+    if (askedKey !== undefined && asked !== undefined) {
+      announce.current?.(asked.sentence);
+    }
+    // The sentence is the same for every gate, so the key is what says it again.
+  }, [askedKey]);
   const pastSpans = useStageClock({
     runId: isLive ? undefined : opened,
     run: isLive ? undefined : run,

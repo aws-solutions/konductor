@@ -131,7 +131,9 @@ function drawn({
   readChecks,
   readRunParams,
   gate,
+  onAnnounce,
 }: {
+  onAnnounce?: (text: string) => void;
   gate?: GatePorts;
   runs?: readonly RunSummaryRow[];
   failure?: string;
@@ -168,6 +170,7 @@ function drawn({
       readChecks={readChecks}
       readRunParams={readRunParams}
       gate={gate}
+      onAnnounce={onAnnounce}
     />
   );
   const { rerender } = render(view(runs));
@@ -664,10 +667,18 @@ describe('RunsView, the stage time of a run that is opened', () => {
       ...over,
     });
   };
+  // A read of the run that fails, and a wait that ends only when it is aborted, so the form's read does not spin.
   const GATE: GatePorts = {
     answer: vi.fn(() => Promise.resolve()),
-    readRunState: vi.fn(),
-    scheduler: { wait: () => Promise.resolve() },
+    readRunState: vi.fn(() =>
+      Promise.resolve({ ok: false, status: 500, message: 'Failed.' } as const),
+    ),
+    scheduler: {
+      wait: (_ms, signal) =>
+        new Promise<void>((resolve) =>
+          signal.addEventListener('abort', () => resolve()),
+        ),
+    },
   };
 
   it('offers the form of a gate that waits in a run it follows', async () => {
@@ -677,6 +688,34 @@ describe('RunsView, the stage time of a run that is opened', () => {
     await settle();
 
     expect(screen.getByTestId('run-gate-form')).toBeTruthy();
+  });
+
+  it('says once that a run it follows here waits for a person', async () => {
+    const onAnnounce = vi.fn();
+    const { events } = drawn({ gate: GATE, onAnnounce });
+
+    openRun(LIVE_ID);
+    await settle();
+    await act(async () => {
+      events.answer({
+        events: [
+          {
+            seq: 1,
+            type: 'stage_state',
+            stage: 'draft',
+            status: 'waiting',
+            wait_ends_at: '2026-10-24T05:12:05Z',
+          },
+        ],
+        next: 1,
+        finished: false,
+      });
+    });
+
+    expect(onAnnounce).toHaveBeenCalledWith(
+      'This run is waiting for a person: open the gate',
+    );
+    expect(onAnnounce).toHaveBeenCalledTimes(1);
   });
 
   it('offers no form for a gate when the follow of its run has failed', async () => {

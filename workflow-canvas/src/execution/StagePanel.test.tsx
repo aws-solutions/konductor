@@ -158,6 +158,33 @@ describe('StagePanel', () => {
     expect(screen.queryByTestId('run-stage-input')).toBeNull();
   });
 
+  it('reads no output and draws no output box or pass choice for a gate the recipe declares', () => {
+    const readStageOutput = vi.fn();
+    const gateView: WorkflowView = {
+      ...HELLO_VIEW,
+      stages: HELLO_VIEW.stages.map((stage) =>
+        stage.name === 'draft' ? { ...stage, kind: 'human_review' } : stage,
+      ),
+    };
+    const agentRender = renderPanel({
+      stage: stageOf({ status: 'passed' }),
+      readStageOutput,
+    });
+    expect(readStageOutput).toHaveBeenCalled();
+    expect(screen.queryByTestId('run-harness-output')).toBeTruthy();
+    agentRender.unmount();
+    readStageOutput.mockClear();
+
+    renderPanel({
+      stage: stageOf({ status: 'passed' }),
+      workflow: gateView,
+      readStageOutput,
+    });
+
+    expect(readStageOutput).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('run-harness-output')).toBeNull();
+  });
+
   it('shows no agent or harness line for a gate, which has no agent', () => {
     const gateView: WorkflowView = {
       ...HELLO_VIEW,
