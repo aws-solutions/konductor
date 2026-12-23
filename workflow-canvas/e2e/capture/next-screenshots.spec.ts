@@ -1992,3 +1992,87 @@ test('capture the passes of a loop in a run in the dark mode', async ({
 
   await saveFullPageScreenshot(page, 'next-run-loop-dark');
 });
+
+// A recipe with a review that loops back to the draft and an input with two questions, with the keys of one gate open
+// in Properties.
+const GATES_TEXT = SAMPLE_TEXT.replace(
+  /stages:\n[\s\S]*$/,
+  `stages:
+  - name: draft
+    agent: k-developer
+  - name: approve
+    human_review: Read the draft and decide whether it can go on.
+    outcome: The draft is read by a person.
+    outputs:
+      note: REVIEW-NOTES.md
+    on_fail: draft
+    max_iterations: 3
+  - name: scope
+    human_input: Which part of the project should the change touch?
+    outcome: The scope is known.
+    outputs:
+      area: SCOPE.md
+      limit: LIMIT.md
+`,
+);
+
+async function gateInDesigner(
+  canvas: WorkflowCanvasPage,
+  designer: DesignerPage,
+  request: APIRequestContext,
+  stage: 'approve' | 'scope',
+): Promise<void> {
+  await overwriteWorkflow(request, GATES_TEXT);
+  await canvas.page.reload();
+  await designer.openProperties();
+  await designer.stage(stage).click();
+  const panel = designer.page.getByRole('tabpanel', { name: 'Properties' });
+  await expect(
+    panel.getByRole('textbox', {
+      name: stage === 'approve' ? 'human_review' : 'human_input',
+    }),
+  ).toBeVisible();
+  await designer.page.mouse.move(0, 0);
+}
+
+test('capture a review gate in the Designer', async ({
+  canvas,
+  designer,
+  request,
+}) => {
+  await gateInDesigner(canvas, designer, request, 'approve');
+
+  await saveFullPageScreenshot(designer.page, 'next-design-gate-review');
+});
+
+test('capture a review gate in the Designer in the dark mode', async ({
+  canvas,
+  designer,
+  request,
+}) => {
+  await canvas.switchTheme();
+  await gateInDesigner(canvas, designer, request, 'approve');
+
+  await saveFullPageScreenshot(designer.page, 'next-design-gate-review-dark');
+});
+
+test('capture an input gate in the Designer', async ({
+  canvas,
+  designer,
+  request,
+}) => {
+  await gateInDesigner(canvas, designer, request, 'scope');
+
+  await saveFullPageScreenshot(designer.page, 'next-design-gate-input');
+});
+
+test('capture an input gate in the Designer in the dark mode', async ({
+  canvas,
+  designer,
+  request,
+}) => {
+  await canvas.switchTheme();
+  await gateInDesigner(canvas, designer, request, 'scope');
+
+  await saveFullPageScreenshot(designer.page, 'next-design-gate-input-dark');
+});

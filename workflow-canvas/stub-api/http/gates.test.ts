@@ -671,3 +671,42 @@ describe('GET /api/workflow of a stub that reads slice 5', () => {
     expect(fields).toEqual(STAGE_FIELDS);
   });
 });
+
+describe('PUT /api/workflow of a gate', () => {
+  const stub = useStub(options(REVIEW));
+
+  it('saves a gate file and reads it back byte for byte, the instruction under the key of its kind', async () => {
+    const before = await stub().client.get('/api/workflow');
+    const { hash } = before.body as { hash: string };
+    // The instruction and the note path as the Designer writes them, with a comment between the stages.
+    const text = REVIEW.replace(
+      '    human_review: Read the change and decide.\n',
+      '    # A person reads it.\n    human_review: Read the change, then decide.\n',
+    ).replace('outputs: { note: NOTE.md }', 'outputs: { note: docs/NOTE.md }');
+    const saved = await stub().client.put('/api/workflow', {
+      text,
+      base_hash: hash,
+    });
+    expect(saved.status).toBe(200);
+    const read = await stub().client.get('/api/workflow');
+    expect(read.status).toBe(200);
+    const document = read.body as {
+      text: string;
+      view: {
+        stages: {
+          name: string;
+          kind: string;
+          human_review?: string;
+          outputs?: Record<string, string>;
+        }[];
+      };
+    };
+    expect(document.text).toBe(text);
+    const gate = document.view.stages.find((stage) => stage.name === 'approve');
+    expect(gate).toMatchObject({
+      kind: 'human_review',
+      human_review: 'Read the change, then decide.',
+      outputs: { note: 'docs/NOTE.md' },
+    });
+  });
+});

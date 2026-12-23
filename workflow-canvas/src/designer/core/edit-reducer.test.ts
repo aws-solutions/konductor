@@ -1616,3 +1616,67 @@ describe('reduce, restoring a step of the edit history', () => {
     expect(reduce(saving, { type: 'restore', point })).toBe(saving);
   });
 });
+
+describe('the keys of a gate', () => {
+  const TEXT = `${HELLO_TEXT.split('stages:')[0]}stages:
+  - name: draft
+    agent: k-developer
+  - name: approve
+    human_review: Look at it.
+    outputs:
+      note: NOTE.md
+`;
+  const gated = (): EditState => {
+    const state = openDocument({
+      ...HELLO_DOCUMENT,
+      text: TEXT,
+      view: {
+        ...HELLO_VIEW,
+        stages: [
+          stageViewOf('draft', 'k-developer'),
+          {
+            name: 'approve',
+            kind: 'human_review',
+            agent: '',
+            human_review: 'Look at it.',
+            outputs: { note: 'NOTE.md' },
+            range: { line: 9, end_line: 12 },
+          },
+        ],
+      },
+    });
+    if (!state) throw new Error('The sample cannot be edited.');
+    return state;
+  };
+
+  it('takes the instruction of a gate and writes it in place', () => {
+    const state = run(gated(), {
+      type: 'set-instruction',
+      id: 's2',
+      instruction: 'Read it.',
+    });
+
+    expect(textOf(state)).toBe(TEXT.replace('Look at it.', 'Read it.'));
+  });
+
+  it('takes no instruction for a stage that is no gate', () => {
+    const state = gated();
+
+    expect(
+      run(state, { type: 'set-instruction', id: 's1', instruction: 'x' }),
+    ).toBe(state);
+  });
+
+  it('takes the note path of a review, and none for a stage that is no review', () => {
+    const state = gated();
+
+    expect(
+      textOf(
+        run(state, { type: 'set-note-path', stageId: 's2', path: 'N.md' }),
+      ),
+    ).toBe(TEXT.replace('note: NOTE.md', 'note: N.md'));
+    expect(
+      run(state, { type: 'set-note-path', stageId: 's1', path: 'N.md' }),
+    ).toBe(state);
+  });
+});

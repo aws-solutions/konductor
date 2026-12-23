@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ApiError, canRetryStatus } from '../api/api';
+import { isGate } from '../api/types';
 import { bodyOf, withTimeout } from '../api/http-api';
 import {
   BAD_REPLY,
@@ -496,8 +497,10 @@ function viewStageOf(
   : NonNullable<CheckAnswer['view']>['stages'][number] {
   if (!isObject(value)) throw new ApiError(BAD_REPLY, 200);
   const name = textOrFail(value.name);
-  textOrFail(value.kind);
-  textOrFail(value.agent);
+  const kind = textOrFail(value.kind);
+  // A stage that waits for a person has no agent: its instruction is under the key of its kind.
+  if (isGate(kind)) textOrFail(value[kind]);
+  else textOrFail(value.agent);
   const range = value.range;
   if (
     !isObject(range) ||

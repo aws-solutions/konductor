@@ -17,6 +17,8 @@ import {
   renameStage,
   sameStages,
   setAgent,
+  setInstruction,
+  setNotePath,
   setOutcome,
   setOutput,
   setParam,
@@ -391,5 +393,83 @@ describe('the prompt of a stage', () => {
 
   it('is not part of what makes two lists of stages the same', () => {
     expect(sameStages(stagesOf(draftOf(TWO, ['a'])), TWO)).toBe(true);
+  });
+});
+
+describe('a gate in a draft', () => {
+  const stages = [
+    { name: 'draft', agent: 'k-developer' },
+    {
+      name: 'approve',
+      agent: '',
+      kind: 'human_review' as const,
+      human_review: 'Look at it.',
+      outputs: { note: 'NOTE.md' },
+    },
+  ];
+
+  it('holds the kind and the instruction of a gate and only of a gate', () => {
+    const draft = draftOf(stages);
+
+    expect(draft.stages[0]).not.toHaveProperty('kind');
+    expect(draft.stages[1]).toMatchObject({
+      kind: 'human_review',
+      instruction: 'Look at it.',
+    });
+    expect(draft.stages[1]).not.toHaveProperty('human_review');
+  });
+
+  it('gives back the keys of a gate to the writer', () => {
+    expect(stagesOf(draftOf(stages))).toEqual([
+      { name: 'draft', agent: 'k-developer' },
+      {
+        name: 'approve',
+        agent: '',
+        kind: 'human_review',
+        human_review: 'Look at it.',
+      },
+    ]);
+  });
+
+  it('changes the instruction, and sameStages sees the change', () => {
+    const draft = draftOf(stages);
+    const changed = setInstruction(draft, 's2', 'Read it.');
+
+    expect(changed.stages[1]?.instruction).toBe('Read it.');
+    expect(sameStages(stagesOf(draft), stagesOf(changed))).toBe(false);
+    expect(sameStages(stagesOf(draft), stagesOf(draft))).toBe(true);
+  });
+
+  it('gives a review a note path: it is the first output, written as note, and the empty text takes it out', () => {
+    const bare = draftOf([
+      { name: 'approve', agent: '', kind: 'human_review', human_review: 'x' },
+    ]);
+    const set = setNotePath(bare, 's1', 'docs/NOTE.md');
+    expect(set.stages[0]?.outputs).toEqual([
+      { id: 's1-o1', name: 'note', path: 'docs/NOTE.md' },
+    ]);
+    const moved = setNotePath(set, 's1', 'NOTE.md');
+    expect(moved.stages[0]?.outputs?.[0]).toMatchObject({
+      name: 'note',
+      path: 'NOTE.md',
+    });
+    expect(setNotePath(moved, 's1', '').stages[0]?.outputs).toEqual([]);
+    expect(setNotePath(bare, 's1', '')).toBe(bare);
+  });
+
+  it('keeps the name the file gave the note output', () => {
+    const named = draftOf([
+      {
+        name: 'approve',
+        agent: '',
+        kind: 'human_review',
+        human_review: 'x',
+        outputs: { remarks: 'R.md' },
+      },
+    ]);
+
+    expect(
+      setNotePath(named, 's1', 'S.md').stages[0]?.outputs?.[0],
+    ).toMatchObject({ name: 'remarks', path: 'S.md' });
   });
 });

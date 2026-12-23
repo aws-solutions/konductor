@@ -50,6 +50,21 @@ export function agentKindLabel(agentId: string): string {
   return KIND_LABEL[agentKind(agentId)];
 }
 
+/** The glyph of a stage that waits for a person: a head and shoulders. */
+export function PersonGlyph() {
+  return (
+    <svg
+      className="wf-agent-glyph"
+      viewBox="0 0 30 30"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="15" cy="10" r="5" />
+      <path d="M5 26c0-6 4.500-9 10-9s10 3 10 9" />
+    </svg>
+  );
+}
+
 /**
  * The glyph of an agent's kind, to sit in the rounded square on its card and
  * in the components tray. It carries no name of its own: the card and the

@@ -74,3 +74,31 @@ describe('the loop controls of a stage', () => {
     expect(screen.getAllByText('A whole number from 2 to 20.')).not.toEqual([]);
   });
 });
+
+describe('the loop controls of a review', () => {
+  it('offers halt alone for on_exhausted when the stage can only halt', () => {
+    const { container } = render(
+      <LoopPanel
+        loop={{ entries: ENTRIES, loop: { entry: 's1' }, haltOnly: true }}
+        onChange={vi.fn()}
+      />,
+    );
+
+    const buttons = [...container.querySelectorAll('button')];
+    const choice = buttons.find((button) => button.textContent === 'continue');
+    expect(choice?.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('offers continue as well for any other stage with a loop', () => {
+    const { container } = render(
+      <LoopPanel
+        loop={{ entries: ENTRIES, loop: { entry: 's1' } }}
+        onChange={vi.fn()}
+      />,
+    );
+
+    const buttons = [...container.querySelectorAll('button')];
+    const choice = buttons.find((button) => button.textContent === 'continue');
+    expect(choice?.hasAttribute('disabled')).toBe(false);
+  });
+});

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { StageKeys } from '../../api/types';
+import { instructionOf, type StageKeys } from '../../api/types';
 import { withPrompts, type Written } from './prompt-text';
 import { scalar } from './scalar-text';
 import {
@@ -139,7 +139,9 @@ function generated(stage: StageKeys, eol: string, dash: string): Line[] {
 }
 
 const sameStage = (a: StageKeys, b: StageKeys) =>
-  a.name === b.name && a.agent === b.agent;
+  a.name === b.name &&
+  a.agent === b.agent &&
+  instructionOf(a) === instructionOf(b);
 
 // A key of a block mapping at the start of `text`, plain or quoted, followed
 // by its colon. The name of the key is in one of the three groups.
@@ -233,12 +235,29 @@ function edited(
   const column = columnOf(item);
   if (column === undefined) return CANNOT_EDIT.stage(before.name);
   const lines = [...item.lines];
+  // The values that changed: the name, the agent, and the instruction of a gate, which is under the key that names its
+  // kind. A change of kind is not written here: a stage keeps the kind it has.
+  const changes: [string, string, string][] = [];
   for (const key of ['name', 'agent'] as const) {
-    if (before[key] === after[key]) continue;
-    const field = fieldOf(item, column, key, before[key]);
+    if (before[key] !== after[key])
+      changes.push([key, before[key], after[key]]);
+  }
+  const was = instructionOf(before);
+  const now = instructionOf(after);
+  if (
+    before.kind !== undefined &&
+    before.kind === after.kind &&
+    was !== undefined &&
+    now !== undefined &&
+    was !== now
+  ) {
+    changes.push([before.kind, was, now]);
+  }
+  for (const [key, from, to] of changes) {
+    const field = fieldOf(item, column, key, from);
     if (!field) return CANNOT_EDIT.value(key, before.name);
     const line = lines[field.line]!;
-    const text = `${line.text.slice(0, field.start)}${scalar(after[key])}${line.text.slice(field.end)}`;
+    const text = `${line.text.slice(0, field.start)}${scalar(to)}${line.text.slice(field.end)}`;
     lines[field.line] = { ...line, text };
   }
   return lines;

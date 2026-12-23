@@ -9,7 +9,13 @@ import type { FieldValues } from '../designer-view/field-rules';
  * type in them. Every other key of the stage is shown read-only: a save keeps
  * each of its bytes, but nothing on the page can change it yet.
  */
-export const SAVABLE_KEYS: readonly string[] = ['name', 'agent', 'prompt'];
+export const SAVABLE_KEYS: readonly string[] = [
+  'name',
+  'agent',
+  'prompt',
+  'human_review',
+  'human_input',
+];
 
 /** The keys that the server works out, which are not keys of the file. */
 const DERIVED_KEYS: ReadonlySet<string> = new Set(['kind', 'range']);
@@ -161,6 +167,10 @@ export function fieldValuesOf(
     ...Object.fromEntries(fromView),
     name: draft.name,
     agent: draft.agent,
+    // The instruction of a gate is under the key that names its kind, as the draft holds it.
+    ...(draft.kind === undefined
+      ? {}
+      : { [draft.kind]: draft.instruction ?? '' }),
     ...(promptRead && draft.prompt !== '' ? { prompt: draft.prompt } : {}),
   };
 }

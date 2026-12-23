@@ -15,6 +15,8 @@ export interface LayoutLoop {
   readonly loop?: DraftLoop;
   readonly disabled?: boolean;
   readonly disabledReason?: string;
+  /** A review takes `halt` alone for `on_exhausted`: a person decides, so a run cannot go on past a rejection. */
+  readonly haltOnly?: boolean;
 }
 
 /** The fewest and the most passes a loop may have, and the default. */
@@ -40,7 +42,7 @@ export function LoopPanel({
   loop: LayoutLoop;
   onChange: (loop: DraftLoop | undefined) => void;
 }) {
-  const { entries, loop, disabled, disabledReason } = view;
+  const { entries, loop, disabled, disabledReason, haltOnly } = view;
   const off = disabled === true || loop === undefined;
   // The value of the draft as text, or `undefined` for a text that is no
   // number, which the field keeps as typed.
@@ -131,7 +133,11 @@ export function LoopPanel({
           selectedId={loop?.onExhausted ?? 'halt'}
           options={[
             { id: 'halt', text: 'halt', disabled: off },
-            { id: 'continue', text: 'continue', disabled: off },
+            {
+              id: 'continue',
+              text: 'continue',
+              disabled: off || haltOnly === true,
+            },
           ]}
           onChange={({ detail }) => {
             if (!loop) return;

@@ -253,11 +253,20 @@ function stagesOf(text: string) {
     const prompt = keyed('prompt');
     const file = keyed('prompt_file');
     const outcome = keyed('outcome');
+    const review = keyed('human_review');
+    const input = keyed('human_input');
     return [
       {
         name,
-        kind: 'agent',
+        kind:
+          review !== undefined
+            ? 'human_review'
+            : input !== undefined
+              ? 'human_input'
+              : 'agent',
         agent: keyed('agent') ?? '',
+        ...(review === undefined ? {} : { human_review: review }),
+        ...(input === undefined ? {} : { human_input: input }),
         ...(prompt === undefined ? {} : { prompt }),
         ...(file === undefined ? {} : { prompt_file: file }),
         ...(outcome === undefined ? {} : { outcome }),
@@ -3800,5 +3809,250 @@ describe('DesignView, choosing a stage card', () => {
 
     expect(selectedTab()).toBe('YAML');
     expect(document.activeElement).toBe(box);
+  });
+});
+
+// A file with a review and an input gate, as the server's check reads it.
+const GATES_TEXT = `format: konductor/1
+name: hello
+version: 0.1.0
+intent:
+  outcome: Add a greeting to the README
+stages:
+  - name: draft
+    agent: k-developer
+  # The person reads the draft.
+  - name: approve
+    human_review: Look at the draft.
+    outcome: The draft is read.
+    outputs:
+      note: NOTE.md
+    on_fail: draft
+  - name: scope
+    human_input: Which part should it touch?
+    outputs:
+      area: AREA.md
+      limit: LIMIT.md
+`;
+
+const GATE_RULES: readonly StageFieldRule[] = [
+  { key: 'name', type: 'name', required: true, max_length: 64 },
+  {
+    key: 'human_review',
+    type: 'text',
+    required: true,
+    min_length: 1,
+    max_length: 2048,
+  },
+  { key: 'outcome', type: 'text', required: false, min_length: 1 },
+];
+
+const GATE_FIELDS: StageFieldsByKind = {
+  agent: RULES,
+  human_review: GATE_RULES,
+  human_input: GATE_RULES.map((rule) =>
+    rule.key === 'human_review' ? { ...rule, key: 'human_input' } : rule,
+  ),
+};
+
+const GATES: WorkflowDocument = {
+  ...HELLO_DOCUMENT,
+  text: GATES_TEXT,
+  view: {
+    ...HELLO_DOCUMENT.view!,
+    stages: [
+      savedStage('draft', 'k-developer'),
+      {
+        name: 'approve',
+        kind: 'human_review',
+        agent: '',
+        human_review: 'Look at the draft.',
+        outcome: 'The draft is read.',
+        outputs: { note: 'NOTE.md' },
+        on_fail: 'draft',
+        range: { line: 10, end_line: 14 },
+      },
+      {
+        name: 'scope',
+        kind: 'human_input',
+        agent: '',
+        human_input: 'Which part should it touch?',
+        outputs: { area: 'AREA.md', limit: 'LIMIT.md' },
+        range: { line: 15, end_line: 19 },
+      },
+    ],
+  },
+};
+
+describe('DesignView, gates in the file', () => {
+  const card = (name: string) =>
+    screen.getByTestId(`node-stage-${name}`).parentElement!;
+  const pick = async (name: string) => {
+    await act(async () => {
+      fireEvent.click(card(name));
+    });
+  };
+  const instruction = (key: string) =>
+    within(panelOf('Properties')).getByRole('textbox', {
+      name: key,
+    }) as HTMLTextAreaElement;
+
+  it('draws a gate with a person mark and says in words that it waits for a person', async () => {
+    drawn({ document: GATES, stageFields: GATE_FIELDS });
+    await settle();
+
+    const review = screen.getByTestId('node-stage-approve');
+    expect(review.textContent).toContain('Human review');
+    expect(review.textContent).toContain('waits for a person');
+    expect(review.querySelector('.wf-person-badge')).not.toBeNull();
+    expect(screen.getByTestId('node-stage-scope').textContent).toContain(
+      'Human input',
+    );
+    expect(
+      screen.getByTestId('node-stage-draft').querySelector('.wf-person-badge'),
+    ).toBeNull();
+  });
+
+  it('shows the instruction of a review in a box that writes it in place and keeps every other byte', async () => {
+    const { scheduler, editorOf } = drawn({
+      document: GATES,
+      stageFields: GATE_FIELDS,
+    });
+    await settle();
+    await pick('approve');
+
+    expect(instruction('human_review').value).toBe('Look at the draft.');
+    await typeInto(instruction('human_review'), 'Read the draft and decide.');
+    await checkNow(scheduler);
+
+    expect(textOf(editorOf().state)).toBe(
+      GATES_TEXT.replace('Look at the draft.', 'Read the draft and decide.'),
+    );
+  });
+
+  it('shows the instruction of an input in a box of its own key', async () => {
+    drawn({ document: GATES, stageFields: GATE_FIELDS });
+    await settle();
+    await pick('scope');
+
+    expect(instruction('human_input').value).toBe(
+      'Which part should it touch?',
+    );
+  });
+
+  it('shows a review its note path, and takes it out when it is emptied', async () => {
+    const { scheduler, editorOf } = drawn({
+      document: GATES,
+      stageFields: GATE_FIELDS,
+    });
+    await settle();
+    await pick('approve');
+    const note = () =>
+      within(panelOf('Properties')).getByRole('textbox', {
+        name: 'Note path',
+      }) as HTMLInputElement;
+
+    expect(note().value).toBe('NOTE.md');
+    expect(screen.queryByRole('button', { name: 'Add output' })).toBeNull();
+    await typeInto(note(), 'docs/NOTE.md');
+    await checkNow(scheduler);
+    expect(textOf(editorOf().state)).toBe(
+      GATES_TEXT.replace('note: NOTE.md', 'note: docs/NOTE.md'),
+    );
+  });
+
+  it('shows an input its questions, at most eight, with names and paths', async () => {
+    drawn({ document: GATES, stageFields: GATE_FIELDS });
+    await settle();
+    await pick('scope');
+    const panel = within(panelOf('Properties'));
+
+    expect(panel.getByText('Questions')).toBeTruthy();
+    expect(
+      (
+        panel.getByRole('textbox', {
+          name: 'Question name 1',
+        }) as HTMLInputElement
+      ).value,
+    ).toBe('area');
+    expect(
+      (
+        panel.getByRole('textbox', {
+          name: 'Question path 2',
+        }) as HTMLInputElement
+      ).value,
+    ).toBe('LIMIT.md');
+    expect(panel.getByRole('button', { name: 'Add question' })).toBeTruthy();
+    expect(
+      panel.getAllByRole('button', { name: 'Remove question' }),
+    ).toHaveLength(2);
+    for (let count = 2; count < 8; count += 1) {
+      await act(async () => {
+        fireEvent.click(panel.getByRole('button', { name: 'Add question' }));
+      });
+    }
+    expect(isOff(panel.getByRole('button', { name: 'Add question' }))).toBe(
+      true,
+    );
+  });
+
+  it('shows an input no loop controls, no done_when and no typed input', async () => {
+    drawn({ document: GATES, stageFields: GATE_FIELDS });
+    await settle();
+    await pick('scope');
+    const panel = within(panelOf('Properties'));
+
+    expect(panel.queryByText('on_fail')).toBeNull();
+    expect(panel.queryByText('max_iterations')).toBeNull();
+    expect(panel.queryByText('on_exhausted')).toBeNull();
+    expect(panel.queryByText('done_when')).toBeNull();
+  });
+
+  it('shows a review the loop controls, with halt as the only way to run out', async () => {
+    drawn({ document: GATES, stageFields: GATE_FIELDS });
+    await settle();
+    await pick('approve');
+    const panel = within(panelOf('Properties'));
+
+    expect(panel.getByText('on_fail')).toBeTruthy();
+    expect(panel.getByText('max_iterations')).toBeTruthy();
+    expect(panel.getAllByText('on_exhausted').length).toBeGreaterThan(0);
+    expect(panel.queryByText('done_when')).toBeNull();
+    const segments = wrapper().findSegmentedControl()!.findSegments();
+    const choice = segments.find(
+      (segment) => segment.getElement().textContent === 'continue',
+    )!;
+    expect(isOff(choice.getElement())).toBe(true);
+  });
+
+  it('keeps an agent stage as it was: done_when, loop controls and outputs', async () => {
+    drawn({ document: GATES, stageFields: GATE_FIELDS });
+    await settle();
+    await pick('draft');
+    const panel = within(panelOf('Properties'));
+
+    expect(panel.getByText('done_when')).toBeTruthy();
+    expect(panel.getAllByText('on_exhausted').length).toBeGreaterThan(0);
+    expect(panel.getByRole('button', { name: 'Add output' })).toBeTruthy();
+  });
+
+  it('shows the instruction as text and never as markup', async () => {
+    const markup = '<img src=x onerror="alert(1)"> **bold**';
+    const hostile: WorkflowDocument = {
+      ...GATES,
+      text: GATES_TEXT.replace('Look at the draft.', JSON.stringify(markup)),
+      view: {
+        ...GATES.view!,
+        stages: GATES.view!.stages.map((stage) =>
+          stage.name === 'approve' ? { ...stage, human_review: markup } : stage,
+        ),
+      },
+    };
+    drawn({ document: hostile, stageFields: GATE_FIELDS });
+    await settle();
+    await pick('approve');
+
+    expect(instruction('human_review').value).toBe(markup);
+    expect(document.querySelector('img[src="x"]')).toBeNull();
   });
 });

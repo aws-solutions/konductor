@@ -37,6 +37,23 @@ export interface Session {
  */
 export type StageKind = 'agent' | (string & {});
 
+/** The kinds of a stage that waits for a person: the key of the file that names each. */
+export type GateKind = 'human_review' | 'human_input';
+
+/** The instruction of a gate: the value of the key that names its kind, or `undefined` for any other stage. */
+export function instructionOf(
+  stage: Partial<Pick<StageView, 'kind' | 'human_review' | 'human_input'>>,
+): string | undefined {
+  if (stage.kind === 'human_review') return stage.human_review;
+  if (stage.kind === 'human_input') return stage.human_input;
+  return undefined;
+}
+
+/** Whether a stage kind is one that waits for a person. */
+export function isGate(kind: StageKind): kind is GateKind {
+  return kind === 'human_review' || kind === 'human_input';
+}
+
 /** The lines of the workflow text that a stage takes up, counted from 1, both included. */
 export interface LineRange {
   line: number;
@@ -47,7 +64,11 @@ export interface LineRange {
 export interface StageView {
   name: string;
   kind: StageKind;
+  /** The agent of an agent stage; a gate has none, so it is the empty text. */
   agent: string;
+  /** The instruction of a gate, under the key that names its kind. */
+  human_review?: string;
+  human_input?: string;
   outcome?: string;
   prompt?: string;
   prompt_file?: string;
@@ -85,7 +106,9 @@ export type StageKeys = Pick<
   | 'on_fail'
   | 'max_iterations'
   | 'on_exhausted'
->;
+> &
+  /** A stage that waits for a person has its kind and its instruction, under the key that names the kind. */
+  Partial<Pick<StageView, 'kind' | 'human_review' | 'human_input'>>;
 
 /** One parameter declaration in a workflow file. */
 export interface ParamView {
@@ -175,6 +198,9 @@ export interface StageField {
 /** The editable keys of a stage, for each kind of stage the page knows. */
 export interface StageFields {
   agent: StageField[];
+  /** The kinds of a build that reads the gate keys; a build below slice 5 sends neither. */
+  human_review?: StageField[];
+  human_input?: StageField[];
 }
 
 /** A recipe of the project or user folder, as `GET /api/workflows` lists it. */

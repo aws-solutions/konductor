@@ -26,7 +26,9 @@ import {
   setAgent,
   setCheck,
   setDoneWhen,
+  setInstruction,
   setLoop,
+  setNotePath,
   setOutcome,
   setOutput,
   setParam,
@@ -121,6 +123,23 @@ function agentSet(state: EditState, id: string, agent: string): EditState {
   return edited(state, setAgent(state.draft, id, agent), state.selectedId);
 }
 
+// Only a gate has an instruction, and a stage that is not one keeps what it has.
+function instructionSet(
+  state: EditState,
+  id: string,
+  instruction: string,
+): EditState {
+  const stage = state.draft.stages.find((candidate) => candidate.id === id);
+  if (!stage || stage.kind === undefined || stage.instruction === instruction) {
+    return state;
+  }
+  return edited(
+    state,
+    setInstruction(state.draft, id, instruction),
+    state.selectedId,
+  );
+}
+
 function promptSet(state: EditState, id: string, prompt: string): EditState {
   const stage = state.draft.stages.find((candidate) => candidate.id === id);
   if (!stage || stage.prompt === prompt) return state;
@@ -136,6 +155,22 @@ function outputSet(
   return edited(
     state,
     setOutput(state.draft, stageId, outputId, output),
+    state.selectedId,
+  );
+}
+
+function notePathSet(
+  state: EditState,
+  stageId: string,
+  path: string,
+): EditState {
+  const stage = state.draft.stages.find(
+    (candidate) => candidate.id === stageId,
+  );
+  if (stage?.kind !== 'human_review') return state;
+  return edited(
+    state,
+    setNotePath(state.draft, stageId, path),
     state.selectedId,
   );
 }
@@ -479,6 +514,8 @@ function step(
       return inserted(state, event.index, event.agent);
     case 'rename':
       return renamed(state, event.id, event.name);
+    case 'set-instruction':
+      return instructionSet(state, event.id, event.instruction);
     case 'set-agent':
       return agentSet(state, event.id, event.agent);
     case 'set-prompt':
@@ -491,6 +528,8 @@ function step(
       );
     case 'set-output':
       return outputSet(state, event.stageId, event.outputId, event.output);
+    case 'set-note-path':
+      return notePathSet(state, event.stageId, event.path);
     case 'add-output':
       return outputAdded(state, event.stageId);
     case 'remove-output':

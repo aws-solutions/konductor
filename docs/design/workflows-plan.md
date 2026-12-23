@@ -1445,11 +1445,20 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5k: Designer controls
 
-- **Adds:** a stub-suite case that saves and reads back a gate, the kind choice, the instruction field, the question list, the note path, the loop controls for a review and
+5k is split in two. 5k shows and edits the gates that a file already has, and 5k2 adds creating them, so both land before 5n and the control and the key still ship in slice 5.
+
+- **Adds:** a stub-suite case that saves and reads back a gate, the instruction field, the question list of an input, the note path of a review, the loop controls for a review (`on_exhausted` offers `halt` alone) and none for an input, and
   the gate mark in the graph. The Designer keeps every other byte of the file when it writes the keys.
 - **Needs:** 5i, 5j.
-- **Tests:** Playwright: change a stage's kind and see the keys it does not take go, see no Human input offered in a loop body and no `on_fail` target offered whose body holds a Human input stage, add each gate, edit its fields, set the loop controls on a review, and see no loop control on
-  an input. Real screenshots of the Designer, light and dark, go in the pull request.
+- **Tests:** Playwright: open a file with a review and an input, see the gate mark, edit the instruction, the note path and the questions (at most eight), set the loop controls on a review, see no loop control and no `done_when` on an
+  input, save, and read the file back with every other byte as it was. Real screenshots of the Designer, light and dark, go in the pull request.
+- **Demo:** you can edit a gate that a file has in the canvas and save the file.
+
+### 5k2: Creating gates
+
+- **Adds:** the stage kind choice of the Designer (Agent, Human review, Human input), which asks first and then clears `outputs`, an `on_exhausted: continue` and the keys the new kind does not take (an Agent stage needs its agent picked before save), Human input starting with the suggested `answer: <stage name>.md`, the tray entries that add a gate, no Human input offered for a stage in a loop body, no `on_fail` target offered whose body holds a Human input stage, and the writer for the keys of a new gate.
+- **Needs:** 5k.
+- **Tests:** Playwright: change a stage's kind and see the keys it does not take go, see no Human input offered in a loop body and no `on_fail` target offered whose body holds a Human input stage, and add each gate, edit its fields and save. Real screenshots go in the pull request.
 - **Demo:** you can draw a gate in the canvas and save the file.
 
 ### 5l: The waiting form

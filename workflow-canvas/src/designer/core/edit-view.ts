@@ -342,14 +342,22 @@ export function writtenOf(state: EditState): Written {
   const kept = written.get(draft);
   if (kept && kept.saved === saved && kept.bases === bases) return kept.result;
   const spots = savedPrompts(saved);
-  const stages = draft.stages.map(({ id, name, agent, prompt }) => {
-    const from = bases.indexOf(id);
-    // A stage of the file asks for a prompt only when it was typed over; a new
-    // stage asks for its own, which may take the item of a deleted one.
-    if (from < 0) return { name, agent, prompt };
-    const changed = prompt !== (spots?.[from]?.text ?? '');
-    return changed ? { name, agent, from, prompt } : { name, agent, from };
-  });
+  const stages = draft.stages.map(
+    ({ id, name, agent, prompt, kind, instruction }) => {
+      const from = bases.indexOf(id);
+      // A gate has its kind and its instruction, under the key that names the kind.
+      const keys = {
+        name,
+        agent,
+        ...(kind === undefined ? {} : { kind, [kind]: instruction ?? '' }),
+      };
+      // A stage of the file asks for a prompt only when it was typed over; a new
+      // stage asks for its own, which may take the item of a deleted one.
+      if (from < 0) return { ...keys, prompt };
+      const changed = prompt !== (spots?.[from]?.text ?? '');
+      return changed ? { ...keys, from, prompt } : { ...keys, from };
+    },
+  );
   const staged = withStages(saved.text, saved.view, stages);
   const withStageOutputs =
     staged.ok && outputsDirty(state)
