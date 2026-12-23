@@ -11,7 +11,6 @@ intent:
 stages:
   - name: draft
     agent: k-developer
-    # How it is checked.
     done_when:
       - readme-exists
       - lint
@@ -28,9 +27,7 @@ stages:
     outputs:
       note: REVIEW.md
   - name: scope
-    human_input: |
-      Which part
-      should it touch?
+    human_input: Which part should it touch
     outputs:
       area: AREA.md
 `;
@@ -46,7 +43,7 @@ const SCOPE: StageKeys = {
   name: 'scope',
   agent: '',
   kind: 'human_input',
-  human_input: 'Which part\nshould it touch?\n',
+  human_input: 'Which part should it touch',
 };
 const VIEW = { stages: [DRAFT, APPROVE, SCOPE] };
 
@@ -82,7 +79,6 @@ describe('withStages, a change of the kind of a stage', () => {
     expect(next).toBe(
       TEXT.replace(
         `    agent: k-developer
-    # How it is checked.
     done_when:
       - readme-exists
       - lint
@@ -91,7 +87,6 @@ describe('withStages, a change of the kind of a stage', () => {
       note: NOTE.md
 `,
         `    human_review: Read the work so far and decide.
-    # How it is checked.
 `,
       ),
     );
@@ -104,7 +99,7 @@ describe('withStages, a change of the kind of a stage', () => {
 
     expect(next).toBe(
       TEXT.replace(
-        '    human_input: |\n      Which part\n      should it touch?\n    outputs:\n      area: AREA.md\n',
+        '    human_input: Which part should it touch\n    outputs:\n      area: AREA.md\n',
         '    agent: k-developer\n',
       ),
     );
@@ -116,13 +111,13 @@ describe('withStages, a change of the kind of a stage', () => {
         name: 'scope',
         agent: '',
         kind: 'human_review',
-        human_review: 'Which part\nshould it touch?\n',
+        human_review: 'Which part should it touch',
         from: 2,
       }),
     );
 
     expect(next).toBe(
-      TEXT.replace('human_input: |', 'human_review: |').replace(
+      TEXT.replace('human_input: Which', 'human_review: Which').replace(
         '    outputs:\n      area: AREA.md\n',
         '',
       ),
@@ -219,7 +214,7 @@ describe('withStages, a change of the kind of a stage', () => {
   });
 });
 
-describe('withStages, a change of kind in a file with trailing comments and odd shapes', () => {
+describe('withStages, a change of kind reads only the form it understands', () => {
   const HEAD = `format: konductor/1
 name: hello
 version: 0.1.0
@@ -227,133 +222,145 @@ intent:
   outcome: Do it.
 stages:
 `;
-  const REVIEW = (instruction: string): StageToWrite => ({
+  const REVIEW: StageToWrite = {
     name: 'draft',
     agent: '',
     kind: 'human_review',
-    human_review: instruction,
+    human_review: 'Read it.',
     from: 0,
-  });
-  const AGENT: StageToWrite = { name: 'draft', agent: 'k-tpm', from: 0 };
+  };
+  const AGENT_BACK: StageToWrite = { name: 'draft', agent: 'k-tpm', from: 0 };
+  const GATE_VIEW: StageKeys = { ...APPROVE, name: 'draft' };
   const run = (body: string, view: StageKeys, change: StageToWrite) =>
     withStages(`${HEAD}${body}`, { stages: [view] }, [change]);
 
-  it('keeps a comment after the agent when an agent stage becomes a review', () => {
-    const next = textOf(
-      run(
-        '  - name: draft\n    agent: k-developer  # owner\n',
-        DRAFT,
-        REVIEW('Read it.'),
-      ),
-    );
-    expect(next).toBe(
-      `${HEAD}  - name: draft\n    human_review: Read it.  # owner\n`,
-    );
+  const accepted: [string, string, StageKeys, StageToWrite, string][] = [
+    [
+      'a plain agent with a prompt, done_when and outputs',
+      '  - name: draft\n    agent: k-developer\n    prompt: Write it\n    done_when:\n      - lint\n    outputs:\n      note: NOTE.md\n    outcome: Done.\n',
+      DRAFT,
+      REVIEW,
+      '  - name: draft\n    human_review: Read it.\n    outcome: Done.\n',
+    ],
+    [
+      'a quoted agent and an empty done_when',
+      '  - name: draft\n    agent: "k-developer"\n    done_when: []\n',
+      DRAFT,
+      REVIEW,
+      '  - name: draft\n    human_review: Read it.\n',
+    ],
+    [
+      'a review made an agent stage',
+      '  - name: draft\n    human_review: Look at it.\n    outcome: Done.\n',
+      GATE_VIEW,
+      AGENT_BACK,
+      '  - name: draft\n    agent: k-tpm\n    outcome: Done.\n',
+    ],
+    [
+      'a CRLF file',
+      '  - name: draft\r\n    agent: k-developer\r\n    outcome: Done.\r\n',
+      DRAFT,
+      REVIEW,
+      '  - name: draft\r\n    human_review: Read it.\r\n    outcome: Done.\r\n',
+    ],
+  ];
+  it.each(accepted)('changes %s', (_name, body, view, change, expected) => {
+    expect(textOf(run(body, view, change))).toBe(`${HEAD}${expected}`);
   });
 
-  it('keeps a comment after the instruction of a review that becomes an agent stage', () => {
-    const view: StageKeys = { ...APPROVE, name: 'draft' };
-    const next = textOf(
-      run(
-        '  - name: draft\n    human_review: Look at it.  # who\n',
-        view,
-        AGENT,
-      ),
-    );
-    expect(next).toBe(`${HEAD}  - name: draft\n    agent: k-tpm  # who\n`);
-  });
-
-  it('keeps a comment on the header of a block instruction', () => {
-    const view: StageKeys = { ...SCOPE, name: 'draft' };
-    const next = textOf(
-      run(
-        '  - name: draft\n    human_input: |  # asked once\n      Which part\n      should it touch?\n',
-        view,
-        AGENT,
-      ),
-    );
-    expect(next).toBe(
-      `${HEAD}  - name: draft\n    agent: k-tpm  # asked once\n`,
-    );
-  });
-
-  it('drops every line of a block instruction, a line that starts with a hash among them', () => {
-    const view: StageKeys = {
-      ...APPROVE,
-      name: 'draft',
-      human_review: 'Look\n# not a comment',
-    };
-    const next = textOf(
-      run(
-        '  - name: draft\n    human_review: >-\n      Look\n      # not a comment\n    on_fail: draft\n',
-        view,
-        AGENT,
-      ),
-    );
-    expect(next).toBe(
-      `${HEAD}  - name: draft\n    agent: k-tpm\n    on_fail: draft\n`,
-    );
-  });
-
-  it('refuses a change that would drop the key on the line of the dash', () => {
-    const written = run(
-      '  - prompt: Write it.\n    name: draft\n    agent: k-developer\n',
-      { ...DRAFT, prompt: 'Write it.' } as StageKeys,
-      REVIEW('Read it.'),
-    );
-    expect(written).toMatchObject({ ok: false });
-    expect(written.ok ? '' : written.reason).toContain('draft');
-  });
-
-  it('keeps CRLF line ends and a quoted agent key when an agent stage becomes a review', () => {
-    const next = textOf(
-      run(
-        '  - name: draft\r\n    "agent": k-developer\r\n    prompt_file: p.md\r\n    typed_input: yes\r\n    outcome: Done.\r\n',
-        DRAFT,
-        REVIEW('Read it.'),
-      ),
-    );
-    expect(next).toBe(
-      `${HEAD}  - name: draft\r\n    human_review: Read it.\r\n    outcome: Done.\r\n`,
-    );
-  });
-
-  it('drops every line of a quoted prompt that runs over lines, a line that starts with a hash among them', () => {
-    const next = textOf(
-      run(
-        '  - name: draft\n    agent: k-developer\n    prompt: "a\n      # b"\n    outcome: Done.\n',
-        { ...DRAFT, prompt: 'a # b' } as StageKeys,
-        REVIEW('Read it.'),
-      ),
-    );
-    expect(next).toBe(
-      `${HEAD}  - name: draft\n    human_review: Read it.\n    outcome: Done.\n`,
-    );
-  });
-
-  it('refuses a change that takes out an anchor', () => {
-    const view: StageKeys = { ...APPROVE, name: 'draft' };
-    const written = run(
-      '  - name: draft\n    human_review: &a Look  # who\n',
-      view,
-      AGENT,
-    );
-
-    expect(written.ok).toBe(false);
-    expect(written.ok ? '' : written.reason).toContain('anchor');
-  });
-
-  it('takes out a prompt whose text has stars and bangs, which are text and not anchors', () => {
-    const next = textOf(
-      run(
-        '  - name: draft\n    agent: k-developer\n    prompt: |\n      Write a **summary**, *fine*, !soon &co\n',
-        {
-          ...DRAFT,
-          prompt: 'Write a **summary**, *fine*, !soon &co\n',
-        } as StageKeys,
-        REVIEW('Read it.'),
-      ),
-    );
-    expect(next).toBe(`${HEAD}  - name: draft\n    human_review: Read it.\n`);
+  const refused: [string, string, StageKeys, StageToWrite][] = [
+    [
+      'a comment inside the stage',
+      '  - name: draft\n    agent: k-developer  # owner\n',
+      DRAFT,
+      REVIEW,
+    ],
+    [
+      'a comment line inside the stage',
+      '  - name: draft\n    agent: k-developer\n    # note\n    outcome: Done.\n',
+      DRAFT,
+      REVIEW,
+    ],
+    [
+      'an anchor',
+      '  - name: draft\n    human_review: &a Look\n',
+      GATE_VIEW,
+      AGENT_BACK,
+    ],
+    [
+      'an anchor inside outputs',
+      '  - name: draft\n    agent: k-developer\n    outputs:\n      note: &n NOTE.md\n',
+      DRAFT,
+      REVIEW,
+    ],
+    [
+      'an alias',
+      '  - name: draft\n    agent: k-developer\n    prompt: *p\n',
+      DRAFT,
+      REVIEW,
+    ],
+    [
+      'a tag',
+      '  - name: draft\n    agent: k-developer\n    prompt: !x y\n',
+      DRAFT,
+      REVIEW,
+    ],
+    [
+      'a flow value over lines',
+      '  - name: draft\n    agent: k-developer\n    outputs: {\n      note: NOTE.md,\n    }\n',
+      DRAFT,
+      REVIEW,
+    ],
+    [
+      'a one-line flow value',
+      '  - name: draft\n    agent: k-developer\n    outputs: { note: NOTE.md }\n',
+      DRAFT,
+      REVIEW,
+    ],
+    [
+      'a block scalar',
+      '  - name: draft\n    agent: k-developer\n    prompt: |\n      Write it\n',
+      DRAFT,
+      REVIEW,
+    ],
+    [
+      'a value over lines',
+      '  - name: draft\n    agent: k-developer\n    prompt: "a\n      # b"\n',
+      DRAFT,
+      REVIEW,
+    ],
+    [
+      'a quoted key',
+      '  - name: draft\n    "agent": k-developer\n',
+      DRAFT,
+      REVIEW,
+    ],
+    [
+      'a key that is not known',
+      '  - name: draft\n    agent: k-developer\n    colour: red\n',
+      DRAFT,
+      REVIEW,
+    ],
+    [
+      'a key to drop on the line of the dash',
+      '  - prompt: Write it\n    name: draft\n    agent: k-developer\n',
+      DRAFT,
+      REVIEW,
+    ],
+    [
+      'a kind key on the line of the dash',
+      '  - human_review: Look at it.\n    name: draft\n',
+      GATE_VIEW,
+      AGENT_BACK,
+    ],
+    [
+      'a stage with no agent key',
+      '  - name: draft\n    prompt: Hi.\n',
+      DRAFT,
+      REVIEW,
+    ],
+  ];
+  it.each(refused)('refuses %s', (_name, body, view, change) => {
+    expect(run(body, view, change).ok).toBe(false);
   });
 });

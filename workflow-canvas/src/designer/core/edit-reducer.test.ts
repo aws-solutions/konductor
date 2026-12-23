@@ -1942,7 +1942,7 @@ describe('the kind of a stage', () => {
 
   it('goes from a review to an input and back, with every other byte kept', () => {
     const { text, state } = single(
-      '  - name: ship\n    human_review: Look at it.\n    # Kept.\n    outcome: Read.\n',
+      '  - name: ship\n    human_review: Look at it.\n    outcome: Read.\n',
       { kind: 'human_review', agent: '', human_review: 'Look at it.' },
     );
     const asInput = run(state, {

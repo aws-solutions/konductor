@@ -59,8 +59,6 @@ const CANNOT_EDIT = {
     'The editor cannot tell where each stage of this file starts, so it cannot change the stages in place. Make the change in a text editor.',
   stage: (name: string) =>
     `The stage \`${name}\` is not written with one key to a line under its dash, so the editor cannot change it in place. Make the change in a text editor.`,
-  tagged: (name: string) =>
-    `The stage \`${name}\` has an anchor, an alias or a tag in the keys that the change takes out, so the editor cannot change its kind. Change it in the YAML tab.`,
   missing: (key: string, name: string) =>
     `The stage \`${name}\` has no \`${key}\` key, so the editor cannot change its kind. Add the key in the YAML tab.`,
   value: (key: string, name: string) =>
@@ -247,8 +245,7 @@ interface KeyBlock {
   to: number;
 }
 
-// The keys of the item's mapping, each with its lines. A comment or a blank line after the last line under a key is not
-// part of it, so a removed key leaves the comments around it.
+// The keys of the item's mapping, each with the lines under it.
 function keyBlocks(item: Item, column: number): KeyBlock[] {
   const { lines, lead } = item;
   const blocks: KeyBlock[] = [];
@@ -262,23 +259,10 @@ function keyBlocks(item: Item, column: number): KeyBlock[] {
     const found = atColumn ? KEY.exec(line.text.slice(column)) : null;
     if (!found) continue;
     let to = i + 1;
-    // A line under a block scalar, or inside a quote that stays open, that starts with a hash is text of the value.
-    const value = line.text.slice(column + found[0].length);
-    const block =
-      /^[ \t]*[|>][-+0-9]*[ \t]*(#.*)?$/.test(value) ||
-      /^[ \t]*(?:"(?:[^"\\]|\\.)*|'(?:[^']|'')*)$/.test(value);
     for (let j = i + 1; j < lines.length; j += 1) {
       const next = lines[j]!;
-      if (isFiller(next)) {
-        if (block && !BLANK.test(next.text) && indentOf(next).length > column) {
-          to = j + 1;
-        }
-        continue;
-      }
-      const under =
-        indentOf(next).length > column ||
-        (indentOf(next).length === column && ITEM_START.test(next.text));
-      if (!under) break;
+      if (isFiller(next)) continue;
+      if (indentOf(next).length <= column) break;
       to = j + 1;
     }
     blocks.push({ key: found[1] ?? found[2] ?? found[3] ?? '', from: i, to });
@@ -286,10 +270,68 @@ function keyBlocks(item: Item, column: number): KeyBlock[] {
   return blocks;
 }
 
+// What a change of kind reads: the keys of a stage, with a plain or a simply quoted value on one line, and under
+// `outputs` and `done_when` the simple map and list that the Designer writes. Any other line (a comment, an anchor, an
+// alias, a tag, a flow value, a block scalar, a value over lines, a key that is not known) is not understood.
+const STAGE_KEYS = [
+  'name',
+  'agent',
+  'prompt',
+  'prompt_file',
+  'done_when',
+  'typed_input',
+  'outputs',
+  'outcome',
+  'on_fail',
+  'max_iterations',
+  'on_exhausted',
+  'human_review',
+  'human_input',
+];
+const PLAIN_VALUE = /^[^\s#&*!|>[{"'%@`-][^#]*$/;
+const QUOTED_VALUE = /^(?:"[^"\\#]*"|'[^'#]*')$/;
+const EMPTY_FLOW = /^(?:\{\}|\[\])$/;
+const simpleValue = (value: string) =>
+  (PLAIN_VALUE.test(value) && !value.includes(': ')) ||
+  QUOTED_VALUE.test(value) ||
+  EMPTY_FLOW.test(value);
+
+function understood(item: Item, column: number): boolean {
+  let under: string | undefined;
+  for (let i = item.lead; i < item.lines.length; i += 1) {
+    const text = item.lines[i]!.text;
+    if (BLANK.test(text)) continue;
+    if (i > item.lead && indentOf(item.lines[i]!).length > column) {
+      const row = text.trim();
+      const fits =
+        EMPTY_FLOW.test(row) ||
+        (under === 'outputs' &&
+          /^[\w.-]+:[ \t]+/.test(row) &&
+          simpleValue(row.replace(/^[\w.-]+:[ \t]+/, '').trimEnd())) ||
+        (under === 'done_when' &&
+          /^-[ \t]+/.test(row) &&
+          simpleValue(row.replace(/^-[ \t]+/, '').trimEnd()));
+      if (!fits) return false;
+      continue;
+    }
+    const found = /^([A-Za-z_][\w-]*):(?:[ \t]+(.*?))?[ \t]*$/.exec(
+      text.slice(column),
+    );
+    if (!found || !STAGE_KEYS.includes(found[1]!)) return false;
+    if (found[2] !== undefined && !simpleValue(found[2])) return false;
+    under =
+      found[2] === undefined && ['outputs', 'done_when'].includes(found[1]!)
+        ? found[1]
+        : undefined;
+  }
+  return true;
+}
+
 // The lines of an item written for another kind of stage: the key that names the old kind gives way to the one that
 // names the new kind, and the keys that the new kind does not take go, with everything under them. Every other line
 // stays as it was. An agent stage becomes a gate with the default instruction it was given, a gate becomes an agent
-// stage with the agent it was given, and a review and an input swap the name of their key and keep the instruction.
+// stage with the agent it was given, and a review and an input swap the name of their key and keep the instruction. A
+// stage that is not written in the form `understood` reads is not changed.
 function switched(
   item: Item,
   column: number,
@@ -301,43 +343,29 @@ function switched(
   const blocks = keyBlocks(item, column);
   const own = blocks.find((block) => block.key === (was ?? 'agent'));
   if (!own) return CANNOT_EDIT.missing(was ?? 'agent', before.name);
-  if (own.from === item.lead) return CANNOT_EDIT.stage(before.name);
+  if (own.from === item.lead || !understood(item, column)) {
+    return CANNOT_EDIT.stage(before.name);
+  }
   const dropped = new Set<number>();
-  const starts: number[] = [];
   const drop = (block: KeyBlock) => {
-    starts.push(block.from);
     for (let i = block.from; i < block.to; i += 1) dropped.add(i);
   };
-  // shortcut: a kind key or a key to drop on the line of the dash is refused, not moved, upgrade when a file needs it.
-  let lines = [...item.lines];
+  const lines = [...item.lines];
   const first = lines[own.from]!;
   const prefix = first.text.slice(0, column);
   if (was === undefined && will !== undefined) {
-    // The agent is one value on its line, as the writer reads a key it edits.
-    const agentField = fieldOf(item, column, 'agent', before.agent);
-    if (!agentField) return CANNOT_EDIT.value('agent', before.name);
     lines[own.from] = {
       ...first,
-      text: `${prefix}${will}: ${scalar(instructionOf(after) ?? '')}${first.text.slice(agentField.end)}`,
+      text: `${prefix}${will}: ${scalar(instructionOf(after) ?? '')}`,
     };
     for (const block of blocks) {
       if (AGENT_ONLY_KEYS.includes(block.key)) drop(block);
     }
   } else if (was !== undefined && will === undefined) {
-    const was_ = instructionOf(before) ?? '';
-    const field = fieldOf(item, column, was, was_);
-    const header = /[ \t]+#.*$/.exec(first.text);
-    const tail = field
-      ? first.text.slice(field.end)
-      : /:[ \t]*[|>][-+0-9]*[ \t]+#/.test(first.text) && header
-        ? header[0]
-        : '';
     lines[own.from] = {
       ...first,
-      text: `${prefix}agent: ${scalar(after.agent)}${tail}`,
+      text: `${prefix}agent: ${scalar(after.agent)}`,
     };
-    // The instruction may take more than a line, and all of it goes.
-    for (let i = own.from + 1; i < own.to; i += 1) dropped.add(i);
   } else if (was !== undefined && will !== undefined) {
     const found = KEY.exec(first.text.slice(column));
     if (!found) return CANNOT_EDIT.stage(before.name);
@@ -346,12 +374,9 @@ function switched(
     const was_ = instructionOf(before);
     const later = instructionOf(after);
     if (was_ !== undefined && later !== undefined && was_ !== later) {
-      const field = fieldOf({ lines, lead: item.lead }, column, will, was_);
-      if (!field) return CANNOT_EDIT.value(will, before.name);
-      const line = lines[field.line]!;
-      lines[field.line] = {
-        ...line,
-        text: `${line.text.slice(0, field.start)}${scalar(later)}${line.text.slice(field.end)}`,
+      lines[own.from] = {
+        ...first,
+        text: `${prefix}${will}: ${scalar(later)}`,
       };
     }
   }
@@ -359,18 +384,7 @@ function switched(
     if (CLEARED_KEYS.includes(block.key)) drop(block);
   }
   if (dropped.has(item.lead)) return CANNOT_EDIT.stage(before.name);
-  // A key that is taken out may hold an anchor that another key uses, or a tag that the editor does not read: not changed.
-  // Only the value that follows a key is looked at; the text of a block scalar is text.
-  const tagged = /^[^:]*:[ \t]*[&*!]\S/;
-  if (
-    [...starts, own.from].some((i) =>
-      tagged.test(item.lines[i]!.text.slice(column)),
-    )
-  ) {
-    return CANNOT_EDIT.tagged(before.name);
-  }
-  lines = lines.filter((_, i) => !dropped.has(i));
-  return lines;
+  return lines.filter((_, i) => !dropped.has(i));
 }
 
 // The lines of an item with the values of the keys that changed replaced, and
