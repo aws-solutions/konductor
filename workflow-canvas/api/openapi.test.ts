@@ -1915,8 +1915,16 @@ describe('workflow canvas API contract', () => {
         [stage, { ...blocked, outputs: [], detail: 'x'.repeat(4096) }, true],
         [stage, { ...blocked, outputs: [], detail: 'x'.repeat(4097) }, false],
         [stage, { ...blocked, outputs: [], detail: '' }, false],
-        [stage, { status: 'passed', outputs: [], detail }, false],
-        [stage, { status: 'running', outputs: [], detail }, false],
+        [
+          stage,
+          { kind: 'agent', status: 'passed', outputs: [], detail },
+          false,
+        ],
+        [
+          stage,
+          { kind: 'agent', status: 'running', outputs: [], detail },
+          false,
+        ],
         [event, { ...base, ...blocked, detail }, true],
         [event, { ...base, ...blocked }, true],
         [event, { ...base, status: 'passed', outputs: [], detail }, false],

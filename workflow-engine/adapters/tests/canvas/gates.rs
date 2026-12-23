@@ -517,8 +517,9 @@ fn a_stop_ends_the_wait_and_a_late_answer_is_409_and_writes_no_file() {
     let run_id = start_at_gate(&f, REVIEW);
     let stopped = call(&f, "POST", &format!("/api/runs/{run_id}/stop"), Some("{}"));
     assert_eq!(stopped.status, 202, "{}", stopped.body);
-    // The run still waits when this answer comes, so the answer is in flight when the runner sees the stop, and the
-    // stop wins: the answer is 409 and no file is written.
+    // The stop marker is there before the run has left the gate, so the route leaves no answer for the runner: it is 409.
+    // An answer that is left first and met by a stop before the runner takes it is the case of
+    // `a_stop_that_lands_while_an_answer_is_in_flight_wins_over_it` in `canvas/answers.rs`.
     let at_once = answer(&f, &run_id, "approve", "{\"decision\":\"approve\"}");
     assert_eq!(code_of(&at_once), (409, "not_waiting".to_string()));
     let run = wait_for_status(&f, &run_id, "halted");
