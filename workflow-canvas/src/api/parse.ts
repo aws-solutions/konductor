@@ -117,7 +117,8 @@ function parseStage(value: unknown): StageView {
       ? undefined
       : arrayOf(stage.done_when).map(stringOf);
   const kind = kindOf(stage.kind);
-  // A gate has no agent, and a stage of a kind this page does not know may have none either.
+  // Only a gate has no agent. Any other stage needs one, so a kind of a later version that sends none is a reply the
+  // page does not understand.
   const gate = isGate(kind);
   const instruction =
     gate && stage[kind] !== undefined ? stringOf(stage[kind]) : undefined;
