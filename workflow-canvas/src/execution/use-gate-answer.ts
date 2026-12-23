@@ -2,7 +2,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/api';
 import { messageOf } from '../api/message-of';
-import type { ReadRunState } from '../run-client/poll-run';
+import {
+  POLL_REQUEST_LIMIT_MS,
+  type ReadRunState,
+} from '../run-client/poll-run';
+import { withLimit } from '../run-client/read-retry';
 import {
   GATE_MAYBE_SENT,
   GATE_READ_FAILED,
@@ -82,7 +86,13 @@ export function useGateAnswer({
     void (async () => {
       while (!signal.aborted) {
         try {
-          const reply = await readRunState(runId, signal);
+          // A read that never answers counts as one that failed, as it does for the poller.
+          const reply = await withLimit(
+            scheduler,
+            signal,
+            POLL_REQUEST_LIMIT_MS,
+            (limited) => readRunState(runId, limited),
+          );
           if (!signal.aborted) {
             setFailure(reply.ok ? undefined : { key, value: reply.message });
           }

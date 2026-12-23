@@ -9,12 +9,15 @@ import {
 import { useState } from 'react';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { ApiError } from '../api/api';
-import type { RunStateReply } from '../run-client/poll-run';
+import {
+  POLL_REQUEST_LIMIT_MS,
+  type RunStateReply,
+} from '../run-client/poll-run';
 import { GateForm } from './GateForm';
 import { NOTHING_HELD, type GateHeld } from './core/gate-form';
 import { GATE_MAYBE_SENT, GATE_NOT_OPEN, GATE_SENT } from './core/gate-form';
 import type { FollowedStage, GateFields } from './core/run-follow';
-import type { GatePorts } from './use-gate-answer';
+import { GATE_READ_MS, type GatePorts } from './use-gate-answer';
 
 const RUN_ID = '20261024-0412-a7b3c';
 const ENDS = Date.parse('2026-10-24T05:12:05Z');
@@ -66,9 +69,10 @@ function portsOf({
     answer,
     readRunState: read,
     scheduler: {
-      wait: (_ms, signal) =>
+      // Only the wait between two reads is held for the test; the limit of a read ends when the read does.
+      wait: (ms, signal) =>
         new Promise<void>((resolve) => {
-          waits.push(resolve);
+          if (ms === GATE_READ_MS) waits.push(resolve);
           signal.addEventListener('abort', () => resolve());
         }),
     },
@@ -437,6 +441,30 @@ describe('GateForm, a stage the events gave with no fields', () => {
     typed('Note', 'abc');
 
     expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives up on a read that never answers, and reads again', async () => {
+    const read = vi.fn<GatePorts['readRunState']>(
+      (_id, signal) =>
+        new Promise((_resolve, reject) =>
+          signal.addEventListener('abort', () => reject(new Error('aborted'))),
+        ),
+    );
+    const { ports, waits } = portsOf({ read });
+    const limited: GatePorts = {
+      ...ports,
+      scheduler: {
+        wait: (ms, signal) =>
+          ms === POLL_REQUEST_LIMIT_MS
+            ? Promise.resolve()
+            : ports.scheduler.wait(ms, signal),
+      },
+    };
+    drawn(EVENT_ONLY, limited);
+
+    await waitFor(() => expect(waits).toHaveLength(1));
+    act(() => waits[0]?.());
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
   });
 
   it('reads again after a failed read, and after a read that does not say the stage waits', async () => {

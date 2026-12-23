@@ -26,7 +26,7 @@ export const NOTHING_HELD: GateHeld = {
 export const GATE_SENDING = 'Sending.';
 export const GATE_SENT = 'Sent. The gate has taken the answer.';
 
-// A failure with no code of the API, such as a dropped connection, may come after the owner took the answer.
+// A post that gets no answer (status 0), such as a dropped connection, may come after the owner took the answer.
 export const GATE_MAYBE_SENT =
   'The page did not hear back, so the answer may have been taken. The run shows whether it was.';
 

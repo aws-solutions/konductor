@@ -362,8 +362,11 @@ export async function answerGateRun(
   ];
   let answered = false;
   let expired = false;
-  if (expireAfterMs !== undefined) {
-    setTimeout(() => {
+  // The time runs from the first read of the events, so a slow load of the page does not spend it.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expireSoon = () => {
+    if (expireAfterMs === undefined || timer !== undefined) return;
+    timer = setTimeout(() => {
       const seq = events.length + 1;
       events.push(
         blocked(seq, gateStage, 'TIMEOUT'),
@@ -371,7 +374,7 @@ export async function answerGateRun(
       );
       expired = true;
     }, expireAfterMs);
-  }
+  };
   await answerRunWith(page, events, [runRow('waiting')], { finished: false });
   await page.route('**/api/runs/*', (route) => {
     const gateBody: RunStageBody = expired
@@ -401,6 +404,7 @@ export async function answerGateRun(
     });
   });
   await page.route('**/api/runs/*/events*', (route) => {
+    expireSoon();
     const after = Number(
       new URL(route.request().url()).searchParams.get('after') ?? 0,
     );

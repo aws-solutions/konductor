@@ -3947,7 +3947,8 @@ paths:
           description: |
             The stage is not waiting (`not_waiting`): it is not a gate, or it
             has not started, or it passed or was blocked, or a stop or the end
-            of its owner came first. The events say what became of it, and `getRun` reads it again.
+            of its owner came first. The events say what became of it, and
+            `getRun` reads it again.
           content:
             application/json:
               schema:
