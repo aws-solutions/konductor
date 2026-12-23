@@ -527,6 +527,7 @@ dependencies = [
  "konductor-telemetry",
  "owo-colors",
  "percent-encoding",
+ "rustix",
  "rustls",
  "serde",
  "serde_json",

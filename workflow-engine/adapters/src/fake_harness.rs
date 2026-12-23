@@ -280,11 +280,15 @@ impl ScriptAnswers {
         let pass = usize::try_from(iteration.max(1) - 1).unwrap_or(usize::MAX);
         bodies.get(pass.min(bodies.len() - 1))
     }
+
+    /// Whether the entry for this pass hands the gate to a person.
+    pub fn defers(&self, stage: &str, iteration: u32) -> bool {
+        matches!(self.body(stage, iteration), Some(GateEntry::Defer))
+    }
 }
 
 impl GateAnswers for ScriptAnswers {
-    // shortcut: a `defer` entry is blocked as one with nobody to ask. Step 5g (the terminal) and 5j (the canvas route)
-    // give it a person to wait for.
+    // A `defer` entry is blocked here as one with nobody to ask. The terminal and the canvas route give it a person.
     fn open(&mut self, ask: &GateAsk<'_>) -> GateOpen {
         // The checks of the body of the route are the runner's: a refused answer is not usable there.
         match (ask.gate.kind, self.body(ask.stage, ask.iteration)) {

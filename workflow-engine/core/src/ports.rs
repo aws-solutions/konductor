@@ -79,6 +79,8 @@ pub enum GatePoll {
     Answer(GateAnswer),
     /// The source of answers has closed, as input does at the end of a terminal's lines: nobody will answer.
     Closed,
+    /// A signal came while the person was being asked, so the run is ending, as it does when a signal comes in a session.
+    Interrupted,
 }
 
 /// What a source of answers does when a gate starts.

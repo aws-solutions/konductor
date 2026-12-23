@@ -19,6 +19,7 @@ pub mod clock;
 pub mod fake_harness;
 pub mod file_source;
 mod gate_file;
+pub mod gate_terminal;
 pub mod harness_choice;
 pub mod kiro_harness;
 pub mod launcher;
@@ -52,6 +53,7 @@ pub use claude_harness::{
 pub use clock::{MonotonicClock, SimulatedClock, SystemClock};
 pub use fake_harness::{FakeHarness, FileWrite, GateEntry, Script, ScriptAnswers};
 pub use file_source::{FileSource, Skip};
+pub use gate_terminal::TerminalAnswers;
 pub use harness_choice::{
     choose_harness, choose_view_harness, resolve_harness, HarnessChoice, HarnessRefusal,
     InstalledRunners, FAKE_SCRIPT_ENV,

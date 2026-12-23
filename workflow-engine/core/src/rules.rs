@@ -244,6 +244,12 @@ pub fn is_refused_char(c: char) -> bool {
     )
 }
 
+/// Whether a text may be typed at a gate: at most [`crate::limits::MAX_GATE_TEXT_CHARS`] characters, and none that typed
+/// text refuses. A source of answers asks this where the text is typed, and the runner asks it again before it writes.
+pub fn is_good_typed_text(text: &str) -> bool {
+    code_points(text) <= crate::limits::MAX_GATE_TEXT_CHARS && !text.chars().any(is_refused_char)
+}
+
 /// The files that a tool loads by itself from a project. The trust scan and the gate output check both read this list.
 pub const TOOL_CONFIG_FILES: [&str; 4] = [
     ".claude/settings.json",

@@ -375,19 +375,22 @@ fn a_release_build_does_not_support_the_gate_keys() {
     assert_eq!(codes_of(&output), vec!["NOT_SUPPORTED_BY_THIS_BUILD"]);
 }
 
-/// A build with the gate keys reads a gate file, and `flow run` refuses it as a usage error.
+/// A build with the gate keys reads a gate file. With no terminal to ask at, `flow run` refuses it as a usage error that
+/// names the first gate.
 #[cfg(feature = "preview-slice-5")]
 #[test]
-fn a_gate_file_checks_clean_and_flow_run_refuses_it() {
+fn a_gate_file_checks_clean_and_flow_run_without_a_terminal_refuses_it() {
     let project = Project::new("gate");
     let text = "format: konductor/1\nversion: 0.1.0\nname: gate\nintent:\n  outcome: Ask.\nstages:\n  - name: ask\n    human_review: Look at it.\n";
     project.write("gate.yml", text);
     let output = project.flow(&["check", "gate", "--json"]);
     assert_eq!(exit(&output), 0, "{}", stdout(&output));
-    let output = project.flow(&["run", "gate", "--harness", "claude"]);
+    let output = project.flow(&["trust", "gate", "--yes"]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    let output = project.flow(&["run", "gate", "--harness", "claude", "--goal", "g"]);
     assert_eq!(exit(&output), 64, "{}", stderr(&output));
     assert!(
-        stderr(&output).contains("does not run gates"),
+        stderr(&output).contains("The stage ask waits for a person"),
         "{}",
         stderr(&output)
     );

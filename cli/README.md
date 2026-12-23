@@ -1242,6 +1242,16 @@ directory or anything bigger is treated as not there, and a link is never follow
   [`workflow-engine/adapters/src/fake_harness.rs`](../workflow-engine/adapters/src/fake_harness.rs). A stage whose
   script entry has `wait_for` waits at most the 30-minute stage limit for it, then times out.
 
+  A `human_review` or `human_input` stage (a build with the `preview-slice-5` feature reads them) asks you at the terminal.
+  The prompts go to standard error, one question at a time: `approve` or `reject` and then an optional note for a review, and
+  one answer for each output of an input, in the order the file lists them. An answer is one line of at most 2048
+  characters with no control character. A refused answer is not repeated back: the command says that it was refused and asks
+  again. Input that was typed before a question appeared is dropped, and so is what arrives in the half second after it. The
+  wait ends with the answer, with `flow stop`, which is seen within a second, or after 60 minutes (`TIMEOUT`). End of input
+  (Ctrl-D) before the last answer blocks the stage with `NEEDS_PERSON` and writes no file, and a SIGINT, SIGTERM or SIGHUP
+  ends the run with `SESSION_FAILED`. A workflow with a gate needs a terminal to ask at: with none, a harness other than
+  `fake` exits `64`, and the message names the first gate. A multi-line answer needs a run that `flow view` started.
+
   On `kiro-cli`, each stage is one headless session, `kiro-cli chat --no-interactive --agent <id>` with the engine flag
   and the prompt, started in the project root. The agent file says which engine runs it: a file with `allowedTools` is
   Kiro CLI V2 and gets `--v2`, and a file with `permissions.rules` is V3 and gets `--v3`. The runner passes neither
@@ -1823,6 +1833,11 @@ server keeps console lines, a part of a line that may be a credential is replace
 URLs stay, except that a token of 20 or more letters, digits and `+ / _ -` that holds a digit and a letter is hidden even
 when it is an id or a git hash, and a token with a `/` is hidden only when it also mixes upper case, lower case and a
 digit, such as `/Users/jsmith/Documents/MyProject2/src`.
+
+The entry of a gate (a `human_review` or `human_input` stage) is `{"decision": "approve"}` or `{"decision": "reject"}`
+with an optional `note`, `{"answers": {"<output>": "<text>"}}`, or `{"defer": true}`, or a list of them with one for each
+pass of a gate in a loop. `flow run` answers a gate from its entry, and asks you at the terminal for one that is
+deferred. A gate with no usable entry is blocked with `NEEDS_PERSON`.
 
 ---
 
