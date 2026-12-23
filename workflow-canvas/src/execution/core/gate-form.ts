@@ -69,16 +69,17 @@ export function gateTakesAnswer(gate: GateFields): boolean {
   );
 }
 
-/** Whether every question has a text, so the input can be sent. */
-export function answersFilled(
-  gate: GateFields,
+/** The text typed for a question, or none: an output name such as `constructor` is not a key the object inherits. */
+export function answerOf(
   answers: Readonly<Record<string, string>>,
-): boolean {
-  const questions = gate.questions ?? [];
-  return (
-    questions.length > 0 &&
-    questions.every((question) => (answers[question.name] ?? '').trim() !== '')
-  );
+  name: string,
+): string {
+  return Object.hasOwn(answers, name) ? (answers[name] ?? '') : '';
+}
+
+/** Whether the input has a question to answer. An empty text is an answer, so no text is asked for. */
+export function hasQuestions(gate: GateFields): boolean {
+  return (gate.questions ?? []).length > 0;
 }
 
 /** The answer of a review: its decision, and the note when the stage has a note path and a note was typed. */
@@ -101,7 +102,7 @@ export function inputAnswer(
     answers: Object.fromEntries(
       (gate.questions ?? []).map((question) => [
         question.name,
-        answers[question.name] ?? '',
+        answerOf(answers, question.name),
       ]),
     ),
   };

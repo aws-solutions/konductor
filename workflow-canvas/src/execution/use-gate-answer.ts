@@ -67,6 +67,8 @@ export function useGateAnswer({
   readonly send: GateSendState;
   readonly setSend: (send: GateSendState) => void;
 }): GateAnswering {
+  // Only the reads are depended on: the rest of `ports` changes with every key typed in the form.
+  const { readRunState, scheduler } = ports;
   const key = `${runId ?? ''}:${stage.name}:${stage.iteration ?? 1}`;
   const known = stage.instruction !== undefined;
   const [read, setRead] = useState<Held<GateFields>>();
@@ -80,7 +82,7 @@ export function useGateAnswer({
     void (async () => {
       while (!signal.aborted) {
         try {
-          const reply = await ports.readRunState(runId, signal);
+          const reply = await readRunState(runId, signal);
           if (!signal.aborted) {
             setFailure(reply.ok ? undefined : { key, value: reply.message });
           }
@@ -96,11 +98,11 @@ export function useGateAnswer({
         } catch {
           if (!signal.aborted) setFailure({ key, value: GATE_READ_FAILED });
         }
-        await ports.scheduler.wait(GATE_READ_MS, signal);
+        await scheduler.wait(GATE_READ_MS, signal);
       }
     })();
     return () => controller.abort();
-  }, [ports, runId, stage.name, stage.iteration, key, known]);
+  }, [readRunState, scheduler, runId, stage.name, stage.iteration, key, known]);
 
   const submit = (answer: GateAnswer) => {
     // The floor keeps `sending` across a remount of the form, and the set stands for two clicks in one render.

@@ -3812,8 +3812,8 @@ paths:
         first, the stage has stopped waiting and the answer is 409
         `not_waiting`, which has that one meaning. The owner takes the answer
         or the route withdraws it, under one lock, so an answer is applied or
-        refused, never both. A client keeps the typed text after a 409 and
-        reads the run again.
+        refused, never both. A client keeps the typed text after a 409, and
+        the events it reads say what became of the stage.
       tags: [Run]
       parameters:
         - name: id

@@ -4,7 +4,8 @@ import FormField from '@cloudscape-design/components/form-field';
 import Textarea from '@cloudscape-design/components/textarea';
 import { useId } from 'react';
 import {
-  answersFilled,
+  answerOf,
+  hasQuestions,
   GATE_NOT_OPEN,
   GATE_SENDING,
   GATE_SENT,
@@ -90,7 +91,7 @@ export function GateForm({
           <p className="wf-gate-instruction" data-testid="run-gate-instruction">
             {gate.instruction}
           </p>
-          {gate.answerOpen === false && (
+          {gate.answerOpen !== true && (
             <p className="wf-stage-note" data-testid="run-gate-not-open">
               {GATE_NOT_OPEN}
             </p>
@@ -142,7 +143,7 @@ export function GateForm({
                   description={`Written to ${question.path}`}
                 >
                   <Textarea
-                    value={answers[question.name] ?? ''}
+                    value={answerOf(answers, question.name)}
                     rows={3}
                     readOnly={sending || sent}
                     onChange={({ detail }) =>
@@ -158,7 +159,7 @@ export function GateForm({
                   variant="primary"
                   data-testid="run-gate-send"
                   loading={sending}
-                  disabled={sent || !answersFilled(gate, answers)}
+                  disabled={sent || !hasQuestions(gate)}
                   onClick={() => submit(inputAnswer(gate, answers))}
                 >
                   Send

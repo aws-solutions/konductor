@@ -68,21 +68,20 @@ test('rejects a review that has no note path, with no note field', async ({
   expect(calls).toEqual([{ stage: 'review', body: { decision: 'reject' } }]);
 });
 
-test('sends an input once every question has a text', async ({ page }) => {
+test('sends an input, an empty text for a question left alone', async ({
+  page,
+}) => {
   const calls = await startWaiting(page, INPUT);
   const send = page.getByTestId('run-gate-send');
 
-  await expect(send).toBeDisabled();
   await page.getByLabel('area').fill('The CLI.');
-  await expect(send).toBeDisabled();
-  await page.getByLabel('limit').fill('One day.');
   await send.click();
 
   await expect(page.getByTestId('run-gate-form')).toHaveCount(0);
   expect(calls).toEqual([
     {
       stage: 'review',
-      body: { answers: { area: 'The CLI.', limit: 'One day.' } },
+      body: { answers: { area: 'The CLI.', limit: '' } },
     },
   ]);
 });

@@ -139,6 +139,13 @@ describe('StagePanel', () => {
     expect(readStageOutput).not.toHaveBeenCalled();
   });
 
+  it('draws a waiting stage as before when the server has no answer call', () => {
+    renderPanel({ stage: stageOf({ waiting: true, waitEndsAt: 100_000 }) });
+
+    expect(screen.queryByTestId('run-gate-form')).toBeNull();
+    expect(tiles()).toHaveLength(3);
+  });
+
   it('shows no form for a stage that does not wait', () => {
     const gate: GatePanelPorts = {
       answer: vi.fn(),

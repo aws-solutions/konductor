@@ -315,6 +315,26 @@ describe('GateForm, what happens around an answer', () => {
     expect(screen.queryByTestId('run-gate-send')).toBeNull();
   });
 
+  it('takes a question named like a property every object has', async () => {
+    const { ports, answer } = portsOf();
+    drawn(
+      stageOf({
+        ...INPUT,
+        questions: [{ name: 'constructor', path: 'C.md' }],
+      }),
+      ports,
+    );
+    const send = screen.getByTestId('run-gate-send') as HTMLButtonElement;
+
+    typed('constructor', 'Text.');
+    fireEvent.click(send);
+
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+    expect(answer.mock.calls[0]?.[2]).toEqual({
+      answers: { constructor: 'Text.' },
+    });
+  });
+
   it('says why the run could not be read for what the gate asks', async () => {
     const read = vi.fn<GatePorts['readRunState']>(() =>
       Promise.resolve({
@@ -345,22 +365,19 @@ describe('GateForm, what happens around an answer', () => {
 });
 
 describe('GateForm, an input', () => {
-  it('shows one field for each question with its path, and sends once every one has a text', async () => {
+  it('shows one field for each question with its path, and sends an empty text as an answer', async () => {
     const { ports, answer } = portsOf();
     drawn(stageOf(INPUT), ports);
     const send = screen.getByTestId('run-gate-send') as HTMLButtonElement;
 
     expect(screen.getByText('Written to AREA.md')).toBeTruthy();
-    expect(send.disabled).toBe(true);
-    typed('area', 'The CLI.');
-    expect(send.disabled).toBe(true);
-    typed('limit', 'One day.');
     expect(send.disabled).toBe(false);
+    typed('area', 'The CLI.');
     fireEvent.click(send);
 
     await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
     expect(answer.mock.calls[0]?.[2]).toEqual({
-      answers: { area: 'The CLI.', limit: 'One day.' },
+      answers: { area: 'The CLI.', limit: '' },
     });
   });
 });
@@ -407,6 +424,21 @@ describe('GateForm, a stage the events gave with no fields', () => {
     );
     expect(read).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('run-gate-approve')).toBeTruthy();
+  });
+
+  it('does not read the run again for each key typed', async () => {
+    const read = vi.fn<GatePorts['readRunState']>(() =>
+      Promise.resolve(replyOf({ ...REVIEW })),
+    );
+    const { ports } = portsOf({ read });
+    drawn(EVENT_ONLY, ports);
+    await waitFor(() => expect(screen.getByLabelText('Note')).toBeTruthy());
+
+    typed('Note', 'a');
+    typed('Note', 'ab');
+    typed('Note', 'abc');
+
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it('reads again after a failed read, and after a read that does not say the stage waits', async () => {

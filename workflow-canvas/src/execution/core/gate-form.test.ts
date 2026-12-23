@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import {
-  answersFilled,
+  hasQuestions,
   gateTakesAnswer,
   gateTimeLeft,
   inputAnswer,
@@ -49,10 +49,12 @@ describe('the answer of a gate', () => {
     });
   });
 
-  it('takes one text for each question and no other key', () => {
-    expect(answersFilled(input, { a: 'x' })).toBe(false);
-    expect(answersFilled(input, { a: 'x', b: ' ' })).toBe(false);
-    expect(answersFilled(input, { a: 'x', b: 'y', c: 'z' })).toBe(true);
+  it('takes one text for each question, an empty one too, and no other key', () => {
+    expect(hasQuestions(input)).toBe(true);
+    expect(hasQuestions({ kind: 'human_input' })).toBe(false);
+    expect(inputAnswer(input, { a: 'x' })).toEqual({
+      answers: { a: 'x', b: '' },
+    });
     expect(inputAnswer(input, { a: 'x', b: 'y', c: 'z' })).toEqual({
       answers: { a: 'x', b: 'y' },
     });

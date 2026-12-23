@@ -463,7 +463,15 @@ describe('RunFloor', () => {
         wait_ends_at: '2026-10-24T05:12:05Z',
       },
     ]);
-    render(floor(waiting));
+    render(
+      floor(waiting, {
+        gate: {
+          answer: vi.fn(() => Promise.resolve()),
+          readRunState: vi.fn(),
+          scheduler: { wait: () => Promise.resolve() },
+        },
+      }),
+    );
 
     expect(screen.getByTestId('attention-notice').textContent).toContain(
       'This run is waiting for you: answer the gate',
