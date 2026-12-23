@@ -386,20 +386,6 @@ mod tests {
         answers.poll(&ask)
     }
 
-    /// A folder of its own, so the stop marker of a test is not another test's.
-    fn scratch(label: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!(
-            "answers-{label}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
-
     #[test]
     fn an_answer_is_applied_when_the_runner_takes_it() {
         let boxed = GateBox::new();
@@ -536,11 +522,11 @@ mod tests {
 
     #[test]
     fn a_stop_that_came_first_refuses_the_answer_and_leaves_nothing_for_the_runner() {
-        let dir = scratch("first");
+        let dir = crate::test_scratch::Scratch::new("answers-first");
         let boxed = GateBox::new();
         let mut answers = boxed
             .for_run("r1", None)
-            .with_stop(StopMarker::in_run_dir(&dir));
+            .with_stop(StopMarker::in_run_dir(dir.as_path()));
         open_pass(&mut answers, 1);
         std::fs::write(dir.join("stop"), "").unwrap();
         let started = Instant::now();
@@ -554,11 +540,11 @@ mod tests {
 
     #[test]
     fn a_stop_that_lands_while_an_answer_is_in_flight_wins_over_it() {
-        let dir = scratch("flight");
+        let dir = crate::test_scratch::Scratch::new("answers-flight");
         let boxed = GateBox::new();
         let mut answers = boxed
             .for_run("r1", None)
-            .with_stop(StopMarker::in_run_dir(&dir));
+            .with_stop(StopMarker::in_run_dir(dir.as_path()));
         open_pass(&mut answers, 1);
         let route = {
             let boxed = boxed.clone();

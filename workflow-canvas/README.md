@@ -826,7 +826,7 @@ read the 60 second keep time of console lines, which the Rust tests pin with a c
 than the stub gives (it makes a prompt over the 100 KiB cap that the stub does not have); 25 tests of the workflow
 library (24 that give the stub a library table of its own, which a binary cannot take, and 1 that reads the stub
 clock); and 2 tests of `createWorkflow` (`POST /api/workflows`), one that reads the stub clock and one that starts the
-stub with no agent, which the real server cannot do. The server answers all 20 operations of the contract, and
+stub with no agent, which the real server cannot do. The server answers all 21 operations of the contract, and
 `capabilities` lists them all. Without the variable all 1561 run on the stub.
 
 The page reads that list and greys what the server has not got, rather than showing the server's own 404 sentence,

@@ -195,7 +195,7 @@ real path, and a link, a folder or a pipe at an output counts as not there.
 The canvas server (`canvas/`) is the HTTP adapter. It adds no port to the core.
 
 - It binds `127.0.0.1` only. It answers the operations of [the canvas contract](../workflow-canvas/api/openapi.yaml)
-  from the checker, the file source and the run state: all 20 operations, the workflow library included, which it takes
+  from the checker, the file source and the run state: all 21 operations, the workflow library included, which it takes
   from the table built into the binary. The session lists them all in its `capabilities`.
 - It serves the built page with a `Content-Security-Policy` header that has `frame-ancestors 'none'`.
 - It uses the standard library only: one thread for each connection, at most 32 open at once, a request line of at most
