@@ -387,7 +387,20 @@ fn a_gate_file_checks_clean_and_flow_run_without_a_terminal_refuses_it() {
     assert_eq!(exit(&output), 0, "{}", stdout(&output));
     let output = project.flow(&["trust", "gate", "--yes"]);
     assert_eq!(exit(&output), 0, "{}", stderr(&output));
-    let output = project.flow(&["run", "gate", "--harness", "claude", "--goal", "g"]);
+    // A `claude` that is on `PATH`, so that the refusal is the one for the gate and not for a missing program.
+    let bin_dir = project.root.join("fake-bin");
+    std::fs::create_dir_all(&bin_dir).unwrap();
+    let claude = bin_dir.join("claude");
+    std::fs::write(&claude, "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(&claude, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let output = Command::new(bin())
+        .args(["flow", "run", "gate", "--harness", "claude", "--goal", "g"])
+        .current_dir(&project.root)
+        .env("HOME", &project.home)
+        .env("PATH", &bin_dir)
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("spawn konductor");
     assert_eq!(exit(&output), 64, "{}", stderr(&output));
     assert!(
         stderr(&output).contains("The stage ask waits for a person"),

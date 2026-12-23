@@ -538,6 +538,12 @@ fn a_run_with_no_terminal_exits_64_and_names_the_first_gate() {
         ".claude/agents/k-developer.md",
         "---\nname: k-developer\ndescription: d\ntools: Read\n---\nBody\n",
     );
+    // A `claude` that is on `PATH`, so that the refusal is the one for the gate and not for a missing program.
+    let bin_dir = project.root.join("fake-bin");
+    std::fs::create_dir_all(&bin_dir).unwrap();
+    let claude = bin_dir.join("claude");
+    std::fs::write(&claude, "#!/bin/sh\nexit 0\n").unwrap();
+    std::fs::set_permissions(&claude, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     let hash = project.trust_hash("ask");
     let output = project
         .command(&[
@@ -551,6 +557,7 @@ fn a_run_with_no_terminal_exits_64_and_names_the_first_gate() {
             "--trust",
             &hash,
         ])
+        .env("PATH", &bin_dir)
         .stdin(Stdio::null())
         .output()
         .expect("spawn konductor");
