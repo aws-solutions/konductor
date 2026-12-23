@@ -421,6 +421,59 @@ impl Project {
     }
 }
 
+/// A gate in the file: a verify runs the checks and asks nobody, writes no event, and leaves the trust record as it was.
+#[cfg(feature = "preview-slice-5")]
+#[test]
+fn a_workflow_with_a_gate_verifies_without_asking_and_leaves_the_trust_record_as_it_was() {
+    const GATED: &str = "format: konductor/1
+name: gated
+version: 0.1.0
+intent:
+  outcome: A note is written after the scope is known.
+  accept:
+    - id: scope-has-text
+      run: [test, -s, SCOPE.md]
+    - id: note-exists
+      file: NOTE.md
+params:
+  goal:
+    default: Write a note.
+stages:
+  - name: scope
+    human_input: Which part should it touch?
+    outputs: { area: SCOPE.md }
+  - name: note
+    agent: k-architect
+    outputs:
+      note: NOTE.md
+    done_when: [note-exists]
+    prompt: Write a note about {scope.area}.
+";
+    let project = Project::new("gate-verify");
+    project.write(".konductor/workflows/gated.yml", GATED);
+    // The record of trust exists before the run, so that a change to it shows.
+    let trusted = project.flow(&["trust", "gated", "--yes"]);
+    assert_eq!(exit(&trusted), 0, "{}", stderr(&trusted));
+    let script = format!(
+        r#"{{"stages": {{"scope": {{"answers": {{"area": "the cli"}}}}, "note": {{"reply": "{SUCCESS}", "writes": [{{"path": "NOTE.md", "content": "a note"}}]}}}}}}"#
+    );
+    let run_id = project.run("gated", &script);
+    assert_eq!(project.read("SCOPE.md"), "the cli\n");
+    let record = project.home.join(".konductor/trust.json");
+    let record_before = std::fs::read(&record).expect("a trust record");
+    let log = project
+        .root
+        .join(format!(".konductor/runs/{run_id}/events.jsonl"));
+    let events_before = std::fs::read(&log).unwrap();
+    let output = project.verify(&run_id, "gated", &[]);
+    assert_eq!(exit(&output), 0, "{}", stderr(&output));
+    assert_eq!(std::fs::read(&log).unwrap(), events_before);
+    assert_eq!(std::fs::read(&record).unwrap(), record_before);
+    let state = project.state(&run_id);
+    assert_eq!(state["stages"]["scope"]["status"], "passed", "{state}");
+    assert_eq!(state["checks"]["scope-has-text"], "verified", "{state}");
+}
+
 #[test]
 fn a_run_of_a_shipped_workflow_is_looked_up_among_the_shipped_ones_and_only_there() {
     let (project, run_id) = checks_project("scope-shipped");
