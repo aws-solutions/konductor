@@ -53,6 +53,7 @@ describe('the loop body of a stage', () => {
     expect(gateInsertBlocker(draft, 1, 'human_review')).toBeUndefined();
     expect(gateInsertBlocker(draft, 3, 'human_input')).toBeUndefined();
     expect(kindBlocker(draft, 's1', 'human_input')).toBe(INPUT_IN_LOOP_REASON);
+    expect(kindBlocker(draft, 's2', 'human_input')).toContain('on_fail');
     expect(kindBlocker(draft, 's3', 'human_input')).toBeUndefined();
   });
 });

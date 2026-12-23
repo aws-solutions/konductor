@@ -480,10 +480,10 @@ export function kindBlocker(
   kind: GateKind | 'agent',
 ): string | undefined {
   if (kind !== 'human_input') return undefined;
-  if (inLoopBody(draft, id)) return INPUT_IN_LOOP_REASON;
-  return draft.stages.find((stage) => stage.id === id)?.loop === undefined
-    ? undefined
-    : 'A Human input has no loop: take out the on_fail of the stage first.';
+  if (draft.stages.find((stage) => stage.id === id)?.loop !== undefined) {
+    return 'A Human input has no loop: take out the on_fail of the stage first.';
+  }
+  return inLoopBody(draft, id) ? INPUT_IN_LOOP_REASON : undefined;
 }
 
 /**
