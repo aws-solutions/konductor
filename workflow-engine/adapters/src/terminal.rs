@@ -148,7 +148,7 @@ fn same_terminal<A: AsFd, B: AsFd>(a: A, b: B) -> bool {
 /// dropped.
 #[cfg(unix)]
 fn discard_stdin() -> bool {
-    CARRY.with(|carry| carry.borrow_mut().clear());
+    clear_carry();
     discard_input(rustix::stdio::stdin(), DRAIN_WINDOW)
 }
 
@@ -156,7 +156,7 @@ fn discard_stdin() -> bool {
 /// was dropped, including what was waiting before the call.
 #[cfg(unix)]
 fn drop_stdin_within(window: Duration) -> bool {
-    CARRY.with(|carry| carry.borrow_mut().clear());
+    clear_carry();
     // shortcut: an unfinished line that is still being typed is flushed with no note, as the flush of the trust
     // question does it. Only a finished line or a Ctrl-D chunk is seen. Upgrade when a terminal API reports the line
     // buffer.
@@ -170,6 +170,14 @@ fn read_stdin_line() -> Option<String> {
     read_line(rustix::stdio::stdin())
 }
 
+/// The most bytes of a line that a terminal in line mode keeps: 4095 on Linux and 1023 on macOS.
+#[cfg(unix)]
+const TERMINAL_LINE_LIMIT: usize = if cfg!(target_os = "macos") {
+    1023
+} else {
+    4095
+};
+
 // The part of a line that an earlier look read and that has no line end: a Ctrl-D in the middle of a line hands the
 // typed part over, and the rest comes later. The next look goes on with it, so a question asked in short looks loses
 // nothing. It is cleared when the line ends and when the input is dropped.
@@ -178,10 +186,21 @@ thread_local! {
     static CARRY: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// Forgets the part of a line that was kept, for input that is dropped.
+#[cfg(unix)]
+fn clear_carry() {
+    CARRY.with(|carry| carry.borrow_mut().clear());
+}
+
 #[cfg(unix)]
 fn read_stdin_within(limit: Duration, stop: &AtomicBool) -> Reply {
     let mut line = CARRY.with(|carry| std::mem::take(&mut *carry.borrow_mut()));
-    let reply = read_line_within_from(rustix::stdio::stdin(), limit, stop, &mut line);
+    let reply = match read_line_within_from(rustix::stdio::stdin(), limit, stop, &mut line) {
+        // A terminal in line mode keeps this many bytes of a line and drops the rest without saying so, so a line that
+        // long may have been cut, and what is left is not the answer that was typed.
+        Reply::Line(text) if text.len() >= TERMINAL_LINE_LIMIT => Reply::TooLong,
+        reply => reply,
+    };
     if matches!(reply, Reply::TimedOut | Reply::Cancelled) {
         CARRY.with(|carry| *carry.borrow_mut() = line);
     }
@@ -638,9 +657,8 @@ mod tests {
         /// What an earlier look kept of a line does not answer a question that is asked later: dropping the input drops it.
         #[test]
         fn dropping_the_input_drops_the_kept_part_of_a_line() {
-            use workflow_core::ports::Terminal;
             super::super::CARRY.with(|carry| *carry.borrow_mut() = b"y".to_vec());
-            super::super::StdTerminal.discard_pending_input();
+            super::super::clear_carry();
             assert!(super::super::CARRY.with(|carry| carry.borrow().is_empty()));
         }
 

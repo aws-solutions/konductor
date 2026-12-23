@@ -397,6 +397,23 @@ fn an_answer_with_wide_characters_is_written_as_typed() {
 }
 
 #[test]
+fn a_line_the_terminal_cut_is_refused_and_not_written() {
+    let project = Project::new("cut", "ask", ASK, "scope");
+    let mut person = Person::start(&project, "ask");
+    person.wait_for("area, written to SCOPE.md");
+    // 2000 characters of 3 bytes are 6000 bytes, and the terminal keeps 4095 of them.
+    person.type_text(&format!("{}\n", "\u{65e5}".repeat(2000)));
+    person.wait_for("cannot be used");
+    person.wait_for_nth("area, written to SCOPE.md", 2);
+    person.type_text("short\n");
+    person.wait_for("limit, written to LIMIT.md");
+    person.type_text("x\n");
+    let status = person.finish();
+    assert_eq!(status.code(), Some(0), "{}", person.screen());
+    assert_eq!(project.read("SCOPE.md").as_deref(), Some("short\n"));
+}
+
+#[test]
 fn the_end_of_input_after_the_first_of_two_answers_writes_no_file_and_needs_a_person() {
     let project = Project::new("eof", "ask", ASK, "scope");
     let mut person = Person::start(&project, "ask");
