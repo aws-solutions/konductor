@@ -431,6 +431,20 @@ function edited(
   before: StageKeys,
   after: StageKeys,
 ): Line[] | string {
+  const lines = editedLines(item, before, after);
+  // A change of kind that is refused always points to the YAML tab.
+  return typeof lines === 'string' &&
+    gateKindOf(before) !== gateKindOf(after) &&
+    !lines.includes('YAML tab')
+    ? CANNOT_EDIT.kind(before.name)
+    : lines;
+}
+
+function editedLines(
+  item: Item,
+  before: StageKeys,
+  after: StageKeys,
+): Line[] | string {
   if (sameStage(before, after)) return item.lines;
   const column = columnOf(item);
   if (column === undefined) return CANNOT_EDIT.stage(before.name);

@@ -410,6 +410,24 @@ stages:
       AGENT_BACK,
     ],
     [
+      'an item written as a flow map',
+      '  - {name: draft, agent: k-developer}\n',
+      DRAFT,
+      REVIEW,
+    ],
+    [
+      'a gate swapped for another gate whose instruction is a block scalar',
+      '  - name: draft\n    human_review: |\n      Look\n',
+      GATE_VIEW,
+      {
+        name: 'draft',
+        agent: '',
+        kind: 'human_input',
+        human_input: 'Look',
+        from: 0,
+      },
+    ],
+    [
       'a stage with no agent key',
       '  - name: draft\n    prompt: Hi.\n',
       DRAFT,
