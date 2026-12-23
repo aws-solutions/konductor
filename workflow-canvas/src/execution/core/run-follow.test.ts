@@ -418,34 +418,57 @@ describe('applyRunEvents, a stage that waits for a person', () => {
   });
 
   it('keeps the kind and drops the wait when a loop sends the gate back', () => {
-    const run = applyRunEvents(startFollowing(ORDER), [
-      { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+    const start = startFollowing(ORDER);
+    const run = applyRunEvents(
       {
-        seq: 2,
+        ...start,
+        stages: start.stages.map((stage) =>
+          stage.name === 'approve' ? { ...stage, kind: 'human_review' } : stage,
+        ),
+      },
+      [
+        { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+        {
+          seq: 2,
+          type: 'stage_state',
+          stage: 'approve',
+          status: 'running',
+          waiting: true,
+          wait_ends_at: ends,
+        },
+        {
+          seq: 3,
+          type: 'stage_state',
+          stage: 'approve',
+          status: 'blocked',
+          reason: 'REJECTED',
+        },
+        {
+          seq: 4,
+          type: 'loop_repeat',
+          entry: 'draft',
+          tail: 'approve',
+          iteration: 2,
+          reason: 'REJECTED',
+        },
+      ],
+    );
+    const again = applyRunEvents(run, [
+      {
+        seq: 5,
         type: 'stage_state',
         stage: 'approve',
         status: 'running',
-        waiting: true,
-        wait_ends_at: ends,
-      },
-      {
-        seq: 3,
-        type: 'stage_state',
-        stage: 'approve',
-        status: 'blocked',
-        reason: 'REJECTED',
-      },
-      {
-        seq: 4,
-        type: 'loop_repeat',
-        entry: 'draft',
-        tail: 'approve',
         iteration: 2,
-        reason: 'REJECTED',
       },
     ]);
 
-    expect(run.stages[1]).toMatchObject({ status: 'pending', iteration: 2 });
+    expect(run.stages[1]).toMatchObject({
+      status: 'pending',
+      iteration: 2,
+      kind: 'human_review',
+    });
+    expect(again.stages[1]).toMatchObject({ kind: 'human_review' });
     expect(run.stages[1]).not.toHaveProperty('waiting');
     expect(run.stages[1]).not.toHaveProperty('waitEndsAt');
     expect(run.stages[1]?.passes).toEqual([
