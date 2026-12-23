@@ -422,6 +422,7 @@ export function App({
             readRunWorkflow,
             validate: nextPorts.validate,
             stop: stopRun,
+            answer: answerServed ? nextPorts.answerStage : undefined,
             scheduler,
             now: () => Date.now(),
           }
@@ -434,6 +435,7 @@ export function App({
       readRunWorkflow,
       scheduler,
       stopRun,
+      answerServed,
       runName,
     ],
   );

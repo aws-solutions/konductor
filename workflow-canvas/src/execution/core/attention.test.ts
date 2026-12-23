@@ -62,7 +62,7 @@ describe('gateAttention', () => {
   ]);
 
   it('names the stage that waits for a person, with the words of its reason', () => {
-    expect(gateAttention(waiting)).toMatchObject({
+    expect(gateAttention(waiting, true)).toMatchObject({
       stage: 'approve',
       reason: 'gate_waiting',
       pill: 'waiting for you',
@@ -71,10 +71,24 @@ describe('gateAttention', () => {
   });
 
   it('names none for a run with no waiting stage, no run, or an ended run', () => {
-    expect(gateAttention(undefined)).toBeUndefined();
-    expect(gateAttention(startFollowing(ORDER))).toBeUndefined();
+    expect(gateAttention(undefined, true)).toBeUndefined();
+    expect(gateAttention(startFollowing(ORDER), true)).toBeUndefined();
     expect(
-      gateAttention({ ...waiting, outcome: { status: 'halted' } } as never),
+      gateAttention(
+        { ...waiting, outcome: { status: 'halted' } } as never,
+        true,
+      ),
     ).toBeUndefined();
+  });
+
+  it('names none when the page has no answer call, or the stage says its run takes answers elsewhere', () => {
+    expect(gateAttention(waiting, false)).toBeUndefined();
+    const elsewhere = {
+      ...waiting,
+      stages: waiting.stages.map((stage) =>
+        stage.name === 'approve' ? { ...stage, answerOpen: false } : stage,
+      ),
+    };
+    expect(gateAttention(elsewhere, true)).toBeUndefined();
   });
 });

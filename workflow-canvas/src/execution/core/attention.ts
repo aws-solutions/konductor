@@ -56,13 +56,20 @@ export function attentionFor(
   return { stage, reason, ...WORDS[reason] };
 }
 
-/** The stage of a run that waits for a person, which a run that has ended has none of. */
+/**
+ * The stage of a run that waits for a person and that this page can answer: it has the answer call, and the stage does
+ * not say that its run takes answers elsewhere. A run that has ended has none.
+ */
 export function gateAttention(
   run: FollowedRun | undefined,
+  canAnswer: boolean,
 ): Attention | undefined {
   const stage =
-    run?.outcome === undefined
-      ? run?.stages.find((candidate) => candidate.waiting === true)
+    canAnswer && run?.outcome === undefined
+      ? run?.stages.find(
+          (candidate) =>
+            candidate.waiting === true && candidate.answerOpen !== false,
+        )
       : undefined;
   return stage === undefined
     ? undefined

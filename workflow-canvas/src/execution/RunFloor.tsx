@@ -199,8 +199,8 @@ export function RunFloor({
   // A stage that waits for a person is marked as the trust refusal is, and its notice opens the stage's panel.
   // It is kept by the stage that waits: the drawing is not rebuilt at every tick of the clock.
   const waitingStage =
-    attention === undefined && !runFinished && gate !== undefined
-      ? gateAttention(run)?.stage
+    attention === undefined && !runFinished
+      ? gateAttention(run, gate !== undefined)?.stage
       : undefined;
   const asked = useMemo(
     () =>
