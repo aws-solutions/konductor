@@ -24,7 +24,7 @@ use crate::fake_harness::ScriptAnswers;
 /// stop came first, never does, and the route withdraws the answer after this time.
 pub(super) const TAKE_WAIT: Duration = Duration::from_secs(5);
 
-/// The gate that waits now, with what the route needs to check an answer against it.
+/// The gate that waits, with what the route needs to check an answer against it.
 struct Slot {
     run_id: String,
     stage: String,
@@ -55,8 +55,7 @@ impl Default for GateBox {
     }
 }
 
-/// What the body of the answer route said, once its shape is known.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// What the body of the answer route said, once its shape is known. It has no `Debug`, so no line can print the text.
 pub(super) enum Body {
     Review {
         decision: String,

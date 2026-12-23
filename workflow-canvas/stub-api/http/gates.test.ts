@@ -286,6 +286,8 @@ describe('a gate that waits', () => {
     const resumed = await stub().client.post(`/api/runs/${runId}/resume`, {});
     expect(resumed.status).toBe(202);
     const newId = (resumed.body as { run_id: string }).run_id;
+    // The new run starts at the gate, which asks at once on the stub and in a moment on the real server.
+    stub().clock.advance(DEFAULT_STAGE_MS);
     const run = await runOf(stub(), newId);
     expect(run.stages['write']).toMatchObject({ status: 'passed' });
     expect(run.stages['write']).not.toHaveProperty('wait_ends_at');
@@ -421,7 +423,7 @@ describe('a human_input gate', () => {
   const stub = useStub(options(INPUT));
 
   it('shows its questions in file order, and takes one text for each', async () => {
-    const runId = await start(stub());
+    const runId = await waiting(stub());
     const run = await runOf(stub(), runId);
     expect(run.status).toBe('waiting');
     expect(run.stages['scope']).toMatchObject({
@@ -444,7 +446,7 @@ describe('a human_input gate', () => {
   });
 
   it('is 404 and then 422 for an answers map that holds no question, as the order of the checks says', async () => {
-    const runId = await start(stub());
+    const runId = await waiting(stub());
     expectError(
       await answer(stub(), '20260101-0000-zzzzz', 'scope', { answers: {} }),
       404,
@@ -458,7 +460,7 @@ describe('a human_input gate', () => {
   });
 
   it('is 422 for a missing question, an unknown one and a refused text', async () => {
-    const runId = await start(stub());
+    const runId = await waiting(stub());
     for (const body of [
       { answers: { area: 'the cli' } },
       { answers: { area: 'a', limit: 'b', extra: 'c' } },
