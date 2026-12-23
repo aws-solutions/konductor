@@ -157,3 +157,21 @@ test('says when the time of the wait is up', async ({ page }) => {
     'The time is up',
   );
 });
+
+test('keeps the keyboard on the button that was pressed while the answer is on its way', async ({
+  page,
+}) => {
+  await startWaiting(page, REVIEW);
+  // Registered after the route that takes the answer, so it runs first and hands the call on late.
+  await page.route('**/api/runs/*/stages/*/answer', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fallback();
+  });
+  const approve = page.getByTestId('run-gate-approve');
+  await approve.focus();
+
+  await approve.click();
+
+  await expect(page.getByTestId('run-gate-status')).toHaveText('Sending.');
+  await expect(approve).toBeFocused();
+});
