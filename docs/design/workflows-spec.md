@@ -1174,7 +1174,7 @@ The run waits for one answer:
 ### Typed text
 
 Text typed at a gate is data. A person's text has at most 2048 characters (code points) and holds no character of Unicode category Cc other than tab and line feed, and no character of category Cf other than
-U+200C and U+200D. The terminal of `flow run` reads at most 4096 bytes of a line, and a terminal in line mode passes at most 4095, so a line of wide characters can reach that limit before 2048 characters. Input that is not valid UTF-8 is refused. The runner writes it to the declared file and nowhere else: the runner puts it in no prompt, command, path, environment
+U+200C and U+200D. The terminal of `flow run` reads at most 4096 bytes of a line, and the line limit of a terminal in line mode is lower (4095 bytes on Linux, 1023 on macOS), so a long line, or a line of wide characters, can reach a limit before 2048 characters. Input that is not valid UTF-8 is refused. The runner writes it to the declared file and nowhere else: the runner puts it in no prompt, command, path, environment
 variable or message, and the run state, the events and the logs hold none of it. An agent that reads the file reads it
 as it reads any file an earlier stage left ([Threats](workflows.md#threats)). The run records no identity. Whoever holds the terminal or the session token can answer, and the file holds
 no identity. A gate changes no trust rule, and the key text is part of the workflow file that the trust hash covers.
