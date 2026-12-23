@@ -2072,6 +2072,7 @@ describe('the kind of a stage', () => {
       'Colon: here',
       'Line one\nLine two',
       'Line one\n\n',
+      '  lead\n\n',
       '- starts with a dash',
     ];
     const outputs: [string, string][][] = [
@@ -2117,7 +2118,7 @@ describe('the kind of a stage', () => {
           expect(text).toBeDefined();
           const body = text!.split('stages:\n')[1]!;
           if (prompt !== '') expect(body).toContain('prompt:');
-          if (prompt.endsWith('\n\n')) expect(body).toContain('|+');
+          if (prompt.endsWith('\n\n')) expect(body).toMatch(/\|[0-9]?\+/);
           if (rows.length > 0) expect(body).toContain('outputs:');
           if (withChecks) expect(body).toContain('done_when:');
           // The view of the saved file holds what the body holds, as a reload reads it.
