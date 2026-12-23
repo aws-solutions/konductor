@@ -259,9 +259,10 @@ function keyBlocks(item: Item, column: number): KeyBlock[] {
     if (!found) continue;
     let to = i + 1;
     // A line under a block scalar, or inside a quote that stays open, that starts with a hash is text of the value.
+    const value = line.text.slice(column + found[0].length);
     const block =
-      /:[ \t]*[|>][-+0-9]*[ \t]*(#.*)?$/.test(line.text) ||
-      /:[ \t]*(?:"(?:[^"\\]|\\.)*|'(?:[^']|'')*)$/.test(line.text);
+      /^[ \t]*[|>][-+0-9]*[ \t]*(#.*)?$/.test(value) ||
+      /^[ \t]*(?:"(?:[^"\\]|\\.)*|'(?:[^']|'')*)$/.test(value);
     for (let j = i + 1; j < lines.length; j += 1) {
       const next = lines[j]!;
       if (isFiller(next)) {

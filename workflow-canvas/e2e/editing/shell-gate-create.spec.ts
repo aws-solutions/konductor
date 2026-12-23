@@ -195,3 +195,20 @@ test('offers no on_fail target whose body would hold a Human input', async ({
   await expect(options.filter({ hasText: /^draft/ })).toHaveCount(0);
   await expect(options.filter({ hasText: /^scope/ })).toHaveCount(0);
 });
+
+test('edits a Human input added from the tray, its instruction and its answer name, before the save', async ({
+  designer,
+}) => {
+  const page = designer.page;
+  await page.getByRole('button', { name: /Human input/ }).click();
+  await designer.stage('input-1').click();
+  const panel = panelOf(page);
+  await panel.getByRole('textbox', { name: 'human_input' }).fill('Which file');
+  await panel.getByRole('textbox', { name: 'Question name 1' }).fill('file');
+  await designer.save.click();
+  await designer.expectStatus('Saved');
+  await designer.openYaml();
+  await expect(page.getByTestId('yaml-text')).toHaveValue(
+    `${GATES_TEXT}  - name: input-1\n    human_input: Which file\n    outputs:\n      file: input-1.md\n`,
+  );
+});

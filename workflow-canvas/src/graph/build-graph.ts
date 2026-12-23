@@ -92,7 +92,9 @@ function stageLabel(
   const gate = gateOf(stage);
   const who =
     gate === undefined
-      ? `agent ${stage.agent}, harness ${harness}`
+      ? stage.agent === ''
+        ? 'no agent picked'
+        : `agent ${stage.agent}, harness ${harness}`
       : `${GATE_WORDS[gate].toLowerCase()}, waits for a person`;
   return (
     `Stage ${stage.name}, step ${place.step} of ${place.steps}, ` +

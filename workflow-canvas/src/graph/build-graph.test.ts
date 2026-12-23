@@ -589,4 +589,13 @@ describe('buildGraph, a gate', () => {
       'Stage draft, step 1 of 3, agent k-developer, harness kiro-cli',
     );
   });
+
+  it('says that no agent is picked for an agent stage with none', () => {
+    const labels = buildGraph(
+      { ...spec, stages: [{ name: 'draft', agent: '', kind: 'agent' }] },
+      'kiro-cli',
+    ).nodes.map((node) => node.ariaLabel);
+
+    expect(labels).toContain('Stage draft, step 1 of 1, no agent picked');
+  });
 });
