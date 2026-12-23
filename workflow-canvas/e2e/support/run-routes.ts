@@ -341,7 +341,10 @@ export async function answerGateRun(
       .slice(0, 19)
       .concat('Z'),
     refuse = [],
+    expireAfterMs,
   }: {
+    /** The gate times out this long after the run was set up: it is blocked with `TIMEOUT`, and the run halts. */
+    readonly expireAfterMs?: number;
     readonly gateStage?: string;
     readonly next?: string;
     readonly ends?: string;
@@ -358,11 +361,24 @@ export async function answerGateRun(
     waiting(before.length + 1, gateStage, ends),
   ];
   let answered = false;
+  let expired = false;
+  if (expireAfterMs !== undefined) {
+    setTimeout(() => {
+      const seq = events.length + 1;
+      events.push(
+        blocked(seq, gateStage, 'TIMEOUT'),
+        runFinished(seq + 1, 'halted'),
+      );
+      expired = true;
+    }, expireAfterMs);
+  }
   await answerRunWith(page, events, [runRow('waiting')], { finished: false });
   await page.route('**/api/runs/*', (route) => {
-    const gateBody: RunStageBody = answered
-      ? { status: 'passed' }
-      : { status: 'waiting', wait_ends_at: ends, ...gate };
+    const gateBody: RunStageBody = expired
+      ? { status: 'blocked', reason: 'TIMEOUT', wait_ends_at: ends }
+      : answered
+        ? { status: 'passed' }
+        : { status: 'waiting', wait_ends_at: ends, ...gate };
     // After the answer the stage `next` runs, or the run has ended.
     const other: RunStageBody = {
       status: answered && next !== undefined ? 'running' : 'pending',
@@ -374,7 +390,13 @@ export async function answerGateRun(
     return route.fulfill({
       json: runBody(
         stages,
-        !answered ? 'waiting' : next === undefined ? 'passed' : 'running',
+        expired
+          ? 'halted'
+          : !answered
+            ? 'waiting'
+            : next === undefined
+              ? 'passed'
+              : 'running',
       ),
     });
   });
@@ -386,7 +408,7 @@ export async function answerGateRun(
       json: {
         events: events.filter((event) => event.seq > after),
         next: events.at(-1)?.seq ?? 0,
-        finished: answered && next === undefined,
+        finished: expired || (answered && next === undefined),
       },
     });
   });

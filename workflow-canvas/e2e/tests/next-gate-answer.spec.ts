@@ -175,3 +175,12 @@ test('keeps the keyboard on the button that was pressed while the answer is on i
   await expect(page.getByTestId('run-gate-status')).toHaveText('Sending.');
   await expect(approve).toBeFocused();
 });
+
+test('takes the form away when the gate times out, and reads the stage as blocked', async ({
+  page,
+}) => {
+  await startWaiting(page, REVIEW, { expireAfterMs: 2500 });
+
+  await expect(page.getByTestId('run-gate-form')).toHaveCount(0);
+  await expect(page.getByTestId('node-stage-review')).toContainText(/blocked/i);
+});
