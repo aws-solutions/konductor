@@ -110,7 +110,12 @@ const NOT_FOREGROUND: &str = "this command is not in the foreground of its termi
 const TWO_TERMINALS: &str = "the input and the output are not the same terminal";
 
 /// Shown on the terminal after the drop, when something that was typed during it was thrown away.
-pub(crate) const INPUT_DROPPED_NOTE: &str = "What you typed a moment ago was ignored. Answer now: ";
+const INPUT_DROPPED_NOTE: &str = "What you typed a moment ago was ignored. Answer now: ";
+
+/// The line shown after input was dropped, for a caller that drops it in looks.
+pub(crate) fn input_dropped_note() -> &'static str {
+    INPUT_DROPPED_NOTE
+}
 
 /// Why the terminal of this process cannot be asked, once input and output are both terminals. A terminal that cannot
 /// be inspected counts as one that cannot be asked.

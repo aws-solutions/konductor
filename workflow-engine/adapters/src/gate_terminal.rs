@@ -22,7 +22,7 @@ use workflow_core::ports::{GateAnswer, GateAnswers, GateAsk, GateOpen, GatePoll,
 use workflow_core::rules::{is_good_typed_text, is_refused_char};
 
 use crate::fake_harness::ScriptAnswers;
-use crate::terminal::INPUT_DROPPED_NOTE;
+use crate::terminal::input_dropped_note;
 
 /// What the person is told when an answer is refused. It says nothing of the answer.
 const REFUSED: &str =
@@ -198,7 +198,7 @@ impl GateAnswers for TerminalAnswers<'_> {
                 .drop_input_within(Duration::from_millis(READ_SLICE_MS));
             asking.ignore_looks -= 1;
             if asking.ignore_looks == 0 && asking.dropped {
-                self.terminal.show("", INPUT_DROPPED_NOTE);
+                self.terminal.show("", input_dropped_note());
             }
             return GatePoll::Pending;
         }
