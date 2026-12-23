@@ -276,6 +276,10 @@ function keyBlocks(item: Item, column: number): KeyBlock[] {
       if (indentOf(next).length <= column) break;
       to = j + 1;
     }
+    // The blank lines that follow a block scalar that keeps them are part of its value.
+    if (block && /[|>]\+/.test(line.text)) {
+      while (lines[to] && BLANK.test(lines[to]!.text)) to += 1;
+    }
     blocks.push({ key: found[1] ?? found[2] ?? found[3] ?? '', from: i, to });
   }
   return blocks;

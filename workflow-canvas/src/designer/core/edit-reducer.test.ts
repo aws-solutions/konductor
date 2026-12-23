@@ -2071,6 +2071,7 @@ describe('the kind of a stage', () => {
       'a\\b',
       'Colon: here',
       'Line one\nLine two',
+      'Line one\n\n',
       '- starts with a dash',
     ];
     const outputs: [string, string][][] = [
@@ -2116,9 +2117,14 @@ describe('the kind of a stage', () => {
           expect(text).toBeDefined();
           const body = text!.split('stages:\n')[1]!;
           if (prompt !== '') expect(body).toContain('prompt:');
+          if (prompt.endsWith('\n\n')) expect(body).toContain('|+');
           if (rows.length > 0) expect(body).toContain('outputs:');
           if (withChecks) expect(body).toContain('done_when:');
-          const again = single(body, {}).state;
+          // The view of the saved file holds what the body holds, as a reload reads it.
+          const again = single(body, {
+            ...(rows.length === 0 ? {} : { outputs: Object.fromEntries(rows) }),
+            ...(withChecks ? { done_when: ['readme-exists'] } : {}),
+          }).state;
           const head = `${text!.split('stages:\n')[0]}stages:\n`;
           expect(
             kindChangeBlocker(again, 's1', 'human_review'),
