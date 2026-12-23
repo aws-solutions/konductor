@@ -552,3 +552,26 @@ describe('a gate in a run that another program started', () => {
     );
   });
 });
+
+describe('a stub at slice 5 with the gated workflow of STUB_WORKFLOW=gated', () => {
+  const stub = useStub({ build: '5' as const, root: 'gated' });
+
+  it('runs it to the gate and takes the answer, as the README says', async () => {
+    const runId = await start(stub());
+    // The draft takes one stage time, and then the gate waits.
+    stub().clock.advance(DEFAULT_STAGE_MS);
+    const run = await runOf(stub(), runId);
+    expect(run.status).toBe('waiting');
+    expect(run.stages['approve']).toMatchObject({
+      kind: 'human_review',
+      answer_open: true,
+      note_path: 'REVIEW-NOTES.md',
+    });
+    const reply = await answer(stub(), runId, 'approve', {
+      decision: 'approve',
+    });
+    expect(reply.status).toBe(200);
+    stub().clock.advance(DEFAULT_STAGE_MS);
+    expect((await runOf(stub(), runId)).status).toBe('passed');
+  });
+});

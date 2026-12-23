@@ -353,7 +353,19 @@ export class RunSimulator {
     const now = this.clock.now();
     const happened = run.script.filter((timed) => timed.time <= now);
     const finished = this.isDone(run);
-    const next = run.script.find((timed) => timed.time > now);
+    const scheduled = run.script.find((timed) => timed.time > this.clock.now());
+    // A gate that waits has its timeout an hour away, and an answer can come at any moment, so a caller that waits for
+    // the next event looks again within a second.
+    const asking = this.stagesNow(run).some(
+      (stage) => stage.status === 'waiting',
+    );
+    const next =
+      scheduled && asking
+        ? {
+            ...scheduled,
+            time: Math.min(scheduled.time, this.clock.now() + 1000),
+          }
+        : scheduled;
     const keepConsole =
       !finished || now < this.finishTime(run) + CONSOLE_GRACE_MS;
     const lines = happened.filter((timed) => timed.event.type === 'console');

@@ -373,3 +373,27 @@ describe('the checks of a simulated run', () => {
     expect(checksOf(runId)).toEqual({});
   });
 });
+
+describe('a simulated run with a gate', () => {
+  const gates = [
+    { at: 1, kind: 'human_review' as const, instruction: 'Read it.' },
+  ];
+
+  it('asks a caller that waits for the next event to look again within a second, since an answer can come at any time', () => {
+    const runId = runs.start('hello', ['write', 'approve'], GOAL, { gates });
+    clock.advance(STAGE_MS);
+    expect(runs.get(runId)?.stages['approve']?.status).toBe('waiting');
+    expect(runs.events(runId)?.nextAt).toBe(clock.now() + 1000);
+    // After the answer the gate has passed, and the next event is the end of the run.
+    expect(runs.answerGate(runId, 'approve', true)).toBe('taken');
+    expect(runs.get(runId)?.stages['approve']?.status).toBe('passed');
+    expect(runs.events(runId)?.finished).toBe(true);
+  });
+
+  it('refuses an answer for a stage that does not wait', () => {
+    const runId = runs.start('hello', ['write', 'approve'], GOAL, { gates });
+    expect(runs.answerGate(runId, 'approve', true)).toBe('not_waiting');
+    expect(runs.answerGate(runId, 'write', true)).toBe('not_waiting');
+    expect(runs.answerGate(runId, 'nope', true)).toBe('not_waiting');
+  });
+});

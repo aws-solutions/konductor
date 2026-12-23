@@ -7,7 +7,7 @@ export class StubWorkflowError extends ConfigError {
   constructor(value: string) {
     super(
       `STUB_WORKFLOW=${JSON.stringify(value)} is not usable: ` +
-        `use one of ${Object.keys(FIXTURES).join(', ')}, or unset it for ${SAMPLE_ROOT}.`,
+        `use one of ${Object.keys(FIXTURES).join(', ')}, or gated with STUB_BUILD=5, or unset it for ${SAMPLE_ROOT}.`,
     );
     this.name = 'StubWorkflowError';
   }
@@ -21,6 +21,8 @@ export class StubWorkflowError extends ConfigError {
 export function stubWorkflow(env: NodeJS.ProcessEnv = process.env): string {
   const value = env.STUB_WORKFLOW;
   if (!value) return SAMPLE_ROOT;
+  // The workflow with a gate needs a stub that reads slice 5.
+  if (value === 'gated' && env.STUB_BUILD === '5') return value;
   if (!Object.hasOwn(FIXTURES, value)) throw new StubWorkflowError(value);
   return value;
 }

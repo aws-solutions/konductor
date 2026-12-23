@@ -7,6 +7,7 @@ import { ApiError } from '../core/errors.ts';
 import { RunSimulator } from '../core/runs.ts';
 import {
   FIXTURES,
+  GATED_WORKFLOW,
   SAMPLE_FILES,
   SAMPLE_PROJECT_ROOT,
   SAMPLE_ROOT,
@@ -92,7 +93,12 @@ export async function startStub(
     library: options.library,
     agents: options.agents,
     ...(options.build === undefined ? {} : { build: options.build }),
-    store: new WorkflowStore(options.files ?? SAMPLE_FILES),
+    store: new WorkflowStore(
+      options.files ??
+        (options.build === '5'
+          ? { ...SAMPLE_FILES, gated: GATED_WORKFLOW }
+          : SAMPLE_FILES),
+    ),
     userStore: new WorkflowStore(options.userFiles ?? SAMPLE_USER_FILES),
     projectRoot:
       options.projectRoot === null

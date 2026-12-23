@@ -99,6 +99,32 @@ export const FIXTURES: Readonly<Record<string, Fixture>> = {
   busy: { text: workflow('busy'), behavior: { busy: true } },
 };
 
+/**
+ * A workflow with a gate, for a stub that reads slice 5 (`STUB_BUILD=5`): a run
+ * writes a draft, waits for a person to review it, and then wraps up. A stub
+ * at the slice of a release does not read the gate key, so it has no such file.
+ */
+export const GATED_WORKFLOW = `format: konductor/1
+name: gated
+version: 0.1.0
+intent:
+  outcome: Write a greeting and have a person read it
+params:
+  goal:
+    description: What the workflow should accomplish.
+    default: Add a greeting to the README
+stages:
+  - name: draft
+    agent: k-developer
+    outcome: Add the greeting to README.md
+  - name: approve
+    human_review: Read the greeting and decide.
+    outcome: The greeting is read
+    outputs: { note: REVIEW-NOTES.md }
+  - name: wrap-up
+    agent: k-developer
+`;
+
 /** The workflow the stub serves unless it is told another, and so the root. */
 export const SAMPLE_ROOT = 'hello';
 
