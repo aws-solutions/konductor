@@ -13,7 +13,7 @@ import { withoutStageCount, type RunProgress } from './core/run-progress';
 import { runDrawingSpec } from './core/run-drawing';
 import { shownOutcome } from '../designer/core/outcome-text';
 import { stageCheckRows, type CheckRow } from './core/run-checks';
-import { gateAttention, type Attention } from './core/attention';
+import { attentionFor, gateAttention, type Attention } from './core/attention';
 import type { StageSpans } from './core/stage-clock';
 import { NO_STAGE_SPANS } from './core/stage-clock';
 import { stageRows } from './core/stage-rows';
@@ -178,8 +178,18 @@ export function RunFloor({
   }
   const runFinished = run?.outcome !== undefined || ended;
   // A stage that waits for a person is marked as the trust refusal is, and its notice opens the stage's panel.
-  const asked =
-    attention === undefined && !runFinished ? gateAttention(run) : undefined;
+  // It is kept by the stage that waits: the drawing is not rebuilt at every tick of the clock.
+  const waitingStage =
+    attention === undefined && !runFinished
+      ? gateAttention(run)?.stage
+      : undefined;
+  const asked = useMemo(
+    () =>
+      waitingStage === undefined
+        ? undefined
+        : attentionFor(waitingStage, 'gate_waiting'),
+    [waitingStage],
+  );
   attention = attention ?? asked;
   const onAct =
     asked === undefined

@@ -15,7 +15,7 @@ export const GATE_SENT = 'Sent. The run goes on once the gate has taken it.';
 
 // A failure with no code of the API, such as a dropped connection, may come after the owner took the answer.
 export const GATE_MAYBE_SENT =
-  'The page did not hear back, so the answer may have been taken. It is reading the run again.';
+  'The page did not hear back, so the answer may have been taken. The run shows whether it was.';
 
 /** The line for a gate this server cannot answer: it did not start the run. */
 export const GATE_NOT_OPEN =

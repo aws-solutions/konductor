@@ -133,6 +133,31 @@ describe('useRunController, what it tells the page', () => {
     expect(result.current.lifecycle.error).toBeUndefined();
     expect(result.current.lifecycle.status).toContain('draft');
   });
+
+  it('says that a stage waits for a person', async () => {
+    const { events, result, started } = following();
+    await started();
+
+    await act(async () => {
+      events.answer({
+        events: [
+          {
+            seq: 1,
+            type: 'stage_state',
+            stage: 'draft',
+            status: 'waiting',
+            wait_ends_at: '2026-10-24T05:12:05Z',
+          },
+        ],
+        next: 1,
+        finished: false,
+      });
+    });
+
+    expect(result.current.lifecycle.attention).toBe(
+      'This run is waiting for you: answer the gate',
+    );
+  });
 });
 
 // The page announces this sentence. A run this page started is drawn from the

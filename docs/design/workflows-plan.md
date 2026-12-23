@@ -1488,7 +1488,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5l3: How a gate ends
 
-- **Adds:** a gate blocked with `SESSION_FAILED` showing its `detail`, or one plain gate sentence, in place of the `SESSION_FAILED` sentence, a rejected earlier pass in the pass list, and one plain sentence each for `REJECTED` and `NEEDS_PERSON`.
+- **Adds:** a gate blocked with `SESSION_FAILED` showing its `detail`, or one plain gate sentence, in place of the `SESSION_FAILED` sentence, a rejected earlier pass in the pass list, and one plain sentence each for `REJECTED` and `NEEDS_PERSON`. The card of a gate in the Run view takes the person mark and shows no agent or harness.
 - **Needs:** 5l2.
 - **Tests:** Playwright on the stub: a rejected review shows its sentence and its pass, a gate that needs a person shows its sentence, and a failed gate shows its detail. Real screenshots go in the pull request.
 - **Demo:** you can read why a gate stopped the run.

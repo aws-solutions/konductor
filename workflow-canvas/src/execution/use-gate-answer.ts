@@ -3,7 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api/api';
 import { messageOf } from '../api/message-of';
 import type { ReadRunState } from '../run-client/poll-run';
-import { GATE_MAYBE_SENT, type GateSendState } from './core/gate-form';
+import {
+  GATE_MAYBE_SENT,
+  GATE_READ_FAILED,
+  type GateSendState,
+} from './core/gate-form';
 import type { AnswerStage, GateAnswer } from './core/gate-answer';
 import type { Scheduler } from './core/ports';
 import type { FollowedStage, GateFields } from './core/run-follow';
@@ -29,6 +33,8 @@ interface Held<T> {
 export interface GateAnswering {
   /** What the gate asks, or `undefined` until the run has been read for it. */
   readonly gate: GateFields | undefined;
+  /** Why the run could not be read for it, while that holds. */
+  readonly readFailure: string | undefined;
   readonly send: GateSendState;
   readonly submit: (answer: GateAnswer) => void;
 }
@@ -36,8 +42,8 @@ export interface GateAnswering {
 /**
  * Gives the form what the waiting stage asks, and sends its answer. The event stream carries only `wait_ends_at`, so
  * a stage that waits with no `instruction` is read from the run, at once and again every `GATE_READ_MS` until a read
- * of the same pass says it waits. The read is aborted when the run, the stage or the pass changes, and a send in
- * flight only on unmount.
+ * of the same pass says it waits. The read is aborted when the run, the stage or the pass changes. A post is not
+ * aborted when the form goes, because the owner may take the answer all the same.
  */
 export function useGateAnswer({
   ports,
@@ -51,11 +57,11 @@ export function useGateAnswer({
   const key = `${runId ?? ''}:${stage.name}:${stage.iteration ?? 1}`;
   const known = stage.instruction !== undefined;
   const [read, setRead] = useState<Held<GateFields>>();
+  const [failure, setFailure] = useState<Held<string>>();
   const [sends, setSends] = useState<Readonly<Record<string, GateSendState>>>(
     {},
   );
-  const [reread, setReread] = useState(0);
-  const inFlight = useRef(new Map<string, AbortController>());
+  const inFlight = useRef(new Set<string>());
 
   useEffect(() => {
     if (known || runId === undefined) return;
@@ -65,6 +71,9 @@ export function useGateAnswer({
       while (!signal.aborted) {
         try {
           const reply = await ports.readRunState(runId, signal);
+          if (!signal.aborted) {
+            setFailure(reply.ok ? undefined : { key, value: reply.message });
+          }
           const of = reply.ok ? reply.state.stages[stage.name] : undefined;
           if (
             of?.waiting === true &&
@@ -75,56 +84,42 @@ export function useGateAnswer({
             return;
           }
         } catch {
-          // The read is tried again below.
+          if (!signal.aborted) setFailure({ key, value: GATE_READ_FAILED });
         }
         await ports.scheduler.wait(GATE_READ_MS, signal);
       }
     })();
     return () => controller.abort();
-  }, [ports, runId, stage.name, stage.iteration, key, known, reread]);
-
-  useEffect(() => {
-    const flights = inFlight.current;
-    return () => {
-      for (const controller of flights.values()) controller.abort();
-      flights.clear();
-    };
-  }, []);
+  }, [ports, runId, stage.name, stage.iteration, key, known]);
 
   const hold = (at: string, value: GateSendState) =>
     setSends((held) => ({ ...held, [at]: value }));
 
   const submit = (answer: GateAnswer) => {
     if (runId === undefined || inFlight.current.has(key)) return;
-    const controller = new AbortController();
-    inFlight.current.set(key, controller);
+    inFlight.current.add(key);
     const settle = (value: GateSendState) => {
-      if (controller.signal.aborted) return;
       inFlight.current.delete(key);
       hold(key, value);
     };
     hold(key, { kind: 'sending' });
-    ports.answer(runId, stage.name, answer, controller.signal).then(
+    ports.answer(runId, stage.name, answer, new AbortController().signal).then(
       () => settle({ kind: 'sent' }),
       (error: unknown) => {
-        // A failure with no code of the API may come after the owner took the answer, so the run is read again
-        // before it is asked twice. The typed text stays where it is.
-        const code = error instanceof ApiError ? error.code : undefined;
+        // A post that gets no answer (status 0) may come after the owner took it. The typed text stays where it is.
+        const unheard = !(error instanceof ApiError) || error.status === 0;
         settle({
           kind: 'refused',
-          message:
-            code === undefined
-              ? GATE_MAYBE_SENT
-              : messageOf(error, GATE_MAYBE_SENT),
+          message: unheard
+            ? GATE_MAYBE_SENT
+            : messageOf(error, GATE_MAYBE_SENT),
         });
-        if (code === undefined || code === 'not_waiting') {
-          setReread((asked) => asked + 1);
-        }
       },
     );
   };
 
   return {
+    readFailure: known || failure?.key !== key ? undefined : failure.value,
     gate: known ? stage : read?.key === key ? read.value : undefined,
     send: sends[key] ?? IDLE,
     submit,

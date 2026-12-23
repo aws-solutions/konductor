@@ -13,7 +13,6 @@ import { GateForm } from './GateForm';
 import { GATE_MAYBE_SENT, GATE_NOT_OPEN, GATE_SENT } from './core/gate-form';
 import type { FollowedStage, GateFields } from './core/run-follow';
 import type { GatePorts } from './use-gate-answer';
-import { GATE_READ_MS } from './use-gate-answer';
 
 const RUN_ID = '20261024-0412-a7b3c';
 const ENDS = Date.parse('2026-10-24T05:12:05Z');
@@ -216,6 +215,113 @@ describe('GateForm, a review', () => {
   });
 });
 
+describe('GateForm, what happens around an answer', () => {
+  it('sends once for a second click while the first is on its way, and stays read-only after it', async () => {
+    let finish: () => void = () => undefined;
+    const answer = vi.fn<GatePorts['answer']>(
+      () => new Promise<void>((resolve) => (finish = resolve)),
+    );
+    const { ports } = portsOf({ answer });
+    drawn(stageOf(), ports);
+
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+    fireEvent.click(screen.getByTestId('run-gate-reject'));
+
+    expect(answer).toHaveBeenCalledTimes(1);
+    act(() => finish());
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-status').textContent).toBe(GATE_SENT),
+    );
+    expect(
+      (screen.getByTestId('run-gate-approve') as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByTestId('run-gate-reject') as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it('shows the sentence of the server for a lost session, not the one for a post that got no answer', async () => {
+    const answer = vi.fn<GatePorts['answer']>(() =>
+      Promise.reject(new ApiError('The session is gone.', 401)),
+    );
+    const { ports } = portsOf({ answer });
+    drawn(stageOf(), ports);
+
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-status').textContent).toBe(
+        'The session is gone.',
+      ),
+    );
+  });
+
+  it('starts again for another pass of the gate: the typed note and the sent state go', async () => {
+    const { ports } = portsOf();
+    const { rerender } = drawn(stageOf(), ports);
+    typed('Note', 'Pass one.');
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-status').textContent).toBe(GATE_SENT),
+    );
+
+    rerender(
+      <GateForm
+        ports={ports}
+        runId={RUN_ID}
+        stage={{ ...stageOf(), iteration: 2 }}
+        nowMs={AT}
+      />,
+    );
+
+    expect((screen.getByLabelText('Note') as HTMLTextAreaElement).value).toBe(
+      '',
+    );
+    expect(screen.getByTestId('run-gate-status').textContent).toBe('');
+    expect(
+      (screen.getByTestId('run-gate-approve') as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
+  it('draws no fields for an input the server cannot take, and says where to answer', () => {
+    const { ports } = portsOf();
+    drawn(stageOf({ ...INPUT, answerOpen: false }), ports);
+
+    expect(screen.getByTestId('run-gate-not-open')).toBeTruthy();
+    expect(screen.queryByLabelText('area')).toBeNull();
+    expect(screen.queryByTestId('run-gate-send')).toBeNull();
+  });
+
+  it('says why the run could not be read for what the gate asks', async () => {
+    const read = vi.fn<GatePorts['readRunState']>(() =>
+      Promise.resolve({
+        ok: false,
+        status: 401,
+        message: 'The server does not know this session.',
+      } as unknown as RunStateReply),
+    );
+    const { ports } = portsOf({ read });
+    drawn(
+      {
+        name: 'approve',
+        status: 'running',
+        console: [],
+        dropped: false,
+        waiting: true,
+        waitEndsAt: ENDS,
+      } as FollowedStage,
+      ports,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-reading').textContent).toBe(
+        'The server does not know this session.',
+      ),
+    );
+  });
+});
+
 describe('GateForm, an input', () => {
   it('shows one field for each question with its path, and sends once every one has a text', async () => {
     const { ports, answer } = portsOf();
@@ -298,7 +404,6 @@ describe('GateForm, a stage the events gave with no fields', () => {
       expect(screen.getByTestId('run-gate-instruction')).toBeTruthy(),
     );
     expect(read).toHaveBeenCalledTimes(3);
-    expect(GATE_READ_MS).toBeGreaterThan(0);
   });
 
   it('does not take what a read says of another pass', async () => {

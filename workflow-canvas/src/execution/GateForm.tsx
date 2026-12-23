@@ -51,7 +51,11 @@ export function GateForm({
   readonly nowMs: number;
 }) {
   const heading = useId();
-  const { gate, send, submit } = useGateAnswer({ ports, runId, stage });
+  const { gate, readFailure, send, submit } = useGateAnswer({
+    ports,
+    runId,
+    stage,
+  });
   // What was typed is kept with the stage and pass it was typed for.
   const draftKey = `${runId ?? ''}:${stage.name}:${stage.iteration ?? 1}`;
   const [draft, setDraft] = useState<{
@@ -75,7 +79,7 @@ export function GateForm({
       </p>
       {gate === undefined ? (
         <p className="wf-stage-note" data-testid="run-gate-reading">
-          Reading what this gate asks.
+          {readFailure ?? 'Reading what this gate asks.'}
         </p>
       ) : (
         <>

@@ -466,7 +466,7 @@ export function StagePanel({
         declared={ofThisRun ? stageDeclared(workflow, stage.name) : undefined}
         passes={ofThisRun ? stageLoopPasses(workflow, stage.name) : undefined}
       />
-      {keys !== undefined && (
+      {keys !== undefined && keys.agent !== '' && (
         <p className="wf-stage-agent-line">
           {keys.agent} &middot; {keys.harness}
         </p>

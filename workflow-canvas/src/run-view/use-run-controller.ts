@@ -16,7 +16,11 @@ import {
   runProgress,
   type RunProgress,
 } from '../execution/core/run-progress';
-import { attentionFor, type Attention } from '../execution/core/attention';
+import {
+  attentionFor,
+  gateAttention,
+  type Attention,
+} from '../execution/core/attention';
 import type { FollowedRun } from '../execution/core/run-follow';
 import { historyRows, type RunSummaryRow } from '../execution/core/run-history';
 import { hasEnded, rowOf } from '../execution/core/runs-place';
@@ -580,6 +584,8 @@ export function useRunController({
       : {}),
     ...(attention ? { attention: attention.sentence } : {}),
   };
+  // A stage that waits for a person is said once, in the same region.
+  const gateWaiting = attention ? undefined : gateAttention(run);
   const lifecycle: RunLifecycle = {
     active: atRisk && !runFinished && !unfollowed,
     status: progress ? progressText(progress) : '',
@@ -592,6 +598,7 @@ export function useRunController({
         }
       : {}),
     ...startSaid,
+    ...(gateWaiting ? { attention: gateWaiting.sentence } : {}),
     ...(follow.status.kind === 'failed' || gone
       ? { error: followMessage(follow) }
       : {}),
