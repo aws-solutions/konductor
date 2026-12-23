@@ -103,6 +103,12 @@ pub trait GateAnswers {
     /// Called every [`crate::limits::GATE_LOOK_MS`] while a gate waits: the answer, once there is one. The first good
     /// answer wins.
     fn poll(&mut self, ask: &GateAsk<'_>) -> GatePoll;
+
+    /// How long the runner pauses between two looks. A source whose `poll` already waits for part of the look takes
+    /// that part off, so a look comes every [`crate::limits::GATE_LOOK_MS`] in all.
+    fn pause_ms(&self) -> u64 {
+        crate::limits::GATE_LOOK_MS
+    }
 }
 
 /// No source of answers: every gate is blocked with `NEEDS_PERSON`.

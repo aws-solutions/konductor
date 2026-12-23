@@ -255,8 +255,8 @@ fn parse_gate_entry(value: &Json) -> Option<GateEntry> {
     })
 }
 
-/// The answers of a script to the gates of a run. A deferred gate has no person to wait for in this build, so it is
-/// blocked like one with no usable entry.
+/// The answers of a script to the gates of a run. A deferred gate is left to a person: a source with no person to ask
+/// blocks it like a gate with no usable entry.
 #[derive(Debug, Clone, Default)]
 pub struct ScriptAnswers {
     /// The bodies of each gate in pass order.

@@ -258,6 +258,17 @@ fn review_answer(approve: bool, note: Option<&str>) -> GatePoll {
     })
 }
 
+/// Looks until the source gives more than `Pending`: each line that was typed takes one look.
+fn settle(answers: &mut TerminalAnswers<'_>, ask: &GateAsk<'_>) -> GatePoll {
+    for _ in 0..100 {
+        let polled = answers.poll(ask);
+        if polled != GatePoll::Pending {
+            return polled;
+        }
+    }
+    panic!("the source never settled");
+}
+
 /// No byte of the screen may be a control character other than the line end.
 fn assert_clean(screen: &str) {
     assert!(
@@ -276,7 +287,10 @@ fn a_review_asks_the_decision_and_then_the_note_and_gives_both() {
     let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
     let ask = ask(&gate, &outputs, None);
     assert!(matches!(answers.open(&ask), GateOpen::Wait));
-    assert_eq!(answers.poll(&ask), review_answer(true, Some("Looks fine.")));
+    assert_eq!(
+        settle(&mut answers, &ask),
+        review_answer(true, Some("Looks fine."))
+    );
     assert_eq!(terminal.shown.len(), 2);
     assert!(terminal.shown[1].0.contains("NOTE.md"));
     // The input that was typed before each question is dropped.
@@ -290,7 +304,7 @@ fn a_review_without_a_note_file_asks_only_the_decision_and_a_reject_is_taken() {
     let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
     let ask = ask(&gate, &[], None);
     assert!(matches!(answers.open(&ask), GateOpen::Wait));
-    assert_eq!(answers.poll(&ask), review_answer(false, None));
+    assert_eq!(settle(&mut answers, &ask), review_answer(false, None));
     assert_eq!(terminal.shown.len(), 1);
 }
 
@@ -302,7 +316,7 @@ fn an_empty_note_is_no_note_and_an_input_asks_each_output_in_file_order() {
     let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
     let ask1 = ask(&gate, &outputs, None);
     answers.open(&ask1);
-    assert_eq!(answers.poll(&ask1), review_answer(true, None));
+    assert_eq!(settle(&mut answers, &ask1), review_answer(true, None));
 
     let gate = input_gate();
     let outputs = [pair("zeta", "Z.md"), pair("alpha", "A.md")];
@@ -310,7 +324,7 @@ fn an_empty_note_is_no_note_and_an_input_asks_each_output_in_file_order() {
     let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
     let ask2 = ask(&gate, &outputs, None);
     answers.open(&ask2);
-    let GatePoll::Answer(GateAnswer::Input { answers: given }) = answers.poll(&ask2) else {
+    let GatePoll::Answer(GateAnswer::Input { answers: given }) = settle(&mut answers, &ask2) else {
         panic!("an input answer");
     };
     assert_eq!(given.get("zeta").map(String::as_str), Some("first"));
@@ -330,7 +344,7 @@ fn an_answer_with_a_control_character_is_refused_and_never_echoed_and_the_questi
     let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
     let ask = ask(&gate, &outputs, None);
     answers.open(&ask);
-    let GatePoll::Answer(GateAnswer::Input { answers: given }) = answers.poll(&ask) else {
+    let GatePoll::Answer(GateAnswer::Input { answers: given }) = settle(&mut answers, &ask) else {
         panic!("an input answer");
     };
     assert_eq!(given.get("area").map(String::as_str), Some("fine"));
@@ -355,7 +369,7 @@ fn an_answer_over_the_limit_and_a_line_the_terminal_cut_are_refused_and_asked_ag
     let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
     let ask = ask(&gate, &outputs, None);
     answers.open(&ask);
-    let GatePoll::Answer(GateAnswer::Input { answers: given }) = answers.poll(&ask) else {
+    let GatePoll::Answer(GateAnswer::Input { answers: given }) = settle(&mut answers, &ask) else {
         panic!("an input answer");
     };
     assert_eq!(given.get("area").map(|a| a.len()), Some(2048));
@@ -370,7 +384,7 @@ fn a_decision_that_is_neither_word_is_refused_and_asked_again() {
     let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
     let ask = ask(&gate, &[], None);
     answers.open(&ask);
-    assert_eq!(answers.poll(&ask), review_answer(true, None));
+    assert_eq!(settle(&mut answers, &ask), review_answer(true, None));
     assert_eq!(terminal.shown.len(), 3);
     assert!(!terminal.screen().contains("maybe"));
 }
@@ -385,7 +399,7 @@ fn the_outcome_and_the_instruction_are_written_without_control_characters() {
     let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
     let ask = ask(&gate, &[], Some("Done\u{1b}[31m red"));
     answers.open(&ask);
-    answers.poll(&ask);
+    settle(&mut answers, &ask);
     let screen = terminal.screen();
     assert_clean(&screen);
     assert!(screen.contains("Done[31m red"), "{screen}");
@@ -428,16 +442,35 @@ fn a_signal_is_interrupted_and_the_end_of_input_is_closed() {
 }
 
 #[test]
-fn no_terminal_is_unusable() {
+fn no_terminal_waits_and_then_is_the_end_of_input() {
     let gate = review_gate();
     let mut terminal = Typed::new(Vec::new());
     terminal.available = false;
     let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
-    assert!(matches!(
-        answers.open(&ask(&gate, &[], None)),
-        GateOpen::Unusable
-    ));
+    let ask = ask(&gate, &[], None);
+    assert!(matches!(answers.open(&ask), GateOpen::Wait));
+    assert_eq!(answers.poll(&ask), GatePoll::Closed);
     assert!(terminal.shown.is_empty());
+}
+
+#[test]
+fn a_look_takes_the_rest_of_the_250_ms_the_read_did_not() {
+    let mut terminal = Typed::new(Vec::new());
+    let answers = TerminalAnswers::new(&mut terminal, None, flag());
+    assert_eq!(answers.pause_ms(), 200);
+}
+
+#[test]
+fn lines_that_keep_coming_return_to_the_runner_after_each_one() {
+    let gate = review_gate();
+    let lines = vec![Reply::Line(String::new()); 5];
+    let mut terminal = Typed::new(lines);
+    let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
+    let ask = ask(&gate, &[], None);
+    answers.open(&ask);
+    for _ in 0..5 {
+        assert_eq!(answers.poll(&ask), GatePoll::Pending);
+    }
 }
 
 // --- The script of the fake harness --------------------------------------------------------------------------------
@@ -468,7 +501,7 @@ fn a_script_entry_answers_without_the_terminal_and_a_deferral_goes_to_it() {
     let mut answers =
         TerminalAnswers::new(&mut terminal, Some(script_with(GateEntry::Defer)), flag());
     assert!(matches!(answers.open(&ask), GateOpen::Wait));
-    assert_eq!(answers.poll(&ask), review_answer(false, None));
+    assert_eq!(settle(&mut answers, &ask), review_answer(false, None));
 }
 
 #[test]
@@ -526,6 +559,21 @@ fn the_end_of_input_after_the_first_of_two_answers_writes_no_file_and_needs_a_pe
     );
     assert!(!project.path().join("SCOPE.md").exists());
     assert!(!project.path().join("GOAL.md").exists());
+}
+
+#[test]
+fn a_deferred_gate_with_no_terminal_logs_waiting_and_then_needs_a_person() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("term-none");
+    let mut terminal = Typed::new(Vec::new());
+    terminal.available = false;
+    let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
+    let (run, _) = run_with(project.path(), two_answers(), &mut answers);
+    assert_eq!(
+        run.stages[0].status,
+        StageStatus::Blocked(Reason::NeedsPerson)
+    );
+    assert!(run.stages[0].wait_ends_at.is_some());
 }
 
 #[test]

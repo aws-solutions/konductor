@@ -25,7 +25,7 @@ pub const DRAIN_WINDOW: Duration = Duration::from_millis(500);
 
 /// The most bytes of an answer that are read. A longer answer is cut, and is not a yes.
 #[cfg(unix)]
-const MAX_ANSWER: usize = 256;
+const MAX_ANSWER: usize = 3072;
 
 pub struct StdTerminal;
 
@@ -511,7 +511,7 @@ mod tests {
         #[test]
         fn the_rest_of_a_long_line_is_dropped_with_it() {
             let (reader, mut writer) = std::io::pipe().expect("pipe");
-            writer.write_all(&[b'y'; 300]).expect("write");
+            writer.write_all(&[b'y'; MAX_ANSWER + 44]).expect("write");
             writer.write_all(b"\n").expect("write");
             // The cut line is no answer, and its tail is gone.
             assert_eq!(read_line(&reader), None);
@@ -619,7 +619,7 @@ mod tests {
         #[test]
         fn a_long_answer_is_cut_and_is_not_a_yes() {
             let (reader, mut writer) = std::io::pipe().expect("pipe");
-            writer.write_all(&[b'y'; 300]).expect("write");
+            writer.write_all(&[b'y'; MAX_ANSWER + 44]).expect("write");
             writer.write_all(b"\n").expect("write");
             let answer = read_line(&reader);
             assert_eq!(answer, None);
@@ -629,7 +629,7 @@ mod tests {
         #[test]
         fn a_long_answer_is_told_apart_from_the_end_of_the_input() {
             let (reader, mut writer) = std::io::pipe().expect("pipe");
-            writer.write_all(&[b'y'; 300]).expect("write");
+            writer.write_all(&[b'y'; MAX_ANSWER + 44]).expect("write");
             writer.write_all(b"\n").expect("write");
             assert!(matches!(read_line_kind(&reader), Read::TooLong));
             let (reader, mut writer) = std::io::pipe().expect("pipe");

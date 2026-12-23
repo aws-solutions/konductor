@@ -237,8 +237,13 @@ impl Person {
 
     /// Reads what the run shows until `needle` is in it.
     fn wait_for(&mut self, needle: &str) {
+        self.wait_for_nth(needle, 1);
+    }
+
+    /// Reads what the run shows until `needle` is in it `times` times: a refused answer shows the question again.
+    fn wait_for_nth(&mut self, needle: &str, times: usize) {
         for _ in 0..300 {
-            if self.screen().contains(needle) {
+            if self.screen().matches(needle).count() >= times {
                 return;
             }
             self.read_for(Duration::from_millis(100));
@@ -306,6 +311,7 @@ fn a_review_asks_the_decision_and_the_note_and_the_note_is_in_the_file() {
     assert!(screen.contains("Read the change and decide."), "{screen}");
     person.type_text("maybe\n");
     person.wait_for("Answer approve or reject.");
+    person.wait_for_nth("approve or reject?", 2);
     person.type_text("Approve\n");
     person.wait_for("written to NOTE.md");
     person.type_text("Looks right to me.\n");
@@ -340,6 +346,7 @@ fn an_input_asks_each_question_in_file_order_and_a_control_character_is_refused_
     // A refused answer: an escape sequence typed inside the line. The question is asked again.
     person.type_text("the \u{16}\u{1b}[31mcli\n");
     person.wait_for("cannot be used");
+    person.wait_for_nth("area, written to SCOPE.md", 2);
     person.type_text("the cli\n");
     person.wait_for("limit, written to LIMIT.md");
     person.type_text("one day\n");
@@ -352,6 +359,25 @@ fn an_input_asks_each_question_in_file_order_and_a_control_character_is_refused_
     let after_refusal = screen.split("cannot be used").nth(1).expect("a refusal");
     assert!(!after_refusal.contains('\u{1b}'), "{after_refusal:?}");
     no_control_bytes(&screen);
+}
+
+#[test]
+fn an_answer_of_2048_characters_is_taken_and_one_of_2049_is_refused() {
+    let project = Project::new("long", "ask", ASK, "scope");
+    let mut person = Person::start(&project, "ask");
+    person.wait_for("area, written to SCOPE.md");
+    person.type_text(&format!("{}\n", "a".repeat(2049)));
+    person.wait_for("cannot be used");
+    person.wait_for_nth("area, written to SCOPE.md", 2);
+    person.type_text(&format!("{}\n", "b".repeat(2048)));
+    person.wait_for("limit, written to LIMIT.md");
+    person.type_text("x\n");
+    let status = person.finish();
+    assert_eq!(status.code(), Some(0), "{}", person.screen());
+    assert_eq!(
+        project.read("SCOPE.md"),
+        Some(format!("{}\n", "b".repeat(2048)))
+    );
 }
 
 #[test]

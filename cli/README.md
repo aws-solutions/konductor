@@ -1245,7 +1245,7 @@ directory or anything bigger is treated as not there, and a link is never follow
   A `human_review` or `human_input` stage (a build with the `preview-slice-5` feature reads them) asks you at the terminal.
   The prompts go to standard error, one question at a time: `approve` or `reject` and then an optional note for a review, and
   one answer for each output of an input, in the order the file lists them. An answer is one line of at most 2048
-  characters with no control character. A refused answer is not repeated back: the command says that it was refused and asks
+  characters (and 3071 bytes, and a terminal in line mode passes 4095) with no control character. A refused answer is not repeated back: the command says that it was refused and asks
   again. Input that was typed before a question appeared is dropped, and so is what arrives in the half second after it. The
   wait ends with the answer, with `flow stop`, which is seen within a second, or after 60 minutes (`TIMEOUT`). End of input
   (Ctrl-D) before the last answer blocks the stage with `NEEDS_PERSON` and writes no file, and a SIGINT, SIGTERM or SIGHUP

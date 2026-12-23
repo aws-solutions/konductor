@@ -26,6 +26,9 @@ use crate::fake_harness::ScriptAnswers;
 /// What the person is told when an answer is refused. It says nothing of the answer.
 const REFUSED: &str =
     "That answer is too long or holds a character that cannot be used. Answer again.";
+/// How long one look reads the terminal. The runner pauses for the rest of [`GATE_LOOK_MS`], so a stop request and the
+/// end of the hour are seen every 250 ms whether or not a person is typing.
+const READ_SLICE_MS: u64 = 50;
 const WRONG_DECISION: &str = "Answer approve or reject.";
 
 /// One thing that the person is asked, in the order that it is asked.
@@ -102,6 +105,10 @@ fn intro_of(ask: &GateAsk<'_>) -> String {
 }
 
 impl GateAnswers for TerminalAnswers<'_> {
+    fn pause_ms(&self) -> u64 {
+        GATE_LOOK_MS - READ_SLICE_MS
+    }
+
     fn open(&mut self, ask: &GateAsk<'_>) -> GateOpen {
         // The script answers a gate that it does not defer, and a gate that it has no entry for has no usable answer.
         if let Some(script) = self.script.as_mut() {
@@ -109,9 +116,11 @@ impl GateAnswers for TerminalAnswers<'_> {
                 return script.open(ask);
             }
         }
-        // A prompt that opens where nobody can be asked blocks the stage.
+        // A prompt that opens where nobody can be asked waits, and its first look is the end of input: the log shows
+        // `waiting` and then the stage blocked, as for any prompt that reaches the end of input.
         if !self.terminal.is_available() {
-            return GateOpen::Unusable;
+            self.asking = None;
+            return GateOpen::Wait;
         }
         let mut questions = Vec::new();
         match ask.gate.kind {
@@ -147,48 +156,53 @@ impl GateAnswers for TerminalAnswers<'_> {
         let Some(asking) = self.asking.as_mut() else {
             return GatePoll::Closed;
         };
-        loop {
-            let Some(question) = asking.questions.get(asking.next).cloned() else {
-                return GatePoll::Answer(finished(asking));
+        let Some(question) = asking.questions.get(asking.next).cloned() else {
+            return GatePoll::Answer(finished(asking));
+        };
+        if !asking.shown {
+            if let Some(intro) = asking.intro.take() {
+                for line in intro.lines() {
+                    self.terminal.say(line);
+                }
+            }
+            let (summary, prompt) = match &question {
+                Question::Decision => ("approve or reject?".to_string(), "> ".to_string()),
+                Question::Note { path } => (
+                    format!("Note, written to {path} (press Enter for none)"),
+                    "> ".to_string(),
+                ),
+                Question::Answer { name, path } => {
+                    (format!("{name}, written to {path}"), "> ".to_string())
+                }
             };
-            if !asking.shown {
-                if let Some(intro) = asking.intro.take() {
-                    for line in intro.lines() {
-                        self.terminal.say(line);
-                    }
+            self.terminal.show(&summary, &prompt);
+            // What was typed before the question was on the screen cannot answer it.
+            self.terminal.discard_pending_input();
+            asking.shown = true;
+        }
+        let limit = Duration::from_millis(READ_SLICE_MS);
+        match self.terminal.read_answer_within(limit, &self.interrupt) {
+            // The runner looks at the stop request and the clock between any two lines, so a person who keeps
+            // typing refused lines cannot hold the wait open. A refused answer asks the same question again, with
+            // the input dropped again.
+            Reply::Line(line) => {
+                if take(asking, &question, &line, &mut *self.terminal) {
+                    asking.next += 1;
                 }
-                let (summary, prompt) = match &question {
-                    Question::Decision => ("approve or reject?".to_string(), "> ".to_string()),
-                    Question::Note { path } => (
-                        format!("Note, written to {path} (press Enter for none)"),
-                        "> ".to_string(),
-                    ),
-                    Question::Answer { name, path } => {
-                        (format!("{name}, written to {path}"), "> ".to_string())
-                    }
-                };
-                self.terminal.show(&summary, &prompt);
-                // What was typed before the question was on the screen cannot answer it.
-                self.terminal.discard_pending_input();
-                asking.shown = true;
+                asking.shown = false;
+                match asking.questions.get(asking.next) {
+                    Some(_) => GatePoll::Pending,
+                    None => GatePoll::Answer(finished(asking)),
+                }
             }
-            let limit = Duration::from_millis(GATE_LOOK_MS);
-            match self.terminal.read_answer_within(limit, &self.interrupt) {
-                Reply::Line(line) => {
-                    if take(asking, &question, &line, &mut *self.terminal) {
-                        asking.next += 1;
-                    }
-                    // A refused answer asks the same question again, with the input dropped again.
-                    asking.shown = false;
-                }
-                Reply::TooLong => {
-                    self.terminal.say(REFUSED);
-                    asking.shown = false;
-                }
-                Reply::TimedOut => return GatePoll::Pending,
-                Reply::Cancelled => return GatePoll::Interrupted,
-                Reply::End => return GatePoll::Closed,
+            Reply::TooLong => {
+                self.terminal.say(REFUSED);
+                asking.shown = false;
+                GatePoll::Pending
             }
+            Reply::TimedOut => GatePoll::Pending,
+            Reply::Cancelled => GatePoll::Interrupted,
+            Reply::End => GatePoll::Closed,
         }
     }
 }

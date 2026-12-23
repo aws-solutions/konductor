@@ -13,9 +13,8 @@ use crate::checks::{gate_stage, gate_tail, CheckBudget, Project};
 use crate::events::{stage_detail, stage_file};
 use crate::evidence;
 use crate::limits::{
-    GATE_LOOK_MS, GATE_WAIT_MS, KEPT_STAGE_OUTPUT_RUNS, MAX_GOAL_CHARS, MAX_LOOP_PROMPT_BYTES,
-    MAX_PARAM_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES, OUTPUT_HASH_FILE_BYTES,
-    STAGE_TIME_LIMIT_MS,
+    GATE_WAIT_MS, KEPT_STAGE_OUTPUT_RUNS, MAX_GOAL_CHARS, MAX_LOOP_PROMPT_BYTES, MAX_PARAM_CHARS,
+    MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES, OUTPUT_HASH_FILE_BYTES, STAGE_TIME_LIMIT_MS,
 };
 use crate::model::{Gate, GateKind, OnExhausted, Stage, Workflow};
 use crate::ports::{
@@ -1232,7 +1231,7 @@ fn ask_gate(
                     let detail = Some(GATE_TIMEOUT_DETAIL.to_string());
                     return Ok(Err(Failure::of(Reason::Timeout, detail)));
                 }
-                clock.pause(GATE_LOOK_MS);
+                clock.pause(answers.pause_ms());
             };
             // The run reads `running` again once the wait has ended, whatever the answer was.
             run.status = RunStatus::Running;
