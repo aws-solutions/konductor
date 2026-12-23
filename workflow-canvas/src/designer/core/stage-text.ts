@@ -305,10 +305,14 @@ const EMPTY_FLOW = /^(?:\{\}|\[\])$/;
 // The list of check ids that the Designer writes for a `done_when` it adds.
 const ID_ITEM = String.raw`(?:[\w.-]+|"(?:[^"\\]|\\.)*")`;
 const ID_LIST = new RegExp(String.raw`^\[(?:${ID_ITEM}(?:, ${ID_ITEM})*)?\]$`);
+// The one-line map that the Designer writes for the outputs of a stage: `{a: A.md, b: "B #1.md"}`.
+const PAIR = String.raw`(?:[\w.-]+|"(?:[^"\\]|\\.)*"): (?:[^\s#&*!|>[{"'%@\`,}-][^,}#]*|"(?:[^"\\]|\\.)*")`;
+const FLOW_MAP = new RegExp(String.raw`^\{(?:${PAIR}(?:, ${PAIR})*)?\}$`);
 const simpleValue = (value: string) =>
   (PLAIN_VALUE.test(value) && !value.includes(': ')) ||
   QUOTED_VALUE.test(value) ||
   EMPTY_FLOW.test(value) ||
+  FLOW_MAP.test(value) ||
   ID_LIST.test(value);
 
 function understood(item: Item, column: number): boolean {
@@ -321,6 +325,7 @@ function understood(item: Item, column: number): boolean {
       const row = text.trim();
       const fits =
         EMPTY_FLOW.test(row) ||
+        (under === 'outputs' && FLOW_MAP.test(row)) ||
         (under === 'outputs' &&
           /^[\w.-]+:[ \t]+/.test(row) &&
           simpleValue(row.replace(/^[\w.-]+:[ \t]+/, '').trimEnd())) ||

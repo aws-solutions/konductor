@@ -278,6 +278,20 @@ stages:
       '  - name: draft\n    human_review: Read it.\n',
     ],
     [
+      'outputs as one line of pairs, as the Designer writes them',
+      '  - name: draft\n    agent: k-developer\n    outputs: {a: A.md, b: "x #y: z.md"}\n',
+      DRAFT,
+      REVIEW,
+      '  - name: draft\n    human_review: Read it.\n',
+    ],
+    [
+      'outputs as a map on the line under the key, after the last output was removed and one added',
+      '  - name: draft\n    agent: k-developer\n    outputs:\n      {a: A.md}\n',
+      DRAFT,
+      REVIEW,
+      '  - name: draft\n    human_review: Read it.\n',
+    ],
+    [
       'a done_when list of quoted ids',
       '  - name: draft\n    agent: k-developer\n    done_when: ["2fa", "no"]\n',
       DRAFT,
