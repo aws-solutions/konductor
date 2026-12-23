@@ -713,7 +713,7 @@ describe('RunsView, the stage time of a run that is opened', () => {
     });
 
     expect(onAnnounce).toHaveBeenCalledWith(
-      'This run is waiting for a person: open the gate',
+      'This run is waiting for a person: open the gate (draft)',
     );
     expect(onAnnounce).toHaveBeenCalledTimes(1);
   });

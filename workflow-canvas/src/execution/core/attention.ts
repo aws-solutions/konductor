@@ -89,6 +89,19 @@ export function gateAttention(
 }
 
 /**
+ * What is said of a stage that waits for a person: the sentence of its reason and the stage with its pass, so a gate
+ * that follows another, or comes round again in a loop, says something new.
+ */
+export function gateAnnouncement(
+  attention: Attention,
+  run: FollowedRun | undefined,
+): string {
+  const pass =
+    run?.stages.find((stage) => stage.name === attention.stage)?.iteration ?? 1;
+  return `${attention.sentence} (${attention.stage}${pass > 1 ? `, pass ${pass}` : ''})`;
+}
+
+/**
  * Whether `stage` is the one being waited on. The pattern marks one stage at
  * a time: a run stops at the first thing that needs a person, so a second
  * would be a run that carried on past the first.

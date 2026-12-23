@@ -217,7 +217,8 @@ export function RunFloor({
     asked === undefined
       ? onAttention
       : () => {
-          setPicked(asked.stage);
+          // The panel then follows the stage at work, which is the gate that waits, and the next one after it.
+          setPicked(undefined);
           setTab(STAGE_PANEL_FIRST_TAB);
           setFocusBump((bump) => bump + 1);
         };

@@ -18,6 +18,7 @@ import {
 } from '../execution/core/run-progress';
 import {
   attentionFor,
+  gateAnnouncement,
   gateAttention,
   gateOffered,
   type Attention,
@@ -614,7 +615,7 @@ export function useRunController({
         }
       : {}),
     ...startSaid,
-    ...(gateWaiting ? { attention: gateWaiting.sentence } : {}),
+    ...(gateWaiting ? { attention: gateAnnouncement(gateWaiting, run) } : {}),
     ...(follow.status.kind === 'failed' || gone
       ? { error: followMessage(follow) }
       : {}),

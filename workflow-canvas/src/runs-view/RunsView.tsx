@@ -67,7 +67,11 @@ import {
 } from './run-resume';
 import { useRunHarness } from './use-run-harness';
 import { useRunResume } from './use-run-resume';
-import { gateAttention, gateOffered } from '../execution/core/attention';
+import {
+  gateAnnouncement,
+  gateAttention,
+  gateOffered,
+} from '../execution/core/attention';
 import type { StageInputPorts } from '../execution/use-stage-input';
 import type { GatePorts } from '../execution/use-gate-answer';
 import './runs-view.css';
@@ -619,7 +623,7 @@ export function RunsView({
   announce.current = onAnnounce;
   useEffect(() => {
     if (askedKey !== undefined && asked !== undefined) {
-      announce.current?.(asked.sentence);
+      announce.current?.(gateAnnouncement(asked, run));
     }
     // The sentence is the same for every gate, so the key is what says it again.
   }, [askedKey]);

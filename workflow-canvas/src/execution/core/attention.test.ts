@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   attentionFor,
+  gateAnnouncement,
   gateAttention,
   gateOffered,
   isWaitingStage,
@@ -108,4 +109,32 @@ describe('gateOffered', () => {
       );
     },
   );
+});
+
+describe('gateAnnouncement', () => {
+  const ask = (stage: string, iteration?: number) =>
+    applyRunEvents(startFollowing(['review', 'scope']), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage,
+        status: 'running',
+        waiting: true,
+        wait_ends_at: '2026-10-24T05:12:05Z',
+        ...(iteration === undefined ? {} : { iteration }),
+      },
+    ]);
+
+  it('says something new for a gate that follows another, and for another pass of a gate', () => {
+    const say = (run: ReturnType<typeof ask>) =>
+      gateAnnouncement(gateAttention(run, true)!, run);
+
+    expect(say(ask('review'))).toBe(
+      'This run is waiting for a person: open the gate (review)',
+    );
+    expect(say(ask('scope'))).not.toBe(say(ask('review')));
+    expect(say(ask('review', 2))).toBe(
+      'This run is waiting for a person: open the gate (review, pass 2)',
+    );
+  });
 });
