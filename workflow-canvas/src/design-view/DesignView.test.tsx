@@ -4234,6 +4234,43 @@ describe('DesignView, the kind of a stage and new gates', () => {
     expect(texts.join(' ')).toContain('k-developer');
   });
 
+  it('offers no blank agent after an agent stage of the file is made a gate and an agent stage again', async () => {
+    drawn({
+      document: GATES,
+      stageFields: GATE_FIELDS,
+      agents: [{ id: 'k-developer', summary: 'Writes code.' }],
+    });
+    await settle();
+    await pick('draft');
+    for (const kind of ['Human review', 'Agent']) {
+      await choose(kind);
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Change the kind' }),
+        );
+      });
+    }
+    const agent = createWrapper(document.body)
+      .findAllSelects()
+      .find(
+        (select) =>
+          panelOf('Properties').contains(select.getElement()) &&
+          !/^(Agent|Human review|Human input)$/.test(
+            select.findTrigger().getElement().textContent ?? '',
+          ) &&
+          select.findTrigger().getElement().textContent !== 'None',
+      )!;
+    await act(async () => {
+      agent.openDropdown();
+    });
+    const texts = agent
+      .findDropdown()
+      .findOptions()
+      .map((option) => option.getElement().textContent ?? '');
+
+    expect(texts.join(' ')).not.toContain('Not in the list of agents');
+  });
+
   it('leaves out of the on_fail entries each stage whose body would hold a Human input', async () => {
     const text = `${GATES_TEXT.split('stages:')[0]}stages:
   - name: draft

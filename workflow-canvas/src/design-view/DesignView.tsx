@@ -980,11 +980,12 @@ export function DesignView({
     // agents does not have it; `values` holds the one chosen since.
     // A stage that was a gate, or is new, had no agent to keep on offer.
     originalAgent:
-      viewStage !== undefined &&
-      !isGate(String(viewStage.kind)) &&
-      typeof viewStage.agent === 'string'
-        ? viewStage.agent
-        : picked.agent || undefined,
+      (offered.length > 0 && picked.agent === '') ||
+      viewStage === undefined ||
+      isGate(String(viewStage.kind)) ||
+      typeof viewStage.agent !== 'string'
+        ? picked.agent || undefined
+        : viewStage.agent,
     readOnlyKeys,
     // While the text has been typed over, no key of a stage can be changed:
     // the stage shown is the one the file had, not the one the text holds.

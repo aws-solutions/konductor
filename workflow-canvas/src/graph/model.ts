@@ -117,6 +117,8 @@ export type StageGraphNode = Placed & {
     agent: string;
     /** The stage waits for a person, as a review or an input, and draws a person mark in place of an agent glyph. */
     gate?: GateKind;
+    /** An agent stage that has no agent picked; a gate made an agent stage again is one. */
+    noAgent?: true;
     harness: string;
     /** Where the stage comes in run order, counting from one. */
     step: number;

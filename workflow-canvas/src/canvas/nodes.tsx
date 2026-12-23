@@ -410,12 +410,12 @@ export function StageNode({ id, data }: NodeProps<FlowNode<StageGraphNode>>) {
           <div
             className="wf-node-sub"
             title={
-              data.agent === ''
+              data.noAgent === true
                 ? 'No agent picked'
                 : `${data.agent} · ${data.harness}`
             }
           >
-            {data.agent === ''
+            {data.noAgent === true
               ? 'No agent picked'
               : `${data.agent} · ${data.harness}`}
           </div>

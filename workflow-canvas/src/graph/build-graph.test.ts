@@ -598,4 +598,15 @@ describe('buildGraph, a gate', () => {
 
     expect(labels).toContain('Stage draft, step 1 of 1, no agent picked');
   });
+
+  it('keeps the old name of a stage of another kind with no agent', () => {
+    const labels = buildGraph(
+      { ...spec, stages: [{ name: 'draft', agent: '', kind: 'uses' }] },
+      'kiro-cli',
+    ).nodes.map((node) => node.ariaLabel);
+
+    expect(labels).toContain(
+      'Stage draft, step 1 of 1, agent , harness kiro-cli',
+    );
+  });
 });
