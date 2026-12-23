@@ -3144,6 +3144,21 @@ describe('workflow canvas API contract', () => {
       };
       expect(valueMatchesSchema(stage, agent)).toBe(true);
       expect(valueMatchesSchema(stage, review)).toBe(true);
+      // A gate has its instruction under the key of its kind, and no other.
+      const without: Record<string, unknown> = { ...review };
+      delete without['human_review'];
+      expect(valueMatchesSchema(stage, without)).toBe(false);
+      expect(
+        valueMatchesSchema(stage, { ...review, human_input: 'Tell me.' }),
+      ).toBe(false);
+      expect(
+        valueMatchesSchema(stage, {
+          ...review,
+          kind: 'human_input',
+          human_input: 'Tell me.',
+          human_review: undefined,
+        }),
+      ).toBe(true);
       expect(valueMatchesSchema(stage, { ...agent, agent: undefined })).toBe(
         false,
       );

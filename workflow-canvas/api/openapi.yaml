@@ -4607,7 +4607,7 @@ components:
         waits for a person. It has the keys of the stage in the file, and
         `kind` and `range`, which the server works out from the text. `agent`
         is there only when `kind` is `agent`, and a gate has the instruction
-        under the key that names its kind.
+        under the key that names its kind and no other.
       allOf:
         - if:
             properties:
@@ -4621,10 +4621,25 @@ components:
         - if:
             properties:
               kind:
-                enum: [human_review, human_input]
+                const: human_review
           then:
+            required: [human_review]
             properties:
               agent: false
+              human_input: false
+              human_review:
+                type: string
+        - if:
+            properties:
+              kind:
+                const: human_input
+          then:
+            required: [human_input]
+            properties:
+              agent: false
+              human_review: false
+              human_input:
+                type: string
       properties:
         name:
           $ref: '#/components/schemas/StageName'
