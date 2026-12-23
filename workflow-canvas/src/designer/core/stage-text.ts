@@ -59,6 +59,8 @@ const CANNOT_EDIT = {
     'The editor cannot tell where each stage of this file starts, so it cannot change the stages in place. Make the change in a text editor.',
   stage: (name: string) =>
     `The stage \`${name}\` is not written with one key to a line under its dash, so the editor cannot change it in place. Make the change in a text editor.`,
+  missing: (key: string, name: string) =>
+    `The stage \`${name}\` has no \`${key}\` key, so the editor cannot change its kind. Add the key in the YAML tab.`,
   value: (key: string, name: string) =>
     `The \`${key}\` of the stage \`${name}\` is not one value on the line of its key, so the editor cannot change it in place. Make the change in a text editor.`,
 } as const;
@@ -296,7 +298,7 @@ function switched(
   const will = gateKindOf(after);
   const blocks = keyBlocks(item, column);
   const own = blocks.find((block) => block.key === (was ?? 'agent'));
-  if (!own) return CANNOT_EDIT.value(was ?? 'agent', before.name);
+  if (!own) return CANNOT_EDIT.missing(was ?? 'agent', before.name);
   if (own.from === item.lead) return CANNOT_EDIT.stage(before.name);
   const dropped = new Set<number>();
   const drop = (block: KeyBlock) => {

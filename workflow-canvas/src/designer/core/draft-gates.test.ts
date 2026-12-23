@@ -122,4 +122,17 @@ describe('a stage given another kind', () => {
       outputs: [],
     });
   });
+
+  it('gives no input to a stage that has a loop with no entry the draft has', () => {
+    const draft = draftOf([
+      {
+        name: 'write',
+        agent: 'k-developer',
+        on_fail: 'gone',
+        max_iterations: 2,
+      },
+    ]);
+    expect(kindBlocker(draft, 's1', 'human_input')).toContain('no loop');
+    expect(setKind(draft, 's1', 'human_input')).toBe(draft);
+  });
 });

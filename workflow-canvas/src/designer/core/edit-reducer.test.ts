@@ -1998,11 +1998,36 @@ describe('the kind of a stage', () => {
     expect(textOf(asInput)).toContain('answer: gate.md');
   });
 
+  it('writes the whole stage of an agent made a review: done_when, prompt_file, typed_input and outputs go', () => {
+    const { text, state } = single(
+      '  - name: ship\n    agent: k-developer\n    prompt_file: p.md\n    typed_input: true\n    done_when:\n      - readme-exists\n    outputs:\n      note: NOTE.md\n    outcome: Done.\n',
+      {
+        prompt_file: 'p.md',
+        done_when: ['readme-exists'],
+        outputs: { note: 'NOTE.md' },
+      },
+    );
+    const next = run(state, {
+      type: 'set-kind',
+      id: 's1',
+      kind: 'human_review',
+    });
+
+    expect(textOf(next)).toBe(
+      text.replace(
+        '    agent: k-developer\n    prompt_file: p.md\n    typed_input: true\n    done_when:\n      - readme-exists\n    outputs:\n      note: NOTE.md\n',
+        '    human_review: Read the work so far and decide.\n',
+      ),
+    );
+  });
+
   it('says why a stage laid out in a way the writer cannot change cannot be given another kind', () => {
     const { state } = single('  - name: ship\n    prompt: Hi.\n', {
       agent: '',
     });
 
-    expect(kindChangeBlocker(state, 's1', 'human_review')).toContain('agent');
+    expect(kindChangeBlocker(state, 's1', 'human_review')).toContain(
+      'no `agent` key',
+    );
   });
 });
