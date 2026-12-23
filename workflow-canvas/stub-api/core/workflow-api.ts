@@ -11,7 +11,7 @@ import {
 import { AGENTS, type Agent } from './agents.ts';
 import type { Clock } from './clock.ts';
 import { ApiError, badName, badRequest } from './errors.ts';
-import { STAGE_FIELDS } from './fields.ts';
+import { stageFieldsOf } from './fields.ts';
 import { sha256Hex } from './hash.ts';
 import {
   findLibrary,
@@ -142,7 +142,7 @@ export class WorkflowApi {
       throw new ApiError('not_found', 'There is no workflow with this name.');
     }
     const file = this.rootStore.read(target);
-    if (!file) return emptyDocument(target);
+    if (!file) return emptyDocument(target, this.build);
     const check = this.check(file.text, target);
     return {
       name: target,
@@ -154,7 +154,7 @@ export class WorkflowApi {
       can_ask_trust: this.canAsk(target, file.hash),
       view: check.view,
       diagnostics: check.diagnostics,
-      stage_fields: STAGE_FIELDS,
+      stage_fields: stageFieldsOf(this.build),
     };
   }
 
@@ -420,7 +420,7 @@ export class WorkflowApi {
       can_ask_trust: needsTrust && this.canAsk(name, sha256Hex(text)),
       view: check.view,
       diagnostics: check.diagnostics,
-      stage_fields: STAGE_FIELDS,
+      stage_fields: stageFieldsOf(this.build),
     };
   }
 
@@ -1130,7 +1130,7 @@ function declares(
   return Object.hasOwn(stage?.outputs ?? {}, named.output);
 }
 
-function emptyDocument(name: string): WorkflowDocument {
+function emptyDocument(name: string, build: Slice): WorkflowDocument {
   return {
     name,
     text: null,
@@ -1140,7 +1140,7 @@ function emptyDocument(name: string): WorkflowDocument {
     can_ask_trust: false,
     view: null,
     diagnostics: [],
-    stage_fields: STAGE_FIELDS,
+    stage_fields: stageFieldsOf(build),
   };
 }
 

@@ -26,6 +26,7 @@ interface Loaded {
   text: string | null;
   hash: string | null;
   view: { stages: { name: string; agent: string }[] } | null;
+  stage_fields?: unknown;
 }
 
 const ONE_STAGE_VIEW = {

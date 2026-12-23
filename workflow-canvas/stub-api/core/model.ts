@@ -140,7 +140,9 @@ export interface StageField {
   excludes?: string[];
 }
 
-export type StageFields = Record<StageKind | GateKind, StageField[]>;
+/** The `agent` kind is always there, and a gate kind only for a build that reads its key. */
+export type StageFields = Record<StageKind, StageField[]> &
+  Partial<Record<GateKind, StageField[]>>;
 
 export interface WorkflowDocument {
   name: string;

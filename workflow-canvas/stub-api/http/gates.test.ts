@@ -4,6 +4,7 @@
  * `listRuns` show while a stage waits, a rejected review that repeats, and a wait that ends at 60 minutes or at a stop.
  */
 import { describe, expect, it } from 'vitest';
+import { STAGE_FIELDS } from '../core/fields.ts';
 import { DEFAULT_STAGE_MS } from '../core/runs.ts';
 import type { Run, RunEvent } from '../core/model.ts';
 import { expectContract, expectError } from '../test-support/contract.ts';
@@ -614,5 +615,22 @@ describe('a gate that a resume keeps', () => {
       )
       .map((event) => (event.type === 'stage_state' ? event.status : ''));
     expect(states).toEqual(['passed']);
+  });
+});
+
+describe('GET /api/workflow of a stub that reads slice 5', () => {
+  const stub = useStub(options(REVIEW));
+
+  it('reports the keys of both gate kinds, which a build below slice 5 leaves out', async () => {
+    const reply = await stub().client.get('/api/workflow');
+    expectContract(reply, 'GET', '/api/workflow');
+    const fields = (reply.body as { stage_fields: Record<string, unknown[]> })
+      .stage_fields;
+    expect(Object.keys(fields)).toEqual([
+      'agent',
+      'human_review',
+      'human_input',
+    ]);
+    expect(fields).toEqual(STAGE_FIELDS);
   });
 });

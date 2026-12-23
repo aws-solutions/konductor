@@ -203,13 +203,17 @@ export function readStageInputRequest(body: unknown): { text: string } {
   return { text };
 }
 
+// A surrogate that has no partner: a high one with no low one after it, or a low one with no high one before it.
+const LONE_SURROGATE =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
 // Whether every string of a parsed body, keys included, is well formed UTF-16.
 function wellFormed(value: unknown): boolean {
-  if (typeof value === 'string') return value.isWellFormed();
+  if (typeof value === 'string') return !LONE_SURROGATE.test(value);
   if (Array.isArray(value)) return value.every(wellFormed);
   if (typeof value !== 'object' || value === null) return true;
   return Object.entries(value).every(
-    ([key, item]) => key.isWellFormed() && wellFormed(item),
+    ([key, item]) => !LONE_SURROGATE.test(key) && wellFormed(item),
   );
 }
 

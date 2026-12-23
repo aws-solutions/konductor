@@ -19,13 +19,13 @@ import { StubClient } from './stub-client.ts';
 export const LAUNCH_CODE = 'test-launch-code';
 
 /**
- * The `stage_fields` as the server under test serves them. The real server serves the `agent` kind only, until step 5j of
- * the slice 5 plan adds the two gate kinds.
+ * The `stage_fields` that a server below slice 5 serves: the `agent` kind only. The stub and the real server of a release
+ * are at slice 4, and the two gate kinds come with a build that reads their keys.
  */
 export function servedFields<T extends { agent: unknown }>(
   fields: T,
-): T | Pick<T, 'agent'> {
-  return SERVER_BIN ? { agent: fields.agent } : fields;
+): Pick<T, 'agent'> {
+  return { agent: fields.agent };
 }
 
 /**

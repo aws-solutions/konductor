@@ -5,6 +5,7 @@ import {
   PATH_PATTERN_SOURCE,
   RESERVED_STAGE_NAMES,
 } from './contract.ts';
+import { isBuiltIn, type Slice } from './keys.ts';
 import type { StageField, StageFields } from './model.ts';
 
 // A name has a first character and up to 63 more, as NAME_PATTERN says.
@@ -42,7 +43,7 @@ function gateFields(kind: 'human_review' | 'human_input'): StageField[] {
   ];
 }
 
-/** The keys of a stage that a person edits, by kind, as `GET /api/workflow` reports them. */
+/** The keys of a stage that a person edits, by kind, as a build that reads slice 5 reports them. */
 export const STAGE_FIELDS: StageFields = {
   agent: [
     { ...nameField('name'), reserved: [...RESERVED_STAGE_NAMES] },
@@ -67,3 +68,11 @@ export const STAGE_FIELDS: StageFields = {
   human_review: gateFields('human_review'),
   human_input: gateFields('human_input'),
 };
+
+/**
+ * The kinds that a build reports: the gate kinds only when it reads their keys, so a client that builds the form of a
+ * stage from them never offers a kind that the build refuses.
+ */
+export function stageFieldsOf(build: Slice): StageFields {
+  return isBuiltIn('5', build) ? STAGE_FIELDS : { agent: STAGE_FIELDS.agent };
+}
