@@ -13,6 +13,7 @@ import {
   runWorkflowServed,
   serves,
   stageOutputServed,
+  stageAnswerServed,
   stageInputServed,
 } from './capabilities';
 
@@ -59,6 +60,14 @@ describe('stageInputServed', () => {
     expect(stageInputServed([...EVERY_OPERATION, 'sendStageInput'])).toBe(true);
     expect(stageInputServed(EVERY_OPERATION)).toBe(false);
     expect(stageInputServed(undefined)).toBe(false);
+  });
+});
+
+describe('stageAnswerServed', () => {
+  it('answers a waiting gate only on a session that lists the call', () => {
+    expect(stageAnswerServed([...EVERY_OPERATION, 'answerStage'])).toBe(true);
+    expect(stageAnswerServed(EVERY_OPERATION)).toBe(false);
+    expect(stageAnswerServed(undefined)).toBe(false);
   });
 });
 

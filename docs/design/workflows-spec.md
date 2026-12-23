@@ -1216,7 +1216,7 @@ prompt, because a reference may not name an output of a later stage.
 - The graph draws a gate with a person mark. A reject loop is the back edge of slice 4.
 - `stopRun` and `resumeRun` read `waiting` as `running`. The page reads `waiting` as `running` wherever it reads a live run
   (parsing, following events, the header, the runs list, the graph), and offers Stop run while a run is `waiting`.
-- The runs list shows a `waiting` run as waiting for a person, offers Stop run and offers no Resume.
+- The runs list shows a `waiting` run as waiting for a person and offers no Resume. Stop run stays in the header of the Run view.
 - The Execution tab marks a `waiting` stage with the waiting-for-you pattern of the page. It shows the `outcome`, with the characters that [Typed text](#typed-text) refuses removed, and the instruction as plain text and labels each question with its output name and its path. For a review it
   shows **Approve** and **Reject** with a note field and its path when the stage declares a note path. For an input it shows one field for each question. It shows the time
   left of the 60 minutes, and a line that says where the run takes its answers when `answer_open` is false. A stage blocked with `REJECTED` or `NEEDS_PERSON` shows one plain sentence, and a gate blocked with `SESSION_FAILED` shows its `detail` when it has one, else one plain gate sentence, in place of the

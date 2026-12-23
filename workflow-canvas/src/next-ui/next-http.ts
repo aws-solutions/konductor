@@ -1152,7 +1152,7 @@ export function createNextPorts(
           signal,
         ),
       ),
-    // The 200 carries the run, which the follower reads anyway, so its body is not read here.
+    // The 200 carries the run, which the page reads from the run itself, so its body is not read here.
     answerStage: async (runId, stage, answer, signal) => {
       await send(
         `/api/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stage)}/answer`,

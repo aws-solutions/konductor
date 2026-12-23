@@ -166,6 +166,21 @@ describe('openedState', () => {
     });
   });
 
+  it('says a run waits for a person when its stage at work does, whatever the list says', () => {
+    expect(
+      openedState(
+        progress({ running: 'review', waiting: true }),
+        row('running'),
+      ),
+    ).toEqual({ word: 'Waiting for a person', token: 'running' });
+    expect(
+      openedState(progress({ running: 'review' }), {
+        ...row('running'),
+        waiting: true,
+      }),
+    ).toEqual({ word: 'Running', token: 'running' });
+  });
+
   it('is the row of the list while the run reports nothing of its own', () => {
     expect(openedState(progress(), row('running'))).toEqual({
       word: 'Running',

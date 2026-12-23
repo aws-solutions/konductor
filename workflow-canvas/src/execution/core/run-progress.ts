@@ -32,6 +32,8 @@ export interface RunProgress {
   readonly stages?: StageCount;
   /** The stage at work, if one is. */
   readonly running?: string;
+  /** The stage at work waits for a person. Set with `running`. */
+  readonly waiting?: true;
   /** The stage that stopped the run, if one did. */
   readonly blocked?: { readonly name: string; readonly reason?: string };
   /** Set once the run has ended. */
@@ -81,6 +83,9 @@ export function runProgress(
         }
       : {}),
     ...(running && !(ended && !run.outcome) ? { running: running.name } : {}),
+    ...(running?.waiting === true && !(ended && !run.outcome)
+      ? { waiting: true as const }
+      : {}),
     ...(blocked
       ? {
           blocked: {
@@ -105,6 +110,7 @@ export function withoutStageCount(progress: RunProgress): RunProgress {
   if (progress.stages === undefined) return progress;
   return {
     ...(progress.running === undefined ? {} : { running: progress.running }),
+    ...(progress.waiting === undefined ? {} : { waiting: progress.waiting }),
     ...(progress.blocked === undefined ? {} : { blocked: progress.blocked }),
     ...(progress.outcome === undefined ? {} : { outcome: progress.outcome }),
     ...(progress.ended === undefined ? {} : { ended: progress.ended }),

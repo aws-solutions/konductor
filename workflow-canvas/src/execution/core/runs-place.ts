@@ -126,6 +126,16 @@ export function openedState(
     return { word: runStateWord(progress.outcome), token: progress.outcome };
   }
   if (progress?.ended === true) return { word: 'Ended', token: 'ended' };
+  // The stage the run is at says whether it waits for a person, as the list is read again only when a run ends.
+  if (progress?.running !== undefined) {
+    return {
+      word: rowStateWord({
+        status: 'running',
+        ...(progress.waiting === true ? { waiting: true as const } : {}),
+      }),
+      token: 'running',
+    };
+  }
   if (row !== undefined) {
     return { word: rowStateWord(row), token: row.status };
   }

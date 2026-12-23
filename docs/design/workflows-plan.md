@@ -1481,7 +1481,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5l2: The waiting form
 
-- **Adds:** the waiting-for-you form in the Execution tab for each kind (Approve and Reject with a note, one field for each question), its answer call, the time left of the 60 minutes, and a line that says where to answer when `answer_open` is false.
+- **Adds:** the waiting-for-you mark and form in the Execution tab for each kind (Approve and Reject with a note, one field for each question), its answer call, a read of the run while a stage waits on the event stream (the events carry only `wait_ends_at`, so the form's fields come from that read), the time left of the 60 minutes, and a line that says where to answer when `answer_open` is false.
 - **Needs:** 5l1.
 - **Tests:** Playwright on the stub: after an answer the Execution tab shows the gate `passed` and the next stage `running`, approve, reject with a note, fill and send an input, a refused answer shown, and a stage that times out. Real screenshots of the Execution tab, light and dark, go in the pull request.
 - **Demo:** you can answer a waiting stage in the canvas.
