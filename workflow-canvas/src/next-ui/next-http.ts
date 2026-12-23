@@ -567,7 +567,7 @@ function questionsOf(value: unknown): readonly GateQuestion[] {
 }
 
 // What a read of a stage says of a gate. The page reads a stage that is `waiting` as `running`, with `waiting` set.
-// A field of the contract that is there and of the wrong type makes the reply a bad one.
+// A field of `kind`, `answer_open` or `wait_ends_at` of the wrong type makes the reply a bad one on any stage; the rest are read on a waiting stage only, and `waitEndsAt` is kept only while the stage waits.
 function gateFieldsOf(
   stage: Record<string, unknown> | undefined,
   waiting: boolean,
@@ -590,7 +590,7 @@ function gateFieldsOf(
   return {
     ...(kind === undefined ? {} : { kind }),
     ...(waiting ? { waiting: true as const } : {}),
-    ...(ends === undefined ? {} : { waitEndsAt: ends }),
+    ...(waiting && ends !== undefined ? { waitEndsAt: ends } : {}),
     ...(waiting && answerOpen !== undefined ? { answerOpen } : {}),
     ...(waiting && instruction !== undefined
       ? { instruction: textOrFail(instruction) }

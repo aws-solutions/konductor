@@ -127,7 +127,10 @@ export function openedState(
   }
   if (progress?.ended === true) return { word: 'Ended', token: 'ended' };
   // The stage the run is at says whether it waits for a person, as the list is read again only when a run ends.
-  if (progress?.running !== undefined) {
+  if (
+    progress?.running !== undefined &&
+    (row === undefined || row.status === 'running')
+  ) {
     return {
       word: rowStateWord({
         status: 'running',

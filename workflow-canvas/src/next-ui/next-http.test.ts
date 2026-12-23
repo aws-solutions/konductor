@@ -2438,6 +2438,25 @@ describe('createNextPorts, a run that waits for a person', () => {
     });
   });
 
+  it('keeps no wait end on a stage that has stopped waiting', async () => {
+    const body = structuredClone(WAITING);
+    Object.assign(body.run.stages.approve, {
+      status: 'passed',
+      wait_ends_at: ENDS,
+    });
+    const { fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const reply = await ports.readRunState(RUN_ID, signal());
+
+    expect(reply).toMatchObject({
+      state: { stages: { approve: { status: 'passed' } } },
+    });
+    expect(reply.ok && reply.state.stages.approve).not.toHaveProperty(
+      'waitEndsAt',
+    );
+  });
+
   it('lists a waiting run as running, and says it waits', async () => {
     const { fetchFn } = serverOf({
       body: { runs: [{ ...RUN_ROW, status: 'waiting' }] },

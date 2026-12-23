@@ -415,4 +415,40 @@ describe('applyRunEvents, a stage that waits for a person', () => {
     expect(passed.stages[1]).not.toHaveProperty('waiting');
     expect(passed.stages[1]).not.toHaveProperty('waitEndsAt');
   });
+
+  it('keeps the kind and drops the wait when a loop sends the gate back', () => {
+    const run = applyRunEvents(startFollowing(ORDER), [
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+      {
+        seq: 2,
+        type: 'stage_state',
+        stage: 'approve',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ends,
+      },
+      {
+        seq: 3,
+        type: 'stage_state',
+        stage: 'approve',
+        status: 'blocked',
+        reason: 'REJECTED',
+      },
+      {
+        seq: 4,
+        type: 'loop_repeat',
+        entry: 'draft',
+        tail: 'approve',
+        iteration: 2,
+        reason: 'REJECTED',
+      },
+    ]);
+
+    expect(run.stages[1]).toMatchObject({ status: 'pending', iteration: 2 });
+    expect(run.stages[1]).not.toHaveProperty('waiting');
+    expect(run.stages[1]).not.toHaveProperty('waitEndsAt');
+    expect(run.stages[1]?.passes).toEqual([
+      { iteration: 1, status: 'blocked', reason: 'REJECTED' },
+    ]);
+  });
 });

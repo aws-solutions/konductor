@@ -181,6 +181,15 @@ describe('openedState', () => {
     ).toEqual({ word: 'Running', token: 'running' });
   });
 
+  it('keeps the word of the list for a run that is over, whatever stage its events still show at work', () => {
+    expect(
+      openedState(
+        progress({ running: 'review', waiting: true }),
+        row('halted'),
+      ),
+    ).toEqual({ word: 'Halted', token: 'halted' });
+  });
+
   it('is the row of the list while the run reports nothing of its own', () => {
     expect(openedState(progress(), row('running'))).toEqual({
       word: 'Running',
