@@ -711,6 +711,14 @@ pub trait Terminal {
     /// question was on screen cannot answer it. Called after `show` and before `read_answer`. This lowers the risk
     /// and does not remove it: input that is still on its way after the drop has ended can be read as the answer.
     fn discard_pending_input(&mut self);
+    /// Drops the input that is waiting and what arrives in the next `window`, and tells whether something that arrived
+    /// in the window was dropped. A caller that must look elsewhere between two waits (a stop request) drops in slices.
+    /// The default drops as [`Terminal::discard_pending_input`] does and says nothing was lost.
+    fn drop_input_within(&mut self, window: Duration) -> bool {
+        let _ = window;
+        self.discard_pending_input();
+        false
+    }
     /// Reads one line of the answer, without its line end. `None` when the input has ended or cannot be read.
     fn read_answer(&mut self) -> Option<String>;
 

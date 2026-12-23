@@ -8,9 +8,9 @@
 //! character that one holds is left out of what is written to the screen.
 //!
 //! Each question is shown, the input that had already arrived is dropped, and what arrives in the next 500
-//! milliseconds is ignored, as the trust question does. A line is read in slices of [`GATE_LOOK_MS`], so the runner
-//! looks for a stop request and for the end of the hour between two of them, and a signal that is set while the
-//! question is open ends the wait.
+//! milliseconds is ignored, as the trust question does. Dropping and reading go in slices of 50 ms and the runner
+//! pauses for the rest of each 250 ms, so it looks for a stop request and for the end of the hour every 250 ms, and a
+//! signal that is set while the question is open ends the wait.
 
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
@@ -22,6 +22,7 @@ use workflow_core::ports::{GateAnswer, GateAnswers, GateAsk, GateOpen, GatePoll,
 use workflow_core::rules::{is_good_typed_text, is_refused_char};
 
 use crate::fake_harness::ScriptAnswers;
+use crate::terminal::INPUT_DROPPED_NOTE;
 
 /// What the person is told when an answer is refused. It says nothing of the answer.
 const REFUSED: &str =
@@ -29,6 +30,10 @@ const REFUSED: &str =
 /// How long one look reads the terminal. The runner pauses for the rest of [`GATE_LOOK_MS`], so a stop request and the
 /// end of the hour are seen every 250 ms whether or not a person is typing.
 const READ_SLICE_MS: u64 = 50;
+/// How many looks drop input after a question is shown: at the first look, 250 ms later and 500 ms later. Input that
+/// arrives in the half second after the question is ignored, as for the trust question, and each look is one slice of
+/// [`READ_SLICE_MS`] that goes back to the runner, so a stop request is seen every 250 ms.
+const IGNORE_LOOKS: u8 = 3;
 const WRONG_DECISION: &str = "Answer approve or reject.";
 
 /// One thing that the person is asked, in the order that it is asked.
@@ -48,8 +53,11 @@ struct Asking {
     questions: Vec<Question>,
     /// The place of the next question to answer.
     next: usize,
-    /// Whether the question at `next` is on the screen and the input before it was dropped.
+    /// Whether the question at `next` is on the screen.
     shown: bool,
+    /// How many looks that drop input are left, and whether anything was dropped in them.
+    ignore_looks: u8,
+    dropped: bool,
     intro: Option<String>,
     approve: Option<bool>,
     note: Option<String>,
@@ -144,6 +152,8 @@ impl GateAnswers for TerminalAnswers<'_> {
             questions,
             next: 0,
             shown: false,
+            ignore_looks: 0,
+            dropped: false,
             intro: Some(intro_of(ask)),
             approve: None,
             note: None,
@@ -176,9 +186,21 @@ impl GateAnswers for TerminalAnswers<'_> {
                 }
             };
             self.terminal.show(&summary, &prompt);
-            // What was typed before the question was on the screen cannot answer it.
-            self.terminal.discard_pending_input();
             asking.shown = true;
+            asking.ignore_looks = IGNORE_LOOKS;
+            asking.dropped = false;
+        }
+        // What was typed before the question was on the screen, and just after it, cannot answer it. The input is dropped
+        // in slices that go back to the runner, so a stop request is seen every 250 ms.
+        if asking.ignore_looks > 0 {
+            asking.dropped |= self
+                .terminal
+                .drop_input_within(Duration::from_millis(READ_SLICE_MS));
+            asking.ignore_looks -= 1;
+            if asking.ignore_looks == 0 && asking.dropped {
+                self.terminal.show("", INPUT_DROPPED_NOTE);
+            }
+            return GatePoll::Pending;
         }
         let limit = Duration::from_millis(READ_SLICE_MS);
         match self.terminal.read_answer_within(limit, &self.interrupt) {

@@ -47,6 +47,8 @@ struct Typed {
     said: Vec<String>,
     shown: Vec<(String, String)>,
     discards: usize,
+    /// How many reads were made.
+    reads: usize,
     /// Set after the replies are used up, so a test can end the wait with a signal.
     raise_when_empty: Option<Arc<AtomicBool>>,
 }
@@ -59,6 +61,7 @@ impl Typed {
             said: Vec::new(),
             shown: Vec::new(),
             discards: 0,
+            reads: 0,
             raise_when_empty: None,
         }
     }
@@ -84,13 +87,16 @@ impl Terminal for Typed {
     fn show(&mut self, summary: &str, question: &str) {
         self.shown.push((summary.to_string(), question.to_string()));
     }
-    fn discard_pending_input(&mut self) {
+    fn discard_pending_input(&mut self) {}
+    fn drop_input_within(&mut self, _: Duration) -> bool {
         self.discards += 1;
+        false
     }
     fn read_answer(&mut self) -> Option<String> {
         None
     }
     fn read_answer_within(&mut self, _: Duration, _: &AtomicBool) -> Reply {
+        self.reads += 1;
         match self.replies.pop_front() {
             Some(reply) => reply,
             None => {
@@ -293,8 +299,8 @@ fn a_review_asks_the_decision_and_then_the_note_and_gives_both() {
     );
     assert_eq!(terminal.shown.len(), 2);
     assert!(terminal.shown[1].0.contains("NOTE.md"));
-    // The input that was typed before each question is dropped.
-    assert_eq!(terminal.discards, 2);
+    // The input that was typed before each question, and in the half second after it, is dropped, in three looks.
+    assert_eq!(terminal.discards, 6);
 }
 
 #[test]
@@ -419,11 +425,10 @@ fn a_look_with_no_line_is_pending_and_shows_the_question_once() {
     let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
     let ask = ask(&gate, &[], None);
     answers.open(&ask);
-    assert_eq!(answers.poll(&ask), GatePoll::Pending);
-    assert_eq!(answers.poll(&ask), GatePoll::Pending);
-    assert_eq!(answers.poll(&ask), review_answer(true, None));
+    assert_eq!(settle(&mut answers, &ask), review_answer(true, None));
     assert_eq!(terminal.shown.len(), 1);
-    assert_eq!(terminal.discards, 1);
+    assert_eq!(terminal.discards, 3);
+    assert_eq!(terminal.reads, 3);
 }
 
 #[test]
@@ -433,12 +438,12 @@ fn a_signal_is_interrupted_and_the_end_of_input_is_closed() {
     let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
     let ask = ask(&gate, &[], None);
     answers.open(&ask);
-    assert_eq!(answers.poll(&ask), GatePoll::Interrupted);
+    assert_eq!(settle(&mut answers, &ask), GatePoll::Interrupted);
 
     let mut terminal = Typed::new(vec![Reply::End]);
     let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
     answers.open(&ask);
-    assert_eq!(answers.poll(&ask), GatePoll::Closed);
+    assert_eq!(settle(&mut answers, &ask), GatePoll::Closed);
 }
 
 #[test]
@@ -468,9 +473,18 @@ fn lines_that_keep_coming_return_to_the_runner_after_each_one() {
     let mut answers = TerminalAnswers::new(&mut terminal, None, flag());
     let ask = ask(&gate, &[], None);
     answers.open(&ask);
-    for _ in 0..5 {
+    // Each poll makes one slice of work, a drop of input or one read, and so reads at most one line.
+    let mut polls = 0;
+    while polls < 200 {
         assert_eq!(answers.poll(&ask), GatePoll::Pending);
+        polls += 1;
+        // Five refused lines, and the dropped input before each, are 5 x (3 + 1) polls.
+        if polls == 20 {
+            break;
+        }
     }
+    drop(answers);
+    assert_eq!(terminal.reads, 5);
 }
 
 // --- The script of the fake harness --------------------------------------------------------------------------------

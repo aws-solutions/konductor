@@ -381,6 +381,22 @@ fn an_answer_of_2048_characters_is_taken_and_one_of_2049_is_refused() {
 }
 
 #[test]
+fn an_answer_with_wide_characters_is_written_as_typed() {
+    let project = Project::new("wide", "ask", ASK, "scope");
+    let mut person = Person::start(&project, "ask");
+    person.wait_for("area, written to SCOPE.md");
+    person.type_text("caf\u{e9} \u{2615} \u{65e5}\u{672c}\n");
+    person.wait_for("limit, written to LIMIT.md");
+    person.type_text("x\n");
+    let status = person.finish();
+    assert_eq!(status.code(), Some(0), "{}", person.screen());
+    assert_eq!(
+        project.read("SCOPE.md").as_deref(),
+        Some("caf\u{e9} \u{2615} \u{65e5}\u{672c}\n")
+    );
+}
+
+#[test]
 fn the_end_of_input_after_the_first_of_two_answers_writes_no_file_and_needs_a_person() {
     let project = Project::new("eof", "ask", ASK, "scope");
     let mut person = Person::start(&project, "ask");
