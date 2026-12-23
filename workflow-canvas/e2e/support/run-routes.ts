@@ -237,7 +237,10 @@ export async function answerRunStates(
 export async function answerRunWith(
   page: Page,
   events: readonly RunEventBody[],
-  runs: readonly ReturnType<typeof olderRunRow>[] = [runRow()],
+  runs: readonly (ReturnType<typeof olderRunRow> & {
+    readonly finished_at?: string | null;
+    readonly harness?: string;
+  })[] = [runRow()],
   {
     finished = true,
     checks = {},

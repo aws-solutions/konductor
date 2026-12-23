@@ -97,6 +97,7 @@ export const GATE_TABLE = {
     note_path: 'forbidden',
   },
   eventWaiting: { wait_ends_at: 'required' },
+  // The contract forbids it here; the page reads a readable one and drops it, so one stray field does not end the follow.
   eventIdle: { wait_ends_at: 'allowed' },
 } as const satisfies Record<string, GateRow>;
 
