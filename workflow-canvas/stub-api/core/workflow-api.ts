@@ -10,7 +10,7 @@ import {
 } from './contract.ts';
 import { AGENTS, type Agent } from './agents.ts';
 import type { Clock } from './clock.ts';
-import { ApiError, badName } from './errors.ts';
+import { ApiError, badName, badRequest } from './errors.ts';
 import { STAGE_FIELDS } from './fields.ts';
 import { sha256Hex } from './hash.ts';
 import {
@@ -34,7 +34,7 @@ import type {
 } from './model.ts';
 import { BUILD_SLICE, type Slice } from './keys.ts';
 import type { LoopPlan } from './loop-run.ts';
-import type { RunChecks, RunPlan, RunSimulator } from './runs.ts';
+import type { GatePlan, RunChecks, RunPlan, RunSimulator } from './runs.ts';
 import type { Behavior } from './sample.ts';
 import { readStageOutput } from './stage-output.ts';
 import { WorkflowStore } from './store.ts';
@@ -74,6 +74,8 @@ export interface WorkflowApiOptions {
   library?: readonly ShippedWorkflow[];
   /** The agents the server has, which `listAgents` reports. */
   agents?: readonly Agent[];
+  /** The newest slice the build reads. The default is `BUILD_SLICE`. */
+  build?: Slice;
 }
 
 /**
@@ -123,7 +125,7 @@ export class WorkflowApi {
     this.behavior = options.behavior ?? {};
     this.library = options.library ?? SHIPPED_LIBRARY;
     this.agents = options.agents ?? AGENTS;
-    this.build = BUILD_SLICE;
+    this.build = options.build ?? BUILD_SLICE;
     const startHash =
       this.root === undefined
         ? undefined
@@ -613,9 +615,12 @@ export class WorkflowApi {
     }
     // An earlier pass has ended, whatever the stage does now.
     const finished =
-      run.status !== 'running' ||
+      run.status === 'passed' ||
+      run.status === 'halted' ||
       kept.ended ||
-      (state.status !== 'pending' && state.status !== 'running');
+      (state.status !== 'pending' &&
+        state.status !== 'running' &&
+        state.status !== 'waiting');
     return readStageOutput(kept.text, offset, limit, finished);
   }
 
@@ -648,7 +653,8 @@ export class WorkflowApi {
     this.findOtherRun();
     const run = RUN_ID_PATTERN.test(runId) ? this.runs.get(runId) : undefined;
     if (!run) throw new ApiError('not_found', 'There is no run with this id.');
-    if (run.status !== 'running') {
+    // A run that waits for a person is live, and a stop ends the wait.
+    if (run.status !== 'running' && run.status !== 'waiting') {
       throw new ApiError(
         'not_running',
         'The run is not running, so there is nothing to stop.',
@@ -775,7 +781,9 @@ export class WorkflowApi {
     if (!run.order.includes(stage)) {
       throw new ApiError('not_found', 'The run has no stage with this name.');
     }
-    if (run.status !== 'running') throw stageNotRunning();
+    if (run.status !== 'running' && run.status !== 'waiting') {
+      throw stageNotRunning();
+    }
     if (runId === this.otherRunId) {
       throw new ApiError(
         'not_this_server',
@@ -793,6 +801,43 @@ export class WorkflowApi {
       case 'not_running':
         throw stageNotRunning();
     }
+  }
+
+  /**
+   * Answers a gate that waits, in the order of the contract: the run and the stage, the server that started the run,
+   * that the stage is a waiting gate, that the body has the shape of the gate's kind, then the answer. The text is
+   * checked and dropped: the stub keeps the decision and nothing else, as the real server keeps the text only in the
+   * files the gate declares.
+   */
+  answerStage(runId: string, stage: string, answer: StageAnswer): Run {
+    this.findOtherRun();
+    const run = RUN_ID_PATTERN.test(runId) ? this.runs.get(runId) : undefined;
+    if (!run) throw new ApiError('not_found', 'There is no run with this id.');
+    if (!run.order.includes(stage)) {
+      throw new ApiError('not_found', 'The run has no stage with this name.');
+    }
+    if (runId === this.otherRunId) {
+      throw new ApiError(
+        'not_this_server',
+        'This server did not start the run, so it cannot answer its gate.',
+      );
+    }
+    const gate = this.runs.waitingGate(runId, stage);
+    if (!gate) {
+      throw new ApiError(
+        'not_waiting',
+        'The stage is not waiting for an answer.',
+      );
+    }
+    const approve = checkAnswer(gate, answer);
+    // A real server can end the wait between the check and the answer; the stub has one thread.
+    if (this.runs.answerGate(runId, stage, approve) !== 'taken') {
+      throw new ApiError(
+        'not_waiting',
+        'The stage is not waiting for an answer.',
+      );
+    }
+    return this.getRun(runId);
   }
 
   /**
@@ -831,7 +876,9 @@ export class WorkflowApi {
     const typed = view.stages
       .filter((stage) => stage.typed_input === true)
       .map((stage) => stage.name);
+    const gates = gatesOf(view);
     const typedInput = {
+      ...(gates.length === 0 ? {} : { gates }),
       ...(typed.length === 0 ? {} : { typedInput: typed }),
       ...loopsOf(view),
       ...(loopFails === undefined
@@ -919,6 +966,83 @@ function checksOf(view: WorkflowView): RunChecks {
     ids: (view.intent.accept ?? []).map((check) => check.id),
     doneWhen: Object.fromEntries(named),
   };
+}
+
+// The gates of a checked workflow, by the places of their stages.
+function gatesOf(view: WorkflowView): GatePlan[] {
+  return view.stages.flatMap((stage, at): GatePlan[] => {
+    const kind = stage.kind;
+    if (kind !== 'human_review' && kind !== 'human_input') return [];
+    const outputs = Object.entries(stage.outputs ?? {});
+    return [
+      {
+        at,
+        kind,
+        instruction:
+          (kind === 'human_review' ? stage.human_review : stage.human_input) ??
+          '',
+        ...(stage.outcome === undefined ? {} : { outcome: stage.outcome }),
+        ...(kind === 'human_input'
+          ? { questions: outputs.map(([name, path]) => ({ name, path })) }
+          : {}),
+        ...(kind === 'human_review' && outputs[0] !== undefined
+          ? { notePath: outputs[0][1] }
+          : {}),
+      },
+    ];
+  });
+}
+
+/** The answer of a person to a gate, as the route reads it. */
+export type StageAnswer =
+  { decision: string; note?: string } | { answers: Record<string, string> };
+
+// Characters that typed text refuses: a control character other than tab and line feed, and a format character other
+// than the zero width joiners.
+const REFUSED_CHARS = /[\p{Cc}\p{Cf}]/u;
+const MAX_GATE_TEXT = 2048;
+
+function badAnswer(): ApiError {
+  return new ApiError('bad_answer', 'The answer cannot be used.');
+}
+
+function goodText(text: string): boolean {
+  if ([...text].length > MAX_GATE_TEXT) return false;
+  return [...text].every(
+    (char) =>
+      char === '\t' ||
+      char === '\n' ||
+      char === '\u200c' ||
+      char === '\u200d' ||
+      !REFUSED_CHARS.test(char),
+  );
+}
+
+// The shape of the gate's kind (400), then the answer (422). The result is whether the person approved.
+function checkAnswer(gate: GatePlan, answer: StageAnswer): boolean {
+  if (gate.kind === 'human_review') {
+    if (!('decision' in answer)) throw badRequest();
+    if (answer.decision !== 'approve' && answer.decision !== 'reject') {
+      throw badAnswer();
+    }
+    if (answer.note !== undefined) {
+      if (gate.notePath === undefined || !goodText(answer.note)) {
+        throw badAnswer();
+      }
+    }
+    return answer.decision === 'approve';
+  }
+  if (!('answers' in answer)) throw badRequest();
+  const asked = (gate.questions ?? []).map((question) => question.name);
+  const given = Object.keys(answer.answers);
+  if (
+    given.length !== asked.length ||
+    !asked.every((name) => given.includes(name))
+  ) {
+    throw badAnswer();
+  }
+  if (!Object.values(answer.answers).every(goodText)) throw badAnswer();
+  return true;
 }
 
 // The loops of a checked workflow, by the places of their stages. The check

@@ -108,7 +108,7 @@ fn each_way_a_line_is_invalid_is_result_invalid() {
 }
 
 /// The reasons of a stage as the canvas contract lists them (`StageReason` in `workflow-canvas/api/openapi.yaml`).
-const CONTRACT_REASONS: [&str; 10] = [
+const CONTRACT_REASONS: [&str; 12] = [
     "RESULT_MISSING",
     "RESULT_INVALID",
     "RESULT_FAILURE",
@@ -119,19 +119,14 @@ const CONTRACT_REASONS: [&str; 10] = [
     "CHECK_FAILED",
     "STOPPED",
     "LOOP_EXHAUSTED",
+    "REJECTED",
+    "NEEDS_PERSON",
 ];
-
-/// The contract adds these in step 5i. Step 5i removes this allowance and lists them in `CONTRACT_REASONS`.
-const REASONS_THE_CONTRACT_ADDS_IN_5I: [&str; 2] = ["REJECTED", "NEEDS_PERSON"];
 
 #[test]
 fn reason_codes_are_the_contract_values() {
     let codes: Vec<&str> = Reason::ALL.iter().map(|r| r.as_str()).collect();
-    let allowed: Vec<&str> = CONTRACT_REASONS
-        .into_iter()
-        .chain(REASONS_THE_CONTRACT_ADDS_IN_5I)
-        .collect();
-    assert_eq!(codes, allowed);
+    assert_eq!(codes, CONTRACT_REASONS);
     for reason in Reason::ALL {
         assert_eq!(Reason::from_code(reason.as_str()), Some(reason));
     }

@@ -140,7 +140,7 @@ export interface StageField {
   excludes?: string[];
 }
 
-export type StageFields = Record<StageKind, StageField[]>;
+export type StageFields = Record<StageKind | GateKind, StageField[]>;
 
 export interface WorkflowDocument {
   name: string;
@@ -181,13 +181,24 @@ export const STAGE_REASONS = [
   'CHECK_FAILED',
   'STOPPED',
   'LOOP_EXHAUSTED',
+  'REJECTED',
+  'NEEDS_PERSON',
 ] as const;
 
 export type StageReason = (typeof STAGE_REASONS)[number];
-export type StageStatus = 'pending' | 'running' | 'passed' | 'blocked';
-export type RunStatus = 'running' | 'passed' | 'halted';
+export type StageStatus =
+  'pending' | 'running' | 'waiting' | 'passed' | 'blocked';
+export type RunStatus = 'running' | 'waiting' | 'passed' | 'halted';
+
+/** One question of a `human_input` stage: an output name and the file its answer goes to. */
+export interface GateQuestion {
+  name: string;
+  path: string;
+}
 
 export interface RunStage {
+  /** The kind of the stage, which a client reads first, because a gate has no agent. */
+  kind: StageKind | GateKind;
   status: StageStatus;
   /** Present when the stage is `blocked`. */
   reason?: StageReason;
@@ -201,6 +212,18 @@ export interface RunStage {
   input_open?: true;
   /** With `input_open`: when the stage's time limit ends. */
   input_ends_at?: string;
+  /** On a gate that has waited: when its 60 minutes end. Left out for a gate that was never asked. */
+  wait_ends_at?: string;
+  /** On a `waiting` stage: this server can take the answer. */
+  answer_open?: boolean;
+  /** On a `waiting` stage: the instruction of the gate. */
+  instruction?: string;
+  /** On a `waiting` stage that has an `outcome`. */
+  outcome?: string;
+  /** On a `waiting` `human_input` stage: one question for each output, in file order. */
+  questions?: GateQuestion[];
+  /** On a `waiting` `human_review` stage that declares a note path. */
+  note_path?: string;
   /** The current or last pass of a stage of a loop body, left out for pass 1. */
   iteration?: number;
   /** The earlier passes of a stage of a loop body, oldest first, left out when there is none. */
@@ -288,6 +311,8 @@ export interface StageStateEvent extends EventBase {
   stage: string;
   /** Only a `loop_repeat` moves a stage back to `pending`, so no event has it. */
   status: Exclude<StageStatus, 'pending'>;
+  /** With `waiting`: when the 60 minutes of the wait end. */
+  wait_ends_at?: string;
   /** Present when the status is `blocked`. */
   reason?: StageReason;
   /** With `blocked`: what blocked the stage. The stub gives it only for `LOOP_EXHAUSTED`. */
@@ -322,7 +347,7 @@ export interface ConsoleEvent extends EventBase {
 
 export interface RunFinishedEvent extends EventBase {
   type: 'run_finished';
-  status: Exclude<RunStatus, 'running'>;
+  status: Exclude<RunStatus, 'running' | 'waiting'>;
   exit_code: number;
 }
 

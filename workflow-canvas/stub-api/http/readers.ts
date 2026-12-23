@@ -7,6 +7,7 @@ import {
   quoteValue,
 } from '../core/contract.ts';
 import { ApiError, badRequest } from '../core/errors.ts';
+import type { StageAnswer } from '../core/workflow-api.ts';
 
 /** Reads one value of a request body, or throws the error to answer with. */
 export type Reader<T> = (value: unknown) => T;
@@ -200,6 +201,46 @@ export function readStageInputRequest(body: unknown): { text: string } {
     );
   }
   return { text };
+}
+
+/**
+ * Reads the body of an answer to a gate: a review has `decision` and an optional `note`, an input has `answers`. A body
+ * with both shapes, or neither, or a key that is not named is `bad_request`, as is a value of the wrong type.
+ */
+export function readStageAnswerRequest(body: unknown): StageAnswer {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    throw badRequest();
+  }
+  const record = body as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (keys.some((key) => !['decision', 'note', 'answers'].includes(key))) {
+    throw badRequest();
+  }
+  const review = 'decision' in record || 'note' in record;
+  const input = 'answers' in record;
+  if (review === input) throw badRequest();
+  if (input) {
+    const answers = record['answers'];
+    if (
+      typeof answers !== 'object' ||
+      answers === null ||
+      Array.isArray(answers) ||
+      Object.keys(answers).length === 0 ||
+      Object.keys(answers).length > 8 ||
+      !Object.values(answers).every((value) => typeof value === 'string')
+    ) {
+      throw badRequest();
+    }
+    return { answers: { ...(answers as Record<string, string>) } };
+  }
+  const { decision, note } = record;
+  if (
+    typeof decision !== 'string' ||
+    (note !== undefined && typeof note !== 'string')
+  ) {
+    throw badRequest();
+  }
+  return note === undefined ? { decision } : { decision, note };
 }
 
 /** Reads the requested name of a copied library workflow. */

@@ -45,8 +45,8 @@ describe('a simulated run', () => {
       exit_code: null,
       order: ['draft', 'review'],
       stages: {
-        draft: { status: 'running', outputs: [] },
-        review: { status: 'pending', outputs: [] },
+        draft: { kind: 'agent', status: 'running', outputs: [] },
+        review: { kind: 'agent', status: 'pending', outputs: [] },
       },
       checks: {},
     });
@@ -150,12 +150,18 @@ describe('a simulated run that is blocked', () => {
     clock.advance(60 * STAGE_MS);
     const stages = runs.get(runId)?.stages ?? {};
     expect(Object.keys(stages.plan ?? {})).toEqual([
+      'kind',
       'status',
       'outputs',
       'output_bytes',
     ]);
-    expect(Object.keys(stages.review ?? {})).toEqual(['status', 'outputs']);
+    expect(Object.keys(stages.review ?? {})).toEqual([
+      'kind',
+      'status',
+      'outputs',
+    ]);
     expect(stages.build).toEqual({
+      kind: 'agent',
       status: 'blocked',
       reason: 'RESULT_MISSING',
       outputs: [],
@@ -169,6 +175,7 @@ describe('a simulated run that is blocked', () => {
     });
     clock.advance(STAGE_MS);
     expect(runs.get(runId)?.stages['plan']).toEqual({
+      kind: 'agent',
       status: 'blocked',
       reason,
       outputs: [],
@@ -257,12 +264,13 @@ describe('a declared output that a run leaves unwritten', () => {
     expect(run?.exit_code).toBe(1);
     expect(run?.stages).toEqual({
       draft: {
+        kind: 'agent',
         status: 'blocked',
         reason: 'OUTPUT_MISSING',
         outputs: [],
         output_bytes: expect.any(Number),
       },
-      review: { status: 'pending', outputs: [] },
+      review: { kind: 'agent', status: 'pending', outputs: [] },
     });
   });
 
@@ -291,6 +299,7 @@ describe('a declared output that a run leaves unwritten', () => {
     });
     clock.advance(STAGE_MS * 3);
     expect(runs.get(runId)?.stages['draft']).toEqual({
+      kind: 'agent',
       status: 'blocked',
       reason: 'RESULT_MISSING',
       outputs: [],

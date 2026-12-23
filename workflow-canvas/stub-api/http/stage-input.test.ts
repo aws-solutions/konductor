@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_STAGE_MS } from '../core/runs.ts';
 import { expectContract, expectError } from '../test-support/contract.ts';
-import { useStub, type TestStub } from '../test-support/harness.ts';
+import { useStub, type TestStub, AGENT_KIND } from '../test-support/harness.ts';
 
 const INPUT = '/api/runs/{id}/stages/{stage}/input';
 const GOAL = { params: { goal: 'Add a greeting to the README' } };
@@ -215,10 +215,15 @@ describe('POST /api/runs/{id}/stages/{stage}/input for a stage whose recipe turn
     const stages = await stagesOf(stub(), runId);
     expect(stages.draft).toMatchObject({ status: 'running', input_open: true });
     expect(stages.draft?.input_ends_at).toMatch(/^\d{4}-\d\d-\d\dT/);
-    expect(stages.review).toEqual({ status: 'pending', outputs: [] });
+    expect(stages.review).toEqual({
+      ...AGENT_KIND,
+      status: 'pending',
+      outputs: [],
+    });
     stub().clock.advance(DEFAULT_STAGE_MS);
     const later = await stagesOf(stub(), runId);
     expect(later.draft).toEqual({
+      ...AGENT_KIND,
       status: 'passed',
       outputs: [],
       output_bytes: expect.any(Number),
@@ -336,7 +341,11 @@ describe('POST /api/runs/{id}/stages/{stage}/input for a resumed run', () => {
 
     expect(reply.status).toBe(202);
     const stages = await stagesOf(stub(), runId);
-    expect(stages.draft).toEqual({ status: 'passed', outputs: ['DRAFT.md'] });
+    expect(stages.draft).toEqual({
+      ...AGENT_KIND,
+      status: 'passed',
+      outputs: ['DRAFT.md'],
+    });
     expect(stages.review).toMatchObject({ status: 'running' });
     const texts = (await consoleOf(stub(), runId)).map((event) => event.text);
     expect(texts).toContain('[input] Look again.');

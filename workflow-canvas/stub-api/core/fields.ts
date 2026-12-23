@@ -18,6 +18,30 @@ const nameField = (key: string): StageField => ({
   pattern: NAME_PATTERN.source,
 });
 
+const outcomeField: StageField = {
+  key: 'outcome',
+  type: 'text',
+  required: false,
+  min_length: 1,
+  max_length: 300,
+  pattern: '^[^\\r\\n]*$',
+};
+
+// A gate has a name, the key that names its kind and holds its instruction, and an outcome.
+function gateFields(kind: 'human_review' | 'human_input'): StageField[] {
+  return [
+    { ...nameField('name'), reserved: [...RESERVED_STAGE_NAMES] },
+    {
+      key: kind,
+      type: 'text',
+      required: true,
+      min_length: 1,
+      max_length: 2048,
+    },
+    outcomeField,
+  ];
+}
+
 /** The keys of a stage that a person edits, by kind, as `GET /api/workflow` reports them. */
 export const STAGE_FIELDS: StageFields = {
   agent: [
@@ -38,13 +62,8 @@ export const STAGE_FIELDS: StageFields = {
       pattern: PATH_PATTERN_SOURCE,
       excludes: ['prompt'],
     },
-    {
-      key: 'outcome',
-      type: 'text',
-      required: false,
-      min_length: 1,
-      max_length: 300,
-      pattern: '^[^\\r\\n]*$',
-    },
+    outcomeField,
   ],
+  human_review: gateFields('human_review'),
+  human_input: gateFields('human_input'),
 };

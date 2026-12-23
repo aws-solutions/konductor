@@ -40,16 +40,23 @@ function withoutSizes(stages: Run['stages']): Run['stages'] {
 // A `loop_repeat` keeps the pass of each stage of the body and sets it back to `pending`.
 function stateOf(order: readonly string[], events: RunEvent[]) {
   const stages: Run['stages'] = Object.fromEntries(
-    order.map((name) => [name, { status: 'pending', outputs: [] }]),
+    order.map((name) => [
+      name,
+      { kind: 'agent', status: 'pending', outputs: [] },
+    ]),
   );
   let status: Run['status'] = 'running';
   let exitCode: number | null = null;
   for (const event of events) {
     if (event.type === 'stage_state') {
       const { status: state, reason, detail, outputs = [] } = event;
-      const { iteration, passes } = stages[event.stage] ?? {};
+      const { iteration, passes, kind, wait_ends_at } =
+        stages[event.stage] ?? {};
+      const waitEndsAt = event.wait_ends_at ?? wait_ends_at;
       stages[event.stage] = {
+        kind: kind ?? 'agent',
         status: state,
+        ...(waitEndsAt ? { wait_ends_at: waitEndsAt } : {}),
         ...(reason ? { reason } : {}),
         ...(detail ? { detail } : {}),
         outputs,
@@ -78,6 +85,7 @@ function stateOf(order: readonly string[], events: RunEvent[]) {
                 detail: null,
               };
         stages[name] = {
+          kind: done.kind,
           status: 'pending',
           outputs: [],
           iteration: event.iteration,
@@ -348,6 +356,7 @@ describe('the events of a simulated run', () => {
     expect(finished).toBe(false);
     expect(nextAt).toBeUndefined();
     expect(stateOf(ORDER, events).stages['draft']).toEqual({
+      kind: 'agent',
       status: 'running',
       outputs: [],
     });

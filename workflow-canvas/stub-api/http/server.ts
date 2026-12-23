@@ -19,6 +19,7 @@ import { WorkflowApi } from '../core/workflow-api.ts';
 import { DEFAULT_PORT, LOOPBACK, originOf } from '../address.ts';
 import { dispatch, type Dispatcher } from './dispatch.ts';
 import { errorReply, faultReply, send } from './respond.ts';
+import type { Slice } from '../core/keys.ts';
 import { buildRoutes } from './routes.ts';
 import { SessionGate } from './session.ts';
 import { newRunSuffix, newSecret, systemClock, timerPause } from './system.ts';
@@ -50,6 +51,8 @@ export interface StubOptions {
   library?: readonly ShippedWorkflow[];
   /** Replaces the agent catalog in tests, including an empty one. */
   agents?: readonly Agent[];
+  /** The newest slice the build reads. The default is that of a release; a test of the gate keys sets `'5'`. */
+  build?: Slice;
   /** How a long poll waits. The default is a timer on the real clock. */
   pause?: (ms: number) => Promise<void>;
   /** Operations the session does not report; see `stub-api/capabilities.ts`. */
@@ -88,6 +91,7 @@ export async function startStub(
     clock,
     library: options.library,
     agents: options.agents,
+    ...(options.build === undefined ? {} : { build: options.build }),
     store: new WorkflowStore(options.files ?? SAMPLE_FILES),
     userStore: new WorkflowStore(options.userFiles ?? SAMPLE_USER_FILES),
     projectRoot:

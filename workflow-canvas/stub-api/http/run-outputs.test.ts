@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_STAGE_MS } from '../core/runs.ts';
 import { expectContract } from '../test-support/contract.ts';
-import { useStub, type TestStub } from '../test-support/harness.ts';
+import { useStub, type TestStub, AGENT_KIND } from '../test-support/harness.ts';
 
 const RUN = '/api/run';
 const RUNS = '/api/runs/{id}';
@@ -71,9 +71,9 @@ describe('the outputs of the stages of a run', () => {
   it('are empty for every stage while the first one runs', async () => {
     const runId = await start(stub());
     expect(await stagesOf(stub(), runId)).toEqual({
-      draft: { status: 'running', outputs: [] },
-      review: { status: 'pending', outputs: [] },
-      'wrap-up': { status: 'pending', outputs: [] },
+      draft: { ...AGENT_KIND, status: 'running', outputs: [] },
+      review: { ...AGENT_KIND, status: 'pending', outputs: [] },
+      'wrap-up': { ...AGENT_KIND, status: 'pending', outputs: [] },
     });
   });
 
@@ -83,16 +83,19 @@ describe('the outputs of the stages of a run', () => {
     stub().clock.advance(3 * DEFAULT_STAGE_MS);
     expect(await stagesOf(stub(), runId)).toEqual({
       draft: {
+        ...AGENT_KIND,
         status: 'passed',
         outputs: ['DRAFT.md'],
         output_bytes: expect.any(Number),
       },
       review: {
+        ...AGENT_KIND,
         status: 'passed',
         outputs: ['docs/NOTES.md', 'SUMMARY.md'],
         output_bytes: expect.any(Number),
       },
       'wrap-up': {
+        ...AGENT_KIND,
         status: 'passed',
         outputs: [],
         output_bytes: expect.any(Number),
@@ -139,17 +142,19 @@ describe('the outputs of a run that halts at its second stage', () => {
     stub().clock.advance(3 * DEFAULT_STAGE_MS);
     expect(await stagesOf(stub(), runId)).toEqual({
       draft: {
+        ...AGENT_KIND,
         status: 'passed',
         outputs: ['DRAFT.md'],
         output_bytes: expect.any(Number),
       },
       review: {
+        ...AGENT_KIND,
         status: 'blocked',
         reason: 'RESULT_FAILURE',
         outputs: [],
         output_bytes: expect.any(Number),
       },
-      'wrap-up': { status: 'pending', outputs: [] },
+      'wrap-up': { ...AGENT_KIND, status: 'pending', outputs: [] },
     });
   });
 
