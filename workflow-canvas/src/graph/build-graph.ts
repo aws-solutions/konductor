@@ -71,7 +71,7 @@ export const GATE_WORDS = {
 
 /** The kind of a stage that waits for a person, or `undefined` for any other. */
 function noAgent(stage: StageSpec): boolean {
-  return (stage.kind ?? 'agent') === 'agent' && stage.agent === '';
+  return stage.noAgent === true;
 }
 
 function gateOf(stage: StageSpec): GateKind | undefined {

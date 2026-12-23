@@ -489,6 +489,14 @@ export function DesignView({
           id: stage.id,
           name: stage.name,
           agent: stage.agent,
+          // A gate made an agent stage has no agent until one is picked.
+          ...(stage.kind === undefined &&
+          stage.agent === '' &&
+          (source === undefined ||
+            isGate(String(source.kind)) ||
+            source.agent !== '')
+            ? { noAgent: true }
+            : {}),
           // A stage of a kind the page does not know keeps the kind the file gave it.
           ...(stage.kind === undefined
             ? source &&

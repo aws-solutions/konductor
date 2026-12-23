@@ -303,7 +303,8 @@ const PLAIN_VALUE = /^[^\s#&*!|>[{"'%@`-][^#]*$/;
 const QUOTED_VALUE = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')$/;
 const EMPTY_FLOW = /^(?:\{\}|\[\])$/;
 // The list of check ids that the Designer writes for a `done_when` it adds.
-const ID_LIST = /^\[[\w., -]*\]$/;
+const ID_ITEM = String.raw`(?:[\w.-]+|"(?:[^"\\]|\\.)*")`;
+const ID_LIST = new RegExp(String.raw`^\[(?:${ID_ITEM}(?:, ${ID_ITEM})*)?\]$`);
 const simpleValue = (value: string) =>
   (PLAIN_VALUE.test(value) && !value.includes(': ')) ||
   QUOTED_VALUE.test(value) ||

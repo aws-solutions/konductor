@@ -278,6 +278,13 @@ stages:
       '  - name: draft\n    human_review: Read it.\n',
     ],
     [
+      'a done_when list of quoted ids',
+      '  - name: draft\n    agent: k-developer\n    done_when: ["2fa", "no"]\n',
+      DRAFT,
+      REVIEW,
+      '  - name: draft\n    human_review: Read it.\n',
+    ],
+    [
       'a review whose instruction is quoted because of a hash',
       '  - name: draft\n    human_review: "Fix issue #3"\n',
       GATE_VIEW,

@@ -39,6 +39,8 @@ export interface StageSpec {
   agent: string;
   /** The kind of the stage: `agent`, or one that waits for a person. Left out, it is `agent`. */
   kind?: string;
+  /** The Designer has a stage with no agent picked: a gate made an agent stage. */
+  noAgent?: boolean;
   outcome?: string;
   prompt?: string;
   prompt_file?: string;

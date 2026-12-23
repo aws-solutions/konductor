@@ -2021,6 +2021,46 @@ describe('the kind of a stage', () => {
     );
   });
 
+  it('gives each kind its outputs after a change: none for a review, the answer for an input', () => {
+    const body =
+      '  - name: ship\n    agent: k-developer\n    outputs:\n      note: NOTE.md\n';
+    const { text, state } = single(body, { outputs: { note: 'NOTE.md' } });
+
+    expect(
+      textOf(run(state, { type: 'set-kind', id: 's1', kind: 'human_review' })),
+    ).toBe(
+      text.replace(
+        body,
+        '  - name: ship\n    human_review: Read the work so far and decide.\n',
+      ),
+    );
+    expect(
+      textOf(run(state, { type: 'set-kind', id: 's1', kind: 'human_input' })),
+    ).toBe(
+      text.replace(
+        body,
+        '  - name: ship\n    human_input: Answer the questions.\n    outputs:\n      answer: ship.md\n',
+      ),
+    );
+  });
+
+  it('changes the kind of a gate that was added in the same draft', () => {
+    const added = run(loaded(), {
+      type: 'insert',
+      index: 3,
+      agent: 'human_review',
+    });
+    const asInput = run(added, {
+      type: 'set-kind',
+      id: 's4',
+      kind: 'human_input',
+    });
+
+    expect(textOf(asInput)).toBe(
+      `${TEXT}  - name: review-1\n    human_input: Answer the questions.\n    outputs:\n      answer: review-1.md\n`,
+    );
+  });
+
   it('says why a stage laid out in a way the writer cannot change cannot be given another kind', () => {
     const { state } = single('  - name: ship\n    prompt: Hi.\n', {
       agent: '',
