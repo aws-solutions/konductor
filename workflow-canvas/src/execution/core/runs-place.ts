@@ -129,7 +129,7 @@ export function openedState(
   // The stage the run is at says whether it waits for a person, as the list is read again only when a run ends.
   if (
     progress?.running !== undefined &&
-    (row === undefined || row.status === 'running')
+    (row === undefined ? progress.waiting === true : row.status === 'running')
   ) {
     return {
       word: rowStateWord({

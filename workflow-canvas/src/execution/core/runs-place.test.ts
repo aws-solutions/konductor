@@ -181,6 +181,15 @@ describe('openedState', () => {
     ).toEqual({ word: 'Running', token: 'running' });
   });
 
+  it('has no word for a running stage when the list has no row, and says a run waits when it does', () => {
+    expect(
+      openedState(progress({ running: 'review' }), undefined),
+    ).toBeUndefined();
+    expect(
+      openedState(progress({ running: 'review', waiting: true }), undefined),
+    ).toEqual({ word: 'Waiting for a person', token: 'running' });
+  });
+
   it('keeps the word of the list for a run that is over, whatever stage its events still show at work', () => {
     expect(
       openedState(

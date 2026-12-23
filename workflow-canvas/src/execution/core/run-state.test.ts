@@ -368,4 +368,32 @@ describe('applyRunState', () => {
       expect(read.stages[1]).not.toHaveProperty('waitEndsAt');
     }
   });
+
+  it('does not carry the wait of a pass over to a later pass that a read reports', () => {
+    const ends = '2026-10-24T05:12:05Z';
+    const waiting = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ends,
+      },
+    ]);
+
+    const read = applyRunState(
+      waiting,
+      stateOf({
+        stages: {
+          draft: { status: 'passed' },
+          review: { status: 'running', iteration: 2 },
+        },
+      }),
+    );
+
+    expect(read.stages[1]).toMatchObject({ status: 'running', iteration: 2 });
+    expect(read.stages[1]).not.toHaveProperty('waiting');
+    expect(read.stages[1]).not.toHaveProperty('waitEndsAt');
+  });
 });

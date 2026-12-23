@@ -76,16 +76,21 @@ function samePaths(
 // The gate fields a read of the run reports. A stage that the events already say is waiting stays waiting when a
 // read taken just before the wait began says only `running`.
 function gateOf(stage: FollowedStage, reported: RunStageState): GateFields {
+  // A read that is on a later pass says nothing of the wait of the pass before it.
+  const samePass = (reported.iteration ?? 1) <= (stage.iteration ?? 1);
   const keepWait =
     reported.status === 'running' &&
     stage.status === 'running' &&
     reported.waiting === undefined &&
-    stage.waiting === true;
+    stage.waiting === true &&
+    samePass;
   const waiting = reported.waiting === true || keepWait;
   // A read that gives no end keeps the one the events gave a stage that goes on waiting.
   const waitEndsAt =
     reported.waitEndsAt ??
-    (waiting && stage.waiting === true ? stage.waitEndsAt : undefined);
+    (waiting && stage.waiting === true && samePass
+      ? stage.waitEndsAt
+      : undefined);
   return {
     ...(reported.kind === undefined ? {} : { kind: reported.kind }),
     ...(waiting ? { waiting: true as const } : {}),
