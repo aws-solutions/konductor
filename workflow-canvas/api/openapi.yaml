@@ -5034,8 +5034,9 @@ components:
         (slice 5), so a client that builds the form of a stage from this never
         offers a kind that the build refuses with `NOT_SUPPORTED_BY_THIS_BUILD`.
         For each kind of stage, the keys of a stage that a client shows or
-        edits, in the order of the table under **Workflow text**, with what
-        each takes. A client can build the form of a stage from it. It is the same for
+        edits, in the order of the table under **Workflow text** (the key of a
+        gate kind comes right after `name`, where `agent` is for an agent
+        stage), with what each takes. A client can build the form of a stage from it. It is the same for
         every text, so it is there when `view` is `null` too. A later version
         may add kinds and keys, and a client leaves a key it does not know as
         it is in the text.

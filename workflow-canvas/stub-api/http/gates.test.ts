@@ -454,7 +454,7 @@ describe('a human_input gate', () => {
     );
   });
 
-  it('is 422 for a missing question, an unknown one, a refused text and a note', async () => {
+  it('is 422 for a missing question, an unknown one and a refused text', async () => {
     const runId = await start(stub());
     for (const body of [
       { answers: { area: 'the cli' } },
@@ -478,6 +478,22 @@ describe('a human_input gate', () => {
 
 describe('a rejected review in a loop', () => {
   const stub = useStub(options(LOOP));
+
+  it('is 422 for a note on a review that has no note path, and the review keeps waiting', async () => {
+    const runId = await start(stub());
+    stub().clock.advance(DEFAULT_STAGE_MS);
+    expectError(
+      await answer(stub(), runId, 'approve', {
+        decision: 'approve',
+        note: 'x',
+      }),
+      422,
+      'bad_answer',
+    );
+    expect((await runOf(stub(), runId)).stages['approve']?.status).toBe(
+      'waiting',
+    );
+  });
 
   it('repeats the body with loop_repeat and a pass list, and passes on the next approve', async () => {
     const runId = await start(stub());
