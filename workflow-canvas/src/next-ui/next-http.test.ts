@@ -2561,4 +2561,37 @@ describe('createNextPorts, a run that waits for a person', () => {
       ),
     ).rejects.toMatchObject({ status: 409, code: 'not_waiting' });
   });
+
+  it('rejects with status 0 when the post gets no answer', async () => {
+    const fetchFn = vi.fn(() =>
+      Promise.reject(new TypeError('network error')),
+    ) as unknown as typeof fetch;
+
+    await expect(
+      createNextPorts(TOKEN, { fetchFn }).answerStage(
+        RUN_ID,
+        'scope',
+        { answers: { area: 'x' } },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ status: 0 });
+  });
+
+  it('tells the page when the answer is refused for a session that is gone', async () => {
+    const { fetchFn } = serverOf({
+      status: 401,
+      body: { error: 'The session is gone.' },
+    });
+    const lost = vi.fn();
+
+    await expect(
+      createNextPorts(TOKEN, { fetchFn, onSessionLost: lost }).answerStage(
+        RUN_ID,
+        'approve',
+        { decision: 'approve' },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ status: 401 });
+    expect(lost).toHaveBeenCalledTimes(1);
+  });
 });
