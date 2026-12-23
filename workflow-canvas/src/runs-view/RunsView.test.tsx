@@ -224,6 +224,15 @@ describe('RunsView, the list', () => {
     expect(rows[1]?.textContent).toContain('Passed');
   });
 
+  it('says a run that waits for a person waits, and offers no Resume for it', () => {
+    drawn({ runs: [{ ...RUNS[1]!, waiting: true }] });
+
+    expect(screen.getByTestId('runs-row').textContent).toContain(
+      'Waiting for a person',
+    );
+    expect(screen.queryByRole('button', { name: /^Resume/ })).toBeNull();
+  });
+
   it('says where the duration is when the list does not carry it', () => {
     drawn();
 
