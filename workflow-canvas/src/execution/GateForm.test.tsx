@@ -245,7 +245,7 @@ describe('GateForm, a review', () => {
 });
 
 describe('GateForm, what happens around an answer', () => {
-  it('sends once for a second click while the first is on its way, and stays read-only after it', async () => {
+  it('sends once for a second click while the first is on its way, and again for none once it is taken', async () => {
     let finish: () => void = () => undefined;
     const answer = vi.fn<GatePorts['answer']>(
       () => new Promise<void>((resolve) => (finish = resolve)),
@@ -262,12 +262,10 @@ describe('GateForm, what happens around an answer', () => {
     await waitFor(() =>
       expect(screen.getByTestId('run-gate-status').textContent).toBe(GATE_SENT),
     );
-    expect(
-      (screen.getByTestId('run-gate-approve') as HTMLButtonElement).disabled,
-    ).toBe(true);
-    expect(
-      (screen.getByTestId('run-gate-reject') as HTMLButtonElement).disabled,
-    ).toBe(true);
+    // A button the answer was taken from stays where the keyboard is, and sends nothing a second time.
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+    fireEvent.click(screen.getByTestId('run-gate-reject'));
+    expect(answer).toHaveBeenCalledTimes(1);
   });
 
   it('shows the sentence of the server for a lost session, not the one for a post that got no answer', async () => {

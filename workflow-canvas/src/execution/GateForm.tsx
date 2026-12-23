@@ -65,7 +65,7 @@ export function GateForm({
   });
   const timeLeft = gateTimeLeft(stage.waitEndsAt, nowMs);
   const text = statusText(send);
-  // A button that is only busy keeps the keyboard where it was; one that has been answered is off.
+  // No button is turned off by an answer, so the keyboard stays where it was; `submit` sends nothing a second time.
   const sending = send.kind === 'sending';
   const sent = send.kind === 'sent';
   return (
@@ -118,7 +118,6 @@ export function GateForm({
                   variant="primary"
                   data-testid="run-gate-approve"
                   loading={sending}
-                  disabled={sent}
                   onClick={() => submit(reviewAnswer(gate, 'approve', note))}
                 >
                   Approve
@@ -126,7 +125,6 @@ export function GateForm({
                 <Button
                   data-testid="run-gate-reject"
                   loading={sending}
-                  disabled={sent}
                   onClick={() => submit(reviewAnswer(gate, 'reject', note))}
                 >
                   Reject
@@ -159,7 +157,7 @@ export function GateForm({
                   variant="primary"
                   data-testid="run-gate-send"
                   loading={sending}
-                  disabled={sent || !hasQuestions(gate)}
+                  disabled={!hasQuestions(gate)}
                   onClick={() => submit(inputAnswer(gate, answers))}
                 >
                   Send
