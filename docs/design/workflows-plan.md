@@ -1439,7 +1439,7 @@ the release-binary test asserts slice 4 until 5n.
   `getStageOutput` of a gate, `stopRun` and `resumeRun` that read `waiting` as `running`, `waiting`, `kind` on every run stage and the fields of a waiting stage (`instruction`, `outcome`, questions, note path) in `getRun`, `waiting` in `getRunEvents` and
   `listRuns`, the capability.
 - **Needs:** 5e, 5h, 5i.
-- **Tests:** the stub suite against the real server, with `kind` added to `RunStage.required` in the contract and the `AGENT_KIND` allowance removed from the test harness (the schema leaves `kind` optional until the real server sends it), and a test that the route takes an answer only from the server
+- **Tests:** the stub suite against the real server, with `kind` added to `RunStage.required` in the contract (the schema leaves it optional until the real server sends it) and the `AGENT_KIND` allowance removed from the test harness, and `build` taken out of `STUB_ONLY` so that the gate cases run against the real server and no skip of them stays, and a test that the route takes an answer only from the server
   that started the run, and a stop that lands while an answer is in flight answers 409 `not_waiting` and leaves no file.
 - **Demo:** `curl` on a run served by `flow view` shows the waiting stage and takes an answer.
 

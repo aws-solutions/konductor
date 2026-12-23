@@ -607,7 +607,7 @@ a workflow with a gate. A release is at slice 4, which names those keys and does
 for an answer, and the stub keeps the wait of 60 minutes on its own clock. To see it, start the stub with
 `STUB_BUILD=5 STUB_WORKFLOW=gated npm run stub`, start a run with `POST /api/run`, read the run until the stage `approve` is
 `waiting`, and answer it with `POST /api/runs/{id}/stages/approve/answer` and `{ "decision": "approve" }`. A value that is
-not a slice stops the command with a one-line error.
+not a slice from 1 to 5 stops the command with a one-line error.
 
 `STUB_WITHOUT` takes operations out of the `capabilities` of the session, as a
 comma separated list of `operationId`s, to show the page against a server that

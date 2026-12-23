@@ -3795,7 +3795,8 @@ paths:
         It is kept out of every message, event and log of the run.
 
         The checks come in this order: the body, which has neither shape, or
-        both, or a key this document does not name (400 `bad_request`), the
+        both, or a key this document does not name, or a value of another
+        type, or a text with a lone surrogate (400 `bad_request`), the
         run and the stage (404 `not_found`, for a malformed id as well), the
         server that started the run (403 `not_this_server`), that the stage is
         a gate that is waiting (409 `not_waiting`), that the body has the shape

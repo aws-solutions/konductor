@@ -142,7 +142,7 @@ const SKIPS: Skip[] = [
     why: 'a script of the fake harness has no way to ask for a stop, which a marker in the run folder does, and the Rust tests make one',
   },
   {
-    test: /^(a gate that waits|the answer route|a human_input gate|a rejected review in a loop|a gate in a run that another program started) > /,
+    test: /^(a gate that waits|the answer route|a human_input gate|a rejected review in a loop|a gate in a run that another program started|a stub at slice 5|a gate that a resume keeps|GET \/api\/workflow of a stub that reads slice 5) > /,
     why: GATES_NOT_SERVED,
   },
   {
