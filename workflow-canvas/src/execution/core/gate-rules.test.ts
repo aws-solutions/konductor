@@ -53,31 +53,30 @@ describe('the table of gate fields', () => {
   describe.each(Object.entries<GateRow>(GATE_TABLE))(
     'the row of %s',
     (_, row) => {
-      const FIELDS = (Object.keys(row) as GateField[]).filter(Boolean);
+      const rowFields = Object.keys(row) as GateField[];
       const base = Object.fromEntries(
-        FIELDS.filter((name) => row[name] === 'required').map((name) => [
-          name,
-          GOOD[name],
-        ]),
+        rowFields
+          .filter((name) => row[name] === 'required')
+          .map((name) => [name, GOOD[name]]),
       );
 
       it('keeps to a stage with every required field', () => {
         expect(fitsRow(row, base)).toBe(true);
       });
 
-      it.each(FIELDS)('says what a missing %s means', (name) => {
+      it.each(rowFields)('says what a missing %s means', (name) => {
         expect(fitsRow(row, { ...base, [name]: undefined })).toBe(
           row[name] !== 'required',
         );
       });
 
-      it.each(FIELDS)('says what a good %s means', (name) => {
+      it.each(rowFields)('says what a good %s means', (name) => {
         expect(fitsRow(row, { ...base, [name]: GOOD[name] })).toBe(
           row[name] !== 'forbidden',
         );
       });
 
-      it.each(FIELDS)('refuses a %s of the wrong form', (name) => {
+      it.each(rowFields)('refuses a %s of the wrong form', (name) => {
         for (const bad of BAD[name]) {
           expect(fitsRow(row, { ...base, [name]: bad })).toBe(false);
         }

@@ -232,6 +232,43 @@ describe('RunsView, the list', () => {
     );
   });
 
+  const liveWaiting = (): LiveRun => {
+    const run = applyRunEvents(startFollowing(['draft', 'review']), [
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+      {
+        seq: 2,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: '2026-10-24T05:12:05Z',
+      },
+    ]);
+    return liveRunOf({
+      run,
+      progress: runProgress(run, { startedAt: 0 }, () => 65_000),
+    });
+  };
+
+  it('says a listed running run waits when the run it follows waits', () => {
+    drawn({ live: liveWaiting() });
+
+    expect(screen.getAllByTestId('runs-row')[0]?.textContent).toContain(
+      'Waiting for a person',
+    );
+  });
+
+  it('says a listed waiting run runs when the run it follows has moved on', () => {
+    drawn({
+      live: liveRunOf(),
+      runs: [RUNS[0]!, { ...RUNS[1]!, waiting: true }],
+    });
+
+    const first = screen.getAllByTestId('runs-row')[0]?.textContent ?? '';
+    expect(first).toContain('Running');
+    expect(first).not.toContain('Waiting for a person');
+  });
+
   it('says where the duration is when the list does not carry it', () => {
     drawn();
 
