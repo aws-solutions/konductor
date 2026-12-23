@@ -15,7 +15,12 @@ import {
 } from '../run-client/poll-run';
 import { GateForm } from './GateForm';
 import { NOTHING_HELD, type GateHeld } from './core/gate-form';
-import { GATE_MAYBE_SENT, GATE_NOT_OPEN, GATE_SENT } from './core/gate-form';
+import {
+  GATE_MAYBE_SENT,
+  GATE_NOT_OPEN,
+  GATE_READ_FAILED,
+  GATE_SENT,
+} from './core/gate-form';
 import type { FollowedStage, GateFields } from './core/run-follow';
 import { GATE_READ_MS, type GatePorts } from './use-gate-answer';
 
@@ -392,30 +397,46 @@ describe('GateForm, what happens around an answer', () => {
     expect(waits).toHaveLength(0);
   });
 
-  it('says why the run could not be read for what the gate asks', async () => {
+  const WAITING_ONLY = {
+    name: 'approve',
+    status: 'running',
+    console: [],
+    dropped: false,
+    waiting: true,
+    waitEndsAt: ENDS,
+  } as FollowedStage;
+
+  it('shows the sentence of the server for a read that failed, and reads again', async () => {
     const read = vi.fn<GatePorts['readRunState']>(() =>
       Promise.resolve({
         ok: false,
-        status: 401,
-        message: 'The server does not know this session.',
+        status: 500,
+        message: 'The server failed.',
       } as unknown as RunStateReply),
     );
-    const { ports } = portsOf({ read });
-    drawn(
-      {
-        name: 'approve',
-        status: 'running',
-        console: [],
-        dropped: false,
-        waiting: true,
-        waitEndsAt: ENDS,
-      } as FollowedStage,
-      ports,
-    );
+    const { ports, waits } = portsOf({ read });
+    drawn(WAITING_ONLY, ports);
 
     await waitFor(() =>
       expect(screen.getByTestId('run-gate-reading').textContent).toBe(
-        'The server does not know this session.',
+        'The server failed.',
+      ),
+    );
+    await waitFor(() => expect(waits).toHaveLength(1));
+    act(() => waits[0]?.());
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+  });
+
+  it('says it could not read when the read throws', async () => {
+    const read = vi.fn<GatePorts['readRunState']>(() =>
+      Promise.reject(new Error('boom')),
+    );
+    const { ports } = portsOf({ read });
+    drawn(WAITING_ONLY, ports);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-reading').textContent).toBe(
+        GATE_READ_FAILED,
       ),
     );
   });

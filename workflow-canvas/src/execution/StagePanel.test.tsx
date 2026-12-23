@@ -49,7 +49,9 @@ function renderPanel({
   ofThisRun = true,
   gate,
   readStageOutput,
+  stageInput,
 }: {
+  stageInput?: ComponentProps<typeof StagePanel>['stageInput'];
   gate?: GatePanelPorts;
   readStageOutput?: ComponentProps<typeof StagePanel>['readStageOutput'];
   stage?: FollowedStage;
@@ -81,6 +83,7 @@ function renderPanel({
       spans={spans}
       nowMs={nowMs}
       gate={gate}
+      stageInput={stageInput}
       readStageOutput={readStageOutput}
       rows={stageRows(
         [
@@ -112,8 +115,7 @@ const tab = (name: string) => screen.getByRole('tab', { name });
 const panel = (name: string) => screen.getByRole('tabpanel', { name });
 
 describe('StagePanel', () => {
-  it('shows the form of a gate that waits in place of its output, and reads no output for it', () => {
-    const readStageOutput = vi.fn();
+  it('shows the form of a gate that waits in place of the typed-message box', () => {
     const gate: GatePanelPorts = {
       answer: vi.fn(() => Promise.resolve()),
       readRunState: vi.fn(),
@@ -122,22 +124,51 @@ describe('StagePanel', () => {
       hold: () => undefined,
       onLeave: () => undefined,
     };
-    renderPanel({
-      stage: stageOf({
-        waiting: true,
-        kind: 'human_review',
-        answerOpen: true,
-        instruction: 'Look at it.',
-        waitEndsAt: 100_000,
-      }),
-      gate,
-      readStageOutput,
+    const typed: WorkflowView = {
+      ...HELLO_VIEW,
+      stages: HELLO_VIEW.stages.map((stage) =>
+        stage.name === 'draft' ? { ...stage, typed_input: true } : stage,
+      ),
+    };
+    const stageInput = {
+      send: vi.fn(() => Promise.resolve(0)),
+      readRunState: vi.fn(),
+      scheduler: { wait: () => Promise.resolve() },
+    };
+    const waiting = stageOf({
+      waiting: true,
+      kind: 'human_review',
+      answerOpen: true,
+      instruction: 'Look at it.',
+      waitEndsAt: 100_000,
     });
+    // The same stage and recipe show the box when no gate waits for the person.
+    const { unmount } = renderPanel({
+      stage: stageOf(),
+      workflow: typed,
+      stageInput,
+    });
+    expect(screen.getByTestId('run-stage-input')).toBeTruthy();
+    unmount();
+
+    renderPanel({ stage: waiting, workflow: typed, stageInput, gate });
 
     expect(screen.getByTestId('run-gate-form')).toBeTruthy();
     expect(screen.getByTestId('run-gate-approve')).toBeTruthy();
     expect(screen.queryByTestId('run-stage-input')).toBeNull();
-    expect(readStageOutput).not.toHaveBeenCalled();
+  });
+
+  it('shows no agent or harness line for a gate, which has no agent', () => {
+    const gateView: WorkflowView = {
+      ...HELLO_VIEW,
+      stages: HELLO_VIEW.stages.map((stage) =>
+        stage.name === 'draft' ? { ...stage, agent: '' } : stage,
+      ),
+    };
+
+    const { container } = renderPanel({ workflow: gateView });
+
+    expect(container.querySelector('.wf-stage-agent-line')).toBeNull();
   });
 
   it('draws a waiting stage as before when the server has no answer call', () => {
