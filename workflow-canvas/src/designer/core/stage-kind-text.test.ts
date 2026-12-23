@@ -292,6 +292,13 @@ stages:
       '  - name: draft\n    human_review: Read it.\n',
     ],
     [
+      'outputs whose names are quoted because plain text cannot hold them',
+      '  - name: draft\n    agent: k-developer\n    outputs:\n      "no": NO.md\n      note: NOTE.md\n',
+      DRAFT,
+      REVIEW,
+      '  - name: draft\n    human_review: Read it.\n',
+    ],
+    [
       'a done_when list of quoted ids',
       '  - name: draft\n    agent: k-developer\n    done_when: ["2fa", "no"]\n',
       DRAFT,

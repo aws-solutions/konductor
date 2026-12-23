@@ -308,6 +308,8 @@ const ID_LIST = new RegExp(String.raw`^\[(?:${ID_ITEM}(?:, ${ID_ITEM})*)?\]$`);
 // The one-line map that the Designer writes for the outputs of a stage: `{a: A.md, b: "B #1.md"}`.
 const PAIR = String.raw`(?:[\w.-]+|"(?:[^"\\]|\\.)*"): (?:[^\s#&*!|>[{"'%@\`,}-][^,}#]*|"(?:[^"\\]|\\.)*")`;
 const FLOW_MAP = new RegExp(String.raw`^\{(?:${PAIR}(?:, ${PAIR})*)?\}$`);
+// A row under `outputs`: the name, quoted when plain text cannot hold it, and its colon.
+const OUTPUT_ROW = /^(?:[\w.-]+|"(?:[^"\\]|\\.)*"):[ \t]+/;
 const simpleValue = (value: string) =>
   (PLAIN_VALUE.test(value) && !value.includes(': ')) ||
   QUOTED_VALUE.test(value) ||
@@ -327,8 +329,8 @@ function understood(item: Item, column: number): boolean {
         EMPTY_FLOW.test(row) ||
         (under === 'outputs' && FLOW_MAP.test(row)) ||
         (under === 'outputs' &&
-          /^[\w.-]+:[ \t]+/.test(row) &&
-          simpleValue(row.replace(/^[\w.-]+:[ \t]+/, '').trimEnd())) ||
+          OUTPUT_ROW.test(row) &&
+          simpleValue(row.replace(OUTPUT_ROW, '').trimEnd())) ||
         (under === 'done_when' &&
           /^-[ \t]+/.test(row) &&
           simpleValue(row.replace(/^-[ \t]+/, '').trimEnd()));
