@@ -1495,9 +1495,9 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5m: End to end on the real server
 
-- **Adds:** Playwright cases against the real server and the fake harness, and the canvas README text.
+- **Adds:** Playwright cases against the real server and the fake harness, and the canvas README text, and a server fix: a run read whose kept workflow copy cannot be read sends every stage as `agent`, so a waiting stage has no gate fields and the page refuses the read.
 - **Needs:** 5h, 5j, 5k2, 5l3.
-- **Tests:** approve; reject and repeat; answer an input and read the file; stop while waiting. A run read when the kept workflow copy cannot be read sends every stage as `agent`, so a waiting stage has no gate fields and the page refuses the read; the server is to send them.
+- **Tests:** approve; reject and repeat; answer an input and read the file; stop while waiting.
 - **Demo:** the example file runs from the canvas with a person at each gate.
 
 ### 5n: Release
