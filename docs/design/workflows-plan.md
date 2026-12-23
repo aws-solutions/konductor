@@ -1481,14 +1481,14 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5l2: The waiting form
 
-- **Adds:** the waiting-for-you mark and form in the Execution tab for each kind (Approve and Reject with a note, one field for each question), its answer call, a read of the run while a stage waits on the event stream (the events carry only `wait_ends_at`, so the form's fields come from that read), the time left of the 60 minutes, and a line that says where to answer when `answer_open` is false. A waiting gate reads as `running`, so the typed-message box and the output read are not offered for a gate.
+- **Adds:** the waiting-for-you mark and form in the Execution tab for each kind (Approve and Reject with a note, one field for each question), its answer call, a read of the run while a stage waits on the event stream (the events carry only `wait_ends_at`, so the form's fields come from that read), the time left of the 60 minutes, and a line that says where to answer when `answer_open` is false. A waiting gate reads as `running`, so the typed-message box and the output read are not offered for a gate. The panel of a gate shows no agent or harness line.
 - **Needs:** 5l1.
 - **Tests:** Playwright on the stub: after an answer the Execution tab shows the gate `passed` and the next stage `running`, approve, reject with a note, fill and send an input, a refused answer shown, and a stage that times out. Real screenshots of the Execution tab, light and dark, go in the pull request.
 - **Demo:** you can answer a waiting stage in the canvas.
 
 ### 5l3: How a gate ends
 
-- **Adds:** a gate blocked with `SESSION_FAILED` showing its `detail`, or one plain gate sentence, in place of the `SESSION_FAILED` sentence, a rejected earlier pass in the pass list, and one plain sentence each for `REJECTED` and `NEEDS_PERSON`. The card of a gate in the Run view takes the person mark and shows no agent or harness.
+- **Adds:** a gate blocked with `SESSION_FAILED` showing its `detail`, or one plain gate sentence, in place of the `SESSION_FAILED` sentence, a rejected earlier pass in the pass list, and one plain sentence each for `REJECTED` and `NEEDS_PERSON`. The card of a gate in the drawing takes the person icon and shows no agent or harness.
 - **Needs:** 5l2.
 - **Tests:** Playwright on the stub: a rejected review shows its sentence and its pass, a gate that needs a person shows its sentence, and a failed gate shows its detail. Real screenshots go in the pull request.
 - **Demo:** you can read why a gate stopped the run.

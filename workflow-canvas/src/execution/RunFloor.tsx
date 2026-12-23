@@ -164,6 +164,7 @@ export function RunFloor({
 }) {
   const [picked, setPicked] = useState<string>();
   // The form's typed text and answer state, kept here so a pick of another stage does not lose them.
+  const [focusBump, setFocusBump] = useState(0);
   const [gateHeld, setGateHeld] = useState<Readonly<Record<string, GateHeld>>>(
     {},
   );
@@ -172,15 +173,17 @@ export function RunFloor({
       gate && {
         ...gate,
         held: gateHeld,
-        hold: (key, patch) =>
+        hold: (key, patch) => {
+          // The form goes once the stage stops waiting, so the keyboard is taken to the panel's heading.
+          if (patch.send?.kind === 'sent') setFocusBump((bump) => bump + 1);
           setGateHeld((held) => ({
             ...held,
             [key]: { ...(held[key] ?? NOTHING_HELD), ...patch },
-          })),
+          }));
+        },
       },
     [gate, gateHeld],
   );
-  const [focusBump, setFocusBump] = useState(0);
   // The chosen tab is held here, above the panel: with no stage picked the
   // panel follows the stage at work, so someone who opened YAML to read a
   // stage would otherwise have to choose it again at each stage.

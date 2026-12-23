@@ -23,6 +23,9 @@ export const NOTHING_HELD: GateHeld = {
   send: { kind: 'idle' },
 };
 
+/** The wait of a gate: 60 minutes. */
+const GATE_WAIT_MS = 60 * 60 * 1000;
+
 export const GATE_SENDING = 'Sending.';
 export const GATE_SENT = 'Sent. The gate has taken the answer.';
 
@@ -48,7 +51,7 @@ export function gateTimeLeft(
   if (endsAt === undefined) return undefined;
   return endsAt <= nowMs
     ? 'The time is up. The run decides what happens next.'
-    : `Time left ${formatElapsed(endsAt - nowMs)}`;
+    : `Time left ${formatElapsed(Math.min(endsAt - nowMs, GATE_WAIT_MS))}`;
 }
 
 /**

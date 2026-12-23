@@ -397,6 +397,52 @@ describe('GateForm, what happens around an answer', () => {
 });
 
 describe('GateForm, an input', () => {
+  it('keeps the typed texts after a refusal, and makes the fields read-only once the answer is taken', async () => {
+    const answer = vi
+      .fn<GatePorts['answer']>()
+      .mockRejectedValueOnce(
+        new ApiError(
+          'That text has a character it refuses.',
+          422,
+          'bad_answer',
+        ),
+      )
+      .mockResolvedValueOnce(undefined);
+    const { ports } = portsOf({ answer });
+    drawn(stageOf(INPUT), ports);
+    typed('area', 'The CLI.');
+
+    fireEvent.click(screen.getByTestId('run-gate-send'));
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-status').textContent).toBe(
+        'That text has a character it refuses.',
+      ),
+    );
+    expect((screen.getByLabelText('area') as HTMLTextAreaElement).value).toBe(
+      'The CLI.',
+    );
+    fireEvent.click(screen.getByTestId('run-gate-send'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-status').textContent).toBe(GATE_SENT),
+    );
+    expect(
+      (screen.getByLabelText('area') as HTMLTextAreaElement).readOnly,
+    ).toBe(true);
+  });
+
+  it('says a text is too long before it is sent, and turns Send off until it is short', () => {
+    const { ports } = portsOf();
+    drawn(stageOf(INPUT), ports);
+
+    typed('limit', 'x'.repeat(2049));
+
+    expect(screen.getByText('Use at most 2048 characters.')).toBeTruthy();
+    expect(
+      (screen.getByTestId('run-gate-send') as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
   it('shows one field for each question with its path, and sends an empty text as an answer', async () => {
     const { ports, answer } = portsOf();
     drawn(stageOf(INPUT), ports);
