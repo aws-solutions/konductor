@@ -2438,6 +2438,7 @@ describe('createNextPorts, a run that waits for a person', () => {
     ['an empty list of questions', { questions: [] }],
     ['no wait end', { wait_ends_at: undefined }],
     ['no kind', { kind: undefined }],
+    ['a kind it does not know', { kind: 'bogus' }],
     ['an agent kind', { kind: 'agent' }],
     ['no answer_open', { answer_open: undefined }],
     ['no instruction', { instruction: undefined }],

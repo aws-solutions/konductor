@@ -25,9 +25,13 @@ const OUTPUT_NAME = /^[a-z][a-z0-9-]{0,63}$/;
 const PATH =
   /^(?![A-Za-z]:)(?!\/)(?:(?!\.{1,2}(?:\/|$))[^\\/\x00-\x1f\x7f-\x9f]+)(?:\/(?!\.{1,2}(?:\/|$))[^\\/\x00-\x1f\x7f-\x9f]+)*$/;
 
+// A length of the contract counts Unicode code points, not UTF-16 units.
 function text(max: number): (value: unknown) => boolean {
-  return (value) =>
-    typeof value === 'string' && value.length >= 1 && value.length <= max;
+  return (value) => {
+    if (typeof value !== 'string') return false;
+    const length = [...value].length;
+    return length >= 1 && length <= max;
+  };
 }
 
 function questionsOk(value: unknown): boolean {
@@ -108,6 +112,13 @@ export const GATE_TABLE = {
     note_path: 'forbidden',
   },
 } as const satisfies Record<string, GateRow>;
+
+/** The kinds of a stage, as `StageKind` has them. */
+export const STAGE_KINDS: readonly string[] = [
+  'agent',
+  'human_review',
+  'human_input',
+];
 
 /** The row for a stage of a read: a waiting stage must be a gate, and only a gate waits. */
 export function stageRow(waiting: boolean, kind: unknown): GateRow | undefined {

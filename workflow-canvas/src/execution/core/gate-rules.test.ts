@@ -20,8 +20,8 @@ const GOOD: Record<GateField, unknown> = {
 const BAD: Record<GateField, unknown[]> = {
   wait_ends_at: ['soon', 4, '2026-13-24T05:12:05Z'],
   answer_open: ['yes', 1],
-  instruction: ['', 4, 'x'.repeat(2049)],
-  outcome: ['', 4, 'x'.repeat(301)],
+  instruction: ['', 4, 'x'.repeat(2049), '\u{1F600}'.repeat(2049)],
+  outcome: ['', 4, 'x'.repeat(301), '\u{1F600}'.repeat(301)],
   questions: [
     'area',
     [],
@@ -78,6 +78,11 @@ describe('the table of gate fields', () => {
         expect(fitsRow(row, { ...base, [name]: bad })).toBe(false);
       }
     });
+  });
+
+  it('counts the length of a text in code points', () => {
+    expect(GATE_FIELD_OK.instruction('\u{1F600}'.repeat(2048))).toBe(true);
+    expect(GATE_FIELD_OK.outcome('\u{1F600}'.repeat(300))).toBe(true);
   });
 
   it('gives a row to a gate that waits, and to no other kind', () => {

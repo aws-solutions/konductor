@@ -54,6 +54,7 @@ import type {
 import type { ReadStageOutput } from '../execution/core/stage-output';
 import { timestampMs } from '../execution/core/timestamp';
 import {
+  STAGE_KINDS,
   fitsRow,
   gateFieldsOfRow,
   stageRow,
@@ -568,7 +569,7 @@ function gateFieldsOf(
   const kind = fields.kind;
   const row = stageRow(waiting, kind);
   if (
-    (kind !== undefined && (typeof kind !== 'string' || kind === '')) ||
+    (kind !== undefined && !STAGE_KINDS.includes(kind as string)) ||
     row === undefined ||
     !fitsRow(row, fields)
   ) {
