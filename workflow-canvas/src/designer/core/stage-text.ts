@@ -389,7 +389,15 @@ function switched(
   const blocks = keyBlocks(item, column);
   const own = blocks.find((block) => block.key === (was ?? 'agent'));
   if (!own) return CANNOT_EDIT.missing(was ?? 'agent', before.name);
-  if (own.from === item.lead || !understood(item, column)) {
+  // A key that the change adds is already in the stage: two of it would be written.
+  const doubled = blocks.some(
+    (block) =>
+      block !== own &&
+      (block.key === 'agent' ||
+        block.key === 'human_review' ||
+        block.key === 'human_input'),
+  );
+  if (doubled || own.from === item.lead || !understood(item, column)) {
     return CANNOT_EDIT.kind(before.name);
   }
   const dropped = new Set<number>();

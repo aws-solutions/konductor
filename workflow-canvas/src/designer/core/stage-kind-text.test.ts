@@ -416,6 +416,18 @@ stages:
       REVIEW,
     ],
     [
+      'a gate that also has an agent key',
+      '  - name: draft\n    human_review: Look\n    agent: k-developer\n',
+      GATE_VIEW,
+      AGENT_BACK,
+    ],
+    [
+      'an agent that also has a gate key',
+      '  - name: draft\n    agent: k-developer\n    human_input: Look\n',
+      DRAFT,
+      REVIEW,
+    ],
+    [
       'an item written as a flow map',
       '  - {name: draft, agent: k-developer}\n',
       DRAFT,

@@ -2193,6 +2193,62 @@ describe('the kind of a stage', () => {
     }
   });
 
+  it('writes the loop keys of a stage made a review, with a block prompt and a CRLF file', () => {
+    const text = `${HELLO_TEXT.split('stages:')[0]}stages:\r\n  - name: draft\r\n    agent: k-developer\r\n  - name: ship\r\n    agent: k-developer\r\n    prompt: |\r\n      a\r\n      b\r\n    on_fail: draft\r\n    max_iterations: 3\r\n    on_exhausted: continue\r\n`;
+    const state = openDocument({
+      ...HELLO_DOCUMENT,
+      text,
+      view: {
+        ...HELLO_VIEW,
+        stages: [
+          { name: 'draft', kind: 'agent', agent: 'k-developer' },
+          {
+            name: 'ship',
+            kind: 'agent',
+            agent: 'k-developer',
+            on_fail: 'draft',
+            max_iterations: 3,
+            on_exhausted: 'continue',
+          },
+        ] as never,
+      },
+    });
+    if (!state) throw new Error('The sample cannot be edited.');
+    const next = run(state, {
+      type: 'set-kind',
+      id: 's2',
+      kind: 'human_review',
+    });
+
+    expect(textOf(next)).toBe(
+      text
+        .replace(
+          '    agent: k-developer\r\n    prompt: |\r\n      a\r\n      b\r\n',
+          '    human_review: Read the work so far and decide.\r\n',
+        )
+        .replace('    on_exhausted: continue\r\n', ''),
+    );
+  });
+
+  it('says in the YAML tab words why a file with its stages in brackets cannot change a kind', () => {
+    const text = `${HELLO_TEXT.split('stages:')[0]}stages: [{name: ship, agent: k-developer}]\n`;
+    const state = openDocument({
+      ...HELLO_DOCUMENT,
+      text,
+      view: {
+        ...HELLO_VIEW,
+        stages: [
+          { name: 'ship', kind: 'agent', agent: 'k-developer' },
+        ] as never,
+      },
+    });
+    if (!state) throw new Error('The sample cannot be edited.');
+
+    expect(kindChangeBlocker(state, 's1', 'human_review')).toContain(
+      'YAML tab',
+    );
+  });
+
   it('says why a stage laid out in a way the writer cannot change cannot be given another kind', () => {
     const { state } = single('  - name: ship\n    prompt: Hi.\n', {
       agent: '',
