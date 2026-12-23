@@ -9,12 +9,14 @@ import {
   GATE_NOT_OPEN,
   GATE_SENDING,
   GATE_SENT,
+  GATE_TEXT_TOO_LONG,
   gateTakesAnswer,
   NOTHING_HELD,
   gateTimeLeft,
   inputAnswer,
   reviewAnswer,
   shownGateText,
+  tooLong,
   type GateSendState,
 } from './core/gate-form';
 import type { FollowedStage } from './core/run-follow';
@@ -102,6 +104,7 @@ export function GateForm({
                 <FormField
                   label="Note"
                   description={`Written to ${gate.notePath}`}
+                  errorText={tooLong(note) ? GATE_TEXT_TOO_LONG : undefined}
                 >
                   <Textarea
                     value={note}
@@ -118,6 +121,7 @@ export function GateForm({
                   variant="primary"
                   data-testid="run-gate-approve"
                   loading={sending}
+                  disabled={tooLong(note)}
                   onClick={() => submit(reviewAnswer(gate, 'approve', note))}
                 >
                   Approve
@@ -125,6 +129,7 @@ export function GateForm({
                 <Button
                   data-testid="run-gate-reject"
                   loading={sending}
+                  disabled={tooLong(note)}
                   onClick={() => submit(reviewAnswer(gate, 'reject', note))}
                 >
                   Reject
@@ -139,6 +144,11 @@ export function GateForm({
                   key={question.name}
                   label={question.name}
                   description={`Written to ${question.path}`}
+                  errorText={
+                    tooLong(answerOf(answers, question.name))
+                      ? GATE_TEXT_TOO_LONG
+                      : undefined
+                  }
                 >
                   <Textarea
                     value={answerOf(answers, question.name)}
@@ -157,7 +167,12 @@ export function GateForm({
                   variant="primary"
                   data-testid="run-gate-send"
                   loading={sending}
-                  disabled={!hasQuestions(gate)}
+                  disabled={
+                    !hasQuestions(gate) ||
+                    (gate.questions ?? []).some((question) =>
+                      tooLong(answerOf(answers, question.name)),
+                    )
+                  }
                   onClick={() => submit(inputAnswer(gate, answers))}
                 >
                   Send

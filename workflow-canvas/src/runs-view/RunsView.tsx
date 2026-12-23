@@ -67,6 +67,7 @@ import {
 } from './run-resume';
 import { useRunHarness } from './use-run-harness';
 import { useRunResume } from './use-run-resume';
+import { gateOffered } from '../execution/core/attention';
 import type { StageInputPorts } from '../execution/use-stage-input';
 import type { GatePorts } from '../execution/use-gate-answer';
 import './runs-view.css';
@@ -727,7 +728,11 @@ export function RunsView({
           stageInput={stageInput}
           // The form is offered while the run is followed: otherwise the page learns nothing of the stage.
           gate={
-            (isLive ? live.status : follow.status).kind === 'following'
+            gateOffered(
+              gate !== undefined,
+              (isLive ? live.status : follow.status).kind,
+              !over,
+            )
               ? gate
               : undefined
           }

@@ -458,6 +458,22 @@ describe('GateForm, a stage the events gave with no fields', () => {
     expect(screen.getByTestId('run-gate-approve')).toBeTruthy();
   });
 
+  it('says a text is too long before it is sent, and sends it again once it is short', async () => {
+    const { ports, answer } = portsOf();
+    drawn(stageOf(), ports);
+    const long = '\u{1F600}'.repeat(2049);
+
+    typed('Note', long);
+
+    expect(screen.getByText('Use at most 2048 characters.')).toBeTruthy();
+    expect(
+      (screen.getByTestId('run-gate-approve') as HTMLButtonElement).disabled,
+    ).toBe(true);
+    typed('Note', '\u{1F600}'.repeat(2048));
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+    await waitFor(() => expect(answer).toHaveBeenCalledTimes(1));
+  });
+
   it('does not read the run again for each key typed', async () => {
     const read = vi.fn<GatePorts['readRunState']>(() =>
       Promise.resolve(replyOf({ ...REVIEW })),

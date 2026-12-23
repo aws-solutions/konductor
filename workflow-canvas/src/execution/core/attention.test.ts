@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
-import { attentionFor, gateAttention, isWaitingStage } from './attention';
+import {
+  attentionFor,
+  gateAttention,
+  gateOffered,
+  isWaitingStage,
+} from './attention';
 import { applyRunEvents, startFollowing } from './run-follow';
 
 describe('attentionFor', () => {
@@ -84,4 +89,23 @@ describe('gateAttention', () => {
   it('names none when the page has no answer call to open it with', () => {
     expect(gateAttention(waiting, false)).toBeUndefined();
   });
+});
+
+describe('gateOffered', () => {
+  const KINDS = ['idle', 'following', 'finished', 'failed', 'session_lost'];
+
+  it.each(
+    KINDS.flatMap((kind) =>
+      [true, false].flatMap((served) =>
+        [true, false].map((going) => ({ kind, served, going })),
+      ),
+    ),
+  )(
+    'with the answer call $served, a follow that is $kind and a run going $going',
+    ({ kind, served, going }) => {
+      expect(gateOffered(served, kind, going)).toBe(
+        served && kind === 'following' && going,
+      );
+    },
+  );
 });

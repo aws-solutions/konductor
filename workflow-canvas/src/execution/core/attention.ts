@@ -57,6 +57,20 @@ export function attentionFor(
 }
 
 /**
+ * Whether a gate that waits is offered for an answer: the page has the answer call, the run is still followed (the
+ * page learns what becomes of the stage only then) and it has not ended. The mark, the notice, the announcement and the
+ * form all follow this, and nothing else decides it. That the run takes its answers elsewhere (`answer_open` false) is
+ * not part of it: the events do not say, so the form says it once it has read the stage.
+ */
+export function gateOffered(
+  answerServed: boolean,
+  followKind: string,
+  runGoing: boolean,
+): boolean {
+  return answerServed && followKind === 'following' && runGoing;
+}
+
+/**
  * The stage of a run that waits for a person, where this page has the answer call to open it with. Its words hold when
  * the run takes its answers elsewhere, which the events do not say: the form says so once it has read the stage. A
  * run that has ended has none.

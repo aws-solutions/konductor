@@ -77,6 +77,16 @@ export function answerOf(
   return Object.hasOwn(answers, name) ? (answers[name] ?? '') : '';
 }
 
+/** The longest text a person may type at a gate, in code points. */
+export const GATE_TEXT_LONGEST = 2048;
+
+export const GATE_TEXT_TOO_LONG = `Use at most ${GATE_TEXT_LONGEST} characters.`;
+
+/** Whether a text is over the longest the server takes, counted in code points as it counts them. */
+export function tooLong(text: string): boolean {
+  return [...text].length > GATE_TEXT_LONGEST;
+}
+
 /** Whether the input has a question to answer. An empty text is an answer, so no text is asked for. */
 export function hasQuestions(gate: GateFields): boolean {
   return (gate.questions ?? []).length > 0;

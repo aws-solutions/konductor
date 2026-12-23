@@ -19,6 +19,7 @@ import {
 import {
   attentionFor,
   gateAttention,
+  gateOffered,
   type Attention,
 } from '../execution/core/attention';
 import type { AnswerStage } from '../execution/core/gate-answer';
@@ -595,7 +596,11 @@ export function useRunController({
     ? undefined
     : gateAttention(
         run,
-        ports.answer !== undefined && !runFinished && !unfollowed,
+        gateOffered(
+          ports.answer !== undefined,
+          status,
+          !runFinished && !unfollowed,
+        ),
       );
   const lifecycle: RunLifecycle = {
     active: atRisk && !runFinished && !unfollowed,

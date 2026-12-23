@@ -7,6 +7,7 @@ import type { ExecutionState } from '../execution/core';
 import { RunFloor } from '../execution/RunFloor';
 import type { ReasonSentence } from '../execution/core/stage-detail';
 import type { ReadStageOutput } from '../execution/core/stage-output';
+import { gateOffered } from '../execution/core/attention';
 import type { StageInputPorts } from '../execution/use-stage-input';
 import type { GatePorts } from '../execution/use-gate-answer';
 import { TrustDialog } from '../execution/TrustDialog';
@@ -255,7 +256,15 @@ export function RunView({
         reasonSentence={reasonSentence}
         stageInput={stageInput}
         // The form is offered while the run is followed: otherwise the page learns nothing of the stage.
-        gate={controller.follow.status.kind === 'following' ? gate : undefined}
+        gate={
+          gateOffered(
+            gate !== undefined,
+            controller.follow.status.kind,
+            controller.runGoing,
+          )
+            ? gate
+            : undefined
+        }
       />
     </SpaceBetween>
   );
