@@ -36,11 +36,7 @@ import {
   RunStartUnsure,
 } from '../execution/core/ports';
 import type { RunSummaryRow } from '../execution/core/run-history';
-import {
-  isStageOutputs,
-  type GateFields,
-  type GateQuestion,
-} from '../execution/core/run-follow';
+import { isStageOutputs, type GateFields } from '../execution/core/run-follow';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import type { ReadRunWorkflow, RunWorkflowAnswer } from '../run-view/run-copy';
 import type { StopRun } from '../run-view/run-stop';
@@ -57,6 +53,11 @@ import type {
 } from '../execution/core/runs-place';
 import type { ReadStageOutput } from '../execution/core/stage-output';
 import { timestampMs } from '../execution/core/timestamp';
+import {
+  fitsRow,
+  gateFieldsOfRow,
+  stageRow,
+} from '../execution/core/gate-rules';
 import type { RunParams } from '../run-view/run-params';
 import type { ListRuns } from '../run-view/use-run-history';
 
@@ -556,87 +557,24 @@ const STAGE_STATES = [
 
 const RUN_STATES = ['running', 'waiting', 'passed', 'halted'] as const;
 
-// The questions of a waiting `human_input` stage: a name and a path each. A list that is not one is a reply this page
-// does not understand.
-function questionsOf(value: unknown): readonly GateQuestion[] {
-  // The contract asks for one to eight questions, each with a name and a path.
-  if (!Array.isArray(value) || value.length < 1 || value.length > 8) {
-    throw new ApiError(BAD_REPLY, 200);
-  }
-  return value.map((question: unknown) => {
-    if (!isObject(question)) throw new ApiError(BAD_REPLY, 200);
-    return {
-      name: wordOrFail(question.name),
-      path: wordOrFail(question.path),
-    };
-  });
-}
-
-// A text of the contract that has at least one character, as `instruction`, `outcome` and a path have.
-function wordOrFail(value: unknown): string {
-  if (typeof value !== 'string' || value === '') {
-    throw new ApiError(BAD_REPLY, 200);
-  }
-  return value;
-}
-
 // What a read of a stage says of a gate. The page reads a stage that is `waiting` as `running`, with `waiting` set.
-// A field of `kind`, `answer_open` or `wait_ends_at` of the wrong type makes the reply a bad one on any stage; the rest are read on a waiting stage only, and `waitEndsAt` is kept only while the stage waits.
+// The fields of a stage must keep to the row the contract gives its kind (see gate-rules.ts); a stage that does not
+// keep to it makes the reply a bad one.
 function gateFieldsOf(
   stage: Record<string, unknown> | undefined,
   waiting: boolean,
 ): GateFields {
-  const kind = stage?.kind;
-  const endsAt = stage?.wait_ends_at;
-  const answerOpen = stage?.answer_open;
-  const { instruction, outcome, note_path: notePath } = stage ?? {};
-  const questions = stage?.questions;
-  if (kind !== undefined && (typeof kind !== 'string' || kind === '')) {
+  const fields = stage ?? {};
+  const kind = fields.kind;
+  const row = stageRow(waiting, kind);
+  if (
+    (kind !== undefined && (typeof kind !== 'string' || kind === '')) ||
+    row === undefined ||
+    !fitsRow(row, fields)
+  ) {
     throw new ApiError(BAD_REPLY, 200);
   }
-  if (answerOpen !== undefined && typeof answerOpen !== 'boolean') {
-    throw new ApiError(BAD_REPLY, 200);
-  }
-  const ends = typeof endsAt === 'string' ? timestampMs(endsAt) : undefined;
-  if (endsAt !== undefined && ends === undefined) {
-    throw new ApiError(BAD_REPLY, 200);
-  }
-  if (waiting) {
-    // The contract gives every waiting stage `wait_ends_at`, `answer_open` and `instruction`, and a waiting `human_input` its `questions`.
-    // Only a gate waits for a person.
-    if (kind !== 'human_review' && kind !== 'human_input') {
-      throw new ApiError(BAD_REPLY, 200);
-    }
-    const needs = [endsAt, answerOpen, instruction];
-    if (kind === 'human_input') needs.push(questions);
-    if (needs.some((field) => field === undefined)) {
-      throw new ApiError(BAD_REPLY, 200);
-    }
-    if (
-      (kind === 'human_review' && questions !== undefined) ||
-      (kind === 'human_input' && notePath !== undefined)
-    ) {
-      throw new ApiError(BAD_REPLY, 200);
-    }
-  }
-  return {
-    ...(kind === undefined ? {} : { kind }),
-    ...(waiting ? { waiting: true as const } : {}),
-    ...(waiting && ends !== undefined ? { waitEndsAt: ends } : {}),
-    ...(waiting && answerOpen !== undefined ? { answerOpen } : {}),
-    ...(waiting && instruction !== undefined
-      ? { instruction: wordOrFail(instruction) }
-      : {}),
-    ...(waiting && outcome !== undefined
-      ? { outcome: wordOrFail(outcome) }
-      : {}),
-    ...(waiting && questions !== undefined
-      ? { questions: questionsOf(questions) }
-      : {}),
-    ...(waiting && notePath !== undefined
-      ? { notePath: wordOrFail(notePath) }
-      : {}),
-  };
+  return gateFieldsOfRow(fields, waiting);
 }
 
 // One stage of a run. A status this page does not know is a reply it cannot

@@ -1307,7 +1307,12 @@ describe('createNextPorts, the state of a run', () => {
     ],
     [
       'a stage state it does not know',
-      { run: { ...RUNNING.run, stages: { draft: { status: 'waiting' } } } },
+      {
+        run: {
+          ...RUNNING.run,
+          stages: { ...RUNNING.run.stages, draft: { status: 'queued' } },
+        },
+      },
     ],
     [
       'an exit code that is neither a number nor null',
@@ -2465,7 +2470,11 @@ describe('createNextPorts, a run that waits for a person', () => {
     const body = structuredClone(WAITING);
     Object.assign(body.run.stages.approve, {
       status: 'passed',
-      wait_ends_at: ENDS,
+      outputs: [],
+      answer_open: undefined,
+      instruction: undefined,
+      outcome: undefined,
+      note_path: undefined,
     });
     const { fetchFn } = serverOf({ body });
     const ports = createNextPorts(TOKEN, { fetchFn });

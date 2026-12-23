@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { isStageOutputs, type RunEvent } from '../execution/core/run-follow';
 import { timestampMs } from '../execution/core/timestamp';
+import { fitsRow, GATE_TABLE } from '../execution/core/gate-rules';
 
 /** The answer of `GET /api/runs/{id}/events`, as `api/openapi.yaml` gives it. */
 export interface RunEventsAnswer {
@@ -59,8 +60,7 @@ function stageStateOf(seq: number, fields: Fields): RunEvent | undefined {
   // is there, on any status, and cannot be read is an event this page does not read.
   const waiting = status === 'waiting';
   if (
-    (waiting && !isTimestamp(waitEndsAt)) ||
-    (waitEndsAt !== undefined && !isTimestamp(waitEndsAt))
+    !fitsRow(waiting ? GATE_TABLE.eventWaiting : GATE_TABLE.eventIdle, fields)
   ) {
     return undefined;
   }
