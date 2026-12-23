@@ -361,18 +361,204 @@ export function nextStageName(draft: Draft): string {
   return `agent-${number}`;
 }
 
-/** Inserts a stage with a free name and the requested agent. */
+/** The instruction a gate has when it is added, which a person then writes over. */
+export const DEFAULT_INSTRUCTION: Readonly<Record<GateKind, string>> = {
+  human_review: 'Read the work so far and decide.',
+  human_input: 'Answer the questions.',
+};
+
+/** The first `<prefix>-N` that no stage holds, counting from 1: the name of the next new gate. */
+function nextGateName(draft: Draft, kind: GateKind): string {
+  const prefix = kind === 'human_review' ? 'review' : 'input';
+  const held = (name: string) =>
+    draft.stages.some((stage) => holdsName(stage, name));
+  let number = 1;
+  while (held(`${prefix}-${number}`)) number += 1;
+  return `${prefix}-${number}`;
+}
+
+/**
+ * The outputs of a gate that was just made: an input starts with one question, `answer`, whose path is the suggested
+ * `<stage name>.md`, and a review starts with no note.
+ */
+function startingOutputs(
+  id: string,
+  name: string,
+  kind: GateKind,
+): Pick<DraftStage, 'outputs' | 'nextOutputId'> {
+  return kind === 'human_input'
+    ? {
+        outputs: [{ id: `${id}-o1`, name: 'answer', path: `${name}.md` }],
+        nextOutputId: 2,
+      }
+    : { outputs: [], nextOutputId: 1 };
+}
+
+/** The index of the entry of the loop that a stage ends, or -1 for a stage with no loop that names a stage. */
+function entryIndexOf(draft: Draft, stage: DraftStage): number {
+  if (stage.loop === undefined || stage.loop.entry === '') return -1;
+  return draft.stages.findIndex((other) => other.id === stage.loop!.entry);
+}
+
+/**
+ * Whether the stage `id` is in the body of a loop: the stages from the entry of a loop to its tail, both included.
+ */
+export function inLoopBody(draft: Draft, id: string): boolean {
+  const at = draft.stages.findIndex((stage) => stage.id === id);
+  if (at < 0) return false;
+  return draft.stages.some((tail, t) => {
+    const entry = entryIndexOf(draft, tail);
+    return entry >= 0 && entry <= at && at <= t;
+  });
+}
+
+/**
+ * Whether a stage put at `index` would be in the body of a loop: some loop ends at or after the place, and starts before it.
+ */
+export function insertsIntoLoopBody(draft: Draft, index: number): boolean {
+  return draft.stages.some((tail, t) => {
+    const entry = entryIndexOf(draft, tail);
+    return entry >= 0 && entry < index && index <= t;
+  });
+}
+
+/** What stops a Human input from being in a loop body: a person's answer is asked once, and a loop asks again. */
+export const INPUT_IN_LOOP_REASON =
+  'A Human input cannot be in a loop: it would ask the same questions again on each pass.';
+
+/**
+ * The stages that the loop of the stage `id` may go back to: this stage and the ones before it, less each whose body,
+ * from there to this stage, holds a Human input. The entry the stage has already stays on offer, so a file that goes back
+ * to one is shown as it is.
+ */
+export function loopEntriesOf(
+  draft: Draft,
+  id: string,
+  current?: string,
+): readonly { readonly id: string; readonly name: string }[] {
+  const at = draft.stages.findIndex((stage) => stage.id === id);
+  return draft.stages
+    .slice(0, at + 1)
+    .filter(
+      (one, entry) =>
+        one.id === current ||
+        !draft.stages
+          .slice(entry, at + 1)
+          .some((stage) => stage.kind === 'human_input'),
+    )
+    .map(({ id: entryId, name }) => ({ id: entryId, name }));
+}
+
+/** Why a gate of this kind cannot be put at `index`, or `undefined` when it can. */
+export function gateInsertBlocker(
+  draft: Draft,
+  index: number,
+  choice: string,
+): string | undefined {
+  return choice === 'human_input' && insertsIntoLoopBody(draft, index)
+    ? INPUT_IN_LOOP_REASON
+    : undefined;
+}
+
+/** Why the stage `id` cannot be given this kind, or `undefined` when it can. */
+export function kindBlocker(
+  draft: Draft,
+  id: string,
+  kind: GateKind | 'agent',
+): string | undefined {
+  return kind === 'human_input' && inLoopBody(draft, id)
+    ? INPUT_IN_LOOP_REASON
+    : undefined;
+}
+
+/**
+ * Gives the stage another kind: Agent, Human review or Human input. The keys that the new kind does not take go with
+ * the change: the outputs (an input starts with the suggested `answer`), an `on_exhausted: continue`, and, for each
+ * kind, what only the other kinds have. A gate has no agent, and an agent stage that was a gate has none until one is
+ * picked. A stage that a loop makes a body of is not made an input, and an input has no loop.
+ */
+export function setKind(
+  draft: Draft,
+  id: string,
+  kind: GateKind | 'agent',
+): Draft {
+  const stage = draft.stages.find((candidate) => candidate.id === id);
+  if (!stage || (stage.kind ?? 'agent') === kind) return draft;
+  if (kindBlocker(draft, id, kind) !== undefined) return draft;
+  // The keys of a gate that the other kinds do not have go with the change.
+  const rest: DraftStage = { ...stage };
+  delete rest.kind;
+  delete rest.instruction;
+  delete rest.noteName;
+  const dropContinue = (loop: DraftLoop | undefined) => {
+    if (loop === undefined || loop.onExhausted !== 'continue') return loop;
+    const kept: { -readonly [K in keyof DraftLoop]: DraftLoop[K] } = {
+      ...loop,
+    };
+    delete kept.onExhausted;
+    return kept;
+  };
+  const changed: DraftStage =
+    kind === 'agent'
+      ? {
+          ...rest,
+          agent: '',
+          prompt: '',
+          outputs: [],
+          nextOutputId: 1,
+          doneWhen: [],
+        }
+      : {
+          ...rest,
+          kind,
+          instruction: stage.instruction ?? DEFAULT_INSTRUCTION[kind],
+          agent: '',
+          prompt: '',
+          doneWhen: [],
+          ...startingOutputs(stage.id, stage.name, kind),
+        };
+  if (kind === 'human_input') delete changed.loop;
+  else if (kind === 'human_review' && changed.loop !== undefined) {
+    const loop = dropContinue(changed.loop);
+    if (loop === undefined) delete changed.loop;
+    else changed.loop = loop;
+  }
+  return {
+    ...draft,
+    stages: draft.stages.map((candidate) =>
+      candidate.id === id ? changed : candidate,
+    ),
+  };
+}
+
+/** Inserts a stage with a free name and the requested agent, or a gate when `agent` names a kind of gate. */
 export function insertStage(draft: Draft, index: number, agent: string): Draft {
   if (!canAddStage(draft)) return draft;
-  const stage = {
-    id: idOf(draft.nextId),
-    name: nextStageName(draft),
-    agent,
-    prompt: '',
-    outputs: [],
-    nextOutputId: 1,
-    doneWhen: [],
-  };
+  const id = idOf(draft.nextId);
+  const gate = isGate(agent) ? agent : undefined;
+  const name =
+    gate === undefined ? nextStageName(draft) : nextGateName(draft, gate);
+  const stage: DraftStage =
+    gate === undefined
+      ? {
+          id,
+          name,
+          agent,
+          prompt: '',
+          outputs: [],
+          nextOutputId: 1,
+          doneWhen: [],
+        }
+      : {
+          id,
+          name,
+          agent: '',
+          kind: gate,
+          instruction: DEFAULT_INSTRUCTION[gate],
+          prompt: '',
+          doneWhen: [],
+          ...startingOutputs(id, name, gate),
+        };
   const at = Math.max(0, Math.min(index, draft.stages.length));
   return {
     ...draft,

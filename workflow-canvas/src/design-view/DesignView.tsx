@@ -51,6 +51,8 @@ import {
 import { inTextField } from '../designer-view/in-text-field';
 import { useYamlDraft } from '../designer-view/use-yaml-draft';
 import type { DraftStatus, ValidatePort } from '../designer-view/yaml-draft';
+import { isGate } from '../api/types';
+import type { KindName } from '../designer-view/KindChoice';
 import {
   canAddStage,
   canEdit,
@@ -64,6 +66,9 @@ import {
   loopBlocker,
   DEFAULT_AGENT,
   fileBlocker,
+  gateInsertBlocker,
+  kindBlocker,
+  loopEntriesOf,
   insertionBlocker,
   KNOWN_AGENTS,
   moveBlocker,
@@ -863,8 +868,13 @@ export function DesignView({
   const prompt = picked ? promptFieldOf(state, picked) : undefined;
   const promptRead = prompt?.kind === 'text';
   const values = picked ? fieldValuesOf(viewStage, picked, { promptRead }) : {};
-  const kindOf = typeof viewStage?.kind === 'string' ? viewStage.kind : 'agent';
+  // The kind is the draft's, which a change of kind moves, and not the file's.
+  const kindOf = picked?.kind ?? 'agent';
   const rules = stageFields[kindOf] ?? [];
+  // A server that does not describe the keys of a gate has no gates to offer.
+  const offered = (['human_review', 'human_input'] as const).filter(
+    (kind) => stageFields[kind] !== undefined,
+  );
   // The name, the agent and a prompt the editor can read go through the
   // editor; every other key is shown read-only, and a prompt it cannot read
   // is one of them. A save keeps each of their bytes, but nothing on the
@@ -917,15 +927,22 @@ export function DesignView({
     doneWhenDisabledReason: doneWhenSourceBlocker,
     doneWhenError: pickedDoneWhenError,
     ...(picked.kind === undefined ? {} : { gate: picked.kind }),
+    kindRefusals: Object.fromEntries(
+      (['human_review', 'human_input'] as const).flatMap((kind) => {
+        const reason = offered.includes(kind)
+          ? kindBlocker(state.draft, picked.id, kind)
+          : 'This server does not offer it.';
+        return reason === undefined ? [] : [[kind, reason] as const];
+      }),
+    ),
+    ...(frozen === undefined ? {} : { kindDisabledReason: frozen }),
     // An input gate has no loop controls, and a review can only halt.
     ...(picked.kind === 'human_input'
       ? {}
       : {
           loop: {
-            // `on_fail` names this stage or an earlier one.
-            entries: state.draft.stages
-              .slice(0, state.draft.stages.indexOf(picked) + 1)
-              .map(({ id, name }) => ({ id, name })),
+            // `on_fail` names this stage or an earlier one, and no entry whose body holds a Human input.
+            entries: loopEntriesOf(state.draft, picked.id, picked.loop?.entry),
             ...(picked.loop === undefined ? {} : { loop: picked.loop }),
             disabled: loopSourceBlocker !== undefined,
             ...(loopSourceBlocker === undefined
@@ -987,16 +1004,6 @@ export function DesignView({
     (!canAddStage(state.draft)
       ? `A recipe has at most ${MAX_STAGES} stages.`
       : undefined);
-  const insertAgent = useCallback(
-    (index: number, agent: string) => {
-      if (insertDisabledReason !== undefined) return;
-      const name = nextStageName(state.draft);
-      editor.insert(index, agent);
-      setOpens((count) => count + 1);
-      announceEdit(`Stage ${name} added with ${agent}.`);
-    },
-    [announceEdit, editor, insertDisabledReason, state.draft],
-  );
 
   // What a refused move said. It is shown until the next move is tried, so
   // the reason stays on the page while the person reads it.
@@ -1018,6 +1025,25 @@ export function DesignView({
       announceHeld(reason, state.draft);
     },
     [announceHeld, state.draft],
+  );
+  // Adds a stage with an agent, or a gate when `agent` names a kind of gate. A Human input is not added inside a loop.
+  const insertAgent = useCallback(
+    (index: number, agent: string) => {
+      if (insertDisabledReason !== undefined) return;
+      const blocked = gateInsertBlocker(state.draft, index, agent);
+      if (blocked !== undefined) {
+        refuse(blocked);
+        return;
+      }
+      editor.insert(index, agent);
+      setOpens((count) => count + 1);
+      announceEdit(
+        isGate(agent)
+          ? `A ${agent === 'human_review' ? 'Human review' : 'Human input'} added.`
+          : `Stage ${nextStageName(state.draft)} added with ${agent}.`,
+      );
+    },
+    [announceEdit, editor, insertDisabledReason, refuse, state.draft],
   );
   const deleteBlocker =
     frozen ?? (canRemoveStage(state.draft) ? undefined : LAST_STAGE_REASON);
@@ -1572,6 +1598,22 @@ export function DesignView({
               editor.removeOutput(picked.id, id);
             }
           }}
+          {...(offered.length === 0
+            ? {}
+            : {
+                onKindChange: (kind: KindName) => {
+                  if (!picked || frozen !== undefined) return;
+                  const blocked = kindBlocker(state.draft, picked.id, kind);
+                  if (blocked !== undefined) {
+                    refuse(blocked);
+                    return;
+                  }
+                  editor.setKind(picked.id, kind);
+                  announceEdit(
+                    `${picked.name} became ${kind === 'agent' ? 'an agent stage' : kind === 'human_review' ? 'a Human review' : 'a Human input'}.`,
+                  );
+                },
+              })}
           onNotePathChange={(path) => {
             if (picked && outputStructuralBlocker === undefined) {
               editor.setNotePath(picked.id, path);
@@ -1646,6 +1688,7 @@ export function DesignView({
               </Button>
               <ComponentsTray
                 agents={agents}
+                gates={offered}
                 disabled={insertDisabledReason !== undefined}
                 disabledReason={
                   insertDisabledReason ?? 'A stage can be added to this recipe.'

@@ -17,6 +17,7 @@ import { FieldForm, type FieldFormChange } from './FieldForm';
 import { ParamsPanel, type ParamChange } from './ParamsPanel';
 import { OutputsPanel, type OutputChange } from './OutputsPanel';
 import { NotePathPanel } from './NotePathPanel';
+import { KindChoice, type KindName } from './KindChoice';
 import { ChecksPanel } from './ChecksPanel';
 import { LoopPanel, type LayoutLoop } from './LoopPanel';
 import { IntentPanel, type LayoutIntent } from './IntentPanel';
@@ -61,6 +62,10 @@ export interface LayoutStage {
   readonly doneWhenError?: string;
   /** The kind of a stage that waits for a person; left out for an agent stage. */
   readonly gate?: 'human_review' | 'human_input';
+  /** The kinds the stage cannot be given, with the reason for each. */
+  readonly kindRefusals?: Readonly<Partial<Record<KindName, string>>>;
+  /** Why the kind cannot be changed. */
+  readonly kindDisabledReason?: string;
   /** The loop keys of the stage; left out, the tab shows no loop controls. */
   readonly loop?: LayoutLoop;
   readonly linkTargets?: readonly { id: string; name: string }[];
@@ -141,6 +146,7 @@ export function DesignerLayout({
   onOutputAdd,
   onOutputRemove,
   onNotePathChange,
+  onKindChange,
   onStageDelete,
   onStageMove,
   moveUpDisabled = false,
@@ -204,6 +210,8 @@ export function DesignerLayout({
   onOutputRemove?: (id: string) => void;
   /** Gives the picked review the path of its note file; the empty text takes it out. */
   onNotePathChange?: (path: string) => void;
+  /** Gives the picked stage another kind. Without it, the kind is not offered for change. */
+  onKindChange?: (kind: KindName) => void;
   /** Deletes the picked stage. Without it, no delete control is shown. */
   onStageDelete?: () => void;
   /**
@@ -319,6 +327,19 @@ export function DesignerLayout({
         {...(stage.notes ? { notes: stage.notes } : {})}
         onChange={onStageChange}
       />
+      {onKindChange && (
+        <KindChoice
+          key={`kind-${stage.name}`}
+          stageName={stage.name}
+          kind={stage.gate ?? 'agent'}
+          disabled={stage.kindDisabledReason !== undefined}
+          {...(stage.kindDisabledReason === undefined
+            ? {}
+            : { disabledReason: stage.kindDisabledReason })}
+          refusals={stage.kindRefusals ?? {}}
+          onChange={onKindChange}
+        />
+      )}
       {stage.gate === 'human_review' && onNotePathChange && (
         <NotePathPanel
           outputs={stage.outputs ?? []}

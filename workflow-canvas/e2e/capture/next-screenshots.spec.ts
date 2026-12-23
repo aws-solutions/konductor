@@ -2076,3 +2076,83 @@ test('capture an input gate in the Designer in the dark mode', async ({
 
   await saveFullPageScreenshot(designer.page, 'next-design-gate-input-dark');
 });
+
+// A Human review made from the tray, with its keys open in Properties.
+async function gateFromTray(
+  canvas: WorkflowCanvasPage,
+  designer: DesignerPage,
+  request: APIRequestContext,
+): Promise<void> {
+  await overwriteWorkflow(request, GATES_TEXT);
+  await canvas.page.reload();
+  await designer.openProperties();
+  await designer.page.getByRole('button', { name: /Human review/ }).click();
+  await designer.stage('review-1').click();
+  await expect(
+    designer.page
+      .getByRole('tabpanel', { name: 'Properties' })
+      .getByRole('textbox', { name: 'human_review' }),
+  ).toHaveValue('Read the work so far and decide.');
+  await designer.page.mouse.move(0, 0);
+}
+
+// The question that comes first when a stage changes kind.
+async function kindQuestion(
+  canvas: WorkflowCanvasPage,
+  designer: DesignerPage,
+  request: APIRequestContext,
+): Promise<void> {
+  await overwriteWorkflow(request, GATES_TEXT);
+  await canvas.page.reload();
+  await designer.openProperties();
+  await designer.stage('scope').click();
+  const panel = designer.page.getByRole('tabpanel', { name: 'Properties' });
+  await panel.getByRole('button', { name: /^Kind/ }).click();
+  await designer.page.getByRole('option', { name: /^Human review/ }).click();
+  await expect(
+    designer.page.getByRole('dialog', { name: 'Make scope a Human review?' }),
+  ).toBeVisible();
+  await designer.page.mouse.move(0, 0);
+}
+
+test('capture a gate made from the tray in the Designer', async ({
+  canvas,
+  designer,
+  request,
+}) => {
+  await gateFromTray(canvas, designer, request);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-gate-new');
+});
+
+test('capture a gate made from the tray in the Designer in the dark mode', async ({
+  canvas,
+  designer,
+  request,
+}) => {
+  await canvas.switchTheme();
+  await gateFromTray(canvas, designer, request);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-gate-new-dark');
+});
+
+test('capture the question about a change of kind in the Designer', async ({
+  canvas,
+  designer,
+  request,
+}) => {
+  await kindQuestion(canvas, designer, request);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-gate-kind');
+});
+
+test('capture the question about a change of kind in the Designer in the dark mode', async ({
+  canvas,
+  designer,
+  request,
+}) => {
+  await canvas.switchTheme();
+  await kindQuestion(canvas, designer, request);
+
+  await saveFullPageScreenshot(designer.page, 'next-design-gate-kind-dark');
+});

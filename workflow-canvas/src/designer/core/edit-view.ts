@@ -341,6 +341,16 @@ export function writtenOf(state: EditState): Written {
   const { saved, draft, bases } = state;
   const kept = written.get(draft);
   if (kept && kept.saved === saved && kept.bases === bases) return kept.result;
+  // A gate that was made an agent stage has no agent until one is picked, and a file takes none empty.
+  const unpicked = draft.stages.find(
+    (stage) => stage.kind === undefined && stage.agent === '',
+  );
+  if (unpicked) {
+    const reason = `Pick an agent for the stage ${unpicked.name} first.`;
+    const refused: Written = { ok: false, reason };
+    written.set(draft, { saved, bases, result: refused });
+    return refused;
+  }
   const spots = savedPrompts(saved);
   const stages = draft.stages.map(
     ({ id, name, agent, prompt, kind, instruction }) => {

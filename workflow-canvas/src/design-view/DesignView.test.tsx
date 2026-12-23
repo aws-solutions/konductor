@@ -4056,3 +4056,136 @@ describe('DesignView, gates in the file', () => {
     expect(document.querySelector('img[src="x"]')).toBeNull();
   });
 });
+
+describe('DesignView, the kind of a stage and new gates', () => {
+  const card = (name: string) =>
+    screen.getByTestId(`node-stage-${name}`).parentElement!;
+  const pick = async (name: string) => {
+    await act(async () => {
+      fireEvent.click(card(name));
+    });
+  };
+  const kindSelect = () => {
+    const found = createWrapper(document.body)
+      .findAllSelects()
+      .find(
+        (select) =>
+          panelOf('Properties').contains(select.getElement()) &&
+          /^(Agent|Human review|Human input)$/.test(
+            select.findTrigger().getElement().textContent ?? '',
+          ),
+      );
+    if (!found) throw new Error('No Kind select.');
+    return found;
+  };
+  const openKinds = async () => {
+    await act(async () => {
+      kindSelect().openDropdown();
+    });
+    return kindSelect().findDropdown().findOptions();
+  };
+  const choose = async (label: string) => {
+    const options = await openKinds();
+    const index = options.findIndex((option) =>
+      (option.getElement().textContent ?? '').startsWith(label),
+    );
+    await act(async () => {
+      kindSelect().selectOption(index + 1);
+    });
+  };
+  const addFromTray = async (title: string) => {
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(title) }));
+    });
+  };
+
+  it('asks first, says what goes, and clears the keys the new kind does not take', async () => {
+    const { scheduler, editorOf } = drawn({
+      document: GATES,
+      stageFields: GATE_FIELDS,
+    });
+    await settle();
+    await pick('scope');
+    await choose('Human review');
+
+    expect(screen.getByText('Make scope a Human review?')).toBeTruthy();
+    expect(document.body.textContent).toContain('its outputs');
+    // Nothing is written until the question is answered.
+    expect(textOf(editorOf().state)).toBe(GATES_TEXT);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Change the kind' }));
+    });
+    await checkNow(scheduler);
+
+    const text = textOf(editorOf().state);
+    expect(text).toContain('human_review: Which part should it touch?');
+    expect(text).not.toContain('human_input:');
+    expect(text).not.toContain('AREA.md');
+  });
+
+  it('leaves the stage as it was when the question is cancelled', async () => {
+    const { editorOf } = drawn({ document: GATES, stageFields: GATE_FIELDS });
+    await settle();
+    await pick('scope');
+    await choose('Human review');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    });
+
+    expect(textOf(editorOf().state)).toBe(GATES_TEXT);
+  });
+
+  it('offers no Human input for a stage in a loop body, and says why', async () => {
+    drawn({ document: GATES, stageFields: GATE_FIELDS });
+    await settle();
+    await pick('draft');
+    const options = await openKinds();
+    const input = options.find((option) =>
+      (option.getElement().textContent ?? '').startsWith('Human input'),
+    )!;
+
+    expect(input.getElement().outerHTML).toMatch(/disabled/);
+    expect(input.getElement().textContent).toContain('cannot be in a loop');
+  });
+
+  it('adds a Human review from the tray with the starting instruction', async () => {
+    const { scheduler, editorOf } = drawn({
+      document: GATES,
+      stageFields: GATE_FIELDS,
+    });
+    await settle();
+    await addFromTray('Human review');
+    await checkNow(scheduler);
+
+    const text = textOf(editorOf().state);
+    expect(text).toContain('human_review: Read the work so far and decide.');
+    expect(text!.startsWith(GATES_TEXT.split('stages:')[0]!)).toBe(true);
+    expect(text).toContain(GATES_TEXT.split('stages:')[1]!.trimEnd());
+  });
+
+  it('adds a Human input from the tray with an answer file named for it', async () => {
+    const { scheduler, editorOf } = drawn({
+      document: GATES,
+      stageFields: GATE_FIELDS,
+    });
+    await settle();
+    await addFromTray('Human input');
+    await checkNow(scheduler);
+
+    const text = textOf(editorOf().state);
+    expect(text).toContain('human_input: Answer the questions.');
+    expect(text).toMatch(/answer: input-\d+\.md/);
+  });
+
+  it('offers no gate in the tray and no Kind choice when the server does not describe gates', async () => {
+    drawn();
+    await settle();
+    await openProperties();
+
+    expect(screen.queryByRole('button', { name: /Human review/ })).toBeNull();
+    expect(
+      screen.queryByText('What the stage is', { exact: false }),
+    ).toBeNull();
+  });
+});

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { instructionOf, type StageKeys } from '../../api/types';
+import { gateKindOf, instructionOf, type StageKeys } from '../../api/types';
 import { withPrompts, type Written } from './prompt-text';
 import { scalar } from './scalar-text';
 import {
@@ -132,15 +132,22 @@ function itemsOf(
 // A new item in the layout of the list: its dashes where the others have
 // them, and the agent in line with the name.
 function generated(stage: StageKeys, eol: string, dash: string): Line[] {
+  const gate = gateKindOf(stage);
+  // A gate has the key that names its kind and holds its instruction, where an agent stage has its agent.
+  const second =
+    gate === undefined
+      ? `agent: ${scalar(stage.agent)}`
+      : `${gate}: ${scalar(instructionOf(stage) ?? '')}`;
   return [
     { text: `${dash}- name: ${scalar(stage.name)}`, eol, made: true },
-    { text: `${dash}  agent: ${scalar(stage.agent)}`, eol, made: true },
+    { text: `${dash}  ${second}`, eol, made: true },
   ];
 }
 
 const sameStage = (a: StageKeys, b: StageKeys) =>
   a.name === b.name &&
   a.agent === b.agent &&
+  gateKindOf(a) === gateKindOf(b) &&
   instructionOf(a) === instructionOf(b);
 
 // A key of a block mapping at the start of `text`, plain or quoted, followed
@@ -223,6 +230,113 @@ function fieldOf(
   return undefined;
 }
 
+/** The keys that only an agent stage takes: a stage that waits for a person loses them when its kind changes. */
+const AGENT_ONLY_KEYS = ['prompt', 'prompt_file', 'done_when', 'typed_input'];
+
+/** The keys that a change of kind clears: the outputs of one kind are not the outputs of another. */
+const CLEARED_KEYS = ['outputs'];
+
+/** One key of an item with the lines it takes up, from the line of the key to the end of what is under it. */
+interface KeyBlock {
+  key: string;
+  from: number;
+  to: number;
+}
+
+// The keys of the item's mapping, each with its lines. A comment or a blank line after the last line under a key is not
+// part of it, so a removed key leaves the comments around it.
+function keyBlocks(item: Item, column: number): KeyBlock[] {
+  const { lines, lead } = item;
+  const blocks: KeyBlock[] = [];
+  for (let i = lead; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    const atColumn =
+      i === lead ||
+      (!isFiller(line) &&
+        indentOf(line).length === column &&
+        !ITEM_START.test(line.text));
+    const found = atColumn ? KEY.exec(line.text.slice(column)) : null;
+    if (!found) continue;
+    let to = i + 1;
+    for (let j = i + 1; j < lines.length; j += 1) {
+      const next = lines[j]!;
+      if (isFiller(next)) continue;
+      const under =
+        indentOf(next).length > column ||
+        (indentOf(next).length === column && ITEM_START.test(next.text));
+      if (!under) break;
+      to = j + 1;
+    }
+    blocks.push({ key: found[1] ?? found[2] ?? found[3] ?? '', from: i, to });
+  }
+  return blocks;
+}
+
+// The lines of an item written for another kind of stage: the key that names the old kind gives way to the one that
+// names the new kind, and the keys that the new kind does not take go, with everything under them. Every other line
+// stays as it was. An agent stage becomes a gate with the default instruction it was given, a gate becomes an agent
+// stage with the agent it was given, and a review and an input swap the name of their key and keep the instruction.
+function switched(
+  item: Item,
+  column: number,
+  before: StageKeys,
+  after: StageKeys,
+): Line[] | string {
+  const was = gateKindOf(before);
+  const will = gateKindOf(after);
+  const blocks = keyBlocks(item, column);
+  const own = blocks.find((block) => block.key === (was ?? 'agent'));
+  if (!own || own.from === item.lead) return CANNOT_EDIT.stage(before.name);
+  const dropped = new Set<number>();
+  const drop = (block: KeyBlock) => {
+    for (let i = block.from; i < block.to; i += 1) dropped.add(i);
+  };
+  let lines = [...item.lines];
+  const first = lines[own.from]!;
+  const prefix = first.text.slice(0, column);
+  if (was === undefined && will !== undefined) {
+    // The agent is one value on its line, as the writer reads a key it edits.
+    if (!fieldOf(item, column, 'agent', before.agent)) {
+      return CANNOT_EDIT.value('agent', before.name);
+    }
+    lines[own.from] = {
+      ...first,
+      text: `${prefix}${will}: ${scalar(instructionOf(after) ?? '')}`,
+    };
+    for (const block of blocks) {
+      if (AGENT_ONLY_KEYS.includes(block.key)) drop(block);
+    }
+  } else if (was !== undefined && will === undefined) {
+    lines[own.from] = {
+      ...first,
+      text: `${prefix}agent: ${scalar(after.agent)}`,
+    };
+    // The instruction may take more than a line, and all of it goes.
+    for (let i = own.from + 1; i < own.to; i += 1) dropped.add(i);
+  } else if (was !== undefined && will !== undefined) {
+    const found = KEY.exec(first.text.slice(column));
+    if (!found) return CANNOT_EDIT.stage(before.name);
+    const rest = first.text.slice(column + found[0].length);
+    lines[own.from] = { ...first, text: `${prefix}${will}:${rest}` };
+    const was_ = instructionOf(before);
+    const later = instructionOf(after);
+    if (was_ !== undefined && later !== undefined && was_ !== later) {
+      const field = fieldOf({ lines, lead: item.lead }, column, will, was_);
+      if (!field) return CANNOT_EDIT.value(will, before.name);
+      const line = lines[field.line]!;
+      lines[field.line] = {
+        ...line,
+        text: `${line.text.slice(0, field.start)}${scalar(later)}${line.text.slice(field.end)}`,
+      };
+    }
+  }
+  for (const block of blocks) {
+    if (CLEARED_KEYS.includes(block.key)) drop(block);
+  }
+  lines = lines.filter((_, i) => !dropped.has(i));
+  return lines;
+}
+
 // The lines of an item with the values of the keys that changed replaced, and
 // every other byte as it was. The reason when one of them is not in a form
 // that the writer edits in place.
@@ -235,32 +349,39 @@ function edited(
   const column = columnOf(item);
   if (column === undefined) return CANNOT_EDIT.stage(before.name);
   const lines = [...item.lines];
+  const kindChanged = gateKindOf(before) !== gateKindOf(after);
   // The values that changed: the name, the agent, and the instruction of a gate, which is under the key that names its
-  // kind. A change of kind is not written here: a stage keeps the kind it has.
+  // kind. A change of kind is written below, as a whole.
   const changes: [string, string, string][] = [];
-  for (const key of ['name', 'agent'] as const) {
-    if (before[key] !== after[key])
-      changes.push([key, before[key], after[key]]);
+  if (before.name !== after.name) {
+    changes.push(['name', before.name, after.name]);
   }
-  const was = instructionOf(before);
-  const later = instructionOf(after);
-  if (
-    before.kind !== undefined &&
-    before.kind === after.kind &&
-    was !== undefined &&
-    later !== undefined &&
-    was !== later
-  ) {
-    changes.push([before.kind, was, later]);
+  if (!kindChanged) {
+    if (before.agent !== after.agent) {
+      changes.push(['agent', before.agent, after.agent]);
+    }
+    const was = instructionOf(before);
+    const later = instructionOf(after);
+    const kind = gateKindOf(before);
+    if (
+      kind !== undefined &&
+      was !== undefined &&
+      later !== undefined &&
+      was !== later
+    ) {
+      changes.push([kind, was, later]);
+    }
   }
   for (const [key, from, to] of changes) {
-    const field = fieldOf(item, column, key, from);
+    const field = fieldOf({ lines, lead: item.lead }, column, key, from);
     if (!field) return CANNOT_EDIT.value(key, before.name);
     const line = lines[field.line]!;
     const text = `${line.text.slice(0, field.start)}${scalar(to)}${line.text.slice(field.end)}`;
     lines[field.line] = { ...line, text };
   }
-  return lines;
+  return kindChanged
+    ? switched({ lines, lead: item.lead }, column, before, after)
+    : lines;
 }
 
 // Where the block of stages is in `lines`, or `undefined` when the file has no

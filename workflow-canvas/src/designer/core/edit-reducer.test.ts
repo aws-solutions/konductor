@@ -1680,3 +1680,160 @@ describe('the keys of a gate', () => {
     ).toBe(state);
   });
 });
+
+describe('the kind of a stage', () => {
+  const TEXT = `${HELLO_TEXT.split('stages:')[0]}stages:
+  - name: draft
+    agent: k-developer
+    prompt: Write the greeting.
+    outputs:
+      note: NOTE.md
+  - name: review
+    agent: k-quality-assurance
+    on_fail: draft
+    max_iterations: 4
+    on_exhausted: continue
+  - name: ship
+    agent: k-developer
+`;
+  const loaded = (): EditState => {
+    const state = openDocument({
+      ...HELLO_DOCUMENT,
+      text: TEXT,
+      view: {
+        ...HELLO_VIEW,
+        stages: [
+          {
+            name: 'draft',
+            kind: 'agent',
+            agent: 'k-developer',
+            prompt: 'Write the greeting.',
+            outputs: { note: 'NOTE.md' },
+            range: { line: 7, end_line: 11 },
+          },
+          {
+            name: 'review',
+            kind: 'agent',
+            agent: 'k-quality-assurance',
+            on_fail: 'draft',
+            max_iterations: 4,
+            on_exhausted: 'continue',
+            range: { line: 12, end_line: 16 },
+          },
+          {
+            name: 'ship',
+            kind: 'agent',
+            agent: 'k-developer',
+            range: { line: 17, end_line: 18 },
+          },
+        ],
+      },
+    });
+    if (!state) throw new Error('The sample cannot be edited.');
+    return state;
+  };
+
+  it('makes a stage with a prompt and outputs a review: the keys of an agent go, and the file has every other byte', () => {
+    const state = run(loaded(), {
+      type: 'set-kind',
+      id: 's1',
+      kind: 'human_review',
+    });
+
+    expect(textOf(state)).toBe(
+      TEXT.replace(
+        '    agent: k-developer\n    prompt: Write the greeting.\n    outputs:\n      note: NOTE.md\n',
+        '    human_review: Read the work so far and decide.\n',
+      ),
+    );
+  });
+
+  it('takes an on_exhausted of continue out when a stage becomes a review, and keeps the rest of the loop', () => {
+    const state = run(loaded(), {
+      type: 'set-kind',
+      id: 's2',
+      kind: 'human_review',
+    });
+
+    expect(textOf(state)).toBe(
+      TEXT.replace(
+        '    agent: k-quality-assurance\n',
+        '    human_review: Read the work so far and decide.\n',
+      ).replace('    on_exhausted: continue\n', ''),
+    );
+  });
+
+  it('makes a stage an input that starts with the suggested answer', () => {
+    const state = run(loaded(), {
+      type: 'set-kind',
+      id: 's3',
+      kind: 'human_input',
+    });
+
+    expect(textOf(state)).toBe(
+      TEXT.replace(
+        '  - name: ship\n    agent: k-developer\n',
+        '  - name: ship\n    human_input: Answer the questions.\n    outputs:\n      answer: ship.md\n',
+      ),
+    );
+  });
+
+  it('gives no input to a stage that is in a loop, and one that is not is given it', () => {
+    const state = loaded();
+
+    expect(
+      run(state, { type: 'set-kind', id: 's1', kind: 'human_input' }),
+    ).toBe(state);
+    expect(
+      run(state, { type: 'set-kind', id: 's2', kind: 'human_input' }),
+    ).toBe(state);
+    expect(
+      run(state, { type: 'set-kind', id: 's3', kind: 'human_input' }),
+    ).not.toBe(state);
+  });
+
+  it('needs an agent for a gate that is made an agent stage again, and writes none until one is picked', () => {
+    const asReview = run(loaded(), {
+      type: 'set-kind',
+      id: 's1',
+      kind: 'human_review',
+    });
+    const back = run(asReview, { type: 'set-kind', id: 's1', kind: 'agent' });
+
+    expect(back.draft.stages[0]?.agent).toBe('');
+    expect(textOf(back)).toBeUndefined();
+    const picked = run(back, { type: 'set-agent', id: 's1', agent: 'k-tpm' });
+    expect(textOf(picked)).toContain('  - name: draft\n    agent: k-tpm\n');
+    expect(textOf(picked)).not.toContain('prompt: Write the greeting.');
+  });
+
+  it('adds a gate at the end, and a gate that is added keeps every other byte', () => {
+    const state = run(loaded(), {
+      type: 'insert',
+      index: 3,
+      agent: 'human_input',
+    });
+
+    expect(state.draft.stages[3]).toMatchObject({
+      name: 'input-1',
+      kind: 'human_input',
+      instruction: 'Answer the questions.',
+      outputs: [{ name: 'answer', path: 'input-1.md' }],
+    });
+    expect(textOf(state)).toBe(
+      `${TEXT}  - name: input-1\n    human_input: Answer the questions.\n    outputs:\n      answer: input-1.md\n`,
+    );
+  });
+
+  it('adds no input inside a loop, and a review there is fine', () => {
+    const state = loaded();
+
+    expect(run(state, { type: 'insert', index: 1, agent: 'human_input' })).toBe(
+      state,
+    );
+    expect(
+      run(state, { type: 'insert', index: 1, agent: 'human_review' }).draft
+        .stages,
+    ).toHaveLength(4);
+  });
+});

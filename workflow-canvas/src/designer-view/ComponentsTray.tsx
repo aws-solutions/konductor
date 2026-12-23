@@ -7,10 +7,29 @@ import SpaceBetween from '@cloudscape-design/components/space-between';
 import { useId, useMemo, useState, type DragEvent } from 'react';
 import { AGENT_DRAG_TYPE } from '../canvas/agent-drag';
 import { agentColor } from '../canvas/agent-badge';
-import { AgentGlyph, agentKindLabel } from '../canvas/agent-icon';
+import { AgentGlyph, PersonGlyph, agentKindLabel } from '../canvas/agent-icon';
 import { DRAG_HINT } from '../canvas/port-hints';
 import type { AgentOption } from './field-rules';
 import './components-tray.css';
+
+/**
+ * The two kinds of stage that wait for a person. The tray hands their ids to `onAdd` in place of an agent id, and an
+ * agent id is a name, which has no underscore, so the two never meet.
+ */
+const GATES = [
+  {
+    id: 'human_review',
+    title: 'Human review',
+    summary: 'A person reads the work and approves or rejects it',
+    color: 2,
+  },
+  {
+    id: 'human_input',
+    title: 'Human input',
+    summary: 'A person types the answers to questions',
+    color: 0,
+  },
+] as const;
 
 /**
  * The agents a stage can be given: filter them, then drag one onto the
@@ -22,12 +41,15 @@ import './components-tray.css';
  */
 export function ComponentsTray({
   agents,
+  gates: offered = [],
   disabled,
   disabledReason,
   quiet = false,
   onAdd,
 }: {
   agents: readonly AgentOption[];
+  /** The stages for a person that the server describes; none by default. */
+  gates?: readonly (typeof GATES)[number]['id'][];
   disabled: boolean;
   disabledReason: string;
   /** Leaves `disabledReason` off the greyed tray; the cards keep it. */
@@ -54,6 +76,13 @@ export function ComponentsTray({
     event.dataTransfer.setData(AGENT_DRAG_TYPE, id);
   };
 
+  const gates = GATES.filter(({ id, title, summary }) => {
+    if (!offered.includes(id)) return false;
+    const query = filter.trim().toLocaleLowerCase();
+    return (
+      query === '' || `${title} ${summary}`.toLocaleLowerCase().includes(query)
+    );
+  });
   return (
     <SpaceBetween size="s">
       <Box variant="awsui-key-label">Components</Box>
@@ -113,9 +142,49 @@ export function ComponentsTray({
             </Button>
           ))}
         </SpaceBetween>
+        {gates.length > 0 && (
+          <SpaceBetween size="xs">
+            <Box variant="awsui-key-label">Stages for a person</Box>
+            {gates.map(({ id, title, summary, color }) => (
+              <Button
+                key={id}
+                fullWidth
+                disabled={disabled}
+                disabledReason={disabledReason}
+                onClick={() => onAdd(id)}
+                nativeButtonAttributes={{
+                  draggable: !disabled,
+                  onDragStart: (event) => drag(event, id),
+                  className: `wf-component-row wf-agent-color-${color}`,
+                  ...(hint === undefined ? {} : { 'aria-describedby': hintId }),
+                  title: disabled ? disabledReason : DRAG_HINT,
+                }}
+              >
+                <span
+                  className="wf-component-face"
+                  title={title}
+                  aria-hidden="true"
+                >
+                  <PersonGlyph />
+                </span>
+                <Box className="wf-component-copy">
+                  <Box fontWeight="bold">{title}</Box>
+                  <Box color="text-body-secondary" fontSize="body-s">
+                    {summary}
+                  </Box>
+                </Box>
+                <span
+                  className="wf-component-grip"
+                  data-testid={`component-grip-${id}`}
+                  aria-hidden="true"
+                />
+              </Button>
+            ))}
+          </SpaceBetween>
+        )}
       </div>
-      {shown.length === 0 && (
-        <Box color="text-body-secondary">No agents match the filter.</Box>
+      {shown.length === 0 && gates.length === 0 && (
+        <Box color="text-body-secondary">No components match the filter.</Box>
       )}
     </SpaceBetween>
   );
