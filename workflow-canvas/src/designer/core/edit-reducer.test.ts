@@ -9,7 +9,13 @@ import {
 } from '../../test-support/fixtures';
 import { stagesOf } from './draft';
 import { reduce, reduceSlot } from './edit-reducer';
-import { canSave, kindChangeBlocker, saveStatus, textOf } from './edit-view';
+import {
+  canSave,
+  kindChangeBlocker,
+  saveStatus,
+  textOf,
+  writeBlocker,
+} from './edit-view';
 import {
   EMPTY_SLOT,
   openDocument,
@@ -1800,7 +1806,7 @@ describe('the kind of a stage', () => {
     const back = run(state, { type: 'set-kind', id: 's1', kind: 'agent' });
 
     expect(back.draft.stages[0]?.agent).toBe('');
-    expect(textOf(back)).toBeUndefined();
+    expect(writeBlocker(back)).toContain('Pick an agent');
     const picked = run(back, { type: 'set-agent', id: 's1', agent: 'k-tpm' });
     expect(textOf(picked)).toBe(
       text.replace('human_review: Look at it.', 'agent: k-tpm'),
@@ -1978,7 +1984,7 @@ describe('the kind of a stage', () => {
     const asAgent = run(waiting, { type: 'set-kind', id: 's3', kind: 'agent' });
 
     expect(kindChangeBlocker(asAgent, 's1', 'human_review')).toBeUndefined();
-    expect(textOf(asAgent)).toBeUndefined();
+    expect(writeBlocker(asAgent)).toContain('Pick an agent');
   });
 
   it('names the answer after the stage as it is called when it becomes an input', () => {

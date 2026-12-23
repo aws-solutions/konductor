@@ -578,7 +578,7 @@ export function textOf(state: EditState): string | undefined {
  * YAML box is how an author takes a raw edit back.
  */
 export function formTextOf(state: EditState): string | undefined {
-  const written = writtenOf(state);
+  const written = writtenDraft(state);
   return written.ok ? written.text : undefined;
 }
 
