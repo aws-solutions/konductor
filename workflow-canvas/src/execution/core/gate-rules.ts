@@ -113,13 +113,6 @@ export const GATE_TABLE = {
   },
 } as const satisfies Record<string, GateRow>;
 
-/** The kinds of a stage, as `StageKind` has them. */
-export const STAGE_KINDS: readonly string[] = [
-  'agent',
-  'human_review',
-  'human_input',
-];
-
 /** The row for a stage of a read: a waiting stage must be a gate, and only a gate waits. */
 export function stageRow(waiting: boolean, kind: unknown): GateRow | undefined {
   if (!waiting) return GATE_TABLE.idle;

@@ -2490,6 +2490,19 @@ describe('createNextPorts, a run that waits for a person', () => {
     );
   });
 
+  it('reads a stage of a kind it does not know, when the stage does not wait', async () => {
+    const body = structuredClone(WAITING);
+    Object.assign(body.run.stages.draft, { kind: 'newer' });
+    const { fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const reply = await ports.readRunState(RUN_ID, signal());
+
+    expect(reply).toMatchObject({
+      state: { stages: { draft: { kind: 'newer', status: 'passed' } } },
+    });
+  });
+
   it('lists a waiting run as running, and says it waits', async () => {
     const { fetchFn } = serverOf({
       body: { runs: [{ ...RUN_ROW, status: 'waiting' }] },
