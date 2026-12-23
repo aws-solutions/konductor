@@ -2061,6 +2061,97 @@ describe('the kind of a stage', () => {
     );
   });
 
+  // Every stage that the Designer's own writers make is read by a change of kind.
+  it('accepts a change of kind for each stage the Designer writes, across prompts, outputs and checks', () => {
+    const prompts = [
+      '',
+      'Write it',
+      'Fix issue #3',
+      'Say "hi"',
+      'a\\b',
+      'Colon: here',
+      'Line one\nLine two',
+      '- starts with a dash',
+    ];
+    const outputs: [string, string][][] = [
+      [],
+      [['a', 'A.md']],
+      [
+        ['a', 'A.md'],
+        ['b', 'B #1.md'],
+      ],
+      [['no', 'NO.md']],
+    ];
+    const checks = [false, true];
+    let tried = 0;
+    for (const prompt of prompts) {
+      for (const rows of outputs) {
+        for (const withChecks of checks) {
+          let state = single(
+            '  - name: ship\n    agent: k-developer\n',
+            {},
+          ).state;
+          state = run(state, { type: 'set-prompt', id: 's1', prompt });
+          for (const [name, path] of rows) {
+            state = run(state, { type: 'add-output', stageId: 's1' });
+            const added = state.draft.stages[0]!.outputs!.at(-1)!;
+            state = run(state, {
+              type: 'set-output',
+              stageId: 's1',
+              outputId: added.id,
+              output: { name, path },
+            });
+          }
+          if (withChecks) {
+            const key = (state.draft.checks ?? [])[0]?.key;
+            if (key !== undefined) {
+              state = run(state, {
+                type: 'set-done-when',
+                stageId: 's1',
+                keys: [key],
+              });
+            }
+          }
+          const text = textOf(state);
+          expect(text).toBeDefined();
+          const body = text!.split('stages:\n')[1]!;
+          if (prompt !== '') expect(body).toContain('prompt:');
+          if (rows.length > 0) expect(body).toContain('outputs:');
+          if (withChecks) expect(body).toContain('done_when:');
+          const again = single(body, {}).state;
+          expect(
+            kindChangeBlocker(again, 's1', 'human_review'),
+          ).toBeUndefined();
+          expect(kindChangeBlocker(again, 's1', 'human_input')).toBeUndefined();
+          tried += 1;
+        }
+      }
+    }
+    expect(tried).toBe(prompts.length * outputs.length * checks.length);
+  });
+
+  it('accepts a change of kind for each gate the Designer writes, across instructions', () => {
+    for (const instruction of ['Look', 'Fix #3', 'Say "hi"', 'a: b', 'a\\b']) {
+      const { state } = single(
+        '  - name: ship\n    human_review: Look at it.\n',
+        { kind: 'human_review', agent: '', human_review: 'Look at it.' },
+      );
+      const typed = run(state, {
+        type: 'set-instruction',
+        id: 's1',
+        instruction,
+      });
+      const body = textOf(typed)!.split('stages:\n')[1]!;
+      const again = single(body, {
+        kind: 'human_review',
+        agent: '',
+        human_review: instruction,
+      }).state;
+      expect(kindChangeBlocker(again, 's1', 'agent')).toBeUndefined();
+      expect(kindChangeBlocker(again, 's1', 'human_input')).toBeUndefined();
+    }
+  });
+
   it('says why a stage laid out in a way the writer cannot change cannot be given another kind', () => {
     const { state } = single('  - name: ship\n    prompt: Hi.\n', {
       agent: '',

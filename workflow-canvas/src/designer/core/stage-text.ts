@@ -310,12 +310,11 @@ const PAIR = String.raw`(?:[\w.-]+|"(?:[^"\\]|\\.)*"): (?:[^\s#&*!|>[{"'%@\`,}-]
 const FLOW_MAP = new RegExp(String.raw`^\{(?:${PAIR}(?:, ${PAIR})*)?\}$`);
 // A row under `outputs`: the name, quoted when plain text cannot hold it, and its colon.
 const OUTPUT_ROW = /^(?:[\w.-]+|"(?:[^"\\]|\\.)*"):[ \t]+/;
-const simpleValue = (value: string) =>
+const simpleValue = (value: string, flow = false) =>
   (PLAIN_VALUE.test(value) && !value.includes(': ')) ||
   QUOTED_VALUE.test(value) ||
-  EMPTY_FLOW.test(value) ||
-  FLOW_MAP.test(value) ||
-  ID_LIST.test(value);
+  (flow &&
+    (EMPTY_FLOW.test(value) || FLOW_MAP.test(value) || ID_LIST.test(value)));
 
 function understood(item: Item, column: number): boolean {
   let under: string | undefined;
@@ -326,7 +325,8 @@ function understood(item: Item, column: number): boolean {
       if (under === 'prompt') continue;
       const row = text.trim();
       const fits =
-        EMPTY_FLOW.test(row) ||
+        ((under === 'outputs' || under === 'done_when') &&
+          EMPTY_FLOW.test(row)) ||
         (under === 'outputs' && FLOW_MAP.test(row)) ||
         (under === 'outputs' &&
           OUTPUT_ROW.test(row) &&
@@ -346,7 +346,10 @@ function understood(item: Item, column: number): boolean {
       under = 'prompt';
       continue;
     }
-    if (found[2] !== undefined && !simpleValue(found[2])) return false;
+    const structured = ['outputs', 'done_when'].includes(found[1]!);
+    if (found[2] !== undefined && !simpleValue(found[2], structured)) {
+      return false;
+    }
     under =
       found[2] === undefined && ['outputs', 'done_when'].includes(found[1]!)
         ? found[1]
