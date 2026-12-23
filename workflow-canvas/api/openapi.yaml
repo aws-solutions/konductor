@@ -564,7 +564,7 @@ info:
     tail is before its repeat is written. If every stage had `passed`, there
     is none to block, and the run reads as `passed` with `exit_code` 0. A run
     with no `pending` stage after an exhausted `continue` tail reads as
-    `halted`. A `running` run is never left behind.
+    `halted`. A `running` or `waiting` run is never left behind.
 
     **Trust.** A project workflow runs only after the user confirms it in a
     terminal, with `konductor flow trust <name>`. `POST /api/run` answers 409
@@ -5342,9 +5342,10 @@ components:
       type: object
       required: [status, outputs]
       description: |
-        The state of one stage. Every stage has its `kind` in this version,
-        which a client reads first, because a gate has no agent, and a client
-        that finds none reads `agent`. A `blocked` stage has a
+        The state of one stage. A server of this version gives every stage its
+        `kind`, which a client reads first, because a gate has no agent. A
+        stage that a server of an older version gave has none, and a client
+        reads `agent`. A `blocked` stage has a
         `reason`, and no other stage has one. A `blocked` stage may have a
         `detail`, and no other stage has one. Every stage has `outputs`. A
         `waiting` stage has the fields that its form draws from.
@@ -5478,6 +5479,7 @@ components:
             properties:
               answer_open: false
               instruction: false
+              outcome: false
               questions: false
               note_path: false
         - if:
@@ -5492,6 +5494,22 @@ components:
             properties:
               questions:
                 type: array
+        - if:
+            properties:
+              kind:
+                const: human_input
+            required: [kind]
+          then:
+            properties:
+              note_path: false
+        - if:
+            properties:
+              kind:
+                const: human_review
+            required: [kind]
+          then:
+            properties:
+              questions: false
     GateQuestion:
       type: object
       required: [name, path]
@@ -5609,7 +5627,7 @@ components:
         the disk when it answers. A stage that passed has its declared
         outputs on disk, because the runner blocks a stage whose declared
         file is missing. The list is empty until the stage passes, and for a
-        stage that is `running`, `pending` or `blocked`. A run kept from
+        stage that is `running`, `waiting`, `pending` or `blocked`. A run kept from
         before this field was added reads as empty for every stage. A run
         state that holds more than 256 paths for a stage, or a path of more
         than 1024 bytes (bytes, not characters), is cut when it is served:
@@ -5694,7 +5712,7 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Timestamp'
             - type: 'null'
-          description: The `finished_at` of the run. `null` while the run is `running`.
+          description: The `finished_at` of the run. `null` while the run is `running` or `waiting`.
         harness:
           $ref: '#/components/schemas/Harness'
         status:
@@ -5845,6 +5863,18 @@ components:
           else:
             properties:
               outputs: false
+        - if:
+            properties:
+              status:
+                const: waiting
+          then:
+            required: [wait_ends_at]
+            properties:
+              wait_ends_at:
+                $ref: '#/components/schemas/Timestamp'
+          else:
+            properties:
+              wait_ends_at: false
     LoopRepeatEvent:
       type: object
       required: [seq, run_id, at, type, entry, tail, iteration, reason]
@@ -5965,12 +5995,13 @@ components:
         - `checks` holds one entry per check of `intent.accept`, by id, and is
           an empty object for a workflow that declares none.
         - The stages run in `order`, and a loop runs its body again. A stage
-          is `passed` before the one that is `running` or `blocked`, and
-          `pending` after it. The exception is a tail `blocked` with
+          is `passed` before the one that is `running`, `waiting` or `blocked`,
+          and `pending` after it. The exception is a tail `blocked` with
           `LOOP_EXHAUSTED` in a run that went on: the stages after it may be
           `running`, `passed` or `blocked`, and follow the same rule among
           themselves. At most one stage is `running`.
-        - A `running` run has no `finished_at` or `exit_code`.
+        - A `running` or `waiting` run has no `finished_at` or `exit_code`.
+          A run is `waiting` while a stage is `waiting`.
         - A `passed` run has every stage `passed` and `exit_code` 0.
         - A `halted` run has at least one stage `blocked` and `exit_code` above
           0. Only a run with a tail `blocked` with `LOOP_EXHAUSTED` has more
@@ -6000,11 +6031,11 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Timestamp'
             - type: 'null'
-          description: '`null` while the run is `running`.'
+          description: '`null` while the run is `running` or `waiting`.'
         exit_code:
           type: [integer, 'null']
           description: |
-            `0` when the run passed, and `null` while it is `running`. When it
+            `0` when the run passed, and `null` while it is `running` or `waiting`. When it
             halted it is `1` in this version: a stage was blocked. A later
             version may use other values above 0, so a client treats any value
             above 0 as a halt.
@@ -6061,7 +6092,7 @@ components:
         - if:
             properties:
               status:
-                const: running
+                enum: [running, waiting]
           then:
             properties:
               finished_at:
@@ -6209,7 +6240,7 @@ components:
 
             For `cannot_resume`:
 
-            - `not_halted`: the run is `running` or `passed`.
+            - `not_halted`: the run is `running`, `waiting` or `passed`.
             - `workflow_not_kept`: the run kept no copy of its workflow.
             - `workflow_changed`: the workflow in the place the run started
               from has other bytes than the copy, is gone, or has other stages.

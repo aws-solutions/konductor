@@ -1794,7 +1794,7 @@ describe('workflow canvas API contract', () => {
 
     it('says that the outputs of a stage are what its result reported, and empty until it passes', () => {
       expect(words(String(schema('StageOutputs')['description']))).toMatch(
-        /The list is the stage's own report, kept when the stage passed, and the server does not look at the disk when it answers\..*The list is empty until the stage passes, and for a stage that is `running`, `pending` or `blocked`\. A run kept from before this field was added reads as empty for every stage/,
+        /The list is the stage's own report, kept when the stage passed, and the server does not look at the disk when it answers\..*The list is empty until the stage passes, and for a stage that is `running`, `waiting`, `pending` or `blocked`\. A run kept from before this field was added reads as empty for every stage/,
       );
     });
 
@@ -3167,6 +3167,97 @@ describe('workflow canvas API contract', () => {
       expect(words(schema('LoopRepeatEvent')['description'] as string)).toMatch(
         /until its next `running` or `waiting` event/,
       );
+    });
+
+    it('holds a waiting run to a live run: no end and no exit code', () => {
+      const run = {
+        run_id: '20261024-0412-a7b3c',
+        workflow: 'hello',
+        harness: 'kiro-cli',
+        goal: 'Say hello',
+        status: 'waiting',
+        started_at: '2026-10-24T04:12:05Z',
+        finished_at: null,
+        exit_code: null,
+        order: ['approve'],
+        stages: {
+          approve: {
+            kind: 'human_review',
+            status: 'waiting',
+            outputs: [],
+            wait_ends_at: '2026-10-24T05:12:05Z',
+            answer_open: true,
+            instruction: 'Read it.',
+          },
+        },
+        checks: {},
+      };
+      expect(valueMatchesSchema(schema('Run'), run)).toBe(true);
+      expect(
+        valueMatchesSchema(schema('Run'), {
+          ...run,
+          finished_at: '2026-10-24T05:12:05Z',
+        }),
+      ).toBe(false);
+      expect(valueMatchesSchema(schema('Run'), { ...run, exit_code: 1 })).toBe(
+        false,
+      );
+    });
+
+    it('requires wait_ends_at on a waiting event and on no other', () => {
+      const event = schema('StageStateEvent');
+      const waiting = {
+        seq: 3,
+        run_id: '20261024-0412-a7b3c',
+        at: '2026-10-24T04:12:08Z',
+        type: 'stage_state',
+        stage: 'approve',
+        status: 'waiting',
+        wait_ends_at: '2026-10-24T05:12:08Z',
+      };
+      expect(valueMatchesSchema(event, waiting)).toBe(true);
+      const without: Record<string, unknown> = { ...waiting };
+      delete without['wait_ends_at'];
+      expect(valueMatchesSchema(event, without)).toBe(false);
+      expect(valueMatchesSchema(event, { ...waiting, status: 'running' })).toBe(
+        false,
+      );
+    });
+
+    it('keeps the fields of a waiting stage to their kind', () => {
+      const stage = schema('RunStage');
+      const form = {
+        status: 'waiting',
+        outputs: [],
+        wait_ends_at: '2026-10-24T05:12:41Z',
+        answer_open: true,
+        instruction: 'Read it.',
+      };
+      const review = { ...form, kind: 'human_review' };
+      expect(valueMatchesSchema(stage, review)).toBe(true);
+      expect(
+        valueMatchesSchema(stage, {
+          ...review,
+          questions: [{ name: 'a', path: 'A.md' }],
+        }),
+      ).toBe(false);
+      expect(
+        valueMatchesSchema(stage, {
+          ...form,
+          kind: 'human_input',
+          questions: [{ name: 'a', path: 'A.md' }],
+          note_path: 'NOTE.md',
+        }),
+      ).toBe(false);
+      // The outcome is a field of the form, so a stage that is not waiting has none.
+      expect(
+        valueMatchesSchema(stage, {
+          kind: 'human_review',
+          status: 'passed',
+          outputs: [],
+          outcome: 'Read.',
+        }),
+      ).toBe(false);
     });
 
     it('requires the form fields on a waiting stage and keeps them off any other', () => {
