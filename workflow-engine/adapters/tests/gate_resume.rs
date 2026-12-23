@@ -146,6 +146,9 @@ impl GateAnswers for Late {
                 approve: decision == "approve",
                 note: note.clone(),
             }),
+            GateEntry::Input { answers } => GatePoll::Answer(GateAnswer::Input {
+                answers: answers.clone(),
+            }),
             _ => GatePoll::Closed,
         }
     }
@@ -269,12 +272,17 @@ fn read(root: &Path, name: &str) -> Option<String> {
 fn a_gate_before_the_start_is_kept_with_its_files_and_asks_nobody() {
     let _serial = one_at_a_time();
     let project = TempDir::new("resume-kept");
-    // The first run answers `scope` and halts at `write`.
-    let first_script = script(FAILURE, &[("scope", answer("the cli"))]);
-    let mut answers = scripted(&first_script);
+    // The first run waits for `scope`, a person answers it on the second look, and the run halts at `write`.
+    let first_script = script(FAILURE, &[]);
+    let mut answers = Late {
+        looks: 0,
+        entry: answer("the cli"),
+    };
     let first = run_with(project.path(), None, first_script, &mut answers).unwrap();
     assert_eq!(first.run.status, RunStatus::Halted);
     assert_eq!(first.run.stages[0].status, StageStatus::Passed);
+    assert!(first.run.stages[0].wait_ends_at.is_some());
+    assert_eq!(first.logged("scope", StageStatus::Waiting), 1);
     assert_eq!(
         read(project.path(), "SCOPE.md").as_deref(),
         Some("the cli\n")
