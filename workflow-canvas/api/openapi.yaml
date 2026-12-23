@@ -3819,7 +3819,7 @@ paths:
                   started_at: '2026-10-24T04:12:05Z'
                   finished_at: null
                   exit_code: null
-                  order: [write, approve]
+                  order: [write, approve, ship]
                   stages:
                     write:
                       kind: agent
@@ -3829,6 +3829,10 @@ paths:
                       kind: human_review
                       status: passed
                       wait_ends_at: '2026-10-24T05:12:41Z'
+                      outputs: [NOTE.md]
+                    ship:
+                      kind: agent
+                      status: running
                       outputs: []
                   checks: {}
         '400':
@@ -5516,7 +5520,7 @@ components:
       description: One question of a `human_input` stage.
       properties:
         name:
-          $ref: '#/components/schemas/Name'
+          $ref: '#/components/schemas/OutputName'
           description: The name of the output, which keys the answer.
         path:
           $ref: '#/components/schemas/Path'

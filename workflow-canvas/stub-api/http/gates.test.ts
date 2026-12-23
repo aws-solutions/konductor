@@ -154,6 +154,15 @@ describe('a gate that waits', () => {
     expectError(reply, 404, 'no_output');
   });
 
+  it('takes no typed message for a waiting run: the run is not running', async () => {
+    const runId = await waiting(stub());
+    const reply = await stub().client.post(
+      `/api/runs/${runId}/stages/approve/input`,
+      { text: 'Hello.' },
+    );
+    expectError(reply, 409, 'not_running');
+  });
+
   it('takes approve, passes the gate, and goes on to the next stage', async () => {
     const runId = await waiting(stub());
     const reply = await answer(stub(), runId, 'approve', {
@@ -345,6 +354,7 @@ describe('the answer route', () => {
       { decision: 'maybe' },
       { decision: 'approve', note: 'bad\u001b[31m' },
       { decision: 'approve', note: 'a\u202eb' },
+      { decision: 'approve', note: 'lone \ud800 surrogate' },
       { decision: 'approve', note: 'x'.repeat(2049) },
     ]) {
       const reply = await answer(stub(), runId, 'approve', body);

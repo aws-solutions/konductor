@@ -3150,6 +3150,16 @@ describe('workflow canvas API contract', () => {
       ).toBe(false);
     });
 
+    it('names a question by an output name', () => {
+      const question = schema('GateQuestion');
+      expect(valueMatchesSchema(question, { name: 'area', path: 'A.md' })).toBe(
+        true,
+      );
+      expect(valueMatchesSchema(question, { name: '1st', path: 'A.md' })).toBe(
+        false,
+      );
+    });
+
     it('amends the passages on loops and on the replay of events', () => {
       const description = words(spec.info.description);
       expect(description).toMatch(
