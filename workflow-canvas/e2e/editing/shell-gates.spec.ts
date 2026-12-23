@@ -193,3 +193,28 @@ test('has no accessibility violation on the form of a review and of an input', a
   await designer.stage('scope').click();
   await expectNoAccessibilityViolations(designer.page);
 });
+
+test('writes a note path typed again under the name that the file gave the note', async ({
+  designer,
+  request,
+  canvas,
+}) => {
+  await overwriteWorkflow(
+    request,
+    GATES_TEXT.replace('note: NOTE.md', 'remarks: NOTE.md'),
+  );
+  await canvas.page.reload();
+  await designer.openProperties();
+  await designer.stage('approve').click();
+  const note = designer.page
+    .getByRole('tabpanel', { name: 'Properties' })
+    .getByRole('textbox', { name: 'Note path' });
+  await note.fill('');
+  await note.fill('docs/NOTE.md');
+  await designer.save.click();
+  await designer.expectStatus('Saved');
+  await designer.openYaml();
+  await expect(designer.page.getByTestId('yaml-text')).toHaveValue(
+    GATES_TEXT.replace('note: NOTE.md', 'remarks: docs/NOTE.md'),
+  );
+});

@@ -141,6 +141,10 @@ export function OutputsPanel({
             <Button
               disabled={structuralDisabled}
               disabledReason={structuralDisabledReason}
+              // The rows of questions are numbered for a screen reader, which hears up to eight of them.
+              {...(kind === 'question'
+                ? { ariaLabel: `Remove question ${index + 1}` }
+                : {})}
               onClick={() => remove(index)}
             >
               Remove {kind}

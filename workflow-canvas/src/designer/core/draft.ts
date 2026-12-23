@@ -71,6 +71,11 @@ export interface DraftStage {
    * they cannot follow its own name, so a later rename can still find them.
    */
   refName?: string;
+  /**
+   * The name of the note output of a review that was taken out by emptying its path, kept so that a path typed again
+   * is written under the name the file had.
+   */
+  noteName?: string;
 }
 
 /**
@@ -389,6 +394,7 @@ function change(
       DraftStage,
       | 'name'
       | 'agent'
+      | 'noteName'
       | 'instruction'
       | 'prompt'
       | 'outputs'
@@ -539,10 +545,11 @@ export function setNotePath(
   const stage = draft.stages.find((candidate) => candidate.id === stageId);
   if (!stage) return draft;
   const outputs = stage.outputs ?? [];
-  if (path === '')
+  if (path === '') {
     return outputs.length === 0
       ? draft
-      : change(draft, stageId, { outputs: [] });
+      : change(draft, stageId, { outputs: [], noteName: outputs[0]!.name });
+  }
   if (outputs.length > 0) {
     return change(draft, stageId, {
       outputs: outputs.map((output, index) =>
@@ -552,7 +559,13 @@ export function setNotePath(
   }
   const nextOutputId = stage.nextOutputId ?? 1;
   return change(draft, stageId, {
-    outputs: [{ id: `${stage.id}-o${nextOutputId}`, name: 'note', path }],
+    outputs: [
+      {
+        id: `${stage.id}-o${nextOutputId}`,
+        name: stage.noteName ?? 'note',
+        path,
+      },
+    ],
     nextOutputId: nextOutputId + 1,
   });
 }

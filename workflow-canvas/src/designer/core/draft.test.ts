@@ -457,6 +457,24 @@ describe('a gate in a draft', () => {
     expect(setNotePath(bare, 's1', '')).toBe(bare);
   });
 
+  it('writes a path typed again under the name the file had before the path was emptied', () => {
+    const named = draftOf([
+      {
+        name: 'approve',
+        agent: '',
+        kind: 'human_review',
+        human_review: 'x',
+        outputs: { remarks: 'R.md' },
+      },
+    ]);
+    const emptied = setNotePath(named, 's1', '');
+
+    expect(emptied.stages[0]?.outputs).toEqual([]);
+    expect(
+      setNotePath(emptied, 's1', 'S.md').stages[0]?.outputs?.[0],
+    ).toMatchObject({ name: 'remarks', path: 'S.md' });
+  });
+
   it('keeps the name the file gave the note output', () => {
     const named = draftOf([
       {

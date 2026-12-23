@@ -3984,8 +3984,8 @@ describe('DesignView, gates in the file', () => {
     ).toBe('LIMIT.md');
     expect(panel.getByRole('button', { name: 'Add question' })).toBeTruthy();
     expect(
-      panel.getAllByRole('button', { name: 'Remove question' }),
-    ).toHaveLength(2);
+      panel.getByRole('button', { name: 'Remove question 2' }),
+    ).toBeTruthy();
     for (let count = 2; count < 8; count += 1) {
       await act(async () => {
         fireEvent.click(panel.getByRole('button', { name: 'Add question' }));
