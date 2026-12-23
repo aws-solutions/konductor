@@ -382,6 +382,7 @@ export class WorkflowApi {
     this.otherRunId = this.runs.start(root, stageNames, goalOfOther(view), {
       neverEnds: true,
       checks: checksOf(view),
+      ...gatesPlanOf(view),
     });
   }
 
@@ -966,6 +967,12 @@ function checksOf(view: WorkflowView): RunChecks {
     ids: (view.intent.accept ?? []).map((check) => check.id),
     doneWhen: Object.fromEntries(named),
   };
+}
+
+// The gate part of a plan: left out for a workflow with no gate.
+function gatesPlanOf(view: WorkflowView): { gates?: GatePlan[] } {
+  const gates = gatesOf(view);
+  return gates.length === 0 ? {} : { gates };
 }
 
 // The gates of a checked workflow, by the places of their stages.

@@ -3299,7 +3299,9 @@ paths:
         `halted` with `exit_code` 1. Stages after it stay `pending`. A stop
         between two stages blocks the stage that was next, and that stage may
         have no `running` event of its own: its `running` and `blocked` events
-        arrive together, so it shows no time. A run that is `waiting` counts
+        arrive together, so it shows no time. A gate that a stop meets before
+        it asks logs `blocked` only, with no `waiting` event and no
+        `wait_ends_at`. A run that is `waiting` counts
         as `running`: the owner ends the wait of the gate and blocks it with
         `STOPPED`. A stop after a loop tail failed
         and before its entry starts is a stop between two stages: the repeat
@@ -5459,6 +5461,37 @@ components:
               outputs:
                 type: array
                 maxItems: 0
+        - if:
+            properties:
+              status:
+                const: waiting
+          then:
+            required: [wait_ends_at, answer_open, instruction]
+            properties:
+              wait_ends_at:
+                $ref: '#/components/schemas/Timestamp'
+              answer_open:
+                type: boolean
+              instruction:
+                type: string
+          else:
+            properties:
+              answer_open: false
+              instruction: false
+              questions: false
+              note_path: false
+        - if:
+            properties:
+              status:
+                const: waiting
+              kind:
+                const: human_input
+            required: [status, kind]
+          then:
+            required: [questions]
+            properties:
+              questions:
+                type: array
     GateQuestion:
       type: object
       required: [name, path]

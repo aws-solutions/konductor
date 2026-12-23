@@ -143,6 +143,9 @@ export function slotsOf(plan: SlotPlan): Slot[] {
     const reason: StageReason =
       rejected === undefined ? 'RESULT_FAILURE' : 'REJECTED';
     const gate = rejected === undefined ? {} : { gate: true as const };
+    // A rejected review says so to a person.
+    const said =
+      rejected === undefined ? {} : { detail: 'Rejected by a person.' };
     const answeredAt =
       rejected === undefined ? {} : { answeredAt: rejected.time };
     const loop = plan.loops.find((candidate) => candidate.tail === index);
@@ -153,7 +156,7 @@ export function slotsOf(plan: SlotPlan): Slot[] {
         ...gate,
         ...answeredAt,
         iteration,
-        end: { status: 'blocked', reason },
+        end: { status: 'blocked', reason, ...said },
         repeat,
       });
       // Every stage of the body takes the next pass, a stage a resume carried included.
@@ -167,7 +170,7 @@ export function slotsOf(plan: SlotPlan): Slot[] {
         ...gate,
         ...answeredAt,
         iteration,
-        end: { status: 'blocked', reason },
+        end: { status: 'blocked', reason, ...said },
       });
       break;
     }

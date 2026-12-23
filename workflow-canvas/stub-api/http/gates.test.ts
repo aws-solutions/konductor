@@ -210,6 +210,23 @@ describe('a gate that waits', () => {
     expect(run.stages['ship']).toMatchObject({ status: 'pending' });
   });
 
+  it('says a rejected review was rejected by a person, in the run and in the event', async () => {
+    const runId = await waiting(stub());
+    await answer(stub(), runId, 'approve', { decision: 'reject' });
+    const run = await runOf(stub(), runId);
+    expect(run.stages['approve']?.detail).toBe('Rejected by a person.');
+    const blocked = (await eventsOf(stub(), runId)).find(
+      (event) =>
+        event.type === 'stage_state' &&
+        event.stage === 'approve' &&
+        event.status === 'blocked',
+    );
+    expect(blocked).toMatchObject({
+      reason: 'REJECTED',
+      detail: 'Rejected by a person.',
+    });
+  });
+
   it('ends at 60 minutes with TIMEOUT when nobody answers', async () => {
     const runId = await waiting(stub());
     stub().clock.advance(HOUR - 1000);
@@ -456,7 +473,12 @@ describe('a rejected review in a loop', () => {
       status: 'waiting',
       iteration: 2,
       passes: [
-        { iteration: 1, status: 'blocked', reason: 'REJECTED', detail: null },
+        {
+          iteration: 1,
+          status: 'blocked',
+          reason: 'REJECTED',
+          detail: 'Rejected by a person.',
+        },
       ],
     });
     expect(second.stages['approve']?.instruction).toBe('Read it and decide.');
@@ -489,5 +511,34 @@ describe('a rejected review in a loop', () => {
       reason: 'LOOP_EXHAUSTED',
       iteration: 2,
     });
+  });
+});
+
+describe('a gate in a run that another program started', () => {
+  const stub = useStub({
+    ...options(REVIEW.replace('  - name: write\n    agent: k-developer\n', '')),
+    behavior: { busy: true },
+  });
+
+  it('is a waiting gate whose answer this server cannot take, and refuses the answer with 403 before 409', async () => {
+    const started = await stub().client.post('/api/run', GOAL);
+    expectError(started, 409, 'already_running');
+    const runId = (started.body as { run_id: string }).run_id;
+    const run = await runOf(stub(), runId);
+    expect(run.stages['approve']).toMatchObject({
+      kind: 'human_review',
+      status: 'waiting',
+      answer_open: false,
+    });
+    expectError(
+      await answer(stub(), runId, 'approve', { decision: 'approve' }),
+      403,
+      'not_this_server',
+    );
+    expectError(
+      await answer(stub(), runId, 'ship', { decision: 'approve' }),
+      403,
+      'not_this_server',
+    );
   });
 });

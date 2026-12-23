@@ -520,7 +520,7 @@ export class RunSimulator {
     return {
       ...stage,
       ...waited,
-      answer_open: true,
+      answer_open: !run.plan.neverEnds,
       instruction: gate.instruction,
       ...(gate.outcome === undefined ? {} : { outcome: gate.outcome }),
       ...(gate.questions === undefined

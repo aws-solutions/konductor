@@ -3169,6 +3169,45 @@ describe('workflow canvas API contract', () => {
       );
     });
 
+    it('requires the form fields on a waiting stage and keeps them off any other', () => {
+      const stage = schema('RunStage');
+      const review = {
+        kind: 'human_review',
+        status: 'waiting',
+        outputs: [],
+        wait_ends_at: '2026-10-24T05:12:41Z',
+        answer_open: true,
+        instruction: 'Read it.',
+      };
+      expect(valueMatchesSchema(stage, review)).toBe(true);
+      for (const missing of ['wait_ends_at', 'answer_open', 'instruction']) {
+        const without: Record<string, unknown> = { ...review };
+        delete without[missing];
+        expect(valueMatchesSchema(stage, without), missing).toBe(false);
+      }
+      const input = { ...review, kind: 'human_input' };
+      expect(valueMatchesSchema(stage, input)).toBe(false);
+      expect(
+        valueMatchesSchema(stage, {
+          ...input,
+          questions: [{ name: 'area', path: 'SCOPE.md' }],
+        }),
+      ).toBe(true);
+      const passed = {
+        kind: 'human_review',
+        status: 'passed',
+        outputs: [],
+        wait_ends_at: '2026-10-24T05:12:41Z',
+      };
+      expect(valueMatchesSchema(stage, passed)).toBe(true);
+      expect(valueMatchesSchema(stage, { ...passed, answer_open: true })).toBe(
+        false,
+      );
+      expect(
+        valueMatchesSchema(stage, { ...passed, instruction: 'Read it.' }),
+      ).toBe(false);
+    });
+
     it('takes a review or an input as the body of answerStage, and nothing else', () => {
       const request = schema('StageAnswerRequest');
       expect(valueMatchesSchema(request, { decision: 'approve' })).toBe(true);
