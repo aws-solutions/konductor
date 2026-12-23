@@ -303,7 +303,9 @@ function switched(
   if (!own) return CANNOT_EDIT.missing(was ?? 'agent', before.name);
   if (own.from === item.lead) return CANNOT_EDIT.stage(before.name);
   const dropped = new Set<number>();
+  const starts: number[] = [];
   const drop = (block: KeyBlock) => {
+    starts.push(block.from);
     for (let i = block.from; i < block.to; i += 1) dropped.add(i);
   };
   // shortcut: a kind key or a key to drop on the line of the dash is refused, not moved, upgrade when a file needs it.
@@ -358,8 +360,13 @@ function switched(
   }
   if (dropped.has(item.lead)) return CANNOT_EDIT.stage(before.name);
   // A key that is taken out may hold an anchor that another key uses, or a tag that the editor does not read: not changed.
-  const tagged = /(^|[\s:[,{-])[&*!]\S/;
-  if ([...dropped, own.from].some((i) => tagged.test(item.lines[i]!.text))) {
+  // Only the value that follows a key is looked at; the text of a block scalar is text.
+  const tagged = /^[^:]*:[ \t]*[&*!]\S/;
+  if (
+    [...starts, own.from].some((i) =>
+      tagged.test(item.lines[i]!.text.slice(column)),
+    )
+  ) {
     return CANNOT_EDIT.tagged(before.name);
   }
   lines = lines.filter((_, i) => !dropped.has(i));

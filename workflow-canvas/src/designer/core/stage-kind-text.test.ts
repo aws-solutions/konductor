@@ -342,4 +342,18 @@ stages:
     expect(written.ok).toBe(false);
     expect(written.ok ? '' : written.reason).toContain('anchor');
   });
+
+  it('takes out a prompt whose text has stars and bangs, which are text and not anchors', () => {
+    const next = textOf(
+      run(
+        '  - name: draft\n    agent: k-developer\n    prompt: |\n      Write a **summary**, *fine*, !soon &co\n',
+        {
+          ...DRAFT,
+          prompt: 'Write a **summary**, *fine*, !soon &co\n',
+        } as StageKeys,
+        REVIEW('Read it.'),
+      ),
+    );
+    expect(next).toBe(`${HEAD}  - name: draft\n    human_review: Read it.\n`);
+  });
 });
