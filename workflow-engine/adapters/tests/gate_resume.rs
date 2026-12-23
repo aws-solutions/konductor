@@ -20,7 +20,7 @@ use workflow_adapters::{
 use workflow_core::checks::Project;
 use workflow_core::events::EventBody;
 use workflow_core::model::{Gate, GateKind, Intent, Param, Stage, Workflow};
-use workflow_core::ports::{GateAnswers, GateAsk, GateOpen, GatePoll, RunLock};
+use workflow_core::ports::{GateAnswer, GateAnswers, GateAsk, GateOpen, GatePoll, RunLock};
 use workflow_core::run::{Run, RunStatus, StageStatus};
 use workflow_core::runner::{
     end_abandoned, execute_with_answers, plan_resume, prepare, start, ResumeRefusal,
@@ -125,6 +125,32 @@ fn decision(word: &str, note: Option<&str>) -> GateEntry {
     }
 }
 
+/// A person who answers on the second look: the gate waits first.
+struct Late {
+    looks: u32,
+    entry: GateEntry,
+}
+
+impl GateAnswers for Late {
+    fn open(&mut self, _: &GateAsk<'_>) -> GateOpen {
+        GateOpen::Wait
+    }
+
+    fn poll(&mut self, _: &GateAsk<'_>) -> GatePoll {
+        self.looks += 1;
+        if self.looks < 2 {
+            return GatePoll::Pending;
+        }
+        match &self.entry {
+            GateEntry::Review { decision, note } => GatePoll::Answer(GateAnswer::Review {
+                approve: decision == "approve",
+                note: note.clone(),
+            }),
+            _ => GatePoll::Closed,
+        }
+    }
+}
+
 /// Nobody answers: the gate waits, and its first look is the end of input.
 struct Nobody;
 
@@ -170,6 +196,18 @@ fn run_with(
     script: Script,
     answers: &mut dyn GateAnswers,
 ) -> Result<Ended, ResumeRefusal> {
+    run_at(root, old, script, answers, 0)
+}
+
+/// [`run_with`] on a clock that starts `later_ms` after the usual start, so that a deadline of the new run differs from
+/// the deadline of an earlier one.
+fn run_at(
+    root: &Path,
+    old: Option<(&Run, Option<&str>)>,
+    script: Script,
+    answers: &mut dyn GateAnswers,
+    later_ms: u64,
+) -> Result<Ended, ResumeRefusal> {
     let mut prepared = prepare(workflow(), Some("Ship it."), &BTreeMap::new()).expect("prepared");
     prepared.keep_workflow(COPY);
     if let Some((old, from_stage)) = old {
@@ -184,6 +222,7 @@ fn run_with(
     let mut store = FileRunStore::open(root).expect("store");
     let mut lock = FileRunLock::new(root);
     let clock = Rc::new(SimulatedClock::default());
+    clock.advance(later_ms);
     let started = start(
         &prepared,
         "fake",
@@ -294,18 +333,22 @@ fn a_gate_that_was_waiting_when_the_run_halted_is_asked_again_with_a_new_wait() 
     assert!(first.run.stages[2].wait_ends_at.is_some());
     assert_eq!(first.logged("approve", StageStatus::Waiting), 1);
 
-    let second_script = script(SUCCESS, &[("approve", decision("approve", None))]);
-    let mut answers = scripted(&second_script);
-    let second = run_with(
+    // The resume asks `approve` again, a minute later, and a person answers on the second look.
+    let second_script = script(SUCCESS, &[]);
+    let mut answers = Late {
+        looks: 0,
+        entry: decision("approve", None),
+    };
+    let second = run_at(
         project.path(),
         Some((&first.run, None)),
         second_script,
         &mut answers,
+        60_000,
     )
     .unwrap();
     assert_eq!(second.run.status, RunStatus::Passed);
     // `scope` and `write` are kept, `approve` is asked again and `ship` runs.
-    assert_eq!(second.logged("scope", StageStatus::Waiting), 0);
     // Only `ship` started a session in the new run: the kept `write` did not, and a gate never does.
     let sessions: Vec<String> = fs::read_dir(
         second
@@ -318,8 +361,16 @@ fn a_gate_that_was_waiting_when_the_run_halted_is_asked_again_with_a_new_wait() 
     .map(|entry| entry.unwrap().file_name().into_string().unwrap())
     .collect();
     assert_eq!(sessions, vec!["3-ship.jsonl".to_string()]);
+    assert_eq!(second.logged("approve", StageStatus::Waiting), 1);
     assert_eq!(second.logged("approve", StageStatus::Passed), 1);
     assert_eq!(second.logged("ship", StageStatus::Passed), 1);
+    // The new wait is its own 60 minutes: its end is later than the end of the first run's wait, and a kept gate has none.
+    let (old_end, new_end) = (
+        first.run.stages[2].wait_ends_at.unwrap(),
+        second.run.stages[2].wait_ends_at.expect("a new wait"),
+    );
+    assert!(new_end > old_end, "{new_end} {old_end}");
+    assert_eq!(second.run.stages[0].wait_ends_at, None);
 }
 
 #[test]
@@ -346,17 +397,23 @@ fn a_gate_that_was_waiting_when_its_owner_died_is_blocked_by_the_sweep_and_asked
         StageStatus::Blocked(Reason::SessionFailed)
     );
 
-    let second_script = script(SUCCESS, &[("approve", decision("approve", Some("Fine.")))]);
-    let mut answers = scripted(&second_script);
-    let second = run_with(
+    let second_script = script(SUCCESS, &[]);
+    let mut answers = Late {
+        looks: 0,
+        entry: decision("approve", Some("Fine.")),
+    };
+    let second = run_at(
         project.path(),
         Some((&first, None)),
         second_script,
         &mut answers,
+        60_000,
     )
     .unwrap();
     assert_eq!(second.run.status, RunStatus::Passed);
+    assert_eq!(second.logged("approve", StageStatus::Waiting), 1);
     assert_eq!(second.logged("approve", StageStatus::Passed), 1);
+    assert!(second.run.stages[2].wait_ends_at.is_some());
     assert_eq!(read(project.path(), "NOTE.md").as_deref(), Some("Fine.\n"));
 }
 
