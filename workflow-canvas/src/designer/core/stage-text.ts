@@ -258,8 +258,10 @@ function keyBlocks(item: Item, column: number): KeyBlock[] {
     const found = atColumn ? KEY.exec(line.text.slice(column)) : null;
     if (!found) continue;
     let to = i + 1;
-    // A line under a block scalar that starts with a hash is text of the value, not a comment.
-    const block = /:[ \t]*[|>][-+0-9]*[ \t]*(#.*)?$/.test(line.text);
+    // A line under a block scalar, or inside a quote that stays open, that starts with a hash is text of the value.
+    const block =
+      /:[ \t]*[|>][-+0-9]*[ \t]*(#.*)?$/.test(line.text) ||
+      /:[ \t]*(?:"(?:[^"\\]|\\.)*|'(?:[^']|'')*)$/.test(line.text);
     for (let j = i + 1; j < lines.length; j += 1) {
       const next = lines[j]!;
       if (isFiller(next)) {

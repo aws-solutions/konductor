@@ -203,7 +203,7 @@ describe('fieldHint', () => {
 describe('agentOptions', () => {
   it('offers no blank agent that is not in the list', () => {
     expect(
-      agentOptions([{ id: 'k-developer', summary: 'Code.' }], '', '').map(
+      agentOptions([{ id: 'k-developer', summary: 'Code.' }], '').map(
         (agent) => agent.id,
       ),
     ).toEqual(['k-developer']);

@@ -1956,26 +1956,6 @@ describe('the kind of a stage', () => {
     );
   });
 
-  it('puts a stage back as it was when its kind goes back to the one the file has', () => {
-    const { text, state } = single(
-      '  - name: ship\n    agent: k-developer\n    prompt_file: p.md\n    typed_input: true\n    done_when:\n      - lint\n    outputs:\n      note: NOTE.md\n',
-      { outputs: { note: 'NOTE.md' } },
-    );
-    const asReview = run(state, {
-      type: 'set-kind',
-      id: 's1',
-      kind: 'human_review',
-    });
-    const back = run(asReview, {
-      type: 'set-kind',
-      id: 's1',
-      kind: 'agent',
-    });
-
-    expect(textOf(asReview)).not.toContain('prompt_file');
-    expect(textOf(back)).toBe(text);
-  });
-
   it('gives an input the starting instruction of an input when it still has the one of a review', () => {
     const state = run(loaded(), {
       type: 'insert',

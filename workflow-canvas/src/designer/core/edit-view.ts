@@ -283,13 +283,13 @@ export function loopsDirty(state: EditState): boolean {
   );
 }
 
-/** Whether any stage output declaration differs from the saved view. */
 // A stage whose kind changed lost its outputs lines in the writer, so the outputs it has are written again.
 function kindMoved(state: EditState, stage: { id: string; kind?: GateKind }) {
   const was = state.saved.view.stages[state.bases.indexOf(stage.id)];
   return was !== undefined && gateKindOf(was) !== stage.kind;
 }
 
+/** Whether any stage output declaration differs from the saved view. */
 export function outputsDirty(state: EditState): boolean {
   return state.draft.stages.some((stage) => {
     const from = state.bases.indexOf(stage.id);

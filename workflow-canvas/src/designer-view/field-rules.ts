@@ -147,7 +147,11 @@ export function agentOptions(
 ): readonly AgentOption[] {
   const listed = new Set(agents.map((agent) => agent.id));
   const extra = [...new Set([original, current])].filter(
-    (id): id is string => id !== undefined && id !== '' && !listed.has(id),
+    (id): id is string =>
+      id !== undefined &&
+      !listed.has(id) &&
+      // A stage with no agent picked has no original, and is not offered as an agent of its own.
+      !(id === '' && original === undefined),
   );
   if (extra.length === 0) return agents;
   return [

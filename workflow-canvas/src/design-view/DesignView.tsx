@@ -68,7 +68,6 @@ import {
   fileBlocker,
   gateInsertBlocker,
   nextGateName,
-  kindBlocker,
   loopEntriesOf,
   insertionBlocker,
   KNOWN_AGENTS,
@@ -979,8 +978,13 @@ export function DesignView({
     values,
     // The agent the file names, which stays on offer even when the list of
     // agents does not have it; `values` holds the one chosen since.
+    // A stage that was a gate, or is new, had no agent to keep on offer.
     originalAgent:
-      typeof viewStage?.agent === 'string' ? viewStage.agent : picked.agent,
+      viewStage !== undefined &&
+      !isGate(String(viewStage.kind)) &&
+      typeof viewStage.agent === 'string'
+        ? viewStage.agent
+        : picked.agent || undefined,
     readOnlyKeys,
     // While the text has been typed over, no key of a stage can be changed:
     // the stage shown is the one the file had, not the one the text holds.
@@ -1621,7 +1625,7 @@ export function DesignView({
             : {
                 onKindChange: (kind: KindName) => {
                   if (!picked || frozen !== undefined) return;
-                  const blocked = kindBlocker(state.draft, picked.id, kind);
+                  const blocked = kindChangeBlocker(state, picked.id, kind);
                   if (blocked !== undefined) {
                     refuse(blocked);
                     return;

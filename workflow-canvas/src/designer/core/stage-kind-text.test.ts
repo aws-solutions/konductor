@@ -317,4 +317,17 @@ stages:
       `${HEAD}  - name: draft\r\n    human_review: Read it.\r\n    outcome: Done.\r\n`,
     );
   });
+
+  it('drops every line of a quoted prompt that runs over lines, a line that starts with a hash among them', () => {
+    const next = textOf(
+      run(
+        '  - name: draft\n    agent: k-developer\n    prompt: "a\n      # b"\n    outcome: Done.\n',
+        { ...DRAFT, prompt: 'a # b' } as StageKeys,
+        REVIEW('Read it.'),
+      ),
+    );
+    expect(next).toBe(
+      `${HEAD}  - name: draft\n    human_review: Read it.\n    outcome: Done.\n`,
+    );
+  });
 });
