@@ -321,6 +321,7 @@ function understood(item: Item, column: number): boolean {
   for (let i = item.lead; i < item.lines.length; i += 1) {
     const text = item.lines[i]!.text;
     if (BLANK.test(text)) continue;
+    if (COMMENT.test(text) && under !== 'prompt') return false;
     if (i > item.lead && indentOf(item.lines[i]!).length > column) {
       if (under === 'prompt') continue;
       const row = text.trim();

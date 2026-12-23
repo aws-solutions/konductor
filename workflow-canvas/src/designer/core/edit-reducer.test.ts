@@ -2119,10 +2119,26 @@ describe('the kind of a stage', () => {
           if (rows.length > 0) expect(body).toContain('outputs:');
           if (withChecks) expect(body).toContain('done_when:');
           const again = single(body, {}).state;
+          const head = `${text!.split('stages:\n')[0]}stages:\n`;
           expect(
             kindChangeBlocker(again, 's1', 'human_review'),
           ).toBeUndefined();
           expect(kindChangeBlocker(again, 's1', 'human_input')).toBeUndefined();
+          // The change writes exactly the new stage, and no line of the old one is left behind.
+          expect(
+            textOf(
+              run(again, { type: 'set-kind', id: 's1', kind: 'human_review' }),
+            ),
+          ).toBe(
+            `${head}  - name: ship\n    human_review: Read the work so far and decide.\n`,
+          );
+          expect(
+            textOf(
+              run(again, { type: 'set-kind', id: 's1', kind: 'human_input' }),
+            ),
+          ).toBe(
+            `${head}  - name: ship\n    human_input: Answer the questions.\n    outputs:\n      answer: ship.md\n`,
+          );
           tried += 1;
         }
       }
@@ -2132,23 +2148,41 @@ describe('the kind of a stage', () => {
 
   it('accepts a change of kind for each gate the Designer writes, across instructions', () => {
     for (const instruction of ['Look', 'Fix #3', 'Say "hi"', 'a: b', 'a\\b']) {
-      const { state } = single(
-        '  - name: ship\n    human_review: Look at it.\n',
-        { kind: 'human_review', agent: '', human_review: 'Look at it.' },
-      );
-      const typed = run(state, {
-        type: 'set-instruction',
-        id: 's1',
-        instruction,
-      });
-      const body = textOf(typed)!.split('stages:\n')[1]!;
-      const again = single(body, {
-        kind: 'human_review',
-        agent: '',
-        human_review: instruction,
-      }).state;
-      expect(kindChangeBlocker(again, 's1', 'agent')).toBeUndefined();
-      expect(kindChangeBlocker(again, 's1', 'human_input')).toBeUndefined();
+      for (const note of ['', 'NOTE.md']) {
+        const { state } = single(
+          '  - name: ship\n    human_review: Look at it.\n',
+          { kind: 'human_review', agent: '', human_review: 'Look at it.' },
+        );
+        let typed = run(state, {
+          type: 'set-instruction',
+          id: 's1',
+          instruction,
+        });
+        if (note !== '') {
+          typed = run(typed, {
+            type: 'set-note-path',
+            stageId: 's1',
+            path: note,
+          });
+        }
+        const text = textOf(typed)!;
+        const head = `${text.split('stages:\n')[0]}stages:\n`;
+        const again = single(text.split('stages:\n')[1]!, {
+          kind: 'human_review',
+          agent: '',
+          human_review: instruction,
+          ...(note === '' ? {} : { outputs: { note } }),
+        }).state;
+        expect(kindChangeBlocker(again, 's1', 'agent')).toBeUndefined();
+        expect(kindChangeBlocker(again, 's1', 'human_input')).toBeUndefined();
+        const asAgent = run(
+          run(again, { type: 'set-kind', id: 's1', kind: 'agent' }),
+          { type: 'set-agent', id: 's1', agent: 'k-tpm' },
+        );
+        expect(textOf(asAgent)).toBe(
+          `${head}  - name: ship\n    agent: k-tpm\n`,
+        );
+      }
     }
   });
 
