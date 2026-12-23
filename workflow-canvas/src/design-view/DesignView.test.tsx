@@ -4234,41 +4234,21 @@ describe('DesignView, the kind of a stage and new gates', () => {
     expect(texts.join(' ')).toContain('k-developer');
   });
 
-  it('offers no blank agent after an agent stage of the file is made a gate and an agent stage again', async () => {
-    drawn({
-      document: GATES,
-      stageFields: GATE_FIELDS,
-      agents: [{ id: 'k-developer', summary: 'Writes code.' }],
-    });
+  it('offers no way back to the kind the file has but Undo', async () => {
+    drawn({ document: GATES, stageFields: GATE_FIELDS });
     await settle();
-    await pick('draft');
-    for (const kind of ['Human review', 'Agent']) {
-      await choose(kind);
-      await act(async () => {
-        fireEvent.click(
-          screen.getByRole('button', { name: 'Change the kind' }),
-        );
-      });
-    }
-    const agent = createWrapper(document.body)
-      .findAllSelects()
-      .find(
-        (select) =>
-          panelOf('Properties').contains(select.getElement()) &&
-          !/^(Agent|Human review|Human input)$/.test(
-            select.findTrigger().getElement().textContent ?? '',
-          ) &&
-          select.findTrigger().getElement().textContent !== 'None',
-      )!;
+    await pick('scope');
+    await choose('Human review');
     await act(async () => {
-      agent.openDropdown();
+      fireEvent.click(screen.getByRole('button', { name: 'Change the kind' }));
     });
-    const texts = agent
-      .findDropdown()
-      .findOptions()
-      .map((option) => option.getElement().textContent ?? '');
+    const options = await openKinds();
+    const back = options.find((option) =>
+      (option.getElement().textContent ?? '').startsWith('Human input'),
+    )!;
 
-    expect(texts.join(' ')).not.toContain('Not in the list of agents');
+    expect(back.getElement().closest('[aria-disabled="true"]')).not.toBeNull();
+    expect(back.getElement().textContent).toContain('Undo');
   });
 
   it('leaves out of the on_fail entries each stage whose body would hold a Human input', async () => {
@@ -4323,6 +4303,28 @@ describe('DesignView, the kind of a stage and new gates', () => {
     expect(texts.some((one) => one.startsWith('approve'))).toBe(true);
     expect(texts.some((one) => one.startsWith('draft'))).toBe(false);
     expect(texts.some((one) => one.startsWith('scope'))).toBe(false);
+  });
+
+  it('draws a stage of a kind the page does not know without a request to pick an agent', async () => {
+    drawn({
+      document: {
+        ...GATES,
+        view: {
+          ...GATES.view!,
+          stages: GATES.view!.stages.map((stage) =>
+            stage.name === 'draft'
+              ? { ...stage, kind: 'uses', agent: '' }
+              : stage,
+          ),
+        },
+      },
+      stageFields: GATE_FIELDS,
+    });
+    await settle();
+
+    expect(screen.getByTestId('node-stage-draft').textContent).not.toContain(
+      'No agent picked',
+    );
   });
 
   it('offers no gate in the tray and no Kind choice when the server does not describe gates', async () => {

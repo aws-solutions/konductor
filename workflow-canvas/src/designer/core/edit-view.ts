@@ -120,6 +120,10 @@ export function moveBlocker(
   return written.ok ? undefined : written.reason;
 }
 
+/** Why a stage is not given back the kind that the file has. */
+export const BACK_TO_SAVED_KIND_REASON =
+  'Undo goes back to the kind the file has.';
+
 /**
  * Why the stage `id` cannot be given this kind: the page's own reason, or the writer's when the stage is laid out in a way
  * that it does not change in place.
@@ -131,6 +135,16 @@ export function kindChangeBlocker(
 ): string | undefined {
   const own = kindBlocker(state.draft, id, kind);
   if (own !== undefined) return own;
+  // A way back to the kind the file has is Undo: the keys a change clears are not put back one by one.
+  const saved = state.saved.view.stages[state.bases.indexOf(id)];
+  const current = state.draft.stages.find((stage) => stage.id === id);
+  if (
+    saved !== undefined &&
+    (gateKindOf(saved) ?? 'agent') === kind &&
+    (current?.kind ?? 'agent') !== kind
+  ) {
+    return BACK_TO_SAVED_KIND_REASON;
+  }
   const draft = setKind(state.draft, id, kind);
   if (draft === state.draft) return undefined;
   const written = writtenDraft({ ...state, draft });

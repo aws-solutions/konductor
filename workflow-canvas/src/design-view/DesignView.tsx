@@ -488,7 +488,12 @@ export function DesignView({
           id: stage.id,
           name: stage.name,
           agent: stage.agent,
-          ...(stage.kind === undefined ? {} : { kind: stage.kind }),
+          // A stage of a kind the page does not know keeps the kind the file gave it.
+          ...(stage.kind === undefined
+            ? source && !isGate(String(source.kind))
+              ? { kind: String(source.kind) }
+              : {}
+            : { kind: stage.kind }),
           ...(source?.outcome === undefined ? {} : { outcome: source.outcome }),
           outputs: Object.fromEntries(
             (stage.outputs ?? []).map((output) => [output.name, output.path]),
