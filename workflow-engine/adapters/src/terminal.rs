@@ -148,6 +148,7 @@ fn same_terminal<A: AsFd, B: AsFd>(a: A, b: B) -> bool {
 /// dropped.
 #[cfg(unix)]
 fn discard_stdin() -> bool {
+    CARRY.with(|carry| carry.borrow_mut().clear());
     discard_input(rustix::stdio::stdin(), DRAIN_WINDOW)
 }
 
@@ -632,6 +633,15 @@ mod tests {
                 &mut line,
             );
             assert_eq!(second, workflow_core::ports::Reply::TooLong);
+        }
+
+        /// What an earlier look kept of a line does not answer a question that is asked later: dropping the input drops it.
+        #[test]
+        fn dropping_the_input_drops_the_kept_part_of_a_line() {
+            use workflow_core::ports::Terminal;
+            super::super::CARRY.with(|carry| *carry.borrow_mut() = b"y".to_vec());
+            super::super::StdTerminal.discard_pending_input();
+            assert!(super::super::CARRY.with(|carry| carry.borrow().is_empty()));
         }
 
         /// Bytes that are not text are not an answer, and are not changed into other text.
