@@ -75,29 +75,6 @@ function samePaths(
 
 // The gate fields a read of the run reports.
 function gateOf(stage: FollowedStage, reported: RunStageState): GateFields {
-  // A read of an earlier pass says nothing of the gate of this one.
-  if ((reported.iteration ?? 1) < (stage.iteration ?? 1)) {
-    const {
-      kind,
-      waiting,
-      waitEndsAt,
-      answerOpen,
-      instruction,
-      outcome,
-      questions,
-      notePath,
-    } = stage;
-    return {
-      ...(kind === undefined ? {} : { kind }),
-      ...(waiting === undefined ? {} : { waiting }),
-      ...(waitEndsAt === undefined ? {} : { waitEndsAt }),
-      ...(answerOpen === undefined ? {} : { answerOpen }),
-      ...(instruction === undefined ? {} : { instruction }),
-      ...(outcome === undefined ? {} : { outcome }),
-      ...(questions === undefined ? {} : { questions }),
-      ...(notePath === undefined ? {} : { notePath }),
-    };
-  }
   // A read that is on a later pass says nothing of the wait of the pass before it.
   const samePass = (reported.iteration ?? 1) <= (stage.iteration ?? 1);
   const waiting = reported.waiting === true;
@@ -156,12 +133,7 @@ function stageWith(
       (stage.status === 'passed' || stage.status === 'blocked');
     if (staleBefore || staleAfter) return stage;
   }
-  if (
-    stage.waiting === true &&
-    (reported.iteration ?? 1) < (stage.iteration ?? 1)
-  ) {
-    return stage;
-  }
+  if ((reported.iteration ?? 1) < (stage.iteration ?? 1)) return stage;
   const gate = gateOf(stage, reported);
   // A read with no paths does not take away the ones the events gave.
   const outputs =

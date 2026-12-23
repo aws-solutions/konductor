@@ -427,6 +427,38 @@ describe('applyRunState', () => {
     expect(read.stages[1]).not.toHaveProperty('waitEndsAt');
   });
 
+  it('leaves a gate that went back to pending on a later pass when a read says an earlier pass runs', () => {
+    const repeated = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'blocked',
+        reason: 'REJECTED',
+      },
+      {
+        seq: 2,
+        type: 'loop_repeat',
+        entry: 'review',
+        tail: 'review',
+        iteration: 2,
+        reason: 'REJECTED',
+      },
+    ]);
+
+    const read = applyRunState(
+      repeated,
+      stateOf({
+        stages: {
+          draft: { status: 'passed' },
+          review: { status: 'running', waiting: true, iteration: 1 },
+        },
+      }),
+    );
+
+    expect(read.stages[1]).toBe(repeated.stages[1]);
+  });
+
   it('keeps the gate of a later pass when a read is of an earlier one', () => {
     const ends = '2026-10-24T05:12:05Z';
     const waiting = applyRunEvents(startFollowing(ORDER), [
