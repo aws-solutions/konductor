@@ -20,6 +20,7 @@ const RULES: PurityRules = {
     '../execution/core/run-follow',
     '../execution/core/run-state',
     '../execution/core/ports',
+    '../execution/core/gate-rules',
     '../execution/core/timestamp',
   ]),
   allowedNames: { '../api/api': ['canRetryStatus'] },
