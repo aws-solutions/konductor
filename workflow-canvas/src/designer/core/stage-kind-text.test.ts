@@ -301,6 +301,7 @@ stages:
       { ...DRAFT, prompt: 'Write it.' } as StageKeys,
       REVIEW('Read it.'),
     );
-    expect(written.ok).toBe(false);
+    expect(written).toMatchObject({ ok: false });
+    expect(written.ok ? '' : written.reason).toContain('draft');
   });
 });

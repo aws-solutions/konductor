@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { EditableDocument, EditState } from './edit-state';
+import { isGate } from '../../api/types';
 import {
+  inputInLoopBody,
+  INPUT_IN_LOOP_REASON,
   doneWhenIds,
   linkOutput,
   loopKeysOf,
@@ -108,6 +111,9 @@ export function moveBlocker(
   if (draft === state.draft) return undefined;
   const order = orderBlocker(draft.stages) ?? loopOrderBlocker(draft.stages);
   if (order !== undefined) return order;
+  if (inputInLoopBody(draft) && !inputInLoopBody(state.draft)) {
+    return INPUT_IN_LOOP_REASON;
+  }
   const written = writtenOf({ ...state, draft });
   return written.ok ? undefined : written.reason;
 }
@@ -341,10 +347,13 @@ export function writtenOf(state: EditState): Written {
   const { saved, draft, bases } = state;
   const kept = written.get(draft);
   if (kept && kept.saved === saved && kept.bases === bases) return kept.result;
-  // A gate that was made an agent stage has no agent until one is picked, and a file takes none empty.
-  const unpicked = draft.stages.find(
-    (stage) => stage.kind === undefined && stage.agent === '',
-  );
+  // A gate that was made an agent stage has no agent until one is picked, and a file takes none empty. A stage that the
+  // file already has with no agent (a kind the page does not know) is not one of them.
+  const unpicked = draft.stages.find((stage) => {
+    if (stage.kind !== undefined || stage.agent !== '') return false;
+    const was = saved.view.stages[bases.indexOf(stage.id)];
+    return was === undefined || isGate(was.kind) || was.agent !== '';
+  });
   if (unpicked) {
     const reason = `Pick an agent for the stage ${unpicked.name} first.`;
     const refused: Written = { ok: false, reason };

@@ -870,11 +870,18 @@ export function DesignView({
   const promptRead = prompt?.kind === 'text';
   const values = picked ? fieldValuesOf(viewStage, picked, { promptRead }) : {};
   // The kind is the draft's, which a change of kind moves, and not the file's.
-  const kindOf = picked?.kind ?? 'agent';
+  // A stage of a kind that the page does not know keeps the keys and the kind that the file gave it.
+  const fileKind = String(viewStage?.kind ?? 'agent');
+  const knownKind = ['agent', 'human_review', 'human_input'].includes(fileKind);
+  const kindOf: string = picked?.kind ?? (knownKind ? 'agent' : fileKind);
   const rules = stageFields[kindOf] ?? [];
   // A server that does not describe the keys of a gate has no gates to offer.
-  const offered = (['human_review', 'human_input'] as const).filter(
-    (kind) => stageFields[kind] !== undefined,
+  const offered = useMemo(
+    () =>
+      (['human_review', 'human_input'] as const).filter(
+        (kind) => stageFields[kind] !== undefined,
+      ),
+    [stageFields],
   );
   // The name, the agent and a prompt the editor can read go through the
   // editor; every other key is shown read-only, and a prompt it cannot read
@@ -1600,7 +1607,7 @@ export function DesignView({
               editor.removeOutput(picked.id, id);
             }
           }}
-          {...(offered.length === 0
+          {...(offered.length === 0 || !knownKind
             ? {}
             : {
                 onKindChange: (kind: KindName) => {

@@ -1836,4 +1836,60 @@ describe('the kind of a stage', () => {
         .stages,
     ).toHaveLength(4);
   });
+
+  it('moves no input into a loop, and makes no loop over one', () => {
+    const asInput = run(loaded(), {
+      type: 'set-kind',
+      id: 's3',
+      kind: 'human_input',
+    });
+    const moved = run(asInput, { type: 'move', id: 's3', to: 1 });
+    expect(moved.draft.stages.map((stage) => stage.id)).toEqual([
+      's1',
+      's2',
+      's3',
+    ]);
+
+    const added = run(asInput, { type: 'insert', index: 3, agent: 'k-tpm' });
+    const looped = run(added, {
+      type: 'set-loop',
+      stageId: 's4',
+      loop: { entry: 's1', maxIterations: 3 },
+    });
+    expect(looped.draft.stages[3]?.loop).toBeUndefined();
+  });
+
+  it('still saves and moves a file with a stage of a kind the page does not know', () => {
+    const text = `${HELLO_TEXT.split('stages:')[0]}stages:
+  - name: draft
+    agent: k-developer
+  - name: later
+    uses: other
+`;
+    const state = openDocument({
+      ...HELLO_DOCUMENT,
+      text,
+      view: {
+        ...HELLO_VIEW,
+        stages: [
+          {
+            name: 'draft',
+            kind: 'agent',
+            agent: 'k-developer',
+            range: { line: 7, end_line: 8 },
+          },
+          {
+            name: 'later',
+            kind: 'uses',
+            agent: '',
+            range: { line: 9, end_line: 10 },
+          },
+        ],
+      },
+    });
+    if (!state) throw new Error('The sample cannot be edited.');
+
+    const renamed = run(state, { type: 'rename', id: 's1', name: 'first' });
+    expect(textOf(renamed)).toBe(text.replace('name: draft', 'name: first'));
+  });
 });

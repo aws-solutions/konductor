@@ -30,6 +30,7 @@ import {
   setCheck,
   setDoneWhen,
   setInstruction,
+  inputInLoopBody,
   setLoop,
   setNotePath,
   setOutcome,
@@ -559,12 +560,12 @@ function step(
       return checkRemoved(state, event.key);
     case 'set-done-when':
       return doneWhenSet(state, event.stageId, event.keys);
-    case 'set-loop':
-      return edited(
-        state,
-        setLoop(state.draft, event.stageId, event.loop),
-        state.selectedId,
-      );
+    case 'set-loop': {
+      const draft = setLoop(state.draft, event.stageId, event.loop);
+      // A loop that would hold a Human input is not made.
+      if (inputInLoopBody(draft) && !inputInLoopBody(state.draft)) return state;
+      return edited(state, draft, state.selectedId);
+    }
     case 'link-output':
       return edited(
         state,

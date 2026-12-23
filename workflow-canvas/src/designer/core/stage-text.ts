@@ -298,19 +298,17 @@ function switched(
   const drop = (block: KeyBlock) => {
     for (let i = block.from; i < block.to; i += 1) dropped.add(i);
   };
-  // shortcut: a key to drop on the line of the dash is refused, not moved, upgrade when a file needs it.
+  // shortcut: a kind key or a key to drop on the line of the dash is refused, not moved, upgrade when a file needs it.
   let lines = [...item.lines];
   const first = lines[own.from]!;
   const prefix = first.text.slice(0, column);
   if (was === undefined && will !== undefined) {
     // The agent is one value on its line, as the writer reads a key it edits.
-    if (!fieldOf(item, column, 'agent', before.agent)) {
-      return CANNOT_EDIT.value('agent', before.name);
-    }
     const agentField = fieldOf(item, column, 'agent', before.agent);
+    if (!agentField) return CANNOT_EDIT.value('agent', before.name);
     lines[own.from] = {
       ...first,
-      text: `${prefix}${will}: ${scalar(instructionOf(after) ?? '')}${first.text.slice(agentField!.end)}`,
+      text: `${prefix}${will}: ${scalar(instructionOf(after) ?? '')}${first.text.slice(agentField.end)}`,
     };
     for (const block of blocks) {
       if (AGENT_ONLY_KEYS.includes(block.key)) drop(block);

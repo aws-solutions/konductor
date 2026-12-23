@@ -12,6 +12,7 @@ export {
   canRemoveStage,
   DEFAULT_AGENT,
   gateInsertBlocker,
+  inputInLoopBody,
   nextGateName,
   kindBlocker,
   loopEntriesOf,

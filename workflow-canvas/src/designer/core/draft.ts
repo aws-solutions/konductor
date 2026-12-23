@@ -449,6 +449,13 @@ export function loopEntriesOf(
     .map(({ id: entryId, name }) => ({ id: entryId, name }));
 }
 
+/** Whether a Human input is in the body of a loop. */
+export function inputInLoopBody(draft: Draft): boolean {
+  return draft.stages.some(
+    (stage) => stage.kind === 'human_input' && inLoopBody(draft, stage.id),
+  );
+}
+
 /** Why a gate of this kind cannot be put at `index`, or `undefined` when it can. */
 export function gateInsertBlocker(
   draft: Draft,
