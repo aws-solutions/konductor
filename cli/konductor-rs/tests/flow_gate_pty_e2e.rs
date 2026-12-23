@@ -258,6 +258,11 @@ impl Person {
         let _ = rustix::io::write(&self.master, text.as_bytes());
     }
 
+    /// Types `text` at once, with no pause: an answer that is on its way before the question can take it.
+    fn type_now(&mut self, text: &str) {
+        let _ = rustix::io::write(&self.master, text.as_bytes());
+    }
+
     /// Waits up to `patience` for the run to end, and keeps reading the terminal so that the run never blocks on a full
     /// one. A look takes 50 ms, so the wait is counted in looks.
     fn finish_within(&mut self, patience: Duration) -> Option<ExitStatus> {
@@ -322,6 +327,29 @@ fn a_review_asks_the_decision_and_the_note_and_the_note_is_in_the_file() {
         Some("Looks right to me.\n")
     );
     assert!(project.state().contains("\"passed\""));
+}
+
+/// Input that arrives while the question is being shown, and in the half second after it, is dropped and does not answer
+/// it. The run says so, and the question is still open for the real answer.
+#[test]
+fn what_is_typed_as_the_question_appears_is_ignored_and_the_run_says_so() {
+    let project = Project::new("early", "review", REVIEW, "approve");
+    let mut person = Person::start(&project, "review");
+    person.wait_for("approve or reject?");
+    person.type_now("approve\n");
+    person.wait_for("What you typed a moment ago was ignored");
+    // The early line did not answer: the note question has not been asked.
+    person.read_for(Duration::from_millis(400));
+    assert!(
+        !person.screen().contains("written to NOTE.md"),
+        "{}",
+        person.screen()
+    );
+    person.type_text("approve\n");
+    person.wait_for("written to NOTE.md");
+    person.type_text("\n");
+    let status = person.finish();
+    assert_eq!(status.code(), Some(0), "{}", person.screen());
 }
 
 #[test]
