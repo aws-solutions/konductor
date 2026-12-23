@@ -203,6 +203,16 @@ export function readStageInputRequest(body: unknown): { text: string } {
   return { text };
 }
 
+// Whether every string of a parsed body, keys included, is well formed UTF-16.
+function wellFormed(value: unknown): boolean {
+  if (typeof value === 'string') return value.isWellFormed();
+  if (Array.isArray(value)) return value.every(wellFormed);
+  if (typeof value !== 'object' || value === null) return true;
+  return Object.entries(value).every(
+    ([key, item]) => key.isWellFormed() && wellFormed(item),
+  );
+}
+
 /**
  * Reads the body of an answer to a gate: a review has `decision` and an optional `note`, an input has `answers`. A body
  * with both shapes, or neither, or a key that is not named is `bad_request`, as is a value of the wrong type.
@@ -212,6 +222,8 @@ export function readStageAnswerRequest(body: unknown): StageAnswer {
     throw badRequest();
   }
   const record = body as Record<string, unknown>;
+  // The real server parses a body with a parser that refuses a lone surrogate, so the text is a bad body and not a bad answer.
+  if (!wellFormed(record)) throw badRequest();
   const keys = Object.keys(record);
   if (keys.some((key) => !['decision', 'note', 'answers'].includes(key))) {
     throw badRequest();

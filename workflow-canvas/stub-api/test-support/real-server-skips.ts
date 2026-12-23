@@ -150,10 +150,6 @@ const SKIPS: Skip[] = [
     why: 'a fake reply ends one pass of an agent stage, and these reasons come from a gate, which the real server serves in step 5j of the slice 5 plan, and that step removes this skip',
   },
   {
-    test: /^GET \/api\/workflow( when the root has no file| with the file of the contract example)? > (returns the sample workflow, its hash and its view|returns null text, hash and view|returns exactly what the example shows)$/,
-    why: 'compares the stage_fields of both gate kinds, which the real server serves in step 5j of the slice 5 plan, and that step removes this skip',
-  },
-  {
     test: /^a run blocked for LOOP_EXHAUSTED > /,
     why: 'a fake reply ends one pass of a stage, and LOOP_EXHAUSTED needs a loop, which loops.test.ts runs against the real server',
   },

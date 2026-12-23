@@ -12,12 +12,12 @@ describe('stubBuild', () => {
     expect(stubBuild({ STUB_BUILD: value })).toBe(value);
   });
 
-  it.each(['x', '55', ' 5', 'toString', '__proto__'])(
+  it.each(['x', '55', ' 5', 'toString', '__proto__', '6', '7', '14'])(
     'refuses STUB_BUILD=%s, and lists the slices',
     (value) => {
       expect(() => stubBuild({ STUB_BUILD: value })).toThrow(StubBuildError);
       expect(() => stubBuild({ STUB_BUILD: value })).toThrow(
-        /1, 2, 3a, 3b, 4, 5/,
+        /use one of 1, 2, 3a, 3b, 4, 5, or unset/,
       );
     },
   );

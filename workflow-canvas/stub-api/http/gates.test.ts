@@ -337,6 +337,15 @@ describe('the answer route', () => {
     }
   });
 
+  it('is 400, not 422, for a text with a lone surrogate, as the parser of the real server refuses it', async () => {
+    const runId = await waiting(stub());
+    const reply = await answer(stub(), runId, 'approve', {
+      decision: 'approve',
+      note: 'lone \ud800 surrogate',
+    });
+    expectError(reply, 400, 'bad_request');
+  });
+
   it('is 400 for the shape of the other kind of gate, and keeps waiting', async () => {
     const runId = await waiting(stub());
     const reply = await answer(stub(), runId, 'approve', {
@@ -354,7 +363,6 @@ describe('the answer route', () => {
       { decision: 'maybe' },
       { decision: 'approve', note: 'bad\u001b[31m' },
       { decision: 'approve', note: 'a\u202eb' },
-      { decision: 'approve', note: 'lone \ud800 surrogate' },
       { decision: 'approve', note: 'x'.repeat(2049) },
     ]) {
       const reply = await answer(stub(), runId, 'approve', body);
@@ -573,5 +581,38 @@ describe('a stub at slice 5 with the gated workflow of STUB_WORKFLOW=gated', () 
     expect(reply.status).toBe(200);
     stub().clock.advance(DEFAULT_STAGE_MS);
     expect((await runOf(stub(), runId)).status).toBe('passed');
+  });
+});
+
+describe('a gate that a resume keeps', () => {
+  // `ship` is blocked, so the run halts after the gate passed, and a resume starts at `ship`.
+  const stub = useStub({
+    ...options(REVIEW),
+    behavior: { blocks: { stage: 2, reason: 'RESULT_FAILURE' } },
+  });
+
+  it('is passed in the new run with no wait and no event but passed', async () => {
+    const runId = await waiting(stub());
+    await answer(stub(), runId, 'approve', { decision: 'approve' });
+    stub().clock.advance(DEFAULT_STAGE_MS);
+    const old = await runOf(stub(), runId);
+    expect(old.status).toBe('halted');
+    expect(old.stages['approve']?.wait_ends_at).toEqual(expect.any(String));
+
+    const resumed = await stub().client.post(`/api/runs/${runId}/resume`, {});
+    expect(resumed.status).toBe(202);
+    const newId = (resumed.body as { run_id: string }).run_id;
+    const run = await runOf(stub(), newId);
+    expect(run.stages['approve']).toMatchObject({
+      kind: 'human_review',
+      status: 'passed',
+    });
+    expect(run.stages['approve']).not.toHaveProperty('wait_ends_at');
+    const states = (await eventsOf(stub(), newId))
+      .filter(
+        (event) => event.type === 'stage_state' && event.stage === 'approve',
+      )
+      .map((event) => (event.type === 'stage_state' ? event.status : ''));
+    expect(states).toEqual(['passed']);
   });
 });

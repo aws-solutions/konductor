@@ -936,13 +936,14 @@ describe('workflow canvas API contract', () => {
         (a) => (a['run'] as { status: string }).status,
       );
       // One running run is the example of `getRun`, the other the 202 of `stopRun`.
-      // The third running run is the 200 of `answerStage`.
+      // The third running run is the 200 of `answerStage`, and the waiting one is an example of `getRun`.
       expect(statuses.sort()).toEqual([
         'halted',
         'passed',
         'running',
         'running',
         'running',
+        'waiting',
       ]);
       for (const answer of answers) {
         expect(runProblems(answer['run'] as Record<string, unknown>)).toEqual(
@@ -2577,7 +2578,7 @@ describe('workflow canvas API contract', () => {
       > = Object.fromEntries(
         (run['order'] as string[]).map((name) => [
           name,
-          { status: 'pending', outputs: [] },
+          { kind: 'agent', status: 'pending', outputs: [] },
         ]),
       );
       let status = 'running';
@@ -2585,9 +2586,10 @@ describe('workflow canvas API contract', () => {
       for (const event of page('halted').events) {
         if (event.type === 'stage_state') {
           const { status: state, reason, outputs = [] } = event;
+          // An event has no `kind`: a client reads it from the workflow, and these runs have agent stages only.
           stages[event.stage!] = reason
-            ? { status: state!, reason, outputs }
-            : { status: state!, outputs };
+            ? { kind: 'agent', status: state!, reason, outputs }
+            : { kind: 'agent', status: state!, outputs };
         } else if (event.type === 'run_finished') {
           status = event.status!;
           exitCode = event.exit_code!;

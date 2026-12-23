@@ -1003,8 +1003,8 @@ export type StageAnswer =
   { decision: string; note?: string } | { answers: Record<string, string> };
 
 // Characters that typed text refuses: a control character other than tab and line feed, and a format character other
-// than the zero width joiners, and a lone surrogate, which no UTF-8 file can hold.
-const REFUSED_CHARS = /[\p{Cc}\p{Cf}\p{Cs}]/u;
+// than the zero width joiners. A lone surrogate never gets here: the reader refuses the body.
+const REFUSED_CHARS = /[\p{Cc}\p{Cf}]/u;
 const MAX_GATE_TEXT = 2048;
 
 function badAnswer(): ApiError {

@@ -19,6 +19,16 @@ import { StubClient } from './stub-client.ts';
 export const LAUNCH_CODE = 'test-launch-code';
 
 /**
+ * The `stage_fields` as the server under test serves them. The real server serves the `agent` kind only, until step 5j of
+ * the slice 5 plan adds the two gate kinds.
+ */
+export function servedFields<T extends { agent: unknown }>(
+  fields: T,
+): T | Pick<T, 'agent'> {
+  return SERVER_BIN ? { agent: fields.agent } : fields;
+}
+
+/**
  * The `kind` of an agent stage as the stub sends it. The real server sends `kind` on a stage of a run from step 5j of
  * the slice 5 plan, so a case that compares a whole stage leaves it out against that server until then.
  */

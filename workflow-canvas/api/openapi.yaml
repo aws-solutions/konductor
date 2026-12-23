@@ -2976,14 +2976,50 @@ paths:
                       order: [write, review]
                       stages:
                         write:
+                          kind: agent
                           status: passed
                           outputs: [DRAFT.md]
                         review:
+                          kind: agent
                           status: running
                           outputs: []
                       checks:
                         plan-exists: verified
                         tests-pass: deferred
+                waiting:
+                  summary: A gate waits for a person
+                  value:
+                    run:
+                      run_id: 20261024-0412-a7b3c
+                      workflow: hello
+                      harness: kiro-cli
+                      goal: Add a greeting to the README
+                      params:
+                        goal: Add a greeting to the README
+                      status: waiting
+                      started_at: '2026-10-24T04:12:05Z'
+                      finished_at: null
+                      exit_code: null
+                      order: [write, approve, ship]
+                      stages:
+                        write:
+                          kind: agent
+                          status: passed
+                          outputs: [DRAFT.md]
+                        approve:
+                          kind: human_review
+                          status: waiting
+                          outputs: []
+                          wait_ends_at: '2026-10-24T05:12:41Z'
+                          answer_open: true
+                          instruction: Read the change and decide.
+                          outcome: The change is read.
+                          note_path: NOTE.md
+                        ship:
+                          kind: agent
+                          status: pending
+                          outputs: []
+                      checks: {}
                 passed:
                   summary: Every stage passed
                   value:
@@ -3001,9 +3037,11 @@ paths:
                       order: [write, review]
                       stages:
                         write:
+                          kind: agent
                           status: passed
                           outputs: [DRAFT.md]
                         review:
+                          kind: agent
                           status: passed
                           outputs: [REVIEW.md]
                       checks:
@@ -3024,10 +3062,12 @@ paths:
                       order: [write, review]
                       stages:
                         write:
+                          kind: agent
                           status: blocked
                           reason: RESULT_MISSING
                           outputs: []
                         review:
+                          kind: agent
                           status: pending
                           outputs: []
                       checks:
@@ -3338,7 +3378,8 @@ paths:
             X-Konductor-Api:
               $ref: '#/components/headers/XKonductorApi'
           description: |
-            The request was saved. The run is still `running`. A request is
+            The request was saved. The run is still `running`, or `waiting` when a
+            gate waits. A request is
             not a result: the run can still end `passed` (its last stage was
             already passing), end `halted` for another reason (a limit hit
             first, or its owner died), or go on, when the program that owns it
@@ -3368,9 +3409,11 @@ paths:
                   order: [write, review]
                   stages:
                     write:
+                      kind: agent
                       status: passed
                       outputs: [DRAFT.md]
                     review:
+                      kind: agent
                       status: running
                       outputs: []
                   checks:
@@ -3842,7 +3885,8 @@ paths:
           description: |
             The body is not valid (`bad_request`): it has neither shape of the
             request, or both, or a key this document does not name, or a value
-            of another type, or it has the shape of the other kind of gate.
+            of another type, or a text with a lone surrogate, which no UTF-8
+            file can hold, or it has the shape of the other kind of gate.
             Sending it again cannot help.
           content:
             application/json:
@@ -5573,8 +5617,8 @@ components:
         The answer to a gate: `decision` and an optional `note` for a
         `human_review`, or `answers` for a `human_input`. The schema holds the
         shape and the types only: a body with both shapes, or neither, or a key
-        that is not named here, or a value of another type, is 400
-        `bad_request`. The rules of the answer are 422 `bad_answer`, after the
+        that is not named here, or a value of another type, or a text with a
+        lone surrogate, is 400 `bad_request`. The rules of the answer are 422 `bad_answer`, after the
         other checks: `decision` is `approve` or `reject`, each text has at
         most 2048 characters and holds no character that typed text refuses,
         and `answers` has one text for each question and no other.
