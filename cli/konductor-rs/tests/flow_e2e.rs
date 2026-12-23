@@ -377,7 +377,7 @@ fn a_release_build_does_not_support_the_gate_keys() {
 
 /// A build with the gate keys reads a gate file. With no terminal to ask at, `flow run` refuses it as a usage error that
 /// names the first gate.
-#[cfg(feature = "preview-slice-5")]
+#[cfg(all(unix, feature = "preview-slice-5"))]
 #[test]
 fn a_gate_file_checks_clean_and_flow_run_without_a_terminal_refuses_it() {
     let project = Project::new("gate");
