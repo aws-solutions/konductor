@@ -401,7 +401,14 @@ function applyOne(run: FollowedRun, event: RunEvent): FollowedRun {
       ...time,
       ...(stage.kind === undefined ? {} : { kind: stage.kind }),
       ...(event.waiting === true
-        ? { ...gateOfStage(stage), ...waitOf(event) }
+        ? {
+            // What a read gave the gate holds for the same pass only.
+            ...(event.iteration === undefined ||
+            event.iteration === (stage.iteration ?? 1)
+              ? gateOfStage(stage)
+              : {}),
+            ...waitOf(event),
+          }
         : {}),
       ...(event.reason === undefined ? {} : { reason: event.reason }),
       ...(event.outputs === undefined ? {} : { outputs: event.outputs }),

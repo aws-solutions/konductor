@@ -105,6 +105,30 @@ export function rowOf(
   return runs.find((run) => run.run_id === runId);
 }
 
+/**
+ * The row of the run this page follows, with the wait the followed run says. The list is read again only when a run
+ * ends, so its word for a live run is only a start; the stage the run is at says more.
+ */
+export function liveRow(
+  row: RunSummaryRow,
+  live: {
+    readonly runId: string | undefined;
+    readonly progress: RunProgress | undefined;
+  },
+): RunSummaryRow {
+  if (
+    live.runId !== row.run_id ||
+    row.status !== 'running' ||
+    live.progress?.running === undefined
+  ) {
+    return row;
+  }
+  const rest = Object.fromEntries(
+    Object.entries(row).filter(([key]) => key !== 'waiting'),
+  ) as RunSummaryRow;
+  return live.progress.waiting === true ? { ...rest, waiting: true } : rest;
+}
+
 /** The state of the run that is opened: the word and the token of its colour. */
 export interface OpenedState {
   readonly word: string;

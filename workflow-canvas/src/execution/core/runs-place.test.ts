@@ -6,6 +6,7 @@ import { applyRunEvents, startFollowing } from './run-follow';
 import {
   hasEnded,
   listLacksEnd,
+  liveRow,
   openedState,
   rowDurationLabel,
   rowOf,
@@ -133,6 +134,52 @@ describe('rowOf', () => {
     ['no id at all', undefined],
   ])('has nothing for %s', (_what, runId) => {
     expect(rowOf(rows, runId)).toBeUndefined();
+  });
+});
+
+describe('liveRow', () => {
+  const listed: RunSummaryRow = {
+    run_id: '20261024-0412-a7b3c',
+    started_at: '2026-10-24T04:12:05Z',
+    status: 'running',
+    goal: 'g',
+    goal_truncated: false,
+  };
+  const at = (over: Partial<RunProgress>): RunProgress => ({
+    elapsedMs: 1000,
+    ...over,
+  });
+
+  it('takes the wait from the stage the followed run is at, in both ways', () => {
+    const live = (progress: RunProgress) => ({
+      runId: listed.run_id,
+      progress,
+    });
+
+    expect(
+      liveRow(listed, live(at({ running: 'review', waiting: true }))),
+    ).toEqual({
+      ...listed,
+      waiting: true,
+    });
+    expect(
+      liveRow({ ...listed, waiting: true }, live(at({ running: 'ship' }))),
+    ).toEqual(listed);
+  });
+
+  it('leaves the row of another run, a run that is over and a run with no stage at work as they are', () => {
+    const waitingNow = at({ running: 'review', waiting: true });
+
+    expect(liveRow(listed, { runId: 'other', progress: waitingNow })).toBe(
+      listed,
+    );
+    const over = { ...listed, status: 'halted' as const };
+    expect(liveRow(over, { runId: listed.run_id, progress: waitingNow })).toBe(
+      over,
+    );
+    expect(liveRow(listed, { runId: listed.run_id, progress: at({}) })).toBe(
+      listed,
+    );
   });
 });
 
