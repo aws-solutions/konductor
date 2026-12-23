@@ -559,11 +559,25 @@ const RUN_STATES = ['running', 'waiting', 'passed', 'halted'] as const;
 // The questions of a waiting `human_input` stage: a name and a path each. A list that is not one is a reply this page
 // does not understand.
 function questionsOf(value: unknown): readonly GateQuestion[] {
-  if (!Array.isArray(value)) throw new ApiError(BAD_REPLY, 200);
+  // The contract asks for one to eight questions, each with a name and a path.
+  if (!Array.isArray(value) || value.length < 1 || value.length > 8) {
+    throw new ApiError(BAD_REPLY, 200);
+  }
   return value.map((question: unknown) => {
     if (!isObject(question)) throw new ApiError(BAD_REPLY, 200);
-    return { name: textOrFail(question.name), path: textOrFail(question.path) };
+    return {
+      name: wordOrFail(question.name),
+      path: wordOrFail(question.path),
+    };
   });
+}
+
+// A text of the contract that has at least one character, as `instruction`, `outcome` and a path have.
+function wordOrFail(value: unknown): string {
+  if (typeof value !== 'string' || value === '') {
+    throw new ApiError(BAD_REPLY, 200);
+  }
+  return value;
 }
 
 // What a read of a stage says of a gate. The page reads a stage that is `waiting` as `running`, with `waiting` set.
@@ -593,16 +607,16 @@ function gateFieldsOf(
     ...(waiting && ends !== undefined ? { waitEndsAt: ends } : {}),
     ...(waiting && answerOpen !== undefined ? { answerOpen } : {}),
     ...(waiting && instruction !== undefined
-      ? { instruction: textOrFail(instruction) }
+      ? { instruction: wordOrFail(instruction) }
       : {}),
     ...(waiting && outcome !== undefined
-      ? { outcome: textOrFail(outcome) }
+      ? { outcome: wordOrFail(outcome) }
       : {}),
     ...(waiting && questions !== undefined
       ? { questions: questionsOf(questions) }
       : {}),
     ...(waiting && notePath !== undefined
-      ? { notePath: textOrFail(notePath) }
+      ? { notePath: wordOrFail(notePath) }
       : {}),
   };
 }

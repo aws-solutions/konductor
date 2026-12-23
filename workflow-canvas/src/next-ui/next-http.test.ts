@@ -2427,6 +2427,23 @@ describe('createNextPorts, a run that waits for a person', () => {
     ['a wait end that is not a time', { wait_ends_at: 'soon' }],
     ['an empty kind', { kind: '' }],
     ['an instruction that is not text', { instruction: 4 }],
+    ['an empty instruction', { instruction: '' }],
+    ['an empty outcome', { outcome: '' }],
+    ['an empty note path', { note_path: '' }],
+    ['an empty list of questions', { questions: [] }],
+    [
+      'nine questions',
+      {
+        questions: Array.from({ length: 9 }, (_, at) => ({
+          name: `q${at}`,
+          path: `Q${at}.md`,
+        })),
+      },
+    ],
+    [
+      'a question with an empty name',
+      { questions: [{ name: '', path: 'A.md' }] },
+    ],
   ])('refuses a waiting stage with %s', async (_, more) => {
     const body = structuredClone(WAITING);
     Object.assign(body.run.stages.approve, more);

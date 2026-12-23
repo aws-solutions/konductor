@@ -342,4 +342,30 @@ describe('applyRunState', () => {
       ),
     ).toBe(read);
   });
+
+  it('drops the wait when a read says the stage passed or went back to pending', () => {
+    const ends = '2026-10-24T05:12:05Z';
+    const waiting = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ends,
+      },
+    ]);
+
+    for (const status of ['passed', 'pending'] as const) {
+      const read = applyRunState(
+        waiting,
+        stateOf({
+          stages: { draft: { status: 'passed' }, review: { status } },
+        }),
+      );
+      expect(read.stages[1]).toMatchObject({ status });
+      expect(read.stages[1]).not.toHaveProperty('waiting');
+      expect(read.stages[1]).not.toHaveProperty('waitEndsAt');
+    }
+  });
 });
