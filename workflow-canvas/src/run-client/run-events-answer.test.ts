@@ -152,6 +152,14 @@ describe('parseRunEventsAnswer', () => {
     ).toBeUndefined();
   });
 
+  it('refuses a wait end that is not a time on a stage that does not wait', () => {
+    expect(
+      parseRunEventsAnswer(
+        one({ ...STAGE, status: 'passed', wait_ends_at: 'soon' }),
+      ),
+    ).toBeUndefined();
+  });
+
   it('reads a passed stage with no paths, as an older server sends it', () => {
     const [event] = parseRunEventsAnswer(
       one({ ...STAGE, status: 'passed' }),
