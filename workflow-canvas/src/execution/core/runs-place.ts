@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { formatElapsed, type RunProgress } from './run-progress';
-import { runStateWord, type RunSummaryRow } from './run-history';
+import { rowStateWord, runStateWord, type RunSummaryRow } from './run-history';
 import type { FollowedRun } from './run-follow';
 import { timestampMs } from './timestamp';
 
@@ -127,7 +127,7 @@ export function openedState(
   }
   if (progress?.ended === true) return { word: 'Ended', token: 'ended' };
   if (row !== undefined) {
-    return { word: runStateWord(row.status), token: row.status };
+    return { word: rowStateWord(row), token: row.status };
   }
   return undefined;
 }

@@ -2,7 +2,7 @@
 import { useId } from 'react';
 import {
   historyRows,
-  runStateWord,
+  rowStateWord,
   type RunSummaryRow,
 } from './core/run-history';
 import { localTimeText } from './local-time';
@@ -23,7 +23,7 @@ function Row({ run }: { run: RunSummaryRow }) {
     <li className="wf-history-row" data-testid="run-history-row">
       <div className="wf-history-head">
         <span className={`wf-history-state wf-history-${run.status}`}>
-          {runStateWord(run.status)}
+          {rowStateWord(run)}
         </span>
         <code className="wf-history-id">{run.run_id}</code>
         <time className="wf-history-muted" dateTime={run.started_at}>

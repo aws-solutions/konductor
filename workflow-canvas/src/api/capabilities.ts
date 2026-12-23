@@ -100,6 +100,14 @@ export function runStopServed(capabilities: Capabilities): boolean {
 }
 
 /**
+ * Whether the page may answer a waiting gate. A server that does not list it
+ * draws no form for one.
+ */
+export function stageAnswerServed(capabilities: Capabilities): boolean {
+  return lists(capabilities, 'answerStage');
+}
+
+/**
  * Whether the page may read the output a stage kept. A server that does not
  * list it cannot serve that file, so the page shows the live lines only, as it
  * did before.

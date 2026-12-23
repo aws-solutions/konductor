@@ -50,6 +50,21 @@ export const running = (
   ...(at === undefined ? {} : { at }),
 });
 
+/** The `stage_state` event of a gate that asks a person, until `endsAt`. */
+export const waiting = (
+  seq: number,
+  stage: string,
+  endsAt = '2026-10-24T05:12:05Z',
+  at?: string,
+): RunEventBody => ({
+  seq,
+  type: 'stage_state',
+  stage,
+  status: 'waiting',
+  wait_ends_at: endsAt,
+  ...(at === undefined ? {} : { at }),
+});
+
 /** One `console` event: line `n` of the standard output of a stage. */
 export const consoleLine = (
   seq: number,
@@ -90,7 +105,7 @@ export const runFinished = (
 export const runPassed = (seq: number): RunEventBody =>
   runFinished(seq, 'passed');
 
-type RunRowStatus = 'running' | 'passed' | 'halted';
+type RunRowStatus = 'running' | 'waiting' | 'passed' | 'halted';
 
 /**
  * One row of `GET /api/runs` from a server older than `finished_at` and
@@ -110,7 +125,8 @@ export function olderRunRow(status: RunRowStatus = 'passed') {
 export function runRow(status: RunRowStatus = 'passed') {
   return {
     ...olderRunRow(status),
-    finished_at: status === 'running' ? null : FINISHED_AT,
+    finished_at:
+      status === 'running' || status === 'waiting' ? null : FINISHED_AT,
     harness: 'kiro-cli',
   };
 }

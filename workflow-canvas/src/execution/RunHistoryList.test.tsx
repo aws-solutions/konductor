@@ -111,4 +111,12 @@ describe('RunHistoryList', () => {
       within(rows()[0]!).getByText(hostile, { exact: false }),
     ).toBeTruthy();
   });
+
+  it('says a run that waits for a person waits for one', () => {
+    render(
+      <RunHistoryList runs={[runOf({ status: 'running', waiting: true })]} />,
+    );
+
+    expect(rows()[0]!.textContent).toContain('Waiting for a person');
+  });
 });

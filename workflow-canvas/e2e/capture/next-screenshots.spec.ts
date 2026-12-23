@@ -23,6 +23,7 @@ import {
   runPassed,
   runRow,
   running,
+  waiting,
 } from '../support/run-routes';
 import {
   answerResumable,
@@ -2155,4 +2156,42 @@ test('capture the question about a change of kind in the Designer in the dark mo
   await kindQuestion(canvas, designer, request);
 
   await saveFullPageScreenshot(designer.page, 'next-design-gate-kind-dark');
+});
+
+// A run that waits for a person, in the list of runs.
+async function listWaitingRun(canvas: WorkflowCanvasPage) {
+  await answerRunWith(
+    canvas.page,
+    [running(1, 'draft'), passed(2, 'draft'), waiting(3, 'review')],
+    [{ ...DOCS_RUN_ROW, status: 'waiting', finished_at: null }],
+    { finished: false },
+  );
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.page.getByTestId('run-progress')).toContainText(
+    'Running review.',
+  );
+  await canvas.selectTab('Runs');
+  await expect(canvas.page.getByTestId('runs-row')).toContainText(
+    'Waiting for a person',
+  );
+}
+
+test('capture a run that waits for a person in the Runs place', async ({
+  page,
+}) => {
+  const canvas = await openDocsRecipe(page);
+  await listWaitingRun(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-runs-list-waiting');
+});
+
+test('capture a run that waits for a person in the Runs place in the dark mode', async ({
+  page,
+}) => {
+  const canvas = await openDocsRecipe(page);
+  await canvas.switchTheme();
+  await listWaitingRun(canvas);
+
+  await saveFullPageScreenshot(canvas.page, 'next-runs-list-waiting-dark');
 });

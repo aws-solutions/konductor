@@ -3,11 +3,15 @@ import {
   stageTimes,
   type FollowedRun,
   type FollowedStage,
+  type GateFields,
   type RunOutcome,
 } from './run-follow';
 
-/** The state of one stage of a run, as `GET /api/runs/{id}` reports it. */
-export interface RunStageState {
+/**
+ * The state of one stage of a run, as `GET /api/runs/{id}` reports it. A stage that is `waiting` for a person reads
+ * as `running` and carries `waiting`.
+ */
+export interface RunStageState extends GateFields {
   readonly status: 'pending' | 'running' | 'passed' | 'blocked';
   /** Set when `status` is `blocked`. */
   readonly reason?: string;
@@ -37,6 +41,8 @@ export interface RunStageState {
  */
 export interface RunState {
   readonly status: 'running' | 'passed' | 'halted';
+  /** The run is `waiting` for a person, and `status` is `running`. */
+  readonly waiting?: true;
   /** The stage names in run order. */
   readonly order: readonly string[];
   readonly stages: Readonly<Record<string, RunStageState>>;
@@ -67,11 +73,56 @@ function samePaths(
   );
 }
 
+// The gate fields a read of the run reports. A stage that the events already say is waiting stays waiting when a
+// read taken just before the wait began says only `running`.
+function gateOf(stage: FollowedStage, reported: RunStageState): GateFields {
+  const keepWait =
+    reported.status === 'running' &&
+    stage.status === 'running' &&
+    reported.waiting === undefined &&
+    stage.waiting === true;
+  const waiting = reported.waiting === true || keepWait;
+  // A read that gives no end keeps the one the events gave a stage that goes on waiting.
+  const waitEndsAt =
+    reported.waitEndsAt ??
+    (waiting && stage.waiting === true ? stage.waitEndsAt : undefined);
+  return {
+    ...(reported.kind === undefined ? {} : { kind: reported.kind }),
+    ...(waiting ? { waiting: true as const } : {}),
+    ...(waitEndsAt === undefined ? {} : { waitEndsAt }),
+    ...(reported.answerOpen === undefined
+      ? {}
+      : { answerOpen: reported.answerOpen }),
+    ...(reported.instruction === undefined
+      ? {}
+      : { instruction: reported.instruction }),
+    ...(reported.outcome === undefined ? {} : { outcome: reported.outcome }),
+    ...(reported.questions === undefined
+      ? {}
+      : { questions: reported.questions }),
+    ...(reported.notePath === undefined ? {} : { notePath: reported.notePath }),
+  };
+}
+
+function sameGate(stage: FollowedStage, gate: GateFields): boolean {
+  return (
+    stage.kind === gate.kind &&
+    stage.waiting === gate.waiting &&
+    stage.waitEndsAt === gate.waitEndsAt &&
+    stage.answerOpen === gate.answerOpen &&
+    stage.instruction === gate.instruction &&
+    stage.outcome === gate.outcome &&
+    stage.notePath === gate.notePath &&
+    JSON.stringify(stage.questions) === JSON.stringify(gate.questions)
+  );
+}
+
 function stageWith(
   stage: FollowedStage,
   reported: RunStageState | undefined,
 ): FollowedStage {
   if (reported === undefined) return stage;
+  const gate = gateOf(stage, reported);
   // A read with no paths does not take away the ones the events gave.
   const outputs =
     reported.status === 'passed'
@@ -91,7 +142,8 @@ function stageWith(
     samePaths(outputs, stage.outputs) &&
     iteration === (stage.iteration ?? 1) &&
     (passes?.length ?? 0) === (stage.passes?.length ?? 0) &&
-    detail === stage.detail
+    detail === stage.detail &&
+    sameGate(stage, gate)
   ) {
     return stage;
   }
@@ -101,6 +153,7 @@ function stageWith(
     console: stage.console,
     dropped: stage.dropped,
     ...stageTimes(stage),
+    ...gate,
     ...(reported.reason === undefined ? {} : { reason: reported.reason }),
     ...(outputs === undefined ? {} : { outputs }),
     ...(reported.status === 'blocked' && detail !== undefined

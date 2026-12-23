@@ -381,3 +381,38 @@ describe('the result line of a stage', () => {
     expect(stage(run, 'draft')?.dropped).toBe(true);
   });
 });
+
+describe('applyRunEvents, a stage that waits for a person', () => {
+  const ORDER = ['draft', 'approve'];
+  const at = '2026-10-24T04:12:05Z';
+  const ends = '2026-10-24T05:12:05Z';
+
+  it('keeps the wait, and drops it when the stage passes', () => {
+    const waiting = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'approve',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ends,
+        at,
+      },
+    ]);
+
+    expect(waiting.stages[1]).toMatchObject({
+      status: 'running',
+      waiting: true,
+      waitEndsAt: Date.parse(ends),
+      startedAt: Date.parse(at),
+    });
+
+    const passed = applyRunEvents(waiting, [
+      { seq: 2, type: 'stage_state', stage: 'approve', status: 'passed', at },
+    ]);
+
+    expect(passed.stages[1]).toMatchObject({ status: 'passed' });
+    expect(passed.stages[1]).not.toHaveProperty('waiting');
+    expect(passed.stages[1]).not.toHaveProperty('waitEndsAt');
+  });
+});

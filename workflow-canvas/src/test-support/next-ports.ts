@@ -59,6 +59,7 @@ export function fakeNextPorts(over: Partial<NextPorts> = {}): NextPorts {
       }),
     ),
     sendStageInput: vi.fn(() => Promise.resolve(0)),
+    answerStage: vi.fn(() => Promise.resolve()),
     readEvents: vi.fn(
       () => new Promise<never>(() => undefined),
     ) as unknown as NextPorts['readEvents'],

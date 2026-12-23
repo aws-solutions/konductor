@@ -36,12 +36,17 @@ import {
   RunStartUnsure,
 } from '../execution/core/ports';
 import type { RunSummaryRow } from '../execution/core/run-history';
-import { isStageOutputs } from '../execution/core/run-follow';
+import {
+  isStageOutputs,
+  type GateFields,
+  type GateQuestion,
+} from '../execution/core/run-follow';
 import type { ReadEvents } from '../run-client/follow-run-events';
 import type { ReadRunWorkflow, RunWorkflowAnswer } from '../run-view/run-copy';
 import type { StopRun } from '../run-view/run-stop';
 import type { ResumeRun } from '../runs-view/run-resume';
 import type { SendStageInput } from '../execution/core/stage-input';
+import type { AnswerStage } from '../execution/core/gate-answer';
 import { runEventsPath } from '../run-client/follow-run-events';
 import type { ReadRunState } from '../run-client/poll-run';
 import type { CheckStates, ReadChecks } from '../execution/core/run-checks';
@@ -262,6 +267,11 @@ export interface NextPorts {
    * session lists `sendStageInput` is asked.
    */
   readonly sendStageInput: SendStageInput;
+  /**
+   * Answers a waiting gate, as `POST /api/runs/{id}/stages/{stage}/answer`
+   * does. Only a server whose session lists `answerStage` is asked.
+   */
+  readonly answerStage: AnswerStage;
   /** Checks a text and keeps the lines of each stage of its view. */
   readonly validate: (
     request: ValidateRequest,
@@ -402,6 +412,7 @@ function openedDocumentOf(body: unknown, name: string): WorkflowDocument {
 
 const RUN_STATUSES: ReadonlySet<unknown> = new Set([
   'running',
+  'waiting',
   'passed',
   'halted',
 ]);
@@ -434,7 +445,10 @@ function runOf(value: unknown): RunSummaryRow {
     started_at: startedAt,
     ...(finishedAt === undefined ? {} : { finished_at: finishedAt }),
     ...(harness === undefined ? {} : { harness }),
-    status: status as RunSummaryRow['status'],
+    // A run that waits for a person reads as running, and says so.
+    status:
+      status === 'waiting' ? 'running' : (status as RunSummaryRow['status']),
+    ...(status === 'waiting' ? { waiting: true as const } : {}),
     goal,
     goal_truncated: truncated,
   };
@@ -532,9 +546,66 @@ function checkStatesOf(body: unknown): CheckStates {
   );
 }
 
-const STAGE_STATES = ['pending', 'running', 'passed', 'blocked'] as const;
+const STAGE_STATES = [
+  'pending',
+  'running',
+  'waiting',
+  'passed',
+  'blocked',
+] as const;
 
-const RUN_STATES = ['running', 'passed', 'halted'] as const;
+const RUN_STATES = ['running', 'waiting', 'passed', 'halted'] as const;
+
+// The questions of a waiting `human_input` stage: a name and a path each. A list that is not one is a reply this page
+// does not understand.
+function questionsOf(value: unknown): readonly GateQuestion[] {
+  if (!Array.isArray(value)) throw new ApiError(BAD_REPLY, 200);
+  return value.map((question: unknown) => {
+    if (!isObject(question)) throw new ApiError(BAD_REPLY, 200);
+    return { name: textOrFail(question.name), path: textOrFail(question.path) };
+  });
+}
+
+// What a read of a stage says of a gate. The page reads a stage that is `waiting` as `running`, with `waiting` set.
+// A field of the contract that is there and of the wrong type makes the reply a bad one.
+function gateFieldsOf(
+  stage: Record<string, unknown> | undefined,
+  waiting: boolean,
+): GateFields {
+  const kind = stage?.kind;
+  const endsAt = stage?.wait_ends_at;
+  const answerOpen = stage?.answer_open;
+  const { instruction, outcome, note_path: notePath } = stage ?? {};
+  const questions = stage?.questions;
+  if (kind !== undefined && (typeof kind !== 'string' || kind === '')) {
+    throw new ApiError(BAD_REPLY, 200);
+  }
+  if (answerOpen !== undefined && typeof answerOpen !== 'boolean') {
+    throw new ApiError(BAD_REPLY, 200);
+  }
+  const ends = typeof endsAt === 'string' ? timestampMs(endsAt) : undefined;
+  if (endsAt !== undefined && ends === undefined) {
+    throw new ApiError(BAD_REPLY, 200);
+  }
+  return {
+    ...(kind === undefined ? {} : { kind }),
+    ...(waiting ? { waiting: true as const } : {}),
+    ...(ends === undefined ? {} : { waitEndsAt: ends }),
+    ...(waiting && answerOpen !== undefined ? { answerOpen } : {}),
+    ...(waiting && instruction !== undefined
+      ? { instruction: textOrFail(instruction) }
+      : {}),
+    ...(waiting && outcome !== undefined
+      ? { outcome: textOrFail(outcome) }
+      : {}),
+    ...(waiting && questions !== undefined
+      ? { questions: questionsOf(questions) }
+      : {}),
+    ...(waiting && notePath !== undefined
+      ? { notePath: textOrFail(notePath) }
+      : {}),
+  };
+}
 
 // One stage of a run. A status this page does not know is a reply it cannot
 // draw, so it makes the reply a bad one rather than a stage of no state. So
@@ -555,8 +626,10 @@ function runStageStateOf(value: unknown): RunStageState {
       ? timestampMs(stage.input_ends_at)
       : undefined;
   const passes = passesOf(stage?.passes);
+  const waiting = status === 'waiting';
   return {
-    status,
+    status: waiting ? 'running' : status,
+    ...gateFieldsOf(stage, waiting),
     ...(typeof reason === 'string' && reason !== '' ? { reason } : {}),
     ...(status === 'passed' && outputs !== undefined ? { outputs } : {}),
     ...(open ? { inputOpen: true as const } : {}),
@@ -616,7 +689,8 @@ function runStateOf(body: unknown): RunState {
       ? timestampMs(fields.finished_at)
       : undefined;
   return {
-    status,
+    status: status === 'waiting' ? 'running' : status,
+    ...(status === 'waiting' ? { waiting: true as const } : {}),
     order: names,
     stages: Object.fromEntries(
       names.map((name) => [name, runStageStateOf(stages[name])]),
@@ -1078,6 +1152,14 @@ export function createNextPorts(
           signal,
         ),
       ),
+    // The 200 carries the run, which the follower reads anyway, so its body is not read here.
+    answerStage: async (runId, stage, answer, signal) => {
+      await send(
+        `/api/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stage)}/answer`,
+        jsonPost(answer),
+        signal,
+      );
+    },
     validate: async (request, signal) =>
       checkAnswerOf(
         await send(

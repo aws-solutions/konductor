@@ -125,6 +125,33 @@ describe('parseRunEventsAnswer', () => {
     ]);
   });
 
+  it('reads a waiting stage as running, with when the wait ends', () => {
+    const [event] = parseRunEventsAnswer(
+      one({
+        ...STAGE,
+        status: 'waiting',
+        wait_ends_at: '2026-10-24T05:12:05Z',
+      }),
+    )!.events;
+
+    expect(event).toMatchObject({
+      status: 'running',
+      waiting: true,
+      wait_ends_at: '2026-10-24T05:12:05Z',
+    });
+  });
+
+  it('reads a waiting stage that has no end, and refuses one whose end is not a time', () => {
+    expect(
+      parseRunEventsAnswer(one({ ...STAGE, status: 'waiting' }))?.events[0],
+    ).toMatchObject({ status: 'running', waiting: true });
+    expect(
+      parseRunEventsAnswer(
+        one({ ...STAGE, status: 'waiting', wait_ends_at: 'soon' }),
+      ),
+    ).toBeUndefined();
+  });
+
   it('reads a passed stage with no paths, as an older server sends it', () => {
     const [event] = parseRunEventsAnswer(
       one({ ...STAGE, status: 'passed' }),

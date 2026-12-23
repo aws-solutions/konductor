@@ -52,8 +52,10 @@ Claude native files. Those exports are slice 14.
 | 5j   | The answer route and gate view on the real server                                              | Answer a waiting stage from `flow view`                                                                 | 5e, 5h, 5i                           |
 | 5k   | Gate controls in the Designer                                                      | Edit a gate that a file has in the canvas                                                               | 5i, 5j                                |
 | 5k2  | Creating gates in the Designer                                                     | Draw a gate in the canvas                                                                               | 5k                                    |
-| 5l   | The waiting form in the Execution tab                                              | Answer a waiting stage in the canvas                                                                    | 5i                                   |
-| 5m   | End to end on the real server                                                      | Run a workflow with gates from the canvas                                                               | 5h, 5j, 5k2, 5l                 |
+| 5l1  | The page reads a waiting run                                                       | See a run that waits for a person, and stop it                                                          | 5i                                   |
+| 5l2  | The waiting form in the Execution tab                                              | Answer a waiting stage in the canvas                                                                    | 5l1                                  |
+| 5l3  | What a gate says when it ends                                                      | Read why a gate stopped the run                                                                         | 5l2                                  |
+| 5m   | End to end on the real server                                                      | Run a workflow with gates from the canvas                                                               | 5h, 5j, 5k2, 5l3                |
 | 5n   | The slice 5 release                                                                | Pause for approval or an answer                                                                         | 5g, 5m                                   |
 | 6    | Parallel stages                                                                    | Run review passes at the same time                                                                      | 1g                                   |
 | 7    | Reuse                                                                              | Include or extend another workflow                                                                      | 2                                    |
@@ -107,8 +109,10 @@ flowchart LR
     s5e & s5h & s5i --> s5j["5j"]
     s5i & s5j --> s5k["5k"]
     s5k --> s5k2["5k2"]
-    s5i --> s5l["5l"]
-    s5h & s5j & s5k2 & s5l --> s5m["5m"]
+    s5i --> s5l1["5l1"]
+    s5l1 --> s5l2["5l2"]
+    s5l2 --> s5l3["5l3"]
+    s5h & s5j & s5k2 & s5l3 --> s5m["5m"]
     s5g & s5m --> s5n["5n"]
     s1g --> s6["6"]
     s2 --> s7["7"]
@@ -157,8 +161,10 @@ flowchart LR
 | 5j   | 5e, 5h, 5i                           | The real server serves the state of 5c, takes answers by the rules of 5e, resumes by the rule of 5h and serves the gate view.                                                    |
 | 5k   | 5i, 5j                               | The Designer reads the contract of 5i and the gate view that 5j serves.                                                                                            |
 | 5k2  | 5k                                   | Creating a gate writes the keys that 5k reads and edits.                                                                                                           |
-| 5l   | 5i                                   | The form reads the contract of 5i, on the stub.                                                                                                            |
-| 5m   | 5h, 5j, 5k2, 5l                      | It runs the whole slice through the real server.                                                                               |
+| 5l1  | 5i                                   | The page reads the contract of 5i, on the stub.                                                                                                            |
+| 5l2  | 5l1                                  | The form draws from the stage fields and the answer call that 5l1 reads.                                                                                   |
+| 5l3  | 5l2                                  | The sentences replace the ones the form's stage shows when it ends.                                                                                        |
+| 5m   | 5h, 5j, 5k2, 5l3                     | It runs the whole slice through the real server.                                                                               |
 | 5n   | 5g, 5m                               | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
 | 14   | 2, 3a                                | An export states outputs and param defaults (slice 2) and renders the checks (3a).                                                                         |
@@ -1464,18 +1470,33 @@ the release-binary test asserts slice 4 until 5n.
 - **Tests:** Playwright: change a stage's kind and see the keys it does not take go, see no Human input offered in a loop body and no `on_fail` target offered whose body holds a Human input stage, and add each gate, edit its fields and save. Real screenshots go in the pull request.
 - **Demo:** you can draw a gate in the canvas and save the file.
 
-### 5l: The waiting form
+### 5l1: Reading a waiting run
 
-- **Adds:** a line that says where to answer when `answer_open` is false, the waiting-for-you form for each kind, its answer call, Stop run while a run is `waiting`, the page reading `waiting` as `running` (parsing, following events, the header, the graph), a gate blocked with `SESSION_FAILED` showing its `detail`, or one plain gate sentence, in place of the `SESSION_FAILED` sentence, a rejected earlier pass in the pass list, the runs list row of a waiting run, the countdown, and one plain sentence each for `REJECTED` and `NEEDS_PERSON`.
+5l is split in three. 5l1 makes the page read a run that waits for a person, 5l2 draws the form that answers it, and 5l3 words how a gate ends, so all three land before 5m and the form and its words still ship in slice 5.
+
+- **Adds:** the page reading `waiting` as `running` (parsing the run, its stages, its events and the runs list, so the header, the graph and Stop run read a live run), the stage fields of a gate that `GET /api/runs/{id}` gives (`kind`, `wait_ends_at`, `answer_open`, `instruction`, `outcome`, the questions and the note path), the runs list row of a waiting run, and the `answerStage` call with its capability.
 - **Needs:** 5i.
-- **Tests:** Playwright on the stub: after an answer the Execution tab shows the gate `passed` and the next stage `running`, approve, reject with a note, fill and send an input, a refused answer shown, and a
-  stage that times out. Real screenshots of the Execution tab, light and dark, go in the pull request.
+- **Tests:** Playwright: a run that waits reads as running with Stop run offered, and the runs list says the run waits for a person and offers no Resume. Real screenshots of the runs list, light and dark, go in the pull request.
+- **Demo:** you can see in the canvas that a run waits for a person, and stop it.
+
+### 5l2: The waiting form
+
+- **Adds:** the waiting-for-you form in the Execution tab for each kind (Approve and Reject with a note, one field for each question), its answer call, the time left of the 60 minutes, and a line that says where to answer when `answer_open` is false.
+- **Needs:** 5l1.
+- **Tests:** Playwright on the stub: after an answer the Execution tab shows the gate `passed` and the next stage `running`, approve, reject with a note, fill and send an input, a refused answer shown, and a stage that times out. Real screenshots of the Execution tab, light and dark, go in the pull request.
 - **Demo:** you can answer a waiting stage in the canvas.
+
+### 5l3: How a gate ends
+
+- **Adds:** a gate blocked with `SESSION_FAILED` showing its `detail`, or one plain gate sentence, in place of the `SESSION_FAILED` sentence, a rejected earlier pass in the pass list, and one plain sentence each for `REJECTED` and `NEEDS_PERSON`.
+- **Needs:** 5l2.
+- **Tests:** Playwright on the stub: a rejected review shows its sentence and its pass, a gate that needs a person shows its sentence, and a failed gate shows its detail. Real screenshots go in the pull request.
+- **Demo:** you can read why a gate stopped the run.
 
 ### 5m: End to end on the real server
 
 - **Adds:** Playwright cases against the real server and the fake harness, and the canvas README text.
-- **Needs:** 5h, 5j, 5k2, 5l.
+- **Needs:** 5h, 5j, 5k2, 5l3.
 - **Tests:** approve; reject and repeat; answer an input and read the file; stop while waiting.
 - **Demo:** the example file runs from the canvas with a person at each gate.
 

@@ -270,4 +270,76 @@ describe('applyRunState', () => {
       passes: [{ iteration: 1, status: 'passed' }],
     });
   });
+
+  it('takes the gate a read of the run reports, and keeps a wait that the events already said', () => {
+    const ends = '2026-10-24T05:12:05Z';
+    const followed = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ends,
+      },
+    ]);
+    // A read taken just before the wait began says only `running`.
+    const stale = applyRunState(
+      followed,
+      stateOf({
+        stages: {
+          draft: { status: 'passed' },
+          review: { status: 'running', kind: 'human_review' },
+        },
+      }),
+    );
+    expect(stale.stages[1]).toMatchObject({
+      waiting: true,
+      waitEndsAt: Date.parse(ends),
+      kind: 'human_review',
+    });
+
+    const read = applyRunState(
+      stale,
+      stateOf({
+        waiting: true,
+        stages: {
+          draft: { status: 'passed' },
+          review: {
+            status: 'running',
+            kind: 'human_review',
+            waiting: true,
+            answerOpen: true,
+            instruction: 'Look.',
+            questions: [],
+          },
+        },
+      }),
+    );
+    expect(read.stages[1]).toMatchObject({
+      answerOpen: true,
+      instruction: 'Look.',
+    });
+    // The same read again changes nothing.
+    expect(
+      applyRunState(
+        read,
+        stateOf({
+          waiting: true,
+          stages: {
+            draft: { status: 'passed' },
+            review: {
+              status: 'running',
+              kind: 'human_review',
+              waiting: true,
+              answerOpen: true,
+              instruction: 'Look.',
+              questions: [],
+              waitEndsAt: Date.parse(ends),
+            },
+          },
+        }),
+      ),
+    ).toBe(read);
+  });
 });

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   historyRows,
   RUN_HISTORY_LIMIT,
+  rowStateWord,
   runStateWord,
   type RunSummaryRow,
 } from './run-history';
@@ -64,5 +65,15 @@ describe('runStateWord', () => {
     ['halted', 'Halted'],
   ] as const)('says %s as %s', (status, word) => {
     expect(runStateWord(status)).toBe(word);
+  });
+});
+
+describe('rowStateWord', () => {
+  it('says a run that waits for a person waits, and gives the word of the status to any other', () => {
+    expect(rowStateWord({ status: 'running', waiting: true })).toBe(
+      'Waiting for a person',
+    );
+    expect(rowStateWord({ status: 'running' })).toBe('Running');
+    expect(rowStateWord({ status: 'halted' })).toBe('Halted');
   });
 });
