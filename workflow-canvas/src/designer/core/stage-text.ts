@@ -258,9 +258,16 @@ function keyBlocks(item: Item, column: number): KeyBlock[] {
     const found = atColumn ? KEY.exec(line.text.slice(column)) : null;
     if (!found) continue;
     let to = i + 1;
+    // A line under a block scalar that starts with a hash is text of the value, not a comment.
+    const block = /:[ \t]*[|>][-+0-9]*[ \t]*(#.*)?$/.test(line.text);
     for (let j = i + 1; j < lines.length; j += 1) {
       const next = lines[j]!;
-      if (isFiller(next)) continue;
+      if (isFiller(next)) {
+        if (block && !BLANK.test(next.text) && indentOf(next).length > column) {
+          to = j + 1;
+        }
+        continue;
+      }
       const under =
         indentOf(next).length > column ||
         (indentOf(next).length === column && ITEM_START.test(next.text));
@@ -291,6 +298,7 @@ function switched(
   const drop = (block: KeyBlock) => {
     for (let i = block.from; i < block.to; i += 1) dropped.add(i);
   };
+  // shortcut: a key to drop on the line of the dash is refused, not moved, upgrade when a file needs it.
   let lines = [...item.lines];
   const first = lines[own.from]!;
   const prefix = first.text.slice(0, column);
@@ -299,17 +307,26 @@ function switched(
     if (!fieldOf(item, column, 'agent', before.agent)) {
       return CANNOT_EDIT.value('agent', before.name);
     }
+    const agentField = fieldOf(item, column, 'agent', before.agent);
     lines[own.from] = {
       ...first,
-      text: `${prefix}${will}: ${scalar(instructionOf(after) ?? '')}`,
+      text: `${prefix}${will}: ${scalar(instructionOf(after) ?? '')}${first.text.slice(agentField!.end)}`,
     };
     for (const block of blocks) {
       if (AGENT_ONLY_KEYS.includes(block.key)) drop(block);
     }
   } else if (was !== undefined && will === undefined) {
+    const was_ = instructionOf(before) ?? '';
+    const field = fieldOf(item, column, was, was_);
+    const header = /[ \t]+#.*$/.exec(first.text);
+    const tail = field
+      ? first.text.slice(field.end)
+      : /:[ \t]*[|>][-+0-9]*[ \t]+#/.test(first.text) && header
+        ? header[0]
+        : '';
     lines[own.from] = {
       ...first,
-      text: `${prefix}agent: ${scalar(after.agent)}`,
+      text: `${prefix}agent: ${scalar(after.agent)}${tail}`,
     };
     // The instruction may take more than a line, and all of it goes.
     for (let i = own.from + 1; i < own.to; i += 1) dropped.add(i);
@@ -333,6 +350,7 @@ function switched(
   for (const block of blocks) {
     if (CLEARED_KEYS.includes(block.key)) drop(block);
   }
+  if (dropped.has(item.lead)) return CANNOT_EDIT.stage(before.name);
   lines = lines.filter((_, i) => !dropped.has(i));
   return lines;
 }

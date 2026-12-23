@@ -67,6 +67,7 @@ import {
   DEFAULT_AGENT,
   fileBlocker,
   gateInsertBlocker,
+  nextGateName,
   kindBlocker,
   loopEntriesOf,
   insertionBlocker,
@@ -1030,6 +1031,7 @@ export function DesignView({
   const insertAgent = useCallback(
     (index: number, agent: string) => {
       if (insertDisabledReason !== undefined) return;
+      if (isGate(agent) && !offered.includes(agent)) return;
       const blocked = gateInsertBlocker(state.draft, index, agent);
       if (blocked !== undefined) {
         refuse(blocked);
@@ -1039,11 +1041,11 @@ export function DesignView({
       setOpens((count) => count + 1);
       announceEdit(
         isGate(agent)
-          ? `A ${agent === 'human_review' ? 'Human review' : 'Human input'} added.`
+          ? `${agent === 'human_review' ? 'Human review' : 'Human input'} ${nextGateName(state.draft, agent)} added.`
           : `Stage ${nextStageName(state.draft)} added with ${agent}.`,
       );
     },
-    [announceEdit, editor, insertDisabledReason, refuse, state.draft],
+    [announceEdit, editor, insertDisabledReason, offered, refuse, state.draft],
   );
   const deleteBlocker =
     frozen ?? (canRemoveStage(state.draft) ? undefined : LAST_STAGE_REASON);

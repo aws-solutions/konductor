@@ -368,7 +368,7 @@ export const DEFAULT_INSTRUCTION: Readonly<Record<GateKind, string>> = {
 };
 
 /** The first `<prefix>-N` that no stage holds, counting from 1: the name of the next new gate. */
-function nextGateName(draft: Draft, kind: GateKind): string {
+export function nextGateName(draft: Draft, kind: GateKind): string {
   const prefix = kind === 'human_review' ? 'review' : 'input';
   const held = (name: string) =>
     draft.stages.some((stage) => holdsName(stage, name));

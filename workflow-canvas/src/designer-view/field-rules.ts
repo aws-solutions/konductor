@@ -147,7 +147,7 @@ export function agentOptions(
 ): readonly AgentOption[] {
   const listed = new Set(agents.map((agent) => agent.id));
   const extra = [...new Set([original, current])].filter(
-    (id): id is string => id !== undefined && !listed.has(id),
+    (id): id is string => id !== undefined && id !== '' && !listed.has(id),
   );
   if (extra.length === 0) return agents;
   return [

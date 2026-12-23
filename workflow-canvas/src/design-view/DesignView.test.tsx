@@ -4145,7 +4145,7 @@ describe('DesignView, the kind of a stage and new gates', () => {
       (option.getElement().textContent ?? '').startsWith('Human input'),
     )!;
 
-    expect(input.getElement().outerHTML).toMatch(/disabled/);
+    expect(input.getElement().closest('[aria-disabled="true"]')).not.toBeNull();
     expect(input.getElement().textContent).toContain('cannot be in a loop');
   });
 
@@ -4176,6 +4176,116 @@ describe('DesignView, the kind of a stage and new gates', () => {
     const text = textOf(editorOf().state);
     expect(text).toContain('human_input: Answer the questions.');
     expect(text).toMatch(/answer: input-\d+\.md/);
+  });
+
+  it('takes a change of kind back with Undo, and forward again with Redo', async () => {
+    const { scheduler, editorOf } = drawn({
+      document: GATES,
+      stageFields: GATE_FIELDS,
+    });
+    await settle();
+    await pick('scope');
+    await choose('Human review');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Change the kind' }));
+    });
+    await checkNow(scheduler);
+    const changed = textOf(editorOf().state);
+    expect(changed).toContain('human_review: Which part');
+
+    await act(async () => {
+      fireEvent.click(button('Undo'));
+    });
+    expect(textOf(editorOf().state)).toBe(GATES_TEXT);
+    await act(async () => {
+      fireEvent.click(button('Redo'));
+    });
+    expect(textOf(editorOf().state)).toBe(changed);
+  });
+
+  it('shows the agent choice empty, with no blank agent on offer, after a gate becomes an agent stage', async () => {
+    drawn({
+      document: GATES,
+      stageFields: GATE_FIELDS,
+      agents: [{ id: 'k-developer', summary: 'Writes code.' }],
+    });
+    await settle();
+    await pick('scope');
+    await choose('Agent');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Change the kind' }));
+    });
+    const agent = createWrapper(document.body)
+      .findAllSelects()
+      .find(
+        (select) =>
+          (select.findTrigger().getElement().textContent ?? '') !== 'Agent' &&
+          panelOf('Properties').contains(select.getElement()),
+      )!;
+    await act(async () => {
+      agent.openDropdown();
+    });
+    const texts = agent
+      .findDropdown()
+      .findOptions()
+      .map((option) => option.getElement().textContent ?? '');
+
+    expect(texts.join(' ')).not.toContain('Not in the list of agents');
+    expect(texts.join(' ')).toContain('k-developer');
+  });
+
+  it('leaves out of the on_fail entries each stage whose body would hold a Human input', async () => {
+    const text = `${GATES_TEXT.split('stages:')[0]}stages:
+  - name: draft
+    agent: k-developer
+  - name: scope
+    human_input: Which part should it touch?
+    outputs:
+      area: AREA.md
+  - name: approve
+    human_review: Look at the draft.
+`;
+    drawn({
+      document: {
+        ...GATES,
+        text,
+        view: {
+          ...GATES.view!,
+          stages: [
+            GATES.view!.stages[0]!,
+            { ...GATES.view!.stages[2]!, range: { line: 9, end_line: 12 } },
+            {
+              ...GATES.view!.stages[1]!,
+              outcome: undefined,
+              outputs: undefined,
+              on_fail: undefined,
+              range: { line: 13, end_line: 14 },
+            },
+          ],
+        },
+      } as WorkflowDocument,
+      stageFields: GATE_FIELDS,
+    });
+    await settle();
+    await pick('approve');
+    const onFail = createWrapper(document.body)
+      .findAllSelects()
+      .find(
+        (select) =>
+          panelOf('Properties').contains(select.getElement()) &&
+          select.findTrigger().getElement().textContent === 'None',
+      )!;
+    await act(async () => {
+      onFail.openDropdown();
+    });
+    const texts = onFail
+      .findDropdown()
+      .findOptions()
+      .map((option) => option.getElement().textContent ?? '');
+
+    expect(texts.some((one) => one.startsWith('approve'))).toBe(true);
+    expect(texts.some((one) => one.startsWith('draft'))).toBe(false);
+    expect(texts.some((one) => one.startsWith('scope'))).toBe(false);
   });
 
   it('offers no gate in the tray and no Kind choice when the server does not describe gates', async () => {

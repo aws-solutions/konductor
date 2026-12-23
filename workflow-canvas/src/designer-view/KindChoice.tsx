@@ -25,11 +25,11 @@ export function clearedBy(from: KindName, to: KindName): string[] {
     return [
       ...cleared,
       'its agent',
-      'its prompt and done_when',
+      'its prompt, prompt_file, done_when and typed_input',
       'an on_exhausted of continue',
     ];
   }
-  return [...cleared, 'an on_exhausted of continue'];
+  return cleared;
 }
 
 /**
@@ -83,7 +83,7 @@ export function KindChoice({
         <Modal
           visible
           closeAriaLabel="Close"
-          header={`Make ${stageName} a ${label(asked)}?`}
+          header={`Make ${stageName} ${asked === 'agent' ? 'an' : 'a'} ${label(asked)}?`}
           onDismiss={() => setAsked(undefined)}
           footer={
             <Box float="right">
@@ -110,6 +110,9 @@ export function KindChoice({
               This takes out of the stage {clearedBy(kind, asked).join(', ')}.
             </Box>
             {asked === 'agent' && <Box>Pick its agent before you save.</Box>}
+            {asked === 'human_input' && (
+              <Box>It then starts with an answer file named for the stage.</Box>
+            )}
           </SpaceBetween>
         </Modal>
       )}

@@ -12,6 +12,7 @@ export {
   canRemoveStage,
   DEFAULT_AGENT,
   gateInsertBlocker,
+  nextGateName,
   kindBlocker,
   loopEntriesOf,
   MAX_PROMPT_CHARS,

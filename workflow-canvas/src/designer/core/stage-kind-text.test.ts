@@ -218,3 +218,89 @@ describe('withStages, a change of the kind of a stage', () => {
     );
   });
 });
+
+describe('withStages, a change of kind in a file with trailing comments and odd shapes', () => {
+  const HEAD = `format: konductor/1
+name: hello
+version: 0.1.0
+intent:
+  outcome: Do it.
+stages:
+`;
+  const REVIEW = (instruction: string): StageToWrite => ({
+    name: 'draft',
+    agent: '',
+    kind: 'human_review',
+    human_review: instruction,
+    from: 0,
+  });
+  const AGENT: StageToWrite = { name: 'draft', agent: 'k-tpm', from: 0 };
+  const run = (body: string, view: StageKeys, change: StageToWrite) =>
+    withStages(`${HEAD}${body}`, { stages: [view] }, [change]);
+
+  it('keeps a comment after the agent when an agent stage becomes a review', () => {
+    const next = textOf(
+      run(
+        '  - name: draft\n    agent: k-developer  # owner\n',
+        DRAFT,
+        REVIEW('Read it.'),
+      ),
+    );
+    expect(next).toBe(
+      `${HEAD}  - name: draft\n    human_review: Read it.  # owner\n`,
+    );
+  });
+
+  it('keeps a comment after the instruction of a review that becomes an agent stage', () => {
+    const view: StageKeys = { ...APPROVE, name: 'draft' };
+    const next = textOf(
+      run(
+        '  - name: draft\n    human_review: Look at it.  # who\n',
+        view,
+        AGENT,
+      ),
+    );
+    expect(next).toBe(`${HEAD}  - name: draft\n    agent: k-tpm  # who\n`);
+  });
+
+  it('keeps a comment on the header of a block instruction', () => {
+    const view: StageKeys = { ...SCOPE, name: 'draft' };
+    const next = textOf(
+      run(
+        '  - name: draft\n    human_input: |  # asked once\n      Which part\n      should it touch?\n',
+        view,
+        AGENT,
+      ),
+    );
+    expect(next).toBe(
+      `${HEAD}  - name: draft\n    agent: k-tpm  # asked once\n`,
+    );
+  });
+
+  it('drops every line of a block instruction, a line that starts with a hash among them', () => {
+    const view: StageKeys = {
+      ...APPROVE,
+      name: 'draft',
+      human_review: 'Look\n# not a comment',
+    };
+    const next = textOf(
+      run(
+        '  - name: draft\n    human_review: >-\n      Look\n      # not a comment\n    on_fail: draft\n',
+        view,
+        AGENT,
+      ),
+    );
+    expect(next).toBe(
+      `${HEAD}  - name: draft\n    agent: k-tpm\n    on_fail: draft\n`,
+    );
+  });
+
+  it('refuses a change that would drop the key on the line of the dash', () => {
+    const written = run(
+      '  - prompt: Write it.\n    name: draft\n    agent: k-developer\n',
+      { ...DRAFT, prompt: 'Write it.' } as StageKeys,
+      REVIEW('Read it.'),
+    );
+    expect(written.ok).toBe(false);
+  });
+});

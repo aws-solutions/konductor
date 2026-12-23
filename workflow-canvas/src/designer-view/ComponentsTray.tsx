@@ -184,7 +184,11 @@ export function ComponentsTray({
         )}
       </div>
       {shown.length === 0 && gates.length === 0 && (
-        <Box color="text-body-secondary">No components match the filter.</Box>
+        <Box color="text-body-secondary">
+          {offered.length === 0
+            ? 'No agents match the filter.'
+            : 'No components match the filter.'}
+        </Box>
       )}
     </SpaceBetween>
   );

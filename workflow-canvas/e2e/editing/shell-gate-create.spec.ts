@@ -113,6 +113,20 @@ test('blocks the save of a gate made an agent again until an agent is picked', a
       .filter({ hasText: 'Pick an agent for the stage scope first.' }),
   ).toBeVisible();
   await expect(designer.save).toBeDisabled();
+
+  await panelOf(page)
+    .getByRole('button', { name: /^agent/ })
+    .click();
+  await page.getByRole('option', { name: /^k-developer/ }).click();
+  await designer.save.click();
+  await designer.expectStatus('Saved');
+  await designer.openYaml();
+  await expect(page.getByTestId('yaml-text')).toHaveValue(
+    GATES_TEXT.replace(
+      '    human_input: Which part should it touch?\n    outputs:\n      area: AREA.md\n      limit: LIMIT.md\n',
+      '    agent: k-developer\n',
+    ),
+  );
 });
 
 test('offers no Human input for a stage in a loop body', async ({
