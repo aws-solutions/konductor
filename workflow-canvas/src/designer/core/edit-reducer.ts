@@ -30,7 +30,7 @@ import {
   setCheck,
   setDoneWhen,
   setInstruction,
-  inputInLoopBody,
+  inputEntersLoopBody,
   setLoop,
   setNotePath,
   setOutcome,
@@ -563,7 +563,7 @@ function step(
     case 'set-loop': {
       const draft = setLoop(state.draft, event.stageId, event.loop);
       // A loop that would hold a Human input is not made.
-      if (inputInLoopBody(draft) && !inputInLoopBody(state.draft)) return state;
+      if (inputEntersLoopBody(state.draft, draft)) return state;
       return edited(state, draft, state.selectedId);
     }
     case 'link-output':

@@ -449,11 +449,15 @@ export function loopEntriesOf(
     .map(({ id: entryId, name }) => ({ id: entryId, name }));
 }
 
-/** Whether a Human input is in the body of a loop. */
-export function inputInLoopBody(draft: Draft): boolean {
-  return draft.stages.some(
-    (stage) => stage.kind === 'human_input' && inLoopBody(draft, stage.id),
-  );
+/** Whether a change put a Human input into the body of a loop that it was not in before. */
+export function inputEntersLoopBody(before: Draft, after: Draft): boolean {
+  const inBody = (draft: Draft) =>
+    draft.stages
+      .filter((stage) => stage.kind === 'human_input')
+      .filter((stage) => inLoopBody(draft, stage.id))
+      .map((stage) => stage.id);
+  const was = new Set(inBody(before));
+  return inBody(after).some((id) => !was.has(id));
 }
 
 /** Why a gate of this kind cannot be put at `index`, or `undefined` when it can. */

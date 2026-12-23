@@ -304,4 +304,17 @@ stages:
     expect(written).toMatchObject({ ok: false });
     expect(written.ok ? '' : written.reason).toContain('draft');
   });
+
+  it('keeps CRLF line ends and a quoted agent key when an agent stage becomes a review', () => {
+    const next = textOf(
+      run(
+        '  - name: draft\r\n    "agent": k-developer\r\n    prompt_file: p.md\r\n    typed_input: yes\r\n    outcome: Done.\r\n',
+        DRAFT,
+        REVIEW('Read it.'),
+      ),
+    );
+    expect(next).toBe(
+      `${HEAD}  - name: draft\r\n    human_review: Read it.\r\n    outcome: Done.\r\n`,
+    );
+  });
 });

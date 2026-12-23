@@ -143,44 +143,48 @@ export function ComponentsTray({
           ))}
         </SpaceBetween>
         {gates.length > 0 && (
-          <SpaceBetween size="xs">
-            <Box variant="awsui-key-label">Stages for a person</Box>
-            {gates.map(({ id, title, summary, color }) => (
-              <Button
-                key={id}
-                fullWidth
-                disabled={disabled}
-                disabledReason={disabledReason}
-                onClick={() => onAdd(id)}
-                nativeButtonAttributes={{
-                  draggable: !disabled,
-                  onDragStart: (event) => drag(event, id),
-                  className: `wf-component-row wf-agent-color-${color}`,
-                  ...(hint === undefined ? {} : { 'aria-describedby': hintId }),
-                  title: disabled ? disabledReason : DRAG_HINT,
-                }}
-              >
-                <span
-                  className="wf-component-face"
-                  title={title}
-                  aria-hidden="true"
+          <div role="group" aria-label="Stages for a person">
+            <SpaceBetween size="xs">
+              <Box variant="awsui-key-label">Stages for a person</Box>
+              {gates.map(({ id, title, summary, color }) => (
+                <Button
+                  key={id}
+                  fullWidth
+                  disabled={disabled}
+                  disabledReason={disabledReason}
+                  onClick={() => onAdd(id)}
+                  nativeButtonAttributes={{
+                    draggable: !disabled,
+                    onDragStart: (event) => drag(event, id),
+                    className: `wf-component-row wf-agent-color-${color}`,
+                    ...(hint === undefined
+                      ? {}
+                      : { 'aria-describedby': hintId }),
+                    title: disabled ? disabledReason : DRAG_HINT,
+                  }}
                 >
-                  <PersonGlyph />
-                </span>
-                <Box className="wf-component-copy">
-                  <Box fontWeight="bold">{title}</Box>
-                  <Box color="text-body-secondary" fontSize="body-s">
-                    {summary}
+                  <span
+                    className="wf-component-face"
+                    title={title}
+                    aria-hidden="true"
+                  >
+                    <PersonGlyph />
+                  </span>
+                  <Box className="wf-component-copy">
+                    <Box fontWeight="bold">{title}</Box>
+                    <Box color="text-body-secondary" fontSize="body-s">
+                      {summary}
+                    </Box>
                   </Box>
-                </Box>
-                <span
-                  className="wf-component-grip"
-                  data-testid={`component-grip-${id}`}
-                  aria-hidden="true"
-                />
-              </Button>
-            ))}
-          </SpaceBetween>
+                  <span
+                    className="wf-component-grip"
+                    data-testid={`component-grip-${id}`}
+                    aria-hidden="true"
+                  />
+                </Button>
+              ))}
+            </SpaceBetween>
+          </div>
         )}
       </div>
       {shown.length === 0 && gates.length === 0 && (

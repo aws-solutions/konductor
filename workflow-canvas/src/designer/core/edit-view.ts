@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { EditableDocument, EditState } from './edit-state';
-import { isGate } from '../../api/types';
+import { gateKindOf, isGate, type GateKind } from '../../api/types';
 import {
-  inputInLoopBody,
+  inputEntersLoopBody,
   INPUT_IN_LOOP_REASON,
+  kindBlocker,
+  setAgent,
+  setKind,
   doneWhenIds,
   linkOutput,
   loopKeysOf,
@@ -111,9 +114,27 @@ export function moveBlocker(
   if (draft === state.draft) return undefined;
   const order = orderBlocker(draft.stages) ?? loopOrderBlocker(draft.stages);
   if (order !== undefined) return order;
-  if (inputInLoopBody(draft) && !inputInLoopBody(state.draft)) {
+  if (inputEntersLoopBody(state.draft, draft)) {
     return INPUT_IN_LOOP_REASON;
   }
+  const written = writtenOf({ ...state, draft });
+  return written.ok ? undefined : written.reason;
+}
+
+/**
+ * Why the stage `id` cannot be given this kind: the page's own reason, or the writer's when the stage is laid out in a way
+ * that it does not change in place. An agent is tried with a name in place of the one still to be picked.
+ */
+export function kindChangeBlocker(
+  state: EditState,
+  id: string,
+  kind: GateKind | 'agent',
+): string | undefined {
+  const own = kindBlocker(state.draft, id, kind);
+  if (own !== undefined) return own;
+  let draft = setKind(state.draft, id, kind);
+  if (draft === state.draft) return undefined;
+  if (kind === 'agent') draft = setAgent(draft, id, 'agent-to-pick');
   const written = writtenOf({ ...state, draft });
   return written.ok ? undefined : written.reason;
 }
@@ -263,9 +284,18 @@ export function loopsDirty(state: EditState): boolean {
 }
 
 /** Whether any stage output declaration differs from the saved view. */
+// A stage whose kind changed lost its outputs lines in the writer, so the outputs it has are written again.
+function kindMoved(state: EditState, stage: { id: string; kind?: GateKind }) {
+  const was = state.saved.view.stages[state.bases.indexOf(stage.id)];
+  return was !== undefined && gateKindOf(was) !== stage.kind;
+}
+
 export function outputsDirty(state: EditState): boolean {
   return state.draft.stages.some((stage) => {
     const from = state.bases.indexOf(stage.id);
+    if (kindMoved(state, stage) && (stage.outputs ?? []).length > 0) {
+      return true;
+    }
     const before =
       from < 0 ? {} : (state.saved.view.stages[from]?.outputs ?? {});
     const entries = Object.entries(before);
@@ -290,7 +320,10 @@ function outputRequests(state: EditState) {
         path,
         ...(sourceIndex === undefined ? {} : { source: sourceIndex }),
       })),
-      before: from < 0 ? {} : (state.saved.view.stages[from]?.outputs ?? {}),
+      before:
+        from < 0 || kindMoved(state, stage)
+          ? {}
+          : (state.saved.view.stages[from]?.outputs ?? {}),
     };
   });
 }

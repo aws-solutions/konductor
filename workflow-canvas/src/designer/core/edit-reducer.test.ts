@@ -9,7 +9,7 @@ import {
 } from '../../test-support/fixtures';
 import { stagesOf } from './draft';
 import { reduce, reduceSlot } from './edit-reducer';
-import { canSave, saveStatus, textOf } from './edit-view';
+import { canSave, kindChangeBlocker, saveStatus, textOf } from './edit-view';
 import {
   EMPTY_SLOT,
   openDocument,
@@ -1891,5 +1891,76 @@ describe('the kind of a stage', () => {
 
     const renamed = run(state, { type: 'rename', id: 's1', name: 'first' });
     expect(textOf(renamed)).toBe(text.replace('name: draft', 'name: first'));
+  });
+
+  const single = (body: string, stage: Record<string, unknown>) => {
+    const text = `${HELLO_TEXT.split('stages:')[0]}stages:\n${body}`;
+    const state = openDocument({
+      ...HELLO_DOCUMENT,
+      text,
+      view: {
+        ...HELLO_VIEW,
+        stages: [
+          {
+            name: 'ship',
+            kind: 'agent',
+            agent: 'k-developer',
+            range: { line: 7, end_line: 12 },
+            ...stage,
+          } as never,
+        ],
+      },
+    });
+    if (!state) throw new Error('The sample cannot be edited.');
+    return { text, state };
+  };
+
+  it('writes the answer of an input again when the old outputs were the same', () => {
+    const { text, state } = single(
+      '  - name: ship\n    agent: k-developer\n    outputs:\n      answer: ship.md\n',
+      { outputs: { answer: 'ship.md' } },
+    );
+    const next = run(state, {
+      type: 'set-kind',
+      id: 's1',
+      kind: 'human_input',
+    });
+
+    expect(textOf(next)).toBe(
+      text.replace(
+        '    agent: k-developer\n',
+        '    human_input: Answer the questions.\n',
+      ),
+    );
+  });
+
+  it('goes from a review to an input and back, with every other byte kept', () => {
+    const { text, state } = single(
+      '  - name: ship\n    human_review: Look at it.\n    # Kept.\n    outcome: Read.\n',
+      { kind: 'human_review', agent: '', human_review: 'Look at it.' },
+    );
+    const asInput = run(state, {
+      type: 'set-kind',
+      id: 's1',
+      kind: 'human_input',
+    });
+    const back = run(asInput, {
+      type: 'set-kind',
+      id: 's1',
+      kind: 'human_review',
+    });
+
+    expect(textOf(asInput)).toContain('human_input: Look at it.');
+    expect(textOf(back)).toBe(
+      text.replace('outcome: Read.\n', 'outcome: Read.\n'),
+    );
+  });
+
+  it('says why a stage laid out in a way the writer cannot change cannot be given another kind', () => {
+    const { state } = single('  - name: ship\n    prompt: Hi.\n', {
+      agent: '',
+    });
+
+    expect(kindChangeBlocker(state, 's1', 'human_review')).toContain('ship');
   });
 });

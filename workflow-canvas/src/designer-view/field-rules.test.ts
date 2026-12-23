@@ -201,6 +201,14 @@ describe('fieldHint', () => {
 });
 
 describe('agentOptions', () => {
+  it('offers no blank agent that is not in the list', () => {
+    expect(
+      agentOptions([{ id: 'k-developer', summary: 'Code.' }], '', '').map(
+        (agent) => agent.id,
+      ),
+    ).toEqual(['k-developer']);
+  });
+
   const agents = [
     { id: 'k-architect', summary: 'Designs' },
     { id: 'k-developer', summary: 'Code' },

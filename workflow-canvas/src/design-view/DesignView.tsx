@@ -72,6 +72,7 @@ import {
   loopEntriesOf,
   insertionBlocker,
   KNOWN_AGENTS,
+  kindChangeBlocker,
   moveBlocker,
   MAX_STAGES,
   nextStageName,
@@ -936,10 +937,11 @@ export function DesignView({
     doneWhenError: pickedDoneWhenError,
     ...(picked.kind === undefined ? {} : { gate: picked.kind }),
     kindRefusals: Object.fromEntries(
-      (['human_review', 'human_input'] as const).flatMap((kind) => {
-        const reason = offered.includes(kind)
-          ? kindBlocker(state.draft, picked.id, kind)
-          : 'This server does not offer it.';
+      (['agent', 'human_review', 'human_input'] as const).flatMap((kind) => {
+        const reason =
+          kind === 'agent' || offered.includes(kind)
+            ? kindChangeBlocker(state, picked.id, kind)
+            : 'This server does not offer it.';
         return reason === undefined ? [] : [[kind, reason] as const];
       }),
     ),
