@@ -20,17 +20,13 @@ const KINDS: readonly { readonly id: KindName; readonly label: string }[] = [
 /** What a change from one kind to another takes out of the stage, in words, for the question that comes first. */
 export function clearedBy(from: KindName, to: KindName): string[] {
   if (to === 'agent') return ['its outputs', 'its instruction'];
-  if (from === 'agent') {
-    return [
-      'its outputs',
-      'its agent',
-      'its prompt and done_when',
-      ...(to === 'human_input'
-        ? ['its loop']
-        : ['an on_exhausted of continue']),
-    ];
-  }
-  return to === 'human_input' ? ['its outputs', 'its loop'] : ['its outputs'];
+  if (from !== 'agent') return ['its outputs'];
+  return [
+    'its outputs',
+    'its agent',
+    'its prompt, prompt_file, done_when and typed_input',
+    ...(to === 'human_review' ? ['an on_exhausted of continue'] : []),
+  ];
 }
 
 /**

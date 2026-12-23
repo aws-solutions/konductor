@@ -1951,9 +1951,7 @@ describe('the kind of a stage', () => {
     });
 
     expect(textOf(asInput)).toContain('human_input: Look at it.');
-    expect(textOf(back)).toBe(
-      text.replace('outcome: Read.\n', 'outcome: Read.\n'),
-    );
+    expect(textOf(back)).toBe(text);
   });
 
   it('gives an input the starting instruction of an input when it still has the one of a review', () => {
@@ -1969,6 +1967,29 @@ describe('the kind of a stage', () => {
     });
 
     expect(textOf(asInput)).toContain('human_input: Answer the questions.');
+  });
+
+  it('lets another stage change kind and move while a gate waits for its agent', () => {
+    const waiting = run(loaded(), {
+      type: 'set-kind',
+      id: 's3',
+      kind: 'human_review',
+    });
+    const asAgent = run(waiting, { type: 'set-kind', id: 's3', kind: 'agent' });
+
+    expect(kindChangeBlocker(asAgent, 's1', 'human_review')).toBeUndefined();
+    expect(textOf(asAgent)).toBeUndefined();
+  });
+
+  it('names the answer after the stage as it is called when it becomes an input', () => {
+    const renamed = run(loaded(), { type: 'rename', id: 's3', name: 'gate' });
+    const asInput = run(renamed, {
+      type: 'set-kind',
+      id: 's3',
+      kind: 'human_input',
+    });
+
+    expect(textOf(asInput)).toContain('answer: gate.md');
   });
 
   it('says why a stage laid out in a way the writer cannot change cannot be given another kind', () => {

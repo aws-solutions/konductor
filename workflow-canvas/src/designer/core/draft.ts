@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import {
+  gateKindOf,
   instructionOf,
   isGate,
   type EditableCheck,
@@ -337,6 +338,7 @@ export function sameStages(
       (stage, index) =>
         stage.name === b[index]?.name &&
         stage.agent === b[index]?.agent &&
+        gateKindOf(stage) === gateKindOf(b[index]!) &&
         instructionOf(stage) === instructionOf(b[index]!),
     )
   );

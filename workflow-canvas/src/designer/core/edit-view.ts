@@ -5,7 +5,6 @@ import {
   inputEntersLoopBody,
   INPUT_IN_LOOP_REASON,
   kindBlocker,
-  setAgent,
   setKind,
   doneWhenIds,
   linkOutput,
@@ -117,13 +116,13 @@ export function moveBlocker(
   if (inputEntersLoopBody(state.draft, draft)) {
     return INPUT_IN_LOOP_REASON;
   }
-  const written = writtenOf({ ...state, draft });
+  const written = writtenDraft({ ...state, draft });
   return written.ok ? undefined : written.reason;
 }
 
 /**
  * Why the stage `id` cannot be given this kind: the page's own reason, or the writer's when the stage is laid out in a way
- * that it does not change in place. An agent is tried with a name in place of the one still to be picked.
+ * that it does not change in place.
  */
 export function kindChangeBlocker(
   state: EditState,
@@ -132,10 +131,9 @@ export function kindChangeBlocker(
 ): string | undefined {
   const own = kindBlocker(state.draft, id, kind);
   if (own !== undefined) return own;
-  let draft = setKind(state.draft, id, kind);
+  const draft = setKind(state.draft, id, kind);
   if (draft === state.draft) return undefined;
-  if (kind === 'agent') draft = setAgent(draft, id, 'agent-to-pick');
-  const written = writtenOf({ ...state, draft });
+  const written = writtenDraft({ ...state, draft });
   return written.ok ? undefined : written.reason;
 }
 
@@ -374,25 +372,31 @@ const fileReasons = new WeakMap<
 /**
  * What a save would write: the saved text with the draft's stages, each
  * edited in place in the item of the stage it was, or the reason the change
- * cannot be written in place.
+ * cannot be written in place. A gate that was made an agent stage has no agent until one is picked, and a file takes none
+ * empty; a stage that the file already has with no agent (a kind the page does not know) is not one of them. Only a save
+ * waits for the pick: a change to another stage is judged by `writtenDraft`.
  */
 export function writtenOf(state: EditState): Written {
   const { saved, draft, bases } = state;
-  const kept = written.get(draft);
-  if (kept && kept.saved === saved && kept.bases === bases) return kept.result;
-  // A gate that was made an agent stage has no agent until one is picked, and a file takes none empty. A stage that the
-  // file already has with no agent (a kind the page does not know) is not one of them.
   const unpicked = draft.stages.find((stage) => {
     if (stage.kind !== undefined || stage.agent !== '') return false;
     const was = saved.view.stages[bases.indexOf(stage.id)];
     return was === undefined || isGate(was.kind) || was.agent !== '';
   });
   if (unpicked) {
-    const reason = `Pick an agent for the stage ${unpicked.name} first.`;
-    const refused: Written = { ok: false, reason };
-    written.set(draft, { saved, bases, result: refused });
-    return refused;
+    return {
+      ok: false,
+      reason: `Pick an agent for the stage ${unpicked.name} first.`,
+    };
   }
+  return writtenDraft(state);
+}
+
+/** What a save would write, whether or not every stage has its agent. */
+function writtenDraft(state: EditState): Written {
+  const { saved, draft, bases } = state;
+  const kept = written.get(draft);
+  if (kept && kept.saved === saved && kept.bases === bases) return kept.result;
   const spots = savedPrompts(saved);
   const stages = draft.stages.map(
     ({ id, name, agent, prompt, kind, instruction }) => {
@@ -515,7 +519,7 @@ export function dataLinkStructureBlocker(
       'The output link does not fit these stages.'
     );
   }
-  const written = writtenOf({ ...state, draft });
+  const written = writtenDraft({ ...state, draft });
   return written.ok ? undefined : written.reason;
 }
 
@@ -554,7 +558,7 @@ export function dataLinkBlocker(
   );
   if (draft === state.draft)
     return 'The output link does not fit these stages.';
-  const written = writtenOf({ ...state, draft });
+  const written = writtenDraft({ ...state, draft });
   return written.ok ? undefined : written.reason;
 }
 
@@ -663,7 +667,7 @@ export function dataUnlinkBlocker(
   if (draft === state.draft) {
     return 'This generated link no longer matches the prompt.';
   }
-  const written = writtenOf({ ...state, draft });
+  const written = writtenDraft({ ...state, draft });
   return written.ok ? undefined : written.reason;
 }
 
