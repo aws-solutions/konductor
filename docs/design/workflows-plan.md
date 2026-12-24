@@ -1681,7 +1681,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7a6  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                | 4 / 70 / 90                |
 | 7a7  | engine         | Reuse keys, the used workflow: worst case, reach of gates, and the `used` view it yields         | 4 / 120 / 230              |
 | 7b   | stub, contract | The stub build and the rows of the first contract version                                                    | 6 / 120 / 80               |
-| 7b2  | stub           | The rules of 7a, 7a1, 7a2 and 7a4, in the stub                                                               | 5 / 180 / 160              |
+| 7b2  | stub           | The rules of 7a to 7a4, in the stub                                                                          | 5 / 180 / 160              |
 | 7b3  | stub           | The rules of 7a5 and 7a7, in the stub                                                            | 3 / 120 / 120              |
 | 7c   | engine         | State of a child run: the state of a run and of a `uses` stage, `child_run` on events         | 6 / 120 / 120              |
 | 7c2  | engine         | State of a child run: the lock, the folders kept                                              | 4 / 80 / 100               |
@@ -1916,13 +1916,13 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7b2: The stub validator
 
-- **Adds:** the rules of 7a, 7a1, 7a2 and 7a4 in `workflow-canvas/stub-api/core`, with `uses` in `Stage.kind` of
+- **Adds:** the rules of 7a to 7a4 in `workflow-canvas/stub-api/core`, with `uses` in `Stage.kind` of
   `workflow-canvas/stub-api/core/model.ts` as a kind of its own so the validator reads a `uses` stage, the view of a
   `uses` stage as 7a and 7a1 give it, and both `uses` cases of `workflow-canvas/stub-api/core/validator.test.ts`
   changed as in 7a (the kind table row drops `uses`, and the `STAGE_KIND_AMBIGUOUS` case moves to `run`). It adds a
   resolver from the place of the checked file and farther (a user root skips the project store), over the project
   store, then the user store, then the Library. The corpus test runs the cases of `corpus-uses` for the rules of 7a,
-  7a1, 7a2 and 7a4 against the stub loader, and skips the rest, each skip naming 7b3. For a folder case, the stub corpus
+  7a1, 7a2, 7a3 and 7a4 against the stub loader, and skips the rest, each skip naming 7b3. For a folder case, the stub corpus
   test builds its resolver from the case's `project/`, `user/` and `library/` folders, with a test-only Library from
   `library/`, finds `root.yml` as the project workflow `root`, and compares with `<case>/root.json`.
 - **Needs:** 7b.
@@ -2327,7 +2327,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `.github/workflows/workflow-canvas-real-server.yml`, so a binary that does not take the file fails the job.
 - **Needs:** 7g, 7h4, 7i.
 - **Tests:** Playwright against the real server and the stand-in `kiro-cli`: run `e2e/real/reuse.yml` and follow the
-  link to the child run and back; a child that waits for an answer, answered in the child run; a halted child run,
+  link to the child run and back; a child that waits for an answer, whose waiting `uses` stage shows that the answer is asked at the child run
+  and a link that opens it, answered in the child run; a halted child run,
   whose view offers no Resume; stop from the child run. The fake harness cannot make a reserve fail, so two cases are
   served from `workflow-canvas/e2e/support/run-routes.ts` fixtures: a child run that could not be started, which
   shows `Child <name> could not be started: <cause>.` and no link to a child run, and a failed reserve on a second
