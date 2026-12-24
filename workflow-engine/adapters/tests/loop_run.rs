@@ -355,6 +355,38 @@ fn an_exhausted_loop_with_continue_runs_the_later_stages_and_ends_halted() {
 }
 
 #[test]
+fn a_stage_of_a_body_that_is_not_the_tail_halts_the_run_when_it_fails() {
+    let _serial = one_at_a_time();
+    let project = TempDir::new("loop-middle-fails");
+    let mut flow = workflow(3, OnExhausted::Halt, &[], Vec::new());
+    flow.stages.insert(1, stage("middle"));
+    let ended = run_in(project.path(), flow, |_| {
+        script(&[
+            ("write", vec![entry(SUCCESS)]),
+            ("middle", vec![entry(FAILURE)]),
+            ("review", vec![entry(SUCCESS)]),
+        ])
+    });
+    let run = &ended.run;
+    assert_eq!(run.status, RunStatus::Halted, "{:#?}", run.stages);
+    assert_eq!(status(run, 0), StageStatus::Passed);
+    assert_eq!(status(run, 1), StageStatus::Blocked(Reason::ResultFailure));
+    assert_eq!(status(run, 2), StageStatus::Pending);
+    assert!(run
+        .stages
+        .iter()
+        .all(|s| s.iteration == 1 && s.passes.is_empty()));
+    assert_eq!(ended.reports, 2);
+    let events = ended.events();
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, EventBody::LoopRepeat { .. })),
+        "{events:#?}"
+    );
+}
+
+#[test]
 fn a_session_that_fails_and_a_timeout_never_repeat() {
     let _serial = one_at_a_time();
     for (label, review, reason) in [
