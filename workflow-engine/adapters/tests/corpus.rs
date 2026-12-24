@@ -243,7 +243,7 @@ fn every_gate_case_gives_its_expected_result() {
         .collect();
     cases.sort();
     assert!(
-        cases.len() >= 9,
+        cases.len() >= 25,
         "the gate corpus has {} cases",
         cases.len()
     );
