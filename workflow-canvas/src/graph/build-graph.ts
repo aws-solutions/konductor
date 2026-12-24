@@ -10,6 +10,7 @@ import {
   SEQUENCE_IN,
   SEQUENCE_OUT,
   type CanvasGraph,
+  type GateKind,
   type GraphEdge,
   type GraphNode,
   type IntentGraphNode,
@@ -63,6 +64,19 @@ function problemOf(
   };
 }
 
+/** What the card and the screen reader call each kind of gate. */
+export const GATE_WORDS = {
+  human_review: 'Human review',
+  human_input: 'Human input',
+} as const;
+
+/** The kind of a stage that waits for a person, or `undefined` for any other. */
+function gateOf(stage: StageSpec): GateKind | undefined {
+  return stage.kind === 'human_review' || stage.kind === 'human_input'
+    ? stage.kind
+    : undefined;
+}
+
 // Every stage says where it comes in run order, which is the number its card
 // carries. Two stages may share a name, and the step tells those apart too.
 function stageLabel(
@@ -76,9 +90,14 @@ function stageLabel(
   // A stage the run is waiting at says so in its name, so a screen reader
   // hears it from the card itself and not only from the notice.
   const waiting = stage.attention ? `, ${stage.attention}` : '';
+  const gate = gateOf(stage);
+  const who =
+    gate === undefined
+      ? `agent ${stage.agent}, harness ${harness}`
+      : `${GATE_WORDS[gate].toLowerCase()}, waits for a person`;
   return (
     `Stage ${stage.name}, step ${place.step} of ${place.steps}, ` +
-    `agent ${stage.agent}, harness ${harness}${run}${waiting}${problem}`
+    `${who}${run}${waiting}${problem}`
   );
 }
 
@@ -111,6 +130,7 @@ function stageNode(
     data: {
       name: stage.name,
       agent: stage.agent,
+      ...(gateOf(stage) === undefined ? {} : { gate: gateOf(stage) }),
       harness,
       step: place.step,
       steps: place.steps,

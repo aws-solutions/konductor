@@ -37,6 +37,43 @@ export interface Session {
  */
 export type StageKind = 'agent' | (string & {});
 
+/** The kinds of a stage that waits for a person: the key of the file that names each. */
+export type GateKind = 'human_review' | 'human_input';
+
+/**
+ * The instruction of a gate: the text under the key that names its kind. `undefined` means the file has no text under
+ * that key, and for any stage that is not a gate. An empty text is a key with an empty value. The parsers of a reply
+ * refuse a value that is neither text nor absent, as a reply the page does not understand, so a value that reaches this
+ * is text or absent. Every reader and writer of an instruction in the page goes through this and
+ * {@link withInstruction}, so "no text" is always absent and never the empty text.
+ */
+export function instructionOf(stage: {
+  readonly kind?: unknown;
+  readonly human_review?: unknown;
+  readonly human_input?: unknown;
+}): string | undefined {
+  const value =
+    stage.kind === 'human_review'
+      ? stage.human_review
+      : stage.kind === 'human_input'
+        ? stage.human_input
+        : undefined;
+  return typeof value === 'string' ? value : undefined;
+}
+
+/** The key of a gate's instruction, to spread into a stage: nothing when the instruction is absent. */
+export function withInstruction(
+  kind: GateKind,
+  instruction: string | undefined,
+): Partial<Record<GateKind, string>> {
+  return instruction === undefined ? {} : { [kind]: instruction };
+}
+
+/** Whether a stage kind is one that waits for a person. */
+export function isGate(kind: StageKind): kind is GateKind {
+  return kind === 'human_review' || kind === 'human_input';
+}
+
 /** The lines of the workflow text that a stage takes up, counted from 1, both included. */
 export interface LineRange {
   line: number;
@@ -47,7 +84,11 @@ export interface LineRange {
 export interface StageView {
   name: string;
   kind: StageKind;
+  /** The agent of an agent stage; a gate has none, so it is the empty text. */
   agent: string;
+  /** The instruction of a gate, under the key that names its kind. */
+  human_review?: string;
+  human_input?: string;
   outcome?: string;
   prompt?: string;
   prompt_file?: string;
@@ -85,7 +126,9 @@ export type StageKeys = Pick<
   | 'on_fail'
   | 'max_iterations'
   | 'on_exhausted'
->;
+> &
+  /** A stage that waits for a person has its kind and its instruction, under the key that names the kind. */
+  Partial<Pick<StageView, 'kind' | 'human_review' | 'human_input'>>;
 
 /** One parameter declaration in a workflow file. */
 export interface ParamView {
@@ -175,6 +218,9 @@ export interface StageField {
 /** The editable keys of a stage, for each kind of stage the page knows. */
 export interface StageFields {
   agent: StageField[];
+  /** The kinds of a build that reads the gate keys; a build below slice 5 sends neither. */
+  human_review?: StageField[];
+  human_input?: StageField[];
 }
 
 /** A recipe of the project or user folder, as `GET /api/workflows` lists it. */

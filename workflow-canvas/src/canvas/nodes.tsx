@@ -27,7 +27,8 @@ import {
 import { StopMark } from '../canvas-parts/StopMark';
 import { agentColor } from './agent-badge';
 import { useContext, type DragEvent } from 'react';
-import { AgentGlyph, agentKindLabel } from './agent-icon';
+import { AgentGlyph, PersonGlyph, agentKindLabel } from './agent-icon';
+import { GATE_WORDS } from '../graph/build-graph';
 import { STAGE_DRAG_TYPE } from './agent-drag';
 import {
   DATA_IN_HINT,
@@ -362,7 +363,8 @@ export function StageNode({ id, data }: NodeProps<FlowNode<StageGraphNode>>) {
         </span>
       )}
       <SequenceIn joinable={movable} />
-      <DataIn quiet={data.readOnly === true} />
+      {/* A gate has no prompt to read a data link, so it takes none. */}
+      <DataIn quiet={data.readOnly === true || data.gate !== undefined} />
       <DataOut quiet={data.readOnly === true} />
       {/* The step is in the node's accessible name, so the badge is a
           visual repeat of it rather than a second thing to read. */}
@@ -379,22 +381,47 @@ export function StageNode({ id, data }: NodeProps<FlowNode<StageGraphNode>>) {
           aria-hidden="true"
         />
       )}
-      <div
-        className="wf-agent-badge"
-        data-color={agentColor(data.agent)}
-        data-kind={agentKindLabel(data.agent)}
-        title={`${agentKindLabel(data.agent)}: ${data.agent}`}
-        aria-hidden="true"
-      >
-        <AgentGlyph agent={data.agent} />
-      </div>
+      {data.gate === undefined ? (
+        <div
+          className="wf-agent-badge"
+          data-color={agentColor(data.agent)}
+          data-kind={agentKindLabel(data.agent)}
+          title={`${agentKindLabel(data.agent)}: ${data.agent}`}
+          aria-hidden="true"
+        >
+          <AgentGlyph agent={data.agent} />
+        </div>
+      ) : (
+        <div
+          className="wf-agent-badge wf-person-badge"
+          // The colours of the agent badges, which are checked for white text: a review is green and an input is blue.
+          data-color={data.gate === 'human_review' ? 2 : 0}
+          data-gate={data.gate}
+          title={GATE_WORDS[data.gate]}
+          aria-hidden="true"
+        >
+          <PersonGlyph />
+        </div>
+      )}
       <div className="wf-stage-copy">
         <div className="wf-node-title" title={data.name}>
           {data.name}
         </div>
-        <div className="wf-node-sub" title={`${data.agent} · ${data.harness}`}>
-          {data.agent} · {data.harness}
-        </div>
+        {data.gate === undefined ? (
+          <div
+            className="wf-node-sub"
+            title={`${data.agent} · ${data.harness}`}
+          >
+            {data.agent} · {data.harness}
+          </div>
+        ) : (
+          <div
+            className="wf-node-sub"
+            title={`${GATE_WORDS[data.gate]} · waits for a person`}
+          >
+            {GATE_WORDS[data.gate]} · waits for a person
+          </div>
+        )}
         {data.description && (
           <div className="wf-node-description" title={data.descriptionTitle}>
             {data.description}

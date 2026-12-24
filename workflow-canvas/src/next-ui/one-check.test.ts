@@ -125,6 +125,34 @@ describe('oneCheck', () => {
     });
   });
 
+  it('gives a gate its instruction, and none when the file has none, as parse.ts does', async () => {
+    const server = held();
+    const shared = oneCheck(server.validate);
+    const gate = {
+      name: 'approve',
+      kind: 'human_review',
+      agent: '',
+      range: { line: 10, end_line: 11 },
+    };
+
+    const judged = shared.check('one');
+    server.answers[0]?.(
+      answerOf({
+        view: {
+          ...VIEW,
+          stages: [
+            { ...gate, human_review: 'Look at it.' },
+            { ...gate, name: 'again' },
+          ],
+        },
+      }),
+    );
+
+    const stages = (await judged).view?.stages;
+    expect(stages?.[0]?.human_review).toBe('Look at it.');
+    expect(stages?.[1]).not.toHaveProperty('human_review');
+  });
+
   it('gives the editor no workflow when the text has errors', async () => {
     const server = held();
     const shared = oneCheck(server.validate);

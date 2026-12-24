@@ -33,6 +33,10 @@ export interface Editor {
   move(id: string, to: number): void;
   rename(id: string, name: string): void;
   setAgent(id: string, agent: string): void;
+  /** Gives a gate the instruction as typed. */
+  setInstruction(id: string, instruction: string): void;
+  /** Gives a review the path of its note file; the empty text takes it out. */
+  setNotePath(stageId: string, path: string): void;
   setPrompt(id: string, prompt: string): void;
   setOutcome(outcome: string): void;
   setOutput(
@@ -154,6 +158,10 @@ export function useEditor(
         insert: (index, agent) => dispatch({ type: 'insert', index, agent }),
         rename: (id, name) => dispatch({ type: 'rename', id, name }),
         setAgent: (id, agent) => dispatch({ type: 'set-agent', id, agent }),
+        setNotePath: (stageId, path) =>
+          dispatch({ type: 'set-note-path', stageId, path }),
+        setInstruction: (id, instruction) =>
+          dispatch({ type: 'set-instruction', id, instruction }),
         setPrompt: (id, prompt) => dispatch({ type: 'set-prompt', id, prompt }),
         setOutcome: (outcome) => dispatch({ type: 'set-outcome', outcome }),
         setOutput: (stageId, outputId, output) =>

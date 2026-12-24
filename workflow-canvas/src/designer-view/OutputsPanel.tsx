@@ -51,6 +51,8 @@ export function outputRowErrors(
 /** Edits the output names and paths declared by one stage. */
 export function OutputsPanel({
   outputs,
+  kind = 'output',
+  max,
   disabled = false,
   disabledReason,
   structuralDisabled = disabled,
@@ -60,6 +62,10 @@ export function OutputsPanel({
   onRemove,
 }: {
   outputs: readonly DraftOutput[];
+  /** What a row is called: `output`, or `question` for the rows of an input gate. */
+  kind?: 'output' | 'question';
+  /** The most rows; Add is off at it. */
+  max?: number;
   disabled?: boolean;
   disabledReason?: string;
   structuralDisabled?: boolean;
@@ -69,6 +75,8 @@ export function OutputsPanel({
   onRemove: (id: string) => void;
 }) {
   const errors = outputRowErrors(outputs);
+  const label = kind === 'question' ? 'Question' : 'Output';
+  const full = max !== undefined && outputs.length >= max;
   const names = useRef(new Map<string, InputProps.Ref>());
   const add = useRef<ButtonProps.Ref>(null);
   const focus = useRef<
@@ -98,7 +106,7 @@ export function OutputsPanel({
   return (
     <SpaceBetween size="m">
       <Box className="wf-panel-section-label" variant="awsui-key-label">
-        Outputs
+        {kind === 'question' ? 'Questions' : 'Outputs'}
       </Box>
       {outputs.map((output, index) => {
         const error = errors[output.id] ?? {};
@@ -113,7 +121,7 @@ export function OutputsPanel({
                 value={output.name}
                 invalid={error.name !== undefined}
                 disabled={disabled}
-                ariaLabel={`Output name ${index + 1}`}
+                ariaLabel={`${label} name ${index + 1}`}
                 onChange={({ detail }) =>
                   onChange(output.id, { name: detail.value, path: output.path })
                 }
@@ -124,7 +132,7 @@ export function OutputsPanel({
                 value={output.path}
                 invalid={error.path !== undefined}
                 disabled={disabled}
-                ariaLabel={`Output path ${index + 1}`}
+                ariaLabel={`${label} path ${index + 1}`}
                 onChange={({ detail }) =>
                   onChange(output.id, { name: output.name, path: detail.value })
                 }
@@ -133,9 +141,13 @@ export function OutputsPanel({
             <Button
               disabled={structuralDisabled}
               disabledReason={structuralDisabledReason}
+              // The rows of questions are numbered for a screen reader, which hears up to eight of them.
+              {...(kind === 'question'
+                ? { ariaLabel: `Remove question ${index + 1}` }
+                : {})}
               onClick={() => remove(index)}
             >
-              Remove output
+              Remove {kind}
             </Button>
           </SpaceBetween>
         );
@@ -143,8 +155,12 @@ export function OutputsPanel({
       <Button
         ref={add}
         iconName="add-plus"
-        disabled={structuralDisabled}
-        disabledReason={structuralDisabledReason}
+        disabled={structuralDisabled || full}
+        disabledReason={
+          full
+            ? `A gate has at most ${max} questions.`
+            : structuralDisabledReason
+        }
         onClick={() => {
           focus.current = {
             kind: 'add',
@@ -153,7 +169,7 @@ export function OutputsPanel({
           onAdd();
         }}
       >
-        Add output
+        Add {kind}
       </Button>
     </SpaceBetween>
   );

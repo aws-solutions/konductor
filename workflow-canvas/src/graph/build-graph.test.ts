@@ -550,3 +550,43 @@ it('marks a reference inside other prompt text as authored text', () => {
     graph.edges.find((edge) => edge.output === 'design'),
   ).not.toHaveProperty('generated');
 });
+
+describe('buildGraph, a gate', () => {
+  const spec: WorkflowSpec = {
+    name: 'hello',
+    intent: { outcome: 'Do it.' },
+    stages: [
+      { name: 'draft', agent: 'k-developer', kind: 'agent' },
+      { name: 'approve', agent: '', kind: 'human_review' },
+      { name: 'scope', agent: '', kind: 'human_input' },
+    ],
+  };
+
+  it('marks a gate with its kind, and an agent stage with none', () => {
+    const nodes = buildGraph(spec, 'kiro-cli').nodes;
+    const gate = (id: string) => {
+      const node = nodes.find((one) => one.id === id);
+      return node?.type === 'stage' ? node.data.gate : undefined;
+    };
+
+    expect(gate('stage-draft')).toBeUndefined();
+    expect(gate('stage-approve')).toBe('human_review');
+    expect(gate('stage-scope')).toBe('human_input');
+  });
+
+  it('says in the name of the node that a gate waits for a person, and names no agent or harness for it', () => {
+    const labels = buildGraph(spec, 'kiro-cli').nodes.map(
+      (node) => node.ariaLabel,
+    );
+
+    expect(labels).toContain(
+      'Stage approve, step 2 of 3, human review, waits for a person',
+    );
+    expect(labels).toContain(
+      'Stage scope, step 3 of 3, human input, waits for a person',
+    );
+    expect(labels).toContain(
+      'Stage draft, step 1 of 3, agent k-developer, harness kiro-cli',
+    );
+  });
+});

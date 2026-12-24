@@ -279,7 +279,13 @@ describe('fieldValuesOf', () => {
 
 describe('SAVABLE_KEYS', () => {
   it('names the keys the form lets a person type in', () => {
-    expect(SAVABLE_KEYS).toEqual(['name', 'agent', 'prompt']);
+    expect(SAVABLE_KEYS).toEqual([
+      'name',
+      'agent',
+      'prompt',
+      'human_review',
+      'human_input',
+    ]);
   });
 });
 

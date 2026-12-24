@@ -236,3 +236,79 @@ describe('parseView, typed_input on a stage', () => {
     }
   });
 });
+
+describe('parseView and parseWorkflowDocument, the gate kinds of contract 1.41.0', () => {
+  const stage = (over: Record<string, unknown>) => ({
+    name: 'approve',
+    range: { line: 8, end_line: 10 },
+    ...over,
+  });
+  const view = (stages: unknown[]) => ({
+    format: 'konductor/1',
+    version: '0.1.0',
+    name: 'hello',
+    intent: { outcome: 'Do it.' },
+    stages,
+  });
+
+  it('reads a gate with no agent and its instruction under the key of its kind', () => {
+    const parsed = parseView(
+      view([
+        stage({ kind: 'human_review', human_review: 'Look at it.' }),
+        stage({
+          name: 'scope',
+          kind: 'human_input',
+          human_input: 'Which part?',
+          outputs: { area: 'AREA.md' },
+        }),
+      ]),
+    );
+
+    expect(parsed?.stages[0]).toMatchObject({
+      kind: 'human_review',
+      agent: '',
+      human_review: 'Look at it.',
+    });
+    expect(parsed?.stages[1]).toMatchObject({
+      kind: 'human_input',
+      agent: '',
+      human_input: 'Which part?',
+      outputs: { area: 'AREA.md' },
+    });
+  });
+
+  it('still needs an agent for an agent stage', () => {
+    expect(() => parseView(view([stage({ kind: 'agent' })]))).toThrow(ApiError);
+  });
+
+  it('refuses a gate whose instruction is not text', () => {
+    expect(() =>
+      parseView(view([stage({ kind: 'human_review', human_review: 3 })])),
+    ).toThrow(ApiError);
+  });
+
+  it('reads the keys of each kind that stage_fields has, and of no other', () => {
+    const field = (key: string) => ({ key, type: 'text', required: true });
+    const parsed = parseWorkflowDocument({
+      name: 'hello',
+      text: 'x',
+      hash: 'a'.repeat(64),
+      read_only: false,
+      view: null,
+      diagnostics: [],
+      stage_fields: {
+        agent: [field('agent')],
+        human_review: [field('human_review')],
+        human_input: [field('human_input')],
+        later: [field('x')],
+      },
+    });
+
+    expect(Object.keys(parsed.stageFields)).toEqual([
+      'agent',
+      'human_review',
+      'human_input',
+    ]);
+    expect(parsed.stageFields.human_review?.[0]?.key).toBe('human_review');
+  });
+});

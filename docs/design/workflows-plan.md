@@ -50,9 +50,10 @@ Claude native files. Those exports are slice 14.
 | 5h   | Resume and verify with gates                                                       | Resume a run and be asked at the gate that did not pass                                                 | 5f                                   |
 | 5i   | Contract and stub run model for gates                                              | Answer a waiting stage on the stub                                                                      | 5b, 5c                               |
 | 5j   | The answer route and gate view on the real server                                              | Answer a waiting stage from `flow view`                                                                 | 5e, 5h, 5i                           |
-| 5k   | Gate controls in the Designer                                                      | Draw a gate in the canvas                                                                               | 5i, 5j                                |
+| 5k   | Gate controls in the Designer                                                      | Edit a gate that a file has in the canvas                                                               | 5i, 5j                                |
+| 5k2  | Creating gates in the Designer                                                     | Draw a gate in the canvas                                                                               | 5k                                    |
 | 5l   | The waiting form in the Execution tab                                              | Answer a waiting stage in the canvas                                                                    | 5i                                   |
-| 5m   | End to end on the real server                                                      | Run a workflow with gates from the canvas                                                               | 5h, 5j, 5k, 5l                  |
+| 5m   | End to end on the real server                                                      | Run a workflow with gates from the canvas                                                               | 5h, 5j, 5k2, 5l                 |
 | 5n   | The slice 5 release                                                                | Pause for approval or an answer                                                                         | 5g, 5m                                   |
 | 6    | Parallel stages                                                                    | Run review passes at the same time                                                                      | 1g                                   |
 | 7    | Reuse                                                                              | Include or extend another workflow                                                                      | 2                                    |
@@ -105,8 +106,9 @@ flowchart LR
     s5b & s5c --> s5i["5i"]
     s5e & s5h & s5i --> s5j["5j"]
     s5i & s5j --> s5k["5k"]
+    s5k --> s5k2["5k2"]
     s5i --> s5l["5l"]
-    s5h & s5j & s5k & s5l --> s5m["5m"]
+    s5h & s5j & s5k2 & s5l --> s5m["5m"]
     s5g & s5m --> s5n["5n"]
     s1g --> s6["6"]
     s2 --> s7["7"]
@@ -154,8 +156,9 @@ flowchart LR
 | 5i   | 5b, 5c                               | The contract and stub need the keys of 5b and the state of 5c.                                                                                             |
 | 5j   | 5e, 5h, 5i                           | The real server serves the state of 5c, takes answers by the rules of 5e, resumes by the rule of 5h and serves the gate view.                                                    |
 | 5k   | 5i, 5j                               | The Designer reads the contract of 5i and the gate view that 5j serves.                                                                                            |
+| 5k2  | 5k                                   | Creating a gate writes the keys that 5k reads and edits.                                                                                                           |
 | 5l   | 5i                                   | The form reads the contract of 5i, on the stub.                                                                                                            |
-| 5m   | 5h, 5j, 5k, 5l                       | It runs the whole slice through the real server.                                                                               |
+| 5m   | 5h, 5j, 5k2, 5l                      | It runs the whole slice through the real server.                                                                               |
 | 5n   | 5g, 5m                               | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
 | 14   | 2, 3a                                | An export states outputs and param defaults (slice 2) and renders the checks (3a).                                                                         |
@@ -1315,7 +1318,7 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 ## Slice 5: Human gates
 
 A run can stop at a stage for a person's decision or typed answers. The rules are in the
-[spec](workflows-spec.md#human-gates-slice-5). The slice has fourteen steps, each its own pull request. Steps
+[spec](workflows-spec.md#human-gates-slice-5). The slice has fifteen steps, each its own pull request. Steps
 5a to 5m leave `BUILD_SLICE` at 4, the value 4f sets, so a gate key reports `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 5n raises the
 constant in the engine and the stub together. The engine key and the canvas control reach a user in the same release
 (D13). 5a adds a cargo feature, `preview-slice-5`, to the core crate, and the adapters and CLI crates forward it. With
@@ -1454,11 +1457,20 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5k: Designer controls
 
-- **Adds:** a stub-suite case that saves and reads back a gate, the kind choice, the instruction field, the question list, the note path, the loop controls for a review and
-  the gate mark in the graph. The Designer keeps every other byte of the file when it writes the keys.
+5k is split in two. 5k shows and edits the gates that a file already has, and 5k2 adds creating them, so both land before 5n and the control and the key still ship in slice 5.
+
+- **Adds:** a stub-suite case that saves and reads back a gate, the instruction field, the question list of an input, the note path of a review, the loop controls for a review (`on_exhausted` offers `halt` alone) and none for an input, and
+  the gate mark in the graph, with no data link into a gate. The Designer keeps every other byte of the file when it writes the keys.
 - **Needs:** 5i, 5j.
-- **Tests:** Playwright: change a stage's kind and see the keys it does not take go, see no Human input offered in a loop body and no `on_fail` target offered whose body holds a Human input stage, add each gate, edit its fields, set the loop controls on a review, and see no loop control on
-  an input. Real screenshots of the Designer, light and dark, go in the pull request.
+- **Tests:** Playwright: open a file with a review and an input, see the gate mark, edit the instruction, the note path and the questions (at most eight), set the loop controls on a review, see no loop control and no `done_when` on an
+  input, save, and read the file back with every other byte as it was. Real screenshots of the Designer, light and dark, go in the pull request.
+- **Demo:** you can edit a gate that a file has in the canvas and save the file.
+
+### 5k2: Creating gates
+
+- **Adds:** the stage kind choice of the Designer (Agent, Human review, Human input), which asks first and then clears `outputs`, an `on_exhausted: continue` and the keys the new kind does not take (an Agent stage needs its agent picked before save), Human input starting with the suggested `answer: <stage name>.md`, the tray entries that add a gate, no Human input offered for a stage in a loop body, no `on_fail` target offered whose body holds a Human input stage, and the writer for the keys of a new gate.
+- **Needs:** 5k.
+- **Tests:** Playwright: change a stage's kind and see the keys it does not take go, see no Human input offered in a loop body and no `on_fail` target offered whose body holds a Human input stage, and add each gate, edit its fields and save. Real screenshots go in the pull request.
 - **Demo:** you can draw a gate in the canvas and save the file.
 
 ### 5l: The waiting form
@@ -1472,7 +1484,7 @@ the release-binary test asserts slice 4 until 5n.
 ### 5m: End to end on the real server
 
 - **Adds:** Playwright cases against the real server and the fake harness, and the canvas README text.
-- **Needs:** 5h, 5j, 5k, 5l.
+- **Needs:** 5h, 5j, 5k2, 5l.
 - **Tests:** approve; reject and repeat; answer an input and read the file; stop while waiting.
 - **Demo:** the example file runs from the canvas with a person at each gate.
 

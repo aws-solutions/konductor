@@ -20,7 +20,8 @@ const RULES: PurityRules = {
     '../designer-view/YamlPane',
     '../designer-view/field-rules',
   ]),
-  allowedNames: {},
+  // The one writer of a gate's instruction key, which reads and writes nothing else.
+  allowedNames: { '../api/types': ['withInstruction'] },
 };
 
 const CORE = ['view-stage.ts', 'findings.ts'];

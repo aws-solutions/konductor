@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-import type {
-  EditableCheck,
-  OnExhausted,
-  ParamView,
-  StageKeys,
+import {
+  instructionOf,
+  withInstruction,
+  isGate,
+  type EditableCheck,
+  type GateKind,
+  type OnExhausted,
+  type ParamView,
+  type StageKeys,
 } from '../../api/types';
 import { holdsName, referenceNameError } from './link-validation';
 import { REFERENCE_SOURCE } from './reference-pattern';
@@ -45,7 +49,12 @@ export type DraftCheckReference =
 export interface DraftStage {
   id: string;
   name: string;
+  /** The agent of an agent stage. A gate has none, and it is the empty text. */
   agent: string;
+  /** The kind of a stage that waits for a person; left out for an agent stage. */
+  kind?: GateKind;
+  /** The instruction of a gate, as typed. */
+  instruction?: string;
   /**
    * The text of the stage's `prompt` as typed, or the empty string for none.
    * A stage that reads its prompt from a file has the empty string and no
@@ -63,6 +72,11 @@ export interface DraftStage {
    * they cannot follow its own name, so a later rename can still find them.
    */
   refName?: string;
+  /**
+   * The name of the note output of a review that was taken out by emptying its path, kept so that a path typed again
+   * is written under the name the file had.
+   */
+  noteName?: string;
 }
 
 /**
@@ -179,8 +193,27 @@ export function draftOf(
   };
   return {
     stages: stages.map(
-      ({ on_fail, max_iterations, on_exhausted, ...stage }, index) => ({
+      (
+        {
+          on_fail,
+          max_iterations,
+          on_exhausted,
+          kind,
+          human_review,
+          human_input,
+          ...stage
+        },
+        index,
+      ) => ({
         ...stage,
+        ...(kind !== undefined && isGate(kind)
+          ? {
+              kind,
+              ...optionalInstruction(
+                instructionOf({ kind, human_review, human_input }),
+              ),
+            }
+          : {}),
         ...(on_fail === undefined
           ? {}
           : {
@@ -274,9 +307,20 @@ export function rebaseCheckSources(
   };
 }
 
+/** The instruction of a draft stage, left out when the file has none. */
+function optionalInstruction(instruction: string | undefined) {
+  return instruction === undefined ? {} : { instruction };
+}
+
 /** The stages of a draft as the API names them. */
 export function stagesOf(draft: Draft): StageKeys[] {
-  return draft.stages.map(({ name, agent }) => ({ name, agent }));
+  return draft.stages.map(({ name, agent, kind, instruction }) => ({
+    name,
+    agent,
+    ...(kind === undefined
+      ? {}
+      : { kind, ...withInstruction(kind, instruction) }),
+  }));
 }
 
 /** The ids of the stages of a draft, in order. */
@@ -301,7 +345,9 @@ export function sameStages(
     a.length === b.length &&
     a.every(
       (stage, index) =>
-        stage.name === b[index]?.name && stage.agent === b[index]?.agent,
+        stage.name === b[index]?.name &&
+        stage.agent === b[index]?.agent &&
+        instructionOf(stage) === instructionOf(b[index]!),
     )
   );
 }
@@ -356,7 +402,14 @@ function change(
   edit: Partial<
     Pick<
       DraftStage,
-      'name' | 'agent' | 'prompt' | 'outputs' | 'nextOutputId' | 'doneWhen'
+      | 'name'
+      | 'agent'
+      | 'noteName'
+      | 'instruction'
+      | 'prompt'
+      | 'outputs'
+      | 'nextOutputId'
+      | 'doneWhen'
     >
   >,
 ): Draft {
@@ -457,6 +510,15 @@ export function setAgent(draft: Draft, id: string, agent: string): Draft {
   return change(draft, id, { agent });
 }
 
+/** Gives a gate the instruction as typed; the writer and the check judge it. */
+export function setInstruction(
+  draft: Draft,
+  id: string,
+  instruction: string,
+): Draft {
+  return change(draft, id, { instruction });
+}
+
 /** Gives the stage the prompt as typed; the writer and the check judge it. */
 export function setPrompt(draft: Draft, id: string, prompt: string): Draft {
   return change(draft, id, { prompt });
@@ -478,6 +540,45 @@ export function setOutput(
     outputs: outputs.map((candidate) =>
       candidate.id === outputId ? { ...candidate, ...output } : candidate,
     ),
+  });
+}
+
+/**
+ * Gives a review the path of its note file, which is its one output. It is written as `note` unless the file already
+ * names the output otherwise, and the empty text takes the output out.
+ */
+export function setNotePath(
+  draft: Draft,
+  stageId: string,
+  path: string,
+): Draft {
+  const stage = draft.stages.find((candidate) => candidate.id === stageId);
+  if (!stage) return draft;
+  const outputs = stage.outputs ?? [];
+  // A review with more outputs than its one note path is refused by the check, and the panel cannot show the others.
+  if (outputs.length > 1) return draft;
+  if (path === '') {
+    return outputs.length === 0
+      ? draft
+      : change(draft, stageId, { outputs: [], noteName: outputs[0]!.name });
+  }
+  if (outputs.length > 0) {
+    return change(draft, stageId, {
+      outputs: outputs.map((output, index) =>
+        index === 0 ? { ...output, path } : output,
+      ),
+    });
+  }
+  const nextOutputId = stage.nextOutputId ?? 1;
+  return change(draft, stageId, {
+    outputs: [
+      {
+        id: `${stage.id}-o${nextOutputId}`,
+        name: stage.noteName ?? 'note',
+        path,
+      },
+    ],
+    nextOutputId: nextOutputId + 1,
   });
 }
 

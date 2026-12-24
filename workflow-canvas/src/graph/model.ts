@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
+/** The kind of a stage that waits for a person: the key of the file that names it. */
+export type GateKind = 'human_review' | 'human_input';
+
 /** The passes a loop takes when the file sets no `max_iterations`, as the contract has it. */
 export const DEFAULT_PASSES = 3;
 
@@ -37,6 +40,8 @@ export interface StageSpec {
   id?: string;
   name: string;
   agent: string;
+  /** The kind of the stage: `agent`, or one that waits for a person. Left out, it is `agent`. */
+  kind?: string;
   outcome?: string;
   prompt?: string;
   prompt_file?: string;
@@ -113,6 +118,8 @@ export type StageGraphNode = Placed & {
   data: {
     name: string;
     agent: string;
+    /** The stage waits for a person, as a review or an input, and draws a person mark in place of an agent glyph. */
+    gate?: GateKind;
     harness: string;
     /** Where the stage comes in run order, counting from one. */
     step: number;

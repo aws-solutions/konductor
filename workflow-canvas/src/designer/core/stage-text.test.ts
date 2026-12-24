@@ -950,3 +950,113 @@ describe('withStages, moving a stage in files of every shape', () => {
     expect(write(moved, movedView, [A2!, B2!, C2!])).toBe(text);
   });
 });
+
+describe('withStages, a gate', () => {
+  const TEXT = `format: konductor/1
+name: hello
+version: 0.1.0
+intent:
+  outcome: Do it.
+stages:
+  - name: draft
+    agent: k-developer
+  # The person reads it.
+  - name: approve
+    human_review: Look at it.
+    outputs:
+      note: NOTE.md
+`;
+  const view = viewOf(
+    { name: 'draft', agent: 'k-developer' },
+    {
+      name: 'approve',
+      agent: '',
+      kind: 'human_review',
+      human_review: 'Look at it.',
+    },
+  );
+
+  it('changes the instruction in place and keeps every other byte', () => {
+    const written = withStages(
+      TEXT,
+      view,
+      change(view, 1, { human_review: 'Read it, then decide.' }),
+    );
+
+    expect(written).toEqual({
+      ok: true,
+      text: TEXT.replace('Look at it.', 'Read it, then decide.'),
+    });
+  });
+
+  it('quotes an instruction that plain text cannot hold', () => {
+    const written = withStages(
+      TEXT,
+      view,
+      change(view, 1, { human_review: 'Is it right: yes or no?' }),
+    );
+
+    expect(written).toEqual({
+      ok: true,
+      text: TEXT.replace('Look at it.', '"Is it right: yes or no?"'),
+    });
+  });
+
+  it('renames a gate and changes its instruction together', () => {
+    const written = withStages(
+      TEXT,
+      view,
+      change(view, 1, { name: 'read', human_review: 'Read it.' }),
+    );
+
+    expect(written).toEqual({
+      ok: true,
+      text: TEXT.replace('name: approve', 'name: read').replace(
+        'Look at it.',
+        'Read it.',
+      ),
+    });
+  });
+
+  it('says why when the file has no instruction to write over, instead of dropping the edit', () => {
+    const bare = TEXT.replace(
+      '    human_review: Look at it.\n',
+      '    human_review:\n',
+    );
+    const noInstruction = viewOf(
+      { name: 'draft', agent: 'k-developer' },
+      { name: 'approve', agent: '', kind: 'human_review' },
+    );
+    const written = withStages(
+      bare,
+      noInstruction,
+      change(noInstruction, 1, { human_review: 'Read it.' }),
+    );
+
+    expect(written).toMatchObject({ ok: false });
+    expect(written.ok ? '' : written.reason).toContain(
+      'The `human_review` of the stage `approve`',
+    );
+  });
+
+  it('writes nothing for a gate that is as the file has it', () => {
+    expect(withStages(TEXT, view, kept(view))).toEqual({
+      ok: true,
+      text: TEXT,
+    });
+  });
+
+  it('says why when the instruction is a block of lines it cannot edit in place', () => {
+    const block = TEXT.replace(
+      'human_review: Look at it.',
+      'human_review: |\n      Look at it.',
+    );
+    const written = withStages(
+      block,
+      view,
+      change(view, 1, { human_review: 'Read it.' }),
+    );
+
+    expect(written.ok).toBe(false);
+  });
+});

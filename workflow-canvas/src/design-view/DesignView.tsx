@@ -106,6 +106,7 @@ import {
 } from './findings';
 import {
   SAVABLE_KEYS,
+  bareInstructionNote,
   fieldValuesOf,
   markedStageOf,
   sourceStageOf,
@@ -482,6 +483,7 @@ export function DesignView({
           id: stage.id,
           name: stage.name,
           agent: stage.agent,
+          ...(stage.kind === undefined ? {} : { kind: stage.kind }),
           ...(source?.outcome === undefined ? {} : { outcome: source.outcome }),
           outputs: Object.fromEntries(
             (stage.outputs ?? []).map((output) => [output.name, output.path]),
@@ -868,10 +870,18 @@ export function DesignView({
   // editor; every other key is shown read-only, and a prompt it cannot read
   // is one of them. A save keeps each of their bytes, but nothing on the
   // page can change them yet.
+  // A gate whose file has no text under its key has no value to write over, so its instruction is read-only, with why.
+  const bareGate =
+    picked?.kind !== undefined && picked.instruction === undefined
+      ? picked.kind
+      : undefined;
   const readOnlyKeys = rules
     .map((rule) => rule.key)
     .filter(
-      (key) => !SAVABLE_KEYS.includes(key) || (key === 'prompt' && !promptRead),
+      (key) =>
+        !SAVABLE_KEYS.includes(key) ||
+        (key === 'prompt' && !promptRead) ||
+        key === bareGate,
     );
   const outputSourceBlocker = picked
     ? outputsBlocker(state, picked.id)
@@ -900,6 +910,9 @@ export function DesignView({
   const notes = {
     ...(renameNote === undefined ? {} : { name: renameNote }),
     ...(prompt?.kind === 'blocked' ? { prompt: prompt.reason } : {}),
+    ...(bareGate === undefined
+      ? {}
+      : { [bareGate]: bareInstructionNote(bareGate) }),
   };
   const stage: LayoutStage | undefined = picked && {
     name: picked.name,
@@ -915,19 +928,29 @@ export function DesignView({
     doneWhenDisabled: doneWhenSourceBlocker !== undefined,
     doneWhenDisabledReason: doneWhenSourceBlocker,
     doneWhenError: pickedDoneWhenError,
-    loop: {
-      // `on_fail` names this stage or an earlier one.
-      entries: state.draft.stages
-        .slice(0, state.draft.stages.indexOf(picked) + 1)
-        .map(({ id, name }) => ({ id, name })),
-      ...(picked.loop === undefined ? {} : { loop: picked.loop }),
-      disabled: loopSourceBlocker !== undefined,
-      ...(loopSourceBlocker === undefined
-        ? {}
-        : { disabledReason: loopSourceBlocker }),
-    },
+    ...(picked.kind === undefined ? {} : { gate: picked.kind }),
+    // An input gate has no loop controls, and a review can only halt.
+    ...(picked.kind === 'human_input'
+      ? {}
+      : {
+          loop: {
+            // `on_fail` names this stage or an earlier one.
+            entries: state.draft.stages
+              .slice(0, state.draft.stages.indexOf(picked) + 1)
+              .map(({ id, name }) => ({ id, name })),
+            ...(picked.loop === undefined ? {} : { loop: picked.loop }),
+            disabled: loopSourceBlocker !== undefined,
+            ...(loopSourceBlocker === undefined
+              ? {}
+              : { disabledReason: loopSourceBlocker }),
+            ...(picked.kind === 'human_review'
+              ? { haltOnly: true as const }
+              : {}),
+          },
+        }),
     linkTargets: state.draft.stages
       .slice(state.draft.stages.indexOf(picked) + 1)
+      .filter((target) => target.kind === undefined)
       .map((target) => ({ id: target.id, name: target.name })),
     linkDisabled: frozen !== undefined,
     linkDisabledReason: frozen,
@@ -1562,12 +1585,27 @@ export function DesignView({
               editor.removeOutput(picked.id, id);
             }
           }}
+          onNotePathChange={(path) => {
+            if (picked && outputStructuralBlocker === undefined) {
+              editor.setNotePath(picked.id, path);
+            }
+          }}
           onStageChange={({ values: next }) => {
             if (!picked) return;
             const name = next.name ?? '';
             const agent = next.agent ?? '';
             if (name !== picked.name) editor.rename(picked.id, name);
             if (agent !== picked.agent) editor.setAgent(picked.id, agent);
+            if (picked.kind !== undefined) {
+              // An absent instruction shows as an empty box: only a typed change is an edit.
+              const instruction = next[picked.kind];
+              if (
+                instruction !== undefined &&
+                instruction !== (picked.instruction ?? '')
+              ) {
+                editor.setInstruction(picked.id, instruction);
+              }
+            }
             const typed = next.prompt ?? '';
             if (promptRead && typed !== picked.prompt) {
               editor.setPrompt(picked.id, typed);

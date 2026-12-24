@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { withInstruction } from '../api/types';
 import type { DraftStage } from '../designer/core/draft';
 import type { CheckView, CheckViewStage } from '../designer-view/yaml-draft';
 import type { MarkedStage } from '../designer-view/YamlPane';
@@ -9,7 +10,18 @@ import type { FieldValues } from '../designer-view/field-rules';
  * type in them. Every other key of the stage is shown read-only: a save keeps
  * each of its bytes, but nothing on the page can change it yet.
  */
-export const SAVABLE_KEYS: readonly string[] = ['name', 'agent', 'prompt'];
+export const SAVABLE_KEYS: readonly string[] = [
+  'name',
+  'agent',
+  'prompt',
+  'human_review',
+  'human_input',
+];
+
+/** Why a gate whose file has no text under its key cannot take an instruction typed here. */
+export function bareInstructionNote(key: string): string {
+  return `The file has no text under \`${key}\`, so the editor cannot write one in place. Add it in the YAML.`;
+}
 
 /** The keys that the server works out, which are not keys of the file. */
 const DERIVED_KEYS: ReadonlySet<string> = new Set(['kind', 'range']);
@@ -161,6 +173,10 @@ export function fieldValuesOf(
     ...Object.fromEntries(fromView),
     name: draft.name,
     agent: draft.agent,
+    // The instruction of a gate is under the key that names its kind, as the draft holds it.
+    ...(draft.kind === undefined
+      ? {}
+      : withInstruction(draft.kind, draft.instruction)),
     ...(promptRead && draft.prompt !== '' ? { prompt: draft.prompt } : {}),
   };
 }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { instructionOf, isGate, withInstruction } from '../api/types';
 import { ApiError } from '../api/api';
 import type {
   CheckResult,
@@ -34,12 +35,19 @@ function textOf(value: unknown): string {
 // The adapter has already checked each stage's `kind` and `range`, so they
 // are read as the contract types here.
 function stageViewsOf(view: CheckView): StageView[] {
-  return view.stages.map((stage) => ({
-    name: stage.name,
-    kind: textOf(stage.kind),
-    agent: textOf(stage.agent),
-    range: stage.range as LineRange,
-  }));
+  return view.stages.map((stage) => {
+    const kind = textOf(stage.kind);
+    return {
+      name: stage.name,
+      kind,
+      agent: textOf(stage.agent),
+      // The instruction of a gate is under the key of its kind, and left out when the file has none.
+      ...(isGate(kind)
+        ? withInstruction(kind, instructionOf({ ...stage, kind }))
+        : {}),
+      range: stage.range as LineRange,
+    };
+  });
 }
 
 // The answer as the editor reads it: the workflow it names and the findings.

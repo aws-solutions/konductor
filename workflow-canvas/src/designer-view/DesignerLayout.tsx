@@ -16,6 +16,7 @@ import {
 import { FieldForm, type FieldFormChange } from './FieldForm';
 import { ParamsPanel, type ParamChange } from './ParamsPanel';
 import { OutputsPanel, type OutputChange } from './OutputsPanel';
+import { NotePathPanel, REVIEW_OUTPUTS_REASON } from './NotePathPanel';
 import { ChecksPanel } from './ChecksPanel';
 import { LoopPanel, type LayoutLoop } from './LoopPanel';
 import { IntentPanel, type LayoutIntent } from './IntentPanel';
@@ -58,6 +59,8 @@ export interface LayoutStage {
   readonly doneWhenDisabled?: boolean;
   readonly doneWhenDisabledReason?: string;
   readonly doneWhenError?: string;
+  /** The kind of a stage that waits for a person; left out for an agent stage. */
+  readonly gate?: 'human_review' | 'human_input';
   /** The loop keys of the stage; left out, the tab shows no loop controls. */
   readonly loop?: LayoutLoop;
   readonly linkTargets?: readonly { id: string; name: string }[];
@@ -137,6 +140,7 @@ export function DesignerLayout({
   onOutputChange,
   onOutputAdd,
   onOutputRemove,
+  onNotePathChange,
   onStageDelete,
   onStageMove,
   moveUpDisabled = false,
@@ -198,6 +202,8 @@ export function DesignerLayout({
   onOutputChange?: (id: string, change: OutputChange) => void;
   onOutputAdd?: () => void;
   onOutputRemove?: (id: string) => void;
+  /** Gives the picked review the path of its note file; the empty text takes it out. */
+  onNotePathChange?: (path: string) => void;
   /** Deletes the picked stage. Without it, no delete control is shown. */
   onStageDelete?: () => void;
   /**
@@ -313,19 +319,39 @@ export function DesignerLayout({
         {...(stage.notes ? { notes: stage.notes } : {})}
         onChange={onStageChange}
       />
-      {onOutputChange && onOutputAdd && onOutputRemove && (
-        <OutputsPanel
+      {stage.gate === 'human_review' && onNotePathChange && (
+        <NotePathPanel
           outputs={stage.outputs ?? []}
-          disabled={stage.outputsDisabled}
-          disabledReason={stage.outputsDisabledReason}
-          structuralDisabled={stage.outputsStructuralDisabled}
-          structuralDisabledReason={stage.outputsStructuralDisabledReason}
-          onChange={onOutputChange}
-          onAdd={onOutputAdd}
-          onRemove={onOutputRemove}
+          disabled={
+            stage.outputsStructuralDisabled || (stage.outputs?.length ?? 0) > 1
+          }
+          disabledReason={
+            (stage.outputs?.length ?? 0) > 1
+              ? REVIEW_OUTPUTS_REASON
+              : stage.outputsStructuralDisabledReason
+          }
+          onChange={onNotePathChange}
         />
       )}
-      {onDoneWhenChange && (
+      {stage.gate !== 'human_review' &&
+        onOutputChange &&
+        onOutputAdd &&
+        onOutputRemove && (
+          <OutputsPanel
+            outputs={stage.outputs ?? []}
+            {...(stage.gate === 'human_input'
+              ? { kind: 'question' as const, max: 8 }
+              : {})}
+            disabled={stage.outputsDisabled}
+            disabledReason={stage.outputsDisabledReason}
+            structuralDisabled={stage.outputsStructuralDisabled}
+            structuralDisabledReason={stage.outputsStructuralDisabledReason}
+            onChange={onOutputChange}
+            onAdd={onOutputAdd}
+            onRemove={onOutputRemove}
+          />
+        )}
+      {onDoneWhenChange && stage.gate === undefined && (
         <FormField
           label="done_when"
           errorText={stage.doneWhenError}

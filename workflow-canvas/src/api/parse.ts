@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { ApiError } from './api';
+import { isGate, withInstruction } from './types';
 import type {
   CheckResult,
   DiagnosticView,
@@ -115,10 +116,22 @@ function parseStage(value: unknown): StageView {
     stage.done_when === undefined
       ? undefined
       : arrayOf(stage.done_when).map(stringOf);
+  const kind = kindOf(stage.kind);
+  // Only a gate has no agent. Any other stage needs one, so a kind of a later version that sends none is a reply the
+  // page does not understand.
+  const gate = isGate(kind);
+  const instruction =
+    gate && stage[kind] !== undefined ? stringOf(stage[kind]) : undefined;
   return {
     name: stringOf(stage.name),
-    kind: kindOf(stage.kind),
-    agent: stringOf(stage.agent),
+    kind,
+    agent:
+      gate || stage.agent === undefined
+        ? gate
+          ? ''
+          : fail()
+        : stringOf(stage.agent),
+    ...(gate ? withInstruction(kind, instruction) : {}),
     ...(outcome === undefined ? {} : { outcome }),
     ...(prompt === undefined ? {} : { prompt }),
     ...(promptFile === undefined ? {} : { prompt_file: promptFile }),
@@ -253,7 +266,16 @@ function parseStageField(value: unknown): StageField {
 
 // Only the kind this page knows is read; a later version may add kinds.
 function parseStageFields(value: unknown): StageFields {
-  return { agent: arrayOf(objectOf(value).agent).map(parseStageField) };
+  const kinds = objectOf(value);
+  const fields: StageFields = {
+    agent: arrayOf(kinds.agent).map(parseStageField),
+  };
+  for (const kind of ['human_review', 'human_input'] as const) {
+    if (kinds[kind] !== undefined) {
+      fields[kind] = arrayOf(kinds[kind]).map(parseStageField);
+    }
+  }
+  return fields;
 }
 
 const SEVERITIES: readonly Severity[] = ['error', 'warning', 'info'];
