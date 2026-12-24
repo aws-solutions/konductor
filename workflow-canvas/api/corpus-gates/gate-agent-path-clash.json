@@ -3,11 +3,11 @@
     {
       "code": "INVALID_VALUE",
       "column": 19,
-      "end_column": 27,
+      "end_column": 25,
       "end_line": 11,
-      "file": "gate-path-clash.yml",
+      "file": "gate-agent-path-clash.yml",
       "line": 11,
-      "path": "stages.ask.outputs.a",
+      "path": "stages.approve.outputs.n",
       "severity": "error"
     }
   ],

@@ -3,5 +3,6 @@ version: 0.1.0
 intent:
   outcome: A gate case.
 stages:
-  - name: approve
-    human_review: [Look]
+  - name: ask
+    human_input: What?
+    outputs: {}

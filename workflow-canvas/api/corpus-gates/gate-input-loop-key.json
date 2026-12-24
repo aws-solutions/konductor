@@ -2,12 +2,12 @@
   "diagnostics": [
     {
       "code": "INVALID_VALUE",
-      "column": 21,
-      "end_column": 22,
-      "end_line": 9,
+      "column": 14,
+      "end_column": 19,
+      "end_line": 11,
       "file": "gate-input-loop-key.yml",
-      "line": 9,
-      "path": "stages.ask.max_iterations",
+      "line": 11,
+      "path": "stages.ask.on_fail",
       "severity": "error"
     }
   ],

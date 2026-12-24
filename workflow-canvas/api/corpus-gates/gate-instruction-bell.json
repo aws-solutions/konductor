@@ -1,11 +1,11 @@
 {
   "diagnostics": [
     {
-      "code": "WRONG_TYPE",
+      "code": "INVALID_VALUE",
       "column": 19,
-      "end_column": 25,
+      "end_column": 27,
       "end_line": 7,
-      "file": "gate-instruction-type.yml",
+      "file": "gate-instruction-bell.yml",
       "line": 7,
       "path": "stages.approve.human_review",
       "severity": "error"

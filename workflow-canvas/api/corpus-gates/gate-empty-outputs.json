@@ -2,12 +2,12 @@
   "diagnostics": [
     {
       "code": "INVALID_VALUE",
-      "column": 38,
-      "end_column": 46,
+      "column": 14,
+      "end_column": 16,
       "end_line": 8,
-      "file": "gate-review-two-notes.yml",
+      "file": "gate-empty-outputs.yml",
       "line": 8,
-      "path": "stages.approve.outputs.other",
+      "path": "stages.ask.outputs",
       "severity": "error"
     }
   ],

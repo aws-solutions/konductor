@@ -3,7 +3,7 @@
     {
       "code": "INVALID_VALUE",
       "column": 19,
-      "end_column": 27,
+      "end_column": 29,
       "end_line": 7,
       "file": "gate-instruction-control.yml",
       "line": 7,

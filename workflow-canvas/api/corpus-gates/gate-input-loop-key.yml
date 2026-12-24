@@ -3,7 +3,9 @@ version: 0.1.0
 intent:
   outcome: A gate case.
 stages:
+  - name: write
+    agent: k-developer
   - name: ask
     human_input: What?
     outputs: { a: a.md }
-    max_iterations: 3
+    on_fail: write

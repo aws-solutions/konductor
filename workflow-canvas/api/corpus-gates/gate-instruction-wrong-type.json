@@ -1,13 +1,13 @@
 {
   "diagnostics": [
     {
-      "code": "INVALID_VALUE",
-      "column": 108,
-      "end_column": 113,
-      "end_line": 8,
-      "file": "gate-input-nine.yml",
-      "line": 8,
-      "path": "stages.ask.outputs.q9",
+      "code": "WRONG_TYPE",
+      "column": 19,
+      "end_column": 22,
+      "end_line": 7,
+      "file": "gate-instruction-wrong-type.yml",
+      "line": 7,
+      "path": "stages.approve.human_review",
       "severity": "error"
     }
   ],

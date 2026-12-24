@@ -4,5 +4,4 @@ intent:
   outcome: A gate case.
 stages:
   - name: approve
-    human_review: Look.
-    outputs: { note: NOTE.md, other: OTHER.md }
+    human_review: "Look\a"
