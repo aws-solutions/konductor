@@ -60,7 +60,7 @@ Claude native files. Those exports are slice 14.
 | 6    | Parallel stages                                                                    | Run review passes at the same time                                                                      | 1g                                   |
 | 7a   | The `uses` stage kind and the `flow run` refusal                                   | Run `flow check` on a file with a `uses` stage, and read the `flow run` refusal                         | 5n                                   |
 | 7a1  | The `with` values and the loop rules                                               | Run `flow check` on a file with a broken `with` value                                                   | 7a                                   |
-| 7a2  | The resolver                                                                       | Run `flow check` on a file whose `uses` names a missing workflow                                        | 7a1                                  |
+| 7a2  | The resolver                                                                       | Resolve `review-code` from a project file in a test and read the place found                            | 7a1                                  |
 | 7a3  | Missing and broken targets                                                         | Run `flow check` on a file whose `uses` names a missing workflow                                        | 7a2                                  |
 | 7a4  | Cycles and depth                                                                   | Run `flow check` on a file that uses itself                                                             | 7a3                                  |
 | 7a5  | The used workflow's `with` keys and params                                         | Run `flow check` on a file whose `with` names a key the child has no param for                          | 7a4                                  |
@@ -2342,11 +2342,13 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   reason, or one plain sentence when there is no `detail`.
 - **Needs:** 7j.
 - **Tests:** Playwright against the real server and the stand-in `kiro-cli`, on `e2e/real/reuse.yml`: a child that
-  fails and the parent's repeat; a `uses` stage with no loop blocked with `CHILD_FAILED`, which shows its sentence
-  and its `detail`; a `uses` tail exhausted at its last pass, which shows `LOOP_EXHAUSTED` with the `detail`
-  `Last pass ended with CHILD_FAILED.` and no `CHILD_FAILED` sentence; a `uses` stage blocked with `SESSION_FAILED`
-  from its child, which shows the `detail` and no `CHILD_FAILED` sentence; a `uses` stage settled by the dead-owner
-  sweep, which has no `detail` and shows the plain sentence. Real screenshots, light and dark, go in the pull request.
+  fails and the parent's repeat; a `uses` tail exhausted at its last pass, which shows `LOOP_EXHAUSTED` with the
+  `detail` `Last pass ended with CHILD_FAILED.` and no `CHILD_FAILED` sentence. The stand-in cannot fail a session and
+  the server under test is the owner, so three cases are served from `workflow-canvas/e2e/support/run-routes.ts`
+  fixtures, as 7j does: a `uses` stage with no loop blocked with `CHILD_FAILED`, which shows its sentence and its
+  `detail`; a `uses` stage blocked with `SESSION_FAILED` from its child, which shows the `detail` and no `CHILD_FAILED`
+  sentence; and a `uses` stage settled by the dead-owner sweep, which has no `detail` and shows the plain sentence.
+  Real screenshots, light and dark, go in the pull request.
 - **Demo:** a person reads why a `uses` stage stopped the run.
 
 ### 7k: The release build
