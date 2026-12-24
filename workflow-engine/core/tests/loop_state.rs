@@ -568,3 +568,34 @@ fn a_replay_never_adds_a_repeat_the_state_lacks() {
     // `missing` is `missing_with_loops` with no loops, so a workflow with none is as it was.
     assert_eq!(missing(&log, &to), vec![]);
 }
+
+#[test]
+fn a_stage_the_state_shows_pending_on_a_later_pass_gets_no_event() {
+    // The state was written at the repeat, and the log knows no repeat: without the spans, the body is still pending.
+    let mut bodies = first_pass_events();
+    bodies.push(stage_event(
+        "review",
+        StageStatus::Blocked(Reason::CheckFailed),
+        Some(1),
+    ));
+    let log = log_of(bodies);
+    let first = Pass {
+        iteration: 1,
+        status: StageStatus::Blocked(Reason::CheckFailed),
+        detail: None,
+    };
+    let to = Progress::from_run(&run_with(vec![
+        state(
+            "write",
+            StageStatus::Pending,
+            2,
+            vec![Pass {
+                iteration: 1,
+                status: StageStatus::Passed,
+                detail: None,
+            }],
+        ),
+        state("review", StageStatus::Pending, 2, vec![first]),
+    ]));
+    assert_eq!(missing(&log, &to), vec![]);
+}

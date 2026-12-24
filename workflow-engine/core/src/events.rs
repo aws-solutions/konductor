@@ -300,7 +300,8 @@ pub fn missing_with_loops(from: &Progress, to: &Progress, loops: &[LoopSpan]) ->
             continue;
         }
         let iteration = in_body(stage).then(|| to.iteration(stage));
-        if at < (wanted.0, 1) {
+        // A stage that the state shows `pending` has not started its pass, so it has no event.
+        if wanted.1 >= 1 && at < (wanted.0, 1) {
             bodies.push(EventBody::StageState {
                 stage: stage.clone(),
                 status: StageStatus::Running,
