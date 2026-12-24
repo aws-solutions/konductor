@@ -1000,10 +1000,12 @@ run state lives](#run-stage-and-check-states)).
   leaves the run as its stages make it: `passed`, or `halted` after an exhausted `continue` tail.
 - **Dead owner.** The sweep follows the rule of [Run, stage and check states](#run-stage-and-check-states). If the owner
   stops while the tail runs, the tail is `blocked` with `SESSION_FAILED`. If it stops after step 1 and before step 2,
-  the tail is already `blocked` with its own reason and no stage changes. If it stops after step 2, the entry is the
-  next `pending` stage and is blocked with `SESSION_FAILED`. If it stops while later stages follow an exhausted
-  `continue` tail, the sweep blocks the stage that was running, or else the next `pending` one. A `continue` tail that
-  is the last stage starts nothing, and the run ends `halted` with exit code 1. The run reads `halted` in each case.
+  the tail is already `blocked` with its own reason and no stage changes. The log holds its `stage_state` event as for
+  any state write, the run gets `exit_code` 1 and `finished_at` as for any sweep, and a resume treats the tail as the
+  first stage that did not pass. If it stops after step 2, the entry is the next `pending` stage and is blocked with
+  `SESSION_FAILED`. If it stops while later stages follow an exhausted `continue` tail, the sweep blocks the stage that
+  was running, or else the next `pending` one. A `continue` tail that is the last stage starts nothing, and the run ends
+  `halted` with exit code 1. The run reads `halted` in each case.
 - **Resume.** `resumeRun` starts a new run at the first stage that did not pass in the old run's last state, or an
   earlier one, as for any run. A kept stage has `iteration` 1 and no `passes` in the new run. If the body then repeats,
   the kept pass is recorded in `passes` as pass 1 with status `passed`, and `getStageOutput` answers 404 `no_output` for
