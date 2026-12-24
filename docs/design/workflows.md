@@ -1859,7 +1859,7 @@ stages:
   skips the slices in a list (3b), so "slices 1 to N" has that exception. Reversible: nested loops can be added without
   changing a released key (D20). A new repeatable reason would change what a released `on_fail` does, so it needs a new
   key or a version bump. D143 adds `REJECTED`, which repeats only on `human_review`, a kind that could not carry
-  `on_fail` before.
+  `on_fail` before. D146 adds `CHILD_FAILED`, which repeats only on a `uses` stage.
 - **D143. A gate is a stage kind that waits for a person, writes answers to files, and no workflow key can answer it.** The
   kinds are `human_review` and `human_input`. Why: a workflow that must stop for a decision needs a stage that costs no
   session and that no param or flag can pass. Rules: [Human gates](workflows-spec.md#human-gates-slice-5).

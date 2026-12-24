@@ -1374,8 +1374,8 @@ stages:
     the file or write `library/<name>`;
   - a name that matches no workflow the file may reach, or only a planned Library row, is `USES_TARGET_MISSING`.
 
-  The diagnostics are at the `uses` value. `checkWorkflow` checks a text as a file of the place where the server found the root. A text whose `name` is not the
-  root is checked as a file of the place where the project-first lookup finds that name. A text whose name the lookup
+  The diagnostics are at the `uses` value. `checkWorkflow` checks a text as a file of the place where the server found the root. A request whose `name` is not the
+  root is checked as a file of the place where the project-first lookup finds that name. A request whose `name` the lookup
   finds nowhere, the root included, is checked as a project file.
 - **A used workflow checks clean.** `flow check` checks each used workflow, as the build checks any file. If it has an
   error diagnostic, the parent has `USES_TARGET_INVALID` at the `uses` value, and the message names the used workflow, the
@@ -1383,7 +1383,7 @@ stages:
   checked once.
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
   `USES_TARGET_INVALID`. A stage with a `USES_` code counts 1 in the worst case, and the `with` key rule (a param of the used workflow, not
-  `goal`) and the param rule above are not checked for it. The shape, value and reference rules of `with` still are. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
+  `goal`) the param rule above and the `human_input` reach rule are not checked for it. The shape, value and reference rules of `with` still are. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
 - **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow already on the chain from
   the file that is checked (that file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. The
   used workflow is not checked further, and the stage counts 1 in the worst case. A workflow is told apart by its place
@@ -1403,10 +1403,10 @@ stages:
 The runner runs a `uses` stage like this:
 
 1. It records the baseline of each declared output, as for any stage, renders the `with` values and the params of the
-   child, and writes the stage `running`.
-2. It starts a **child run** of the used workflow, under the workspace lock that the run holds. The child run has its
-   own run id, its own folder and its own state, and the harness and the goal of the parent. The stage records the run id
-   as `child_run` before the child's first stage starts. Every rule of a run holds in the child run: its loops, its
+   child, reserves the child run's id, and writes the stage `running` with that id as `child_run` in the same state
+   write and `running` event. A repeat reserves another id, so the `running` event of each pass carries its own child run.
+2. It starts that **child run** of the used workflow, under the workspace lock that the run holds. The child run has its
+   own run id, its own folder and its own state, and the harness and the goal of the parent. Every rule of a run holds in the child run: its loops, its
    gates, its `done_when` checks, the limits of [Limits](#limits) and the exit codes of its stages.
 3. When the child run ends `passed`, the stage checks its declared outputs and runs its `done_when` checks, and passes or
    blocks as any stage does. When it ends `halted`, the stage is `blocked` with the reason the table gives (D146), and a run halts as
@@ -1430,7 +1430,7 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   ends. A waiting `uses` stage carries `answer_open` false and no form fields, and `answerStage` on it answers 409
   `gate_unverified`. A person answers a child's gate at the terminal prompt of `flow run`, which names the stage as `<stage>/<child stage>`, or through the canvas route, by the child run's id and its stage name.
   A `flow run` of a workflow whose used workflows hold a gate, with no terminal to ask at, exits 64 before it starts
-  anything, and the message names the first gate with its path, as `<stage>/<gate>`. The fake harness is exempt, as for a gate.
+  anything, and the message names the first gate of a depth-first walk in file order with its path, as `<stage>/<gate>`. The fake harness is exempt, as for a gate.
 - **Refusals at the start.** Every refusal that a run makes before it starts a stage (an agent that is not installed, a
   tool configuration file that cannot be read, a prompt or a param over its limit) applies to every workflow the run
   reaches, with the params each child run would get, so no session is spent on a run that a later child would refuse.
@@ -1451,7 +1451,7 @@ no `parent` reads as a run at the top. A child run has the folder, `workflow.yml
 `workflow.yml` holds the exact bytes that the parent's load read, so a file edited during the run does not change the
 child. Its `workflow_hash` and `scope` are those of its own file.
 
-- **State of a `uses` stage.** It has `child_run`, the id of the newest child run, or `null` before the child starts. A
+- **State of a `uses` stage.** It has `child_run`, the id of the newest child run, or `null` before the stage first runs. A
   pass in `passes` of a stage in a body also has `child_run`. A reader takes a missing `child_run` as `null`.
 - **Events.** There is no event type of its own. The `stage_state` events of a `uses` stage carry `child_run` from its
   `running` event on, and the events of the child run are in its own log. A replay takes `child_run` from the state. Each change of a `uses` stage between `running` and `waiting` logs a
