@@ -2196,6 +2196,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   the `trusted` description. The `used` view is
   `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal` and
   `scope` a `UsedScope` (`project`, `user` or `shipped`) of its own.
+  No example of `POST /api/validate` or `GET /api/workflow` gains a `uses` stage or a `used` map here, because
+  `stub-api/http/validate.test.ts` and `stub-api/http/workflow.test.ts` answer each example on the stub and on the
+  real server; 7h adds those examples, once both servers serve them.
 - **Needs:** 7g.
 - **Tests:** `npm run api:lint`, `openapi.test.ts` cases for the Trust passage, the `trusted` description and the
   `checkWorkflow` place passage, and schema cases for `scope` and each field of the `used` map, a `UsedScope` of `shipped` among them.
@@ -2276,6 +2279,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
   example under `preview-slice-7`, and the place of `checkWorkflow`, with the `used` map that 7g7 puts in the check
   answer.
+  It adds the `POST /api/validate` and `GET /api/workflow` examples with a `uses` stage and its `used` map, which
+  `validate.test.ts` and `workflow.test.ts` answer on both servers.
 - **Needs:** 7a6, 7g4, 7g7.
 - **Tests:** the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
   example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the workflow-route cases of
@@ -2337,7 +2342,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Tests:** `workflow-canvas/src/api/parse.test.ts` cases for a `uses` stage with no `agent` and its `with`, for the
   `uses` entry of `stage_fields`, for a `used` entry with each field and a `null` one in each of the three answers,
   and for `scope`.
-- **Demo:** a unit test reads a `uses` stage and its `used` entry from the `getWorkflow` example of the contract.
+- **Demo:** a unit test reads a `uses` stage and its `used` entry from a fixture in
+  `workflow-canvas/src/test-support/fixtures.ts`.
 
 ### 7i2: The Workflow stage and its picker
 
