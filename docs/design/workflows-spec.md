@@ -1552,21 +1552,26 @@ child. Its `workflow_hash` and `scope` are those of its own file.
 
 The canvas edits the two keys with controls and shows them in the graph and the run (D13):
 
-- The Designer adds a stage of the kind Workflow. It offers the workflows that the root file may reach by [the name rule](#reuse-keys), other than itself (as
-  `listWorkflows` and `listLibrary` give them, with the entries of `scope` project left out for a root in the user
-  place, and no planned Library row; a user workflow that a project file of the same name hides is not offered: a project root cannot reach it by name,
-  and a root in the user place reaches it by its name written in the YAML), writes `library/<name>` for a Library entry, and shows the used workflow's
-  outcome, its stage count and its params. A param of the used workflow other than `goal` has a row for its `with` value, and a param the
-  parent also declares says that it passes through. A row left empty writes no entry, and a stage with no entry writes no `with`.
-  Changing the kind asks first, as for a gate, and clears the keys that the chosen kind does not take. A Workflow stage
-  shows the outputs, `done_when` and loop controls of an Agent stage, so a change between Agent and Workflow keeps
-  `outputs`, `done_when` and the loop keys, and a change to or from a gate kind clears them as for a gate. The `on_fail` choice offers no
-  target whose body holds a Workflow stage that reaches a `human_input` stage, and `on_exhausted` offers `halt` alone
-  for a Workflow stage that reaches a `human_review` stage. After a pick, the Designer reads the stage's entry of the
-  `used` map, which the check gives even while the file has errors: a workflow with `asks_input` picked for a stage in a
-  body or with a loop shows the line for Human input beside its diagnostic, which says to take out `on_fail`, and one
-  with `asks_review` picked for a stage with `on_exhausted: continue` asks and sets `halt`. The param rows come from the
-  same entry, so a required param with no source has its row while the file reports it.
+- The Designer adds a stage of the kind Workflow:
+  - **Picker.** It offers the workflows that the root file may reach by [the name rule](#reuse-keys), other than itself
+    (as `listWorkflows` and `listLibrary` give them, with the entries of `scope` project left out for a root in the user
+    place, and no planned Library row; a user workflow that a project file of the same name hides is not offered: a
+    project root cannot reach it by name, and a root in the user place reaches it by its name written in the YAML),
+    writes `library/<name>` for a Library entry, and shows the used workflow's outcome, its stage count and its params.
+  - **`with` rows.** A param of the used workflow other than `goal` has a row for its `with` value, and a param the
+    parent also declares says that it passes through. A row left empty writes no entry, and a stage with no entry writes
+    no `with`. The param rows come from the stage's entry of the `used` map, so a required param with no source has its
+    row while the file reports it.
+  - **Kind change.** Changing the kind asks first, as for a gate, and clears the keys that the chosen kind does not
+    take. A Workflow stage shows the outputs, `done_when` and loop controls of an Agent stage, so a change between Agent
+    and Workflow keeps `outputs`, `done_when` and the loop keys, and a change to or from a gate kind clears them as for
+    a gate.
+  - **Loop choices.** The `on_fail` choice offers no target whose body holds a Workflow stage that reaches a
+    `human_input` stage, and `on_exhausted` offers `halt` alone for a Workflow stage that reaches a `human_review` stage.
+    After a pick, the Designer reads the stage's entry of the `used` map, which the check gives even while the file has
+    errors: a workflow with `asks_input` picked for a stage in a body or with a loop shows the line for Human input
+    beside its diagnostic, which says to take out `on_fail`, and one with `asks_review` picked for a stage with
+    `on_exhausted: continue` asks and sets `halt`.
 - The graph draws a Workflow stage with a stacked-layers mark, the used workflow's name, an outcome and `<n> stages`.
   The outcome is the stage's own `outcome` when it has one, else the used workflow's. The
   node's Open action opens the used workflow: a Library name in the Library preview, and a project or user name as the
