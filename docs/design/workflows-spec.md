@@ -1455,7 +1455,7 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   reaches, with the params each child run would get, so no session is spent on a run that a later child would refuse.
 - **A child run that cannot be made.** If its folder, `workflow.yml` or `params.json` cannot be written, the `uses` stage
   is `blocked` with `SESSION_FAILED` and the `detail` `Child <name> could not be started: <cause>.`, and no child stage starts.
-  If the reserve fails, the stage is blocked with no `running` write and keeps its earlier `child_run`, which the
+  If the reserve fails, the stage is blocked as above, with no `running` write and keeps its earlier `child_run`, which the
   Execution tab labels as the last child run that started. If a later write
   fails, the runner discards the folder and the stage keeps the id. A client that gets 404 for a `child_run` shows the
   `detail` and no link.
@@ -1561,8 +1561,10 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   `CHILD_FAILED` shows one plain sentence and its `detail`, and one blocked with any other reason shows its `detail` when it has one, else one
   plain sentence, in place of the sentence for an agent stage, as a gate does. A child run's view offers no Resume; the
   parent run is resumed.
-- The canvas API contract takes two minor versions, the first for the `with` key rows and the four codes, and the second for
-  the rest, the move of `stages[].uses` from the reserved-keys table to the key table included. It carries:
+- The canvas API contract takes three minor versions: the first for the `with` key rows and the four codes, the second
+  for the workflow documents (the move of `stages[].uses` from the reserved-keys table to the key table, the stage
+  kind, `stage_fields`, `scope` and the `used` map), and the third for runs (`parent`, `child_run`, `CHILD_FAILED`,
+  the `cannot_resume` reason, `no_output` and the run and action passages). It carries:
   - the key `uses` on the stage, and the stage kind `uses` in `StageKind`;
   - in the first version, the key `with` on the stage, the four diagnostic codes, the `LOOP_TOO_LONG` row of the diagnostics table (the used workflow's worst case in the sum,
     the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses` and
@@ -1601,7 +1603,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     answers 422 `invalid_workflow`, the 409 description of `answerStage` (a waiting `uses` stage is
     `gate_unverified`), the Trust passage (an edit to a used workflow ends the trust of every root that reaches it)
     and the slice 7 row of the reserved-keys table.
-- **Older programs.** A program from before the second version reads a run whose state holds `CHILD_FAILED` as unreadable, as it
+- **Older programs.** A program from before the third version reads a run whose state holds `CHILD_FAILED` as unreadable, as it
   does for `STOPPED` (contract 1.17.13), and it ignores `parent` and `child_run`. A client reads `kind` first, because a
   `uses` stage has no `agent`. Versions are not mixed on one workspace while a run that holds a child run exists.
 
