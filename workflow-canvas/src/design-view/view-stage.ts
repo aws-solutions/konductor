@@ -18,6 +18,11 @@ export const SAVABLE_KEYS: readonly string[] = [
   'human_input',
 ];
 
+/** Why a gate whose file has no text under its key cannot take an instruction typed here. */
+export function bareInstructionNote(key: string): string {
+  return `The file has no text under \`${key}\`, so the editor cannot write one in place. Add it in the YAML.`;
+}
+
 /** The keys that the server works out, which are not keys of the file. */
 const DERIVED_KEYS: ReadonlySet<string> = new Set(['kind', 'range']);
 
