@@ -20,7 +20,7 @@ import json
 # main commit once it merges.
 _SHOTS = (
     "https://raw.githubusercontent.com/aws-solutions/konductor/"
-    "098fc658dab38aa4d3e2b9c95b92bacfbdeb02c3/workflow-canvas/e2e/screenshots/"
+    "e4f277a14cd1073542273a2af02ab765f0e99e4d/workflow-canvas/e2e/screenshots/"
 )
 
 
@@ -116,9 +116,9 @@ _WORKFLOWS = _page(
              bullets=["workflow-engine/examples/hello-gate.yml asks which part of the code to cover, has an agent write about it, and asks you to approve the result. The stages above are its first and last.",
                       "A stage with human_input must declare outputs. Each answer is written to its file, and a later stage can read it. A human_review stage may declare one output, which holds your note.",
                       "Reject blocks a human_review stage with REJECTED, which halts the run. Add on_fail and the run goes back to the stage it names, up to max_iterations passes, and asks again on each pass. human_input takes no loop keys.",
-                      "A gate takes only name, its kind key, outcome, outputs and, for human_review, the loop keys. A gate has no prompt and no agent.",
+                      "A gate takes only name, its kind key, outcome, outputs and, for human_review, the loop keys. A review's on_exhausted must be halt. A gate has no prompt and no agent.",
                       "flow run asks at the terminal, one question at a time, on standard error. An answer is one line of at most 2048 characters. A run that flow view started takes its answers in the canvas, and there an answer can have several lines. With no terminal to ask at, flow run exits 64 and names the first gate.",
-                      "A gate waits at most 60 minutes. After that its stage is blocked with TIMEOUT and the run halts. flow stop ends the wait at once, and Ctrl-D at a question blocks the stage with NEEDS_PERSON.",
+                      "A gate waits at most 60 minutes. After that its stage is blocked with TIMEOUT and the run halts. flow stop ends the wait at once, and ending input (Ctrl-D) at a question blocks the stage with NEEDS_PERSON.",
                       "What you type goes to the files and nowhere else. It is not put in a prompt or a log.",
                       "To watch a gate with no AI and no typing, copy hello-gate.yml into .konductor/workflows/ of a new, empty git project and hello-gate.fake.json into its root, then run there. The script answers the question, rejects the first draft and approves the second: konductor flow run hello-gate --harness fake --fake-script hello-gate.fake.json"],
              note="The canvas edits and answers gates too. See Answer a gate on Use the canvas."),
@@ -208,7 +208,7 @@ _CANVAS = _page(
                     "When a stage has passed or is blocked, Kept output shows what its session gave back."],
              imgs=[_img("next-run-running.png", "An active run")]),
         _sec("cv-answer", "Answer a gate", "Answer a gate",
-             paras=["A run that reaches a gate reads waiting, and the stage shows the instruction and the time left of the 60 minutes. For a review, press Approve or Reject, and type a note if the stage has a note file. For an input, fill in one box for each question and press Send. An answer can have several lines. A refused answer, such as one with a control character, says why and leaves the gate waiting.",
+             paras=["A run that reaches a gate shows a notice that says the run is waiting for a person, with an Open the gate button. The stage reads waiting for you, and shows the instruction and the time left of the 60 minutes. For a review, press Approve or Reject, and type a note if the stage has a note file. For an input, fill in one box for each question and press Send. An answer can have several lines. A refused answer, such as one with a control character, says why and leaves the gate waiting.",
                     "Stop run stays in the header while a run waits. A run that you started in a terminal with flow run takes its answers there, and the page says so. The runs list shows a run that waits as waiting for a person, and offers no Resume for it."],
              imgs=[_img("next-run-gate-review.png", "A run waiting for a review")]),
         _sec("cv-type", "Type to a stage", "Type to a stage",
