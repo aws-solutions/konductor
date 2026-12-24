@@ -1150,13 +1150,17 @@ request into main or an `integration/`, `engine/` or `wc/` branch. Each step run
 head, with its preview feature where it has one, and records the real results in its PR body: in `workflow-engine/`,
 `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` and `cargo test --locked`; in `cli/`, `make
 lint`, and `cargo test` in `cli/konductor-rs`; in `workflow-canvas/`, `npm run lint`, `npm run typecheck`, `npm test`,
-`npm run build` and `npm run test:e2e`. The full CI runs on the pull request that brings the stack into main, before it
+`npm run api:lint`, `npm run test:stub`, `npm run build`, `npm run test:e2e`, and `npm run screenshots` with no change
+to the committed screenshots; and the real-server job, `cargo build --locked` in `cli/konductor-rs`, then `npm run
+test:stub` with `WC_SERVER_BIN` set to that binary and `scripts/e2e-real.sh` with it.
+The full CI runs on the pull request that brings the stack into main, before it
 merges. Steps 4a to 4e leave `BUILD_SLICE` at 3a, so a loop key reports
 `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 4f raises the constant in the engine (`workflow-engine/core/src/keys.rs`)
 and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key and the canvas control reach a user
 in the same release (D13). 4a adds a cargo feature, `preview-slice-4`, to the core crate. The adapters crate and the CLI
 crate forward it. With the feature on, the build slice is 4 and 3b stays skipped. The stub takes the same setting from
-the environment variable `KONDUCTOR_BUILD_SLICE`, read only by its test harness. Tests, demos and CI jobs of 4a to 4e
+the environment variable `KONDUCTOR_BUILD_SLICE`, read only by its test harness.
+Tests, demos and the hand runs of CI commands in 4a to 4e
 build with the feature, and no release build enables it. The merge keeps the controls out of a release, and the feature
 lets each step test the slice 4 rules before 4f moves the constant. A test on the release binary, run with each step
 before 4f, asserts that its build slice is 3a, so a release build that turned the feature on would fail. 4a rewrites the

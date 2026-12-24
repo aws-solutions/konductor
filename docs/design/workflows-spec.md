@@ -1259,8 +1259,9 @@ run id), for messages only, and nothing reads them to decide liveness. If a run'
 - `flow verify <run-id>` on a run that is still in progress exits 75.
 
 The sweep writes `halted` like this: the stage that was running is `blocked` with the reason `SESSION_FAILED`. With
-none running, the next `pending` stage is `blocked`, unless a stage is `blocked` with a reason other than `LOOP_EXHAUSTED` (step 1 of a
-loop repeat, see [the loop rules](#what-a-failure-does)), in which case no stage changes. `exit_code` is 1, and `finished_at` is the time it was found.
+none running, a stage `blocked` with a reason other than `LOOP_EXHAUSTED` is a loop tail between the two writes of a
+repeat ([the loop rules](#what-a-failure-does)), and no stage changes, even when an earlier tail is `blocked` with
+`LOOP_EXHAUSTED`. Otherwise the next `pending` stage is `blocked`. `exit_code` is 1, and `finished_at` is the time it was found.
 If every stage had `passed`, there is none to block, and the run reads as `passed` with `exit_code` 0. A run with a
 `blocked` stage never reads as `passed`.
 
