@@ -1428,7 +1428,8 @@ The runner runs a `uses` stage like this:
    any run with a blocked stage does. The `detail` is `Child <name> ended with <reason> at stage <stage>.`, where
    `<name>` is the `uses` value as written, and `<reason>` and `<stage>` are those of the blocked stage that sets the
    reason. The runner tells a check that could not start from one that ran by how the child run ended in this process,
-   at every level of the tree, because the state does not record it.
+   at every level of the tree, because the state does not record it. A child run that did not end in this process is
+   never mapped: the settle of a dead owner gives `SESSION_FAILED`, as **A dead owner** below says.
 
 | Blocked stages of the child run                                                                  | The `uses` stage is blocked with | `on_fail` repeats it |
 | ------------------------------------------------------------------------------------------------ | -------------------------------- | -------------------- |

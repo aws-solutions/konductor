@@ -1909,7 +1909,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7e4.
 - **Tests:** functional, on the fake harness: a stop during a child session, one asked by the id of the child
   (`flow stop <child-id>` writes into the run at the top and exits 0) and one during a wait, each giving `STOPPED` on the `uses` stage by the mapping table; `flow stop` of a passed child's id, which exits 1;
-  an owner killed while a grandchild runs, with each run settled and each session group swept; the same, read first by
+  an owner killed while a grandchild runs, with each run settled, `SESSION_FAILED` on each `uses` stage, and each session group swept; the same, read first by
   the grandchild's id, which settles the whole tree from the run at the top, deepest first.
 - **Demo:** a test stops a parent from the id of its child run and reads both runs `halted`.
 
@@ -2009,7 +2009,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   working-folder file is `USES_TARGET_MISSING`; `getRun` of a child run after the parent ends, and of a `child_run` whose folder was
   discarded (404); `GET /api/runs/{child}/workflow` answering `changed` false, then true after the used workflow is
   edited.
-- **Demo:** `curl` on a run served by `flow view` shows a `uses` stage, its `child_run` and the child run.
+- **Demo:** on a run that `flow run` started, `curl` to the server of `flow view` shows a `uses` stage, its `child_run`
+  and the child run.
 
 ### 7h2: The real server acts on child runs
 
