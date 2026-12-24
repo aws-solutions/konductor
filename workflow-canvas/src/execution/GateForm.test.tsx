@@ -130,7 +130,7 @@ function Remountable({
   const [shown, setShown] = useState(true);
   return (
     <>
-      <button data-testid="toggle" onClick={() => setShown((now) => !now)} />
+      <button data-testid="toggle" onClick={() => setShown((on) => !on)} />
       {shown && (
         <GateForm
           ports={{
