@@ -1271,7 +1271,7 @@ prompt, because a reference may not name an output of a later stage.
 | -------------- | ------------ | ---------------------------------------------------------------------- |
 | `REJECTED`     | stage reason | A person rejected a `human_review` stage                               |
 | `NEEDS_PERSON` | stage reason | Input ended at a terminal prompt of a gate, a fake script has no usable entry, or a prompt opened with no terminal in the foreground |
-| `not_waiting`  | route error  | `answerStage` names a stage that is not a waiting gate, including one that stopped waiting |
+| `not_waiting`  | route error  | `answerStage` names a stage that is not waiting, including one that stopped waiting |
 | `gate_unverified` | route error | `answerStage` names a stage that waits and that neither the kept copy nor a saved file that hashes to the run names a gate, including a state that says a stage waits where the workflow has an agent stage |
 | `bad_answer`   | route error  | `answerStage` has a text that Typed text refuses, a bad `decision`, a missing or unknown answer, or a note with no note path |
 
