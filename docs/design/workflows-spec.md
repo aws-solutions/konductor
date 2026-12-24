@@ -1291,10 +1291,10 @@ together.
 
 ### Reuse keys
 
-| Key              | Type                                                  | Required           | Default | Slice |
-| ---------------- | ----------------------------------------------------- | ------------------ | ------- | ----- |
-| `stages[].uses`  | workflow name, or `library/` and a workflow name      | one stage-kind key | absent  | 7     |
-| `stages[].with`  | map of param name to string, each at most 4096 characters | no                 | `{}`    | 7     |
+| Key             | Type                                                      | Required           | Default | Slice |
+| --------------- | --------------------------------------------------------- | ------------------ | ------- | ----- |
+| `stages[].uses` | workflow name, or `library/` and a workflow name          | one stage-kind key | absent  | 7     |
+| `stages[].with` | map of param name to string, each at most 4096 characters | no                 | `{}`    | 7     |
 
 ```yaml
 # .konductor/workflows/review-code.yml
@@ -1366,10 +1366,10 @@ stages:
 - **Where a name resolves.** A bare name resolves as in [Where workflows live](#where-workflows-live), from the place of
   the file that holds the stage and then farther from the project. A project file reaches project, user and shipped
   workflows. A user file reaches user and shipped workflows. A shipped workflow reaches shipped workflows only, and writes each `uses` value as `library/<name>`: a bare name there
-  is `USES_TARGET_MISSING`, so a copy of it never binds a file of a repository. 
+  is `USES_TARGET_MISSING`, so a copy of it never binds a file of a repository.
   `checkWorkflow` checks a text as a file of the place where the server found the root. A text whose `name` is not the
-  root is checked as a file of the place where the project-first lookup finds that name. A root with no file is checked
-  as a project file. A nearer file that the file rules treat as not there is `USES_TARGET_MISSING` at the `uses` value
+  root is checked as a file of the place where the project-first lookup finds that name. A text whose name the lookup
+  finds nowhere, the root included, is checked as a project file. A nearer file that the file rules treat as not there is `USES_TARGET_MISSING` at the `uses` value
   only when the lookup would otherwise reach a shipped workflow, as D104 says: a usable user file of that name is found,
   and a planned Library row is not a shipped workflow. The message says to fix the file or write `library/<name>`.
   `library/<name>` is always the shipped one. So a workflow outside a repository never runs a file of the repository,
@@ -1380,7 +1380,7 @@ stages:
   code of its first error by position and the line, and no value from it. Each distinct used workflow is read and
   checked once.
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
-  `USES_TARGET_INVALID`. It counts 1 in the worst case, and the `with` key rule (a param of the used workflow, not
+  `USES_TARGET_INVALID`. A stage with a `USES_` code counts 1 in the worst case, and the `with` key rule (a param of the used workflow, not
   `goal`) and the param rule above are not checked for it. The shape, value and reference rules of `with` still are. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
 - **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow already on the chain from
   the file that is checked (that file and the used workflow included) is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. The
@@ -1479,7 +1479,7 @@ child. Its `workflow_hash` and `scope` are those of its own file.
   answers 409 `cannot_resume` with the reason `child_run`, and no command of the terminal resumes a run.
 - **Verify.** `flow verify <run-id>` runs the checks in `intent.accept` of the workflow of that run, and only those. It
   does not run the checks of a used workflow again. A child run's id is a run of the used workflow, so `flow verify` on it
-  runs that workflow's checks, and asks the trust question for that file by its own hash.
+  runs that workflow's checks, and applies the trust rules of that file, by its own hash.
 - **Trust.** The trust hash covers the workflows a file reaches:
   - **Frames.** After the `p` frames of [Trust](#trust) and before the `c` frames, one frame of kind `u` for each used
     workflow, at any depth. The path is `project/<name>`, `user/<name>` or `library/<name>` for the place where the
@@ -1563,7 +1563,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 | Code                  | Kind         | Raised when                                                              |
 | --------------------- | ------------ | ------------------------------------------------------------------------ |
 | `USES_TARGET_MISSING` | diagnostic   | `uses` names no workflow that its file may reach, or a planned Library row |
-| `USES_TARGET_INVALID` | diagnostic   | The used workflow has a diagnostic                                       |
+| `USES_TARGET_INVALID` | diagnostic   | The used workflow has an error diagnostic                                       |
 | `USES_CYCLE`          | diagnostic   | A chain of `uses` from the checked file returns to a workflow on it      |
 | `USES_TOO_DEEP`       | diagnostic   | A chain of `uses` has more than 3 levels below the workflow that is run |
 | `CHILD_FAILED`        | stage reason | The child run halted, no blocked stage of it has a reason that halts at once, and the first has a reason that a loop repeats |
@@ -1590,7 +1590,7 @@ prompt keys, a missing `prompt_file` and an unknown `done_when` id use `INVALID_
 | `LOOP_OVERLAP`                | error    | Two loop bodies share a stage                                                                          |
 | `LOOP_TOO_LONG`               | error    | The worst case of a file is over 100 sessions                                                          |
 | `USES_TARGET_MISSING`         | error    | `uses` names no workflow that its file may reach, or a planned Library row                              |
-| `USES_TARGET_INVALID`         | error    | The used workflow has a diagnostic                                                                      |
+| `USES_TARGET_INVALID`         | error    | The used workflow has an error diagnostic                                                                      |
 | `USES_CYCLE`                  | error    | A chain of `uses` from the checked file returns to a workflow on it                                     |
 | `USES_TOO_DEEP`               | error    | A chain of `uses` has more than 3 levels below the workflow that is run                                |
 

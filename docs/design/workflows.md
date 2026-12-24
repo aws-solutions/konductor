@@ -1877,7 +1877,7 @@ stages:
   [Reuse](workflows-spec.md#reuse-slice-7). Rejected: copying the used stages into the parent, which clashes on stage
   names, check ids and params and changes what a loop body is; an `extends` key that merges two files, which is a layer
   and belongs to slice 8; a `with` value built from a file an agent wrote, which would let one stage steer another;
-  passing params by `with` alone, which makes the author of a review write each param the parent already has under the
+  passing params by `with` alone, which makes the author of each parent write each param it already has under the
   same name; and a `for_each` or advisory form, which need the conditions and per-item stages of slice 12. Consequences: the state
   of a run gains `parent`, a stage gains `child_run`, the lock names the run at the top, a child run settles and stops
   through the run at the top, a person answers its gates by the child run's own id, and the `uses` stage and the runs above it read `waiting` while it waits. A resume starts a child run from its first stage. Reversible: `extends`, per-item `uses`
