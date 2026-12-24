@@ -576,7 +576,8 @@ A project workflow runs only after the user confirms it, once per workflow (D14)
 trust, unless the repo carries tool configuration files (see below) or the workflow, or a workflow it reaches through `uses`, has a `run` check or a stage with `typed_input: true`. A workflow with
 at least one `run` check needs confirmation in every scope, shipped included, because the check starts a program of the
 repo with the user's rights. The summary lists each argv whole, never cut, and the hash covers the commands (D109, D121). Other content that
-comes from the Konductor binary is not a trust question, except a shipped workflow that a `uses` stage reaches. Content written by a model or taken from a repository is not
+comes from the Konductor binary is not a trust question. The bytes of a shipped workflow that a `uses` stage reaches are part
+of the reaching file's trust hash ([Reuse](#resume-verify-and-trust-with-reuse)). Content written by a model or taken from a repository is not
 trusted until the user confirms it. No setting turns trust off.
 
 **What the trust hash covers.** The trust hash is a SHA-256 over the bytes of the workflow file, the bytes of every

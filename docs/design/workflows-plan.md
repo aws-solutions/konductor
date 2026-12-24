@@ -2436,7 +2436,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** `BUILD_SLICE` moves to 7 in the engine and the stub, with the skipped slices that the build needs at that
   point (3b, and 6 when slice 6 has not shipped). `workflow-engine/core/tests/keys.rs` and `workflow-canvas/stub-api/core/keys.test.ts`
-  assert slice 7 and that skip list with no feature or setting, and drop the variants that 7a and 7b added. It updates the `BUILD_SLICE` paragraph of `workflow-engine/README.md`,
+  assert slice 7 and that skip list with no feature or setting, and drop the variants that 7a and 7b added. The resolver becomes a
+  required argument of `check_text` for every caller outside tests, so no caller can check a `uses` file without it. It updates the `BUILD_SLICE` paragraph of `workflow-engine/README.md`,
   removes the `STUB_BUILD=7` paragraph and the
   `preview-slice-7` line from `workflow-canvas/README.md`, takes the next contract patch version with a paragraph that
   says it changes descriptions only and that the server of this version reads the reuse keys of slice 7, with its
