@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import createWrapper from '@cloudscape-design/components/test-utils/dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { LoopPanel } from './LoopPanel';
@@ -59,6 +60,25 @@ describe('the loop controls of a stage', () => {
     );
     expect(field.value).toBe('2.5');
     expect(screen.getAllByText('A whole number from 2 to 20.')).not.toEqual([]);
+  });
+
+  it('shows an on_fail that names no stage before this one as written, and None takes it out', () => {
+    const onChange = vi.fn();
+    render(
+      <LoopPanel
+        loop={{
+          entries: ENTRIES,
+          loop: { entry: '', entryName: 'later', maxIterations: 4 },
+        }}
+        onChange={onChange}
+      />,
+    );
+    const label = 'later (not a stage before this one)';
+    expect(screen.getByText(label)).toBeTruthy();
+    const select = createWrapper().findSelect()!;
+    select.openDropdown();
+    select.selectOption(1);
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
   });
 
   it('shows the range error on a fresh mount while the draft holds no number', () => {
