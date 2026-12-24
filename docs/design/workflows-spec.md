@@ -728,7 +728,8 @@ before the trust question, so a taken port costs no answer.
 `KONDUCTOR_TRUST=<hash>`. A `--trust` hash applies only when it equals the current hash of the workflow being run (for
 `flow verify`, the run's workflow), and it permits that command only. A mismatch exits 77 and prints both hashes. The refusal for a run with no terminal does not carry the hash, in text or
 under `--json`, so a script cannot feed it back to `--trust` (D68).
-`flow check` prints the trust hash of the file it checked, in a `trust_hash` field of `--json`. When the repo tool
+`flow check` prints the trust hash of the file it checked, in a `trust_hash` field of `--json`. Its `--json` also
+carries the `used` map of [Reuse canvas](#reuse-canvas) for a file with a `uses` stage. When the repo tool
 configuration cannot be read in full, `flow check` prints "trust hash: none" with the reason, leaves `trust_hash` out of
 its `--json` output and keeps its normal exit code, because it is not a trust command, while `flow run` and `flow trust`
 still exit 77 with `tool_config_unreadable` (D26). The scan exists for `flow run` and `flow trust`, which need a project
@@ -1545,9 +1546,11 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   parent also declares says that it passes through. A row left empty writes no entry, and a stage with no entry writes no `with`.
   Changing the kind asks first, as for a gate, and clears the keys that the chosen kind does not take. The `on_fail` choice offers no
   target whose body holds a Workflow stage that reaches a `human_input` stage, and `on_exhausted` offers `halt` alone
-  for a Workflow stage that reaches a `human_review` stage. The picker does not offer a workflow with `asks_input` for a
-  stage in a body or with a loop, and says to take out `on_fail` first, as for Human input. Picking one with
-  `asks_review` for a stage with `on_exhausted: continue` asks first and sets `halt`.
+  for a Workflow stage that reaches a `human_review` stage. After a pick, the Designer reads the stage's entry of the
+  `used` map, which the check gives even while the file has errors: a workflow with `asks_input` picked for a stage in a
+  body or with a loop shows the line for Human input beside its diagnostic, which says to take out `on_fail`, and one
+  with `asks_review` picked for a stage with `on_exhausted: continue` asks and sets `halt`. The param rows come from the
+  same entry, so a required param with no source has its row while the file reports it.
 - The graph draws a Workflow stage with a stacked-layers mark, the used workflow's name, its outcome and `<n> stages`. The
   node's Open action opens the used workflow: a Library name in the Library preview, and a project or user name as the
   page opens any workflow of the project.
@@ -1564,7 +1567,9 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     `with` cases;
   - the `stage_fields` entry of `uses`, with `name` as for the other kinds, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`
     left to the `used` view, sent only by a server whose build reads slice 7;
-  - a `used` view on a stage, `{ name, scope, outcome, stage_count, params, asks_input, asks_review }` or `null` when the server cannot
+  - a `used` map on the answers of `checkWorkflow`, `getWorkflow` and `saveWorkflow`, beside the view and present when
+    the file has errors, with one entry for each `uses` stage by its name: a `used` view,
+    `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, or `null` when the server cannot
     read the used workflow or the stage has a `USES_` code, where `scope` is `project`, `user` or `shipped`, as a run's state names the place, each param
     other than `goal` is `{ name, required, default }` with `default` `null` for a param that has none, `asks_input` is true when the used workflow reaches a
     `human_input` stage at any depth, which the Designer's `on_fail` choice reads, and `asks_review` is true when it

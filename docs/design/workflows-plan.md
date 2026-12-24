@@ -1673,7 +1673,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Canvas:** a Workflow stage kind with a picker and one row for each param of the used workflow, a node in the graph
   with the used workflow's outcome and stage count and an Open action, a link from a `uses` stage to its child run in the
   Execution tab, and a line on a child run that names its parent.
-- **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys, the `used` view and the four
+- **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys, the `used` map and the four
   diagnostics. `getRun` carries `parent`, `child_run` and the reason `CHILD_FAILED`. `getRunEvents` carries `child_run`.
   `resumeRun` answers the reason `child_run`. `listRuns` leaves out child runs. `getStageOutput` answers 404
   `no_output` for a `uses` stage. `answerStage` answers 409 `gate_unverified` on a waiting `uses` stage, and it,
@@ -1755,6 +1755,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   the files of each place, and its `.json` inside the folder. `workflow-engine/adapters/tests/corpus.rs` reads
   `corpus-uses/` too, a folder case through a resolver over its place folders, and its every-code test counts the folder.
   `workflow-engine/core/tests/codes.rs` lists the four codes in spec order, each raised through a resolver-backed check.
+  The corpus starts with a case for each rule of 7a, 7a1 and 7a2 and each `USES_` code.
   The resolver is optional: a caller of `check_text` that passes none gets the check of 7a1, which does not read the
   target, so a `uses` file that checks clean in 7a1 stays clean there. Each caller passes it in one step: `flow check`
   and `flow show` and the shipped-store probes of `workflow-engine/adapters/src/shipped.rs` here; `flow run` and
@@ -1783,7 +1784,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7a3: The used workflow's `with` keys and params
 
-- **Adds:** the rules that read the params of the used workflow: the `with` keys and the params of the child.
+- **Adds:** the rules that read the params of the used workflow: the `with` keys and the params of the child, and a
+  `corpus-uses` case for each rule.
 - **Needs:** 7a2.
 - **Tests:** unit, each with its position:
   - `with` keys: the key `goal` and an unknown key (`INVALID_VALUE` at the key), a key that breaks the param name
@@ -1807,9 +1809,10 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7a5: The worst case and the reach of gates
 
-- **Adds:** the worst case that counts used workflows, and the `human_input` and `human_review` reach; and the `used`
-  view in `workflow-engine/core/src/view.rs`, built from the reach. Until 7h no route serves it, and the view that
-  `flow check` and the corpus `.json` files hold leaves it out.
+- **Adds:** the worst case that counts used workflows, and the `human_input` and `human_review` reach, with a `corpus-uses` case
+  for each rule; and the `used` map in `workflow-engine/core/src/view.rs`, one entry for each `uses` stage, built from
+  the reach and present when the file has errors. Until 7h the check answer, and with it `flow check --json` and the
+  corpus `.json` files, leaves the map out.
 - **Needs:** 7a3.
 - **Tests:** unit, each with its position:
   - worst case: a `uses` stage outside a body, in a body of 3 passes and as a tail, a used workflow that has a loop, a
@@ -1828,7 +1831,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Adds:** the setting `STUB_BUILD` and the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when
   `STUB_BUILD` is 7; the `with` and `with.<name>` rows in `stub-api/core/keys.ts` and, for the drift test, in the key
   table of `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table stays the stage kind
-  `stages[].uses` until 7g moves it, so the drift test counts each key once); and the four diagnostic codes, with the
+  `stages[].uses` until 7g moves it, so the drift test counts each key once); and the four diagnostic codes, in `DIAGNOSTIC_CODES` of `stub-api/core/model.ts` too, which the drift test compares
+  with the contract, with the
   `LOOP_TOO_LONG` row (the used workflow's worst case in the sum, the position at the `uses` value) and the
   `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses` and `with` cases, under one contract minor
   version (the rows describe the engine, which is why 7b needs 7a5, and the stub reads them in 7b2 and 7b3); and the
@@ -2024,7 +2028,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** the next contract minor version with the passages listed in the spec's Reuse canvas section, except the `with`
   key rows, the four diagnostics and the `LOOP_TOO_LONG`, `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows that 7b changed: the move of `stages[].uses` from the reserved-keys table to a
-  key-table row of slice 7, with reserved row 7 dropped, `scope` on a workflow document, the `used` view,
+  key-table row of slice 7, with reserved row 7 dropped, `scope` on a workflow document, the `used` map beside the view,
   the stage kind `uses` and its `stage_fields` entry, in the schema and in the `getWorkflow` example, `parent`, `child_run`, `CHILD_FAILED`, the `child_run` reason of
   `cannot_resume`, and the 404 `no_output` of a `uses` stage. The `used` view is
   `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal`, and the `stage_fields` entry of `uses` has `name`, `uses` of type
@@ -2052,8 +2056,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `STUB_BUILD` 7, which `workflow-canvas/test-support/field-rules-contract.test.ts` and
   `workflow-canvas/test-support/workflow-extras-contract.test.ts`
   read as a kind the page does not draw before 7i, the place rule of `checkWorkflow` (the root's place, a project file for a root with no
-  file), `scope` on a workflow document, the `used` view on the workflow
-  routes, kept out of the stub's check view until 7h,
+  file), `scope` on a workflow document, the `used` map on the workflow
+  routes, kept out of the stub's check answer until 7h,
   `parent` and `child_run` on fixture runs read through `getRun` and `getRunEvents`, a `listRuns` that leaves out child
   runs, the 404 `no_output` of a `uses` stage, and `getRunWorkflow` of a fixture child run (its kept copy, `changed`
   against its own hash, by its `scope` and name).
@@ -2082,8 +2086,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   the workflow routes, the `used` view that 7a5
   builds, the `uses` entry of `stage_fields` served from `workflow-engine/core/src/view.rs` at build 7, with
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
-  example under `preview-slice-7`, and the place of `checkWorkflow`. It puts `used` into the check view, and with
-  it into the stub's check view and the clean `.json` files of `corpus-uses`, which both loaders compare.
+  example under `preview-slice-7`, and the place of `checkWorkflow`. It puts the `used` map into the check answer of the core, and
+  with it into `flow check --json`, the stub's check answer and the `.json` files of `corpus-uses`, which both loaders
+  compare (the map is a served entry that a test compares, so the core line crosses the layer).
 - **Needs:** 7a4, 7g2.
 - **Tests:** the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
   example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the workflow-route cases of
@@ -2092,7 +2097,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `params` without `goal`); `scope` on a project root, a user root and a root with no file; `checkWorkflow` of an unsaved text, where a
   user-place root reaches user and shipped workflows and not a project one, a root with no file, checked as a project
   file, and a `name` that is not the root, which answers 403 `read_only_workflow` and checks nothing; `checkWorkflow` in a session with no project, where a `uses` value that names only a
-  working-folder file is `USES_TARGET_MISSING`.
+  working-folder file is `USES_TARGET_MISSING`; the `used` entry of a file whose required child param has no source,
+  present beside its `INVALID_VALUE`; `flow check --json` of `ship-feature`, which carries the `used` map.
 - **Demo:** `curl` to the server of `flow view` answers a workflow with a `uses` stage, its `used` view and its `scope`.
 
 ### 7h2: The real server reads child runs
@@ -2152,8 +2158,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7i.
 - **Tests:** Playwright: an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input`
   stage; `halt` alone for `on_exhausted` on a Workflow stage that reaches a `human_review` stage; the `<n> stages` of the
-  node; a pick of a workflow with `asks_input` for a stage in a body and for a tail, which the picker does not
-  offer, with the line for Human input; a pick of one with `asks_review` for a stage with `on_exhausted: continue`, which asks and sets `halt`; open a Library entry, a project workflow and a user workflow from the node. Real screenshots of the node, light and dark, go in the
+  node; a pick of a workflow with `asks_input` for a stage in a body and for a tail, which shows the line for
+  Human input beside its diagnostic; a pick of one with `asks_review` for a stage with `on_exhausted: continue`, which asks and sets `halt`; open a Library entry, a project workflow and a user workflow from the node. Real screenshots of the node, light and dark, go in the
   pull request.
 - **Demo:** you can draw a loop over a Workflow stage and open the used workflow from its node.
 
