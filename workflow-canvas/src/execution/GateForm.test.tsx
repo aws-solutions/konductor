@@ -397,6 +397,42 @@ describe('GateForm, a 409 for a gate the server cannot check', () => {
     expect(screen.queryByTestId('run-gate-unverified')).toBeNull();
   });
 
+  it("keeps a refused answer's note when the form comes back and reads the gate again", async () => {
+    const answer = vi.fn<GatePorts['answer']>(() =>
+      Promise.reject(
+        new ApiError('The workflow cannot be checked.', 409, 'gate_unverified'),
+      ),
+    );
+    const read = vi.fn<GatePorts['readRunState']>(() =>
+      Promise.resolve({
+        ok: true,
+        state: { stages: { approve: { ...REVIEW } } },
+      } as unknown as RunStateReply),
+    );
+    const { ports } = portsOf({ answer, read });
+    const waitingOnly = {
+      name: 'approve',
+      status: 'running',
+      console: [],
+      dropped: false,
+      waiting: true,
+      waitEndsAt: ENDS,
+    } as FollowedStage;
+    render(<Remountable ports={ports} stage={waitingOnly} />);
+    await waitFor(() =>
+      expect(screen.getByTestId('run-gate-approve')).toBeTruthy(),
+    );
+    fireEvent.click(screen.getByTestId('run-gate-approve'));
+    await waitFor(() => screen.getByTestId('run-gate-unverified'));
+
+    fireEvent.click(screen.getByTestId('toggle'));
+    fireEvent.click(screen.getByTestId('toggle'));
+
+    await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(1));
+    expect(screen.getByTestId('run-gate-unverified')).toBeTruthy();
+    expect(screen.queryByTestId('run-gate-approve')).toBeNull();
+  });
+
   it('keeps the note when the form goes and comes back, with no second refusal', async () => {
     const answer = vi.fn<GatePorts['answer']>(() =>
       Promise.reject(

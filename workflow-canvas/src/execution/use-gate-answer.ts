@@ -129,10 +129,14 @@ export function useGateAnswer({
               if (!signal.aborted) {
                 setRead({ key, value: of });
                 // A gate that the server can check after all is the form again, which the floor is told too.
-                if (
-                  sendRef.current.kind === 'unverified' ||
-                  stageKindRef.current === UNVERIFIED_KIND
-                ) {
+                // An answer that was refused for it ends the form for the pass, and stays.
+                const held = sendRef.current;
+                const fromRead =
+                  held.kind === 'unverified' && held.from === 'read';
+                const staleKind =
+                  held.kind !== 'unverified' &&
+                  stageKindRef.current === UNVERIFIED_KIND;
+                if (fromRead || staleKind) {
                   setSendRef.current({ kind: 'idle' });
                 }
               }
