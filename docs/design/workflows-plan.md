@@ -1745,7 +1745,10 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   every other caller the runner blocks a `uses` stage it reaches with `SESSION_FAILED` and that message until 7e. This is
   one behavior, a `uses` file that checks and is refused at run, as 5a was for gates. The cases of
   `workflow-engine/core/tests/codes.rs` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key
-  move to `run` (a case that lists `run` beside `uses` drops `uses`). `.github/workflows/workflow-engine.yml` lints and tests with `preview-slice-7`, and
+  move to `run` (a case that lists `run` beside `uses` drops `uses`). `workflow-engine/core/tests/keys.rs` gets a `with_effective_key` value for `stages[].uses`, and
+  `this_build_is_slice_5` and `a_build_skips_the_slices_of_the_list_even_when_it_is_past_them` assert slice 7 and the
+  skip list `3b`, 6 with the feature on and keep 5 and `3b` without it, as 5a did.
+  `.github/workflows/workflow-engine.yml` lints and tests with `preview-slice-7`, and
   `.github/workflows/workflow-canvas-real-server.yml` builds the binary with it. The corpus file
   `workflow-canvas/api/corpus/stage-kind-ambiguous.yml` and its `.json` move to `run` too.
 - **Needs:** 5n.
@@ -1771,7 +1774,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   rules for the kind (a `uses` stage as a tail and in a body, and a `uses` stage whose target the check does not read
   counting 1 for each pass in the worst case, as a stage with a `USES_` code does), in the core types and in `flow check`
   and `flow show` output; and `with` as written in the view of a `uses` stage and in `flow show`.
-  `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows. So that the engine, the contract and the
+  `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows, and `with_effective_key` (or
+  `NO_EFFECT_ON_ITS_OWN`) gains `stages[].with` and `stages[].with.<name>`. So that the engine, the contract and the
   stub agree on `with` after each step, 7a1 also opens the first contract minor version with the `with` and
   `with.<name>` rows in the key table of `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table
   stays the stage kind `stages[].uses` until 7g moves it, so the drift test counts each key once), and adds them to
