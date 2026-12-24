@@ -299,7 +299,8 @@ pub fn missing_with_loops(from: &Progress, to: &Progress, loops: &[LoopSpan]) ->
         if wanted <= at {
             continue;
         }
-        let iteration = in_body(stage).then(|| to.iteration(stage));
+        // A pass past the first has its number even when no span names its loop, so the log can catch up to it.
+        let iteration = (in_body(stage) || to.iteration(stage) != 1).then(|| to.iteration(stage));
         // A stage that the state shows `pending` has not started its pass, so it has no event.
         if wanted.1 >= 1 && at < (wanted.0, 1) {
             bodies.push(EventBody::StageState {

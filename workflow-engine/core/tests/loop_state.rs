@@ -347,12 +347,20 @@ fn a_damaged_iteration_or_pass_list_never_keeps_a_state_from_being_read() {
     let text = two_passes_of_a_stage().to_text();
     let damaged = text
         .replace("\"iteration\": 2", "\"iteration\": \"two\"")
-        .replace(
-            "\"status\": \"blocked\",\n          \"reason\": \"CHECK_FAILED\"",
-            "\"status\": \"odd\"",
-        );
+        .replace("\"status\": \"blocked\"", "\"status\": \"odd\"");
+    assert_ne!(damaged, text);
     let read = Run::from_text(&damaged).expect("still readable");
     assert_eq!(read.stages[1].iteration, 1);
+    // The pass with the odd status is dropped, and the pass of the other stage is kept.
+    assert!(read.stages[1].passes.is_empty());
+    assert_eq!(read.stages[0].passes.len(), 1);
+    // A pass number past what a loop can make reads as none too.
+    let past = text
+        .replace("\"iteration\": 2", "\"iteration\": 21")
+        .replace("\"iteration\": 1,", "\"iteration\": 4294967295,");
+    let read = Run::from_text(&past).expect("still readable");
+    assert_eq!(read.stages[1].iteration, 1);
+    assert!(read.stages.iter().all(|stage| stage.passes.is_empty()));
 }
 
 #[test]
@@ -598,4 +606,32 @@ fn a_stage_the_state_shows_pending_on_a_later_pass_gets_no_event() {
         state("review", StageStatus::Pending, 2, vec![first]),
     ]));
     assert_eq!(missing(&log, &to), vec![]);
+}
+
+#[test]
+fn a_later_pass_that_no_span_covers_still_gets_its_iteration_and_is_caught_up_once() {
+    let log = log_of(vec![
+        stage_event("write", StageStatus::Running, Some(1)),
+        stage_event("write", StageStatus::Passed, Some(1)),
+    ]);
+    let to = Progress::from_run(&run_with(vec![state(
+        "write",
+        StageStatus::Running,
+        2,
+        vec![Pass {
+            iteration: 1,
+            status: StageStatus::Passed,
+            detail: None,
+        }],
+    )]));
+    let bodies = missing(&log, &to);
+    assert_eq!(
+        bodies,
+        vec![stage_event("write", StageStatus::Running, Some(2))]
+    );
+    let mut caught_up = log;
+    for body in &bodies {
+        caught_up.apply(body);
+    }
+    assert_eq!(missing(&caught_up, &to), vec![]);
 }
