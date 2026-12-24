@@ -1484,9 +1484,10 @@ child. Its `workflow_hash` and `scope` are those of its own file.
   reset clears it, and not on a stage kept by a resume. A replay adds each `waiting` and `running` event that the state
   is ahead of, in order, for the current pass only, and a missing `waiting` event only for a stage that has
   `wait_ends_at`.
-- **The lock.** The workspace lock names the run at the top. A run is live when the lock names it or an ancestor of it,
-  so every rule of [Run, stage and check states](#run-stage-and-check-states) and of [Stopping a run](#stopping-a-run)
-  that asks whose lock it is reads a child run as held by the run at the top. Starting a child run takes no lock.
+- **The lock.** The workspace lock names the run at the top. A child run's owner is the owner of the run at the top:
+  while the lock is held, a reader only reads a child run, and each rule of [Run, stage and check
+  states](#run-stage-and-check-states) and of [Stopping a run](#stopping-a-run) that asks which run holds the lock reads
+  it as the run at the top. Starting a child run takes no lock.
 - **A dead owner.** A reader that settles a run whose owner is dead settles each of its `running` or `waiting` child runs
   first, deepest first, by the same rules, and then the run. A `uses` stage that was `running` or `waiting` is `blocked`
   with `SESSION_FAILED`, as any stage is, and the sweep ends the session groups that the child runs recorded.
@@ -1561,7 +1562,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   - in the first version, the `LOOP_TOO_LONG` row of the diagnostics table (the used workflow's worst case in the sum,
     the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses` and
     `with` cases;
-  - the `stage_fields` entry of `uses`, with `name`, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`
+  - the `stage_fields` entry of `uses`, with `name`, `name` as for the other kinds, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`
     left to the `used` view, sent only by a server whose build reads slice 7;
   - a `used` view on a stage, `{ name, scope, outcome, stage_count, params, asks_input, asks_review }` or `null` when the server cannot
     read the used workflow, where `scope` is `project`, `user` or `shipped`, as a run's state names the place, each param
@@ -1620,7 +1621,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 | `USES_TARGET_INVALID` | diagnostic   | The used workflow has an error diagnostic                                       |
 | `USES_CYCLE`          | diagnostic   | A chain of `uses` from the checked file returns to a workflow on it      |
 | `USES_TOO_DEEP`       | diagnostic   | A chain of `uses` has more than 3 levels below the checked file |
-| `CHILD_FAILED`        | stage reason | The child run halted, no blocked stage of it has a reason that halts at once, and the first blocked stage in file order has a reason that a loop repeats, or `LOOP_EXHAUSTED` (a grandchild's `CHILD_FAILED` included) |
+| `CHILD_FAILED`        | stage reason | The child run halted, no blocked stage of it has a reason that halts at once, and the first blocked stage in file order has a reason that a loop repeats, (a grandchild's `CHILD_FAILED` included) or `LOOP_EXHAUSTED` |
+| `child_run`           | route reason | `resumeRun` names a child run, as a reason of `cannot_resume`            |
 
 Reuse adds no exit code. A halted run, a child run's failure included, exits 1.
 
@@ -1783,7 +1785,8 @@ never emit `2`, which the CLI reserves, or `4`, which stays reserved for a user 
 project root for as long as it runs. The lock is close-on-exec, so a session or check that the run starts does not
 inherit it, and the kernel frees it when the owner's process ends. Whether an owner is alive means whether the lock is
 held. The lock file also holds the owner's PID, start time, run id and kind (`run` or `verify`, where a verify has no
-run id), for messages only, and nothing reads them to decide liveness. If a run's owner stops while the run is
+run id), for messages, and nothing reads them to decide liveness. The run id is also read by the stop rules and by
+the rule for a child run ([Reuse](#state-of-a-child-run)), to name which run holds the lock. If a run's owner stops while the run is
 `running`, the run reads as `halted` the next time anything in the workspace looks at it, by these rules:
 
 - A reader that finds the lock free takes it and reads the run state again. If the state still says `running`, the

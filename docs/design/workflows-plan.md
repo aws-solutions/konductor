@@ -1686,7 +1686,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   - stage kind: `uses` with `agent` (`STAGE_KIND_AMBIGUOUS` only), a number (`WRONG_TYPE`), `a/b`, `Library/x` and a name
     with `.yml` (`INVALID_NAME`), `library/x` and a bare name (clean);
   - keys: `prompt`, `prompt_file`, `typed_input` and, when slice 6 has shipped, `parallel` on a `uses` stage, and `with`
-    on an agent stage and on a `human_review` stage (`INVALID_VALUE`); `outcome`, `outputs`, `done_when` and the loop keys (clean);
+    on an agent stage, a `human_review` stage and a `human_input` stage (`INVALID_VALUE`); `outcome`, `outputs`, `done_when` and the loop keys (clean);
   - `with`: a list, a number value (`WRONG_TYPE`), a value of 4096 and of 4097 characters, a value with a line feed or a
     zero-width space, a lone reference (clean), a reference with text around it, an unknown reference, a reference to a
     later stage's output and one to this stage's own output (`INVALID_VALUE`), a key that breaks the param name pattern
@@ -1704,7 +1704,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 ### 7a2: Reaching other workflows
 
 - **Adds:** a way for the checker to read a workflow that the file may reach, through a resolver port beside
-  `WorkflowSource` that finds a name from a place and returns the place found, the bytes, the files it skipped and the
+  `WorkflowSource`, with a place type in the core crate that `Scope` of the adapters maps to, that finds a name from a
+  place and returns the place found, the bytes, the files it skipped and the
   found workflow's `WorkflowSource` for its prompt files, built in the adapters on a sibling of `Lookup::find_in` that
   starts at a place and goes farther; and the codes `USES_TARGET_MISSING`, `USES_TARGET_INVALID`, `USES_CYCLE` and
   `USES_TOO_DEEP`, one `USES_` code for a stage. A bare `uses` value in a shipped workflow is `USES_TARGET_MISSING`. The
@@ -1761,7 +1762,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   until 7g moves it, so the drift test counts each key once), and the four diagnostic codes, with the `LOOP_TOO_LONG` row (the used workflow's worst case in the
   sum, the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses`
   and `with` cases, under one contract minor version, and the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when
-  `STUB_BUILD` is 7. It adds a resolver from the place of the checked file and farther (a user root skips the project store),
+  `STUB_BUILD` is 7, and the `STUB_BUILD=7` paragraph and the `preview-slice-7` line for the `WC_SERVER_BIN` suite in
+  `workflow-canvas/README.md`. It adds a resolver from the place of the checked file and farther (a user root skips the project store),
   over the project store, then the user store, then the Library. The corpus
   test runs every case of `corpus-uses` against the stub loader. `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` and `with.<name>` rows and the skip list.
 - **Needs:** 7a3.
@@ -1932,8 +1934,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal`, and the `stage_fields` entry of `uses` has `name`, `uses` of type
   `name`, required, with the pattern of the spec and `max_length` 72, and `outcome`, with `with` left to the `used` view,
   sent only when the build reads slice 7. `CHILD_FAILED` joins `STAGE_REASONS`, which the drift test compares with the contract. The tests that compare a served `stage_fields` with that example keep only the kinds that the server under test serves
-  at its build: `servedFields` in `workflow-canvas/stub-api/test-support/harness.ts`, used by
-  `stub-api/http/workflow.test.ts`, and `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs`,
+  at its build: `servedFields`, which 7g adds to `workflow-canvas/stub-api/test-support/harness.ts` and
+  `stub-api/http/workflow.test.ts` uses at its lines that compare with `STAGE_FIELDS` and with the example, and
+  `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs`,
   which drops the `uses` kind until 7h. 7g adds both filters: the code of slice 5 had the same two for the gate kinds,
   and 5n removed them. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
   `uses` as an unknown kind moves to `run`.
@@ -2061,8 +2064,11 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   section and an example pair (`workflow-engine/examples/hello-reuse.yml`, `hello-review.yml` and a fake script), in the
   Markdown guide and in `tools/build-user-guide/html_workflow_edits.py`, and
   `docs/guides/your-first-workflow.md` (the slice list and the reuse line). It updates `cli/README.md`, `workflow-engine/README.md` (the `BUILD_SLICE`
-  paragraph), adds the canvas guide
-  screenshots, and removes the `preview-slice-7` feature, the stub setting, the CI steps that use them and the `stage_fields` filters of
+  paragraph), adds the sections Add a Workflow stage and Follow a child run to
+  `docs/user-guide/workflows/use-the-canvas.md` with their screenshots, removes the `STUB_BUILD=7` paragraph and the
+  `preview-slice-7` line from `workflow-canvas/README.md`, takes the next contract patch version with a paragraph that
+  says it changes descriptions only and that the server of this version reads the reuse keys of slice 7, with its
+  `openapi.test.ts` cases for the paragraph and `info.version`, and removes the `preview-slice-7` feature, the stub setting, the CI steps that use them and the `stage_fields` filters of
   `servedFields` and `contract_stage_fields`, changes the contract sentence on the slices a version reads, with its
   `openapi.test.ts` case, to name slice 7, so the release-binary test asserts the
   slice 7 build. It adds a line under `### Added` in `[Unreleased]` of `CHANGELOG.md` that says reuse is supported, and removes the design-docs line, and its `### Changed` heading when no other line is under it.
