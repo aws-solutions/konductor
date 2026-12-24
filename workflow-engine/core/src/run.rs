@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 
 use crate::events::stage_detail;
 use crate::json::{self, Json};
+use crate::limits::MAX_LOOP_ITERATIONS;
 use crate::ports::{Owner, ProcessGroup};
 use crate::result::Reason;
 use crate::time::{format_timestamp, is_run_id, parse_timestamp};
@@ -81,6 +82,69 @@ pub struct StageState {
     /// What blocked the stage, for a person, as [`stage_detail`] cleans it. Only a blocked stage has one, and only
     /// when the runner had a line for it.
     pub detail: Option<String>,
+    /// The number of the current or last pass of a stage in a loop body, from 1. A stage outside a body has 1.
+    pub iteration: u32,
+    /// The earlier passes of the stage, oldest first. Empty for a stage with no earlier pass.
+    pub passes: Vec<Pass>,
+}
+
+/// A pass of a stage that a loop repeated: its number and how it ended. `status` is `Passed` or `Blocked`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pass {
+    pub iteration: u32,
+    pub status: StageStatus,
+    /// What blocked the pass, as [`StageState::detail`] keeps it.
+    pub detail: Option<String>,
+}
+
+/// The most earlier passes a stage keeps: `max_iterations` is at most 20, and the current pass is not one of them.
+pub const MAX_KEPT_PASSES: usize = 19;
+
+impl Pass {
+    fn to_json(&self) -> Json {
+        let mut object = Json::object();
+        object.insert("iteration", Json::Number(u64::from(self.iteration)));
+        object.insert("status", Json::str(self.status.as_str()));
+        match self.status {
+            StageStatus::Blocked(reason) => {
+                object.insert("reason", Json::str(reason.as_str()));
+                object.insert(
+                    "detail",
+                    self.detail.as_deref().map_or(Json::Null, Json::str),
+                );
+            }
+            _ => {
+                object.insert("reason", Json::Null);
+                object.insert("detail", Json::Null);
+            }
+        }
+        object
+    }
+
+    /// A pass in a state document, or `None` for one that is not shaped as [`Pass::to_json`] writes it.
+    fn from_json(value: &Json) -> Option<Pass> {
+        let iteration = u32::try_from(value.get("iteration")?.as_u64()?).ok()?;
+        let status = match (value.get("status")?.as_str()?, value.get("reason")?) {
+            ("passed", Json::Null) => StageStatus::Passed,
+            ("blocked", reason) => StageStatus::Blocked(Reason::from_code(reason.as_str()?)?),
+            _ => return None,
+        };
+        let detail = match status {
+            StageStatus::Blocked(_) => value
+                .get("detail")
+                .and_then(Json::as_str)
+                .and_then(stage_detail),
+            _ => None,
+        };
+        // An earlier pass is below the last pass, which is at most the most passes of a loop.
+        (1..MAX_LOOP_ITERATIONS)
+            .contains(&iteration)
+            .then_some(Pass {
+                iteration,
+                status,
+                detail,
+            })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -172,6 +236,15 @@ impl Run {
                 if let Some(detail) = &stage.detail {
                     object.insert("detail", Json::str(detail));
                 }
+            }
+            // A stage outside a loop body, and a body stage on its first pass, have neither key. A reader takes them as
+            // pass 1 and no earlier pass.
+            if stage.iteration != 1 {
+                object.insert("iteration", Json::Number(u64::from(stage.iteration)));
+            }
+            if !stage.passes.is_empty() {
+                let passes = stage.passes.iter().map(Pass::to_json).collect();
+                object.insert("passes", Json::Array(passes));
             }
             stages.insert(&stage.name, object);
             if !stage.reported_outputs.is_empty() {
@@ -276,11 +349,31 @@ impl Run {
                     .and_then(stage_detail),
                 _ => None,
             };
+            // Both keys are optional. A value that cannot be read counts as none, so a damaged one never keeps its run from
+            // being read, and a list longer than a loop can make keeps its first entries.
+            let iteration = entry
+                .get("iteration")
+                .and_then(Json::as_u64)
+                .and_then(|n| u32::try_from(n).ok())
+                .filter(|n| (1..=MAX_LOOP_ITERATIONS).contains(n))
+                .unwrap_or(1);
+            let passes = entry
+                .get("passes")
+                .and_then(Json::as_array)
+                .map(|list| {
+                    list.iter()
+                        .filter_map(Pass::from_json)
+                        .take(MAX_KEPT_PASSES)
+                        .collect()
+                })
+                .unwrap_or_default();
             stages.push(StageState {
                 name: name.to_string(),
                 status,
                 reported_outputs,
                 detail,
+                iteration,
+                passes,
             });
         }
         let mut checks = BTreeMap::new();

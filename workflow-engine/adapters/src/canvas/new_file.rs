@@ -407,6 +407,8 @@ mod tests {
                 status: StageStatus::Running,
                 reported_outputs: Vec::new(),
                 detail: None,
+                iteration: 1,
+                passes: Vec::new(),
             }],
             checks: std::collections::BTreeMap::new(),
             owner: crate::process::current_owner(),

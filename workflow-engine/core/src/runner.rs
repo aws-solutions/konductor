@@ -13,8 +13,8 @@ use crate::checks::{gate_stage, CheckBudget, Project};
 use crate::events::{stage_detail, stage_file};
 use crate::evidence;
 use crate::limits::{
-    KEPT_STAGE_OUTPUT_RUNS, MAX_GOAL_CHARS, MAX_PARAM_CHARS, MAX_PROMPT_BYTES,
-    MAX_SESSION_OUTPUT_BYTES, OUTPUT_HASH_FILE_BYTES, STAGE_TIME_LIMIT_MS,
+    KEPT_STAGE_OUTPUT_RUNS, MAX_GOAL_CHARS, MAX_LOOP_PROMPT_BYTES, MAX_PARAM_CHARS,
+    MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES, OUTPUT_HASH_FILE_BYTES, STAGE_TIME_LIMIT_MS,
 };
 use crate::model::Workflow;
 use crate::ports::{
@@ -272,6 +272,11 @@ pub enum UsageError {
         stage: String,
         bytes: usize,
     },
+    /// The prompt of a stage in a loop body is over the limit that leaves room for the lines of a repeat.
+    LoopPromptTooLarge {
+        stage: String,
+        bytes: usize,
+    },
     PromptHasNul {
         stage: String,
     },
@@ -310,6 +315,9 @@ impl UsageError {
             }
             UsageError::PromptTooLarge { stage, bytes } => format!(
                 "The prompt of stage `{stage}` has {bytes} bytes, and the limit is {MAX_PROMPT_BYTES}."
+            ),
+            UsageError::LoopPromptTooLarge { stage, bytes } => format!(
+                "The prompt of stage `{stage}` has {bytes} bytes, and the limit for a stage in a loop is {MAX_LOOP_PROMPT_BYTES}."
             ),
             UsageError::PromptHasNul { stage } => {
                 format!("The prompt of stage `{stage}` would hold a NUL character.")
@@ -405,6 +413,13 @@ pub fn prepare(
         if prompt.contains('\0') {
             return Err(UsageError::PromptHasNul {
                 stage: stage.name.clone(),
+            });
+        }
+        // A stage in a loop body keeps room for the two lines of a repeat, so its limit is the lower one.
+        if workflow.in_loop_body(index) && prompt.len() > MAX_LOOP_PROMPT_BYTES {
+            return Err(UsageError::LoopPromptTooLarge {
+                stage: stage.name.clone(),
+                bytes: prompt.len(),
             });
         }
         if prompt.len() > MAX_PROMPT_BYTES {
@@ -763,6 +778,8 @@ fn begin(
                     status: StageStatus::Pending,
                     reported_outputs: Vec::new(),
                     detail: None,
+                    iteration: 1,
+                    passes: Vec::new(),
                 })
             })
             .collect(),

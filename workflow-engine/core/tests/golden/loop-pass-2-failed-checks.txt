@@ -1,0 +1,13 @@
+Goal: Goal.
+Workflow outcome: Done.
+
+You are stage 1 of 2: write.
+Earlier stages: none.
+Later stages: review (k-developer).
+Anything earlier stages produced is in the workspace files.
+All file paths are relative to the project root.
+Files this stage must write: src/feature.py.
+This is pass 2 of at most 4 through stages write to review.
+The last pass ended at stage review with CHECK_FAILED. Failed checks: review-clean, tests-pass.
+
+Write it.

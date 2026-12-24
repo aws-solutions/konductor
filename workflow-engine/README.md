@@ -155,8 +155,8 @@ each, and is held to the canvas stub's table of the same rows by `workflow-canva
   regular file in the run store checks, `state.json` included.
 - Each stage whose session ended with something to keep writes its prompt, what it streamed (assistant text and tool
   calls, on `claude`), its final message, standard error tail and notes, cleaned as best effort, to
-  `stages/<index>-<stage>.jsonl` in the run folder, through no link. A start removes `stages/` from all but the newest
-  20 runs.
+  `stages/<index>-<stage>.jsonl` in the run folder, through no link. A pass after the first of a stage in a loop body is
+  `stages/<index>-<stage>.<pass>.jsonl`. A start removes `stages/` from all but the newest 20 runs.
 
 **Console lines.** A harness gives the lines of a session to the hub (`run_events.rs`) through a console tap. The hub
 redacts, cuts and numbers them with the stored events and keeps them for a bounded time. A token of 20 or more letters,

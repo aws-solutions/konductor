@@ -198,6 +198,7 @@ fn event_json(run_id: &str, event: &Event, state: &FromState) -> Json {
         EventBody::StageState {
             stage,
             status: StageStatus::Passed,
+            ..
         } => {
             let paths = state.outputs.get(stage).map_or_else(Vec::new, |paths| {
                 paths.iter().map(|p| Json::str(p)).collect()
@@ -207,6 +208,7 @@ fn event_json(run_id: &str, event: &Event, state: &FromState) -> Json {
         EventBody::StageState {
             stage,
             status: StageStatus::Blocked(_),
+            ..
         } => {
             if let Some(detail) = state.details.get(stage) {
                 json.insert("detail", Json::str(detail));
@@ -491,6 +493,8 @@ mod tests {
                 status,
                 reported_outputs: values(reported),
                 detail: None,
+                iteration: 1,
+                passes: Vec::new(),
             }],
             checks: BTreeMap::new(),
             owner: workflow_core::ports::Owner {
@@ -559,6 +563,7 @@ mod tests {
             body: EventBody::StageState {
                 stage: format!("{seq:04}{}", "f".repeat(996)),
                 status: StageStatus::Running,
+                iteration: None,
             },
         };
         let served = event_json(&id, &filler(9999), &FromState::default())

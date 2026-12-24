@@ -1592,6 +1592,8 @@ mod outputs_tests {
             status,
             reported_outputs: reported.iter().map(|p| p.to_string()).collect(),
             detail: None,
+            iteration: 1,
+            passes: Vec::new(),
         }
     }
 
