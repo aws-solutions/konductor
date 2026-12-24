@@ -1396,7 +1396,7 @@ The runner runs a `uses` stage like this:
    as `child_run` before the child's first stage starts. Every rule of a run holds in the child run: its loops, its
    gates, its `done_when` checks, the limits of [Limits](#limits) and the exit codes of its stages.
 3. When the child run ends `passed`, the stage checks its declared outputs and runs its `done_when` checks, and passes or
-   blocks as any stage does. When it ends `halted`, the stage is `blocked` with the reason the table gives, and a run halts as
+   blocks as any stage does. When it ends `halted`, the stage is `blocked` with the reason the table gives (D146), and a run halts as
    any run with a blocked stage does. The `detail` is `Child <name> ended with <reason> at stage <stage>.`, where
    `<reason>` and `<stage>` are those of the blocked stage that sets the reason.
 
