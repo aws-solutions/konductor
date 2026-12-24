@@ -830,13 +830,18 @@ fn a_state_whose_workflow_is_not_a_name_gives_no_gate_though_a_file_there_hashes
         let f = signed_in();
         let run_id = start_at_gate(&f, REVIEW);
         fs::remove_file(kept_copy(&f, &run_id)).unwrap();
-        // A file at the place that the name would reach, with the bytes the run hashed.
-        fs::create_dir_all(f.project.path().join(".konductor/workflows/sub")).unwrap();
-        fs::write(
-            f.project.path().join(".konductor/workflows/sub/hello.yml"),
-            REVIEW,
-        )
-        .unwrap();
+        // A file at the place that the name would reach, with the bytes the run hashed, so that only the name stops it.
+        let reached = f
+            .project
+            .path()
+            .join(".konductor/workflows")
+            .join(match named {
+                "sub/hello" => "sub/hello.yml",
+                "../hello" => "../hello.yml",
+                _ => "hello.yml.yml",
+            });
+        fs::create_dir_all(reached.parent().unwrap()).unwrap();
+        fs::write(&reached, REVIEW).unwrap();
         record(&f, &run_id, |run| run.workflow = named.to_string());
         let gate = stage_of(&run_of(&f, &run_id), "approve");
         assert_eq!(
