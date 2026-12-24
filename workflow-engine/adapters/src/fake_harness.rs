@@ -46,7 +46,9 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::Arc;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use workflow_core::events::ConsoleTaps;
@@ -255,8 +257,8 @@ fn parse_gate_entry(value: &Json) -> Option<GateEntry> {
     })
 }
 
-/// The answers of a script to the gates of a run. A deferred gate has no person to wait for in this build, so it is
-/// blocked like one with no usable entry.
+/// The answers of a script to the gates of a run. A deferred gate is left to a person: a source with no person to ask
+/// blocks it like a gate with no usable entry.
 #[derive(Debug, Clone, Default)]
 pub struct ScriptAnswers {
     /// The bodies of each gate in pass order.
@@ -280,11 +282,15 @@ impl ScriptAnswers {
         let pass = usize::try_from(iteration.max(1) - 1).unwrap_or(usize::MAX);
         bodies.get(pass.min(bodies.len() - 1))
     }
+
+    /// Whether the entry for this pass hands the gate to a person.
+    pub fn defers(&self, stage: &str, iteration: u32) -> bool {
+        matches!(self.body(stage, iteration), Some(GateEntry::Defer))
+    }
 }
 
 impl GateAnswers for ScriptAnswers {
-    // shortcut: a `defer` entry is blocked as one with nobody to ask. Step 5g (the terminal) and 5j (the canvas route)
-    // give it a person to wait for.
+    // A `defer` entry is blocked here as one with nobody to ask. The terminal and the canvas route give it a person.
     fn open(&mut self, ask: &GateAsk<'_>) -> GateOpen {
         // The checks of the body of the route are the runner's: a refused answer is not usable there.
         match (ask.gate.kind, self.body(ask.stage, ask.iteration)) {
@@ -479,6 +485,8 @@ pub struct FakeHarness {
     root: Option<PathBuf>,
     stop: Option<StopCheck>,
     stop_poll: Duration,
+    /// Set by a signal. A session that has not started does not start, and one that waits ends as `Interrupted`.
+    interrupt: Option<Arc<AtomicBool>>,
     /// How many sessions of each stage have started, by stage name.
     started: BTreeMap<String, usize>,
 }
@@ -492,6 +500,7 @@ impl FakeHarness {
             root: None,
             stop: None,
             stop_poll: STOP_POLL,
+            interrupt: None,
             started: BTreeMap::new(),
         }
     }
@@ -518,6 +527,13 @@ impl FakeHarness {
         self
     }
 
+    /// The harness ends a session with `Interrupted` once `flag` is set, before it starts or while it waits. A run that
+    /// handles signals itself (one that asks at a terminal) gives it the flag the handler sets.
+    pub fn with_interrupt(mut self, flag: Arc<AtomicBool>) -> FakeHarness {
+        self.interrupt = Some(flag);
+        self
+    }
+
     /// Looks for a stop request every `poll` while a session waits. A test uses a short one.
     pub fn with_stop_poll(mut self, poll: Duration) -> FakeHarness {
         self.stop_poll = poll;
@@ -534,6 +550,12 @@ impl FakeHarness {
     pub fn with_root(mut self, root: impl Into<PathBuf>) -> FakeHarness {
         self.root = Some(root.into());
         self
+    }
+
+    fn interrupted(&self) -> bool {
+        self.interrupt
+            .as_deref()
+            .is_some_and(|flag| flag.load(Ordering::SeqCst))
     }
 
     /// Prints the lines of a session to its tap, and closes the tap.
@@ -559,13 +581,20 @@ impl Harness for FakeHarness {
             return ended(SessionEnd::NotStarted);
         };
         let entry = &entry;
+        if self.interrupted() {
+            return ended(SessionEnd::Interrupted);
+        }
         if self.stop.as_ref().is_some_and(StopCheck::look) {
             return ended(SessionEnd::Stopped);
         }
         if let Some(path) = &entry.wait_for {
             let stop = self.stop.as_ref().map(|check| (check, self.stop_poll));
-            match wait_for(path, session.time_limit_ms, stop) {
+            let interrupt = self.interrupt.as_deref();
+            match wait_for(path, session.time_limit_ms, stop, interrupt, self.stop_poll) {
                 Waited::Read => {}
+                Waited::Interrupted => {
+                    return ended(SessionEnd::Interrupted);
+                }
                 Waited::Stopped => {
                     return ended(SessionEnd::Stopped);
                 }
@@ -629,12 +658,19 @@ enum Waited {
     Failed,
     OutOfTime,
     Stopped,
+    Interrupted,
 }
 
 /// Reads `path` to its end, for at most `limit_ms` of real time. The read runs on its own thread, because opening a
 /// pipe blocks until a writer opens it. A thread still reading at the limit or at a stop is left behind and ends with
 /// the process. With a stop check, the wait comes back every `poll` to look at it.
-fn wait_for(path: &Path, limit_ms: u64, stop: Option<(&StopCheck, Duration)>) -> Waited {
+fn wait_for(
+    path: &Path,
+    limit_ms: u64,
+    stop: Option<(&StopCheck, Duration)>,
+    interrupt: Option<&AtomicBool>,
+    poll: Duration,
+) -> Waited {
     let (sender, receiver) = mpsc::channel();
     let path = path.to_path_buf();
     let spawned = std::thread::Builder::new()
@@ -650,11 +686,18 @@ fn wait_for(path: &Path, limit_ms: u64, stop: Option<(&StopCheck, Duration)>) ->
     let deadline = Instant::now() + Duration::from_millis(limit_ms);
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
-        let slice = stop.map_or(left, |(_, poll)| poll.min(left));
+        let slice = if stop.is_some() || interrupt.is_some() {
+            poll.min(left)
+        } else {
+            left
+        };
         match receiver.recv_timeout(slice) {
             Ok(true) => return Waited::Read,
             Ok(false) | Err(RecvTimeoutError::Disconnected) => return Waited::Failed,
             Err(RecvTimeoutError::Timeout) => {
+                if interrupt.is_some_and(|flag| flag.load(Ordering::SeqCst)) {
+                    return Waited::Interrupted;
+                }
                 if stop.is_some_and(|(check, _)| check.look()) {
                     return Waited::Stopped;
                 }

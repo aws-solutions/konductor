@@ -48,8 +48,9 @@ use workflow_adapters::{
     check_ports, config_folders, find_program, record_root, resolve_harness, scan_repo_config,
     AcpHarness, AcpKind, ClaudeHarness, FakeHarness, FileAgentCatalog, FileRunLock, FileRunStore,
     FileTrustStore, Found, HarnessChoice, InstalledFiles, KiroHarness, Library, Located, Lookup,
-    ProjectDir, Scope, Script, ShippedName, SimulatedClock, Skip, Skipped, StdTerminal, StopCheck,
-    StopMarker, SystemLauncher, FAKE_SCRIPT_ENV, NO_TIMEOUT_WARNING,
+    ProjectDir, Scope, Script, ScriptAnswers, ShippedName, SimulatedClock, Skip, Skipped,
+    StdTerminal, StopCheck, StopMarker, SystemLauncher, TerminalAnswers, FAKE_SCRIPT_ENV,
+    NO_TIMEOUT_WARNING,
 };
 use workflow_core::checks::Project;
 use workflow_core::events::ConsoleTaps;
@@ -57,7 +58,7 @@ use workflow_core::input::StageInputs;
 use workflow_core::json::Json;
 use workflow_core::ports::{AgentCatalog, Harness, RunLock, Runner, Terminal, TrustStore};
 use workflow_core::run::{Run, RunStatus, StageState, StageStatus};
-use workflow_core::runner::{execute, prepare, start, GuardedHarness, StartError};
+use workflow_core::runner::{execute_with_answers, prepare, start, GuardedHarness, StartError};
 use workflow_core::trust::{
     ambiguous_agents, decide, needs_trust, render_summary, trust_reasons, AmbiguousAgent,
     ConfigFile, SummaryInput, TrustInputs, UnreadableConfig, Verdict,
@@ -659,9 +660,6 @@ fn run_workflow(
         print_show(&checked, found.scope, &skipped, context.json, out, err);
         return EXIT_WORKFLOW_ERRORS;
     };
-    if workflow.has_gate() {
-        return usage_error(workflow_core::GATES_NOT_RUN, context, out, err);
-    }
     let params = match parse_params(&args.params) {
         Ok(params) => params,
         Err(message) => return usage_error(&message, context, out, err),
@@ -774,6 +772,21 @@ fn run_workflow(
     if let Err(code) = gate(context, &subject, args.trust.as_deref(), ports, out, err) {
         return code;
     }
+    // A gate asks a person at the terminal. The fake harness answers from its script and so needs no terminal.
+    let has_gate = prepared.workflow.has_gate();
+    if has_gate && script.is_none() && !ports.terminal.is_available() {
+        let first = prepared
+            .workflow
+            .stages
+            .iter()
+            .find(|stage| stage.gate.is_some())
+            .map_or("", |stage| stage.name.as_str());
+        let message = format!(
+            "The stage {first} waits for a person, but {}. Run the workflow in a terminal.",
+            cannot_ask_because(&*ports.terminal)
+        );
+        return usage_error(&message, context, out, err);
+    }
 
     let mut store = match FileRunStore::open(context.project_root) {
         Ok(store) => store,
@@ -784,11 +797,12 @@ fn run_workflow(
     // The wait of a gate takes real time here: only the time that the fake harness adds is simulated.
     let clock = Rc::new(SimulatedClock::sleeping());
     // From here on a Ctrl-C, SIGTERM or SIGHUP does not end this process by itself on a real harness: it ends the session's
-    // group through the launcher and halts the run. The fake harness starts no process, so it keeps the default.
+    // group through the launcher and halts the run. The fake harness starts no process, so it keeps the default, except
+    // in a run with a gate: the prompt reads the flag, and the fake harness ends its sessions when it is set.
     let interrupt = Arc::new(AtomicBool::new(false));
     // A `run` check starts a program on any harness, so it needs the handler too.
     let has_run_check = prepared.workflow.has_run_check();
-    if has_run_check || !matches!(choice, HarnessChoice::Fake { .. }) {
+    if has_gate || has_run_check || !matches!(choice, HarnessChoice::Fake { .. }) {
         if let Err(error) = flow_interrupt::watch(&interrupt) {
             let message =
                 format!("Interrupts cannot be handled, so the run was not started: {error}");
@@ -860,6 +874,7 @@ fn run_workflow(
     let stop = StopMarker::of_run(context.project_root, &run.run_id).check();
     let mut launcher = launcher.with_stop_check(stop.clone());
     let mut check_launcher = check_launcher.with_stop_check(stop.clone());
+    let answers_script = script.as_ref().map(ScriptAnswers::new);
     let mut inner = build_harness(
         &choice,
         script,
@@ -877,6 +892,7 @@ fn run_workflow(
         None,
         stop,
         None,
+        Some(Arc::clone(&interrupt)),
     );
     // The confirmation covers what was on disk when it was given. The runner reads the tool configuration files again
     // before each session, so an edit made while the summary was on screen, or by an earlier stage, does not run under
@@ -901,13 +917,15 @@ fn run_workflow(
         files: &mut files,
         checks: Some(check_ports(&mut check_launcher, &unchanged, &root_text)),
     };
-    let executed = execute(
+    let mut answers = TerminalAnswers::new(ports.terminal, answers_script, Arc::clone(&interrupt));
+    let executed = execute_with_answers(
         &mut run,
         &prepared,
         &mut harness,
         &*clock,
         &mut store,
         &mut project,
+        &mut answers,
         &mut report,
     );
     lock.release();
@@ -952,14 +970,19 @@ fn build_harness<'a>(
     console: Option<ConsoleTaps>,
     stop: StopCheck,
     input: Option<StageInputs>,
+    interrupt: Option<Arc<AtomicBool>>,
 ) -> Box<dyn Harness + 'a> {
     match script {
-        Some(script) => Box::new(
-            FakeHarness::new(script, Rc::clone(clock))
+        Some(script) => {
+            let fake = FakeHarness::new(script, Rc::clone(clock))
                 .with_console(console)
                 .with_root(project_root)
-                .with_stop_check(stop),
-        ),
+                .with_stop_check(stop);
+            Box::new(match interrupt {
+                Some(flag) => fake.with_interrupt(flag),
+                None => fake,
+            })
+        }
         None => {
             let cwd = project_root.to_string_lossy();
             let prefix = output::error_prefix(color, "konductor flow:");

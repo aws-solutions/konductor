@@ -13,9 +13,8 @@ use crate::checks::{gate_stage, gate_tail, CheckBudget, Project};
 use crate::events::{stage_detail, stage_file};
 use crate::evidence;
 use crate::limits::{
-    GATE_LOOK_MS, GATE_WAIT_MS, KEPT_STAGE_OUTPUT_RUNS, MAX_GATE_TEXT_CHARS, MAX_GOAL_CHARS,
-    MAX_LOOP_PROMPT_BYTES, MAX_PARAM_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES,
-    OUTPUT_HASH_FILE_BYTES, STAGE_TIME_LIMIT_MS,
+    GATE_WAIT_MS, KEPT_STAGE_OUTPUT_RUNS, MAX_GOAL_CHARS, MAX_LOOP_PROMPT_BYTES, MAX_PARAM_CHARS,
+    MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES, OUTPUT_HASH_FILE_BYTES, STAGE_TIME_LIMIT_MS,
 };
 use crate::model::{Gate, GateKind, OnExhausted, Stage, Workflow};
 use crate::ports::{
@@ -26,7 +25,7 @@ use crate::ports::{
 use crate::prompt::{rendered_runner_prompt, rendered_runner_prompt_in_pass, RepeatContext};
 use crate::report::quote;
 use crate::result::{parse_result, Reason, StageResult};
-use crate::rules::{code_points, is_param_name, is_refused_char};
+use crate::rules::{code_points, is_good_typed_text, is_param_name};
 use crate::run::{
     whole_second, CheckState, Pass, Run, RunStatus, StageState, StageStatus, MAX_KEPT_PASSES,
 };
@@ -1126,11 +1125,6 @@ pub fn execute_with_answers(
     store.write_state(&run.run_id, &run.to_text())
 }
 
-/// Whether a text may be typed at a gate: at most [`MAX_GATE_TEXT_CHARS`] characters, none that typed text refuses.
-fn text_is_good(text: &str) -> bool {
-    code_points(text) <= MAX_GATE_TEXT_CHARS && !text.chars().any(is_refused_char)
-}
-
 /// Whether an answer passes the checks of the body of the canvas route: a review takes a note only when it declares a
 /// note path, and an input takes one text for each of its questions and no other. Every text is within the limit and
 /// holds no character that typed text refuses.
@@ -1138,7 +1132,7 @@ fn answer_is_good(ask: &GateAsk<'_>, answer: &GateAnswer) -> bool {
     match (ask.gate.kind, answer) {
         (GateKind::Review, GateAnswer::Review { note, .. }) => match note {
             None => true,
-            Some(note) => !ask.outputs.is_empty() && text_is_good(note),
+            Some(note) => !ask.outputs.is_empty() && is_good_typed_text(note),
         },
         (GateKind::Input, GateAnswer::Input { answers }) => {
             answers.len() == ask.outputs.len()
@@ -1146,7 +1140,7 @@ fn answer_is_good(ask: &GateAsk<'_>, answer: &GateAnswer) -> bool {
                     .outputs
                     .iter()
                     .all(|(name, _)| answers.contains_key(name))
-                && answers.values().all(|text| text_is_good(text))
+                && answers.values().all(|text| is_good_typed_text(text))
         }
         _ => false,
     }
@@ -1154,6 +1148,8 @@ fn answer_is_good(ask: &GateAsk<'_>, answer: &GateAnswer) -> bool {
 
 /// What the person is told when a review is rejected.
 pub const REJECTED_DETAIL: &str = "Rejected by a person.";
+/// What a gate says when a signal ended its wait. It never repeats, as a session that a signal ended does not.
+pub const GATE_INTERRUPTED_DETAIL: &str = "A signal ended the wait for an answer.";
 /// What a stage blocked by the end of the wait of a gate says.
 pub const GATE_TIMEOUT_DETAIL: &str = "No answer in 60 minutes.";
 
@@ -1225,13 +1221,17 @@ fn ask_gate(
                 match answers.poll(&ask) {
                     GatePoll::Answer(answer) if answer_is_good(&ask, &answer) => break answer,
                     GatePoll::Closed => return Ok(Err(needs_person())),
+                    GatePoll::Interrupted => {
+                        let detail = Some(GATE_INTERRUPTED_DETAIL.to_string());
+                        return Ok(Err(Failure::of(Reason::SessionFailed, detail)));
+                    }
                     GatePoll::Answer(_) | GatePoll::Pending => {}
                 }
                 if clock.monotonic_ms().saturating_sub(started) >= GATE_WAIT_MS {
                     let detail = Some(GATE_TIMEOUT_DETAIL.to_string());
                     return Ok(Err(Failure::of(Reason::Timeout, detail)));
                 }
-                clock.pause(GATE_LOOK_MS);
+                clock.pause(answers.pause_ms());
             };
             // The run reads `running` again once the wait has ended, whatever the answer was.
             run.status = RunStatus::Running;

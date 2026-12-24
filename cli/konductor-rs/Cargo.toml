@@ -212,6 +212,11 @@ signal-hook = { version = "=0.4.6", default-features = false }
 # path dependency (not shared workspace membership) is the sharing
 # mechanism, matching konductor-telemetry above.
 telemetry-test-sink = { path = "../../shared/telemetry-test-sink" }
+# Pseudo terminals for the tests of the prompts of a gate (`tests/flow_gate_pty_e2e.rs`). The same version as the engine's.
+[target.'cfg(target_os = "linux")'.dev-dependencies.rustix]
+version = "=1.1.6"
+default-features = false
+features = ["event", "fs", "process", "pty", "std", "stdio", "termios"]
 
 # build.rs packs the built canvas page with synth's own packer
 # (src/cli/synth/package.rs), so it needs the same two crates at the same pins.

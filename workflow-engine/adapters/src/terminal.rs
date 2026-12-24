@@ -25,7 +25,7 @@ pub const DRAIN_WINDOW: Duration = Duration::from_millis(500);
 
 /// The most bytes of an answer that are read. A longer answer is cut, and is not a yes.
 #[cfg(unix)]
-const MAX_ANSWER: usize = 256;
+const MAX_ANSWER: usize = 4096;
 
 pub struct StdTerminal;
 
@@ -49,6 +49,10 @@ impl Terminal for StdTerminal {
         let mut err = std::io::stderr();
         let _ = write!(err, "{summary}\n{question}");
         let _ = err.flush();
+    }
+
+    fn drop_input_within(&mut self, window: Duration) -> bool {
+        drop_stdin_within(window)
     }
 
     fn discard_pending_input(&mut self) {
@@ -107,6 +111,11 @@ const TWO_TERMINALS: &str = "the input and the output are not the same terminal"
 /// Shown on the terminal after the drop, when something that was typed during it was thrown away.
 const INPUT_DROPPED_NOTE: &str = "What you typed a moment ago was ignored. Answer now: ";
 
+/// The line shown after input was dropped, for a caller that drops it in looks.
+pub(crate) fn input_dropped_note() -> &'static str {
+    INPUT_DROPPED_NOTE
+}
+
 /// Why the terminal of this process cannot be asked, once input and output are both terminals. A terminal that cannot
 /// be inspected counts as one that cannot be asked.
 #[cfg(unix)]
@@ -139,7 +148,29 @@ fn same_terminal<A: AsFd, B: AsFd>(a: A, b: B) -> bool {
 /// dropped.
 #[cfg(unix)]
 fn discard_stdin() -> bool {
+    clear_carry();
     discard_input(rustix::stdio::stdin(), DRAIN_WINDOW)
+}
+
+/// Drops the waiting input and what arrives in `window`, and the part of a line that was kept. `true` when something
+/// was dropped, including what was waiting before the call.
+#[cfg(unix)]
+fn drop_stdin_within(window: Duration) -> bool {
+    clear_carry();
+    drop_within(rustix::stdio::stdin(), window)
+}
+
+/// [`drop_stdin_within`] on `fd`.
+#[cfg(unix)]
+fn drop_within<Fd: AsFd + Copy>(fd: Fd, window: Duration) -> bool {
+    // shortcut: an unfinished line that is still being typed is flushed with no note, as the flush of the trust
+    // question does it. Only a finished line or a Ctrl-D chunk is seen. Upgrade when a terminal API reports the line
+    // buffer.
+    // The reads come before any flush. A count and then a flush would drop, with no note, a line that the terminal
+    // hands over between the two, which a pty does a moment after the line is written.
+    let dropped = drain_input(fd, window);
+    flush_input(fd);
+    dropped
 }
 
 #[cfg(unix)]
@@ -147,19 +178,67 @@ fn read_stdin_line() -> Option<String> {
     read_line(rustix::stdio::stdin())
 }
 
+/// The most bytes of a line that a terminal in line mode keeps: 4095 on Linux and 1023 on macOS.
+#[cfg(unix)]
+const TERMINAL_LINE_LIMIT: usize = if cfg!(target_os = "macos") {
+    1023
+} else {
+    4095
+};
+
+// The part of a line that an earlier look read and that has no line end: a Ctrl-D in the middle of a line hands the
+// typed part over, and the rest comes later. The next look goes on with it, so a question asked in short looks loses
+// nothing. It is cleared when the line ends and when the input is dropped.
+#[cfg(unix)]
+thread_local! {
+    static CARRY: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Forgets the part of a line that was kept, for input that is dropped.
+#[cfg(unix)]
+fn clear_carry() {
+    CARRY.with(|carry| carry.borrow_mut().clear());
+}
+
 #[cfg(unix)]
 fn read_stdin_within(limit: Duration, stop: &AtomicBool) -> Reply {
-    read_line_within(rustix::stdio::stdin(), limit, stop)
+    let mut line = CARRY.with(|carry| std::mem::take(&mut *carry.borrow_mut()));
+    let reply = match read_line_within_from(rustix::stdio::stdin(), limit, stop, &mut line) {
+        // A terminal in line mode keeps this many bytes of a line and drops the rest without saying so, so a line that
+        // long may have been cut, and what is left is not the answer that was typed.
+        Reply::Line(text) if text.len() >= TERMINAL_LINE_LIMIT => Reply::TooLong,
+        reply => reply,
+    };
+    if matches!(reply, Reply::TimedOut | Reply::Cancelled) {
+        CARRY.with(|carry| *carry.borrow_mut() = line);
+    }
+    reply
 }
 
 /// One line from `fd` within `limit`, looking at the stop flag while it waits. Every read is preceded by a wait with
 /// the time that is left, so a line that arrives in pieces (a `y`, a Ctrl-D that hands it over, and an Enter later)
 /// ends as TimedOut or Cancelled when the limit or the stop comes first, and never as a late Line.
-#[cfg(unix)]
+#[cfg(all(unix, test))]
 fn read_line_within<Fd: AsFd + Copy>(fd: Fd, limit: Duration, stop: &AtomicBool) -> Reply {
+    read_line_within_from(fd, limit, stop, &mut Vec::new())
+}
+
+/// [`read_line_within`] that goes on with the bytes already in `line`, and leaves in it what it read when the limit or
+/// the stop came first.
+#[cfg(unix)]
+fn read_line_within_from<Fd: AsFd + Copy>(
+    fd: Fd,
+    limit: Duration,
+    stop: &AtomicBool,
+    line: &mut Vec<u8>,
+) -> Reply {
     let deadline = Instant::now() + limit;
-    let mut line: Vec<u8> = Vec::new();
     let mut buffer = [0u8; MAX_ANSWER];
+    // A line that an earlier look cut at the size of an answer is still being dropped: it stays full, with no line end,
+    // until its tail reaches the Enter or the input ends, however many looks that takes.
+    if line.len() >= MAX_ANSWER && !line.contains(&b'\n') {
+        return drop_to_the_line_end_within(fd, deadline, stop, &mut buffer);
+    }
     loop {
         match wait_for_input(fd, deadline.saturating_duration_since(Instant::now()), stop) {
             Waited::Ready => {}
@@ -167,7 +246,7 @@ fn read_line_within<Fd: AsFd + Copy>(fd: Fd, limit: Duration, stop: &AtomicBool)
             Waited::Cancelled => return Reply::Cancelled,
             Waited::Closed => return Reply::End,
         }
-        match read_chunk(fd, &mut line, &mut buffer) {
+        match read_chunk(fd, line, &mut buffer) {
             Chunk::More => {}
             Chunk::Over => {
                 // A line cut at the size of an answer is declined whatever follows. Its tail is dropped with the same
@@ -177,7 +256,7 @@ fn read_line_within<Fd: AsFd + Copy>(fd: Fd, limit: Duration, stop: &AtomicBool)
                 if line.len() >= MAX_ANSWER && !line.contains(&b'\n') {
                     return drop_to_the_line_end_within(fd, deadline, stop, &mut buffer);
                 }
-                return match finish_line(fd, &line, &mut buffer) {
+                return match finish_line(fd, line, &mut buffer) {
                     Read::Line(line) => Reply::Line(line),
                     Read::TooLong => Reply::TooLong,
                     Read::Closed => Reply::End,
@@ -193,6 +272,11 @@ fn read_line_within<Fd: AsFd + Copy>(fd: Fd, limit: Duration, stop: &AtomicBool)
 #[cfg(not(unix))]
 fn terminal_problem() -> Option<&'static str> {
     Some(NO_TERMINAL)
+}
+
+#[cfg(not(unix))]
+fn drop_stdin_within(_: Duration) -> bool {
+    false
 }
 
 #[cfg(not(unix))]
@@ -430,7 +514,11 @@ fn finish_line<Fd: AsFd + Copy>(fd: Fd, line: &[u8], buffer: &mut [u8]) -> Read 
         .iter()
         .position(|byte| *byte == b'\n')
         .unwrap_or(line.len());
-    Read::Line(String::from_utf8_lossy(&line[..end]).into_owned())
+    // Bytes that are not text are not an answer: a replacement character would put other text in the file than was typed.
+    match String::from_utf8(line[..end].to_vec()) {
+        Ok(text) => Read::Line(text),
+        Err(_) => Read::TooLong,
+    }
 }
 
 /// Reads and drops bytes up to and including the next line end, or to the end of the input. What is left of a line
@@ -511,7 +599,7 @@ mod tests {
         #[test]
         fn the_rest_of_a_long_line_is_dropped_with_it() {
             let (reader, mut writer) = std::io::pipe().expect("pipe");
-            writer.write_all(&[b'y'; 300]).expect("write");
+            writer.write_all(&[b'y'; MAX_ANSWER + 44]).expect("write");
             writer.write_all(b"\n").expect("write");
             // The cut line is no answer, and its tail is gone.
             assert_eq!(read_line(&reader), None);
@@ -519,6 +607,75 @@ mod tests {
             // the long line is a line of its own, and the next read would return it.
             writer.write_all(b"q\n").expect("write");
             assert_eq!(read_line(&reader).as_deref(), Some("q"));
+        }
+
+        /// A line that comes in pieces across short looks is not cut: what an earlier look read goes on into the next.
+        #[test]
+        fn a_line_in_pieces_across_two_looks_is_one_line() {
+            let (reader, mut writer) = std::io::pipe().expect("pipe");
+            let stop = std::sync::atomic::AtomicBool::new(false);
+            let mut line = Vec::new();
+            writer.write_all(b"appr").expect("write");
+            let first = super::super::read_line_within_from(
+                &reader,
+                Duration::from_millis(60),
+                &stop,
+                &mut line,
+            );
+            assert_eq!(first, workflow_core::ports::Reply::TimedOut);
+            assert_eq!(line, b"appr");
+            writer.write_all(b"ove\n").expect("write");
+            let second = super::super::read_line_within_from(
+                &reader,
+                Duration::from_millis(60),
+                &stop,
+                &mut line,
+            );
+            assert_eq!(
+                second,
+                workflow_core::ports::Reply::Line("approve".to_string())
+            );
+        }
+
+        /// The tail of a line that was cut for its length is dropped across looks: what comes after the cut is never an
+        /// answer, even when the look that cut it ended first.
+        #[test]
+        fn the_tail_of_a_cut_line_is_dropped_across_looks() {
+            let (reader, mut writer) = std::io::pipe().expect("pipe");
+            let stop = std::sync::atomic::AtomicBool::new(false);
+            let mut line = Vec::new();
+            writer.write_all(&[b'a'; MAX_ANSWER]).expect("write");
+            let first = super::super::read_line_within_from(
+                &reader,
+                Duration::from_millis(60),
+                &stop,
+                &mut line,
+            );
+            assert_eq!(first, workflow_core::ports::Reply::TimedOut);
+            writer.write_all(b"approve\n").expect("write");
+            let second = super::super::read_line_within_from(
+                &reader,
+                Duration::from_millis(60),
+                &stop,
+                &mut line,
+            );
+            assert_eq!(second, workflow_core::ports::Reply::TooLong);
+        }
+
+        /// What an earlier look kept of a line does not answer a question that is asked later: dropping the input drops it.
+        #[test]
+        fn dropping_the_input_drops_the_kept_part_of_a_line() {
+            super::super::CARRY.with(|carry| *carry.borrow_mut() = b"y".to_vec());
+            super::super::clear_carry();
+            assert!(super::super::CARRY.with(|carry| carry.borrow().is_empty()));
+        }
+
+        /// Bytes that are not text are not an answer, and are not changed into other text.
+        #[test]
+        fn a_line_that_is_not_utf8_is_refused() {
+            let (reader, mut writer) = std::io::pipe().expect("pipe");
+            writer.write_all(b"caf\xe9\n").expect("write");
+            assert!(matches!(read_line_kind(&reader), Read::TooLong));
         }
 
         #[test]
@@ -619,7 +776,7 @@ mod tests {
         #[test]
         fn a_long_answer_is_cut_and_is_not_a_yes() {
             let (reader, mut writer) = std::io::pipe().expect("pipe");
-            writer.write_all(&[b'y'; 300]).expect("write");
+            writer.write_all(&[b'y'; MAX_ANSWER + 44]).expect("write");
             writer.write_all(b"\n").expect("write");
             let answer = read_line(&reader);
             assert_eq!(answer, None);
@@ -629,7 +786,7 @@ mod tests {
         #[test]
         fn a_long_answer_is_told_apart_from_the_end_of_the_input() {
             let (reader, mut writer) = std::io::pipe().expect("pipe");
-            writer.write_all(&[b'y'; 300]).expect("write");
+            writer.write_all(&[b'y'; MAX_ANSWER + 44]).expect("write");
             writer.write_all(b"\n").expect("write");
             assert!(matches!(read_line_kind(&reader), Read::TooLong));
             let (reader, mut writer) = std::io::pipe().expect("pipe");
@@ -677,7 +834,7 @@ mod tests {
         use std::time::{Duration, Instant};
         use workflow_core::ports::Reply;
 
-        use super::super::{flush_input, read_line_within, MAX_ANSWER};
+        use super::super::{drop_within, flush_input, read_line_within, MAX_ANSWER};
 
         /// A bound on the time a test may take, there only to end a hang. What the tests assert is the order of events.
         const HANG_GUARD: Duration = Duration::from_secs(10);
@@ -704,6 +861,25 @@ mod tests {
             );
             flush_input(&slave);
             assert!(!readable(&slave), "the flush dropped it");
+        }
+
+        /// A line typed just before the drop is counted, whenever the terminal hands it to the reader: the drop reads
+        /// what is there and what arrives before it flushes, so no finished line is flushed without a note. A pty hands
+        /// a written line over a moment later, which is the gap a count taken before a flush missed.
+        #[test]
+        fn a_line_typed_just_before_the_drop_is_always_counted() {
+            let (master, slave) = terminal();
+            for attempt in 0..50 {
+                rustix::io::write(&master, b"early\n").expect("type");
+                assert!(
+                    drop_within(&slave, Duration::from_millis(30)),
+                    "attempt {attempt}: the line was dropped with no note"
+                );
+                assert!(
+                    !readable(&slave),
+                    "attempt {attempt}: the line is still there"
+                );
+            }
         }
 
         /// A terminal in line mode, as the master that types into it and the slave that is read.

@@ -1162,6 +1162,7 @@ fn run_in_background(
         console,
         stop,
         Some(typed),
+        None,
     );
     // The runner reads the tool configuration files again before each session, as `flow run` does.
     let context = Context {

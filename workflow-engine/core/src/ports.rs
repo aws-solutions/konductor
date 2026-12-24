@@ -79,6 +79,8 @@ pub enum GatePoll {
     Answer(GateAnswer),
     /// The source of answers has closed, as input does at the end of a terminal's lines: nobody will answer.
     Closed,
+    /// A signal came while the person was being asked, so the run is ending, as it does when a signal comes in a session.
+    Interrupted,
 }
 
 /// What a source of answers does when a gate starts.
@@ -101,6 +103,12 @@ pub trait GateAnswers {
     /// Called every [`crate::limits::GATE_LOOK_MS`] while a gate waits: the answer, once there is one. The first good
     /// answer wins.
     fn poll(&mut self, ask: &GateAsk<'_>) -> GatePoll;
+
+    /// How long the runner pauses between two looks. A source whose `poll` already waits for part of the look takes
+    /// that part off, so a look comes every [`crate::limits::GATE_LOOK_MS`] in all.
+    fn pause_ms(&self) -> u64 {
+        crate::limits::GATE_LOOK_MS
+    }
 }
 
 /// No source of answers: every gate is blocked with `NEEDS_PERSON`.
@@ -703,6 +711,14 @@ pub trait Terminal {
     /// question was on screen cannot answer it. Called after `show` and before `read_answer`. This lowers the risk
     /// and does not remove it: input that is still on its way after the drop has ended can be read as the answer.
     fn discard_pending_input(&mut self);
+    /// Drops the input that is waiting and what arrives in the next `window`, and tells whether something that arrived
+    /// in the window was dropped. A caller that must look elsewhere between two waits (a stop request) drops in slices.
+    /// The default drops as [`Terminal::discard_pending_input`] does and says nothing was lost.
+    fn drop_input_within(&mut self, window: Duration) -> bool {
+        let _ = window;
+        self.discard_pending_input();
+        false
+    }
     /// Reads one line of the answer, without its line end. `None` when the input has ended or cannot be read.
     fn read_answer(&mut self) -> Option<String>;
 

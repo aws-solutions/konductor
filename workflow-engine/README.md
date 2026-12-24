@@ -321,8 +321,8 @@ of slices 1 to N, except the slices in `SKIPPED_SLICES`, which hold keys that no
 `UNKNOWN_KEY`. The message is plain, and the slice is in the `slice` field of the diagnostic. `BUILD_SLICE` is the slice
 of this build. To add a slice, raise `BUILD_SLICE` and add the code that reads its keys.
 The `preview-slice-5` cargo feature (core, adapters and the CLI) raises `BUILD_SLICE` to 5 and reads the gate keys
-(`human_review`, `human_input`). A release build leaves it off. With it on, `flow check` accepts a gate file, and `flow run`
-and the canvas refuse one until the runner serves gates.
+(`human_review`, `human_input`). A release build leaves it off. With it on, `flow check` accepts a gate file and `flow run` asks its gates at the terminal
+(`adapters/src/gate_terminal.rs`). The canvas refuses a gate file until its route answers gates.
 
 ## Reading agent definitions
 
