@@ -1398,19 +1398,20 @@ stages:
   canvas](#reuse-canvas).
 - **A used workflow checks clean.** `flow check` checks each used workflow, as the build checks any file. If it has an
   error diagnostic, the parent has `USES_TARGET_INVALID` at the `uses` value, and the message names the used workflow, the
-  code of its first error by position and the line, and no value from it. Each distinct used workflow is read and
-  checked once.
+  code of its first error by position and the line, and no value from it. Each distinct used workflow is read and its own diagnostics checked once; cycles and depth are found for each
+  chain that reaches it.
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
   `USES_TARGET_INVALID`. A stage with a `USES_` code, or whose `uses` value is not a valid name (`WRONG_TYPE` or
   `INVALID_NAME`), counts 1 for each pass in the worst case (`max_iterations` in a body). The `with` key
   rule (a param of the used workflow, not `goal`), the param rule above and the `human_input` and `human_review` reach
   rules are not checked for it. The shape, key-pattern, value and reference rules of `with` are checked.
-- **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow on the chain, the path of `uses` from the
-  checked file to the workflow being read, is `USES_CYCLE`, at its `uses` value, and reports no other `USES_` code. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at
-  the `uses` value of A's stage. The
-  used workflow is not checked further, and the stage counts as the rule above says. A workflow is told apart by its place
-  and name. A chain of `uses` has at most 3 levels below the checked file, so a stage whose used workflow
-  already has a chain of 3 or more levels below it is `USES_TOO_DEEP`, at its `uses` value. A level counts only a target that resolves.
+- **Cycles and depth.** A workflow is told apart by its place and name. A level is one `uses` step to a target that
+  resolves, and the chain is the path of `uses` from the checked file to the workflow being read. A `uses` stage whose
+  used workflow reaches, through `uses`, a workflow on its chain is `USES_CYCLE`, at its `uses` value, and reports no
+  other `USES_` code. A chain of `uses` has at most 3 levels below the checked file, so a stage whose used workflow
+  already has a chain of 3 or more levels below it is `USES_TOO_DEEP`, at its `uses` value. In either case the used
+  workflow is not checked further, and the stage counts as the rule above says. A chain A to B to C to D is clean, and
+  A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
 - **A run has a worst case, with its children.** The worst case of [Load rules](#load-rules) counts a `uses` stage as the worst
   case of its used workflow: that file's own sum, its own `uses` stages included. Inside a body it is multiplied by the
   `max_iterations` of the loop, as an agent stage is. A total over 100

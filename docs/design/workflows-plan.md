@@ -1848,11 +1848,15 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   the files of each place, and its result `<case>/root.json` inside the folder. It starts with a case for each rule of 7a, 7a1, 7a2 and 7a3 except a skipped file (a link, a file over its size limit, a name
   that is not UTF-8), whose cases are engine unit tests only because the stub's store holds no files to skip, and `workflow-engine/adapters/tests/corpus.rs` reads
   `corpus-uses/` too, a folder case through a resolver over its place folders, and its every-code test counts the folder.
-  The resolver of a folder case finds `root.yml` as the project workflow `root`.
+  The resolver of a folder case finds `root.yml` as the project workflow `root`. 7a3 also adds the spec's example pair as the
+  project fixture `cli/konductor-rs/tests/fixtures/reuse/.konductor/workflows/`, with `ship-feature.yml` and
+  `review-code.yml` as the spec writes them: the fixture of every later demo and test that names `ship-feature` or
+  `review-code`.
 - **Needs:** 7a2.
 - **Tests:** unit, one for each rule and code of the spec, each with its position:
   - a workflow reached twice is read and checked once;
-  - the resolution cases of 7a2 through `flow check`, each one that finds nothing giving `USES_TARGET_MISSING`;
+  - the resolution cases of 7a2 through `flow check`, each one that finds nothing giving `USES_TARGET_MISSING`, and the
+    skipped file in front of a shipped one with the message that names `library/<name>`;
   - `USES_TARGET_INVALID` with the first code by position and its line in the message and no value from the file.
 - **Demo:** `flow check` on a file whose `uses` names a missing workflow prints `USES_TARGET_MISSING`.
 
@@ -1864,6 +1868,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   check, and the corpus gains a case for each rule.
 - **Needs:** 7a3.
 - **Tests:** unit, each with its position:
+  - one workflow reached at two depths (A to X, and A to B to C to X to Y), whose depth is found for each chain;
   - `USES_CYCLE` for a self use, a two-file cycle, a three-file cycle and a chain that enters a cycle without being on it
     (A to B to C to B), and one whose cycle starts below the used workflow (A to B to C to D to C, `USES_CYCLE` at A's
     stage and no `USES_TOO_DEEP`, with a `corpus-uses` case), reported at the stage in the checked file that enters it, with no other `USES_` code beside it,
