@@ -546,13 +546,12 @@ export function setNotePath(
   const stage = draft.stages.find((candidate) => candidate.id === stageId);
   if (!stage) return draft;
   const outputs = stage.outputs ?? [];
+  // A review with more outputs than its one note path is refused by the check, and the panel cannot show the others.
+  if (outputs.length > 1) return draft;
   if (path === '') {
     return outputs.length === 0
       ? draft
-      : change(draft, stageId, {
-          outputs: outputs.slice(1),
-          noteName: outputs[0]!.name,
-        });
+      : change(draft, stageId, { outputs: [], noteName: outputs[0]!.name });
   }
   if (outputs.length > 0) {
     return change(draft, stageId, {

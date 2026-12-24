@@ -363,7 +363,8 @@ export function StageNode({ id, data }: NodeProps<FlowNode<StageGraphNode>>) {
         </span>
       )}
       <SequenceIn joinable={movable} />
-      <DataIn quiet={data.readOnly === true} />
+      {/* A gate has no prompt to read a data link, so it takes none. */}
+      <DataIn quiet={data.readOnly === true || data.gate !== undefined} />
       <DataOut quiet={data.readOnly === true} />
       {/* The step is in the node's accessible name, so the badge is a
           visual repeat of it rather than a second thing to read. */}

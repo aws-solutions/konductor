@@ -498,9 +498,11 @@ function viewStageOf(
   if (!isObject(value)) throw new ApiError(BAD_REPLY, 200);
   const name = textOrFail(value.name);
   const kind = textOrFail(value.kind);
-  // A stage that waits for a person has no agent: its instruction is under the key of its kind.
-  if (isGate(kind)) textOrFail(value[kind]);
-  else textOrFail(value.agent);
+  // A stage that waits for a person has no agent: its instruction, when the file has one, is under the key of its
+  // kind, as `parse.ts` reads it.
+  if (isGate(kind)) {
+    if (value[kind] !== undefined) textOrFail(value[kind]);
+  } else textOrFail(value.agent);
   const range = value.range;
   if (
     !isObject(range) ||

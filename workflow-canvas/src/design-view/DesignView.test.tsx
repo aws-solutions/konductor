@@ -39,6 +39,7 @@ import {
 } from '../test-support/fixtures';
 import { BLANK_OUTCOME } from '../designer/core/outcome-text';
 import { NO_OUTCOME } from '../graph';
+import { DATA_IN_HINT } from '../canvas/port-hints';
 import { DesignView, type StageFieldsByKind } from './DesignView';
 import { FINDINGS_PER_PAGE, FINDINGS_SHOWN_MOST } from './findings';
 
@@ -4061,6 +4062,12 @@ describe('DesignView, gates in the file', () => {
   it('offers no data link into a gate, which has no prompt to read it', async () => {
     drawn({ document: GATES, stageFields: GATE_FIELDS });
     await settle();
+    expect(
+      card('approve').querySelector(`[title="${DATA_IN_HINT}"]`),
+    ).toBeNull();
+    expect(
+      card('draft').querySelector(`[title="${DATA_IN_HINT}"]`),
+    ).not.toBeNull();
     await pick('draft');
 
     expect(
