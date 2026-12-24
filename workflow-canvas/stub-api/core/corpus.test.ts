@@ -62,8 +62,7 @@ describe('the shared corpus', () => {
   });
 });
 
-// The loop cases, which both loaders check at slice 4. The Rust loader reads
-// them with the `preview-slice-4` feature.
+// The loop cases, in a folder of their own, which the Rust loader checks too.
 const LOOP_DIR = fileURLToPath(
   new URL('../../api/corpus-loops/', import.meta.url),
 );

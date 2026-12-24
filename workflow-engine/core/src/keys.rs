@@ -38,12 +38,6 @@ impl fmt::Display for Slice {
 }
 
 /// Which slice this build is. Raising it is how a slice ships.
-#[cfg(not(feature = "preview-slice-4"))]
-pub const BUILD_SLICE: Slice = Slice::step(3, 'a');
-
-/// With the `preview-slice-4` feature the build is slice 4, so the loop keys can be tested before the canvas can edit
-/// them. No release build enables the feature.
-#[cfg(feature = "preview-slice-4")]
 pub const BUILD_SLICE: Slice = Slice::whole(4);
 
 /// The slices that a build skips even when its slice is at or above them, because no engine code or canvas control

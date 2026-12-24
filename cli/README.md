@@ -1180,9 +1180,9 @@ directory or anything bigger is treated as not there, and a link is never follow
   given the stage prompt, and the stage passes when the session exits 0 and its final message ends with a valid
   `KONDUCTOR_RESULT {"status": "success", "outputs": [...]}` line. Otherwise the stage is `blocked` with a reason
   (`RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`, `SESSION_FAILED` or `TIMEOUT`), the run is
-  `halted`, and the later stages stay `pending`. A stage that declares `outputs` also needs each file new or changed
-  since before its session: a file that is not there, or is a link, a folder or a pipe, is `OUTPUT_MISSING`, and one
-  with the same size, time and content is `OUTPUT_UNCHANGED`. The file that blocked the stage is named on standard
+  `halted` unless the stage ends a loop (below), and the later stages stay `pending`. A stage that declares `outputs`
+  also needs each file new or changed since before its session: a file that is not there, or is a link, a folder or
+  a pipe, is `OUTPUT_MISSING`, and one with the same size, time and content is `OUTPUT_UNCHANGED`. The file that blocked the stage is named on standard
   error and in the state as its `detail`. An output path may not go through a link, so a repo with `docs -> ../shared`
   must declare the real path. A file over 16 MiB, or past 64 MiB of outputs in one stage, is judged by its size and
   time only. A reference such as `{run.topic}` or `{plan.design}` in a prompt is filled in from the params of the
@@ -1197,9 +1197,22 @@ directory or anything bigger is treated as not there, and a link is never follow
   the run halts, and the check and the last 20 lines of its output are on standard error, with secret-looking values
   shown as `(not shown)`. That is best effort: it can miss a secret that does not look like one. The blocked stage
   keeps the same text as its `detail` in the state, at most 4096 bytes. A workflow with a `run` check asks for your
-  confirmation in every scope, and the summary shows the whole command.
-  Where there is no `timeout` or `gtimeout` program, the limit of a check lasts only while this command runs, and a
-  warning says so. `--goal` sets the goal, at most 2048 characters, and without it the workflow's default goal is
+  confirmation in every scope, and the summary shows the whole command. Where there is no `timeout` or `gtimeout`
+  program, the limit of a check lasts only while this command runs, and a warning says so.
+
+  A stage with `on_fail` ends a loop: when it is blocked with `RESULT_MISSING`, `RESULT_INVALID`, `RESULT_FAILURE`,
+  `OUTPUT_MISSING`, `OUTPUT_UNCHANGED` or `CHECK_FAILED` from checks that ran and failed, and has passes left, the run
+  does not halt. It goes back to the stage `on_fail` names and runs the stages from there again, each with two lines
+  in its prompt that say which pass it is and why the last one failed. Its `max_iterations` (2 to 20, default 3)
+  caps the passes. When its last pass fails for one of those reasons, the stage is `blocked` with `LOOP_EXHAUSTED`,
+  and its `detail` starts with
+  `Last pass ended with <reason>.`; `on_exhausted: halt` (the default) halts the run there, and `continue` runs the
+  later stages, and the run still ends `halted` with exit code `1`. `SESSION_FAILED`, `TIMEOUT`, `STOPPED` and
+  a check that cannot start never repeat. Each pass keeps its stage record, `stages/<index>-<stage>.<k>.jsonl` from
+  pass 2 on, and the state keeps the earlier passes of each stage under `passes`. A halted run of a loop can have more
+  than one `blocked` stage.
+
+  `--goal` sets the goal, at most 2048 characters, and without it the workflow's default goal is
   used. A
   `--goal` that is empty or only white space is a usage error, and so is a rendered stage prompt over 100 KiB.
   `--param name=value` gives a param that the workflow declares, once for each param. A param left out takes its
@@ -1208,7 +1221,8 @@ directory or anything bigger is treated as not there, and a link is never follow
   value or prompt that holds a NUL character are usage errors. The limit is in characters, and one command-line
   argument is limited by the system (about 128 KiB), so a longer value needs the canvas. A rendered stage prompt is
   refused past 102,400 bytes (100 KiB), and that cap counts bytes where the param limit counts characters, so a param
-  that a prompt names leaves less room for the rest of that prompt. In the review workflow every stage that names
+  that a prompt names leaves less room for the rest of that prompt. A stage inside a loop is refused past 94,208
+  bytes, which keeps room for the two lines of a repeat. In the review workflow every stage that names
   `diff_input` names it once: a `diff_input` of up to 65536 characters is accepted, and ASCII text of that length fits in every
   stage. Text with accents, CJK or emoji takes two to four bytes a character, so it can reach the byte cap first, at
   about 99,000 bytes of diff. A long `pr_url` or `output_file` takes room from the same cap. A message names a param

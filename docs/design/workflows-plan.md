@@ -238,7 +238,7 @@ canvas step that changes one of them changes this list.
 - **The history list, the stage detail, the progress strip and the console pane are part of the Run view.** The console
   has lines to show only when the server serves events, which a real server does after [1h](#1h-run-events), and then
   only for Kiro, because the `claude -p` json output has no live lines.
-- **Keys the page reads, and keys it does not use yet.** The contract is at 1.40.0. Version 1.28.0 (#296) added `kiro-cli-acp` and `claude-acp` to
+- **Keys the page reads, and keys it does not use yet.** The contract is at 1.40.1. Version 1.28.0 (#296) added `kiro-cli-acp` and `claude-acp` to
   `Harness`, 1.29.0 (#640) the wait of `startRun` while `flow view` asks a person for trust and the codes `trust_pending`
   and `trust_declined`, 1.30.0 (#637) the code `no_workflow_open` and a session with no `root`, 1.31.0 (#656) a `detail` on a blocked stage
   and on the `stage_state` event that blocks it, 1.32.0 (#658) `params` on a run read through `getRun`, 1.33.0 (#663) a `startRun` of the `library/<name>` of a ready

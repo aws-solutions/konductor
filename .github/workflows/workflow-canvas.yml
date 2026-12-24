@@ -91,9 +91,6 @@ jobs:
       - name: Stub API (also part of Test, run alone for a clear label)
         run: npm run test:stub
 
-      - name: Stub API at slice 4, the loop cases
-        run: KONDUCTOR_BUILD_SLICE=4 npx vitest run stub-api/http/loops.test.ts
-
       - name: Build
         run: npm run build
 

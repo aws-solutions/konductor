@@ -19,7 +19,6 @@ import { WorkflowApi } from '../core/workflow-api.ts';
 import { DEFAULT_PORT, LOOPBACK, originOf } from '../address.ts';
 import { dispatch, type Dispatcher } from './dispatch.ts';
 import { errorReply, faultReply, send } from './respond.ts';
-import type { Slice } from '../core/keys.ts';
 import { buildRoutes } from './routes.ts';
 import { SessionGate } from './session.ts';
 import { newRunSuffix, newSecret, systemClock, timerPause } from './system.ts';
@@ -62,8 +61,6 @@ export interface StubOptions {
    * fast the harness ends a run.
    */
   hold?: boolean;
-  /** The slice the stub's checks read. Only the test harness sets it. */
-  build?: Slice;
 }
 
 export interface RunningStub {
@@ -91,7 +88,6 @@ export async function startStub(
     clock,
     library: options.library,
     agents: options.agents,
-    ...(options.build === undefined ? {} : { build: options.build }),
     store: new WorkflowStore(options.files ?? SAMPLE_FILES),
     userStore: new WorkflowStore(options.userFiles ?? SAMPLE_USER_FILES),
     projectRoot:

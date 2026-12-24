@@ -12,9 +12,9 @@ reference.
 
 ## [Unreleased]
 
-### Changed
+### Added
 
-- Design docs specify workflow loops (`on_fail`, `max_iterations`, `on_exhausted`). This build does not run them.
+- Workflows support loops: `on_fail` sends a failed stage back to an earlier one, up to `max_iterations` passes, and the canvas edits and shows them.
 
 ## [2.2.1] - 2026-12-17
 

@@ -32,8 +32,6 @@ const stubServer = (target: ApiTarget): WebServer => ({
   env: {
     STUB_PORT: String(portOf(target.origin)),
     STUB_LAUNCH_CODE,
-    // The loop tests save the loop keys, which only a build at slice 4 reads.
-    KONDUCTOR_BUILD_SLICE: '4',
   },
   // The stub answers 401 here until a session exists, which counts as up.
   url: `${target.origin}/api/workflow`,

@@ -321,10 +321,6 @@ of slices 1 to N, except the slices in `SKIPPED_SLICES`, which hold keys that no
 `UNKNOWN_KEY`. The message is plain, and the slice is in the `slice` field of the diagnostic. `BUILD_SLICE` is the slice
 of this build. To add a slice, raise `BUILD_SLICE` and add the code that reads its keys.
 
-The `preview-slice-4` feature of `workflow-core` (forwarded by `workflow-adapters` and by the CLI crate) makes the build
-slice 4, so the loop keys can be tested before the canvas can edit them: `cargo test --features
-preview-slice-4`. The CI job runs the tests both ways. No release build enables the feature.
-
 ## Reading agent definitions
 
 The trust summary of `konductor flow` shows what the harness lets an agent run without asking, and for that the adapters

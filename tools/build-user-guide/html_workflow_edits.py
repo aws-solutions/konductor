@@ -14,11 +14,13 @@ result, and those entries' results already include these edits.
 import json
 
 # The Markdown links the screenshots by a path outside docs/, which GitHub Pages does
-# not serve. shortcut: pinned to a main commit that holds these PNGs, so the pictures
-# do not move when the e2e captures are retaken. Re-pin when the guide's captures change.
+# not serve. shortcut: pinned to a commit that holds these PNGs, so the pictures do not
+# move when the e2e captures are retaken. The loop and Library captures of this release
+# are not on main, so this is the commit of the release PR that took them. Re-pin to a
+# main commit once it merges.
 _SHOTS = (
     "https://raw.githubusercontent.com/aws-solutions/konductor/"
-    "81d86cac210e515a869855c907288ac96d779d12/workflow-canvas/e2e/screenshots/"
+    "37c7146d62b1985a8f9f293f45caad654567cda2/workflow-canvas/e2e/screenshots/"
 )
 
 
@@ -49,7 +51,7 @@ _WORKFLOWS = _page(
         _sec("wf-words", "The words", "The words", h1="WORD", h2="WHAT IT IS", rows=[
             {"k": "Recipe", "v": "A YAML file that lists stages. The command line and the file paths call it a workflow."},
             {"k": "Stage", "v": "One step of a recipe. Each stage hands its prompt to one Konductor agent, in a fresh session."},
-            {"k": "Run", "v": "One pass through a recipe. Stages run one after the other. A blocked stage halts the run."},
+            {"k": "Run", "v": "One start of a recipe, from its first stage, or the stage a resume starts at, to its end. Stages run one after the other. A blocked stage halts the run, unless a loop sends the run back."},
             {"k": "Goal and params", "v": "What you give a run when you start it. The goal says what the run should achieve. Params are the other values the recipe asks for."},
             {"k": "Trust", "v": "Your approval of a recipe before it runs. Konductor asks again when the recipe text changes."},
             {"k": "Library", "v": "The recipes that ship inside konductor. You name one as library/<name>."},
@@ -87,6 +89,23 @@ _WORKFLOWS = _page(
                       "Verify. konductor flow verify <run-id> runs the recipe's checks again, once, and prints passed, failed or unverified (the recipe has no check).",
                       "Resume. A halted run can be picked up again from the canvas only. See Resume a halted run on Use the canvas."],
              note="The run id is the name of the run's folder in .konductor/runs/."),
+        _sec("wf-loops", "Loops", "Loops",
+             paras=["A loop sends the run back to an earlier stage when a stage fails, and runs the stages in between again, up to a limit. Set the keys on the stage that judges the work, such as a review:"],
+             h1="KEY", h2="WHAT IT DOES", rows=[
+                 {"k": "on_fail", "v": "The stage to go back to: this stage or an earlier one."},
+                 {"k": "max_iterations", "v": "The most passes, the first one included, from 2 to 20. It defaults to 3."},
+                 {"k": "on_exhausted", "v": "What happens when the last pass fails. halt, the default, ends the run. continue runs the later stages, and the run still ends halted."},
+             ],
+             codeLang="YAML",
+             code="  - name: review\n    agent: k-quality-assurance\n    outputs:\n      review: REVIEW.md\n    done_when: [review-passes]\n    on_fail: write\n    max_iterations: 3\n    on_exhausted: halt",
+             bullets=["workflow-engine/examples/hello-loop.yml writes a README section and reviews it, and goes back to write until the review passes. The stage above is its review.",
+                      "A pass fails when the stage gives no valid result or its result says failure, a declared output is missing or unchanged, or a done_when check fails. A failed session, a timeout, a stop and a check that cannot start end the run at once, with no repeat.",
+                      "Only a failure of the stage with on_fail sends the run back. Any other stage of the loop halts the run when it is blocked, as outside a loop.",
+                      "Each later pass gets two lines in its prompt: which pass it is, and why the last one failed.",
+                      "A loop that runs out of passes leaves its stage blocked with LOOP_EXHAUSTED, and the run exits 1.",
+                      "Loops do not nest or share a stage, and a run can start at most 100 sessions. flow check reports a file that breaks either rule.",
+                      "To watch one repeat with no AI, copy hello-loop.yml into .konductor/workflows/ of a new, empty git project and hello-loop.fake.json into its root, then run there: konductor flow run hello-loop --harness fake --fake-script hello-loop.fake.json"],
+             note="The canvas edits the three keys too. See Draw a loop on Use the canvas."),
         _sec("wf-paths", "Where things are kept", "Where things are kept", h1="PATH", h2="WHAT IT HOLDS", rows=[
             {"k": ".konductor/workflows/<name>.yml", "v": "Recipes of this project"},
             {"k": "~/.konductor/workflows/<name>.yml", "v": "Your recipes for all projects"},
@@ -105,7 +124,7 @@ _WORKFLOWS = _page(
         ], note="The CLI reference has the codes of every command."),
         _sec("wf-later", "Not in this build", "Not in this build",
              paras=["This build does not have the items below. flow check reports each key it does not read as NOT_SUPPORTED_BY_THIS_BUILD."],
-             bullets=["loops (on_fail, max_iterations)", "human gates (human_review, human_input)", "parallel stages (parallel)",
+             bullets=["human gates (human_review, human_input)", "parallel stages (parallel)",
                       "one recipe that uses another (uses)", "a model for each stage (model)", "resume from the terminal"],
              note="Next: Use the canvas."),
     ],
@@ -148,6 +167,11 @@ _CANVAS = _page(
                       "The pill next to Save says whether you have changes to save, such as Unsaved changes or Saved.",
                       "Save writes the file."],
              imgs=[_img("next-design.png", "The Design view")]),
+        _sec("cv-loop", "Draw a loop", "Draw a loop",
+             paras=["Pick the stage that judges the work, such as a review, and set on_fail in the side panel to the stage the run goes back to. max_iterations and on_exhausted turn on then; leave them alone to keep the defaults, 3 passes and halt. A dashed edge runs from the stage back to the one it names, with the most passes on it. Set on_fail to None to take all three keys out. Loops, on the Workflows page, says what each key does.",
+                    "In a run, a stage of the loop says which pass it is on, such as pass 2 of 3, and lists its earlier passes with the reason each one failed. Pick a pass under Kept output to read what that pass gave back."],
+             imgs=[_img("next-design-loop.png", "A loop in Design"),
+                   _img("next-run-loop.png", "The passes of a loop in a run")]),
         _sec("cv-run", "Run a recipe", "Run a recipe",
              paras=["Press Run in the page header. A panel opens with a Goal box and a box for each param the recipe asks for. Defaults are filled in. Press Run in the panel to start."],
              imgs=[_img("next-run-params.png", "The Run panel with its params")],
@@ -407,7 +431,7 @@ WORKFLOW_EDITS = [
      '        { k: "RFC 2119", v:'),
     ("glossary: Run",
      '        { k: "Runtime", v: "The program that executes',
-     '        { k: "Run", v: "One pass through a recipe. Its state is kept in .konductor/runs/<run-id>/." },\n'
+     '        { k: "Run", v: "One start of a recipe, from its first stage, or the stage a resume starts at, to its end. Its state is kept in .konductor/runs/<run-id>/." },\n'
      '        { k: "Runtime", v: "The program that executes'),
     ("glossary: Stage",
      '        { k: "STRIDE", v:',

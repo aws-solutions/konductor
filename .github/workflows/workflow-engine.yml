@@ -58,14 +58,8 @@ jobs:
       - name: Lint
         run: cargo clippy --all-targets --locked -- -D warnings
 
-      - name: Lint with the loop keys
-        run: cargo clippy --all-targets --locked --all-features -- -D warnings
-
       - name: Test
         run: cargo test --locked
-
-      - name: Test with the loop keys
-        run: cargo test --locked --all-features
 
   minimum-rust-version:
     name: Test (Rust 1.89)
@@ -108,10 +102,6 @@ jobs:
 
       - name: Lint
         run: make lint
-
-      - name: Check with the loop keys
-        working-directory: cli/konductor-rs
-        run: cargo check --locked --features preview-slice-4
 
       - name: Test
         # Skips the same intermittent test as validate-pr.yml, for the same reason: it

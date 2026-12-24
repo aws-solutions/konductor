@@ -191,14 +191,11 @@ fn the_files_of_the_corpus_match_each_other() {
     assert!(listed.is_subset(&cases), "a listed divergence has no .yml");
 }
 
-/// The loop cases: the loop keys are read only by a build with the `preview-slice-4` feature, so they sit in a folder
-/// of their own. Only this loader reads it until the stub reads the loop keys.
-#[cfg(feature = "preview-slice-4")]
+/// The loop cases, in a folder of their own, which the stub's corpus test reads too.
 fn loop_corpus_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../workflow-canvas/api/corpus-loops")
 }
 
-#[cfg(feature = "preview-slice-4")]
 #[test]
 fn every_loop_case_gives_its_expected_result() {
     let update = std::env::var_os("UPDATE_CORPUS").is_some();
@@ -235,9 +232,6 @@ fn every_loop_case_gives_its_expected_result() {
 /// A loop code is raised by a case of the loop folder, and every other code by a case of the main folder.
 #[test]
 fn every_diagnostic_code_is_in_the_corpus() {
-    #[cfg(not(feature = "preview-slice-4"))]
-    let folders = [corpus_dir()];
-    #[cfg(feature = "preview-slice-4")]
     let folders = [corpus_dir(), loop_corpus_dir()];
     let mut seen = std::collections::BTreeSet::new();
     for entry in folders.iter().flat_map(|dir| fs::read_dir(dir).unwrap()) {
@@ -253,10 +247,6 @@ fn every_diagnostic_code_is_in_the_corpus() {
         }
     }
     for code in workflow_core::Code::ALL {
-        let is_loop = code.as_str().starts_with("LOOP_");
-        if is_loop && !cfg!(feature = "preview-slice-4") {
-            continue;
-        }
         assert!(
             seen.contains(code.as_str()),
             "no case has {}",

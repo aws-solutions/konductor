@@ -513,8 +513,7 @@ fn a_build_skips_the_slices_of_the_list_even_when_it_is_past_them() {
     assert!(is_honored(Slice::step(3, 'a'), at_four));
 }
 
-#[cfg(not(feature = "preview-slice-4"))]
 #[test]
-fn a_build_without_the_preview_feature_is_slice_3a() {
-    assert_eq!(BUILD_SLICE, Slice::step(3, 'a'));
+fn this_build_is_slice_4() {
+    assert_eq!(BUILD_SLICE, Slice::whole(4));
 }

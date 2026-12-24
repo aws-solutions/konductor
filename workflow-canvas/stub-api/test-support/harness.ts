@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
 import { afterEach, beforeEach } from 'vitest';
-import { buildSliceOf } from '../build-slice.ts';
-import type { Slice } from '../core/keys.ts';
 import {
   startStub,
   type RunningStub,
@@ -32,21 +30,11 @@ export interface TestStub {
   release(): Promise<void>;
 }
 
-/**
- * The slice the stub's checks read: `KONDUCTOR_BUILD_SLICE` when it is set,
- * which only this harness reads, or the build's own. A real server reads the
- * slice its binary was built with.
- */
-export function testBuild(): Slice {
-  return buildSliceOf(process.env);
-}
-
 /** Starts a stub whose clock and run ids the test controls. */
 export async function openStub(options: StubOptions = {}): Promise<TestStub> {
   if (SERVER_BIN) return openRealServer(SERVER_BIN, options);
   const clock = new FakeClock();
   const stub = await startStub({
-    build: testBuild(),
     port: 0,
     launchCode: LAUNCH_CODE,
     clock,

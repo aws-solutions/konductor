@@ -74,8 +74,6 @@ export interface WorkflowApiOptions {
   library?: readonly ShippedWorkflow[];
   /** The agents the server has, which `listAgents` reports. */
   agents?: readonly Agent[];
-  /** The slice the checks read. The default is the build's own. */
-  build?: Slice;
 }
 
 /**
@@ -125,7 +123,7 @@ export class WorkflowApi {
     this.behavior = options.behavior ?? {};
     this.library = options.library ?? SHIPPED_LIBRARY;
     this.agents = options.agents ?? AGENTS;
-    this.build = options.build ?? BUILD_SLICE;
+    this.build = BUILD_SLICE;
     const startHash =
       this.root === undefined
         ? undefined

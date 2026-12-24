@@ -19,15 +19,16 @@ machine.
 3. [The Library](#the-library)
 4. [Make a new recipe](#make-a-new-recipe)
 5. [Edit in Design](#edit-in-design)
-6. [Run a recipe](#run-a-recipe)
-7. [Trust, when you press Run](#trust-when-you-press-run)
-8. [Watch a run](#watch-a-run)
-9. [Type to a stage](#type-to-a-stage)
-10. [Stop a run](#stop-a-run)
-11. [Past runs](#past-runs)
-12. [Resume a halted run](#resume-a-halted-run)
-13. [On a remote host](#on-a-remote-host)
-14. [Keep it safe](#keep-it-safe)
+6. [Draw a loop](#draw-a-loop)
+7. [Run a recipe](#run-a-recipe)
+8. [Trust, when you press Run](#trust-when-you-press-run)
+9. [Watch a run](#watch-a-run)
+10. [Type to a stage](#type-to-a-stage)
+11. [Stop a run](#stop-a-run)
+12. [Past runs](#past-runs)
+13. [Resume a halted run](#resume-a-halted-run)
+14. [On a remote host](#on-a-remote-host)
+15. [Keep it safe](#keep-it-safe)
 
 ---
 
@@ -101,6 +102,22 @@ Design shows the recipe as cards, one per stage, in run order.
 - The **YAML** tab shows the file as text, and you can edit it there too.
 - The pill next to **Save** says whether you have changes to save, such as **Unsaved changes** or **Saved**.
 - **Save** writes the file.
+
+---
+
+## Draw a loop
+
+![A loop in Design](../../../workflow-canvas/e2e/screenshots/next-design-loop.png)
+
+Pick the stage that judges the work, such as a review, and set **on_fail** in the side panel to the stage the run
+goes back to. **max_iterations** and **on_exhausted** turn on then; leave them alone to keep the defaults, 3 passes
+and `halt`. A dashed edge runs from the stage back to the one it names, with the most passes on it. Set **on_fail**
+to **None** to take all three keys out. [Loops](README.md#loops) says what each key does.
+
+![The passes of a loop in a run](../../../workflow-canvas/e2e/screenshots/next-run-loop.png)
+
+In a run, a stage of the loop says which pass it is on, such as **pass 2 of 3**, and lists its earlier passes with
+the reason each one failed. Pick a pass under **Kept output** to read what that pass gave back.
 
 ---
 

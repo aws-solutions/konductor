@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Workflow canvas API
-  version: 1.40.0
+  version: 1.40.1
   license:
     name: Apache-2.0
     identifier: Apache-2.0
@@ -235,6 +235,9 @@ info:
     without the repeat, and its sweep of a run that stopped after a blocked
     tail would block the next stage. Versions are not mixed on one workspace
     while a run that repeated exists.
+    Version 1.40.1 changes descriptions only: the server of this version
+    reads the loop keys of slice 4, so the loop parts of 1.40.0 hold in every
+    build of it. A client that sends no loop key gets the same answers.
 
     **Conventions**
 
@@ -639,9 +642,7 @@ info:
     appears twice in one mapping is an error, not a case of the last one
     winning. The text is a mapping with the keys below and no others. A key
     belongs to a slice, a unit of delivery of the workflow format. This version
-    reads the keys of slices 1, 2 and 3a. It also describes the loop keys of
-    slice 4, which a build reads only when it is at slice 4. Any other build
-    reports them with `NOT_SUPPORTED_BY_THIS_BUILD`.
+    reads the keys of slices 1, 2, 3a and 4.
 
     | Key                       | Required                | Value                                                                                         | Slice |
     | ------------------------- | ----------------------- | --------------------------------------------------------------------------------------------- | ----- |

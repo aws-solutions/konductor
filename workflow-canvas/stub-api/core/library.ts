@@ -134,7 +134,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
     summary: 'Turn requirements into a reviewed design document.',
     status: 'planned',
     waits:
-      'The recipe needs multi-turn human input, approval and revision gates, a maker-checker loop and a capped adversarial loop.',
+      'The recipe needs multi-turn human input, and approval and revision gates.',
   },
   {
     name: 'library/k-e2e-test-generation',
@@ -160,7 +160,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Take a feature from codebase analysis through design, implementation, review and tests.',
     status: 'planned',
     waits:
-      'The recipe needs a user-only start, calls to other workflows, human gates, fix loops, per-feature conditions and parallel stages, durable session state, and a way to hold a run to the files it may change (#543).',
+      'The recipe needs a user-only start, calls to other workflows, human gates, per-feature conditions and parallel stages, durable session state, and a way to hold a run to the files it may change (#543).',
   },
   {
     name: 'library/k-light-ui-testing',
@@ -178,7 +178,7 @@ export const SHIPPED_LIBRARY: readonly ShippedWorkflow[] = [
       'Turn requirements and design notes into a spec: requirements, design and tasks.',
     status: 'planned',
     waits:
-      'The recipe needs a human approval with a capped revise loop at each of its three steps, a choice of path and order, and a Kiro-native handoff that can resume.',
+      'The recipe needs a human approval at each of its three steps, a choice of path and order, and a Kiro-native handoff that can resume.',
   },
 ];
 

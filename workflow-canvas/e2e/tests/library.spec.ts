@@ -103,7 +103,7 @@ test('lists a planned workflow under Upcoming with its reason and no buttons', a
   await expect(canvas.page.getByText(PLANNED)).toBeVisible();
   await expect(
     canvas.page.getByText(
-      'The recipe needs multi-turn human input, approval and revision gates, a maker-checker loop and a capped adversarial loop.',
+      'The recipe needs multi-turn human input, and approval and revision gates.',
     ),
   ).toBeVisible();
   await expect(
