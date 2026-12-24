@@ -35,6 +35,12 @@ async function runLoop(
 }
 
 test('draws the back edge of the loop with its passes', async ({ page }) => {
+  // The stub is shared by every spec file of a worker and keeps its runs. With
+  // one listed, the Run tab draws that run's own copy, which has no loop, so
+  // this test lists none and the tab draws the file.
+  await page.route('**/api/runs', (route) =>
+    route.fulfill({ json: { runs: [] } }),
+  );
   await serveLoop(page);
   const canvas = await openWith(page, []);
   const edge = page.locator('.wf-back-edge');
