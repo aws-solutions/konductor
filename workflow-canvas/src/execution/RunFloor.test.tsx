@@ -574,6 +574,61 @@ describe('RunFloor', () => {
     },
   );
 
+  it('asks for an answer again once the form reads a gate that a stage the run gave as unknown now has', async () => {
+    const waiting = applyRunEvents(startFollowing(['draft', 'review']), [
+      { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+      {
+        seq: 2,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: '2026-10-24T05:12:05Z',
+      },
+    ]);
+    const run = {
+      ...waiting,
+      stages: waiting.stages.map((stage) =>
+        stage.name === 'review' ? { ...stage, kind: 'unknown' } : stage,
+      ),
+    };
+    const readRunState = vi.fn(() =>
+      Promise.resolve({
+        ok: true,
+        state: {
+          stages: {
+            review: {
+              kind: 'human_review',
+              waiting: true,
+              waitEndsAt: Date.parse('2026-10-24T05:12:05Z'),
+              answerOpen: true,
+              instruction: 'Look.',
+            },
+          },
+        },
+      } as never),
+    );
+    render(
+      floor(run, {
+        gate: {
+          answer: vi.fn(() => Promise.resolve()),
+          readRunState,
+          scheduler: { wait: () => new Promise(() => undefined) },
+        },
+      }),
+    );
+    expect(screen.getByTestId('attention-notice').textContent).toContain(
+      'this page has no form for it',
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('attention-notice').textContent).toContain(
+        'open the gate',
+      ),
+    );
+    expect(screen.getByTestId('run-gate-approve')).toBeTruthy();
+  });
+
   it('keeps what was typed at a gate while another stage is open', () => {
     const waiting = applyRunEvents(startFollowing(['draft', 'review']), [
       { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },

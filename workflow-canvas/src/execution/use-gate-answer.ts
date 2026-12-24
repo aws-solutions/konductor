@@ -87,6 +87,8 @@ export function useGateAnswer({
   setSendRef.current = setSend;
   const sendRef = useRef(send);
   sendRef.current = send;
+  const stageKindRef = useRef(stage.kind);
+  stageKindRef.current = stage.kind;
 
   useEffect(() => {
     if (known || runId === undefined) return;
@@ -115,8 +117,11 @@ export function useGateAnswer({
             if (of.instruction !== undefined) {
               if (!signal.aborted) {
                 setRead({ key, value: of });
-                // A gate that the server can check after all is the form again.
-                if (sendRef.current.kind === 'unverified') {
+                // A gate that the server can check after all is the form again, which the floor is told too.
+                if (
+                  sendRef.current.kind === 'unverified' ||
+                  stageKindRef.current === UNVERIFIED_KIND
+                ) {
                   setSendRef.current({ kind: 'idle' });
                 }
               }
