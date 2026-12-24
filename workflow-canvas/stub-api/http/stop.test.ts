@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { expectContract, expectError } from '../test-support/contract.ts';
-import { useStub, type TestStub, AGENT_KIND } from '../test-support/harness.ts';
+import { useStub, type TestStub } from '../test-support/harness.ts';
 
 const STOP = '/api/runs/{id}/stop';
 const GOAL = { params: { goal: 'Add a greeting to the README' } };
@@ -98,13 +98,13 @@ describe('POST /api/runs/{id}/stop', () => {
     expect(ended.status).toBe('halted');
     expect(ended.exit_code).toBe(1);
     expect(ended.stages['draft']).toEqual({
-      ...AGENT_KIND,
+      kind: 'agent',
       status: 'blocked',
       reason: 'STOPPED',
       outputs: [],
     });
     expect(ended.stages['review']).toEqual({
-      ...AGENT_KIND,
+      kind: 'agent',
       status: 'pending',
       outputs: [],
     });

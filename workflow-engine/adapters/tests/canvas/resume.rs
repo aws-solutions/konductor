@@ -637,10 +637,11 @@ fn resumerun_of_a_library_run_without_a_run_check_needs_no_trust() {
     );
 }
 
-/// A kept copy that holds a gate is refused, as a start refuses it, so no gate reaches the runner.
+/// A kept copy that holds a gate is resumed as a start of it is: the stages before the start are kept, and the gate
+/// waits for an answer again.
 #[cfg(feature = "preview-slice-5")]
 #[test]
-fn resumerun_refuses_a_kept_copy_that_holds_a_gate() {
+fn resumerun_of_a_kept_copy_that_holds_a_gate_asks_the_gate_again() {
     let _serial = one_at_a_time();
     let f = signed_in();
     let old = halted_at_review(&f, HELLO);
@@ -655,11 +656,32 @@ fn resumerun_refuses_a_kept_copy_that_holds_a_gate() {
     fs::write(&state, run.to_text()).unwrap();
     fs::write(state_path(&f, &old, "workflow.yml"), &gate).unwrap();
     write_root(&f, &gate);
+    trust(&f);
     let reply = resume(&f, &old, "{}");
+    assert_eq!(reply.status, 202, "{}", reply.body);
+    let new_id = reply
+        .json()
+        .get("run_id")
+        .and_then(Json::as_str)
+        .unwrap()
+        .to_string();
+    let run = wait_for_status(&f, &new_id, "waiting");
+    let stage = |name: &str| {
+        run.get("stages")
+            .and_then(|s| s.get(name))
+            .cloned()
+            .unwrap()
+    };
     assert_eq!(
-        (reply.status, reply.code().as_str()),
-        (422, "not_available"),
-        "{}",
-        reply.body
+        stage("write").get("status").and_then(Json::as_str),
+        Some("passed")
+    );
+    assert_eq!(
+        stage("review").get("status").and_then(Json::as_str),
+        Some("waiting")
+    );
+    assert_eq!(
+        stage("review").get("kind").and_then(Json::as_str),
+        Some("human_review")
     );
 }

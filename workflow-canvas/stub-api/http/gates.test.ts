@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { STAGE_FIELDS } from '../core/fields.ts';
 import { DEFAULT_STAGE_MS } from '../core/runs.ts';
+import { GATED_WORKFLOW, SAMPLE_FILES } from '../core/sample.ts';
 import type { Run, RunEvent } from '../core/model.ts';
 import { expectContract, expectError } from '../test-support/contract.ts';
 import { useStub, type TestStub } from '../test-support/harness.ts';
@@ -258,6 +259,8 @@ describe('a gate that waits', () => {
     const runId = await waiting(stub());
     const stopped = await stub().client.post(`/api/runs/${runId}/stop`, {});
     expect(stopped.status).toBe(202);
+    // The server ends the wait at its next look, which moving time waits for.
+    stub().clock.advance(DEFAULT_STAGE_MS);
     const run = await runOf(stub(), runId);
     expect(run.status).toBe('halted');
     expect(run.stages['approve']).toMatchObject({
@@ -283,6 +286,8 @@ describe('a gate that waits', () => {
     const resumed = await stub().client.post(`/api/runs/${runId}/resume`, {});
     expect(resumed.status).toBe(202);
     const newId = (resumed.body as { run_id: string }).run_id;
+    // The new run starts at the gate, which asks at once on the stub and in a moment on the real server.
+    stub().clock.advance(DEFAULT_STAGE_MS);
     const run = await runOf(stub(), newId);
     expect(run.stages['write']).toMatchObject({ status: 'passed' });
     expect(run.stages['write']).not.toHaveProperty('wait_ends_at');
@@ -392,6 +397,18 @@ describe('the answer route', () => {
     expect(good.status).toBe(200);
   });
 
+  it('is 413 for a body over 256 KiB, which is read no further, and keeps waiting', async () => {
+    const runId = await waiting(stub());
+    const reply = await answer(stub(), runId, 'approve', {
+      decision: 'approve',
+      note: 'x'.repeat(300 * 1024),
+    });
+    expectError(reply, 413, 'too_large');
+    expect((await runOf(stub(), runId)).stages['approve']?.status).toBe(
+      'waiting',
+    );
+  });
+
   it('asks for the token, its own Host and Origin, and a POST', async () => {
     const runId = await waiting(stub());
     const path = `/api/runs/${runId}/stages/approve/answer`;
@@ -430,7 +447,7 @@ describe('a human_input gate', () => {
   const stub = useStub(options(INPUT));
 
   it('shows its questions in file order, and takes one text for each', async () => {
-    const runId = await start(stub());
+    const runId = await waiting(stub());
     const run = await runOf(stub(), runId);
     expect(run.status).toBe('waiting');
     expect(run.stages['scope']).toMatchObject({
@@ -453,7 +470,7 @@ describe('a human_input gate', () => {
   });
 
   it('is 404 and then 422 for an answers map that holds no question, as the order of the checks says', async () => {
-    const runId = await start(stub());
+    const runId = await waiting(stub());
     expectError(
       await answer(stub(), '20260101-0000-zzzzz', 'scope', { answers: {} }),
       404,
@@ -467,7 +484,7 @@ describe('a human_input gate', () => {
   });
 
   it('is 422 for a missing question, an unknown one and a refused text', async () => {
-    const runId = await start(stub());
+    const runId = await waiting(stub());
     for (const body of [
       { answers: { area: 'the cli' } },
       { answers: { area: 'a', limit: 'b', extra: 'c' } },
@@ -591,7 +608,11 @@ describe('a gate in a run that another program started', () => {
 });
 
 describe('a stub at slice 5 with the gated workflow of STUB_WORKFLOW=gated', () => {
-  const stub = useStub({ build: '5' as const, root: 'gated' });
+  const stub = useStub({
+    build: '5' as const,
+    root: 'gated',
+    files: { ...SAMPLE_FILES, gated: GATED_WORKFLOW },
+  });
 
   it('runs it to the gate and takes the answer, as the README says', async () => {
     const runId = await start(stub());

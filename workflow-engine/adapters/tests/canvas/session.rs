@@ -88,7 +88,7 @@ fn the_session_says_which_server_it_is_what_it_serves_and_its_limits() {
 }
 
 /// What the server answers on each operation of the contract that it serves, with the method and path.
-const SERVED: [(&str, &str, &str); 20] = [
+const SERVED: [(&str, &str, &str); 21] = [
     ("createSession", "POST", "/api/session"),
     ("getWorkflow", "GET", "/api/workflow"),
     ("saveWorkflow", "PUT", "/api/workflow"),
@@ -117,6 +117,11 @@ const SERVED: [(&str, &str, &str); 20] = [
         "sendStageInput",
         "POST",
         "/api/runs/20261024-0412-a7b3c/stages/write/input",
+    ),
+    (
+        "answerStage",
+        "POST",
+        "/api/runs/20261024-0412-a7b3c/stages/write/answer",
     ),
     ("listAgents", "GET", "/api/agents"),
     ("listRuns", "GET", "/api/runs"),

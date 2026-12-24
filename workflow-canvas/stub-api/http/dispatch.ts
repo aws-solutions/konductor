@@ -35,13 +35,17 @@ export async function dispatch(
   if (!operation) return methodNotAllowed(match.route);
   requireOwnOrigin(req, host, method);
   if (operation.secured) session.authorize(req.headers.authorization);
-  const body = method === 'GET' ? undefined : await readBody(req);
+  const body =
+    method === 'GET' ? undefined : await readBody(req, operation.maxBody);
   return operation.handle({ query, params: match.params, body });
 }
 
-async function readBody(req: IncomingMessage): Promise<unknown> {
+async function readBody(
+  req: IncomingMessage,
+  limit?: number,
+): Promise<unknown> {
   requireJsonContentType(req);
-  return readJsonBody(req);
+  return readJsonBody(req, limit);
 }
 
 // The request target is a path and a query; the fragment never arrives.

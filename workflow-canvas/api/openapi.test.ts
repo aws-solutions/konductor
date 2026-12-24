@@ -1586,6 +1586,7 @@ describe('workflow canvas API contract', () => {
       expect(stage['required']).not.toContain('output_bytes');
       expect(
         valueMatchesSchema(stage, {
+          kind: 'agent',
           status: 'passed',
           outputs: [],
           output_bytes: 60,
@@ -1807,7 +1808,11 @@ describe('workflow canvas API contract', () => {
         /A run state that holds more than 256 paths for a stage, or a path of more than 1024 bytes \(bytes, not characters\), is cut when it is served: the first 256 paths are kept and the longer path is left out\./,
       );
       const stage = schema('RunStage');
-      const passed = (outputs: string[]) => ({ status: 'passed', outputs });
+      const passed = (outputs: string[]) => ({
+        kind: 'agent',
+        status: 'passed',
+        outputs,
+      });
       const names = (count: number) =>
         Array.from({ length: count }, (_, n) => `f${n}.md`);
       expect(valueMatchesSchema(stage, passed(names(256)))).toBe(true);
@@ -1819,16 +1824,30 @@ describe('workflow canvas API contract', () => {
     it('gives every stage of a run outputs, and empty ones unless the stage passed', () => {
       const stage = schema('RunStage');
       const ok = [
-        { status: 'passed', outputs: ['DESIGN.md', 'docs/NOTES.md'] },
-        { status: 'running', outputs: [] },
-        { status: 'blocked', reason: 'OUTPUT_MISSING', outputs: [] },
+        {
+          kind: 'agent',
+          status: 'passed',
+          outputs: ['DESIGN.md', 'docs/NOTES.md'],
+        },
+        { kind: 'agent', status: 'running', outputs: [] },
+        {
+          kind: 'agent',
+          status: 'blocked',
+          reason: 'OUTPUT_MISSING',
+          outputs: [],
+        },
       ];
       const bad = [
-        { status: 'passed' },
-        { status: 'running', outputs: ['DESIGN.md'] },
-        { status: 'blocked', reason: 'OUTPUT_MISSING', outputs: ['DESIGN.md'] },
-        { status: 'pending', outputs: ['DESIGN.md'] },
-        { status: 'passed', outputs: [1] },
+        { kind: 'agent', status: 'passed' },
+        { kind: 'agent', status: 'running', outputs: ['DESIGN.md'] },
+        {
+          kind: 'agent',
+          status: 'blocked',
+          reason: 'OUTPUT_MISSING',
+          outputs: ['DESIGN.md'],
+        },
+        { kind: 'agent', status: 'pending', outputs: ['DESIGN.md'] },
+        { kind: 'agent', status: 'passed', outputs: [1] },
       ];
       for (const value of ok) {
         expect(valueMatchesSchema(stage, value), JSON.stringify(value)).toBe(
@@ -1884,7 +1903,11 @@ describe('workflow canvas API contract', () => {
         type: 'stage_state',
         stage: 'write',
       };
-      const blocked = { status: 'blocked', reason: 'OUTPUT_MISSING' };
+      const blocked = {
+        kind: 'agent',
+        status: 'blocked',
+        reason: 'OUTPUT_MISSING',
+      };
       const detail = 'DESIGN.md: not there';
       const cases: [Schema, object, boolean][] = [
         [stage, { ...blocked, outputs: [], detail }, true],
@@ -1892,8 +1915,16 @@ describe('workflow canvas API contract', () => {
         [stage, { ...blocked, outputs: [], detail: 'x'.repeat(4096) }, true],
         [stage, { ...blocked, outputs: [], detail: 'x'.repeat(4097) }, false],
         [stage, { ...blocked, outputs: [], detail: '' }, false],
-        [stage, { status: 'passed', outputs: [], detail }, false],
-        [stage, { status: 'running', outputs: [], detail }, false],
+        [
+          stage,
+          { kind: 'agent', status: 'passed', outputs: [], detail },
+          false,
+        ],
+        [
+          stage,
+          { kind: 'agent', status: 'running', outputs: [], detail },
+          false,
+        ],
         [event, { ...base, ...blocked, detail }, true],
         [event, { ...base, ...blocked }, true],
         [event, { ...base, status: 'passed', outputs: [], detail }, false],
@@ -3009,6 +3040,7 @@ describe('workflow canvas API contract', () => {
 
     it('gives a stage of a loop body its pass and its earlier passes', () => {
       const stage = {
+        kind: 'agent',
         status: 'running',
         outputs: [],
         iteration: 2,
@@ -3500,19 +3532,27 @@ describe('workflow canvas API contract', () => {
       }
     });
 
+    it('gives every stage of a run its kind', () => {
+      const stage = schema('RunStage');
+      expect(stage['required']).toContain('kind');
+      expect(
+        valueMatchesSchema(stage, { status: 'running', outputs: [] }),
+      ).toBe(false);
+    });
+
     it('gives a blocked stage a reason, and no other stage one', () => {
       const stage = schema('RunStage');
       const ok = [
-        { status: 'blocked', reason: 'TIMEOUT', outputs: [] },
-        { status: 'passed', outputs: [] },
-        { status: 'pending', outputs: [] },
-        { status: 'running', outputs: [] },
+        { kind: 'agent', status: 'blocked', reason: 'TIMEOUT', outputs: [] },
+        { kind: 'agent', status: 'passed', outputs: [] },
+        { kind: 'agent', status: 'pending', outputs: [] },
+        { kind: 'agent', status: 'running', outputs: [] },
       ];
       const bad = [
-        { status: 'blocked', outputs: [] },
-        { status: 'blocked', reason: 'OOPS', outputs: [] },
-        { status: 'passed', reason: 'TIMEOUT', outputs: [] },
-        { status: 'running', reason: 'TIMEOUT', outputs: [] },
+        { kind: 'agent', status: 'blocked', outputs: [] },
+        { kind: 'agent', status: 'blocked', reason: 'OOPS', outputs: [] },
+        { kind: 'agent', status: 'passed', reason: 'TIMEOUT', outputs: [] },
+        { kind: 'agent', status: 'running', reason: 'TIMEOUT', outputs: [] },
       ];
       for (const value of ok) {
         expect(valueMatchesSchema(stage, value), JSON.stringify(value)).toBe(

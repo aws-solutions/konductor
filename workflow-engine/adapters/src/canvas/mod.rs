@@ -15,6 +15,7 @@
 //! A small reader and writer in [`http`] handle the part of HTTP/1.1 that the contract uses. To use another transport,
 //! swap [`http`] and [`server`] and keep the functions of [`api`].
 
+mod answers;
 mod api;
 mod events;
 mod guards;
@@ -50,6 +51,7 @@ use crate::shipped::Library;
 /// shorter than the one of a start, because the settle runs while a read holds the lock that every start and every other
 /// settle takes.
 pub const SETTLE_GRACE_MS: u64 = 2_000;
+pub use answers::{CanvasAnswers, GateBox};
 pub use api::CAPPED_MESSAGE;
 pub use events::{MAX_WAITS_IN_ALL, MAX_WAITS_PER_RUN, OWNER_CHECK, WAIT_TICK};
 pub use guards::{new_secret, same_secret, LAUNCH_WINDOW_MS};
@@ -73,6 +75,9 @@ pub struct StartRequest<'a> {
     /// The typed input of the server. The entry gives the harness its handle for the new run
     /// ([`StageInputs::for_run`]), which opens each stage in it, so that `sendStageInput` reaches the stage that runs.
     pub inputs: &'a StageInputs,
+    /// The answers of the canvas route to the gates of the run. The entry gives the runner its source of answers for
+    /// the new run ([`GateBox::for_run`]), so that `answerStage` reaches the gate that waits.
+    pub gates: &'a GateBox,
 }
 
 /// A run that started. The run goes on in `handle`'s thread.
@@ -296,6 +301,8 @@ pub struct Shared {
     pub(crate) waits: events::Waits,
     /// The typed input of the stage that runs in the run this server started, if any.
     pub(crate) inputs: StageInputs,
+    /// The gate of the run this server started that waits for an answer, if any.
+    pub(crate) gates: GateBox,
     /// The grace period, in milliseconds, that the sweep of an abandoned run gives a process before it kills it.
     pub(crate) settle_grace_ms: AtomicU64,
     /// Where the lines that the server writes to its log are also kept, when a caller asked for them.
@@ -397,6 +404,7 @@ impl CanvasServer {
             events,
             waits: events::Waits::default(),
             inputs: StageInputs::new(),
+            gates: GateBox::new(),
             settle_grace_ms: AtomicU64::new(SETTLE_GRACE_MS),
             log_copy: Mutex::new(None),
         });

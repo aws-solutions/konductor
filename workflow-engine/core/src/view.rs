@@ -8,7 +8,8 @@
 use crate::check::Checked;
 use crate::diagnostic::Diagnostic;
 use crate::json::Json;
-use crate::limits::{MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS};
+use crate::keys::{is_honored, Slice, BUILD_SLICE};
+use crate::limits::{MAX_GATE_TEXT_CHARS, MAX_OUTCOME_CHARS, MAX_PROMPT_CHARS};
 use crate::model::{Check, Param, ParamType, Workflow};
 use crate::rules::{NAME, PATH_PATTERN, RESERVED_STAGE_NAMES};
 use crate::source_map::SourceMap;
@@ -253,9 +254,21 @@ fn keys(names: &[&str]) -> Json {
     Json::Array(names.iter().map(|name| Json::str(name)).collect())
 }
 
+/// The fields of a gate: its name, the key that names its kind and holds its instruction, and an outcome. The key comes
+/// right after `name`, where `agent` is for an agent stage.
+fn gate_fields(kind: &str, mut name: Json, outcome: Json) -> Json {
+    let mut instruction = field(kind, "text", true);
+    instruction.insert("min_length", Json::number(1));
+    instruction.insert("max_length", Json::number(MAX_GATE_TEXT_CHARS));
+    name.insert("reserved", keys(&RESERVED_STAGE_NAMES));
+    Json::Array(vec![name, instruction, outcome])
+}
+
 /// The contract's `stage_fields`: for each kind of stage, the keys a client may edit and what each takes, in the order
-/// of the table of stage keys. The first release has one kind, `agent`. The values are the limits that the checker
-/// enforces, so a client builds its form from what the engine accepts. It is the same for every text.
+/// of the table of stage keys. A build that reads the gate keys (slice 5) has the kinds `human_review` and `human_input`
+/// besides `agent`, and any other build has `agent` alone, so a client never offers a kind that the build refuses. The
+/// values are the limits that the checker enforces, so a client builds its form from what the engine accepts. It is the
+/// same for every text.
 pub fn stage_fields() -> Json {
     let mut name = name_field("name");
     name.insert("reserved", keys(&RESERVED_STAGE_NAMES));
@@ -271,7 +284,20 @@ pub fn stage_fields() -> Json {
     outcome.insert("min_length", Json::number(1));
     outcome.insert("max_length", Json::number(MAX_OUTCOME_CHARS));
     outcome.insert("pattern", Json::str(ONE_LINE_PATTERN));
-    let mut kinds = Json::object();
+    let gates = is_honored(Slice::whole(5), BUILD_SLICE).then(|| {
+        [
+            (
+                "human_review",
+                gate_fields("human_review", name.clone(), outcome.clone()),
+            ),
+            (
+                "human_input",
+                gate_fields("human_input", name.clone(), outcome.clone()),
+            ),
+        ]
+    });
+    // The kinds come in the order of the contract, which a plain object would not keep.
+    let mut kinds = Json::ordered();
     kinds.insert(
         "agent",
         Json::Array(vec![
@@ -282,6 +308,9 @@ pub fn stage_fields() -> Json {
             outcome,
         ]),
     );
+    for (kind, fields) in gates.into_iter().flatten() {
+        kinds.insert(kind, fields);
+    }
     kinds
 }
 

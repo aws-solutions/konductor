@@ -1448,7 +1448,7 @@ the release-binary test asserts slice 4 until 5n.
     `outcome`, questions, note path).
   - `getRunEvents` and `listRuns` serve the `waiting` status.
 - **Needs:** 5e, 5h, 5i.
-- **Tests:** the stub suite against the real server, with `kind` added to `RunStage.required` in the contract (the schema leaves it optional until the real server sends it) and the `AGENT_KIND` allowance removed from the test harness, and `build` taken out of `STUB_ONLY` so that the gate cases run against the real server and no skip of them stays, and a test that the route takes an answer only from the server
+- **Tests:** the stub suite against the real server, with `kind` added to `RunStage.required` in the contract (the schema leaves it optional until the real server sends it) and the `AGENT_KIND` allowance removed from the test harness, and `build` taken out of `STUB_ONLY` so that the gate cases run against the real server, with one skip that stays (the case that moves the stub clock by an hour to reach the `TIMEOUT` of the wait, which the real server times on its own clock and `gate_run.rs` covers), and a test that the route takes an answer only from the server
   that started the run, and a stop that lands while an answer is in flight answers 409 `not_waiting` and leaves no file.
 - **Demo:** `curl` on a run served by `flow view` shows the waiting stage and takes an answer.
 

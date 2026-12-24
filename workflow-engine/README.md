@@ -195,7 +195,7 @@ real path, and a link, a folder or a pipe at an output counts as not there.
 The canvas server (`canvas/`) is the HTTP adapter. It adds no port to the core.
 
 - It binds `127.0.0.1` only. It answers the operations of [the canvas contract](../workflow-canvas/api/openapi.yaml)
-  from the checker, the file source and the run state: all 20 operations, the workflow library included, which it takes
+  from the checker, the file source and the run state: all 21 operations, the workflow library included, which it takes
   from the table built into the binary. The session lists them all in its `capabilities`.
 - It serves the built page with a `Content-Security-Policy` header that has `frame-ancestors 'none'`.
 - It uses the standard library only: one thread for each connection, at most 32 open at once, a request line of at most
@@ -322,7 +322,8 @@ of slices 1 to N, except the slices in `SKIPPED_SLICES`, which hold keys that no
 of this build. To add a slice, raise `BUILD_SLICE` and add the code that reads its keys.
 The `preview-slice-5` cargo feature (core, adapters and the CLI) raises `BUILD_SLICE` to 5 and reads the gate keys
 (`human_review`, `human_input`). A release build leaves it off. With it on, `flow check` accepts a gate file and `flow run` asks its gates at the terminal
-(`adapters/src/gate_terminal.rs`). The canvas refuses a gate file until its route answers gates.
+(`adapters/src/gate_terminal.rs`). The canvas of `flow view` shows, runs and answers a gate: the run waits, and `answerStage`
+(`adapters/src/canvas/answers.rs`) gives the answer of a person to the runner, which writes the files.
 
 ## Reading agent definitions
 

@@ -198,6 +198,7 @@ pub(super) const OPERATIONS: &[&str] = &[
     "stopRun",
     "resumeRun",
     "sendStageInput",
+    "answerStage",
     "listAgents",
     "listRuns",
     "listLibrary",
@@ -231,6 +232,8 @@ enum Route {
     RunResume(String),
     /// The run id and the stage name, as raw path segments.
     StageInput(String, String),
+    /// The run id and the stage name of `runs/<id>/stages/<stage>/answer`, as raw path segments.
+    StageAnswer(String, String),
     Library,
     /// The raw path segment of `library/<name>`, which carries its `/` as `%2F`.
     LibraryEntry(String),
@@ -284,6 +287,14 @@ fn route_of(path: &str) -> Option<Route> {
                         .zip(segment(stage))
                         .map(|(id, stage)| Route::StageInput(id.to_string(), stage.to_string()));
                 }
+                if let Some((id, stage)) = rest
+                    .strip_suffix("/answer")
+                    .and_then(|rest| rest.split_once("/stages/"))
+                {
+                    return segment(id)
+                        .zip(segment(stage))
+                        .map(|(id, stage)| Route::StageAnswer(id.to_string(), stage.to_string()));
+                }
                 return rest
                     .strip_suffix("/events")
                     .and_then(segment)
@@ -304,6 +315,18 @@ fn route_of(path: &str) -> Option<Route> {
     }
 }
 
+/// The most bytes of a request body that the route reads. An answer holds at most 8 texts of 2048 characters, which
+/// JSON may write as 12 bytes each, so 256 KiB is above any answer that the gate takes, and a larger body is refused
+/// before it is read.
+const MAX_ANSWER_BODY_BYTES: usize = 256 * 1024;
+
+fn body_limit(route: &Route) -> usize {
+    match route {
+        Route::StageAnswer(..) => MAX_ANSWER_BODY_BYTES,
+        _ => MAX_BODY_BYTES,
+    }
+}
+
 fn allowed_methods(route: &Route) -> &'static [&'static str] {
     match route {
         Route::Workflow => &["GET", "PUT"],
@@ -315,6 +338,7 @@ fn allowed_methods(route: &Route) -> &'static [&'static str] {
         | Route::RunStop(_)
         | Route::RunResume(_)
         | Route::StageInput(..)
+        | Route::StageAnswer(..)
         | Route::LibraryCopy(_) => &["POST"],
         Route::Agents
         | Route::Runs
@@ -458,7 +482,7 @@ fn answer(
             Ok(length) => length,
             Err(_) => return done(Err(ApiError::new("bad_request")), true),
         };
-        if length > MAX_BODY_BYTES {
+        if length > body_limit(&route) {
             return done(Err(ApiError::new("too_large")), true);
         }
         let bytes = match read_body(stream, head, length, deadline) {
@@ -502,6 +526,7 @@ fn answer(
         Route::StageOutput(id, stage) => stage_output::get_stage_output(shared, id, stage, query),
         Route::RunResume(id) => api::resume_run(shared, id, &body),
         Route::StageInput(id, stage) => api::send_stage_input(shared, id, stage, &body),
+        Route::StageAnswer(id, stage) => api::answer_stage(shared, id, stage, &body),
         Route::Library => library::list_library(shared),
         Route::LibraryEntry(name) => library::get_library_workflow(shared, name),
         Route::LibraryCopy(name) => library::copy_library_workflow(shared, name, &body),

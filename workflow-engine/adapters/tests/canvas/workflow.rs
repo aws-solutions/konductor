@@ -86,21 +86,29 @@ fn contract_stage_fields() -> Json {
         .split("                    stage_fields:\n")
         .nth(1)
         .expect("the contract has an example with stage_fields");
-    let mut fields: Vec<Json> = Vec::new();
+    // Each kind has a header at the indent of 22 and its fields below it. A build below slice 5 serves the `agent` kind
+    // only, and a build that reads the gate keys serves all three, as the example shows.
+    let mut kinds = Json::ordered();
+    let mut current: Option<(String, Vec<Json>)> = None;
+    let finish = |kinds: &mut Json, kind: Option<(String, Vec<Json>)>| {
+        if let Some((name, fields)) = kind {
+            if cfg!(feature = "preview-slice-5") || name == "agent" {
+                kinds.insert(&name, Json::Array(fields));
+            }
+        }
+    };
     for line in block.lines() {
         let indent = line.len() - line.trim_start().len();
         if indent < 22 {
             break;
         }
         let line = line.trim();
-        if line == "agent:" {
+        if indent == 22 {
+            finish(&mut kinds, current.take());
+            current = Some((line.trim_end_matches(':').to_string(), Vec::new()));
             continue;
         }
-        // The example shows a build that reads slice 5. This server of a release is below it and serves the `agent` kind
-        // only, so the block of a gate kind, which has its own header, is not read.
-        if indent == 22 {
-            break;
-        }
+        let fields = &mut current.as_mut().expect("a kind header comes first").1;
         let (key, value) = match line.strip_prefix("- ") {
             Some(first) => {
                 fields.push(Json::object());
@@ -123,8 +131,7 @@ fn contract_stage_fields() -> Json {
             map.insert(key.to_string(), value);
         }
     }
-    let mut kinds = Json::object();
-    kinds.insert("agent", Json::Array(fields));
+    finish(&mut kinds, current.take());
     kinds
 }
 

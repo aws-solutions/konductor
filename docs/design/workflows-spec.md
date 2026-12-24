@@ -1237,7 +1237,7 @@ prompt, because a reference may not name an output of a later stage.
   `not_this_server`), that the stage is a waiting gate (409 `not_waiting`), that the body has the shape of the gate's
   kind (400 `bad_request`), and the answer (422 `bad_answer` for a text that [Typed text](#typed-text) refuses, a
   `decision` other than `approve` or `reject`, a missing or unknown question, or a `note` for a stage with no note
-  path). It answers 200 with the run once the owner has taken the answer. If a stop or the end of the owner comes first, the
+  path). The body is at most 256 KiB (413 `too_large`), and a run that has ended is 409 `not_waiting` whoever started it. It answers 200 with the run once the owner has taken the answer. If a stop or the end of the owner comes first, the
   stage has stopped waiting and the answer is 409 `not_waiting`, the one meaning of that code. The owner takes the
   answer, or the route withdraws it, under one in-process lock, as for typed input, so an answer is applied or refused, never both. The form
   keeps the typed text after a 409 and reads the run again. `capabilities` lists `answerStage`. A waiting stage carries

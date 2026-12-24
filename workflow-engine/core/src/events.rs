@@ -357,6 +357,91 @@ pub fn gate_names(text: &str) -> std::collections::BTreeSet<String> {
     names
 }
 
+/// A gate of a kept workflow, as a waiting stage of a run shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptGate {
+    pub kind: crate::model::GateKind,
+    pub instruction: String,
+    pub outcome: Option<String>,
+    /// The questions of a `human_input`, or the one note file of a `human_review`, as output name and path in file order.
+    pub outputs: Vec<(String, String)>,
+}
+
+/// The gates of a workflow text by stage name, read from the stages as [`gate_names`] reads them. A kept copy passed the
+/// checks when the run started, so this reads the keys it needs and no more, and it needs no prompt file.
+pub fn kept_gates(text: &str) -> BTreeMap<String, KeptGate> {
+    use crate::model::GateKind;
+    use crate::yaml::{load, Node};
+    let map = crate::source_map::SourceMap::new(text);
+    let mut found = BTreeMap::new();
+    let Some(Node::Map(root)) = load(text, &map).root else {
+        return found;
+    };
+    let Some(Node::Seq(stages)) = root
+        .entries
+        .iter()
+        .find(|e| e.key.text == "stages")
+        .map(|e| &e.value)
+    else {
+        return found;
+    };
+    for node in &stages.items {
+        let Node::Map(stage) = node else { continue };
+        let text_of = |key: &str| {
+            stage
+                .entries
+                .iter()
+                .find(|e| e.key.text == key)
+                .and_then(|e| match &e.value {
+                    Node::Scalar(value) if value.is_string() => Some(value.text.clone()),
+                    _ => None,
+                })
+        };
+        if stage.entries.iter().any(|e| e.key.text == "agent") {
+            continue;
+        }
+        let Some(name) = text_of("name") else {
+            continue;
+        };
+        let (kind, instruction) = match (text_of("human_review"), text_of("human_input")) {
+            (Some(text), None) => (GateKind::Review, text),
+            (None, Some(text)) => (GateKind::Input, text),
+            _ => continue,
+        };
+        let outputs = stage
+            .entries
+            .iter()
+            .find(|e| e.key.text == "outputs")
+            .and_then(|e| match &e.value {
+                Node::Map(outputs) => Some(
+                    outputs
+                        .entries
+                        .iter()
+                        .filter(|e| !e.duplicate)
+                        .filter_map(|e| match &e.value {
+                            Node::Scalar(path) if path.is_string() => {
+                                Some((e.key.text.clone(), path.text.clone()))
+                            }
+                            _ => None,
+                        })
+                        .collect(),
+                ),
+                _ => None,
+            })
+            .unwrap_or_default();
+        found.insert(
+            name,
+            KeptGate {
+                kind,
+                instruction,
+                outcome: text_of("outcome"),
+                outputs,
+            },
+        );
+    }
+    found
+}
+
 /// The events that take `from` to `to`, in order: for each stage of `to` in run order, `running` (a gate has none) and
 /// then its end, then the end of the run. A stage that `to` has not started has no event. Nothing is given for a stage that `from`
 /// has already taken as far or further than `to`, so a log that is ahead of the state is left as it is and never

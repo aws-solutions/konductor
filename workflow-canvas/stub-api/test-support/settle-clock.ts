@@ -13,11 +13,20 @@ const POLL_MS = 20;
 /** The exit code that `flock` gives when the lock is held, so it is not mixed up with a failure to run. */
 const HELD = 75;
 
+/** The status of the run with this folder name, as its state file says, or undefined when it cannot be read. */
+function statusOf(runsDir: string, run: string): string | undefined {
+  try {
+    const text = readFileSync(join(runsDir, run, 'state.json'), 'utf8');
+    return (JSON.parse(text) as { status?: string }).status;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Whether the run with this folder name is still `running`, as its state file says. */
 function isRunning(runsDir: string, run: string): boolean {
   try {
-    const text = readFileSync(join(runsDir, run, 'state.json'), 'utf8');
-    return (JSON.parse(text) as { status?: string }).status === 'running';
+    return statusOf(runsDir, run) === 'running';
   } catch {
     // A folder with no state yet is not a run to wait for. A state that cannot be parsed is read as "not running"
     // too, which is safe only because the server writes `state.json` by rename, so a read never sees half a file.
@@ -101,9 +110,13 @@ export class SettleClock extends FakeClock {
       .find((run) => isRunning(this.runsDir, run));
     if (running !== undefined) return running;
     const holder = lockHolder(this.runsDir);
-    return holder !== undefined && !this.except.includes(holder)
-      ? holder
-      : undefined;
+    if (holder === undefined || this.except.includes(holder)) return undefined;
+    // A run that waits for a person holds the lock and goes on only when the test answers it, so it is as far as time
+    // can take it. One that was asked to stop ends at its next look.
+    const stopped = existsSync(join(this.runsDir, holder, 'stop'));
+    return statusOf(this.runsDir, holder) === 'waiting' && !stopped
+      ? undefined
+      : holder;
   }
 
   override advance(): void {
