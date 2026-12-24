@@ -1354,16 +1354,19 @@ stages:
   parent param is `INVALID_VALUE` at the `uses` value, and the message names it.
 - **Where a name resolves.** A bare name resolves as in [Where workflows live](#where-workflows-live), from the place of
   the file that holds the stage and then farther from the project. A project file reaches project, user and shipped
-  workflows. A user file reaches user and shipped workflows. A shipped workflow reaches shipped workflows only. A file
-  given to `flow check` or `flow show` by path counts as a project file of the working folder.
+  workflows. A user file reaches user and shipped workflows. A shipped workflow reaches shipped workflows only. The
+  `checkWorkflow` operation checks a text at the place of the session's root workflow. A nearer file that the file rules
+  treat as not there, beside a shipped workflow of that name, is `USES_TARGET_MISSING` at the `uses` value, and the
+  message says to fix the file or write `library/<name>` (D104).
   `library/<name>` is always the shipped one. So a workflow outside a repository never runs a file of the repository,
   which has no trust of its own (D145). A name that matches no workflow the file may reach, or a Library row that is
   planned, is `USES_TARGET_MISSING`, at the `uses` value.
 - **A used workflow checks clean.** `flow check` checks each used workflow, as the build checks any file. If it has a
   diagnostic, the parent has `USES_TARGET_INVALID` at the `uses` value, and the message names the used workflow, the
   code of its first diagnostic by position and the line, and no value from it. Each distinct used workflow is read and
-  checked once. A stage with any of the four `USES_` codes counts 1 in the worst case, and the `with` rules and the
-  param rule above are not checked for it.
+  checked once. A stage reports one `USES_` code: `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
+  `USES_TARGET_INVALID`. It counts 1 in the worst case, and the `with` rules and the param rule above are not checked
+  for it.
 - **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow already on the chain from
   the file that is checked (that file included) is `USES_CYCLE`, at its `uses` value, and reports nothing else. The
   used workflow is not checked further, and the stage counts 1 in the worst case. A workflow is told apart by its place
@@ -1406,7 +1409,7 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
 - **Waiting.** While a stage of the child run waits for a person, the child run reads `waiting`, and so do the `uses`
   stage that holds it and every run above it, with the `wait_ends_at` of the gate. They read `running` again when it
   ends. A waiting `uses` stage carries `answer_open` false and no form fields, and `answerStage` on it answers 409
-  `gate_unverified`. A person answers at the child run, by its run id and its stage name, in the terminal or through the canvas route.
+  `gate_unverified`. A person answers a child's gate at the terminal prompt of `flow run`, which names the stage as `<stage>/<child stage>`, or through the canvas route, by the child run's id and its stage name.
   A `flow run` of a workflow whose used workflows hold a gate, with no terminal to ask at, exits 64 before it starts
   anything, and the message names the first gate with its path, as `check/approve`. The fake harness is exempt, as for a gate.
 - **Refusals at the start.** Every refusal that a run makes before it starts a stage (an agent that is not installed, a
@@ -1452,7 +1455,7 @@ child. Its `workflow_hash` and `scope` are those of its own file.
   in the workspace as after any stage that did not pass. The used workflows are read again from their places, checked and
   covered by the trust check of the resume, and a change to one is not `workflow_changed`, which is about the file of
   the old run. A child run's id is never resumed on its own: `resumeRun`
-  answers 409 `cannot_resume` with the reason `child_run`, and `flow run` has no way to name one.
+  answers 409 `cannot_resume` with the reason `child_run`, and no command of the terminal resumes a run.
 - **Verify.** `flow verify <run-id>` runs the checks in `intent.accept` of the workflow of that run, and only those. It
   does not run the checks of a used workflow again. A child run's id is a run of the used workflow, so `flow verify` on it
   runs that workflow's checks, and asks the trust question for that file by its own hash.
@@ -1472,7 +1475,7 @@ child. Its `workflow_hash` and `scope` are those of its own file.
 The canvas edits the two keys with controls and shows them in the graph and the run (D13):
 
 - The Designer adds a stage of the kind Workflow. It offers the workflows that the root file may reach by [the name rule](#reuse-keys), other than itself (as
-  `listWorkflows` and `listLibrary` give them), and shows the used workflow's
+  `listWorkflows` and `listLibrary` give them), writes `library/<name>` for a Library entry, and shows the used workflow's
   outcome, its stage count and its params. A param of the used workflow has a row for its `with` value, and a param the
   parent also declares says that it passes through. A row left empty writes no entry, and a stage with no entry writes no `with`.
   Changing the kind asks first, as for a gate, and clears the keys the other kind takes. The `on_fail` choice offers no
@@ -1485,8 +1488,10 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   `waiting` and says that the answer is asked at the child run, and the link goes there. A stage blocked with
   `CHILD_FAILED` shows one plain sentence and its `detail`.
 - The canvas API contract takes the next minor version. It carries: `uses` and `with` on the stage; the stage kind
-  `uses` in `StageKind`, its `stage_fields` entry and a `used` view on a stage, `{ outcome, stage_count, params }` or `null`
-  when the server cannot read the used workflow, with each param as `{ name, required, default }`; `parent` on a run,
+  `uses` in `StageKind`, its `stage_fields` entry and a `used` view on a stage, `{ name, scope, outcome, stage_count, params }` or `null`
+  when the server cannot read the used workflow, where `scope` is `project`, `user` or `library` and each param is
+  `{ name, required, default }`; the `stage_fields` entry of `uses`, with `name`, `uses` as a name that allows `library/`
+  and `outcome`, and `with` left to the `used` view, sent only by a server whose build reads slice 7; `parent` on a run,
   `{ run_id, stage }`; `child_run` on a run stage and on its `passes` entries and on `stage_state` events; the reason
   `CHILD_FAILED`; the reason `child_run` of the `cannot_resume` answer; and the four diagnostic codes. `getStageOutput`
   of a `uses` stage answers 404 `no_output`, as for a gate. `answerStage`, `sendStageInput` and `stopRun` take a child run's id. A child
@@ -1646,7 +1651,7 @@ Exit codes follow the CLI's exit-code contract in `cli/README.md`. A command tha
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `0`  | Done. `flow check`: no errors. `flow run`: run `passed`. `flow verify`: `passed` or `unverified`. `flow stop`: the request was saved, or a regular `stop` file was already there                                                                 |
 | `1`  | `flow run`: run `halted`. `flow verify`: result `failed`. `flow stop`: the run is not running (`waiting` counts as running), its owner is gone, another run or check holds the workspace, the lock cannot be looked at, or the request cannot be saved                         |
-| `64` | Usage error, in any command, and no `.konductor/` found for `flow run`, `flow verify`, `flow stop`, `flow trust` or `flow trust --revoke`, or `claude-acp` finds no agent in its catalog, or a `flow run` of a workflow with a gate on a real harness has no terminal to ask at                                                      |
+| `64` | Usage error, in any command, and no `.konductor/` found for `flow run`, `flow verify`, `flow stop`, `flow trust` or `flow trust --revoke`, or `claude-acp` finds no agent in its catalog, or a `flow run` of a workflow that has a gate, or reaches one, on a real harness has no terminal to ask at                                                      |
 | `65` | The workflow has errors (`flow check`, `flow show`, `flow run`, `flow verify`)                                                                                                                                                                   |
 | `74` | `HOME` unset or relative in `flow run`, `flow verify`, `flow stop`, `flow trust` or `flow trust --revoke` (`home_unusable`), or the trust record cannot be kept or changed: a file error, or a record that is damaged or newer                   |
 | `75` | The workspace lock, held by a run or by a `flow verify`, refuses `flow run` (D22) and `flow verify` (D107); a run still in progress refuses `flow verify` too                                                                                    |

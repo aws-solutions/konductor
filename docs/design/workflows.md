@@ -1883,7 +1883,7 @@ stages:
   and an advisory failure can be added without changing a released key (D20).
 - **D145. A name resolves from the place of its file and farther, and the trust hash covers every workflow reached.** A
   project file reaches project, user and shipped workflows, a user file reaches user and shipped ones, and a shipped
-  file reaches shipped ones. Why: user and shipped workflows need no trust, so one that reached a file of a
+  file reaches shipped ones. Why: user and shipped workflows need no trust in the common case, so one that reached a file of a
   repository would run it with none. Rejected: one lookup order for every file, which gives that hole; and a trust
   record for each used workflow, which asks again for a file the user already read in the summary of the top file.
   Consequences: the hash adds frames `u` and `q`, and a file with no `uses` stage hashes to the digest it has with no slice 7 code, so the tag stays
