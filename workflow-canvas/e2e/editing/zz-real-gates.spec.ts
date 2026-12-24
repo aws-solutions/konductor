@@ -46,6 +46,10 @@ async function runToReview(page: Page) {
   return canvas;
 }
 
+async function stopLiveRun(page: Page) {
+  await stopRun(new WorkflowCanvasPage(page));
+}
+
 async function stopRun(canvas: WorkflowCanvasPage) {
   if (
     (await canvas.stopRun.count()) > 0 &&
@@ -58,6 +62,12 @@ async function stopRun(canvas: WorkflowCanvasPage) {
 
 test.beforeEach(() => {
   for (const name of FILES) rmSync(join(PROJECT, name), { force: true });
+});
+
+// A case that fails in the middle leaves its run at a gate, which the next case and the restore of the root cannot start
+// over, so every case ends by stopping the run it left.
+test.afterEach(async ({ page }) => {
+  await stopLiveRun(page);
 });
 
 test.afterAll(async ({ browser }) => {

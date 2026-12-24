@@ -36,6 +36,16 @@ for title in ${skips[@]+"${skips[@]}"}; do
     exit 1
   fi
 done
+# The gate cases are left out when the server does not take the gates workflow. A job that expects them says so with
+# WC_REQUIRE_GATES=1, and then that is an error, not a silent gap.
+if [ "$gates_ready" != 1 ]; then
+  if [ "${WC_REQUIRE_GATES:-}" = 1 ]; then
+    echo "scripts/e2e-real.sh: WC_REQUIRE_GATES is 1, but \`flow check gates\` did not take e2e/real/gates.yml" >&2
+    (cd "$work/project" && env HOME="$work/home" PATH="$work/fake-bin:$PATH" "$bin" flow check gates) >&2 || true
+    exit 1
+  fi
+  echo "scripts/e2e-real.sh: the gate cases are left out, because the server does not take e2e/real/gates.yml" >&2
+fi
 # WC_REAL_GATES is 1 when the server reads the gate keys, and WC_REAL_PROJECT is the folder the cases read the files of the gates from.
 WC_REAL_GATES="$gates_ready" WC_REAL_PROJECT="$work/project" \
   WC_API_TARGET="$origin" WC_LAUNCH_CODE="$code" WC_SCRATCH_PROJECT=1 WC_E2E_SKIP="$(printf '%s\n' ${skips[@]+"${skips[@]}"})" \
