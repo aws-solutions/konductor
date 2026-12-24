@@ -1585,8 +1585,12 @@ export function DesignView({
             if (name !== picked.name) editor.rename(picked.id, name);
             if (agent !== picked.agent) editor.setAgent(picked.id, agent);
             if (picked.kind !== undefined) {
-              const instruction = next[picked.kind] ?? '';
-              if (instruction !== picked.instruction) {
+              // An absent instruction shows as an empty box: only a typed change is an edit.
+              const instruction = next[picked.kind];
+              if (
+                instruction !== undefined &&
+                instruction !== (picked.instruction ?? '')
+              ) {
                 editor.setInstruction(picked.id, instruction);
               }
             }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { withInstruction } from '../api/types';
 import type { DraftStage } from '../designer/core/draft';
 import type { CheckView, CheckViewStage } from '../designer-view/yaml-draft';
 import type { MarkedStage } from '../designer-view/YamlPane';
@@ -170,7 +171,7 @@ export function fieldValuesOf(
     // The instruction of a gate is under the key that names its kind, as the draft holds it.
     ...(draft.kind === undefined
       ? {}
-      : { [draft.kind]: draft.instruction ?? '' }),
+      : withInstruction(draft.kind, draft.instruction)),
     ...(promptRead && draft.prompt !== '' ? { prompt: draft.prompt } : {}),
   };
 }
