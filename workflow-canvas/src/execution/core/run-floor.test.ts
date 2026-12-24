@@ -172,6 +172,16 @@ describe('runEndText', () => {
     expect(runEndText(run, VIEW, false, said)).toBe('Said OUTPUT_MISSING.');
   });
 
+  it('explains the later blocked stage after a loop exhausted with continue', () => {
+    const run = ended(
+      'halted',
+      { ...stage('a', 'blocked'), reason: 'LOOP_EXHAUSTED' },
+      { ...stage('b', 'blocked'), reason: 'TIMEOUT' },
+    );
+
+    expect(runEndText(run, VIEW, true, said)).toBe('Said TIMEOUT.');
+  });
+
   it('adds no line when no stage stopped the run', () => {
     expect(
       runEndText(ended('halted', stage('a', 'passed')), VIEW, true, said),

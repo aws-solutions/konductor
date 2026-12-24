@@ -20,7 +20,8 @@ export interface Behavior {
   /**
    * The run stops at the stage in this place of the list, or at the last
    * stage if the list is shorter, and that stage is blocked for this reason.
-   * It halts the run at once even on a loop tail; `loopFails` repeats one.
+   * It may not name a loop tail, where the real server repeats a reason that
+   * repeats, so the stub refuses it there; `loopFails` fails a tail.
    */
   blocks?: { stage: number; reason: StageReason };
   /**
