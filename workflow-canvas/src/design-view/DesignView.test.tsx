@@ -11,7 +11,9 @@ import type { StageFieldRule } from '../designer-view/field-rules';
 import type { CheckAnswer, ValidateRequest } from '../designer-view/yaml-draft';
 import { useEditor, type Editor } from '../designer/use-editor';
 import {
+  dataLinkStructureBlocker,
   MAX_STAGES,
+  openDocument,
   RAW_EDIT_REASON,
   READ_ONLY_REASON,
   textOf,
@@ -4054,5 +4056,22 @@ describe('DesignView, gates in the file', () => {
 
     expect(instruction('human_review').value).toBe(markup);
     expect(document.querySelector('img[src="x"]')).toBeNull();
+  });
+
+  it('offers no data link into a gate, which has no prompt to read it', async () => {
+    drawn({ document: GATES, stageFields: GATE_FIELDS });
+    await settle();
+    await pick('draft');
+
+    expect(
+      within(panelOf('Properties')).queryByRole('button', {
+        name: /Link output to/,
+      }),
+    ).toBeNull();
+    const state = openDocument(GATES)!;
+    const [draft, approve] = state.draft.stages;
+    expect(dataLinkStructureBlocker(state, draft!.id, approve!.id, true)).toBe(
+      'A gate has no prompt, so it cannot take a data link.',
+    );
   });
 });
