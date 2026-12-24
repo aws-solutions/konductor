@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { instructionOf, type StageKeys } from '../../api/types';
+import { gateKindOf, instructionOf, type StageKeys } from '../../api/types';
 import { withPrompts, type Written } from './prompt-text';
 import { scalar } from './scalar-text';
 import {
@@ -59,6 +59,10 @@ const CANNOT_EDIT = {
     'The editor cannot tell where each stage of this file starts, so it cannot change the stages in place. Make the change in a text editor.',
   stage: (name: string) =>
     `The stage \`${name}\` is not written with one key to a line under its dash, so the editor cannot change it in place. Make the change in a text editor.`,
+  kind: (name: string) =>
+    `The stage \`${name}\` is not written in the plain form that a change of kind reads: known keys, one value to a line, no comments. Change it in the YAML tab.`,
+  missing: (key: string, name: string) =>
+    `The stage \`${name}\` has no \`${key}\` key, so the editor cannot change its kind. Add the key in the YAML tab.`,
   value: (key: string, name: string) =>
     `The \`${key}\` of the stage \`${name}\` is not one value on the line of its key, so the editor cannot change it in place. Make the change in a text editor.`,
 } as const;
@@ -132,15 +136,22 @@ function itemsOf(
 // A new item in the layout of the list: its dashes where the others have
 // them, and the agent in line with the name.
 function generated(stage: StageKeys, eol: string, dash: string): Line[] {
+  const gate = gateKindOf(stage);
+  // A gate has the key that names its kind and holds its instruction, where an agent stage has its agent.
+  const second =
+    gate === undefined
+      ? `agent: ${scalar(stage.agent)}`
+      : `${gate}: ${scalar(instructionOf(stage) ?? '')}`;
   return [
     { text: `${dash}- name: ${scalar(stage.name)}`, eol, made: true },
-    { text: `${dash}  agent: ${scalar(stage.agent)}`, eol, made: true },
+    { text: `${dash}  ${second}`, eol, made: true },
   ];
 }
 
 const sameStage = (a: StageKeys, b: StageKeys) =>
   a.name === b.name &&
   a.agent === b.agent &&
+  gateKindOf(a) === gateKindOf(b) &&
   instructionOf(a) === instructionOf(b);
 
 // A key of a block mapping at the start of `text`, plain or quoted, followed
@@ -223,6 +234,213 @@ function fieldOf(
   return undefined;
 }
 
+/** The keys that only an agent stage takes: a stage that waits for a person loses them when its kind changes. */
+const AGENT_ONLY_KEYS = ['prompt', 'prompt_file', 'done_when', 'typed_input'];
+
+/** The keys that a change of kind clears: the outputs of one kind are not the outputs of another. */
+const CLEARED_KEYS = ['outputs'];
+
+/** One key of an item with the lines it takes up, from the line of the key to the end of what is under it. */
+interface KeyBlock {
+  key: string;
+  from: number;
+  to: number;
+}
+
+// The keys of the item's mapping, each with the lines under it.
+function keyBlocks(item: Item, column: number): KeyBlock[] {
+  const { lines, lead } = item;
+  const blocks: KeyBlock[] = [];
+  for (let i = lead; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    const atColumn =
+      i === lead ||
+      (!isFiller(line) &&
+        indentOf(line).length === column &&
+        !ITEM_START.test(line.text));
+    const found = atColumn ? KEY.exec(line.text.slice(column)) : null;
+    if (!found) continue;
+    let to = i + 1;
+    // A line under the block scalar of a prompt is text of it, whatever it starts with.
+    const block = /^prompt:[ \t]*[|>][-+0-9]*[ \t]*$/.test(
+      line.text.slice(column),
+    );
+    for (let j = i + 1; j < lines.length; j += 1) {
+      const next = lines[j]!;
+      if (isFiller(next)) {
+        if (block && !BLANK.test(next.text) && indentOf(next).length > column) {
+          to = j + 1;
+        }
+        continue;
+      }
+      if (indentOf(next).length <= column) break;
+      to = j + 1;
+    }
+    // The blank lines that follow a block scalar that keeps them are part of its value.
+    if (block && /[|>][0-9]?\+[0-9]?/.test(line.text)) {
+      while (lines[to] && BLANK.test(lines[to]!.text)) to += 1;
+    }
+    blocks.push({ key: found[1] ?? found[2] ?? found[3] ?? '', from: i, to });
+  }
+  return blocks;
+}
+
+// What a change of kind reads: the keys of a stage, with a plain or a simply quoted value on one line, and under
+// `outputs` and `done_when` the simple map and list that the Designer writes. Any other line (a comment, an anchor, an
+// alias, a tag, a flow value, a block scalar, a value over lines, a key that is not known) is not understood.
+const STAGE_KEYS = [
+  'name',
+  'agent',
+  'prompt',
+  'prompt_file',
+  'done_when',
+  'typed_input',
+  'outputs',
+  'outcome',
+  'on_fail',
+  'max_iterations',
+  'on_exhausted',
+  'human_review',
+  'human_input',
+];
+const PLAIN_VALUE = /^[^\s#&*!|>[{"'%@`-][^#]*$/;
+const QUOTED_VALUE = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*')$/;
+const EMPTY_FLOW = /^(?:\{\}|\[\])$/;
+// The list of check ids that the Designer writes for a `done_when` it adds.
+const ID_ITEM = String.raw`(?:[\w.-]+|"(?:[^"\\]|\\.)*")`;
+const ID_LIST = new RegExp(String.raw`^\[(?:${ID_ITEM}(?:, ${ID_ITEM})*)?\]$`);
+// The one-line map that the Designer writes for the outputs of a stage: `{a: A.md, b: "B #1.md"}`.
+const PAIR = String.raw`(?:[\w.-]+|"(?:[^"\\]|\\.)*"): (?:[^\s#&*!|>[{"'%@\`,}-][^,}#]*|"(?:[^"\\]|\\.)*")`;
+const FLOW_MAP = new RegExp(String.raw`^\{(?:${PAIR}(?:, ${PAIR})*)?\}$`);
+// A row under `outputs`: the name, quoted when plain text cannot hold it, and its colon.
+const OUTPUT_ROW = /^(?:[\w.-]+|"(?:[^"\\]|\\.)*"):[ \t]+/;
+const simpleValue = (value: string, flow = false) =>
+  (PLAIN_VALUE.test(value) && !value.includes(': ')) ||
+  QUOTED_VALUE.test(value) ||
+  (flow &&
+    (EMPTY_FLOW.test(value) || FLOW_MAP.test(value) || ID_LIST.test(value)));
+
+function understood(item: Item, column: number): boolean {
+  let under: string | undefined;
+  let promptIndent: number | undefined;
+  let digit = 0;
+  for (let i = item.lead; i < item.lines.length; i += 1) {
+    const text = item.lines[i]!.text;
+    if (BLANK.test(text)) continue;
+    if (COMMENT.test(text) && under !== 'prompt') return false;
+    if (i > item.lead && indentOf(item.lines[i]!).length > column) {
+      if (under === 'prompt') {
+        // The text of a block scalar sits at one indent: a line less deep ends the block, so it is no text of it.
+        const indent = indentOf(item.lines[i]!).length;
+        promptIndent ??= digit ? column + digit : indent;
+        if (indent < promptIndent) return false;
+        continue;
+      }
+      const row = text.trim();
+      const fits =
+        ((under === 'outputs' || under === 'done_when') &&
+          EMPTY_FLOW.test(row)) ||
+        (under === 'outputs' && FLOW_MAP.test(row)) ||
+        (under === 'outputs' &&
+          OUTPUT_ROW.test(row) &&
+          simpleValue(row.replace(OUTPUT_ROW, '').trimEnd())) ||
+        (under === 'done_when' &&
+          /^-[ \t]+/.test(row) &&
+          simpleValue(row.replace(/^-[ \t]+/, '').trimEnd()));
+      if (!fits) return false;
+      continue;
+    }
+    const found = /^([A-Za-z_][\w-]*):(?:[ \t]+(.*?))?[ \t]*$/.exec(
+      text.slice(column),
+    );
+    if (!found || !STAGE_KEYS.includes(found[1]!)) return false;
+    // The prompt may be a block scalar, which the Designer writes for a prompt of several lines.
+    if (found[1] === 'prompt' && /^[|>][-+0-9]*$/.test(found[2] ?? '')) {
+      under = 'prompt';
+      promptIndent = undefined;
+      digit = Number(/[0-9]/.exec(found[2]!)?.[0] ?? 0);
+      continue;
+    }
+    const structured = ['outputs', 'done_when'].includes(found[1]!);
+    if (found[2] !== undefined && !simpleValue(found[2], structured)) {
+      return false;
+    }
+    under =
+      found[2] === undefined && ['outputs', 'done_when'].includes(found[1]!)
+        ? found[1]
+        : undefined;
+  }
+  return true;
+}
+
+// The lines of an item written for another kind of stage: the key that names the old kind gives way to the one that
+// names the new kind, and the keys that the new kind does not take go, with everything under them. Every other line
+// stays as it was. An agent stage becomes a gate with the default instruction it was given, a gate becomes an agent
+// stage with the agent it was given, and a review and an input swap the name of their key and keep the instruction. A
+// stage that is not written in the form `understood` reads is not changed.
+function switched(
+  item: Item,
+  column: number,
+  before: StageKeys,
+  after: StageKeys,
+): Line[] | string {
+  const was = gateKindOf(before);
+  const will = gateKindOf(after);
+  const blocks = keyBlocks(item, column);
+  const own = blocks.find((block) => block.key === (was ?? 'agent'));
+  if (!own) return CANNOT_EDIT.missing(was ?? 'agent', before.name);
+  // A key that the change adds is already in the stage: two of it would be written.
+  const doubled = blocks.some(
+    (block) =>
+      block !== own &&
+      (block.key === 'agent' ||
+        block.key === 'human_review' ||
+        block.key === 'human_input'),
+  );
+  if (doubled || own.from === item.lead || !understood(item, column)) {
+    return CANNOT_EDIT.kind(before.name);
+  }
+  const dropped = new Set<number>();
+  const drop = (block: KeyBlock) => {
+    for (let i = block.from; i < block.to; i += 1) dropped.add(i);
+  };
+  const lines = [...item.lines];
+  const first = lines[own.from]!;
+  const prefix = first.text.slice(0, column);
+  if (was === undefined && will !== undefined) {
+    lines[own.from] = {
+      ...first,
+      text: `${prefix}${will}: ${scalar(instructionOf(after) ?? '')}`,
+    };
+    for (const block of blocks) {
+      if (AGENT_ONLY_KEYS.includes(block.key)) drop(block);
+    }
+  } else if (was !== undefined && will === undefined) {
+    lines[own.from] = {
+      ...first,
+      text: `${prefix}agent: ${scalar(after.agent)}`,
+    };
+  } else if (was !== undefined && will !== undefined) {
+    const found = KEY.exec(first.text.slice(column));
+    if (!found) return CANNOT_EDIT.stage(before.name);
+    const rest = first.text.slice(column + found[0].length);
+    lines[own.from] = { ...first, text: `${prefix}${will}:${rest}` };
+    const was_ = instructionOf(before);
+    const later = instructionOf(after);
+    if (was_ !== undefined && later !== undefined && was_ !== later) {
+      lines[own.from] = {
+        ...first,
+        text: `${prefix}${will}: ${scalar(later)}`,
+      };
+    }
+  }
+  for (const block of blocks) {
+    if (CLEARED_KEYS.includes(block.key)) drop(block);
+  }
+  if (dropped.has(item.lead)) return CANNOT_EDIT.kind(before.name);
+  return lines.filter((_, i) => !dropped.has(i));
+}
+
 // The lines of an item with the values of the keys that changed replaced, and
 // every other byte as it was. The reason when one of them is not in a form
 // that the writer edits in place.
@@ -231,37 +449,54 @@ function edited(
   before: StageKeys,
   after: StageKeys,
 ): Line[] | string {
+  const lines = editedLines(item, before, after);
+  // A change of kind that is refused always points to the YAML tab.
+  return typeof lines === 'string' &&
+    gateKindOf(before) !== gateKindOf(after) &&
+    !lines.includes('YAML tab')
+    ? CANNOT_EDIT.kind(before.name)
+    : lines;
+}
+
+function editedLines(
+  item: Item,
+  before: StageKeys,
+  after: StageKeys,
+): Line[] | string {
   if (sameStage(before, after)) return item.lines;
   const column = columnOf(item);
   if (column === undefined) return CANNOT_EDIT.stage(before.name);
   const lines = [...item.lines];
+  const kindChanged = gateKindOf(before) !== gateKindOf(after);
   // The values that changed: the name, the agent, and the instruction of a gate, which is under the key that names its
-  // kind. A change of kind is not written here: a stage keeps the kind it has.
+  // kind. A change of kind is written below, as a whole.
   const changes: [string, string, string][] = [];
-  for (const key of ['name', 'agent'] as const) {
-    if (before[key] !== after[key])
-      changes.push([key, before[key], after[key]]);
+  if (before.name !== after.name) {
+    changes.push(['name', before.name, after.name]);
   }
-  const was = instructionOf(before);
-  const later = instructionOf(after);
-  if (
-    before.kind !== undefined &&
-    before.kind === after.kind &&
-    later !== undefined &&
-    was !== later
-  ) {
-    // A file with no instruction has no value to write over, so the writer says so instead of dropping the edit.
-    if (was === undefined) return CANNOT_EDIT.value(before.kind, before.name);
-    changes.push([before.kind, was, later]);
+  if (!kindChanged) {
+    if (before.agent !== after.agent) {
+      changes.push(['agent', before.agent, after.agent]);
+    }
+    const was = instructionOf(before);
+    const later = instructionOf(after);
+    const kind = gateKindOf(before);
+    if (kind !== undefined && later !== undefined && was !== later) {
+      // A file with no instruction has no value to write over, so the writer says so instead of dropping the edit.
+      if (was === undefined) return CANNOT_EDIT.value(kind, before.name);
+      changes.push([kind, was, later]);
+    }
   }
   for (const [key, from, to] of changes) {
-    const field = fieldOf(item, column, key, from);
+    const field = fieldOf({ lines, lead: item.lead }, column, key, from);
     if (!field) return CANNOT_EDIT.value(key, before.name);
     const line = lines[field.line]!;
     const text = `${line.text.slice(0, field.start)}${scalar(to)}${line.text.slice(field.end)}`;
     lines[field.line] = { ...line, text };
   }
-  return lines;
+  return kindChanged
+    ? switched({ lines, lead: item.lead }, column, before, after)
+    : lines;
 }
 
 // Where the block of stages is in `lines`, or `undefined` when the file has no
@@ -318,7 +553,8 @@ function unchanged(
     view.length === stages.length &&
     stages.every(
       (stage, i) =>
-        (stage.from === undefined || stage.from === i) &&
+        (stage.from === i ||
+          (stage.from === undefined && stage.kind === undefined)) &&
         sameStage(stage, view[i]!),
     )
   );
@@ -347,7 +583,11 @@ function bodyOf(
       body.push(...lines);
       continue;
     }
-    const at = unused.findIndex((i) => sameStage(view.stages[i]!, stage));
+    // A gate is written new: the outputs that the page asks for are written with it, and not found in an item of the file.
+    const at =
+      stage.kind === undefined
+        ? unused.findIndex((i) => sameStage(view.stages[i]!, stage))
+        : -1;
     if (at < 0) {
       body.push(...generated(stage, eol, plan.layout.dash));
     } else {

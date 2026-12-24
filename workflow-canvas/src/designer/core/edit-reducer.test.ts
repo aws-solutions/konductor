@@ -9,7 +9,13 @@ import {
 } from '../../test-support/fixtures';
 import { stagesOf } from './draft';
 import { reduce, reduceSlot } from './edit-reducer';
-import { canSave, saveStatus, textOf } from './edit-view';
+import {
+  canSave,
+  kindChangeBlocker,
+  saveStatus,
+  textOf,
+  writeBlocker,
+} from './edit-view';
 import {
   EMPTY_SLOT,
   openDocument,
@@ -1678,5 +1684,578 @@ describe('the keys of a gate', () => {
     expect(
       run(state, { type: 'set-note-path', stageId: 's1', path: 'N.md' }),
     ).toBe(state);
+  });
+});
+
+describe('the kind of a stage', () => {
+  const TEXT = `${HELLO_TEXT.split('stages:')[0]}stages:
+  - name: draft
+    agent: k-developer
+    prompt: Write the greeting.
+    outputs:
+      note: NOTE.md
+  - name: review
+    agent: k-quality-assurance
+    on_fail: draft
+    max_iterations: 4
+    on_exhausted: continue
+  - name: ship
+    agent: k-developer
+`;
+  const loaded = (): EditState => {
+    const state = openDocument({
+      ...HELLO_DOCUMENT,
+      text: TEXT,
+      view: {
+        ...HELLO_VIEW,
+        stages: [
+          {
+            name: 'draft',
+            kind: 'agent',
+            agent: 'k-developer',
+            prompt: 'Write the greeting.',
+            outputs: { note: 'NOTE.md' },
+            range: { line: 7, end_line: 11 },
+          },
+          {
+            name: 'review',
+            kind: 'agent',
+            agent: 'k-quality-assurance',
+            on_fail: 'draft',
+            max_iterations: 4,
+            on_exhausted: 'continue',
+            range: { line: 12, end_line: 16 },
+          },
+          {
+            name: 'ship',
+            kind: 'agent',
+            agent: 'k-developer',
+            range: { line: 17, end_line: 18 },
+          },
+        ],
+      },
+    });
+    if (!state) throw new Error('The sample cannot be edited.');
+    return state;
+  };
+
+  it('makes a stage with a prompt and outputs a review: the keys of an agent go, and the file has every other byte', () => {
+    const state = run(loaded(), {
+      type: 'set-kind',
+      id: 's1',
+      kind: 'human_review',
+    });
+
+    expect(textOf(state)).toBe(
+      TEXT.replace(
+        '    agent: k-developer\n    prompt: Write the greeting.\n    outputs:\n      note: NOTE.md\n',
+        '    human_review: Read the work so far and decide.\n',
+      ),
+    );
+  });
+
+  it('takes an on_exhausted of continue out when a stage becomes a review, and keeps the rest of the loop', () => {
+    const state = run(loaded(), {
+      type: 'set-kind',
+      id: 's2',
+      kind: 'human_review',
+    });
+
+    expect(textOf(state)).toBe(
+      TEXT.replace(
+        '    agent: k-quality-assurance\n',
+        '    human_review: Read the work so far and decide.\n',
+      ).replace('    on_exhausted: continue\n', ''),
+    );
+  });
+
+  it('makes a stage an input that starts with the suggested answer', () => {
+    const state = run(loaded(), {
+      type: 'set-kind',
+      id: 's3',
+      kind: 'human_input',
+    });
+
+    expect(textOf(state)).toBe(
+      TEXT.replace(
+        '  - name: ship\n    agent: k-developer\n',
+        '  - name: ship\n    human_input: Answer the questions.\n    outputs:\n      answer: ship.md\n',
+      ),
+    );
+  });
+
+  it('gives no input to a stage that is in a loop, and one that is not is given it', () => {
+    const state = loaded();
+
+    expect(
+      run(state, { type: 'set-kind', id: 's1', kind: 'human_input' }),
+    ).toBe(state);
+    expect(
+      run(state, { type: 'set-kind', id: 's2', kind: 'human_input' }),
+    ).toBe(state);
+    expect(
+      run(state, { type: 'set-kind', id: 's3', kind: 'human_input' }),
+    ).not.toBe(state);
+  });
+
+  it('needs an agent for a gate that is made an agent stage, and writes none until one is picked', () => {
+    const { text, state } = single(
+      '  - name: ship\n    human_review: Look at it.\n',
+      { kind: 'human_review', agent: '', human_review: 'Look at it.' },
+    );
+    const back = run(state, { type: 'set-kind', id: 's1', kind: 'agent' });
+
+    expect(back.draft.stages[0]?.agent).toBe('');
+    expect(writeBlocker(back)).toContain('Pick an agent');
+    const picked = run(back, { type: 'set-agent', id: 's1', agent: 'k-tpm' });
+    expect(textOf(picked)).toBe(
+      text.replace('human_review: Look at it.', 'agent: k-tpm'),
+    );
+  });
+
+  it('adds a gate at the end, and a gate that is added keeps every other byte', () => {
+    const state = run(loaded(), {
+      type: 'insert',
+      index: 3,
+      agent: 'human_input',
+    });
+
+    expect(state.draft.stages[3]).toMatchObject({
+      name: 'input-1',
+      kind: 'human_input',
+      instruction: 'Answer the questions.',
+      outputs: [{ name: 'answer', path: 'input-1.md' }],
+    });
+    expect(textOf(state)).toBe(
+      `${TEXT}  - name: input-1\n    human_input: Answer the questions.\n    outputs:\n      answer: input-1.md\n`,
+    );
+  });
+
+  it('adds no input inside a loop, and a review there is fine', () => {
+    const state = loaded();
+
+    expect(run(state, { type: 'insert', index: 1, agent: 'human_input' })).toBe(
+      state,
+    );
+    expect(
+      run(state, { type: 'insert', index: 1, agent: 'human_review' }).draft
+        .stages,
+    ).toHaveLength(4);
+  });
+
+  it('moves no input into a loop, and makes no loop over one', () => {
+    const asInput = run(loaded(), {
+      type: 'set-kind',
+      id: 's3',
+      kind: 'human_input',
+    });
+    const moved = run(asInput, { type: 'move', id: 's3', to: 1 });
+    expect(moved.draft.stages.map((stage) => stage.id)).toEqual([
+      's1',
+      's2',
+      's3',
+    ]);
+
+    const added = run(asInput, { type: 'insert', index: 3, agent: 'k-tpm' });
+    const looped = run(added, {
+      type: 'set-loop',
+      stageId: 's4',
+      loop: { entry: 's1', maxIterations: 3 },
+    });
+    expect(looped.draft.stages[3]?.loop).toBeUndefined();
+  });
+
+  it('still saves and moves a file with a stage of a kind the page does not know', () => {
+    const text = `${HELLO_TEXT.split('stages:')[0]}stages:
+  - name: draft
+    agent: k-developer
+  - name: later
+    uses: other
+`;
+    const state = openDocument({
+      ...HELLO_DOCUMENT,
+      text,
+      view: {
+        ...HELLO_VIEW,
+        stages: [
+          {
+            name: 'draft',
+            kind: 'agent',
+            agent: 'k-developer',
+            range: { line: 7, end_line: 8 },
+          },
+          {
+            name: 'later',
+            kind: 'uses',
+            agent: '',
+            range: { line: 9, end_line: 10 },
+          },
+        ],
+      },
+    });
+    if (!state) throw new Error('The sample cannot be edited.');
+
+    const renamed = run(state, { type: 'rename', id: 's1', name: 'first' });
+    expect(textOf(renamed)).toBe(text.replace('name: draft', 'name: first'));
+  });
+
+  const single = (body: string, stage: Record<string, unknown>) => {
+    const text = `${HELLO_TEXT.split('stages:')[0]}stages:\n${body}`;
+    const state = openDocument({
+      ...HELLO_DOCUMENT,
+      text,
+      view: {
+        ...HELLO_VIEW,
+        stages: [
+          {
+            name: 'ship',
+            kind: 'agent',
+            agent: 'k-developer',
+            range: { line: 7, end_line: 12 },
+            ...stage,
+          } as never,
+        ],
+      },
+    });
+    if (!state) throw new Error('The sample cannot be edited.');
+    return { text, state };
+  };
+
+  it('writes the answer of an input again when the old outputs were the same', () => {
+    const { text, state } = single(
+      '  - name: ship\n    agent: k-developer\n    outputs:\n      answer: ship.md\n',
+      { outputs: { answer: 'ship.md' } },
+    );
+    const next = run(state, {
+      type: 'set-kind',
+      id: 's1',
+      kind: 'human_input',
+    });
+
+    expect(textOf(next)).toBe(
+      text.replace(
+        '    agent: k-developer\n',
+        '    human_input: Answer the questions.\n',
+      ),
+    );
+  });
+
+  it('goes from a review to an input and back, with every other byte kept', () => {
+    const { text, state } = single(
+      '  - name: ship\n    human_review: Look at it.\n    outcome: Read.\n',
+      { kind: 'human_review', agent: '', human_review: 'Look at it.' },
+    );
+    const asInput = run(state, {
+      type: 'set-kind',
+      id: 's1',
+      kind: 'human_input',
+    });
+    const back = run(asInput, {
+      type: 'set-kind',
+      id: 's1',
+      kind: 'human_review',
+    });
+
+    expect(textOf(asInput)).toContain('human_input: Look at it.');
+    expect(textOf(back)).toBe(text);
+  });
+
+  it('gives an input the starting instruction of an input when it still has the one of a review', () => {
+    const state = run(loaded(), {
+      type: 'insert',
+      index: 3,
+      agent: 'human_review',
+    });
+    const asInput = run(state, {
+      type: 'set-kind',
+      id: 's4',
+      kind: 'human_input',
+    });
+
+    expect(textOf(asInput)).toContain('human_input: Answer the questions.');
+  });
+
+  it('lets another stage change kind and move while a gate waits for its agent', () => {
+    const waiting = run(loaded(), {
+      type: 'set-kind',
+      id: 's3',
+      kind: 'human_review',
+    });
+    const asAgent = run(waiting, { type: 'set-kind', id: 's3', kind: 'agent' });
+
+    expect(kindChangeBlocker(asAgent, 's1', 'human_review')).toBeUndefined();
+    expect(writeBlocker(asAgent)).toContain('Pick an agent');
+  });
+
+  it('names the answer after the stage as it is called when it becomes an input', () => {
+    const renamed = run(loaded(), { type: 'rename', id: 's3', name: 'gate' });
+    const asInput = run(renamed, {
+      type: 'set-kind',
+      id: 's3',
+      kind: 'human_input',
+    });
+
+    expect(textOf(asInput)).toContain('answer: gate.md');
+  });
+
+  it('writes the whole stage of an agent made a review: done_when, prompt_file, typed_input and outputs go', () => {
+    const { text, state } = single(
+      '  - name: ship\n    agent: k-developer\n    prompt_file: p.md\n    typed_input: true\n    done_when:\n      - readme-exists\n    outputs:\n      note: NOTE.md\n    outcome: Done.\n',
+      {
+        prompt_file: 'p.md',
+        done_when: ['readme-exists'],
+        outputs: { note: 'NOTE.md' },
+      },
+    );
+    const next = run(state, {
+      type: 'set-kind',
+      id: 's1',
+      kind: 'human_review',
+    });
+
+    expect(textOf(next)).toBe(
+      text.replace(
+        '    agent: k-developer\n    prompt_file: p.md\n    typed_input: true\n    done_when:\n      - readme-exists\n    outputs:\n      note: NOTE.md\n',
+        '    human_review: Read the work so far and decide.\n',
+      ),
+    );
+  });
+
+  it('gives each kind its outputs after a change: none for a review, the answer for an input', () => {
+    const body =
+      '  - name: ship\n    agent: k-developer\n    outputs:\n      note: NOTE.md\n';
+    const { text, state } = single(body, { outputs: { note: 'NOTE.md' } });
+
+    expect(
+      textOf(run(state, { type: 'set-kind', id: 's1', kind: 'human_review' })),
+    ).toBe(
+      text.replace(
+        body,
+        '  - name: ship\n    human_review: Read the work so far and decide.\n',
+      ),
+    );
+    expect(
+      textOf(run(state, { type: 'set-kind', id: 's1', kind: 'human_input' })),
+    ).toBe(
+      text.replace(
+        body,
+        '  - name: ship\n    human_input: Answer the questions.\n    outputs:\n      answer: ship.md\n',
+      ),
+    );
+  });
+
+  it('changes the kind of a gate that was added in the same draft', () => {
+    const added = run(loaded(), {
+      type: 'insert',
+      index: 3,
+      agent: 'human_review',
+    });
+    const asInput = run(added, {
+      type: 'set-kind',
+      id: 's4',
+      kind: 'human_input',
+    });
+
+    expect(textOf(asInput)).toBe(
+      `${TEXT}  - name: review-1\n    human_input: Answer the questions.\n    outputs:\n      answer: review-1.md\n`,
+    );
+  });
+
+  // Every stage that the Designer's own writers make is read by a change of kind.
+  it('accepts a change of kind for each stage the Designer writes, across prompts, outputs and checks', () => {
+    const prompts = [
+      '',
+      'Write it',
+      'Fix issue #3',
+      'Say "hi"',
+      'a\\b',
+      'Colon: here',
+      'Line one\nLine two',
+      'Line one\n\n',
+      '  lead\n\n',
+      '- starts with a dash',
+    ];
+    const outputs: [string, string][][] = [
+      [],
+      [['a', 'A.md']],
+      [
+        ['a', 'A.md'],
+        ['b', 'B #1.md'],
+      ],
+      [['no', 'NO.md']],
+    ];
+    const checks = [false, true];
+    let tried = 0;
+    for (const prompt of prompts) {
+      for (const rows of outputs) {
+        for (const withChecks of checks) {
+          let state = single(
+            '  - name: ship\n    agent: k-developer\n',
+            {},
+          ).state;
+          state = run(state, { type: 'set-prompt', id: 's1', prompt });
+          for (const [name, path] of rows) {
+            state = run(state, { type: 'add-output', stageId: 's1' });
+            const added = state.draft.stages[0]!.outputs!.at(-1)!;
+            state = run(state, {
+              type: 'set-output',
+              stageId: 's1',
+              outputId: added.id,
+              output: { name, path },
+            });
+          }
+          if (withChecks) {
+            const key = (state.draft.checks ?? [])[0]?.key;
+            if (key !== undefined) {
+              state = run(state, {
+                type: 'set-done-when',
+                stageId: 's1',
+                keys: [key],
+              });
+            }
+          }
+          const text = textOf(state);
+          expect(text).toBeDefined();
+          const body = text!.split('stages:\n')[1]!;
+          if (prompt !== '') expect(body).toContain('prompt:');
+          if (prompt.endsWith('\n\n')) expect(body).toMatch(/\|[0-9]?\+/);
+          if (rows.length > 0) expect(body).toContain('outputs:');
+          if (withChecks) expect(body).toContain('done_when:');
+          // The view of the saved file holds what the body holds, as a reload reads it.
+          const again = single(body, {
+            ...(rows.length === 0 ? {} : { outputs: Object.fromEntries(rows) }),
+            ...(withChecks ? { done_when: ['readme-exists'] } : {}),
+          }).state;
+          const head = `${text!.split('stages:\n')[0]}stages:\n`;
+          expect(
+            kindChangeBlocker(again, 's1', 'human_review'),
+          ).toBeUndefined();
+          expect(kindChangeBlocker(again, 's1', 'human_input')).toBeUndefined();
+          // The change writes exactly the new stage, and no line of the old one is left behind.
+          expect(
+            textOf(
+              run(again, { type: 'set-kind', id: 's1', kind: 'human_review' }),
+            ),
+          ).toBe(
+            `${head}  - name: ship\n    human_review: Read the work so far and decide.\n`,
+          );
+          expect(
+            textOf(
+              run(again, { type: 'set-kind', id: 's1', kind: 'human_input' }),
+            ),
+          ).toBe(
+            `${head}  - name: ship\n    human_input: Answer the questions.\n    outputs:\n      answer: ship.md\n`,
+          );
+          tried += 1;
+        }
+      }
+    }
+    expect(tried).toBe(prompts.length * outputs.length * checks.length);
+  });
+
+  it('accepts a change of kind for each gate the Designer writes, across instructions', () => {
+    for (const instruction of ['Look', 'Fix #3', 'Say "hi"', 'a: b', 'a\\b']) {
+      for (const note of ['', 'NOTE.md']) {
+        const { state } = single(
+          '  - name: ship\n    human_review: Look at it.\n',
+          { kind: 'human_review', agent: '', human_review: 'Look at it.' },
+        );
+        let typed = run(state, {
+          type: 'set-instruction',
+          id: 's1',
+          instruction,
+        });
+        if (note !== '') {
+          typed = run(typed, {
+            type: 'set-note-path',
+            stageId: 's1',
+            path: note,
+          });
+        }
+        const text = textOf(typed)!;
+        const head = `${text.split('stages:\n')[0]}stages:\n`;
+        const again = single(text.split('stages:\n')[1]!, {
+          kind: 'human_review',
+          agent: '',
+          human_review: instruction,
+          ...(note === '' ? {} : { outputs: { note } }),
+        }).state;
+        expect(kindChangeBlocker(again, 's1', 'agent')).toBeUndefined();
+        expect(kindChangeBlocker(again, 's1', 'human_input')).toBeUndefined();
+        const asAgent = run(
+          run(again, { type: 'set-kind', id: 's1', kind: 'agent' }),
+          { type: 'set-agent', id: 's1', agent: 'k-tpm' },
+        );
+        expect(textOf(asAgent)).toBe(
+          `${head}  - name: ship\n    agent: k-tpm\n`,
+        );
+      }
+    }
+  });
+
+  it('writes the loop keys of a stage made a review, with a block prompt and a CRLF file', () => {
+    const text = `${HELLO_TEXT.split('stages:')[0]}stages:\r\n  - name: draft\r\n    agent: k-developer\r\n  - name: ship\r\n    agent: k-developer\r\n    prompt: |\r\n      a\r\n      b\r\n    on_fail: draft\r\n    max_iterations: 3\r\n    on_exhausted: continue\r\n`;
+    const state = openDocument({
+      ...HELLO_DOCUMENT,
+      text,
+      view: {
+        ...HELLO_VIEW,
+        stages: [
+          { name: 'draft', kind: 'agent', agent: 'k-developer' },
+          {
+            name: 'ship',
+            kind: 'agent',
+            agent: 'k-developer',
+            on_fail: 'draft',
+            max_iterations: 3,
+            on_exhausted: 'continue',
+          },
+        ] as never,
+      },
+    });
+    if (!state) throw new Error('The sample cannot be edited.');
+    const next = run(state, {
+      type: 'set-kind',
+      id: 's2',
+      kind: 'human_review',
+    });
+
+    expect(textOf(next)).toBe(
+      text
+        .replace(
+          '    agent: k-developer\r\n    prompt: |\r\n      a\r\n      b\r\n',
+          '    human_review: Read the work so far and decide.\r\n',
+        )
+        .replace('    on_exhausted: continue\r\n', ''),
+    );
+  });
+
+  it('says in the YAML tab words why a file with its stages in brackets cannot change a kind', () => {
+    const text = `${HELLO_TEXT.split('stages:')[0]}stages: [{name: ship, agent: k-developer}]\n`;
+    const state = openDocument({
+      ...HELLO_DOCUMENT,
+      text,
+      view: {
+        ...HELLO_VIEW,
+        stages: [
+          { name: 'ship', kind: 'agent', agent: 'k-developer' },
+        ] as never,
+      },
+    });
+    if (!state) throw new Error('The sample cannot be edited.');
+
+    expect(kindChangeBlocker(state, 's1', 'human_review')).toContain(
+      'YAML tab',
+    );
+  });
+
+  it('says why a stage laid out in a way the writer cannot change cannot be given another kind', () => {
+    const { state } = single('  - name: ship\n    prompt: Hi.\n', {
+      agent: '',
+    });
+
+    expect(kindChangeBlocker(state, 's1', 'human_review')).toContain(
+      'no `agent` key',
+    );
   });
 });

@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import { withInstruction } from '../../api/types';
 import type { EditableDocument, EditState } from './edit-state';
+import { gateKindOf, isGate, type GateKind } from '../../api/types';
 import {
+  inputEntersLoopBody,
+  INPUT_IN_LOOP_REASON,
+  kindBlocker,
+  setKind,
   doneWhenIds,
   linkOutput,
   loopKeysOf,
@@ -109,8 +114,46 @@ export function moveBlocker(
   if (draft === state.draft) return undefined;
   const order = orderBlocker(draft.stages) ?? loopOrderBlocker(draft.stages);
   if (order !== undefined) return order;
-  const written = writtenOf({ ...state, draft });
+  if (inputEntersLoopBody(state.draft, draft)) {
+    return INPUT_IN_LOOP_REASON;
+  }
+  const written = writtenDraft({ ...state, draft });
   return written.ok ? undefined : written.reason;
+}
+
+/** Why a stage is not given back the kind that the file has. */
+export const BACK_TO_SAVED_KIND_REASON =
+  'Undo goes back to the kind the file has.';
+
+/**
+ * Why the stage `id` cannot be given this kind: the page's own reason, or the writer's when the stage is laid out in a way
+ * that it does not change in place.
+ */
+export function kindChangeBlocker(
+  state: EditState,
+  id: string,
+  kind: GateKind | 'agent',
+): string | undefined {
+  const own = kindBlocker(state.draft, id, kind);
+  if (own !== undefined) return own;
+  // A way back to the kind the file has is Undo: the keys a change clears are not put back one by one.
+  const saved = state.saved.view.stages[state.bases.indexOf(id)];
+  const current = state.draft.stages.find((stage) => stage.id === id);
+  if (
+    saved !== undefined &&
+    (gateKindOf(saved) ?? 'agent') === kind &&
+    (current?.kind ?? 'agent') !== kind
+  ) {
+    return BACK_TO_SAVED_KIND_REASON;
+  }
+  const draft = setKind(state.draft, id, kind);
+  if (draft === state.draft) return undefined;
+  const written = writtenDraft({ ...state, draft });
+  if (written.ok) return undefined;
+  // Every refusal of a change of kind points to the YAML tab.
+  return written.reason.includes('YAML tab')
+    ? written.reason
+    : 'The editor cannot change the kind of a stage in this file. Change it in the YAML tab.';
 }
 
 /**
@@ -257,10 +300,19 @@ export function loopsDirty(state: EditState): boolean {
   );
 }
 
+// A stage whose kind changed lost its outputs lines in the writer, so the outputs it has are written again.
+function kindMoved(state: EditState, stage: { id: string; kind?: GateKind }) {
+  const was = state.saved.view.stages[state.bases.indexOf(stage.id)];
+  return was !== undefined && gateKindOf(was) !== stage.kind;
+}
+
 /** Whether any stage output declaration differs from the saved view. */
 export function outputsDirty(state: EditState): boolean {
   return state.draft.stages.some((stage) => {
     const from = state.bases.indexOf(stage.id);
+    if (kindMoved(state, stage) && (stage.outputs ?? []).length > 0) {
+      return true;
+    }
     const before =
       from < 0 ? {} : (state.saved.view.stages[from]?.outputs ?? {});
     const entries = Object.entries(before);
@@ -285,7 +337,10 @@ function outputRequests(state: EditState) {
         path,
         ...(sourceIndex === undefined ? {} : { source: sourceIndex }),
       })),
-      before: from < 0 ? {} : (state.saved.view.stages[from]?.outputs ?? {}),
+      before:
+        from < 0 || kindMoved(state, stage)
+          ? {}
+          : (state.saved.view.stages[from]?.outputs ?? {}),
     };
   });
 }
@@ -336,9 +391,28 @@ const fileReasons = new WeakMap<
 /**
  * What a save would write: the saved text with the draft's stages, each
  * edited in place in the item of the stage it was, or the reason the change
- * cannot be written in place.
+ * cannot be written in place. A gate that was made an agent stage has no agent until one is picked, and a file takes none
+ * empty; a stage that the file already has with no agent (a kind the page does not know) is not one of them. Only a save
+ * waits for the pick: a change to another stage is judged by `writtenDraft`.
  */
 export function writtenOf(state: EditState): Written {
+  const { saved, draft, bases } = state;
+  const unpicked = draft.stages.find((stage) => {
+    if (stage.kind !== undefined || stage.agent !== '') return false;
+    const was = saved.view.stages[bases.indexOf(stage.id)];
+    return was === undefined || isGate(was.kind) || was.agent !== '';
+  });
+  if (unpicked) {
+    return {
+      ok: false,
+      reason: `Pick an agent for the stage ${unpicked.name} first.`,
+    };
+  }
+  return writtenDraft(state);
+}
+
+/** What a save would write, whether or not every stage has its agent. */
+function writtenDraft(state: EditState): Written {
   const { saved, draft, bases } = state;
   const kept = written.get(draft);
   if (kept && kept.saved === saved && kept.bases === bases) return kept.result;
@@ -469,7 +543,7 @@ export function dataLinkStructureBlocker(
       'The output link does not fit these stages.'
     );
   }
-  const written = writtenOf({ ...state, draft });
+  const written = writtenDraft({ ...state, draft });
   return written.ok ? undefined : written.reason;
 }
 
@@ -508,7 +582,7 @@ export function dataLinkBlocker(
   );
   if (draft === state.draft)
     return 'The output link does not fit these stages.';
-  const written = writtenOf({ ...state, draft });
+  const written = writtenDraft({ ...state, draft });
   return written.ok ? undefined : written.reason;
 }
 
@@ -528,7 +602,7 @@ export function textOf(state: EditState): string | undefined {
  * YAML box is how an author takes a raw edit back.
  */
 export function formTextOf(state: EditState): string | undefined {
-  const written = writtenOf(state);
+  const written = writtenDraft(state);
   return written.ok ? written.text : undefined;
 }
 
@@ -617,7 +691,7 @@ export function dataUnlinkBlocker(
   if (draft === state.draft) {
     return 'This generated link no longer matches the prompt.';
   }
-  const written = writtenOf({ ...state, draft });
+  const written = writtenDraft({ ...state, draft });
   return written.ok ? undefined : written.reason;
 }
 

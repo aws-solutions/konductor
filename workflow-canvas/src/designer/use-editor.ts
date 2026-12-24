@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { GateKind } from '../api/types';
 import type { Scheduler } from '../execution/core';
 import type { LoadedWorkflow } from '../workflow/load-workflow';
 import {
@@ -33,6 +34,8 @@ export interface Editor {
   move(id: string, to: number): void;
   rename(id: string, name: string): void;
   setAgent(id: string, agent: string): void;
+  /** Gives the stage another kind: Agent, Human review or Human input. */
+  setKind(id: string, kind: GateKind | 'agent'): void;
   /** Gives a gate the instruction as typed. */
   setInstruction(id: string, instruction: string): void;
   /** Gives a review the path of its note file; the empty text takes it out. */
@@ -158,6 +161,7 @@ export function useEditor(
         insert: (index, agent) => dispatch({ type: 'insert', index, agent }),
         rename: (id, name) => dispatch({ type: 'rename', id, name }),
         setAgent: (id, agent) => dispatch({ type: 'set-agent', id, agent }),
+        setKind: (id, kind) => dispatch({ type: 'set-kind', id, kind }),
         setNotePath: (stageId, path) =>
           dispatch({ type: 'set-note-path', stageId, path }),
         setInstruction: (id, instruction) =>

@@ -71,6 +71,10 @@ export const GATE_WORDS = {
 } as const;
 
 /** The kind of a stage that waits for a person, or `undefined` for any other. */
+function noAgent(stage: StageSpec): boolean {
+  return stage.noAgent === true;
+}
+
 function gateOf(stage: StageSpec): GateKind | undefined {
   return stage.kind === 'human_review' || stage.kind === 'human_input'
     ? stage.kind
@@ -93,7 +97,9 @@ function stageLabel(
   const gate = gateOf(stage);
   const who =
     gate === undefined
-      ? `agent ${stage.agent}, harness ${harness}`
+      ? noAgent(stage)
+        ? 'no agent picked'
+        : `agent ${stage.agent}, harness ${harness}`
       : `${GATE_WORDS[gate].toLowerCase()}, waits for a person`;
   return (
     `Stage ${stage.name}, step ${place.step} of ${place.steps}, ` +
@@ -131,6 +137,7 @@ function stageNode(
       name: stage.name,
       agent: stage.agent,
       ...(gateOf(stage) === undefined ? {} : { gate: gateOf(stage) }),
+      ...(noAgent(stage) ? { noAgent: true as const } : {}),
       harness,
       step: place.step,
       steps: place.steps,

@@ -69,6 +69,15 @@ export function withInstruction(
   return instruction === undefined ? {} : { [kind]: instruction };
 }
 
+/** The kind of a stage that waits for a person, or `undefined` for an agent stage. */
+export function gateKindOf(
+  stage: Partial<Pick<StageView, 'kind'>>,
+): GateKind | undefined {
+  return stage.kind !== undefined && isGate(stage.kind)
+    ? stage.kind
+    : undefined;
+}
+
 /** Whether a stage kind is one that waits for a person. */
 export function isGate(kind: StageKind): kind is GateKind {
   return kind === 'human_review' || kind === 'human_input';

@@ -1217,8 +1217,8 @@ prompt, because a reference may not name an output of a later stage.
 
 ### Gate canvas
 
-- The Designer adds a stage of kind Agent, Human review or Human input. Human input is not offered for a stage in a loop body. Changing the kind asks first, and then clears `outputs`, an `on_exhausted: continue` and the keys the
-  new kind does not take (an Agent stage needs its agent picked before save), and Human input starts with the suggested `answer: <stage name>.md`. The `on_fail` choice of any stage offers no
+- The Designer adds a stage of kind Agent, Human review or Human input. Human input is not offered for a stage in a loop body or a stage that has a loop (the choice says to take out its `on_fail` first). Changing the kind asks first, and then clears `outputs`, an `on_exhausted: continue` and the keys the
+  new kind does not take (the keys a change clears are not put back one by one, so after a change the kind the file has is not offered again, and the way back is Undo) (an Agent stage needs its agent picked before save), and Human input starts with the suggested `answer: <stage name>.md`. The `on_fail` choice of any stage offers no
   target whose body holds a Human input stage. A gate has a text field for the instruction, a
   list of questions for `human_input` (an output name and a path each, at most 8), and an optional note path for
   `human_review`, written as `note: <path>` or under the name the file already has. Of the gate kinds, the loop controls show for `human_review` only, and `on_exhausted` offers `halt` alone.

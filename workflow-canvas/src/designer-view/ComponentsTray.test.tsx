@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DRAG_HINT } from '../canvas/port-hints';
 import { ComponentsTray } from './ComponentsTray';
@@ -80,5 +80,49 @@ describe('the components tray', () => {
     tray({ quiet: true });
 
     expect(screen.getByTestId('tray-hint').textContent).toBe(DRAG_HINT);
+  });
+});
+
+describe('the stages for a person in the tray', () => {
+  const GATES = ['human_review', 'human_input'] as const;
+
+  it('offers none unless the server describes them', () => {
+    tray();
+
+    expect(screen.queryByText('Stages for a person')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Human review/ })).toBeNull();
+  });
+
+  it('hands the id of the gate to onAdd on a press', () => {
+    const onAdd = vi.fn();
+    tray({ gates: GATES, onAdd });
+
+    fireEvent.click(screen.getByRole('button', { name: /Human review/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Human input/ }));
+
+    expect(onAdd.mock.calls).toEqual([['human_review'], ['human_input']]);
+  });
+
+  it('gives a gate a grip, makes it draggable, and carries its id in the drag', () => {
+    tray({ gates: GATES });
+    const card = screen.getByRole('button', { name: /Human input/ });
+    const data = new Map<string, string>();
+
+    expect(screen.getByTestId('component-grip-human_input')).toBeTruthy();
+    expect(card.getAttribute('draggable')).toBe('true');
+    fireEvent.dragStart(card, {
+      dataTransfer: { setData: (k: string, v: string) => data.set(k, v) },
+    });
+    expect([...data.values()]).toEqual(['human_input']);
+  });
+
+  it('is greyed with the agents when no stage can be added', () => {
+    tray({ gates: GATES, disabled: true });
+
+    expect(
+      screen
+        .getByRole('button', { name: /Human review/ })
+        .getAttribute('draggable'),
+    ).toBe('false');
   });
 });

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type {
+  GateKind,
   DiagnosticView,
   SaveResult,
   WorkflowDocument,
@@ -11,6 +12,7 @@ import {
   addStage,
   canAddStage,
   canRemoveStage,
+  gateInsertBlocker,
   idsOf,
   insertStage,
   linkOutput,
@@ -24,9 +26,11 @@ import {
   removeStage,
   renameStage,
   setAgent,
+  setKind,
   setCheck,
   setDoneWhen,
   setInstruction,
+  inputEntersLoopBody,
   setLoop,
   setNotePath,
   setOutcome,
@@ -95,7 +99,11 @@ function moved(state: EditState, id: string, to: number): EditState {
 }
 
 function inserted(state: EditState, index: number, agent: string): EditState {
-  if (insertionBlocker(state) !== undefined || !canAddStage(state.draft)) {
+  if (
+    insertionBlocker(state) !== undefined ||
+    !canAddStage(state.draft) ||
+    gateInsertBlocker(state.draft, index, agent) !== undefined
+  ) {
     return state;
   }
   const draft = insertStage(state.draft, index, agent);
@@ -121,6 +129,14 @@ function agentSet(state: EditState, id: string, agent: string): EditState {
   const stage = state.draft.stages.find((candidate) => candidate.id === id);
   if (!stage || stage.agent === agent) return state;
   return edited(state, setAgent(state.draft, id, agent), state.selectedId);
+}
+
+function kindSet(
+  state: EditState,
+  id: string,
+  kind: GateKind | 'agent',
+): EditState {
+  return edited(state, setKind(state.draft, id, kind), state.selectedId);
 }
 
 // Only a gate has an instruction, and a stage that is not one keeps what it has.
@@ -514,6 +530,8 @@ function step(
       return inserted(state, event.index, event.agent);
     case 'rename':
       return renamed(state, event.id, event.name);
+    case 'set-kind':
+      return kindSet(state, event.id, event.kind);
     case 'set-instruction':
       return instructionSet(state, event.id, event.instruction);
     case 'set-agent':
@@ -542,12 +560,12 @@ function step(
       return checkRemoved(state, event.key);
     case 'set-done-when':
       return doneWhenSet(state, event.stageId, event.keys);
-    case 'set-loop':
-      return edited(
-        state,
-        setLoop(state.draft, event.stageId, event.loop),
-        state.selectedId,
-      );
+    case 'set-loop': {
+      const draft = setLoop(state.draft, event.stageId, event.loop);
+      // A loop that would hold a Human input is not made.
+      if (inputEntersLoopBody(state.draft, draft)) return state;
+      return edited(state, draft, state.selectedId);
+    }
     case 'link-output':
       return edited(
         state,

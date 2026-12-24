@@ -1468,7 +1468,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5k2: Creating gates
 
-- **Adds:** the stage kind choice of the Designer (Agent, Human review, Human input), which asks first and then clears `outputs`, an `on_exhausted: continue` and the keys the new kind does not take (an Agent stage needs its agent picked before save), Human input starting with the suggested `answer: <stage name>.md`, the tray entries that add a gate, no Human input offered for a stage in a loop body, no `on_fail` target offered whose body holds a Human input stage, and the writer for the keys of a new gate.
+- **Adds:** the stage kind choice of the Designer (Agent, Human review, Human input), which asks first and then clears `outputs`, an `on_exhausted: continue` and the keys the new kind does not take (an Agent stage needs its agent picked before save; after a change the kind the file has is not offered again, and the way back is Undo), Human input starting with the suggested `answer: <stage name>.md`, the tray entries that add a gate, no Human input offered for a stage in a loop body or a stage that has a loop (the choice says to take out its `on_fail` first), no `on_fail` target offered whose body holds a Human input stage, and the writer for the keys of a new gate.
 - **Needs:** 5k.
 - **Tests:** Playwright: change a stage's kind and see the keys it does not take go, see no Human input offered in a loop body and no `on_fail` target offered whose body holds a Human input stage, and add each gate, edit its fields and save. Real screenshots go in the pull request.
 - **Demo:** you can draw a gate in the canvas and save the file.

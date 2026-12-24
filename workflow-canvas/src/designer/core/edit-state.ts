@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type {
   DiagnosticView,
+  GateKind,
   SaveResult,
   WorkflowDocument,
   WorkflowView,
@@ -147,6 +148,7 @@ export type EditEvent =
   | { type: 'rename'; id: string; name: string }
   | { type: 'set-agent'; id: string; agent: string }
   | { type: 'set-instruction'; id: string; instruction: string }
+  | { type: 'set-kind'; id: string; kind: GateKind | 'agent' }
   | { type: 'set-prompt'; id: string; prompt: string }
   | { type: 'set-outcome'; outcome: string }
   | {
