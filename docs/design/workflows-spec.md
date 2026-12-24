@@ -88,7 +88,8 @@ defaults to the file name without `.yml` and must equal it when present (`NAME_M
 Keys of later slices are reserved (D3). A key or check kind that the build's key table lists, but whose slice the build
 does not read, is `NOT_SUPPORTED_BY_THIS_BUILD` and names the slice. A key the table does not list is `UNKNOWN_KEY`.
 The key table is `KEY_TABLE` in `workflow-engine/core/src/keys.rs`, with the forms that the constants beside it tag
-(`PARAM_TYPE_SLICE`, `INTENT_STRING_FORM`). [Reserved keys](#reserved-keys) lists the keys of later slices, and
+(`PARAM_TYPE_SLICE`, `INTENT_STRING_FORM`). [Reserved keys](#reserved-keys) lists the keys of later slices that the
+table holds, and
 [Planned keys](#planned-keys-slice-13) describes the slice 13 keys. A released key never changes meaning (D20). Every
 key belongs to exactly one slice, and a test checks it ([plan](workflows-plan.md#rules-for-every-slice)). A slice
 that ships in lettered steps tags a key with the step (`3a`).
@@ -2194,7 +2195,7 @@ written as its key path:
 | 4     | `stages[].on_fail`, `stages[].max_iterations`, `stages[].on_exhausted`                                                                                     |
 | 5     | the stage kinds `stages[].human_review` and `stages[].human_input`                                                                                         |
 | 6     | `stages[].parallel`                                                                                                                                        |
-| 7     | the stage kind `stages[].uses`, and the keys `stages[].with` and `stages[].with.<name>`                                                                    |
+| 7     | the stage kind `stages[].uses`                                                                                                                             |
 | 8     | `stages[].renamed_from`, `stages[].required`                                                                                                               |
 | 11b   | `fallback_sop`                                                                                                                                             |
 | 12    | `runner_options`                                                                                                                                           |

@@ -1716,7 +1716,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   rules for the kind (a `uses` stage as a tail and in a body, and a `uses` stage whose target the check does not read
   counting 1 for each pass in the worst case, as a stage with a `USES_` code does), in the core types and in `flow check`
   and `flow show` output; and `with` as written in the view of a `uses` stage and in `flow show`.
-  `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows.
+  `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows, and row 7 of the spec's Reserved keys
+  table gets the two keys.
 - **Needs:** 7a.
 - **Tests:** the one-slice-per-key test with the `with` and `with.<name>` rows; and unit, one for each rule, each with
   its position:
