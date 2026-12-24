@@ -40,13 +40,32 @@ export type StageKind = 'agent' | (string & {});
 /** The kinds of a stage that waits for a person: the key of the file that names each. */
 export type GateKind = 'human_review' | 'human_input';
 
-/** The instruction of a gate: the value of the key that names its kind, or `undefined` for any other stage. */
-export function instructionOf(
-  stage: Partial<Pick<StageView, 'kind' | 'human_review' | 'human_input'>>,
-): string | undefined {
-  if (stage.kind === 'human_review') return stage.human_review;
-  if (stage.kind === 'human_input') return stage.human_input;
-  return undefined;
+/**
+ * The instruction of a gate: the text under the key that names its kind. `undefined` means the file has no such key
+ * (or a value that is not text), and for any stage that is not a gate. An empty text is a key with an empty value. Every
+ * reader and writer of an instruction in the page goes through this and {@link withInstruction}, so "no key" is always
+ * absent and never the empty text.
+ */
+export function instructionOf(stage: {
+  readonly kind?: unknown;
+  readonly human_review?: unknown;
+  readonly human_input?: unknown;
+}): string | undefined {
+  const value =
+    stage.kind === 'human_review'
+      ? stage.human_review
+      : stage.kind === 'human_input'
+        ? stage.human_input
+        : undefined;
+  return typeof value === 'string' ? value : undefined;
+}
+
+/** The key of a gate's instruction, to spread into a stage: nothing when the instruction is absent. */
+export function withInstruction(
+  kind: GateKind,
+  instruction: string | undefined,
+): Partial<Record<GateKind, string>> {
+  return instruction === undefined ? {} : { [kind]: instruction };
 }
 
 /** The kind of a stage that waits for a person, or `undefined` for an agent stage. */
