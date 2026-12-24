@@ -1567,7 +1567,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     `with` cases;
   - the `stage_fields` entry of `uses`, with `name` as for the other kinds, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`
     left to the `used` view, sent only by a server whose build reads slice 7;
-  - a `used` map on the answers of `checkWorkflow`, `getWorkflow` and `saveWorkflow`, beside the view and present when
+  - a `used` map on every answer that carries a workflow document (`getWorkflow`, `openWorkflow`, `createWorkflow`,
+    `saveWorkflow`) and on `checkWorkflow`, beside the view and present when
     the file has errors, with one entry for each `uses` stage by its name: a `used` view,
     `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, or `null` when the server cannot
     read the used workflow or the stage has a `USES_` code, where `scope` is `project`, `user` or `shipped`, as a run's state names the place, each param

@@ -1673,7 +1673,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Canvas:** a Workflow stage kind with a picker and one row for each param of the used workflow, a node in the graph
   with the used workflow's outcome and stage count and an Open action, a link from a `uses` stage to its child run in the
   Execution tab, and a line on a child run that names its parent.
-- **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys, the `used` map and the four
+- **API rows:** `getWorkflow`, `openWorkflow`, `createWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys, the `used` map and the four
   diagnostics. `getRun` carries `parent`, `child_run` and the reason `CHILD_FAILED`. `getRunEvents` carries `child_run`.
   `resumeRun` answers the reason `child_run`. `listRuns` leaves out child runs. `getStageOutput` answers 404
   `no_output` for a `uses` stage. `answerStage` answers 409 `gate_unverified` on a waiting `uses` stage, and it,
@@ -2098,7 +2098,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   user-place root reaches user and shipped workflows and not a project one, a root with no file, checked as a project
   file, and a `name` that is not the root, which answers 403 `read_only_workflow` and checks nothing; `checkWorkflow` in a session with no project, where a `uses` value that names only a
   working-folder file is `USES_TARGET_MISSING`; the `used` entry of a file whose required child param has no source,
-  present beside its `INVALID_VALUE`; `flow check --json` of `ship-feature`, which carries the `used` map.
+  present beside its `INVALID_VALUE`; the `used` map on the answers of `openWorkflow` and `createWorkflow` for a file
+  with a `uses` stage; `flow check --json` of `ship-feature`, which carries the `used` map.
 - **Demo:** `curl` to the server of `flow view` answers a workflow with a `uses` stage, its `used` view and its `scope`.
 
 ### 7h2: The real server reads child runs
