@@ -1442,8 +1442,11 @@ the release-binary test asserts slice 4 until 5n.
   gate stage (`kind`, the instruction, `outputs`) with the `stage_fields` entries of both kinds, served by `getWorkflow`,
   `saveWorkflow` and `checkWorkflow`, a gate that waits for the route in any run that `flow view` started (a deferred fake gate is the test aid, and the
   hand check of 5n covers a real harness), with its codes, the existing `not_this_server`, `answer_open`, a 404 `no_output` for
-  `getStageOutput` of a gate, `stopRun` and `resumeRun` that read `waiting` as `running`, `waiting`, `kind` on every run stage and the fields of a waiting stage (`instruction`, `outcome`, questions, note path) in `getRun`, `waiting` in `getRunEvents` and
-  `listRuns`, the capability.
+  `getStageOutput` of a gate, and the capability. Per operation:
+  - `stopRun` and `resumeRun` read a `waiting` run as `running`.
+  - `getRun` serves the `waiting` status, `kind` on every run stage, and the fields of a waiting stage (`instruction`,
+    `outcome`, questions, note path).
+  - `getRunEvents` and `listRuns` serve the `waiting` status.
 - **Needs:** 5e, 5h, 5i.
 - **Tests:** the stub suite against the real server, and a test that the route takes an answer only from the server
   that started the run, and a stop that lands while an answer is in flight answers 409 `not_waiting` and leaves no file.
