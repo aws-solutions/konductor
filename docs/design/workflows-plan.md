@@ -1880,7 +1880,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   check (a test-only shipped store) needs confirmation, and one that reaches a `typed_input` stage, which the summary lists; `flow trust` on a user
   workflow that reaches a `run` check, which writes a record, and on one that reaches only workflows with neither, which
   prints that no trust is needed, exits 0 and writes no record; the trust gate below `flow run`, for a user workflow that reaches a `run`
-  check with no terminal, which exits 77 (`flow run` itself refuses a `uses` file until 7e6); `flow check --json` of a file with a `uses` stage,
+  check with no terminal, which returns the trust refusal that `flow run` maps to exit 77 (`flow run` itself refuses a `uses` file until 7e6); `flow check --json` of a file with a `uses` stage,
   whose `trust_hash` covers the whole set and changes when a used workflow's bytes change. Functional, through `flow trust` and the trust gate below `flow run`: a trusted file whose used workflow is edited
   asks again, and a `y` records the hash of the whole set; a grandchild's bytes and its prompt file change the hash, and
   a trusted file whose grandchild is edited asks again.
@@ -2023,8 +2023,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Adds:** in the stub, `StageFields` taking `uses` as an optional key, as it takes a gate kind, the `uses` entry of `STAGE_FIELDS` served at
   `STUB_BUILD` 7, which `workflow-canvas/test-support/field-rules-contract.test.ts` and
   `workflow-canvas/test-support/workflow-extras-contract.test.ts`
-  read as a kind the page does not draw before 7i, the place rule of `checkWorkflow` (the root's place, the project-first lookup for another
-  `name`, a project file for a root with no file), `scope` on a workflow document, the `used` view on the workflow
+  read as a kind the page does not draw before 7i, the place rule of `checkWorkflow` (the root's place, a project file for a root with no
+  file), `scope` on a workflow document, the `used` view on the workflow
   routes, kept out of the stub's check view until 7h,
   `parent` and `child_run` on fixture runs read through `getRun` and `getRunEvents`, a `listRuns` that leaves out child
   runs, the 404 `no_output` of a `uses` stage, and `getRunWorkflow` of a fixture child run (its kept copy, `changed`
@@ -2062,9 +2062,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   7g2 against the real server, with their skips removed; a `used` view that is `null` for a target the server cannot
   read, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
   `params` without `goal`); `scope` on a project root, a user root and a root with no file; `checkWorkflow` of an unsaved text, where a
-  user-place root reaches user and shipped workflows and not a project one, a text whose `name` is not the root, checked
-  at the place the project-first lookup finds, and a root with no file and a text under a name found nowhere, each
-  checked as a project file; `checkWorkflow` in a session with no project, where a `uses` value that names only a
+  user-place root reaches user and shipped workflows and not a project one, a root with no file, checked as a project
+  file, and a `name` that is not the root, which answers 403 `read_only_workflow` and checks nothing; `checkWorkflow` in a session with no project, where a `uses` value that names only a
   working-folder file is `USES_TARGET_MISSING`.
 - **Demo:** `curl` to the server of `flow view` answers a workflow with a `uses` stage, its `used` view and its `scope`.
 

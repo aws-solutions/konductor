@@ -1575,9 +1575,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   - the 404 `no_output` of `getStageOutput` for a `uses` stage, as for a gate;
   - `scope` (`project` or `user`) on a workflow document, the place where the server found the root, and `project`
     for a root with no file, which the Designer's picker reads;
-  - the place of a text that `checkWorkflow` checks: the place where the server found the root; for a request whose
-    `name` is not the root, the place where the project-first lookup finds that name; and a project file for a
-    request whose `name` the lookup finds nowhere, the root included;
+  - the place of a text that `checkWorkflow` checks: the place where the server found the root, and a project file
+    for a root with no file (a request whose `name` is not the root stays 403 `read_only_workflow`, before any check);
   - `answerStage`, `sendStageInput` and `stopRun` taking a child run's id, and a child run counting as started by the
     server that started the run at the top;
   - `listRuns` listing the runs of the root workflow that have no `parent`, so a child run is not listed and a client
