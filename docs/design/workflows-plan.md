@@ -2446,7 +2446,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `openapi.test.ts` cases for the paragraph and `info.version`, and removes the `preview-slice-7` feature, the stub setting, the CI steps that use them and the `stage_fields` filters of
   `servedFields` and `contract_stage_fields`, changes the contract sentence on the slices a version reads, with its
   `openapi.test.ts` case, to name slice 7, so the release-binary test asserts the
-  slice 7 build. It adds a line under `### Added` in `[Unreleased]` of `CHANGELOG.md` that says reuse is supported, and removes the design-docs line, and its `### Changed` heading when no other line is under it.
+  slice 7 build. It adds a line under `### Added` in `[Unreleased]` of `CHANGELOG.md` that says reuse is supported, and removes the design-docs line and its `### Changed` heading if they are still under `[Unreleased]` and no other
+  line is under the heading.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs`, `workflow-canvas/api/library.json` and
   the stub's `library.ts` are re-checked. The `waits` text of a row keeps only the capabilities the build lacks, such as the
   conditions and per-item stages of slice 12. A row turns ready only when its text checks clean. No shipped text holds a `uses` stage in slice 7, so the
