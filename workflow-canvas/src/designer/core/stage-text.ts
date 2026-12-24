@@ -481,12 +481,9 @@ function editedLines(
     const was = instructionOf(before);
     const later = instructionOf(after);
     const kind = gateKindOf(before);
-    if (
-      kind !== undefined &&
-      was !== undefined &&
-      later !== undefined &&
-      was !== later
-    ) {
+    if (kind !== undefined && later !== undefined && was !== later) {
+      // A file with no instruction has no value to write over, so the writer says so instead of dropping the edit.
+      if (was === undefined) return CANNOT_EDIT.value(kind, before.name);
       changes.push([kind, was, later]);
     }
   }
