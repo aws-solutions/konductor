@@ -54,7 +54,8 @@ SCRIPT
   # takes it.
   cp "$here/e2e/real/gates.yml" "$work/project/.konductor/workflows/gates.yml"
   gates_ready=0
-  if (cd "$work/project" && env HOME="$work/home" PATH="$work/fake-bin:$PATH" "$bin" flow check gates) >/dev/null 2>&1; then
+  # What the check says is kept in `gates-check.log`, so a job that expects the cases can show why they are off.
+  if (cd "$work/project" && env HOME="$work/home" PATH="$work/fake-bin:$PATH" "$bin" flow check gates) >"$work/gates-check.log" 2>&1; then
     (cd "$work/project" && env HOME="$work/home" PATH="$work/fake-bin:$PATH" KONDUCTOR_CANVAS_DIR="$here/dist" \
       "$bin" flow trust gates --yes) >/dev/null
     gates_ready=1

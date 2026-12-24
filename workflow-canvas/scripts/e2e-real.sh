@@ -41,7 +41,7 @@ done
 if [ "$gates_ready" != 1 ]; then
   if [ "${WC_REQUIRE_GATES:-}" = 1 ]; then
     echo "scripts/e2e-real.sh: WC_REQUIRE_GATES is 1, but \`flow check gates\` did not take e2e/real/gates.yml" >&2
-    (cd "$work/project" && env HOME="$work/home" PATH="$work/fake-bin:$PATH" "$bin" flow check gates) >&2 || true
+    cat "$work/gates-check.log" >&2
     exit 1
   fi
   echo "scripts/e2e-real.sh: the gate cases are left out, because the server does not take e2e/real/gates.yml" >&2

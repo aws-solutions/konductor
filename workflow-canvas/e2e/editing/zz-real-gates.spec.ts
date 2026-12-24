@@ -10,7 +10,7 @@ import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 // sets when the server takes the workflow.
 //
 // Opening a recipe moves the root of the server's one session, so this runs with the saving specs, late, and puts the
-// root back on `hello`, where the specs before it of the saving project left it.
+// root back on `hello`, where the fixture that puts the sample back expects it.
 test.describe.configure({ mode: 'serial' });
 
 const PROJECT = process.env['WC_REAL_PROJECT'] ?? '';
@@ -21,7 +21,7 @@ if (PROJECT === '') {
 }
 const FILES = ['REVIEW-NOTE.md', 'AREA.md', 'LIMIT.md'];
 // The stand-in `kiro-cli` takes two seconds for each agent stage.
-const SLOW = { timeout: 30_000 };
+const SLOW = { timeout: 15_000 };
 
 const read = (name: string) => readFileSync(join(PROJECT, name), 'utf8');
 const gate = (page: Page) => page.getByTestId('run-gate-form');
