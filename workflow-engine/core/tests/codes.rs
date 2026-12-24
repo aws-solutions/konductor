@@ -899,12 +899,7 @@ fn stage_kind_ambiguous_for_two_kind_keys() {
 
 #[test]
 fn a_stage_with_only_a_later_kind_key_is_reported_for_that_key_alone() {
-    for kind in [
-        "run: [make]",
-        "uses: other",
-        "human_review: {}",
-        "human_input: {}",
-    ] {
+    for kind in ["run: [make]", "uses: other"] {
         let checked = check(&edit("    agent: k-architect", &format!("    {kind}")));
         assert_eq!(codes(&checked), ["NOT_SUPPORTED_BY_THIS_BUILD"], "{kind}");
     }

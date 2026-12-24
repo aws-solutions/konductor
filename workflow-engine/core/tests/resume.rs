@@ -201,6 +201,7 @@ fn workflow() -> Workflow {
         done_when: Vec::new(),
         typed_input: false,
         on_fail: None,
+        gate: None,
     };
     let params = BTreeMap::from([(
         "goal".to_string(),

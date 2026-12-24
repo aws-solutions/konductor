@@ -1,0 +1,15 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A gate case.
+stages:
+  - name: scope
+    human_input: Which part of the code?
+    outputs: { area: SCOPE.md }
+  - name: write
+    agent: k-developer
+    outputs: { code: src/feature.py }
+  - name: approve
+    human_review: Read it.
+    outputs: { note: REVIEW-NOTES.md }
+    on_fail: write

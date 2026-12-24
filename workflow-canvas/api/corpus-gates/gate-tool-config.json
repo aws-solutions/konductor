@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_VALUE",
+      "column": 22,
+      "end_column": 43,
+      "end_line": 8,
+      "file": "gate-tool-config.yml",
+      "line": 8,
+      "path": "stages.ask.outputs.note",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

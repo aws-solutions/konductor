@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_VALUE",
+      "column": 13,
+      "end_column": 18,
+      "end_line": 18,
+      "file": "gate-nine-questions.yml",
+      "line": 18,
+      "path": "stages.ask.outputs.q8",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

@@ -17,6 +17,10 @@ pub const MIN_ITERATIONS: u32 = 2;
 pub const MAX_LOOP_ITERATIONS: u32 = 20;
 /// A workflow can start at most this many sessions in one run, the passes of its loops counted.
 pub const MAX_LOOP_SESSIONS: usize = 100;
+/// The instruction of a gate, and a person's answer or note, has at most this many characters (code points).
+pub const MAX_GATE_TEXT_CHARS: usize = 2048;
+/// A `human_input` stage asks at most this many questions.
+pub const MAX_QUESTIONS: usize = 8;
 /// `prompt` and the text of `prompt_file` have 1 to this many characters (code points).
 pub const MAX_PROMPT_CHARS: usize = 32_768;
 /// The goal text of a run has at most this many characters (code points). A longer goal is a usage error.

@@ -153,7 +153,7 @@ pub(crate) fn check_kiro_agents(
     project_root: &Path,
     home: Option<&Path>,
 ) -> Result<(), String> {
-    for stage in stages {
+    for stage in stages.iter().filter(|stage| stage.gate.is_none()) {
         use workflow_core::ports::AgentCatalog;
         let visible = catalog
             .definitions(&stage.agent)
@@ -220,7 +220,7 @@ pub(crate) fn check_claude_agents(
     project_root: &Path,
     home: Option<&Path>,
 ) -> Result<(), String> {
-    for stage in stages {
+    for stage in stages.iter().filter(|stage| stage.gate.is_none()) {
         use workflow_core::ports::AgentCatalog;
         let visible = catalog
             .definitions(&stage.agent)
@@ -256,7 +256,7 @@ pub(crate) fn check_claude_acp_agents(
     catalog: &FileAgentCatalog,
 ) -> Result<(), String> {
     use workflow_core::ports::{AgentCatalog, Placement};
-    for stage in stages {
+    for stage in stages.iter().filter(|stage| stage.gate.is_none()) {
         let in_home = catalog
             .definitions(&stage.agent)
             .iter()
@@ -384,6 +384,7 @@ mod tests {
             done_when: Vec::new(),
             typed_input: false,
             on_fail: None,
+            gate: None,
         };
         let catalog = FileAgentCatalog::new(&root, None);
         let refused = check_claude_agents(&[stage("k-a")], &catalog, &root, None).unwrap_err();

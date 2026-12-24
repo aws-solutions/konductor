@@ -1,0 +1,24 @@
+{
+  "diagnostics": [
+    {
+      "code": "INVALID_VALUE",
+      "column": 14,
+      "end_column": 19,
+      "end_line": 13,
+      "file": "gate-input-in-loop.yml",
+      "line": 13,
+      "path": "stages.approve.on_fail",
+      "severity": "error"
+    }
+  ],
+  "errors": 1,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 0
+    },
+    "valid": false
+  },
+  "view": null,
+  "warnings": 0
+}

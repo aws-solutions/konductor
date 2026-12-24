@@ -659,6 +659,9 @@ fn run_workflow(
         print_show(&checked, found.scope, &skipped, context.json, out, err);
         return EXIT_WORKFLOW_ERRORS;
     };
+    if workflow.has_gate() {
+        return usage_error(workflow_core::GATES_NOT_RUN, context, out, err);
+    }
     let params = match parse_params(&args.params) {
         Ok(params) => params,
         Err(message) => return usage_error(&message, context, out, err),
@@ -1489,7 +1492,7 @@ fn add_claude_mismatches(
             .find(|d| d.runner == Runner::Claude)
     };
     let mut seen: Vec<&str> = Vec::new();
-    for stage in &workflow.stages {
+    for stage in workflow.stages.iter().filter(|stage| stage.gate.is_none()) {
         let agent = stage.agent.as_str();
         if seen.contains(&agent) {
             continue;
@@ -1657,7 +1660,7 @@ fn add_kiro_mismatches(
     // `nearest` is the catalog the summary was built from, and `nearest_base` the folder its labels are below.
     let kiro = FileAgentCatalog::new(context.project_root, context.home);
     let mut seen: Vec<&str> = Vec::new();
-    for stage in &workflow.stages {
+    for stage in workflow.stages.iter().filter(|stage| stage.gate.is_none()) {
         let agent = stage.agent.as_str();
         if seen.contains(&agent) {
             continue;

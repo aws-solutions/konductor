@@ -1127,8 +1127,8 @@ stages:
   output name and its path. At most 8 entries
   (`INVALID_VALUE`, at the first entry over the limit). The answer is free text, and each answer goes to the path of its entry.
 - **Output paths.** The runner writes a person's text to the output paths of either gate kind, the note path included, so a load check refuses a path that is a repo tool
-  configuration file or under one of its folders ([Trust](#trust)), that has `.git` or `.konductor` as its first
-  segment, that is a declared output of another stage, or that holds a character [Typed text](#typed-text) refuses. Paths are compared without regard to case. The
+  configuration file or under one of its folders ([Trust](#trust)), that has `.git` as any segment or `.konductor` as its
+  first segment, that is a declared output of another stage, or that holds a character [Typed text](#typed-text) refuses. Paths are compared without regard to case. The
   check is `flow check` and every save, and the code is `INVALID_VALUE`, at the path.
 - **`human_review` outputs.** Optional, with at most one entry (`INVALID_VALUE`, at the second entry). It is the note file, which holds the
   note the person typed.

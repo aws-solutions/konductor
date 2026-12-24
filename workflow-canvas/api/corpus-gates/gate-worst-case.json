@@ -1,0 +1,78 @@
+{
+  "diagnostics": [],
+  "errors": 0,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 6
+    },
+    "valid": true
+  },
+  "view": {
+    "format": "konductor/1",
+    "intent": {
+      "outcome": "A gate case."
+    },
+    "name": "gate-worst-case",
+    "stages": [
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "a",
+        "range": {
+          "end_line": 7,
+          "line": 6
+        }
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "b",
+        "range": {
+          "end_line": 9,
+          "line": 8
+        }
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "c",
+        "range": {
+          "end_line": 11,
+          "line": 10
+        }
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "d",
+        "range": {
+          "end_line": 13,
+          "line": 12
+        }
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "e",
+        "range": {
+          "end_line": 15,
+          "line": 14
+        }
+      },
+      {
+        "human_review": "Look.",
+        "kind": "human_review",
+        "max_iterations": 20,
+        "name": "approve",
+        "on_fail": "a",
+        "range": {
+          "end_line": 19,
+          "line": 16
+        }
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "warnings": 0
+}

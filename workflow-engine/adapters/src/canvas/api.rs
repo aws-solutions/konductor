@@ -308,6 +308,7 @@ pub fn get_workflow(shared: &Shared, names: &[String]) -> Result<Reply, ApiError
         }
         RootFile::There { bytes, text } => {
             let checked = check(root, &target, &text);
+            refuse_gates(&checked)?;
             // The file as `startRun` reads it: the same text, folder and scope, so the same hash.
             let found = Found {
                 scope: root.scope,
@@ -325,6 +326,17 @@ pub(super) fn too_large_text(text: &str) -> Result<(), ApiError> {
         return Err(ApiError::new("too_large").message("The workflow text is too large."));
     }
     Ok(())
+}
+
+/// A valid workflow that has a gate is refused where this build would show or run it: no step runs a gate in this build, and
+/// the contract has no code for the refusal, so it reuses `not_available`, the code of a planned library entry.
+pub(super) fn refuse_gates(checked: &Checked) -> Result<(), ApiError> {
+    match &checked.workflow {
+        Some(workflow) if checked.is_valid() && workflow.has_gate() => {
+            Err(ApiError::new("not_available").message(workflow_core::GATES_NOT_RUN))
+        }
+        _ => Ok(()),
+    }
 }
 
 pub(super) fn invalid(checked: &Checked) -> ApiError {
@@ -346,7 +358,9 @@ pub fn check_workflow(shared: &Shared, body: &Json) -> Result<Reply, ApiError> {
     let current = shared.root();
     let (root, target) = writable_name(&current, name)?;
     too_large_text(&text)?;
-    ok(check_response(&check(root, &target, &text), &text))
+    let checked = check(root, &target, &text);
+    refuse_gates(&checked)?;
+    ok(check_response(&checked, &text))
 }
 
 /// `saveWorkflow`. Saves are one at a time, so the check of `base_hash` and the write are one step with respect to
@@ -379,6 +393,7 @@ pub(super) fn save_workflow_with(
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
+    refuse_gates(&checked)?;
     before_lock();
     let _one_save = shared
         .saves
@@ -612,6 +627,7 @@ pub(super) fn start_run_with(
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
+    refuse_gates(&checked)?;
     // The params against the declaration, and the rendered prompts, come before trust: a refused call reveals nothing
     // about the state of a run.
     let workflow = checked
@@ -1174,6 +1190,7 @@ pub fn resume_run(shared: &Shared, run_id: &str, body: &Json) -> Result<Reply, A
     if !checked.is_valid() {
         return Err(invalid(&checked));
     }
+    refuse_gates(&checked)?;
     let workflow = checked
         .workflow
         .clone()

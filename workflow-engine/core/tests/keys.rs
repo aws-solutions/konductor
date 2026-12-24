@@ -446,6 +446,13 @@ fn with_effective_key(path: &str) -> String {
         "stages[].on_fail" => stage("    on_fail: plan\n"),
         "stages[].max_iterations" => stage("    on_fail: plan\n    max_iterations: 5\n"),
         "stages[].on_exhausted" => stage("    on_fail: plan\n    on_exhausted: continue\n"),
+        "stages[].human_review" => {
+            edit("    agent: k-architect", "    human_review: Read the plan.")
+        }
+        "stages[].human_input" => edit(
+            "    agent: k-architect",
+            "    human_input: What should the plan cover?\n    outputs: { scope: SCOPE.md }",
+        ),
         "stages[].outputs" | "stages[].outputs.<name>" => {
             stage("    outputs:\n      design: DESIGN.md\n")
         }
@@ -514,6 +521,11 @@ fn a_build_skips_the_slices_of_the_list_even_when_it_is_past_them() {
 }
 
 #[test]
-fn this_build_is_slice_4() {
-    assert_eq!(BUILD_SLICE, Slice::whole(4));
+fn this_build_is_slice_4_and_the_preview_feature_makes_it_5() {
+    let expected = if cfg!(feature = "preview-slice-5") {
+        5
+    } else {
+        4
+    };
+    assert_eq!(BUILD_SLICE, Slice::whole(expected));
 }

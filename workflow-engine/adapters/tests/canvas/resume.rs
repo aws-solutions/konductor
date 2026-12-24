@@ -636,3 +636,30 @@ fn resumerun_of_a_library_run_without_a_run_check_needs_no_trust() {
         Some(old.as_str())
     );
 }
+
+/// A kept copy that holds a gate is refused, as a start refuses it, so no gate reaches the runner.
+#[cfg(feature = "preview-slice-5")]
+#[test]
+fn resumerun_refuses_a_kept_copy_that_holds_a_gate() {
+    let _serial = one_at_a_time();
+    let f = signed_in();
+    let old = halted_at_review(&f, HELLO);
+    let gate = HELLO.replace(
+        "    agent: k-quality-assurance\n",
+        "    human_review: Look at it.\n",
+    );
+    // The copy, the file in its place and the recorded hash all agree on the gate text.
+    let state = state_path(&f, &old, "state.json");
+    let mut run = run_state(f.project.path(), &old);
+    run.workflow_hash = Some(sha256_hex(gate.as_bytes()));
+    fs::write(&state, run.to_text()).unwrap();
+    fs::write(state_path(&f, &old, "workflow.yml"), &gate).unwrap();
+    write_root(&f, &gate);
+    let reply = resume(&f, &old, "{}");
+    assert_eq!(
+        (reply.status, reply.code().as_str()),
+        (422, "not_available"),
+        "{}",
+        reply.body
+    );
+}

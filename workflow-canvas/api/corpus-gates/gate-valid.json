@@ -1,0 +1,59 @@
+{
+  "diagnostics": [],
+  "errors": 0,
+  "infos": 0,
+  "summary": {
+    "counts": {
+      "stages": 3
+    },
+    "valid": true
+  },
+  "view": {
+    "format": "konductor/1",
+    "intent": {
+      "outcome": "A gate case."
+    },
+    "name": "gate-valid",
+    "stages": [
+      {
+        "human_input": "Which part of the code?",
+        "kind": "human_input",
+        "name": "scope",
+        "outputs": {
+          "area": "SCOPE.md"
+        },
+        "range": {
+          "end_line": 8,
+          "line": 6
+        }
+      },
+      {
+        "agent": "k-developer",
+        "kind": "agent",
+        "name": "write",
+        "outputs": {
+          "code": "src/feature.py"
+        },
+        "range": {
+          "end_line": 11,
+          "line": 9
+        }
+      },
+      {
+        "human_review": "Read it.",
+        "kind": "human_review",
+        "name": "approve",
+        "on_fail": "write",
+        "outputs": {
+          "note": "REVIEW-NOTES.md"
+        },
+        "range": {
+          "end_line": 15,
+          "line": 12
+        }
+      }
+    ],
+    "version": "0.1.0"
+  },
+  "warnings": 0
+}

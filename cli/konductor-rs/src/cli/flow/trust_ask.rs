@@ -249,16 +249,23 @@ pub(super) fn page_block(
     let unfilled = unfilled_prompts(&prepared.workflow);
     for (position, stage) in prepared.workflow.stages.iter().enumerate() {
         text.push('\n');
+        let kind = match &stage.gate {
+            Some(gate) => gate.kind.key().to_string(),
+            None => format!("agent '{}'", stage.agent),
+        };
         text.push_str(&quoted(&escape_text(&format!(
-            "--- stage '{}' (agent '{}') ---",
-            stage.name, stage.agent
+            "--- stage '{}' ({kind}) ---",
+            stage.name
         ))));
         text.push('\n');
         if let Some(outcome) = &stage.outcome {
             text.push_str(&quoted(&escape_text(&format!("Outcome: {outcome}"))));
             text.push('\n');
         }
-        let prompt = unfilled.get(position).map_or("", String::as_str);
+        let prompt = match &stage.gate {
+            Some(gate) => gate.instruction.as_str(),
+            None => unfilled.get(position).map_or("", String::as_str),
+        };
         text.push_str(&quoted(&escape_text(prompt)));
         text.push('\n');
     }
@@ -1528,6 +1535,24 @@ mod tests {
                 "{needle:?} is missing from\n{block}"
             );
         }
+    }
+
+    #[cfg(feature = "preview-slice-5")]
+    #[test]
+    fn a_gate_is_shown_with_its_kind_and_its_instruction_and_no_runner_prompt() {
+        let text = TWO_STAGES.replace(
+            "    agent: k-quality-assurance\n    prompt_file: review.md\n",
+            "    human_review: Read <the> plan.\n",
+        );
+        let prepared = prepared_with(&[], &text);
+        let block = page_block("plan", None, "Workflow: plan\n", &prepared).unwrap();
+        assert!(
+            block.contains("| --- stage 'review' (human_review) ---"),
+            "{block}"
+        );
+        assert!(block.contains("| Read <the> plan."), "{block}");
+        assert!(!block.contains("agent ''"), "{block}");
+        assert!(!block.contains("Do the part of this work"), "{block}");
     }
 
     #[test]
