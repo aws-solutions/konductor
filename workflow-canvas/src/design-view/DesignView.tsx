@@ -988,6 +988,7 @@ export function DesignView({
         }),
     linkTargets: state.draft.stages
       .slice(state.draft.stages.indexOf(picked) + 1)
+      .filter((target) => target.kind === undefined)
       .map((target) => ({ id: target.id, name: target.name })),
     linkDisabled: frozen !== undefined,
     linkDisabledReason: frozen,
