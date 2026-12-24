@@ -222,7 +222,7 @@ Use "failure" as the status if you could not do the work. List each file you wro
     runs), the repo tool configuration changed, or an ACP permission was denied, or an ACP adapter serves only v2, 
     or a gate's declared path fails its start check or cannot be written, or the child run of a `uses` stage cannot be
     made (`SESSION_FAILED`, one code for all of these, with the cause in the stage message, and the denied tool for a denied
-    permission; for a gate the cause is in its `detail`);
+    permission; for a gate and a `uses` stage the cause is in its `detail`);
   - the user asked the run to stop while the stage ran, or before it started (`STOPPED`, see [Stopping a
     run](#stopping-a-run)). A stop wins over a result: a session that was ended for a stop blocks its stage even when
     its last message holds a success line, and a `done_when` check that was ended for a stop blocks it too;
@@ -1452,7 +1452,7 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   prompt or a param over its limit) applies to every workflow the run
   reaches, with the params each child run would get, so no session is spent on a run that a later child would refuse.
 - **A child run that cannot be made.** If its folder, `workflow.yml` or `params.json` cannot be written, the `uses` stage
-  is `blocked` with `SESSION_FAILED` and the `detail` `Child <name> could not be started.`, and no child stage starts.
+  is `blocked` with `SESSION_FAILED` and the `detail` `Child <name> could not be started: <cause>.`, and no child stage starts.
   If the reserve fails, the stage is blocked with no `running` write and keeps its earlier `child_run`, which the
   Execution tab labels as the last child run that started. If a later write
   fails, the runner discards the folder and the stage keeps the id. A client that gets 404 for a `child_run` shows the

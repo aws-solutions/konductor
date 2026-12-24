@@ -1678,8 +1678,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   rules for the kind (a `uses` stage as a tail and in a body), in the core types and in `flow check` and `flow show`
   output (`flow show` prints `uses` and `with` and does not expand the used workflow). `stage_prompt` lists a `uses`
   stage as `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a
-  `uses` stage exits 64 with the message "this build does not run used workflows here" until 7e6 lifts it. This is one
-  behavior, a `uses` file that checks and is refused at run, as 5a was for gates. The cases of
+  `uses` stage exits 64 with the message "this build does not run used workflows here" until 7e6 lifts it, and as a
+  guard for every other caller the runner blocks a `uses` stage it reaches with `SESSION_FAILED` and that message
+  until 7e. This is one behavior, a `uses` file that checks and is refused at run, as 5a was for gates. The cases of
   `workflow-engine/core/tests/codes.rs` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key
   move to `run` for the stage-kind cases (a case that lists `run` beside `uses` drops `uses`) and to `runner_options`
   (slice 12) for the plain-key cases. `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows.
@@ -1703,7 +1704,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   - `stage_prompt` golden cases: a `uses` stage listed as `name (uses <target>)` in `<earlier>` and in `<later>`, with
     the target as written;
   - `flow show` of a file with a `uses` stage prints `uses` and `with` and no expansion;
-  - the exit 64 of `flow run` of a `uses` file, with that message.
+  - the exit 64 of `flow run` of a `uses` file, with that message, and a runner below `flow run` that blocks the
+    `uses` stage with `SESSION_FAILED` and that message.
 - **Demo:** in a build with `preview-slice-7`, `flow check` says ok on a file with a `uses` stage whose target it does
   not read, prints a code on each broken file, and `flow run` of it prints the refusal.
 
@@ -1773,7 +1775,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     `USES_TARGET_INVALID` in a body whose target holds a `human_input` stage (no `INVALID_VALUE` beside the code);
   - `on_exhausted: continue` on a `uses` stage that reaches a `human_review` stage at depth 1 and at depth 3
     (`INVALID_VALUE` at the `on_exhausted` value), `halt` there (clean), and a target with a `USES_` code (no
-    `INVALID_VALUE` beside the code).
+    `INVALID_VALUE` beside the code);
   - the view: `used` with each field for a used workflow with a gate at depth 3.
 - **Demo:** `flow check` on `ship-feature` says ok, and on each broken file prints its code.
 
@@ -1855,7 +1857,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7e: The runner starts a child run
 
-- **Adds:** the child run's reservation, its kept `workflow.yml` and `params.json` from the loaded bytes, `parent`,
+- **Adds:** the lift of 7a's guard in the runner, the child run's reservation, its kept `workflow.yml` and `params.json` from the loaded bytes, `parent`,
   `child_run` in the state write and `running` event of the stage, the params and `with` values, the baseline of the
   stage's outputs, a child run that passes, and the fake script keys of the form `<stage>/<child stage>`. A child run
   that halts is 7e2's, so the tests of 7e use passing children only. The refusal of
@@ -1884,7 +1886,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   again on the parent's; a declared output that the child did not leave (`OUTPUT_MISSING`), one it left as it was
   (`OUTPUT_UNCHANGED`) and a `done_when` check that fails (`CHECK_FAILED`) on the `uses` stage; a reserve that fails on the first pass, which blocks the stage with no `running` write and
   leaves `child_run` `null`; a `workflow.yml` or `params.json` write that fails after the reserve, which discards the
-  folder and keeps the id, each with the `detail` `Child <name> could not be started.`
+  folder and keeps the id, each with the `detail` `Child <name> could not be started: <cause>.` and its own cause
 - **Demo:** a test halts a child run and reads `CHILD_FAILED` and its `detail` on the parent's stage.
 
 ### 7e3: Repeats and the time limits
@@ -2092,7 +2094,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   CHILD_FAILED.` and no `CHILD_FAILED` sentence; a `uses` stage blocked with `SESSION_FAILED` from its child, which shows the `detail` and no `CHILD_FAILED`
   sentence; stop from the child run. The fake harness cannot make a reserve fail, so two cases are served from
   `workflow-canvas/e2e/support/run-routes.ts` fixtures: a child run that could not be started, which shows
-  `Child <name> could not be started.` and no link to a child run, and a failed reserve on a second pass, which labels
+  `Child <name> could not be started: <cause>.` and no link to a child run, and a failed reserve on a second pass, which labels
   the link as the last child run that started. Real screenshots of the Execution tab, light and dark, go in the pull request.
 - **Demo:** the example file runs from the canvas, and a person opens the child run.
 
