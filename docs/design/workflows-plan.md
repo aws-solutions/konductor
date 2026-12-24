@@ -1260,7 +1260,9 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
   and has a section and an example file, in the Markdown guide and in `tools/build-user-guide/html_workflow_edits.py`.
   It updates the `flow run` paragraph of `cli/README.md` (the blocked-stage rule and the reason list). It adds the
   canvas guide screenshots. It removes the three loop rows from the later-slice table of
-  `workflow-canvas/stub-api/core/validator.test.ts`. It removes the `preview-slice-4` feature and the stub setting, and the release-binary test
+  `workflow-canvas/stub-api/core/validator.test.ts`. It removes the `preview-slice-4` feature and the stub setting (with its line in
+  `workflow-canvas/stub-api/web-servers.ts`), takes the loop titles out of the skip list of
+  `workflow-canvas/scripts/e2e-real.sh`, and the release-binary test
   then asserts slice 4. The `[Unreleased]` line of `CHANGELOG.md` moves under `### Added` and says loops are supported.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs` are re-checked. Slice 4 covers the
   maker-checker and capped revise loops that `k-design-doc-creation` and `kiro-spec-workflow` wait for, and the fix

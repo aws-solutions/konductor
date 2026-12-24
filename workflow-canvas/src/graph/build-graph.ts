@@ -3,6 +3,7 @@ import { NODE_HEIGHT, NODE_WIDTH, stackDown, stageCardHeight } from './layout';
 import { withStopMarks } from './stop-marks';
 import {
   DATA_IN,
+  DEFAULT_PASSES,
   DATA_OUT,
   LOOP_IN,
   LOOP_OUT,
@@ -188,9 +189,6 @@ function dataLinks(stages: readonly StageSpec[]): GraphEdge[] {
     );
   });
 }
-
-/** The passes a loop takes when the file sets no `max_iterations`. */
-const DEFAULT_PASSES = 3;
 
 // One back edge from each tail to its entry, labelled with its passes. A tail
 // whose entry is no earlier stage of the drawing has none: the check reports it.

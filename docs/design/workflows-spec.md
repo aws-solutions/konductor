@@ -945,12 +945,14 @@ The last pass ended at stage <tail> with <reason>. Failed checks: <ids>.
 
 ### State and events
 
-A stage of a body keeps its current pass in its existing fields, and has two more. A stage outside a body has neither,
-and a reader takes `iteration` as 1 and `passes` as `[]`.
+A stage of a body keeps its current pass in its existing fields, and has two more from its second pass on. A stage
+outside a body, and a stage of a body on its first pass, has neither, and a reader takes `iteration` as 1 and `passes`
+as `[]`.
 
 - `iteration`: the number of the current or last pass, from 1.
 - `passes`: the earlier passes of that stage, oldest first, each `{ iteration, status, reason, detail }`. `reason` and
-  `detail` are `null` for a pass that passed. A stage with no earlier pass has `[]`. The list holds at most 19 entries.
+  `detail` are `null` for a pass that passed. A stage with no earlier pass leaves the list out.
+  The list holds at most 19 entries.
 
 A check keeps the states of [Run, stage and check states](#run-stage-and-check-states), and changes state only when it
 runs. A check state is that of the last time the check ran, which may be an earlier pass: a failed run makes it
