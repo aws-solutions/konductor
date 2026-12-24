@@ -222,7 +222,7 @@ Use "failure" as the status if you could not do the work. List each file you wro
   - the user asked the run to stop while the stage ran, or before it started (`STOPPED`, see [Stopping a
     run](#stopping-a-run)). A stop wins over a result: a session that was ended for a stop blocks its stage even when
     its last message holds a success line, and a `done_when` check that was ended for a stop blocks it too;
-  - a loop's last pass failed (`LOOP_EXHAUSTED`, see [the loop rules](#what-a-failure-does));
+  - a loop's last pass failed with a reason that repeats (`LOOP_EXHAUSTED`, see [the loop rules](#what-a-failure-does));
   - the harness reports that the session timed out, or one of the stage's checks is ended at its limit (`TIMEOUT`, see
     [Limits](#limits)). A check is a command that the engine starts and kills at the limit, so the verdict is the
     engine's own kill and not a late clock comparison.
@@ -1092,7 +1092,7 @@ prompt keys, a missing `prompt_file` and an unknown `done_when` id use `INVALID_
 | `LOOP_OVERLAP`                | error    | Two loop bodies share a stage                                                                          |
 | `LOOP_TOO_LONG`               | error    | The worst case of a file is over 100 sessions                                                          |
 
-Every first-release code is an error and stops the command with exit 65. A later slice may add warnings, which are shown
+Every code in this table is an error and stops the command with exit 65. A later slice may add warnings, which are shown
 and do not stop the command, and infos, which need no action. `LOOP_EXHAUSTED` is a stage reason, listed with the loop
 diagnostics under [Loop codes](#loop-codes). The export codes are in
 [the exports note](workflows-exports.md#codes).

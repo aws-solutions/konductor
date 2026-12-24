@@ -1851,7 +1851,7 @@ stages:
   rules and the canvas contract carry the exceptions. A run has a worst case of 100 sessions, checked at load. A build
   skips the slices in a list (3b), so "slices 1 to N" has that exception. Reversible: nested loops can be added without
   changing a released key (D20). A new repeatable reason would change what a released `on_fail` does, so it needs a new
-  key or a version bump.
+  key (D20).
 
 ## How it works
 

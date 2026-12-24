@@ -1145,9 +1145,13 @@ Not in the first release. See [the stubs](#slices-not-in-the-first-release).
 A failed stage can send the run back to an earlier stage, with a limit. The rules are in the
 [spec](workflows-spec.md#loops-slice-4). The slice has six steps, each its own pull request. The pull requests are
 stacked, each based on the branch of the one before, and reach main in one merge with 4f, so no release holds the
-controls of 4e without the build slice of 4f. The workflow CI runs only on a pull request into main or an
-`integration/`, `engine/` or `wc/` branch, so until the stack merges, each step lists the checks it ran by hand, and CI
-runs on the merge into main. Steps 4a to 4e leave `BUILD_SLICE` at 3a, so a loop key reports
+controls of 4e without the build slice of 4f. Stacked steps get no CI of their own: the workflow CI runs only on a pull
+request into main or an `integration/`, `engine/` or `wc/` branch. Each step runs the commands that CI runs on its final
+head, with its preview feature where it has one, and records the real results in its PR body: in `workflow-engine/`,
+`cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings` and `cargo test --locked`; in `cli/`, `make
+lint`, and `cargo test` in `cli/konductor-rs`; in `workflow-canvas/`, `npm run lint`, `npm run typecheck`, `npm test`,
+`npm run build` and `npm run test:e2e`. The full CI runs on the pull request that brings the stack into main, before it
+merges. Steps 4a to 4e leave `BUILD_SLICE` at 3a, so a loop key reports
 `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 4f raises the constant in the engine (`workflow-engine/core/src/keys.rs`)
 and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key and the canvas control reach a user
 in the same release (D13). 4a adds a cargo feature, `preview-slice-4`, to the core crate. The adapters crate and the CLI
@@ -1235,7 +1239,7 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 ### 4d: Contract, stub and server
 
 - **Adds:** the contract version (with every amended passage listed in the spec's Loop canvas section), the stub
-  validator with the three codes, the reason list of the contract, the stub run model with `iteration`, `passes`,
+  validator with every loop key rule of 4a, the reason list of the contract, the stub run model with `iteration`, `passes`,
   `loop_repeat`, the reason `LOOP_EXHAUSTED` and the `getStageOutput` parameter with its 400 for a bad `iteration` and the `stageOutputIteration` capability, and
   the same on the real server. The `diagnostics` example in `openapi.yaml` that uses `on_fail` moves to a key that stays
   unsupported.
