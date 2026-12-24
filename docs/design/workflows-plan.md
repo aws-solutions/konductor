@@ -1427,7 +1427,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5i: Contract and stub run model
 
-- **Adds:** the contract version with the amended passages listed in the spec's Gate canvas section, the route and its
+- **Adds:** contract version 1.41.0 with the amended passages listed in the spec's Gate canvas section, the route and its
   codes, the `answerStage` capability, `answer_open`, the two `kind` values and the `stage_fields` entries of both kinds, and the stub run model with a waiting stage, an answer, `listRuns` serving `waiting`, a rejected looping review that repeats with `loop_repeat` and a pass list, a 404 `no_output` for `getStageOutput` of a gate, a time out of a waiting stage, and `stopRun` and `resumeRun`
   that read `waiting` as `running`.
 - **Needs:** 5b, 5c.
