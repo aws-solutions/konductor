@@ -1877,7 +1877,8 @@ stages:
   [Reuse](workflows-spec.md#reuse-slice-7). Rejected: copying the used stages into the parent, which clashes on stage
   names, check ids and params and changes what a loop body is; an `extends` key that merges two files, which is a layer
   and belongs to slice 8; a `with` value built from a file an agent wrote, which would let one stage steer another;
-  and a `for_each` or advisory form, which need the conditions and per-item stages of slice 12. Consequences: the state
+  passing params by `with` alone, which makes the author of a review write each param the parent already has under the
+  same name; and a `for_each` or advisory form, which need the conditions and per-item stages of slice 12. Consequences: the state
   of a run gains `parent`, a stage gains `child_run`, the lock names the run at the top, and a child run settles, stops
   and answers through it. A resume starts a child run from its first stage. Reversible: `extends`, per-item `uses`
   and an advisory failure can be added without changing a released key (D20).
@@ -1890,8 +1891,8 @@ stages:
   and no record is lost. This amends the sentence of [Trust](workflows-spec.md#trust) that ties the tag to the layout. Reversible: a
   later slice can add a way to name a file of another place with its own trust.
 - **D146. A child run that missed its bar is `CHILD_FAILED` and repeats, and every other end keeps its reason.** The
-  reason is for a first blocked stage of the child run that a loop would repeat, `LOOP_EXHAUSTED` and `REJECTED`
-  included. Why: another child run can do better after such a failure, and a session that cannot start, a timeout, a stop
+  reason is set when the first blocked stage of the child run has a reason that a loop would repeat, `LOOP_EXHAUSTED`
+  and `REJECTED` included. Why: another child run can do better after such a failure, and a session that cannot start, a timeout, a stop
   and a missing person would meet the same cause again (D142). Rejected: repeating every child failure, and a reason
   for each child reason. Consequences: no released `on_fail` changes meaning, because a `uses` stage has no `on_fail` in any released file (D20). The worst case of a file counts the used workflows, so one cap of 100
   sessions covers a whole tree of runs. Reversible: a form that turns a failed child into an output waits for the

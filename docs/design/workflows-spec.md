@@ -1293,7 +1293,7 @@ together.
 | Key              | Type                                                  | Required           | Default | Slice |
 | ---------------- | ----------------------------------------------------- | ------------------ | ------- | ----- |
 | `stages[].uses`  | workflow name, or `library/` and a workflow name      | one stage-kind key | absent  | 7     |
-| `stages[].with`  | map of param name to string, at most 4096 characters  | no                 | `{}`    | 7     |
+| `stages[].with`  | map of param name to string, each at most 4096 characters | no                 | `{}`    | 7     |
 
 ```yaml
 # .konductor/workflows/review-code.yml
@@ -1342,8 +1342,8 @@ stages:
   this file run after the child run passes.
 - **`with`.** `with` sets params of the used workflow. A value that is not a mapping, and an entry whose value is not a
   string, are `WRONG_TYPE`. Each key is a param name that the used workflow declares and that is not `goal`, or else
-  `INVALID_VALUE` at the key, so the child's goal is always this run's goal. A value holds at most 4096 characters and
-  no character of Unicode category Cc or Cf, or else `INVALID_VALUE`, at the value. A value is read as
+  `INVALID_VALUE` at the key, so the child's goal is always this run's goal. A value is one line and holds at most 4096 characters and
+  no character of Unicode category Cc or Cf (a longer text is a file that the child reads), or else `INVALID_VALUE`, at the value. A value is read as
   a template with the reference pattern and the escape of [Stage prompts](#stage-prompts), and is either text with no
   reference or exactly one reference, `{run.<param>}` or `{<stage>.<output>}` of an earlier stage. A value with text
   around a reference is `INVALID_VALUE`, and an unknown reference, a later one and one to an output of this stage are `INVALID_VALUE` at the reference. A reference renders as the param's value or the output's path, never a file's content, so text that an agent
@@ -1364,9 +1364,10 @@ stages:
 - **A used workflow checks clean.** `flow check` checks each used workflow, as the build checks any file. If it has a
   diagnostic, the parent has `USES_TARGET_INVALID` at the `uses` value, and the message names the used workflow, the
   code of its first diagnostic by position and the line, and no value from it. Each distinct used workflow is read and
-  checked once. A stage reports one `USES_` code: `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
+  checked once.
+- **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
   `USES_TARGET_INVALID`. It counts 1 in the worst case, and the `with` rules and the param rule above are not checked
-  for it.
+  for it. A chain A to B to C to D is clean, and A to B to C to D to E is `USES_TOO_DEEP` at the `uses` value of A's stage.
 - **Cycles and depth.** A `uses` stage whose used workflow reaches, through `uses`, a workflow already on the chain from
   the file that is checked (that file included) is `USES_CYCLE`, at its `uses` value, and reports nothing else. The
   used workflow is not checked further, and the stage counts 1 in the worst case. A workflow is told apart by its place
@@ -1459,16 +1460,22 @@ child. Its `workflow_hash` and `scope` are those of its own file.
 - **Verify.** `flow verify <run-id>` runs the checks in `intent.accept` of the workflow of that run, and only those. It
   does not run the checks of a used workflow again. A child run's id is a run of the used workflow, so `flow verify` on it
   runs that workflow's checks, and asks the trust question for that file by its own hash.
-- **Trust.** The trust hash covers the workflows a file reaches. After the `p` frames of [Trust](#trust) and before the
-  `c` frames, it adds one frame of kind `u` for each used workflow, at any depth and once each: the path is `project/<name>`,
-  `user/<name>` or `library/<name>` for the place where the workflow was found, and the content is its bytes. A workflow is
-  one frame by that path. Then it adds a frame of kind `q` for each prompt file of those workflows, with the path
-  `<that path>/<path as written>`. Both kinds are sorted by path in byte order. A file with no `uses` stage has no such
-  frame, so its hash is the one it has without them, the tag `konductor-trust/1` stays and no trust record is lost. The hash is taken from the bytes the load read, and the child runs take their
-  text from those bytes. The summary lists each used workflow with its place and, for each, the agents, the `run`
-  checks and the stages with `typed_input` that it lists for the file itself. A project workflow needs confirmation, as it does with no `uses`. A user or shipped workflow needs it when it, or a
-  workflow it reaches, has a `run` check or a `typed_input` stage, or when the repo carries tool configuration files. A change to a used workflow changes the hash of every workflow that reaches it, and a change to a workflow that
-  no file reaches changes nothing.
+- **Trust.** The trust hash covers the workflows a file reaches:
+  - **Frames.** After the `p` frames of [Trust](#trust) and before the `c` frames, one frame of kind `u` for each used
+    workflow, at any depth. The path is `project/<name>`, `user/<name>` or `library/<name>` for the place where the
+    workflow was found, a workflow is one frame by that path, and the content is its bytes.
+  - **Prompt files.** One frame of kind `q` for each prompt file of those workflows, with the path `<that path>/<path as
+    written>`. Both kinds are sorted by path in byte order.
+  - **No `uses`, no change.** A file with no `uses` stage has no such frame, so its hash is the one it has without them,
+    the tag `konductor-trust/1` stays and no trust record is lost.
+  - **Bytes.** The hash is taken from the bytes the load read, and the child runs take their text from those bytes.
+  - **Summary.** It lists each used workflow with its place and, for each, the agents, the `run` checks and the stages
+    with `typed_input` that it lists for the file itself.
+  - **Confirmation.** A project workflow needs it, as it does with no `uses`. A user or shipped workflow needs it when it,
+    or a workflow it reaches, has a `run` check or a `typed_input` stage, or when the repo carries tool configuration
+    files.
+  - **Change.** A change to a used workflow changes the hash of every workflow that reaches it, and a change to a workflow
+    that no file reaches changes nothing.
 
 ### Reuse canvas
 
@@ -1487,19 +1494,23 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   a line that names the parent run and stage and a way back. While the child run waits, the `uses` stage reads
   `waiting` and says that the answer is asked at the child run, and the link goes there. A stage blocked with
   `CHILD_FAILED` shows one plain sentence and its `detail`.
-- The canvas API contract takes the next minor version. It carries: `uses` and `with` on the stage; the stage kind
-  `uses` in `StageKind`, its `stage_fields` entry and a `used` view on a stage, `{ name, scope, outcome, stage_count, params }` or `null`
-  when the server cannot read the used workflow, where `scope` is `project`, `user` or `library` and each param is
-  `{ name, required, default }`; the `stage_fields` entry of `uses`, with `name`, `uses` as a name that allows `library/`
-  and `outcome`, and `with` left to the `used` view, sent only by a server whose build reads slice 7; `parent` on a run,
-  `{ run_id, stage }`; `child_run` on a run stage and on its `passes` entries and on `stage_state` events; the reason
-  `CHILD_FAILED`; the reason `child_run` of the `cannot_resume` answer; and the four diagnostic codes. `getStageOutput`
-  of a `uses` stage answers 404 `no_output`, as for a gate. `answerStage`, `sendStageInput` and `stopRun` take a child run's id. A child
-  run counts as started by the server that started the run at the top. `listRuns` lists the runs of the root workflow
-  that have no `parent`, so a child run is not listed, and a client opens it through `child_run`. Every
-  passage of the contract that states the rules below is amended to match: a stage is `passed` before the one that is
-  `running`, `waiting` or `blocked`, a run is `waiting` while a stage waits, the replay of events into the state of
-  `getRun`, the stop and dead-owner rules, `listRuns` and the slice 7 row of the reserved-keys table.
+- The canvas API contract takes the next minor version. It carries:
+  - the keys `uses` and `with` on the stage, and the stage kind `uses` in `StageKind`;
+  - the `stage_fields` entry of `uses`, with `name`, `uses` as a name that allows `library/`, and `outcome`, and `with`
+    left to the `used` view, sent only by a server whose build reads slice 7;
+  - a `used` view on a stage, `{ name, scope, outcome, stage_count, params }` or `null` when the server cannot read the
+    used workflow, where `scope` is `project`, `user` or `library` and each param is `{ name, required, default }`;
+  - `parent` on a run, `{ run_id, stage }`, and `child_run` on a run stage, on its `passes` entries and on `stage_state`
+    events;
+  - the reason `CHILD_FAILED`, the reason `child_run` of the `cannot_resume` answer and the four diagnostic codes;
+  - the 404 `no_output` of `getStageOutput` for a `uses` stage, as for a gate;
+  - `answerStage`, `sendStageInput` and `stopRun` taking a child run's id, and a child run counting as started by the
+    server that started the run at the top;
+  - `listRuns` listing the runs of the root workflow that have no `parent`, so a child run is not listed and a client
+    opens it through `child_run`;
+  - every passage of the contract that states the rules below, amended to match: a stage is `passed` before the one that
+    is `running`, `waiting` or `blocked`, a run is `waiting` while a stage waits, the replay of events into the state of
+    `getRun`, the stop and dead-owner rules, `listRuns` and the slice 7 row of the reserved-keys table.
 - **Older programs.** A program from before the version reads a run whose state holds `CHILD_FAILED` as unreadable, as it
   does for `STOPPED` (contract 1.17.13), and it ignores `parent` and `child_run`. A client reads `kind` first, because a
   `uses` stage has no `agent`. Versions are not mixed on one workspace while a run that holds a child run exists.
@@ -2101,7 +2112,7 @@ These keys and stage kinds belong to later slices (D3). A build that does not kn
 | 4     | `stages[].on_fail`, `stages[].max_iterations`, `stages[].on_exhausted`                                                                                     |
 | 5     | the stage kinds `stages[].human_review` and `stages[].human_input`                                                                                         |
 | 6     | `stages[].parallel`                                                                                                                                        |
-| 7     | the stage kind `stages[].uses`, `stages[].with`                                                                                                            |
+| 7     | the stage kind `stages[].uses` and the key `stages[].with`                                                                                                 |
 | 8     | `stages[].renamed_from`, `stages[].required`                                                                                                               |
 | 11b   | `fallback_sop`                                                                                                                                             |
 | 12    | `runner_options`                                                                                                                                           |
