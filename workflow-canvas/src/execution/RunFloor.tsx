@@ -209,7 +209,7 @@ export function RunFloor({
   // The form tells the floor, through the state it keeps, that the server could not check the workflow of the run.
   const waitingPass =
     run?.stages.find((stage) => stage.name === waitingStage)?.iteration ?? 1;
-  // Once the form has spoken it is right: a stage that the run read gave as unknown may be a gate it can check by now.
+  // Once the form has spoken it is right: a stage that the run read gave as unknown may be a gate it can check after all.
   const heldSend =
     gateHeld[`${runId ?? ''}:${waitingStage ?? ''}:${waitingPass}`]?.send.kind;
   const unverified =

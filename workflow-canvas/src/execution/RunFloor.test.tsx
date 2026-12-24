@@ -574,7 +574,7 @@ describe('RunFloor', () => {
     },
   );
 
-  it('asks for an answer again once the form reads a gate that a stage the run gave as unknown now has', async () => {
+  it('asks for an answer again once the form reads a gate that a stage the run gave as unknown has after all', async () => {
     const waiting = applyRunEvents(startFollowing(['draft', 'review']), [
       { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
       {
