@@ -16,6 +16,7 @@
  * turns that off: the code works once.
  */
 import { DEV_PAGE_PORT, originOf, stubPort } from './address.ts';
+import { buildSliceOf } from './build-slice.ts';
 import { withoutCapabilities } from './capabilities.ts';
 import { exitOnConfigError } from './config-error.ts';
 import { stubWorkflow } from './fixture.ts';
@@ -33,6 +34,8 @@ const root =
     : exitOnConfigError(() => stubWorkflow());
 const without = exitOnConfigError(() => withoutCapabilities());
 const stub = await startStub({
+  // Set only by the Playwright harness, which starts this stub for its tests.
+  build: exitOnConfigError(() => buildSliceOf(process.env)),
   port,
   root,
   launchCode,

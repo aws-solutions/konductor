@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { LineRange, WorkflowView } from '../../api/types';
+import { DEFAULT_PASSES } from '../../graph';
 import type { StageDeclared } from './stage-detail';
 
 /** One output a stage declares: the name it is read by, and its path. */
@@ -49,6 +50,29 @@ export function stagePanelView(
     })),
     ...(found.range === undefined ? {} : { range: found.range }),
   };
+}
+
+/**
+ * The most passes of the loop whose body holds `stage`: from the entry its
+ * tail names to the tail, in the order of the file. `undefined` for a stage
+ * in no body.
+ */
+export function stageLoopPasses(
+  view: WorkflowView,
+  stage: string,
+): number | undefined {
+  const at = view.stages.findIndex(({ name }) => name === stage);
+  if (at < 0) return undefined;
+  for (const [tail, candidate] of view.stages.entries()) {
+    if (candidate.on_fail === undefined || tail < at) continue;
+    const entry = view.stages.findIndex(
+      ({ name }) => name === candidate.on_fail,
+    );
+    if (entry >= 0 && entry <= at) {
+      return candidate.max_iterations ?? DEFAULT_PASSES;
+    }
+  }
+  return undefined;
 }
 
 /**

@@ -109,6 +109,16 @@ export function stageOutputServed(capabilities: Capabilities): boolean {
 }
 
 /**
+ * Whether the page may read a chosen pass of a stage's kept output. A server
+ * that does not list it offers no pass choice, and the page reads the newest.
+ */
+export function stageOutputIterationServed(
+  capabilities: Capabilities,
+): boolean {
+  return lists(capabilities, 'stageOutputIteration');
+}
+
+/**
  * Whether an opened halted run may be resumed. A server that does not list
  * it shows no Resume and reads no `resumed_from`, so the page is as it was.
  */

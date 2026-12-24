@@ -792,8 +792,8 @@ The real-server suite needs the `flock(1)` program on the host, which the clock 
 has given the workspace lock back. Linux has it, and a stock macOS does not.
 
 The loop cases in `stub-api/http/loops.test.ts` use keys that only a build at slice 4 reads, so they run only with
-`KONDUCTOR_BUILD_SLICE=4`, which only the stub's test harness reads. Against the real server they need a binary built
-with the `preview-slice-4` feature:
+`KONDUCTOR_BUILD_SLICE=4`, which only the test harnesses set: this suite, and the stub that Playwright starts. Against
+the real server they need a binary built with the `preview-slice-4` feature:
 
 ```bash
 KONDUCTOR_BUILD_SLICE=4 WC_SERVER_BIN=/path/to/konductor npx vitest run stub-api/http/loops.test.ts
@@ -1273,6 +1273,7 @@ the box's own undo takes back the keystrokes.
 - **Outputs** edits each `stages[].outputs` declaration as a name and path row. Add and remove change only that stage's output mapping. Output names are checked against the contract before the writer runs. The writer changes scalar ranges in place, supports block and flow mappings, and refuses structural edits that could move a comment, anchor, alias, tag or duplicate key.
 - **Checks** opens from the intent card and edits `intent.accept` file and run checks. Run arguments use one line each; a blank line is a row error and holds Save back, since it would otherwise pass an empty argument the check really runs with, and an argument meant to be empty goes in through the YAML tab, which writes the whole file. A stage's **done_when** picker lists the declared check ids. Both writers change only their source ranges and refuse comments or YAML metadata they cannot keep safely. Each write is read back, and one whose values do not parse back as the ones typed is refused with the same kind of reason.
 - **Data links** draw each valid `{stage.output}` reference as a green edge whose output name rides it as a small pill. Dragging between stage data ports or choosing **Link output to...** appends a `Read {stage.output}.` line to a later editable prompt. A source with no output first asks for a valid output name and path, with the keyboard on the name and each error shown once its field is typed in; a source with several asks which output to use. Cancel changes nothing. A link to the same or an earlier stage, a `prompt_file`, or a prompt whose bytes cannot be preserved shows its reason. Delete, Backspace or the selected edge's menu removes only a line created by the link action. An authored reference stays in the prompt and opens that stage for editing.
+- **on_fail**, **max_iterations** and **on_exhausted** set the loop the picked stage ends: a picker of this stage and the stages before it, or None, a number field from 2 to 20 with 3 as a placeholder, and a `halt` or `continue` choice. The last two are off while `on_fail` is None, and None takes all three keys out. A save writes only the keys a person sets and keeps every other byte. The drawing has a dashed back edge from each tail to its entry, labelled with its passes. A move that would put an entry after its tail is refused. Deleting the entry keeps the tail's keys, with `on_fail` naming the deleted stage, so the check reports `LOOP_TARGET_INVALID` until the loop is fixed.
 - **Move up** and **Move down** put the picked stage one place earlier or
   later in the run order, and say which step it went to. They are the keyboard
   path to the grip of a card, which drags to the same places. The stages run in the order they are listed, so a move
@@ -1637,6 +1638,7 @@ refuses leaves it on show.
   neither fetches its lines and one rule says what an empty output means. The box
   of lines is the same code pane the tabs use, so it keeps that pane's colours,
   edge and keyboard ring.
+- A stage of a loop body shows **pass _k_ of _n_** under its name and lists its **Earlier passes** with their reasons. A stage blocked with `LOOP_EXHAUSTED` shows its sentence and the detail of the server. On a server that lists `stageOutputIteration`, a **Pass** choice over **Kept output** reads an earlier pass.
 - Once a stage has passed or is blocked, **Kept output** under the live lines
   shows what its session gave back, read with `getStageOutput` from offset 0
   until the file is read to its size. Each kind of record has a small label:

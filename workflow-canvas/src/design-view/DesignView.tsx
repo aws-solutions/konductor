@@ -61,6 +61,7 @@ import {
   dataLinkStructureBlocker,
   dataUnlinkBlocker,
   doneWhenBlocker,
+  loopBlocker,
   DEFAULT_AGENT,
   fileBlocker,
   insertionBlocker,
@@ -84,7 +85,11 @@ import {
 } from '../designer/core';
 import { EditAlerts } from '../designer/EditAlerts';
 import { SaveControls } from '../designer/SaveControls';
-import type { DraftStage } from '../designer/core/draft';
+import {
+  loopKeysOf,
+  type Draft,
+  type DraftStage,
+} from '../designer/core/draft';
 import type { Editor } from '../designer/use-editor';
 import type { LoadedWorkflow } from '../workflow/load-workflow';
 import type { Scheduler } from '../execution/core/ports';
@@ -261,6 +266,21 @@ function shortcutKeyOf(event: globalThis.KeyboardEvent): ShortcutKey {
     repeat: event.repeat,
     isComposing: event.isComposing,
     keyCode: event.keyCode,
+  };
+}
+
+// The loop of a stage as the drawing takes it: the entry by name and the passes.
+function drawnLoop(
+  draft: Draft,
+  stage: DraftStage,
+): { on_fail?: string; max_iterations?: number } {
+  const { on_fail, max_iterations } = loopKeysOf(draft, stage);
+  return {
+    ...(on_fail === undefined ? {} : { on_fail }),
+    // A typed text that is no whole number draws the default until Save refuses it.
+    ...(max_iterations === undefined || !Number.isInteger(max_iterations)
+      ? {}
+      : { max_iterations }),
   };
 }
 
@@ -469,6 +489,7 @@ export function DesignView({
           ...(source?.prompt_file === undefined
             ? { prompt: stage.prompt }
             : { prompt_file: source.prompt_file }),
+          ...drawnLoop(state.draft, stage),
           ...(problems.length === 0 ? {} : { problems }),
         };
       }),
@@ -863,6 +884,7 @@ export function DesignView({
   const doneWhenSourceBlocker = picked
     ? doneWhenBlocker(state, picked.id)
     : undefined;
+  const loopSourceBlocker = picked ? loopBlocker(state, picked.id) : undefined;
   // The page cannot read a prompt file, so a rename leaves its references
   // to the picked stage's outputs as they are, and says so.
   const promptFiles = state.draft.stages.flatMap((one) => {
@@ -893,6 +915,17 @@ export function DesignView({
     doneWhenDisabled: doneWhenSourceBlocker !== undefined,
     doneWhenDisabledReason: doneWhenSourceBlocker,
     doneWhenError: pickedDoneWhenError,
+    loop: {
+      // `on_fail` names this stage or an earlier one.
+      entries: state.draft.stages
+        .slice(0, state.draft.stages.indexOf(picked) + 1)
+        .map(({ id, name }) => ({ id, name })),
+      ...(picked.loop === undefined ? {} : { loop: picked.loop }),
+      disabled: loopSourceBlocker !== undefined,
+      ...(loopSourceBlocker === undefined
+        ? {}
+        : { disabledReason: loopSourceBlocker }),
+    },
     linkTargets: state.draft.stages
       .slice(state.draft.stages.indexOf(picked) + 1)
       .map((target) => ({ id: target.id, name: target.name })),
@@ -1489,6 +1522,12 @@ export function DesignView({
           }}
           onLinkOutput={(targetId) => {
             if (picked) linkStages(picked.id, targetId);
+          }}
+          onLoopChange={(loop) => {
+            if (picked && loopSourceBlocker === undefined) {
+              editedField.current = `loop:${picked.id}`;
+              editor.setLoop(picked.id, loop);
+            }
           }}
           onDoneWhenChange={(ids) => {
             if (picked && doneWhenSourceBlocker === undefined) {

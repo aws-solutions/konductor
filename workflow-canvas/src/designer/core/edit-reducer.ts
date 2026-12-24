@@ -26,6 +26,7 @@ import {
   setAgent,
   setCheck,
   setDoneWhen,
+  setLoop,
   setOutcome,
   setOutput,
   setParam,
@@ -502,6 +503,12 @@ function step(
       return checkRemoved(state, event.key);
     case 'set-done-when':
       return doneWhenSet(state, event.stageId, event.keys);
+    case 'set-loop':
+      return edited(
+        state,
+        setLoop(state.draft, event.stageId, event.loop),
+        state.selectedId,
+      );
     case 'link-output':
       return edited(
         state,

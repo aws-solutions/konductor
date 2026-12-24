@@ -87,6 +87,10 @@ function stageSpecOf(stage: WorkflowView['stages'][number]): StageSpec {
       ? {}
       : { prompt_file: stage.prompt_file }),
     ...(stage.outputs === undefined ? {} : { outputs: stage.outputs }),
+    ...(stage.on_fail === undefined ? {} : { on_fail: stage.on_fail }),
+    ...(stage.max_iterations === undefined
+      ? {}
+      : { max_iterations: stage.max_iterations }),
   };
 }
 

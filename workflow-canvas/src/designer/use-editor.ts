@@ -18,6 +18,7 @@ import {
   saveDraft,
   textOf,
   type DraftCheck,
+  type DraftLoop,
   type EditState,
   type RestorePoint,
 } from './core';
@@ -45,6 +46,8 @@ export interface Editor {
   addCheck(): void;
   removeCheck(key: string): void;
   setDoneWhen(stageId: string, keys: readonly string[]): void;
+  /** Gives the stage the loop as set in the form, or takes its loop keys out. */
+  setLoop(stageId: string, loop: DraftLoop | undefined): void;
   linkOutput(
     sourceId: string,
     targetId: string,
@@ -163,6 +166,8 @@ export function useEditor(
         removeCheck: (key) => dispatch({ type: 'remove-check', key }),
         setDoneWhen: (stageId, keys) =>
           dispatch({ type: 'set-done-when', stageId, keys }),
+        setLoop: (stageId, loop) =>
+          dispatch({ type: 'set-loop', stageId, loop }),
         linkOutput: (sourceId, targetId, outputName, newOutput) =>
           dispatch({
             type: 'link-output',

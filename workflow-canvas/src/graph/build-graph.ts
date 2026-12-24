@@ -3,7 +3,10 @@ import { NODE_HEIGHT, NODE_WIDTH, stackDown, stageCardHeight } from './layout';
 import { withStopMarks } from './stop-marks';
 import {
   DATA_IN,
+  DEFAULT_PASSES,
   DATA_OUT,
+  LOOP_IN,
+  LOOP_OUT,
   SEQUENCE_IN,
   SEQUENCE_OUT,
   type CanvasGraph,
@@ -187,6 +190,34 @@ function dataLinks(stages: readonly StageSpec[]): GraphEdge[] {
   });
 }
 
+// One back edge from each tail to its entry, labelled with its passes. A tail
+// whose entry is no earlier stage of the drawing has none: the check reports it.
+function backLoops(stages: readonly StageSpec[]): GraphEdge[] {
+  return stages.flatMap((tail, tailIndex) => {
+    if (tail.on_fail === undefined) return [];
+    const entryIndex = stages.findIndex(({ name }) => name === tail.on_fail);
+    if (entryIndex < 0 || entryIndex > tailIndex) return [];
+    const entry = stages[entryIndex]!;
+    const passes = tail.max_iterations ?? DEFAULT_PASSES;
+    const back =
+      entryIndex === tailIndex
+        ? 'back to itself'
+        : `back to stage ${entry.name}`;
+    return [
+      {
+        id: `loop-${tail.id ?? tail.name}`,
+        ariaLabel: `Loop from stage ${tail.name} ${back}, up to ${passes} passes`,
+        source: stageNodeId(tail.id ?? tail.name),
+        target: stageNodeId(entry.id ?? entry.name),
+        sourceHandle: LOOP_OUT,
+        targetHandle: LOOP_IN,
+        type: 'back-loop',
+        label: `up to ${passes} passes`,
+      },
+    ];
+  });
+}
+
 /**
  * Turns a workflow into what the canvas draws: the intent and the stages in
  * list order, in one column, joined by run-order edges, with a stop mark on
@@ -208,5 +239,12 @@ export function buildGraph(spec: WorkflowSpec, harness: string): CanvasGraph {
     ),
   ]);
   const ordered = withStopMarks({ nodes, edges: chain(nodes) });
-  return { ...ordered, edges: [...ordered.edges, ...dataLinks(spec.stages)] };
+  return {
+    ...ordered,
+    edges: [
+      ...ordered.edges,
+      ...dataLinks(spec.stages),
+      ...backLoops(spec.stages),
+    ],
+  };
 }

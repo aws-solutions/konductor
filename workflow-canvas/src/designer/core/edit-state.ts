@@ -11,6 +11,7 @@ import {
   sourceParamIds,
   type Draft,
   type DraftCheck,
+  type DraftLoop,
   type SubmittedOutputRows,
 } from './draft';
 import { checkOf, type Check } from './problems';
@@ -163,6 +164,7 @@ export type EditEvent =
   | { type: 'add-check' }
   | { type: 'remove-check'; key: string }
   | { type: 'set-done-when'; stageId: string; keys: readonly string[] }
+  | { type: 'set-loop'; stageId: string; loop: DraftLoop | undefined }
   | {
       type: 'link-output';
       sourceId: string;

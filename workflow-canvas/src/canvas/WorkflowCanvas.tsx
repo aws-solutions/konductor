@@ -42,6 +42,7 @@ import {
   READ_ONLY_ARIA_LABELS,
   SELECTABLE_ARIA_LABELS,
 } from './aria-labels';
+import { BackLoopEdge } from './BackLoopEdge';
 import { DataLoopEdge } from './DataLoopEdge';
 import { FitWhenGrown } from './FitWhenGrown';
 import { RefreshHandles } from './RefreshHandles';
@@ -67,6 +68,7 @@ const PICKABLE = '.react-flow__node-stage, .react-flow__node-intent';
 
 const EDGE_TYPES: EdgeTypes = {
   'data-loop': DataLoopEdge,
+  'back-loop': BackLoopEdge,
 };
 
 const EDGE_OPTIONS: DefaultEdgeOptions = {
@@ -395,30 +397,41 @@ export function WorkflowCanvas({
   const edges = useMemo(
     () =>
       graph.edges.map((edge) =>
-        edge.output && links
+        // A back edge is drawn from `on_fail`, which Properties edits, so it
+        // moves nothing and picks nothing.
+        edge.type === 'back-loop'
           ? {
               ...edge,
               ...DATA_LABEL_PILL,
-              className: 'wf-data-edge',
-              focusable: true,
-              selectable: true,
-              // A data link is drawn from the prompt that names the output,
-              // not from the stage list, so neither of its ends moves a
-              // stage. Saying so here is what keeps the handles off it: a
-              // canvas-wide default would put them on every edge.
+              className: 'wf-back-edge',
+              focusable: false,
+              selectable: false,
               reconnectable: false,
-              selected: edge.id === selectedEdgeId,
             }
-          : {
-              ...edge,
-              ...(edge.output
-                ? { ...DATA_LABEL_PILL, className: 'wf-data-edge' }
-                : {}),
-              focusable: edge.output === undefined && orderEdits,
-              selectable: edge.output === undefined && orderEdits,
-              reconnectable: edge.output === undefined && orderEdits,
-              selected: edge.id === selectedEdgeId,
-            },
+          : edge.output && links
+            ? {
+                ...edge,
+                ...DATA_LABEL_PILL,
+                className: 'wf-data-edge',
+                focusable: true,
+                selectable: true,
+                // A data link is drawn from the prompt that names the output,
+                // not from the stage list, so neither of its ends moves a
+                // stage. Saying so here is what keeps the handles off it: a
+                // canvas-wide default would put them on every edge.
+                reconnectable: false,
+                selected: edge.id === selectedEdgeId,
+              }
+            : {
+                ...edge,
+                ...(edge.output
+                  ? { ...DATA_LABEL_PILL, className: 'wf-data-edge' }
+                  : {}),
+                focusable: edge.output === undefined && orderEdits,
+                selectable: edge.output === undefined && orderEdits,
+                reconnectable: edge.output === undefined && orderEdits,
+                selected: edge.id === selectedEdgeId,
+              },
       ),
     [graph.edges, links, orderEdits, selectedEdgeId],
   );
@@ -659,7 +672,9 @@ export function WorkflowCanvas({
     (edge: Edge) =>
       graph.edges.some(
         (one) =>
-          one.id === edge.id && (one.output === undefined ? orderEdits : links),
+          one.id === edge.id &&
+          one.type !== 'back-loop' &&
+          (one.output === undefined ? orderEdits : links),
       ),
     [graph.edges, links, orderEdits],
   );

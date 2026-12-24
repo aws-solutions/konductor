@@ -30,6 +30,12 @@ import {
   OUTPUTS_CHANGED,
 } from '../support/resume-routes';
 import { saveFullPageScreenshot } from '../support/screenshots';
+import {
+  answerEachPass,
+  FIRST_PASS,
+  pass,
+  serveLoop,
+} from '../support/loop-routes';
 import { MAX_GOAL_CHARS } from '../../stub-api/core/contract.ts';
 import { overwriteWorkflow, SAMPLE_TEXT } from '../support/stub-workflow';
 import type { DesignerPage } from '../support/designer-page';
@@ -1915,4 +1921,74 @@ test('capture the note on a rename that leaves a prompt file alone in the dark m
   await openRenameNote(canvas, designer, request);
 
   await saveFullPageScreenshot(designer.page, 'next-design-rename-note-dark');
+});
+
+// A recipe with a loop from `review` back to `draft`, with the keys of
+// `review` open in Properties.
+async function loopInDesigner(page: Page, dark: boolean): Promise<void> {
+  await serveLoop(page);
+  const canvas = await openWith(page, []);
+  if (dark) await canvas.switchTheme();
+  await expect(page.locator('.wf-back-edge')).toHaveCount(1);
+  await canvas.stageCard('review').click();
+  await page.getByRole('tab', { name: 'Properties' }).click();
+  const panel = page.getByRole('tabpanel', { name: 'Properties' });
+  await expect(panel.getByRole('button', { name: 'on_fail' })).toHaveText(
+    'draft',
+  );
+  await panel.getByRole('button', { name: 'on_fail' }).scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
+}
+
+test('capture a loop in the Designer', async ({ page }) => {
+  await loopInDesigner(page, false);
+
+  await saveFullPageScreenshot(page, 'next-design-loop');
+});
+
+test('capture a loop in the Designer in the dark mode', async ({ page }) => {
+  await loopInDesigner(page, true);
+
+  await saveFullPageScreenshot(page, 'next-design-loop-dark');
+});
+
+// A run whose review failed once and passed on its second pass, with the
+// first pass of its kept output picked.
+async function loopInRun(page: Page, dark: boolean): Promise<void> {
+  await serveLoop(page);
+  const canvas = await openWith(page, ['stageOutputIteration']);
+  if (dark) await canvas.switchTheme();
+  await answerRunWith(canvas.page, [
+    ...FIRST_PASS,
+    pass(passed(9, 'review'), 2),
+    running(10, 'wrap-up'),
+    passed(11, 'wrap-up'),
+    runPassed(12),
+  ]);
+  await answerEachPass(page);
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.runStatus).toContainText('Run passed.');
+  await canvas.stageCard('review').click();
+  const panel = page.getByTestId('run-stage-panel');
+  await panel.getByRole('button', { name: 'Pass' }).click();
+  await page.getByRole('option', { name: 'Pass 1' }).click();
+  await expect(canvas.keptOutput('review')).toContainText(
+    'Final message of pass 1.',
+  );
+  await page.mouse.move(0, 0);
+}
+
+test('capture the passes of a loop in a run', async ({ page }) => {
+  await loopInRun(page, false);
+
+  await saveFullPageScreenshot(page, 'next-run-loop');
+});
+
+test('capture the passes of a loop in a run in the dark mode', async ({
+  page,
+}) => {
+  await loopInRun(page, true);
+
+  await saveFullPageScreenshot(page, 'next-run-loop-dark');
 });

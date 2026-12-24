@@ -1120,6 +1120,61 @@ describe('createNextPorts, the state of a run', () => {
     });
   });
 
+  it('reads the pass, the earlier passes and the detail of a stage of a loop body', async () => {
+    const { fetchFn } = serverOf({
+      body: {
+        run: {
+          ...RUNNING.run,
+          stages: {
+            draft: {
+              status: 'running',
+              iteration: 2,
+              passes: [
+                { iteration: 1, status: 'passed', reason: null, detail: null },
+              ],
+            },
+            review: {
+              status: 'blocked',
+              reason: 'LOOP_EXHAUSTED',
+              detail: 'Last pass ended with CHECK_FAILED.',
+              iteration: 2,
+              passes: [
+                {
+                  iteration: 1,
+                  status: 'blocked',
+                  reason: 'CHECK_FAILED',
+                  detail: null,
+                },
+                { iteration: 21, status: 'blocked', reason: 'CHECK_FAILED' },
+                { iteration: 1, status: 'running' },
+              ],
+            },
+          },
+        },
+      },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const reply = await ports.readRunState(RUN_ID, signal());
+
+    expect(reply).toMatchObject({
+      ok: true,
+      state: {
+        stages: {
+          draft: { iteration: 2, passes: [{ iteration: 1, status: 'passed' }] },
+          review: {
+            detail: 'Last pass ended with CHECK_FAILED.',
+            iteration: 2,
+            // A pass this page cannot read is left out.
+            passes: [
+              { iteration: 1, status: 'blocked', reason: 'CHECK_FAILED' },
+            ],
+          },
+        },
+      },
+    });
+  });
+
   it('reads input_open and its end on a running stage only', async () => {
     const { fetchFn } = serverOf({
       body: {

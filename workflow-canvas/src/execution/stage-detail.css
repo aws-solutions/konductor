@@ -56,3 +56,16 @@
   gap: 4px 8px;
   margin: 0;
 }
+
+/* Where a stage of a loop body is: its pass, and the passes before it. */
+.wf-stage-detail-pass,
+.wf-stage-detail-passes-label {
+  margin: 0;
+  font-size: 13px;
+}
+
+.wf-stage-detail-passes ol {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  font-size: 13px;
+}

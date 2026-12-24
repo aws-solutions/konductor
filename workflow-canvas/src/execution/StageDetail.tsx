@@ -2,7 +2,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { CheckState } from './CheckState';
 import type { CheckRow } from './core/run-checks';
-import type { FollowedStage } from './core/run-follow';
+import type { FollowedPass, FollowedStage } from './core/run-follow';
 import {
   blockedText,
   stageStateWord,
@@ -11,6 +11,15 @@ import {
   type StageDeclared,
 } from './core/stage-detail';
 import './stage-detail.css';
+
+// How an earlier pass ended: passed, or blocked with its reason code.
+function passWord(pass: FollowedPass): string {
+  if (pass.status === 'passed') return 'passed';
+  if (pass.status === 'blocked') {
+    return pass.reason === undefined ? 'blocked' : `blocked, ${pass.reason}`;
+  }
+  return 'did not end';
+}
 
 /** The checks of a stage that the caller does not pass, as one object. */
 const NO_CHECKS: readonly CheckRow[] = [];
@@ -28,6 +37,7 @@ export function StageDetail({
   focusRequest = 0,
   reasonSentence,
   declared,
+  passes,
 }: {
   /** The stage as `applyRunEvents` keeps it. */
   stage: FollowedStage;
@@ -52,8 +62,11 @@ export function StageDetail({
   reasonSentence: ReasonSentence;
   /** What the run's own file declares for the stage, named in why it stopped. */
   declared?: StageDeclared | undefined;
+  /** The most passes of the loop that holds the stage, for a stage of a body. */
+  passes?: number | undefined;
 }) {
   const headingId = useId();
+  const passesId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const blocked = blockedText(stage, reasonSentence, declared);
   useEffect(() => {
@@ -90,8 +103,32 @@ export function StageDetail({
           ))}
         </p>
       )}
+      {reported && passes !== undefined && (
+        <p className="wf-stage-detail-pass">
+          {`pass ${stage.iteration ?? 1} of ${passes}`}
+        </p>
+      )}
       {blocked !== undefined && (
         <p className="wf-stage-detail-reason">{blocked}</p>
+      )}
+      {stage.status === 'blocked' &&
+        stage.reason === 'LOOP_EXHAUSTED' &&
+        stage.detail !== undefined && (
+          <p className="wf-stage-detail-reason">{stage.detail}</p>
+        )}
+      {reported && (stage.passes?.length ?? 0) > 0 && (
+        <div className="wf-stage-detail-passes">
+          <p className="wf-stage-detail-passes-label" id={passesId}>
+            Earlier passes
+          </p>
+          <ol aria-labelledby={passesId}>
+            {stage.passes!.map((pass) => (
+              <li key={pass.iteration}>
+                {`Pass ${pass.iteration}: ${passWord(pass)}`}
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
     </section>
   );

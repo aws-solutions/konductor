@@ -22,6 +22,20 @@ export interface StageStateEvent {
    * `passed`. An older server sends none.
    */
   readonly outputs?: readonly string[];
+  /** With `blocked`: what blocked the stage, for a person, when the server had a line. */
+  readonly detail?: string;
+  /** The pass of a stage of a loop body, from 1. */
+  readonly iteration?: number;
+}
+
+/** A loop sent the run back from its tail to its entry, for pass `iteration`. */
+export interface LoopRepeatEvent {
+  readonly seq: number;
+  readonly type: 'loop_repeat';
+  readonly entry: string;
+  readonly tail: string;
+  readonly iteration: number;
+  readonly reason: string;
 }
 
 /**
@@ -62,7 +76,11 @@ export interface LaterEvent {
 
 /** One event of a run, as the API sends it. */
 export type RunEvent =
-  StageStateEvent | ConsoleEvent | RunFinishedEvent | LaterEvent;
+  | StageStateEvent
+  | ConsoleEvent
+  | LoopRepeatEvent
+  | RunFinishedEvent
+  | LaterEvent;
 
 /**
  * The most console lines kept for the whole run, as the server holds at most
@@ -100,6 +118,13 @@ export interface ConsoleLine {
   readonly text: string;
 }
 
+/** An earlier pass of a stage of a loop body, and how it ended. */
+export interface FollowedPass {
+  readonly iteration: number;
+  readonly status: 'passed' | 'blocked' | 'pending' | 'running';
+  readonly reason?: string;
+}
+
 /** Where one stage is, and the last of its console lines, oldest first. */
 export interface FollowedStage {
   readonly name: string;
@@ -123,6 +148,12 @@ export interface FollowedStage {
    * not passed, and for a run whose server does not report them.
    */
   readonly outputs?: readonly string[];
+  /** With `blocked`: what blocked the stage, when the server had a line. */
+  readonly detail?: string;
+  /** The pass the stage is on, from 1, for a stage of a loop body. */
+  readonly iteration?: number;
+  /** The earlier passes of a stage of a loop body, oldest first. */
+  readonly passes?: readonly FollowedPass[];
 }
 
 /** The times the events gave a stage, to carry over when it changes. */
@@ -207,6 +238,41 @@ function isRunFinished(event: RunEvent): event is RunFinishedEvent {
   return event.type === 'run_finished';
 }
 
+function isLoopRepeat(event: RunEvent): event is LoopRepeatEvent {
+  return event.type === 'loop_repeat';
+}
+
+// A repeat keeps the pass of each stage of the body, from the entry to the
+// tail in run order, and sets it back to `pending` on the next pass. The
+// console lines stay: their numbers go on across passes.
+function repeated(run: FollowedRun, event: LoopRepeatEvent): FollowedRun {
+  const names = run.stages.map(({ name }) => name);
+  const from = names.indexOf(event.entry);
+  const to = names.indexOf(event.tail);
+  if (from < 0 || to < from) return run;
+  return {
+    ...run,
+    stages: run.stages.map((stage, index) => {
+      if (index < from || index > to) return stage;
+      // A read of the run may have moved the stage to this pass already.
+      if ((stage.iteration ?? 1) >= event.iteration) return stage;
+      const pass: FollowedPass = {
+        iteration: stage.iteration ?? 1,
+        status: stage.status,
+        ...(stage.reason === undefined ? {} : { reason: stage.reason }),
+      };
+      return {
+        name: stage.name,
+        status: 'pending',
+        console: stage.console,
+        dropped: stage.dropped,
+        iteration: event.iteration,
+        passes: [...(stage.passes ?? []), pass],
+      };
+    }),
+  };
+}
+
 function withStage(
   run: FollowedRun,
   name: string,
@@ -273,8 +339,16 @@ function applyOne(run: FollowedRun, event: RunEvent): FollowedRun {
       ...time,
       ...(event.reason === undefined ? {} : { reason: event.reason }),
       ...(event.outputs === undefined ? {} : { outputs: event.outputs }),
+      ...(event.detail === undefined ? {} : { detail: event.detail }),
+      ...(event.iteration === undefined
+        ? stage.iteration === undefined
+          ? {}
+          : { iteration: stage.iteration }
+        : { iteration: event.iteration }),
+      ...(stage.passes === undefined ? {} : { passes: stage.passes }),
     }));
   }
+  if (isLoopRepeat(event)) return repeated(run, event);
   if (isConsole(event)) return addLine(withReported(run, event.stage), event);
   if (isRunFinished(event)) {
     const finishedAt = timestampMs(event.at);

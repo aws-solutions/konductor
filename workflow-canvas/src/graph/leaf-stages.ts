@@ -13,7 +13,13 @@ export function leafStages(graph: CanvasGraph): string[] {
   const ids = new Set(stages.map((node) => node.id));
   const followed = new Set(
     graph.edges
-      .filter((edge) => edge.source !== edge.target && ids.has(edge.target))
+      // A loop's back edge goes back, so its tail is still a stage nothing follows.
+      .filter(
+        (edge) =>
+          edge.source !== edge.target &&
+          edge.type !== 'back-loop' &&
+          ids.has(edge.target),
+      )
       .map((edge) => edge.source),
   );
   return stages.filter((node) => !followed.has(node.id)).map((node) => node.id);

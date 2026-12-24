@@ -871,3 +871,44 @@
     outline-color: Highlight;
   }
 }
+
+/*
+ * A loop's back edge, from its tail to its entry, dashed so it reads as a way
+ * back and not as the run order. Its label is read, not worked.
+ */
+.wf-canvas .react-flow__edge.wf-back-edge .react-flow__edge-path {
+  stroke: var(--wf-edge);
+  stroke-dasharray: 6 4;
+}
+
+.wf-canvas .react-flow__edge.wf-back-edge .react-flow__edge-text,
+.wf-canvas .react-flow__edge.wf-back-edge .react-flow__edge-textbg {
+  pointer-events: none;
+}
+
+.wf-canvas .react-flow__edge.wf-back-edge .react-flow__edge-text {
+  fill: var(--wf-edge);
+  font: 700 10px var(--wf-font-code);
+}
+
+.wf-canvas .react-flow__edge.wf-back-edge .react-flow__edge-textbg {
+  fill: var(--wf-node-bg);
+  stroke: var(--wf-edge);
+  stroke-width: 1px;
+}
+
+/*
+ * The ports of a loop's back edge: hidden, and placed near the left end of
+ * the bottom and top edges, as `BackLoopEdge.tsx` expects.
+ */
+.wf-canvas .react-flow__handle.wf-loop-port {
+  left: 16px;
+  width: 1px;
+  min-width: 1px;
+  height: 1px;
+  min-height: 1px;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+}

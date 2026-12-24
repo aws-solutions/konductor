@@ -26,9 +26,16 @@ start_server
 # below: a half title split over two shell lines once went on skipping a test that had been renamed, and nothing said
 # so. The list goes to Playwright in WC_E2E_SKIP, one title per line, and playwright.shared.ts turns it into the
 # config's grepInvert: --grep-invert would not reach `functional` when it runs as the dependency of `editing`.
-# The server serves the library, so no case is left out now. The expansions of `skips` are guarded so that the empty
-# list also works in a shell older than bash 4.4.
+# The loop cases need a server that reads slice 4, which the binary of this job is not built for; 4f takes them out of
+# this list when the build moves to slice 4. The expansions of `skips` are guarded so that the empty list also works
+# in a shell older than bash 4.4.
 skips=(
+  'draws the back edge of the loop with its passes'
+  'shows the pass of a stage, its earlier pass, and reads each pass of its output'
+  'offers no pass choice on a server that does not list stageOutputIteration'
+  'shows two blocked stages after a loop exhausted with continue, and the sentence for it'
+  'sets the three loop keys, saves them, and takes them all out with on_fail'
+  'writes only on_fail for a loop whose other controls are left alone'
 )
 for title in ${skips[@]+"${skips[@]}"}; do
   if ! grep -rqF "test('$title'" e2e; then

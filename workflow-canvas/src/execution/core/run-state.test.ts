@@ -235,4 +235,80 @@ describe('applyRunState', () => {
     expect(run.stages[0]?.console).toEqual([{ n: 1, text: 'hello' }]);
     expect(run.next).toBe(withLine.next);
   });
+
+  it('keeps the higher pass and the longer list of passes the events gave', () => {
+    const followed = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'draft',
+        status: 'passed',
+        iteration: 1,
+      },
+      {
+        seq: 2,
+        type: 'loop_repeat',
+        entry: 'draft',
+        tail: 'draft',
+        iteration: 2,
+        reason: 'CHECK_FAILED',
+      },
+      {
+        seq: 3,
+        type: 'stage_state',
+        stage: 'draft',
+        status: 'running',
+        iteration: 2,
+      },
+    ]);
+    // A read taken before the repeat says pass 1 and no earlier pass.
+    const run = applyRunState(followed, stateOf());
+
+    expect(run.stages[0]).toMatchObject({
+      status: 'running',
+      iteration: 2,
+      passes: [{ iteration: 1, status: 'passed' }],
+    });
+  });
+
+  it('keeps the status the events gave a stage that a read one pass behind calls blocked', () => {
+    const followed = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        iteration: 1,
+      },
+      {
+        seq: 2,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'blocked',
+        reason: 'CHECK_FAILED',
+        iteration: 1,
+      },
+      {
+        seq: 3,
+        type: 'loop_repeat',
+        entry: 'draft',
+        tail: 'review',
+        iteration: 2,
+        reason: 'CHECK_FAILED',
+      },
+    ]);
+    // A read taken before the repeat still has the tail blocked on pass 1.
+    const run = applyRunState(
+      followed,
+      stateOf({
+        stages: {
+          draft: { status: 'passed' },
+          review: { status: 'blocked', reason: 'CHECK_FAILED' },
+        },
+      }),
+    );
+
+    expect(run.stages[1]).toMatchObject({ status: 'pending', iteration: 2 });
+    expect(run.stages[1]?.reason).toBeUndefined();
+  });
 });

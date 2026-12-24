@@ -15,6 +15,8 @@ const SENTENCES: Readonly<Record<string, string>> = {
     'A file that the stage must leave behind was not created or changed by the stage.',
   CHECK_FAILED: 'A check that the stage must pass failed.',
   STOPPED: 'The run was stopped while this stage ran, or before it started.',
+  LOOP_EXHAUSTED:
+    'The stage failed on the last pass its loop allows, so the loop ran out of passes.',
 };
 
 /**

@@ -33,7 +33,15 @@ export interface RunProgress {
   /** The stage at work, if one is. */
   readonly running?: string;
   /** The stage that stopped the run, if one did. */
-  readonly blocked?: { readonly name: string; readonly reason?: string };
+  /**
+   * The last blocked stage in file order, which is the one that halted the
+   * run, and `count` when more than one stage is blocked.
+   */
+  readonly blocked?: {
+    readonly name: string;
+    readonly reason?: string;
+    readonly count?: number;
+  };
   /** Set once the run has ended. */
   readonly outcome?: 'passed' | 'halted';
   /**
@@ -68,7 +76,12 @@ export function runProgress(
   }: { readonly ended?: boolean; readonly ofThisRun?: boolean } = {},
 ): RunProgress {
   const running = run.stages.find((stage) => stage.status === 'running');
-  const blocked = run.stages.find((stage) => stage.status === 'blocked');
+  // After a loop exhausted with `continue`, a later stage can block too, and
+  // that later one halted the run.
+  const blockedStages = run.stages.filter(
+    (stage) => stage.status === 'blocked',
+  );
+  const blocked = blockedStages.at(-1);
   const end = run.finishedAt ?? timing.finishedAt ?? clock();
   return {
     ...(ofThisRun
@@ -86,6 +99,9 @@ export function runProgress(
           blocked: {
             name: blocked.name,
             ...(blocked.reason === undefined ? {} : { reason: blocked.reason }),
+            ...(blockedStages.length > 1
+              ? { count: blockedStages.length }
+              : {}),
           },
         }
       : {}),
@@ -120,9 +136,9 @@ export interface ProgressCount {
 
 /**
  * The counts the progress strip shows: how many stages passed out of all of
- * them, then the stage at work and the one that stopped the run, each only
- * when the run has one. A run has at most one of either, as the contract has
- * it, so each of those counts is one. A run with no count of its stages
+ * them, then the stage at work and the blocked stages, each only when the run
+ * has one. A run has at most one stage at work. After a loop exhausted with
+ * `continue` it can have more than one blocked stage. A run with no count of its stages
  * shows none: the stage at work and the one that stopped it are still the
  * run's own, since only a stage its events named can be either.
  */
@@ -144,7 +160,12 @@ export function progressCounts(
       : [{ id: 'working' as const, label: '1 working' }]),
     ...(progress.blocked === undefined
       ? []
-      : [{ id: 'blocked' as const, label: '1 blocked' }]),
+      : [
+          {
+            id: 'blocked' as const,
+            label: `${progress.blocked.count ?? 1} blocked`,
+          },
+        ]),
   ];
 }
 
@@ -167,6 +188,11 @@ function whereRunIs(progress: RunProgress): string {
   if (progress.outcome === 'halted') {
     const at = progress.blocked ? ` at ${progress.blocked.name}` : '';
     return `Run halted${at}.`;
+  }
+  // After a loop exhausted with `continue`, its tail stays blocked while the
+  // later stages run, and the run reads running.
+  if (progress.running && !progress.ended) {
+    return `Running ${progress.running}.`;
   }
   if (progress.blocked) return `Blocked at ${progress.blocked.name}.`;
   if (progress.ended) return 'The run ended.';

@@ -551,13 +551,43 @@ function runStageStateOf(value: unknown): RunStageState {
     open && typeof stage?.input_ends_at === 'string'
       ? timestampMs(stage.input_ends_at)
       : undefined;
+  const passes = passesOf(stage?.passes);
   return {
     status,
     ...(typeof reason === 'string' && reason !== '' ? { reason } : {}),
     ...(status === 'passed' && outputs !== undefined ? { outputs } : {}),
     ...(open ? { inputOpen: true as const } : {}),
     ...(endsAt === undefined ? {} : { inputEndsAt: endsAt }),
+    ...(status === 'blocked' && typeof stage?.detail === 'string'
+      ? { detail: stage.detail }
+      : {}),
+    ...(isPass(stage?.iteration) ? { iteration: stage.iteration } : {}),
+    ...(passes.length === 0 ? {} : { passes }),
   };
+}
+
+// A pass number of the contract: a whole number from 1 to 20.
+function isPass(value: unknown): value is number {
+  return (
+    Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 20
+  );
+}
+
+// The earlier passes of a stage. A pass this page cannot read is left out:
+// it is detail for a person, and the stage still has its state.
+function passesOf(value: unknown): NonNullable<RunStageState['passes']> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((pass: unknown) => {
+    if (!isObject(pass) || !isPass(pass.iteration)) return [];
+    if (pass.status !== 'passed' && pass.status !== 'blocked') return [];
+    return [
+      {
+        iteration: pass.iteration,
+        status: pass.status,
+        ...(typeof pass.reason === 'string' ? { reason: pass.reason } : {}),
+      },
+    ];
+  });
 }
 
 // The state of a run as a follower reads it: the run status, the stages in
@@ -1010,10 +1040,10 @@ export function createNextPorts(
         throw error;
       }
     },
-    readStageOutput: async (runId, stage, offset, signal) =>
+    readStageOutput: async (runId, stage, offset, signal, iteration) =>
       parseStageOutput(
         await send(
-          `/api/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stage)}/output?offset=${offset}`,
+          `/api/runs/${encodeURIComponent(runId)}/stages/${encodeURIComponent(stage)}/output?offset=${offset}${iteration === undefined ? '' : `&iteration=${iteration}`}`,
           {},
           signal,
         ),
