@@ -71,7 +71,7 @@ Claude native files. Those exports are slice 14.
 | 7b3  | The stub reads the used workflow                                                   | See the stub and `flow check` agree on reuse files                                                      | 7b2                                  |
 | 7c   | Run state, events and the reason                                                   | Read a parent and its child run from run states                                                         | 7a                                   |
 | 7c2  | The lock and the folders of a tree                                                 | Read a child run as live under its parent's lock                                                        | 7c                                   |
-| 7d   | The trust hash of the reach                                                        | See the used workflow in the trust summary                                                              | 7a4                                  |
+| 7d   | The trust hash of the reach                                                        | Read a `trust_hash` that changes when a used workflow is edited                                         | 7a4                                  |
 | 7d2  | The trust summary and confirmation                                                 | Run `flow trust ship-feature` and read `review-code` and its agent                                      | 7d                                   |
 | 7d3  | Refusals over the reach                                                            | Refuse a run at the start for a problem in a used workflow                                              | 7a5, 7d2                             |
 | 7e   | The runner starts a child run                                                      | Read a parent and a passing child run from a test on the fake harness                                   | 7a7, 7c2, 7d3                        |
@@ -274,7 +274,7 @@ flowchart LR
 | 7f   | 7e6                                  | A resume starts a child run, and a stop can end it.                                                                                                            |
 | 7g   | 7b3                                  | The contract carries the stage kind that the checks add.                                                                                                       |
 | 7g2  | 7g                                   | The contract carries the rest of a workflow document, in the version that 7g opens.                                                                            |
-| 7g3  | 7g2, 7c                              | The contract carries what the run state adds, on the version that 7g starts.                                                                                   |
+| 7g3  | 7g2, 7c                              | The contract carries what the run state adds, in the next minor version after the one that 7g opens.                                                           |
 | 7g4  | 7g2                                  | The stub serves the workflow-document fields that 7g defines.                                                                                                  |
 | 7g5  | 7g3, 7g4                             | The stub serves the child runs that 7g3 defines, beside the documents of 7g4.                                                                                  |
 | 7g6  | 7g5                                  | Runs and actions need the read side.                                                                                                                           |
@@ -1819,7 +1819,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** the codes `USES_TARGET_MISSING` and `USES_TARGET_INVALID` through the resolver of 7a2. A bare `uses`
   value in a shipped workflow is `USES_TARGET_MISSING`. 7a3 adds the corpus `workflow-canvas/api/corpus-uses/`, as
-  7a2 describes it, with a case for each rule of 7a, 7a1, 7a2 and 7a3, and `workflow-engine/adapters/tests/corpus.rs` reads
+  7a2 describes it, with a case for each rule of 7a, 7a1, 7a2 and 7a3 except a skipped file (a link, a file over its size limit, a name
+  that is not UTF-8), whose cases are engine unit tests only because the stub's store holds no files to skip, and `workflow-engine/adapters/tests/corpus.rs` reads
   `corpus-uses/` too, a folder case through a resolver over its place folders, and its every-code test counts the folder.
   The resolver of a folder case finds `root.yml` as the project workflow `root`.
 - **Needs:** 7a2.
@@ -1895,7 +1896,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   - `on_exhausted: continue` on a `uses` stage that reaches a `human_review` stage at depth 1 and at depth 3
     (`INVALID_VALUE` at the `on_exhausted` value), `halt` there (clean), the same with no `on_fail` (`MISSING_KEY`
     only, with a `corpus-uses` case), and a target with a `USES_` code (no `INVALID_VALUE` beside the code);
-  - the `used` map: each field for a used workflow with a gate at depth 3; no map for a file with no `uses` stage;
+  - the `used` map: each field for a used workflow with a gate at depth 3; `params` in the order of the used
+    workflow's file, with two params declared out of name order; no map for a file with no `uses` stage;
     one entry for two `uses` stages of one name; no entry for a stage with no `name` or with `uses` and `agent`.
 - **Demo:** `flow check` on `ship-feature` says ok, and on each broken file prints its code.
 
@@ -2181,7 +2183,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   document, and the `used` map on the workflow routes, kept out of the stub's check answer until 7g7.
 - **Needs:** 7g2.
 - **Tests:** the stub suite, with one case for each: each place rule of `checkWorkflow`, `scope` on a project root, a
-  user root and a root with no file, a `used` view with each field and one that is `null` for `uses: a/b` and for a
+  user root and a root with no file, a `used` view with each field, its `params` in the order of the used workflow's file, and one that is `null` for `uses: a/b` and for a
   stage with a `USES_` code. The cases for the real server are skipped against it, each skip naming 7h.
 - **Demo:** `curl` on the stub answers a workflow document with a `uses` stage, its `used` map and its `scope`.
 
