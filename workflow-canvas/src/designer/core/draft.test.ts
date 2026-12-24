@@ -457,7 +457,7 @@ describe('a gate in a draft', () => {
     expect(setNotePath(bare, 's1', '')).toBe(bare);
   });
 
-  it('empties only the note path of a review that lists a second output, which the check refuses', () => {
+  it('leaves the note path of a review that lists a second output, which the check refuses, as it is', () => {
     const two = draftOf([
       {
         name: 'approve',
@@ -467,9 +467,8 @@ describe('a gate in a draft', () => {
         outputs: { note: 'NOTE.md', extra: 'EXTRA.md' },
       },
     ]);
-    expect(
-      setNotePath(two, 's1', '').stages[0]?.outputs?.map(({ name }) => name),
-    ).toEqual(['extra']);
+    expect(setNotePath(two, 's1', '')).toBe(two);
+    expect(setNotePath(two, 's1', 'OTHER.md')).toBe(two);
   });
 
   it('reads a gate with no instruction key as the empty instruction, as it writes it', () => {
