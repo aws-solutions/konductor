@@ -64,7 +64,7 @@ Claude native files. Those exports are slice 14.
 | 7a3  | The used workflow's `with` keys and params                                         | Run `flow check` on a file whose `with` names a key the child has no param for                          | 7a2                                  |
 | 7a4  | The refusals on the real server                                                    | Read the 422 `not_available` of `startRun` on a file with a `uses` stage                                | 7a                                   |
 | 7a5  | The worst case and the reach of gates                                              | Run `flow check` on a file that uses another workflow                                                   | 7a3                                  |
-| 7b   | The stub build and the first contract version                                      | Read the `with` key rows and the four codes in the contract                                             | 7a5                                  |
+| 7b   | The stub build and the rest of the first contract version                          | Read the `with` key rows and the four codes in the contract                                             | 7a5                                  |
 | 7b2  | The stub validator                                                                 | See the stub and `flow check` agree on one file and its `USES_` codes                                   | 7b                                   |
 | 7b3  | The stub reads the used workflow                                                   | See the stub and `flow check` agree on reuse files                                                      | 7b2                                  |
 | 7c   | Run state, events and the reason                                                   | Read a parent and its child run from run states                                                         | 7a                                   |
@@ -1631,7 +1631,7 @@ is one rule group of the spec, with the tests that name it, and it is one pull r
 sitting. Five things may cross a layer: moving an existing test case that the step would break, a guard that keeps
 another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior,
 the stub constants, the served entries, the contract examples and the contract's key rows that a test compares with
-each other, and the CI lines that build with the step's
+each other, with the contract version that holds them, and the CI lines that build with the step's
 feature.
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
 touches more than one layer; its guides are 7k2, in the same release. A step that breaks the rule is split.
@@ -1641,7 +1641,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | Step | Layer          | Rule group                                                                                    |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- |
 | 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal |
-| 7a1  | engine, contract | Reuse keys, one file: `with` and the loop keys                                                               |
+| 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                                                   |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds, checks clean, cycles and depth |
 | 7a3  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              |
 | 7a4  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                |
@@ -1734,11 +1734,12 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   stub agree on `with` after each step, 7a1 also opens the first contract minor version with the `with` and
   `with.<name>` rows in the key table of `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table
   stays the stage kind `stages[].uses` until 7g moves it, so the drift test counts each key once), and adds them to
-  `workflow-canvas/stub-api/core/keys.ts` and `keys.test.ts`: constants a test compares. Row 7 of the Reserved keys
+  `workflow-canvas/stub-api/core/keys.ts` and `keys.test.ts`: constants a test compares. It sets `info.version` and
+  writes the version paragraph. Row 7 of the Reserved keys
   table in `docs/design/workflows-spec.md` gets the two keys.
 - **Needs:** 7a.
-- **Tests:** the one-slice-per-key test with the `with` and `with.<name>` rows, the drift test, `keys.test.ts` and
-  `npm run api:lint`; and unit, one for each rule, each with
+- **Tests:** the one-slice-per-key test with the `with` and `with.<name>` rows, the drift test, `keys.test.ts`,
+  `npm run api:lint` and the `openapi.test.ts` cases for the version paragraph and `info.version`; and unit, one for each rule, each with
   its position:
   - keys: `with` on an agent stage, a `human_review` stage and a `human_input` stage (`INVALID_VALUE`), and the loop keys
     on a `uses` stage (clean);
@@ -1836,10 +1837,11 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   - `on_exhausted: continue` on a `uses` stage that reaches a `human_review` stage at depth 1 and at depth 3
     (`INVALID_VALUE` at the `on_exhausted` value), `halt` there (clean), the same with no `on_fail` (`MISSING_KEY`
     only, with a `corpus-uses` case), and a target with a `USES_` code (no `INVALID_VALUE` beside the code);
-  - the view: `used` with each field for a used workflow with a gate at depth 3.
+  - the `used` map: each field for a used workflow with a gate at depth 3; no map for a file with no `uses` stage;
+    one entry for two `uses` stages of one name; no entry for a stage with no `name` or with `uses` and `agent`.
 - **Demo:** `flow check` on `ship-feature` says ok, and on each broken file prints its code.
 
-### 7b: The stub build and the first contract version
+### 7b: The stub build and the rest of the first contract version
 
 - **Adds:** the setting `STUB_BUILD` and the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when
   `STUB_BUILD` is 7; and the four diagnostic codes, in `DIAGNOSTIC_CODES` of `stub-api/core/model.ts` too, which the drift test compares
@@ -2058,7 +2060,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   compares a served `GET /api/workflow` with `STAGE_FIELDS`, compares with `servedFields`.
 - **Needs:** 7b3.
 - **Tests:** `npm run api:lint`, the `openapi.test.ts` cases for `StageKind` with `uses`, for the version paragraph and
-  for a key listed once, the stub's `workflow.test.ts` and `ui-wire.test.ts` and the engine's `workflow.rs` with the
+  `info.version` and for a key listed once, the stub's `workflow.test.ts` and `ui-wire.test.ts` and the engine's `workflow.rs` with the
   filter above, the drift
   test, and schema cases for each field above, `stages[].uses` as a key-table row and no reserved row 7.
 - **Demo:** the contract validates a workflow document with a `uses` stage, its `used` map and its `scope`.
@@ -2070,7 +2072,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   the run and action passages that the spec lists to amend. `CHILD_FAILED` joins `STAGE_REASONS`, which the drift test
   compares with the contract.
 - **Needs:** 7g, 7c.
-- **Tests:** `npm run api:lint`, the `openapi.test.ts` case for the version paragraph, the drift test with the
+- **Tests:** `npm run api:lint`, the `openapi.test.ts` cases for the version paragraph and `info.version`, the drift
+  test with the
   `it.each(STAGE_REASONS)` cases of `stub-api/core/runs.test.ts` and `stub-api/http/run.test.ts` passing with
   `CHILD_FAILED`, and schema cases for each field and code above, a waiting `uses` stage with no `instruction`, and an
   older reader that treats a run with `CHILD_FAILED` as unreadable.
@@ -2089,7 +2092,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   against its own hash, by its `scope` and name).
 - **Needs:** 7g2.
 - **Tests:** the stub suite, with one case for each: each place rule of `checkWorkflow`, `scope` on a project root, a user root and a root with no file, a `used` view with each field
-  and one that is `null` for an unread target and for a stage with a `USES_` code, a fixture run whose `uses` stage has a `child_run` and the
+  and one that is `null` for `uses: a/b` and for a stage with a `USES_` code, a fixture run whose `uses` stage has a `child_run` and the
   child run itself, a `listRuns` that leaves out a child run, the 404 `no_output`, and `getRunWorkflow` of a child run.
   The cases for the real server are skipped against it, each skip naming 7h for a workflow route and 7h2 for a run.
 - **Demo:** `curl` on the stub answers a fixture run with a `child_run` and the child run itself.
@@ -2118,8 +2121,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7a4, 7g3.
 - **Tests:** the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
   example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the workflow-route cases of
-  7g3 against the real server, with their skips removed; a `used` view that is `null` for a target the server cannot
-  read and for a stage with `USES_TARGET_INVALID`, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
+  7g3 against the real server, with their skips removed; a `used` view that is `null` for `uses: a/b` and for a stage
+  with `USES_TARGET_INVALID`, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
   `params` without `goal`); `scope` on a project root, a user root and a root with no file; `checkWorkflow` of an unsaved text, where a
   user-place root reaches user and shipped workflows and not a project one, a root with no file, checked as a project
   file, and a `name` that is not the root, which answers 403 `read_only_workflow` and checks nothing; `checkWorkflow` in a session with no project, where a `uses` value that names only a

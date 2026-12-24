@@ -1575,9 +1575,11 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     left to the `used` view, sent only by a server whose build reads slice 7;
   - a `used` map on the workflow documents of `getWorkflow`, `openWorkflow` and `createWorkflow`, on the
     `SaveResponse` of `saveWorkflow` and on the answer of `checkWorkflow`, beside the view and present when
-    the file has errors, with one entry for each `uses` stage by its name: a `used` view,
-    `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, or `null` when the server cannot
-    read the used workflow or the stage has a `USES_` code, where `name` is the workflow name without `library/`,
+    the file has errors, and left out for a file with no `uses` stage. It has one entry for each `uses` stage by its
+    name: the first stage of a name only, and no entry for a stage whose `name` is missing or not a string or that
+    has two stage-kind keys. An entry is a `used` view,
+    `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, or `null` when the `uses` value is not
+    a valid name or the stage has a `USES_` code, where `name` is the workflow name without `library/`,
     `scope` is `project`, `user` or `shipped`, as a run's state names the place, each param
     other than `goal` is `{ name, required, default }`, in the order of the used workflow's file, with `default` `null` for a param that has none, `asks_input` is true when the used workflow reaches a
     `human_input` stage at any depth, which the Designer's `on_fail` choice reads, and `asks_review` is true when it
