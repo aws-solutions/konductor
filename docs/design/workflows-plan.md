@@ -1649,7 +1649,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   diagnostics. `getRun` carries `parent`, `child_run` and the reason `CHILD_FAILED`. `getRunEvents` carries `child_run`.
   `resumeRun` answers the reason `child_run`. `listRuns` leaves out child runs. `getStageOutput` answers 404
   `no_output` for a `uses` stage. `answerStage` answers 409 `gate_unverified` on a waiting `uses` stage, and it,
-  `sendStageInput` and `stopRun` take a child run's id. A workflow document carries `scope`. The contract takes two
+  `sendStageInput` and `stopRun` take a child run's id. A workflow document carries `scope`. `getRunWorkflow` of a child run serves its kept copy, with `changed`
+  computed against its own hash. The contract takes two
   minor versions, one in 7b and one in 7g.
 - **Not doing:** `extends` and layers (slice 8); `for_each` and conditions on a `uses` stage, an advisory failure that
   the parent reads as a value, and a budget for a tree (slice 12); a `uses` stage inside a parallel stage (slice 6
@@ -1802,20 +1803,19 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   summary lists a used workflow's `run` check whole; a shipped workflow that reaches a Library entry with a `run`
   check (a test-only shipped store) needs confirmation, and one that reaches a `typed_input` stage, which the summary lists; `flow trust` on a user
   workflow that reaches a `run` check, which writes a record, and on one that reaches only workflows with neither, which
-  prints that no trust is needed, exits 0 and writes no record; a `flow run` of a user workflow that reaches a `run` check, with
-  no terminal, which exits 77; `flow check --json` of a file with a `uses` stage,
-  whose `trust_hash` covers the whole set and changes when a used workflow's bytes change. Functional: a trusted file whose used workflow is edited asks again, and a `y` records the
-  hash of the whole set.
+  prints that no trust is needed, exits 0 and writes no record; the trust gate below `flow run`, for a user workflow that reaches a `run`
+  check with no terminal, which exits 77 (`flow run` itself refuses a `uses` file until 7e6); `flow check --json` of a file with a `uses` stage,
+  whose `trust_hash` covers the whole set and changes when a used workflow's bytes change. Functional, through `flow trust` and the trust gate below `flow run`: a trusted file whose used workflow is edited
+  asks again, and a `y` records the hash of the whole set.
 - **Demo:** `flow trust ship-feature` lists `review-code` and its agent.
 
 ### 7d2: Refusals over the reach
 
-- **Adds:** the start refusals over every workflow a run reaches (an agent that is not installed, a tool configuration
-  file that cannot be read, a prompt or a param over its limit, with the params each child run would get), made before
+- **Adds:** the start refusals over every workflow a run reaches (an agent that is not installed, a prompt or a param
+  over its limit, with the params each child run would get), made before
   any stage starts, with the child params computed by the rules of 7a3.
 - **Needs:** 7a3, 7d.
-- **Tests:** an agent that is missing two levels down, an unreadable tool configuration file in a used workflow, a
-  param over its limit in a child and a rendered child prompt over its limit, each of which refuses the run before any session.
+- **Tests:** an agent that is missing two levels down, a param over its limit in a child and a rendered child prompt over its limit, each of which refuses the run before any session.
 - **Demo:** a test calls the runner below `flow run` on `ship-feature` with an agent missing from the used workflow and
   sees the refusal before any session.
 
@@ -1864,8 +1864,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   run; a session of a child run that times out, which gives `TIMEOUT` on the `uses` stage; a child run that runs past 30
   minutes in all on the fake clock, where the `uses` stage is not `TIMEOUT`; checks of a parent and a
   child that share the hour; a child `human_review` rejected on the first child run and approved on the second, from
-  one script list under its child key; the repeat context of the stage after a `CHILD_FAILED` tail, with the failed
-  `done_when` ids of the `uses` stage or none.
+  one script list under its child key; the repeat context of the entry after a `CHILD_FAILED` tail, which has no
+  `Failed checks` text.
 - **Demo:** a test repeats a child run twice under a parent loop.
 
 ### 7e4: Waiting
@@ -1921,7 +1921,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal`, and the `stage_fields` entry of `uses` has `name`, `uses` of type
   `name`, required, with the pattern of the spec and `max_length` 72, and `outcome`, with `with` left to the `used` view,
   sent only when the build reads slice 7. `CHILD_FAILED` joins `STAGE_REASONS`, which the drift test compares with the contract, and `uses`
-  joins the `StageKind` type of `workflow-canvas/stub-api/core/model.ts`. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
+  joins `Stage.kind` in `workflow-canvas/stub-api/core/model.ts` as a kind of its own, and `StageFields` takes it as an
+  optional key, as it takes a gate kind. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
   `uses` as an unknown kind moves to `run`.
 - **Needs:** 7b, 7c.
 - **Tests:** `npm run api:lint` and the drift test, with the `it.each(STAGE_REASONS)` cases of
@@ -1945,10 +1946,11 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 ### 7g3: The stub runs and acts on child runs
 
 - **Adds:** the stub run model: a `uses` stage that starts a child run, a repeat that starts another, a child that
-  waits, and `stopRun`, `answerStage` and `sendStageInput` that take a child run's id.
+  waits, `stopRun`, `answerStage` and `sendStageInput` that take a child run's id, the 409 `gate_unverified` and
+  `answer_open` false of a waiting `uses` stage, and the `cannot_resume` reason `child_run` ahead of `not_halted`.
 - **Needs:** 7g2.
 - **Tests:** the stub suite, with cases for a run that starts a child run, a repeat that starts another child run, a
-  waiting child answered by its id, a stop by a child run's id and by a passed child's id (409 `not_running`), the 409 `gate_unverified` and `answer_open` false for a
+  waiting child answered by its id, typed input sent to a running child stage by its id, a stop by a child run's id and by a passed child's id (409 `not_running`), the 409 `gate_unverified` and `answer_open` false for a
   waiting `uses` stage, and the `child_run` reason of `cannot_resume` for a running child run's id, ahead of
   `not_halted`. The cases for the real server are skipped against it, each skip naming 7h2.
 - **Demo:** `curl` on the stub answers a gate of a child run by its id.
