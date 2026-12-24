@@ -34,10 +34,11 @@
 //!
 //! The entry of a gate, a `human_review` or `human_input` stage, has the fields of the body of the canvas route that answers
 //! it, or `defer`, and no `reply`: `{"decision": "approve"}` or `{"decision": "reject"}` answers a review, and `{"defer":
-//! true}` leaves the answer to a person. A gate takes one entry. An entry that has a key of a gate and that the rules of
+//! true}` leaves the answer to a person. A gate in a loop body is asked again on each pass, so its entry may be a list of
+//! such objects, one for each pass in order, and the last is used again. An entry that has a key of a gate and that the rules of
 //! the route refuse blocks the stage with `NEEDS_PERSON`, as does a gate with no entry. The script is read before the
 //! workflow is known, so an entry that has no key of a gate is read as a session: one that is neither shape, or a
-//! list for a gate, refuses the script when it loads. An entry of a gate's shape for a stage that is not a gate is not
+//! list that mixes the entries of a gate with others, refuses the script when it loads. An entry of a gate's shape for a stage that is not a gate is not
 //! read, and that stage is a session that could not start.
 //!
 //! A stage with no entry is a session that could not start.
@@ -109,8 +110,11 @@ pub struct Script {
     pub stages: BTreeMap<String, Entry>,
     /// The sessions after the first, by stage name, for a stage whose entry is a list. The last is used again.
     pub later: BTreeMap<String, Vec<Entry>>,
-    /// The answer to each gate, by stage name.
+    /// The answer to each gate on its first pass, by stage name.
     pub gates: BTreeMap<String, GateEntry>,
+    /// The answers after the first, by stage name, for a gate whose entry is a list, one for each later pass of a loop.
+    /// The last is used again.
+    pub later_gates: BTreeMap<String, Vec<GateEntry>>,
 }
 
 /// The scripted answer of a gate: the fields of the body of the canvas route that answers it, or a deferral.
@@ -159,6 +163,15 @@ impl Script {
                 script.gates.insert(name.clone(), gate);
                 continue;
             }
+            if let Some(mut bodies) =
+                parse_gate_list(entry).map_err(|why| format!("stage `{name}` {why}"))?
+            {
+                script.gates.insert(name.clone(), bodies.remove(0));
+                if !bodies.is_empty() {
+                    script.later_gates.insert(name.clone(), bodies);
+                }
+                continue;
+            }
             let mut entries = match entry {
                 Json::Array(list) if !list.is_empty() => list.iter().collect::<Vec<_>>(),
                 Json::Array(_) => return Err(format!("stage `{name}` has an empty list")),
@@ -175,6 +188,23 @@ impl Script {
         }
         Ok(script)
     }
+}
+
+/// The bodies of a gate in a loop: a list in which each item is the entry of a gate, used in pass order. `None` for a list
+/// that has no entry of a gate, which is read as the sessions of a stage. A list that mixes the two is refused.
+fn parse_gate_list(value: &Json) -> Result<Option<Vec<GateEntry>>, String> {
+    let Json::Array(items) = value else {
+        return Ok(None);
+    };
+    let bodies: Vec<Option<GateEntry>> = items.iter().map(parse_gate_entry).collect();
+    if bodies.iter().all(Option::is_none) {
+        return Ok(None);
+    }
+    bodies
+        .into_iter()
+        .collect::<Option<Vec<_>>>()
+        .map(Some)
+        .ok_or_else(|| "has a list that mixes the entries of a gate with others".to_string())
 }
 
 /// The entry of a gate, or `None` for an entry that has none of the keys of one. The keys are those of the body of the
@@ -229,14 +259,26 @@ fn parse_gate_entry(value: &Json) -> Option<GateEntry> {
 /// blocked like one with no usable entry.
 #[derive(Debug, Clone, Default)]
 pub struct ScriptAnswers {
-    gates: BTreeMap<String, GateEntry>,
+    /// The bodies of each gate in pass order.
+    gates: BTreeMap<String, Vec<GateEntry>>,
 }
 
 impl ScriptAnswers {
     pub fn new(script: &Script) -> ScriptAnswers {
-        ScriptAnswers {
-            gates: script.gates.clone(),
+        let mut gates = BTreeMap::new();
+        for (name, first) in &script.gates {
+            let mut bodies = vec![first.clone()];
+            bodies.extend(script.later_gates.get(name).cloned().unwrap_or_default());
+            gates.insert(name.clone(), bodies);
         }
+        ScriptAnswers { gates }
+    }
+
+    /// The body for the pass of a gate: the first on the first pass, and the last again after the list ends.
+    fn body(&self, stage: &str, iteration: u32) -> Option<&GateEntry> {
+        let bodies = self.gates.get(stage)?;
+        let pass = usize::try_from(iteration.max(1) - 1).unwrap_or(usize::MAX);
+        bodies.get(pass.min(bodies.len() - 1))
     }
 }
 
@@ -245,7 +287,7 @@ impl GateAnswers for ScriptAnswers {
     // give it a person to wait for.
     fn open(&mut self, ask: &GateAsk<'_>) -> GateOpen {
         // The checks of the body of the route are the runner's: a refused answer is not usable there.
-        match (ask.gate.kind, self.gates.get(ask.stage)) {
+        match (ask.gate.kind, self.body(ask.stage, ask.iteration)) {
             (GateKind::Review, Some(GateEntry::Review { decision, note })) => {
                 match decision.as_str() {
                     "approve" | "reject" => GateOpen::Answered(GateAnswer::Review {

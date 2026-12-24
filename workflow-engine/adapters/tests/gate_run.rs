@@ -387,9 +387,10 @@ fn a_gate_with_no_usable_entry_is_blocked_with_needs_person() {
 }
 
 #[test]
-fn an_entry_that_is_neither_shape_and_a_list_for_a_gate_are_refused_when_the_script_loads() {
-    // A gate takes one entry. A list for it is read as the sessions of an agent stage, which it is not.
-    let text = r#"{"stages": {"approve": [{"decision": "approve"}]}}"#;
+fn an_entry_that_is_neither_shape_and_a_list_that_mixes_a_gate_with_others_are_refused_when_the_script_loads(
+) {
+    // A list is the passes of a gate or of a session, and a list of both is neither.
+    let text = r#"{"stages": {"approve": [{"decision": "approve"}, {"reply": "x"}]}}"#;
     assert!(Script::parse(text).is_err(), "{text}");
     // An entry with no key of a gate is read as a session, so one that is neither shape refuses the script too.
     for text in [
