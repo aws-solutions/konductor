@@ -240,6 +240,8 @@ pub fn plan_resume(
             .map(|stage| StageState {
                 iteration: 1,
                 passes: Vec::new(),
+                // A gate that a resume keeps has no wait in the new run.
+                wait_ends_at: None,
                 ..stage.clone()
             })
             .collect(),
@@ -520,14 +522,16 @@ pub fn acquire(lock: &mut dyn RunLock, record: &LockRecord) -> Result<(), StartE
     }
 }
 
-/// Ends a run that was left `running` (spec: a run reads as `halted` only if its owner is gone, which holding the lock
-/// proves). The stage that was running is `blocked` with `SESSION_FAILED`. With none running, a stage already `blocked`
-/// with a reason other than `LOOP_EXHAUSTED` is the tail of a loop between its two state writes, and no stage changes.
+/// Ends a run that was left `running` or `waiting` (spec: a run reads as `halted` only if its owner is gone, which
+/// holding the lock proves). The stage that was running or waiting is `blocked` with `SESSION_FAILED`. With none
+/// running, a stage already `blocked` with a reason other than `LOOP_EXHAUSTED` is the tail of a loop between its two
+/// state writes, and no stage changes.
 /// Otherwise the next `pending` stage is `blocked`. A run with a `blocked` stage never reads as `passed`, and a run
 /// whose stages all passed reads as `passed`. This is the rule of the canvas contract's "One run per workspace".
 pub fn end_abandoned(run: &mut Run, now_ms: u64) {
     let at = |wanted: fn(StageStatus) -> bool| run.stages.iter().position(|s| wanted(s.status));
-    let running = at(|s| s == StageStatus::Running);
+    // A gate that is `waiting` is the stage that was running: its owner is gone, and nothing will answer.
+    let running = at(|s| matches!(s, StageStatus::Running | StageStatus::Waiting));
     let between = at(|s| matches!(s, StageStatus::Blocked(r) if r != Reason::LoopExhausted));
     let pending = at(|s| s == StageStatus::Pending);
     let blocked = at(|s| matches!(s, StageStatus::Blocked(_)));
@@ -683,7 +687,7 @@ pub fn recover(
         let Some(mut run) = Run::from_text(&text) else {
             continue;
         };
-        if run.run_id != run_id || run.status != RunStatus::Running {
+        if run.run_id != run_id || !run.status.is_live() {
             continue;
         }
         if let Some(group) = run.session_group.clone() {
@@ -790,6 +794,7 @@ fn begin(
                     detail: None,
                     iteration: 1,
                     passes: Vec::new(),
+                    wait_ends_at: None,
                 })
             })
             .collect(),
@@ -1072,7 +1077,7 @@ impl Failure {
 }
 
 /// Step 2 of a repeat: each stage of the body from `entry` to `tail` keeps the pass that ended in `passes` and is set to
-/// `pending` on pass `next`, with no reason, detail, reported outputs or kept output hashes.
+/// `pending` on pass `next`, with no reason, detail, reported outputs, end of a wait or kept output hashes.
 fn reset_body(run: &mut Run, workflow: &Workflow, entry: usize, tail: usize, next: u32) {
     for index in entry..=tail {
         let state = &mut run.stages[index];
@@ -1097,6 +1102,7 @@ fn reset_body(run: &mut Run, workflow: &Workflow, entry: usize, tail: usize, nex
         state.iteration = next;
         state.status = StageStatus::Pending;
         state.detail = None;
+        state.wait_ends_at = None;
         state.reported_outputs.clear();
         run.output_hashes.remove(&workflow.stages[index].name);
     }
@@ -1245,4 +1251,68 @@ pub fn keep_tail(text: &str, max: usize) -> &str {
         start += 1;
     }
     &text[start..]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::run::StageState;
+
+    /// A loop repeat clears the end of a wait with the rest of what a stage's pass left.
+    #[test]
+    fn a_loop_reset_clears_the_end_of_a_wait() {
+        struct NoFiles;
+        impl crate::WorkflowSource for NoFiles {
+            fn workflow_bytes(&self, _: &str) -> Option<Vec<u8>> {
+                None
+            }
+            fn prompt_file_bytes(&self, _: &str) -> Option<Vec<u8>> {
+                None
+            }
+        }
+        let text = "format: konductor/1\nversion: 0.1.0\nintent:\n  outcome: Do it.\nstages:\n  - name: write\n    agent: k-developer\n  - name: review\n    agent: k-developer\n    on_fail: write\n";
+        let workflow = crate::check_text("t", text, &NoFiles)
+            .workflow
+            .expect("valid");
+        let stage = |name: &str, status| StageState {
+            name: name.to_string(),
+            status,
+            reported_outputs: Vec::new(),
+            detail: None,
+            iteration: 1,
+            passes: Vec::new(),
+            wait_ends_at: Some(1_793_885_400_000),
+        };
+        let mut run = start_state(vec![
+            stage("write", StageStatus::Passed),
+            stage("review", StageStatus::Blocked(Reason::Rejected)),
+        ]);
+        reset_body(&mut run, &workflow, 0, 1, 2);
+        assert!(run.stages.iter().all(|s| s.wait_ends_at.is_none()));
+        assert!(run.stages.iter().all(|s| s.status == StageStatus::Pending));
+    }
+
+    fn start_state(stages: Vec<StageState>) -> Run {
+        Run {
+            run_id: "20261105-1230-abcde".to_string(),
+            workflow: "t".to_string(),
+            harness: "fake".to_string(),
+            goal: "g".to_string(),
+            status: RunStatus::Running,
+            started_at: 0,
+            finished_at: None,
+            exit_code: None,
+            stages,
+            checks: BTreeMap::new(),
+            owner: Owner {
+                pid: 1,
+                started: "1".to_string(),
+            },
+            session_group: None,
+            scope: None,
+            workflow_hash: None,
+            output_hashes: BTreeMap::new(),
+            resumed_from: None,
+        }
+    }
 }

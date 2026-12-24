@@ -23,10 +23,15 @@ pub enum Reason {
     Stopped,
     /// The tail of a loop failed on its last pass. The canvas contract lists it from step 4d.
     LoopExhausted,
+    /// A person rejected a `human_review` stage.
+    Rejected,
+    /// A gate could not ask a person: input ended at its prompt, a fake script has no usable entry for it, or the
+    /// prompt opened with no terminal in the foreground.
+    NeedsPerson,
 }
 
 impl Reason {
-    pub const ALL: [Reason; 10] = [
+    pub const ALL: [Reason; 12] = [
         Reason::ResultMissing,
         Reason::ResultInvalid,
         Reason::ResultFailure,
@@ -37,6 +42,8 @@ impl Reason {
         Reason::CheckFailed,
         Reason::Stopped,
         Reason::LoopExhausted,
+        Reason::Rejected,
+        Reason::NeedsPerson,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -51,11 +58,14 @@ impl Reason {
             Reason::CheckFailed => "CHECK_FAILED",
             Reason::Stopped => "STOPPED",
             Reason::LoopExhausted => "LOOP_EXHAUSTED",
+            Reason::Rejected => "REJECTED",
+            Reason::NeedsPerson => "NEEDS_PERSON",
         }
     }
 
     /// Whether a loop sends the run back when its tail fails for this reason: the agent's work missed the stage's bar,
-    /// which another pass can change. A failed check counts only when it ran: one that could not start is not this.
+    /// which another pass can change. A failed check counts only when it ran: one that could not start is not this. A
+    /// person's rejection of a review is another pass's work to change too.
     pub const fn repeats(self) -> bool {
         matches!(
             self,
@@ -65,6 +75,7 @@ impl Reason {
                 | Reason::OutputMissing
                 | Reason::OutputUnchanged
                 | Reason::CheckFailed
+                | Reason::Rejected
         )
     }
 

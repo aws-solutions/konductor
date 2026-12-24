@@ -343,6 +343,18 @@ fn a_resume_runs_from_the_first_stage_that_did_not_pass_and_carries_the_ones_bef
 }
 
 #[test]
+fn a_gate_that_a_resume_carries_has_no_wait_in_the_new_run() {
+    let mut world = World::new();
+    let mut old = world.halted_at_review();
+    // The first stage stands for a gate that waited before it passed.
+    old.stages[0].wait_ends_at = Some(1_793_885_400_000);
+    let resume = world.plan(&old, None).expect("resumable");
+    assert_eq!(resume.from, 1);
+    assert_eq!(resume.carried[0].status, StageStatus::Passed);
+    assert_eq!(resume.carried[0].wait_ends_at, None);
+}
+
+#[test]
 fn a_resume_from_an_earlier_stage_runs_it_again_and_carries_only_the_ones_before_it() {
     let mut world = World::new();
     let old = world.halted_at_review();

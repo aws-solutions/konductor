@@ -46,6 +46,7 @@ pub(crate) fn dead_run(project: &Path) -> String {
                 detail: None,
                 iteration: 1,
                 passes: Vec::new(),
+                wait_ends_at: None,
             })
             .collect(),
         checks: BTreeMap::new(),
@@ -91,7 +92,7 @@ pub(crate) fn write_run_on(
 ) {
     let mut store = FileRunStore::open(project).unwrap();
     fs::create_dir(store.runs_dir().join(id)).unwrap();
-    let finished = status != RunStatus::Running;
+    let finished = !status.is_live();
     let run = Run {
         run_id: id.to_string(),
         workflow: workflow.to_string(),
@@ -112,6 +113,7 @@ pub(crate) fn write_run_on(
             detail: None,
             iteration: 1,
             passes: Vec::new(),
+            wait_ends_at: None,
         }],
         checks: BTreeMap::new(),
         owner: Owner {
@@ -357,7 +359,7 @@ pub(crate) fn put_run_with(
         store = store.with_sink(hub);
     }
     let run_id = store.reserve("20261024-0412").unwrap();
-    let finished = status != RunStatus::Running;
+    let finished = !status.is_live();
     let run = Run {
         run_id: run_id.clone(),
         workflow: "hello".to_string(),
@@ -377,6 +379,7 @@ pub(crate) fn put_run_with(
                 detail: None,
                 iteration: 1,
                 passes: Vec::new(),
+                wait_ends_at: None,
             })
             .collect(),
         checks: BTreeMap::new(),

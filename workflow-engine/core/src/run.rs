@@ -22,14 +22,22 @@ pub const HALTED_EXIT_CODE: u8 = 1;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunStatus {
     Running,
+    /// A gate of the run is asking a person. The run reads as `running` wherever a live run is looked for.
+    Waiting,
     Passed,
     Halted,
 }
 
 impl RunStatus {
+    /// Whether the run is still in progress: `running`, or `waiting` for a person.
+    pub const fn is_live(self) -> bool {
+        matches!(self, RunStatus::Running | RunStatus::Waiting)
+    }
+
     pub const fn as_str(self) -> &'static str {
         match self {
             RunStatus::Running => "running",
+            RunStatus::Waiting => "waiting",
             RunStatus::Passed => "passed",
             RunStatus::Halted => "halted",
         }
@@ -41,6 +49,8 @@ impl RunStatus {
 pub enum StageStatus {
     Pending,
     Running,
+    /// A gate that is asking a person.
+    Waiting,
     Passed,
     Blocked(Reason),
 }
@@ -50,6 +60,7 @@ impl StageStatus {
         match self {
             StageStatus::Pending => "pending",
             StageStatus::Running => "running",
+            StageStatus::Waiting => "waiting",
             StageStatus::Passed => "passed",
             StageStatus::Blocked(_) => "blocked",
         }
@@ -86,6 +97,9 @@ pub struct StageState {
     pub iteration: u32,
     /// The earlier passes of the stage, oldest first. Empty for a stage with no earlier pass.
     pub passes: Vec<Pass>,
+    /// When the wait of a gate ends, in milliseconds since the Unix epoch to the whole second. Kept once the stage has
+    /// waited, until a loop reset clears it. A stage that never waited has none.
+    pub wait_ends_at: Option<u64>,
 }
 
 /// A pass of a stage that a loop repeated: its number and how it ended. `status` is `Passed` or `Blocked`.
@@ -250,6 +264,9 @@ impl Run {
             if stage.iteration != 1 {
                 object.insert("iteration", Json::Number(u64::from(stage.iteration)));
             }
+            if let Some(ends) = stage.wait_ends_at {
+                object.insert("wait_ends_at", Json::str(&format_timestamp(ends)));
+            }
             if !stage.passes.is_empty() {
                 let passes = stage.passes.iter().map(Pass::to_json).collect();
                 object.insert("passes", Json::Array(passes));
@@ -312,6 +329,7 @@ impl Run {
         }
         let status = match root.get("status")?.as_str()? {
             "running" => RunStatus::Running,
+            "waiting" => RunStatus::Waiting,
             "passed" => RunStatus::Passed,
             "halted" => RunStatus::Halted,
             _ => return None,
@@ -334,6 +352,7 @@ impl Run {
             let status = match (entry.get("status")?.as_str()?, entry.get("reason")) {
                 ("pending", None) => StageStatus::Pending,
                 ("running", None) => StageStatus::Running,
+                ("waiting", None) => StageStatus::Waiting,
                 ("passed", None) => StageStatus::Passed,
                 ("blocked", Some(reason)) => {
                     StageStatus::Blocked(Reason::from_code(reason.as_str()?)?)
@@ -375,6 +394,11 @@ impl Run {
                         .collect()
                 })
                 .unwrap_or_default();
+            // A time that cannot be read counts as none, as the two keys above do.
+            let wait_ends_at = entry
+                .get("wait_ends_at")
+                .and_then(Json::as_str)
+                .and_then(parse_timestamp);
             stages.push(StageState {
                 name: name.to_string(),
                 status,
@@ -382,6 +406,7 @@ impl Run {
                 detail,
                 iteration,
                 passes,
+                wait_ends_at,
             });
         }
         let mut checks = BTreeMap::new();

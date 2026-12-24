@@ -35,7 +35,7 @@ use std::time::{Duration, Instant};
 
 use workflow_core::input::StageInputs;
 use workflow_core::ports::{Clock, PortError, RunStore};
-use workflow_core::run::{Run, RunStatus};
+use workflow_core::run::Run;
 use workflow_core::runner::{sweep_session, Prepared};
 use workflow_core::Checked;
 
@@ -504,7 +504,7 @@ fn end_live_session(project_root: &std::path::Path, run_id: &str) {
     let Some(run) = Run::from_text(&text) else {
         return;
     };
-    if run.status != RunStatus::Running {
+    if !run.status.is_live() {
         return;
     }
     if let Some(group) = run.session_group {

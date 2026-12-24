@@ -29,7 +29,7 @@ fn decide(
     holder: Holder,
     reread: impl FnOnce() -> RunStatus,
 ) -> Result<(), String> {
-    if status != RunStatus::Running {
+    if !status.is_live() {
         return Err(ended(run_id, status));
     }
     let owner_gone = match holder {
@@ -42,7 +42,7 @@ fn decide(
         ),
     };
     match reread() {
-        RunStatus::Running => Err(owner_gone),
+        again if again.is_live() => Err(owner_gone),
         now => Err(ended(run_id, now)),
     }
 }
@@ -67,7 +67,7 @@ pub(super) fn stop(
     // `peek` does take the claim file for a moment, so a `flow stop` that races a start in another process can make
     // that start fail on the lock. The canvas route avoids it with its `starts` mutex, which a CLI process cannot
     // share; `flow view` peeks the same way.
-    let held = if run.status == RunStatus::Running {
+    let held = if run.status.is_live() {
         match holder(context.project_root, run_id) {
             Ok(held) => held,
             Err(_) => {
@@ -124,6 +124,28 @@ mod tests {
             running(Holder::Other),
             Err(format!(
                 "Run {RUN_ID} is not running: its owner is gone, and another run or check holds the workspace."
+            ))
+        );
+    }
+
+    #[test]
+    fn a_waiting_run_is_stopped_like_a_running_one() {
+        let waiting = |held| decide(RUN_ID, RunStatus::Waiting, held, || RunStatus::Waiting);
+        assert_eq!(waiting(Holder::ThisRun), Ok(()));
+        assert_eq!(waiting(Holder::Unknown), Ok(()));
+        assert_eq!(
+            waiting(Holder::Free),
+            Err(format!(
+                "Run {RUN_ID} is not running: its owner is gone. The next `flow run` or `flow view` ends it."
+            ))
+        );
+        // A run that stopped waiting and ended between the two reads is named by its status.
+        assert_eq!(
+            decide(RUN_ID, RunStatus::Waiting, Holder::Free, || {
+                RunStatus::Halted
+            }),
+            Err(format!(
+                "Run {RUN_ID} is not running. Its status is halted."
             ))
         );
     }

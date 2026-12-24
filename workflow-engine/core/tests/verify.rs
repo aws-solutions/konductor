@@ -244,6 +244,7 @@ fn a_run(checks: &[(&str, CheckState)]) -> Run {
             detail: None,
             iteration: 1,
             passes: Vec::new(),
+            wait_ends_at: None,
         }],
         checks: checks.iter().map(|(id, s)| (id.to_string(), *s)).collect(),
         owner: Owner {

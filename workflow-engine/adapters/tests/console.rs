@@ -571,7 +571,7 @@ fn run_of(run_id: &str, stages: &[(&str, StageStatus)], status: RunStatus) -> Ru
         finished_at: (status != RunStatus::Running)
             .then(|| parse_timestamp("2026-11-05T12:00:49Z").unwrap()),
         exit_code: match status {
-            RunStatus::Running => None,
+            RunStatus::Running | RunStatus::Waiting => None,
             RunStatus::Passed => Some(0),
             RunStatus::Halted => Some(1),
         },
@@ -584,6 +584,7 @@ fn run_of(run_id: &str, stages: &[(&str, StageStatus)], status: RunStatus) -> Ru
                 detail: None,
                 iteration: 1,
                 passes: Vec::new(),
+                wait_ends_at: None,
             })
             .collect(),
         checks: BTreeMap::new(),
