@@ -125,6 +125,62 @@ describe('parseRunEventsAnswer', () => {
     ]);
   });
 
+  it('reads a waiting stage as running, with when the wait ends', () => {
+    const [event] = parseRunEventsAnswer(
+      one({
+        ...STAGE,
+        status: 'waiting',
+        wait_ends_at: '2026-10-24T05:12:05Z',
+      }),
+    )!.events;
+
+    expect(event).toMatchObject({
+      status: 'running',
+      waiting: true,
+      wait_ends_at: '2026-10-24T05:12:05Z',
+    });
+  });
+
+  it('refuses a waiting stage that has no end or whose end is not a time', () => {
+    expect(
+      parseRunEventsAnswer(one({ ...STAGE, status: 'waiting' })),
+    ).toBeUndefined();
+    expect(
+      parseRunEventsAnswer(
+        one({ ...STAGE, status: 'waiting', wait_ends_at: 'soon' }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('reads a stage that does not wait whose event keeps a wait end, and drops it', () => {
+    const [event] = parseRunEventsAnswer(
+      one({ ...STAGE, status: 'passed', wait_ends_at: '2026-10-24T05:12:05Z' }),
+    )!.events;
+
+    expect(event).not.toHaveProperty('wait_ends_at');
+  });
+
+  it('refuses a wait end that is not a time on a stage that does not wait', () => {
+    expect(
+      parseRunEventsAnswer(
+        one({ ...STAGE, status: 'passed', wait_ends_at: 'soon' }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('ignores a field of a gate that an event does not carry', () => {
+    expect(
+      parseRunEventsAnswer(
+        one({
+          ...STAGE,
+          status: 'running',
+          answer_open: true,
+          instruction: 'x',
+        }),
+      )?.events[0],
+    ).toMatchObject({ status: 'running' });
+  });
+
   it('reads a passed stage with no paths, as an older server sends it', () => {
     const [event] = parseRunEventsAnswer(
       one({ ...STAGE, status: 'passed' }),

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { isStageOutputs, type RunEvent } from '../execution/core/run-follow';
 import { timestampMs } from '../execution/core/timestamp';
+import { fitsRow, GATE_TABLE } from '../execution/core/gate-rules';
 
 /** The answer of `GET /api/runs/{id}/events`, as `api/openapi.yaml` gives it. */
 export interface RunEventsAnswer {
@@ -19,6 +20,7 @@ const KNOWN_TYPES: ReadonlySet<string> = new Set([
 ]);
 const STAGE_STATUSES: ReadonlySet<unknown> = new Set([
   'running',
+  'waiting',
   'passed',
   'blocked',
 ]);
@@ -52,7 +54,16 @@ function isTimestamp(value: unknown): value is string {
 // the read of the run does.
 function stageStateOf(seq: number, fields: Fields): RunEvent | undefined {
   const { stage, status, reason, at, outputs, detail, iteration } = fields;
+  const waitEndsAt = fields.wait_ends_at;
   if (!isText(stage) || !STAGE_STATUSES.has(status)) return undefined;
+  // A stage that is `waiting` for a person reads as `running`. Its wait ends at a time of the contract, and one that
+  // is there, on any status, and cannot be read is an event this page does not read.
+  const waiting = status === 'waiting';
+  if (
+    !fitsRow(waiting ? GATE_TABLE.eventWaiting : GATE_TABLE.eventIdle, fields)
+  ) {
+    return undefined;
+  }
   if (status === 'blocked' && !isText(reason)) return undefined;
   if (status !== 'blocked' && reason !== undefined) return undefined;
   const passed = status === 'passed';
@@ -63,7 +74,9 @@ function stageStateOf(seq: number, fields: Fields): RunEvent | undefined {
     seq,
     type: 'stage_state',
     stage,
-    status: status as 'running' | 'passed' | 'blocked',
+    status: waiting ? 'running' : (status as 'running' | 'passed' | 'blocked'),
+    ...(waiting ? { waiting: true as const } : {}),
+    ...(waiting && isTimestamp(waitEndsAt) ? { wait_ends_at: waitEndsAt } : {}),
     ...(isText(reason) ? { reason } : {}),
     ...(isTimestamp(at) ? { at } : {}),
     ...(passed && isStageOutputs(outputs) ? { outputs } : {}),

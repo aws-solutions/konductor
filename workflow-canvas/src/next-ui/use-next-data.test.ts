@@ -47,6 +47,7 @@ function portsOf(over: Partial<NextPorts> = {}): NextPorts {
     ),
     resumeRun: vi.fn(() => Promise.reject(new Error('No resume.'))),
     sendStageInput: vi.fn(() => Promise.resolve(0)),
+    answerStage: vi.fn(() => Promise.resolve()),
     readEvents: vi.fn(() =>
       Promise.resolve({
         ok: true,

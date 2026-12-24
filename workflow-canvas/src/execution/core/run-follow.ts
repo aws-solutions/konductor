@@ -7,12 +7,19 @@ import { timestampMs } from './timestamp';
  * `run-client/run-events-answer.ts` reads them.
  */
 
-/** A stage moved to `running`, `passed` or `blocked`. */
+/**
+ * A stage moved to `running`, `passed` or `blocked`. A stage that `waiting` says is waiting for a person reads
+ * as `running`, with `waiting` set.
+ */
 export interface StageStateEvent {
   readonly seq: number;
   readonly type: 'stage_state';
   readonly stage: string;
   readonly status: 'running' | 'passed' | 'blocked';
+  /** Set when the event said `waiting`: the stage asks a person, and `status` is `running`. */
+  readonly waiting?: true;
+  /** With `waiting`: when the 60 minutes of the wait end, as `2026-10-24T04:12:05Z`. */
+  readonly wait_ends_at?: string;
   /** Set when `status` is `blocked`. */
   readonly reason?: string;
   /** When the stage moved, as `2026-10-24T04:12:05Z`. */
@@ -125,8 +132,37 @@ export interface FollowedPass {
   readonly reason?: string;
 }
 
+/** One question of a `human_input` gate: the output name and the path its answer goes to. */
+export interface GateQuestion {
+  readonly name: string;
+  readonly path: string;
+}
+
+/**
+ * What the run says of a stage that is a gate, from `GET /api/runs/{id}`: the page reads a waiting stage as
+ * `running` and keeps these to draw its form.
+ */
+export interface GateFields {
+  /** The kind of the stage. A client reads it first, because a gate has no agent. */
+  readonly kind?: string;
+  /** The stage asks a person. Its `status` is `running`. */
+  readonly waiting?: true;
+  /** When the 60 minutes of the wait end, in milliseconds since the epoch. For display only. */
+  readonly waitEndsAt?: number;
+  /** On a waiting stage: this server can take the answer. */
+  readonly answerOpen?: boolean;
+  /** On a waiting stage: the instruction of the gate. */
+  readonly instruction?: string;
+  /** On a waiting stage that has an `outcome`. */
+  readonly outcome?: string;
+  /** On a waiting `human_input` stage: one question for each output, in file order. */
+  readonly questions?: readonly GateQuestion[];
+  /** On a waiting `human_review` stage that declares a note path. */
+  readonly notePath?: string;
+}
+
 /** Where one stage is, and the last of its console lines, oldest first. */
-export interface FollowedStage {
+export interface FollowedStage extends GateFields {
   readonly name: string;
   readonly status: 'pending' | 'running' | 'passed' | 'blocked';
   readonly reason?: string;
@@ -266,6 +302,7 @@ function repeated(run: FollowedRun, event: LoopRepeatEvent): FollowedRun {
         status: 'pending',
         console: stage.console,
         dropped: stage.dropped,
+        ...(stage.kind === undefined ? {} : { kind: stage.kind }),
         iteration: event.iteration,
         passes: [...(stage.passes ?? []), pass],
       };
@@ -321,6 +358,31 @@ function withReported(run: FollowedRun, name: string): FollowedRun {
     : { ...run, reported: [...run.reported, name] };
 }
 
+// What a read of the run gave a stage about the gate it asks, kept while the stage goes on waiting: a `waiting` event
+// that comes after the read, or again, does not say it again.
+function gateOfStage(stage: FollowedStage): GateFields {
+  return {
+    ...(stage.answerOpen === undefined ? {} : { answerOpen: stage.answerOpen }),
+    ...(stage.instruction === undefined
+      ? {}
+      : { instruction: stage.instruction }),
+    ...(stage.outcome === undefined ? {} : { outcome: stage.outcome }),
+    ...(stage.questions === undefined ? {} : { questions: stage.questions }),
+    ...(stage.notePath === undefined ? {} : { notePath: stage.notePath }),
+  };
+}
+
+// What a `waiting` event says: the stage asks a person until `wait_ends_at`.
+function waitOf(
+  event: StageStateEvent,
+): Pick<GateFields, 'waiting' | 'waitEndsAt'> {
+  const ends =
+    event.wait_ends_at === undefined
+      ? undefined
+      : timestampMs(event.wait_ends_at);
+  return { waiting: true, ...(ends === undefined ? {} : { waitEndsAt: ends }) };
+}
+
 function applyOne(run: FollowedRun, event: RunEvent): FollowedRun {
   if (isStageState(event)) {
     const at = event.at === undefined ? undefined : timestampMs(event.at);
@@ -337,6 +399,17 @@ function applyOne(run: FollowedRun, event: RunEvent): FollowedRun {
       dropped: stage.dropped,
       ...stageTimes(stage),
       ...time,
+      ...(stage.kind === undefined ? {} : { kind: stage.kind }),
+      ...(event.waiting === true
+        ? {
+            // What a read gave the gate holds for the same pass only.
+            ...(event.iteration === undefined ||
+            event.iteration === (stage.iteration ?? 1)
+              ? gateOfStage(stage)
+              : {}),
+            ...waitOf(event),
+          }
+        : {}),
       ...(event.reason === undefined ? {} : { reason: event.reason }),
       ...(event.outputs === undefined ? {} : { outputs: event.outputs }),
       ...(event.detail === undefined ? {} : { detail: event.detail }),

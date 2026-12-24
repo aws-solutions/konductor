@@ -271,6 +271,231 @@ describe('applyRunState', () => {
     });
   });
 
+  it('takes the gate a read of the run reports, and keeps a wait that the events already said', () => {
+    const ends = '2026-10-24T05:12:05Z';
+    const followed = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ends,
+      },
+    ]);
+    // A read taken just before the wait began says `pending`, as a gate goes from `pending` to `waiting`.
+    for (const status of ['pending', 'running'] as const) {
+      const stale = applyRunState(
+        followed,
+        stateOf({
+          stages: { draft: { status: 'passed' }, review: { status } },
+        }),
+      );
+      expect(stale.stages[1]).toMatchObject({
+        status: 'running',
+        waiting: true,
+        waitEndsAt: Date.parse(ends),
+      });
+    }
+    const stale = followed;
+
+    const read = applyRunState(
+      stale,
+      stateOf({
+        waiting: true,
+        stages: {
+          draft: { status: 'passed' },
+          review: {
+            status: 'running',
+            kind: 'human_review',
+            waiting: true,
+            answerOpen: true,
+            instruction: 'Look.',
+            questions: [],
+          },
+        },
+      }),
+    );
+    expect(read.stages[1]).toMatchObject({
+      answerOpen: true,
+      instruction: 'Look.',
+    });
+    // The same read again changes nothing.
+    expect(
+      applyRunState(
+        read,
+        stateOf({
+          waiting: true,
+          stages: {
+            draft: { status: 'passed' },
+            review: {
+              status: 'running',
+              kind: 'human_review',
+              waiting: true,
+              answerOpen: true,
+              instruction: 'Look.',
+              questions: [],
+              waitEndsAt: Date.parse(ends),
+            },
+          },
+        }),
+      ),
+    ).toBe(read);
+  });
+
+  it('drops the wait when a read says the stage passed', () => {
+    const ends = '2026-10-24T05:12:05Z';
+    const waiting = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ends,
+      },
+    ]);
+
+    const read = applyRunState(
+      waiting,
+      stateOf({
+        stages: { draft: { status: 'passed' }, review: { status: 'passed' } },
+      }),
+    );
+    expect(read.stages[1]).toMatchObject({ status: 'passed' });
+    expect(read.stages[1]).not.toHaveProperty('waiting');
+    expect(read.stages[1]).not.toHaveProperty('waitEndsAt');
+  });
+
+  it('does not bring a wait back to a gate the events already passed', () => {
+    const passed = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: '2026-10-24T05:12:05Z',
+      },
+      { seq: 2, type: 'stage_state', stage: 'review', status: 'passed' },
+    ]);
+
+    const read = applyRunState(
+      passed,
+      stateOf({
+        stages: {
+          draft: { status: 'passed' },
+          review: {
+            status: 'running',
+            waiting: true,
+            kind: 'human_review',
+            waitEndsAt: 1,
+          },
+        },
+      }),
+    );
+
+    expect(read.stages[1]).toMatchObject({ status: 'passed' });
+    expect(read.stages[1]).not.toHaveProperty('waiting');
+  });
+
+  it('does not carry the wait of a pass over to a later pass that a read reports', () => {
+    const ends = '2026-10-24T05:12:05Z';
+    const waiting = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ends,
+      },
+    ]);
+
+    const read = applyRunState(
+      waiting,
+      stateOf({
+        stages: {
+          draft: { status: 'passed' },
+          review: { status: 'running', iteration: 2 },
+        },
+      }),
+    );
+
+    expect(read.stages[1]).toMatchObject({ status: 'running', iteration: 2 });
+    expect(read.stages[1]).not.toHaveProperty('waiting');
+    expect(read.stages[1]).not.toHaveProperty('waitEndsAt');
+  });
+
+  it('leaves a gate that went back to pending on a later pass when a read says an earlier pass runs', () => {
+    const repeated = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'blocked',
+        reason: 'REJECTED',
+      },
+      {
+        seq: 2,
+        type: 'loop_repeat',
+        entry: 'review',
+        tail: 'review',
+        iteration: 2,
+        reason: 'REJECTED',
+      },
+    ]);
+
+    const read = applyRunState(
+      repeated,
+      stateOf({
+        stages: {
+          draft: { status: 'passed' },
+          review: { status: 'running', waiting: true, iteration: 1 },
+        },
+      }),
+    );
+
+    expect(read.stages[1]).toBe(repeated.stages[1]);
+  });
+
+  it('keeps the gate of a later pass when a read is of an earlier one', () => {
+    const ends = '2026-10-24T05:12:05Z';
+    const waiting = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ends,
+        iteration: 2,
+      },
+    ]);
+
+    const read = applyRunState(
+      waiting,
+      stateOf({
+        stages: {
+          draft: { status: 'passed' },
+          review: {
+            status: 'blocked',
+            reason: 'REJECTED',
+            iteration: 1,
+            instruction: 'Old.',
+          },
+        },
+      }),
+    );
+
+    expect(read.stages[1]).toMatchObject({
+      status: 'running',
+      waiting: true,
+      waitEndsAt: Date.parse(ends),
+    });
+    expect(read.stages[1]).not.toHaveProperty('instruction');
+  });
+
   it('keeps the status the events gave a stage that a read one pass behind calls blocked', () => {
     const followed = applyRunEvents(startFollowing(ORDER), [
       {

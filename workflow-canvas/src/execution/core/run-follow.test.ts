@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
+import { applyRunState } from './run-state';
 import {
   applyRunEvents,
   CONSOLE_LINES_PER_RUN,
@@ -379,5 +380,145 @@ describe('the result line of a stage', () => {
 
     expect(stage(run, 'draft')?.console.at(-1)?.text).toBe(RESULT);
     expect(stage(run, 'draft')?.dropped).toBe(true);
+  });
+});
+
+describe('applyRunEvents, a stage that waits for a person', () => {
+  const ORDER = ['draft', 'approve'];
+  const at = '2026-10-24T04:12:05Z';
+  const ends = '2026-10-24T05:12:05Z';
+
+  it('keeps the wait, and drops it when the stage passes', () => {
+    const waiting = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'approve',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ends,
+        at,
+      },
+    ]);
+
+    expect(waiting.stages[1]).toMatchObject({
+      status: 'running',
+      waiting: true,
+      waitEndsAt: Date.parse(ends),
+      startedAt: Date.parse(at),
+    });
+
+    const passed = applyRunEvents(waiting, [
+      { seq: 2, type: 'stage_state', stage: 'approve', status: 'passed', at },
+    ]);
+
+    expect(passed.stages[1]).toMatchObject({ status: 'passed' });
+    expect(passed.stages[1]).not.toHaveProperty('waiting');
+    expect(passed.stages[1]).not.toHaveProperty('waitEndsAt');
+  });
+
+  it('keeps the kind and drops the wait when a loop sends the gate back', () => {
+    const start = startFollowing(ORDER);
+    const run = applyRunEvents(
+      {
+        ...start,
+        stages: start.stages.map((stage) =>
+          stage.name === 'approve' ? { ...stage, kind: 'human_review' } : stage,
+        ),
+      },
+      [
+        { seq: 1, type: 'stage_state', stage: 'draft', status: 'passed' },
+        {
+          seq: 2,
+          type: 'stage_state',
+          stage: 'approve',
+          status: 'running',
+          waiting: true,
+          wait_ends_at: ends,
+        },
+        {
+          seq: 3,
+          type: 'stage_state',
+          stage: 'approve',
+          status: 'blocked',
+          reason: 'REJECTED',
+        },
+        {
+          seq: 4,
+          type: 'loop_repeat',
+          entry: 'draft',
+          tail: 'approve',
+          iteration: 2,
+          reason: 'REJECTED',
+        },
+      ],
+    );
+    const again = applyRunEvents(run, [
+      {
+        seq: 5,
+        type: 'stage_state',
+        stage: 'approve',
+        status: 'running',
+        iteration: 2,
+      },
+    ]);
+
+    expect(run.stages[1]).toMatchObject({
+      status: 'pending',
+      iteration: 2,
+      kind: 'human_review',
+    });
+    expect(again.stages[1]).toMatchObject({ kind: 'human_review' });
+    expect(run.stages[1]).not.toHaveProperty('waiting');
+    expect(run.stages[1]).not.toHaveProperty('waitEndsAt');
+    expect(run.stages[1]?.passes).toEqual([
+      { iteration: 1, status: 'blocked', reason: 'REJECTED' },
+    ]);
+  });
+
+  it('keeps what a read gave the gate when a waiting event comes again', () => {
+    const waiting = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'approve',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ends,
+      },
+    ]);
+    const read = applyRunState(waiting, {
+      status: 'running',
+      waiting: true,
+      order: ORDER,
+      stages: {
+        draft: { status: 'passed' },
+        approve: {
+          status: 'running',
+          waiting: true,
+          answerOpen: true,
+          instruction: 'Look.',
+          notePath: 'NOTE.md',
+        },
+      },
+      exitCode: null,
+    });
+
+    const again = applyRunEvents(read, [
+      {
+        seq: 2,
+        type: 'stage_state',
+        stage: 'approve',
+        status: 'running',
+        waiting: true,
+        wait_ends_at: ends,
+      },
+    ]);
+
+    expect(again.stages[1]).toMatchObject({
+      answerOpen: true,
+      instruction: 'Look.',
+      notePath: 'NOTE.md',
+    });
   });
 });

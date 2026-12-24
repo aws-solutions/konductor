@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import { formatElapsed, type RunProgress } from './run-progress';
-import { runStateWord, type RunSummaryRow } from './run-history';
+import { rowStateWord, runStateWord, type RunSummaryRow } from './run-history';
 import type { FollowedRun } from './run-follow';
 import { timestampMs } from './timestamp';
 
@@ -105,6 +105,30 @@ export function rowOf(
   return runs.find((run) => run.run_id === runId);
 }
 
+/**
+ * The row of the run this page follows, with the wait the followed run says. The list is read again only when a run
+ * ends, so its word for a live run is only a start; the stage the run is at says more.
+ */
+export function liveRow(
+  row: RunSummaryRow,
+  live: {
+    readonly runId: string | undefined;
+    readonly progress: RunProgress | undefined;
+  },
+): RunSummaryRow {
+  if (
+    live.runId !== row.run_id ||
+    row.status !== 'running' ||
+    live.progress?.running === undefined
+  ) {
+    return row;
+  }
+  const rest = Object.fromEntries(
+    Object.entries(row).filter(([key]) => key !== 'waiting'),
+  ) as RunSummaryRow;
+  return live.progress.waiting === true ? { ...rest, waiting: true } : rest;
+}
+
 /** The state of the run that is opened: the word and the token of its colour. */
 export interface OpenedState {
   readonly word: string;
@@ -126,8 +150,21 @@ export function openedState(
     return { word: runStateWord(progress.outcome), token: progress.outcome };
   }
   if (progress?.ended === true) return { word: 'Ended', token: 'ended' };
+  // The stage the run is at says whether it waits for a person, as the list is read again only when a run ends.
+  if (
+    progress?.running !== undefined &&
+    (row === undefined ? progress.waiting === true : row.status === 'running')
+  ) {
+    return {
+      word: rowStateWord({
+        status: 'running',
+        ...(progress.waiting === true ? { waiting: true as const } : {}),
+      }),
+      token: 'running',
+    };
+  }
   if (row !== undefined) {
-    return { word: runStateWord(row.status), token: row.status };
+    return { word: rowStateWord(row), token: row.status };
   }
   return undefined;
 }

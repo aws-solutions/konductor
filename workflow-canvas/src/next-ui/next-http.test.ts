@@ -1307,7 +1307,12 @@ describe('createNextPorts, the state of a run', () => {
     ],
     [
       'a stage state it does not know',
-      { run: { ...RUNNING.run, stages: { draft: { status: 'waiting' } } } },
+      {
+        run: {
+          ...RUNNING.run,
+          stages: { ...RUNNING.run.stages, draft: { status: 'queued' } },
+        },
+      },
     ],
     [
       'an exit code that is neither a number nor null',
@@ -2360,5 +2365,275 @@ describe('createNextPorts, the trust of a recipe read again for Run again', () =
 
     expect(trust).toBeUndefined();
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('createNextPorts, a run that waits for a person', () => {
+  const signal = () => new AbortController().signal;
+  const ENDS = '2026-10-24T05:12:05Z';
+
+  const WAITING = {
+    run: {
+      run_id: RUN_ID,
+      status: 'waiting',
+      exit_code: null,
+      finished_at: null,
+      order: ['draft', 'approve', 'scope'],
+      stages: {
+        draft: { kind: 'agent', status: 'passed', outputs: [] },
+        approve: {
+          kind: 'human_review',
+          status: 'waiting',
+          wait_ends_at: ENDS,
+          answer_open: true,
+          instruction: 'Look at the draft.',
+          outcome: 'The draft is read.',
+          note_path: 'NOTE.md',
+        },
+        scope: { kind: 'human_input', status: 'pending' },
+      },
+      checks: {},
+    },
+  };
+
+  it('reads a waiting run and stage as running, with what the gate says', async () => {
+    const { fetchFn } = serverOf({ body: WAITING });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const reply = await ports.readRunState(RUN_ID, signal());
+
+    expect(reply).toMatchObject({
+      ok: true,
+      state: {
+        status: 'running',
+        waiting: true,
+        stages: {
+          draft: { status: 'passed', kind: 'agent' },
+          approve: {
+            status: 'running',
+            kind: 'human_review',
+            waiting: true,
+            waitEndsAt: Date.parse(ENDS),
+            answerOpen: true,
+            instruction: 'Look at the draft.',
+            outcome: 'The draft is read.',
+            notePath: 'NOTE.md',
+          },
+          scope: { status: 'pending', kind: 'human_input' },
+        },
+      },
+    });
+  });
+
+  it('reads the questions of a waiting input', async () => {
+    const body = structuredClone(WAITING);
+    body.run.stages.scope = {
+      kind: 'human_input',
+      status: 'waiting',
+      wait_ends_at: ENDS,
+      answer_open: false,
+      instruction: 'Which part?',
+      questions: [{ name: 'area', path: 'AREA.md' }],
+    } as never;
+    const { fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const reply = await ports.readRunState(RUN_ID, signal());
+
+    expect(reply).toMatchObject({
+      state: {
+        stages: {
+          scope: {
+            waiting: true,
+            answerOpen: false,
+            questions: [{ name: 'area', path: 'AREA.md' }],
+          },
+        },
+      },
+    });
+  });
+
+  it.each([
+    ['questions that are not a list', { questions: 'area' }],
+    ['a question with no path', { questions: [{ name: 'area' }] }],
+    ['an answer_open that is not a boolean', { answer_open: 'yes' }],
+    ['a wait end that is not a time', { wait_ends_at: 'soon' }],
+    ['an empty kind', { kind: '' }],
+    ['an instruction that is not text', { instruction: 4 }],
+    ['an empty instruction', { instruction: '' }],
+    ['an empty outcome', { outcome: '' }],
+    ['an empty note path', { note_path: '' }],
+    ['an empty list of questions', { questions: [] }],
+    ['no wait end', { wait_ends_at: undefined }],
+    ['no kind', { kind: undefined }],
+    ['a kind it does not know', { kind: 'bogus' }],
+    ['an agent kind', { kind: 'agent' }],
+    ['no answer_open', { answer_open: undefined }],
+    ['no instruction', { instruction: undefined }],
+    ['questions on a review', { questions: [{ name: 'a', path: 'A.md' }] }],
+    [
+      'nine questions',
+      {
+        questions: Array.from({ length: 9 }, (_, at) => ({
+          name: `q${at}`,
+          path: `Q${at}.md`,
+        })),
+      },
+    ],
+    [
+      'a question with an empty name',
+      { questions: [{ name: '', path: 'A.md' }] },
+    ],
+  ])('refuses a waiting stage with %s', async (_, more) => {
+    const body = structuredClone(WAITING);
+    Object.assign(body.run.stages.approve, more);
+    const { fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.readRunState(RUN_ID, signal())).resolves.toMatchObject({
+      ok: false,
+    });
+  });
+
+  it('keeps no wait end on a stage that has stopped waiting', async () => {
+    const body = structuredClone(WAITING);
+    Object.assign(body.run.stages.approve, {
+      status: 'passed',
+      outputs: [],
+      answer_open: undefined,
+      instruction: undefined,
+      outcome: undefined,
+      note_path: undefined,
+    });
+    const { fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const reply = await ports.readRunState(RUN_ID, signal());
+
+    expect(reply).toMatchObject({
+      state: { stages: { approve: { status: 'passed' } } },
+    });
+    expect(reply.ok && reply.state.stages.approve).not.toHaveProperty(
+      'waitEndsAt',
+    );
+  });
+
+  it.each([
+    ['a kind that is not text', { kind: 4, status: 'passed', outputs: [] }],
+    ['an empty kind', { kind: '', status: 'pending' }],
+  ])('refuses a stage that does not wait and has %s', async (_, more) => {
+    const body = structuredClone(WAITING);
+    Object.assign(body.run.stages.draft, more);
+    const { fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await expect(ports.readRunState(RUN_ID, signal())).resolves.toMatchObject({
+      ok: false,
+    });
+  });
+
+  it('reads a stage of a kind it does not know, when the stage does not wait', async () => {
+    const body = structuredClone(WAITING);
+    Object.assign(body.run.stages.draft, { kind: 'newer' });
+    const { fetchFn } = serverOf({ body });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const reply = await ports.readRunState(RUN_ID, signal());
+
+    expect(reply).toMatchObject({
+      state: { stages: { draft: { kind: 'newer', status: 'passed' } } },
+    });
+  });
+
+  it('lists a waiting run as running, and says it waits', async () => {
+    const { fetchFn } = serverOf({
+      body: { runs: [{ ...RUN_ROW, status: 'waiting' }] },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    const [run] = await ports.listRuns(signal());
+
+    expect(run).toEqual({ ...RUN_ROW, status: 'running', waiting: true });
+  });
+
+  it('posts a decision to the answer of the stage', async () => {
+    const { calls, fetchFn } = serverOf({
+      body: { run: { run_id: RUN_ID, status: 'running' } },
+    });
+    const ports = createNextPorts(TOKEN, { fetchFn });
+
+    await ports.answerStage(
+      RUN_ID,
+      'approve',
+      { decision: 'reject', note: 'No.' },
+      signal(),
+    );
+
+    expect(calls[0]?.path).toBe(`/api/runs/${RUN_ID}/stages/approve/answer`);
+    expect(calls[0]?.init.method).toBe('POST');
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      decision: 'reject',
+      note: 'No.',
+    });
+    expect(headerOf(calls[0])).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it('posts the answers of an input, and rejects a refusal with the sentence of the server', async () => {
+    const ok = serverOf({ body: { run: { run_id: RUN_ID } } });
+    await createNextPorts(TOKEN, { fetchFn: ok.fetchFn }).answerStage(
+      RUN_ID,
+      'scope',
+      { answers: { area: 'The CLI.' } },
+      signal(),
+    );
+    expect(JSON.parse(String(ok.calls[0]?.init.body))).toEqual({
+      answers: { area: 'The CLI.' },
+    });
+
+    const refused = serverOf({
+      status: 409,
+      body: { error: 'The stage is not waiting.', code: 'not_waiting' },
+    });
+    await expect(
+      createNextPorts(TOKEN, { fetchFn: refused.fetchFn }).answerStage(
+        RUN_ID,
+        'scope',
+        { answers: { area: 'x' } },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ status: 409, code: 'not_waiting' });
+  });
+
+  it('rejects with status 0 when the post gets no answer', async () => {
+    const fetchFn = vi.fn(() =>
+      Promise.reject(new TypeError('network error')),
+    ) as unknown as typeof fetch;
+
+    await expect(
+      createNextPorts(TOKEN, { fetchFn }).answerStage(
+        RUN_ID,
+        'scope',
+        { answers: { area: 'x' } },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ status: 0 });
+  });
+
+  it('tells the page when the answer is refused for a session that is gone', async () => {
+    const { fetchFn } = serverOf({
+      status: 401,
+      body: { error: 'The session is gone.' },
+    });
+    const lost = vi.fn();
+
+    await expect(
+      createNextPorts(TOKEN, { fetchFn, onSessionLost: lost }).answerStage(
+        RUN_ID,
+        'approve',
+        { decision: 'approve' },
+        signal(),
+      ),
+    ).rejects.toMatchObject({ status: 401 });
+    expect(lost).toHaveBeenCalledTimes(1);
   });
 });

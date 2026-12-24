@@ -18,7 +18,7 @@ import { RunGoalText } from '../execution/RunGoalText';
 import type { FollowedRun } from '../execution/core/run-follow';
 import {
   historyRows,
-  runStateWord,
+  rowStateWord,
   type RunSummaryRow,
 } from '../execution/core/run-history';
 import { localTimeText } from '../execution/local-time';
@@ -26,6 +26,7 @@ import { runProgress, type RunProgress } from '../execution/core/run-progress';
 import {
   DURATION_NOT_IN_LIST,
   listLacksEnd,
+  liveRow,
   openedState,
   rowDurationLabel,
   rowOf,
@@ -120,7 +121,7 @@ function Row({
   return (
     <li className="wf-runs-row" data-testid="runs-row">
       <span className={`wf-runs-state wf-runs-${run.status}`}>
-        {runStateWord(run.status)}
+        {rowStateWord(run)}
       </span>
       <time className="wf-runs-when" dateTime={run.started_at}>
         {localTimeText(run.started_at)}
@@ -749,7 +750,7 @@ export function RunsView({
             {rows.map((run) => (
               <Row
                 key={run.run_id}
-                run={run}
+                run={liveRow(run, live)}
                 openRef={(button) => {
                   if (button) openButtons.current.set(run.run_id, button);
                   else openButtons.current.delete(run.run_id);

@@ -36,6 +36,26 @@ describe('runProgress', () => {
     });
   });
 
+  it('says the stage at work waits for a person', () => {
+    const run = runOf([
+      ...DRAFT_PASSED,
+      {
+        seq: 3,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        waiting: true,
+      },
+    ]);
+
+    expect(runProgress(run, { startedAt: START }, clockAt(1000))).toMatchObject(
+      {
+        running: 'review',
+        waiting: true,
+      },
+    );
+  });
+
   it('names the blocked stage and its reason, and the outcome', () => {
     const run = runOf([
       ...DRAFT_PASSED,

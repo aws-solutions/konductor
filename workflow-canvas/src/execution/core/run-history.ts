@@ -17,6 +17,8 @@ export interface RunSummaryRow {
   /** The harness the run used; `undefined` from a server older than it. */
   readonly harness?: string;
   readonly status: 'running' | 'passed' | 'halted';
+  /** The run is `waiting` for a person; `status` reads `running`, as it does wherever a live run is read. */
+  readonly waiting?: true;
   /** May be empty, for a run that took a workflow's empty default goal. */
   readonly goal: string;
   /** True when the server cut `goal`. */
@@ -53,4 +55,13 @@ const STATE_WORDS: Readonly<Record<RunSummaryRow['status'], string>> = {
 /** The word for the state of a run. */
 export function runStateWord(status: RunSummaryRow['status']): string {
   return STATE_WORDS[status];
+}
+
+/** The word for the state of a listed run: a run that waits for a person says so. */
+export function rowStateWord(
+  row: Pick<RunSummaryRow, 'status' | 'waiting'>,
+): string {
+  return row.waiting === true
+    ? 'Waiting for a person'
+    : runStateWord(row.status);
 }
