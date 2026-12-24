@@ -78,6 +78,11 @@ export const STATE_NOT_REPORTED =
 export const GATE_FAILED =
   'The run ended or was interrupted while the gate waited for a person.';
 
+/** Why a gate failed: the line the server gave, or else one plain sentence. */
+export function gateFailedText(detail: string | undefined): string {
+  return detail === undefined || detail.trim() === '' ? GATE_FAILED : detail;
+}
+
 /** What the file declares for a stage, for naming in why it stopped. */
 export interface StageDeclared {
   /** The paths of the outputs it declares, in the order of the file. */
@@ -137,7 +142,7 @@ export function blockedText(
   if (stage.status !== 'blocked') return undefined;
   if (stage.reason === undefined) return 'The stage stopped the run.';
   if (stage.reason === 'SESSION_FAILED' && stageIsGate(stage, declared)) {
-    return stage.detail ?? GATE_FAILED;
+    return gateFailedText(stage.detail);
   }
   return (
     reasonText(stage.reason, reasonSentence, declared) ??

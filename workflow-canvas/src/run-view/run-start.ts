@@ -340,6 +340,10 @@ export interface RunLifecycle {
    * names its files or checks. Absent when the file drawn is not the run's.
    */
   readonly declared?: StageDeclared;
+  /** That stage is a gate, which changes the sentence of `SESSION_FAILED`. */
+  readonly gate?: true;
+  /** The line the server gave for that stage, when it had one. */
+  readonly detail?: string;
   /** Why the run could not be started or followed, if that happened. */
   readonly error?: string;
   /**

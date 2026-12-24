@@ -1995,8 +1995,8 @@ test('capture the passes of a loop in a run in the dark mode', async ({
   await saveFullPageScreenshot(page, 'next-run-loop-dark');
 });
 
-// A run whose review, a Human review, was rejected on both passes of its loop: the panel says why the run stopped
-// and lists the rejected first pass, and the card of the review has the person mark and no agent.
+// A run whose review, a Human review, was rejected on its first pass and again on its last: the panel says why the
+// run stopped and lists the rejected first pass, and the card of the review has the person mark and no agent.
 async function rejectedReviewInRun(page: Page, dark: boolean): Promise<void> {
   await serveLoop(page, false, true);
   const canvas = await openWith(page, ['stageOutputIteration']);
@@ -2011,7 +2011,10 @@ async function rejectedReviewInRun(page: Page, dark: boolean): Promise<void> {
     rejected(4, 1),
     { ...FIRST_PASS[4]!, reason: 'REJECTED' },
     ...FIRST_PASS.slice(5, 8),
-    rejected(9, 2),
+    pass(
+      blocked(9, 'review', 'LOOP_EXHAUSTED', 'Last pass ended with REJECTED.'),
+      2,
+    ),
     runFinished(10, 'halted'),
   ]);
   await canvas.selectTab('Run');

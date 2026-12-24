@@ -172,7 +172,7 @@ describe('a stage of a loop body', () => {
 
   it.each([
     ['REJECTED', 'Pass 1: rejected by a person'],
-    ['NEEDS_PERSON', 'Pass 1: blocked, NEEDS_PERSON'],
+    ['CHECK_FAILED', 'Pass 1: blocked, CHECK_FAILED'],
   ])('says an earlier pass blocked with %s', (reason, text) => {
     render(
       <StageDetail

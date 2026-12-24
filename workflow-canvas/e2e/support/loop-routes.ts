@@ -10,6 +10,8 @@ export async function serveLoop(
   page: Page,
   continues = false,
   gate = false,
+  // False leaves the review with no loop: a rejection of it ends the run.
+  loops = true,
 ): Promise<void> {
   await page.route('**/api/workflow', async (route) => {
     if (route.request().method() !== 'GET') return route.continue();
@@ -21,8 +23,10 @@ export async function serveLoop(
     const [draft, review] = body.view.stages;
     const range = review!['range'] as { line: number; end_line: number };
     const exhausted = continues ? '    on_exhausted: continue\n' : '';
-    const loopKeys = `    on_fail: draft\n    max_iterations: 2\n${exhausted}`;
-    const tail = range.end_line + (continues ? 3 : 2);
+    const loopKeys = loops
+      ? `    on_fail: draft\n    max_iterations: 2\n${exhausted}`
+      : '';
+    const tail = range.end_line + (loops ? (continues ? 3 : 2) : 0);
     const wrapUp =
       '  - name: wrap-up\n    agent: k-developer\n    outcome: Say what is left\n';
     await route.fulfill({
@@ -46,9 +50,13 @@ export async function serveLoop(
                     human_review: 'Read the draft.',
                   }
                 : review),
-              on_fail: 'draft',
-              max_iterations: 2,
-              ...(continues ? { on_exhausted: 'continue' } : {}),
+              ...(loops
+                ? {
+                    on_fail: 'draft',
+                    max_iterations: 2,
+                    ...(continues ? { on_exhausted: 'continue' } : {}),
+                  }
+                : {}),
               range: { line: range.line, end_line: tail },
             },
             {

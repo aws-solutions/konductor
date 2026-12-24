@@ -70,6 +70,8 @@ describe('blockedText of a gate', () => {
     ['human_input', 'The session ended.', 'The session ended.'],
     ['human_review', undefined, GATE_FAILED],
     ['human_input', undefined, GATE_FAILED],
+    ['human_review', '', GATE_FAILED],
+    ['human_review', '  ', GATE_FAILED],
   ])(
     'says a %s gate blocked with SESSION_FAILED (detail %j)',
     (kind, detail, text) => {
