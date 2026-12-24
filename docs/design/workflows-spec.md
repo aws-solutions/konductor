@@ -1491,7 +1491,8 @@ child. Its `workflow_hash` and `scope` are those of its own file.
   it as the run at the top. Starting a child run takes no lock.
 - **A dead owner.** A reader that settles a run whose owner is dead settles each of its `running` or `waiting` child runs
   first, deepest first, by the same rules, and then the run. A `uses` stage that was `running` or `waiting` is `blocked`
-  with `SESSION_FAILED`, as any stage is, and the sweep ends the session groups that the child runs recorded.
+  with `SESSION_FAILED`, as any stage is, and the sweep ends the session groups that the child runs recorded. A reader
+  that reads a child run whose owner is dead settles the tree from the run at the top.
 - **Stop.** A stop request for a child run is written to the run at the top, so `flow stop <child-id>` of a live
   child run writes the `stop` file into the folder of the run at the top and exits as it does for that run. A child run
   that is not `running` or `waiting` answers as any ended run (`flow stop` exits 1, `stopRun` answers 409
@@ -1551,7 +1552,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   body or with a loop shows the line for Human input beside its diagnostic, which says to take out `on_fail`, and one
   with `asks_review` picked for a stage with `on_exhausted: continue` asks and sets `halt`. The param rows come from the
   same entry, so a required param with no source has its row while the file reports it.
-- The graph draws a Workflow stage with a stacked-layers mark, the used workflow's name, its outcome and `<n> stages`. The
+- The graph draws a Workflow stage with a stacked-layers mark, the used workflow's name, an outcome and `<n> stages`.
+  The outcome is the stage's own `outcome` when it has one, else the used workflow's. The
   node's Open action opens the used workflow: a Library name in the Library preview, and a project or user name as the
   page opens any workflow of the project. Open is off for a used view whose `scope` is `user` when a project workflow
   of that name exists, because the page would open the project one.

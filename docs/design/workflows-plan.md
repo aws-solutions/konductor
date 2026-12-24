@@ -1684,7 +1684,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `no_output` for a `uses` stage. `answerStage` answers 409 `gate_unverified` on a waiting `uses` stage, and it,
   `sendStageInput` and `stopRun` take a child run's id. A workflow document carries `scope`. `getRunWorkflow` of a child run serves its kept copy, with `changed`
   computed against its own hash. The contract takes three
-  minor versions, one in 7b, one in 7g and one in 7g2.
+  minor versions: one that 7a1 opens and 7b completes, one in 7g and one in 7g2.
 - **Not doing:** `extends` and layers (slice 8); `for_each` and conditions on a `uses` stage, an advisory failure that
   the parent reads as a value, and a budget for a tree (slice 12); a `uses` stage inside a parallel stage (slice 6
   decides, and until it does, `parallel` on a `uses` stage is refused as any other stage key); calling the adversarial review from `library/k-code-review-workflow`, whose Step 6 stays out until a later
@@ -1729,10 +1729,15 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   rules for the kind (a `uses` stage as a tail and in a body, and a `uses` stage whose target the check does not read
   counting 1 for each pass in the worst case, as a stage with a `USES_` code does), in the core types and in `flow check`
   and `flow show` output; and `with` as written in the view of a `uses` stage and in `flow show`.
-  `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows, and row 7 of the Reserved keys
+  `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows. So that the engine, the contract and the
+  stub agree on `with` after each step, 7a1 also opens the first contract minor version with the `with` and
+  `with.<name>` rows in the key table of `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table
+  stays the stage kind `stages[].uses` until 7g moves it, so the drift test counts each key once), and adds them to
+  `workflow-canvas/stub-api/core/keys.ts` and `keys.test.ts`: constants a test compares. Row 7 of the Reserved keys
   table in `docs/design/workflows-spec.md` gets the two keys.
 - **Needs:** 7a.
-- **Tests:** the one-slice-per-key test with the `with` and `with.<name>` rows; and unit, one for each rule, each with
+- **Tests:** the one-slice-per-key test with the `with` and `with.<name>` rows, the drift test, `keys.test.ts` and
+  `npm run api:lint`; and unit, one for each rule, each with
   its position:
   - keys: `with` on an agent stage, a `human_review` stage and a `human_input` stage (`INVALID_VALUE`), and the loop keys
     on a `uses` stage (clean);
@@ -1836,15 +1841,13 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 ### 7b: The stub build and the first contract version
 
 - **Adds:** the setting `STUB_BUILD` and the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when
-  `STUB_BUILD` is 7; the `with` and `with.<name>` rows in `stub-api/core/keys.ts` and, for the drift test, in the key
-  table of `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table stays the stage kind
-  `stages[].uses` until 7g moves it, so the drift test counts each key once); and the four diagnostic codes, in `DIAGNOSTIC_CODES` of `stub-api/core/model.ts` too, which the drift test compares
+  `STUB_BUILD` is 7; and the four diagnostic codes, in `DIAGNOSTIC_CODES` of `stub-api/core/model.ts` too, which the drift test compares
   with the contract, with the
   `LOOP_TOO_LONG` row (the used workflow's worst case in the sum, the position at the `uses` value) and the
-  `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses` and `with` cases, under one contract minor
-  version (the rows describe the engine, which is why 7b needs 7a5, and the stub reads them in 7b2 and 7b3); and the
+  `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses` and `with` cases, in the contract minor
+  version that 7a1 opens, with no release cut between them (the rows describe the engine, which is why 7b needs 7a5, and the stub reads them in 7b2 and 7b3); and the
   `STUB_BUILD=7` paragraph and the `preview-slice-7` line for the `WC_SERVER_BIN` suite in `workflow-canvas/README.md`.
-  `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` and `with.<name>` rows and the skip list.
+  `workflow-canvas/stub-api/core/keys.test.ts` gets the skip list.
 - **Needs:** 7a5.
 - **Tests:** the drift test, `npm run api:lint` with a schema case for the amended `LOOP_TOO_LONG` row, the
   `openapi.test.ts` cases for the version paragraph and for each key listed once, and `keys.test.ts`.
@@ -2182,7 +2185,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Tests:** Playwright: an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input`
   stage; `halt` alone for `on_exhausted` on a Workflow stage that reaches a `human_review` stage; the `<n> stages` of the
   node; a pick of a workflow with `asks_input` for a stage in a body and for a tail, which shows the line for
-  Human input beside its diagnostic; a pick of one with `asks_review` for a stage with `on_exhausted: continue`, which asks and sets `halt`; open a Library entry, a project workflow and a user workflow from the node, and a user-place node whose name a project workflow also has, with Open off. Real screenshots of the node, light and dark, go in the
+  Human input beside its diagnostic; a pick of one with `asks_review` for a stage with `on_exhausted: continue`, which asks and sets `halt`; open a Library entry, a project workflow and a user workflow from the node, and a user-place node whose name a project workflow also has, with Open off; a node whose stage has its own
+  `outcome`, which shows it, and one with none, which shows the used workflow's. Real screenshots of the node, light and dark, go in the
   pull request.
 - **Demo:** you can draw a loop over a Workflow stage and open the used workflow from its node.
 
