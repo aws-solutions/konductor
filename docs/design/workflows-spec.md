@@ -1284,8 +1284,8 @@ run exits 1.
 
 A `uses` stage runs another workflow as one stage. The workflow it names is the **used workflow**, and its run is a
 **child run** of the run that holds the stage. A team writes a review once and calls it from each workflow that needs
-it (D144). A build that does not read slice 7 reports each key below as `NOT_SUPPORTED_BY_THIS_BUILD`, except that `with` is
-`UNKNOWN_KEY` until its key row exists. A key only adds (D20),
+it (D144). A build that does not read slice 7 reports each key below that its key table lists as
+`NOT_SUPPORTED_BY_THIS_BUILD`, and a key its table does not list as `UNKNOWN_KEY`. A key only adds (D20),
 and the canvas edits each key with a control in the same slice (D13). Both keys carry the tag `7`, because they ship
 together.
 
@@ -1366,15 +1366,17 @@ stages:
 - **Where a name resolves.** A bare name resolves as in [Where workflows live](#where-workflows-live), from the place of
   the file that holds the stage and then farther from the project. A project file reaches project, user and shipped
   workflows. A user file reaches user and shipped workflows. A shipped workflow reaches shipped workflows only, and writes each `uses` value as `library/<name>`: a bare name there
-  is `USES_TARGET_MISSING`, so a copy of it never binds a file of a repository.
-  `checkWorkflow` checks a text as a file of the place where the server found the root. A text whose `name` is not the
+  is `USES_TARGET_MISSING`, so a copy of it never binds a file of a repository. `library/<name>` is always the shipped
+  one. So a workflow outside a repository never runs a file of the repository, which has no trust of its own (D145).
+- **Which file a name finds.** A nearer file that the file rules treat as not there is passed over, as in D104:
+  - with a usable user file of that name farther on, the user file is found;
+  - with a shipped workflow of that name farther on, the stage is `USES_TARGET_MISSING`, and the message says to fix
+    the file or write `library/<name>`;
+  - a name that matches no workflow the file may reach, or only a planned Library row, is `USES_TARGET_MISSING`.
+
+  The diagnostics are at the `uses` value. `checkWorkflow` checks a text as a file of the place where the server found the root. A text whose `name` is not the
   root is checked as a file of the place where the project-first lookup finds that name. A text whose name the lookup
-  finds nowhere, the root included, is checked as a project file. A nearer file that the file rules treat as not there is `USES_TARGET_MISSING` at the `uses` value
-  only when the lookup would otherwise reach a shipped workflow, as D104 says: a usable user file of that name is found,
-  and a planned Library row is not a shipped workflow. The message says to fix the file or write `library/<name>`.
-  `library/<name>` is always the shipped one. So a workflow outside a repository never runs a file of the repository,
-  which has no trust of its own (D145). A name that matches no workflow the file may reach, or a Library row that is
-  planned, is `USES_TARGET_MISSING`, at the `uses` value.
+  finds nowhere, the root included, is checked as a project file.
 - **A used workflow checks clean.** `flow check` checks each used workflow, as the build checks any file. If it has an
   error diagnostic, the parent has `USES_TARGET_INVALID` at the `uses` value, and the message names the used workflow, the
   code of its first error by position and the line, and no value from it. Each distinct used workflow is read and
