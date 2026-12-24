@@ -3,7 +3,7 @@ import FormField from '@cloudscape-design/components/form-field';
 import Select from '@cloudscape-design/components/select';
 import Tabs from '@cloudscape-design/components/tabs';
 import { useId, useMemo, useState } from 'react';
-import { gateKindOf, type WorkflowView } from '../api/types';
+import { type WorkflowView } from '../api/types';
 import { CodeLines } from '../code-pane/CodeLines';
 import { textLines } from '../designer-view/text-lines';
 import { HarnessOutput } from './HarnessOutput';
@@ -27,7 +27,11 @@ import {
 } from './core/stage-panel';
 import type { StageRow } from './core/stage-rows';
 import type { ReadStageOutput } from './core/stage-output';
-import { doingNowText, type ReasonSentence } from './core/stage-detail';
+import {
+  doingNowText,
+  stageIsGate,
+  type ReasonSentence,
+} from './core/stage-detail';
 import { useKeptOutput } from './use-kept-output';
 import { recipeTakesInput, stageTakesInput } from './core/stage-input';
 import './stage-panel.css';
@@ -467,13 +471,8 @@ export function StagePanel({
 }) {
   const keys = stagePanelView(workflow, stage.name, harness);
   // A gate has no agent, harness, output or typed message: it is a gate when it waits, or the run or the file says so.
-  const gateStage =
-    stage.waiting === true ||
-    gateKindOf(stage) !== undefined ||
-    (ofThisRun &&
-      gateKindOf(
-        workflow.stages.find((declared) => declared.name === stage.name) ?? {},
-      ) !== undefined);
+  const declared = ofThisRun ? stageDeclared(workflow, stage.name) : undefined;
+  const gateStage = stageIsGate(stage, declared);
   const elapsedMs = stageElapsedMs(spans, stage.name, nowMs);
   return (
     <section className="wf-stage-panel" data-testid="run-stage-panel">
@@ -485,7 +484,7 @@ export function StagePanel({
         checks={checks}
         focusRequest={focusRequest}
         reasonSentence={reasonSentence}
-        declared={ofThisRun ? stageDeclared(workflow, stage.name) : undefined}
+        declared={declared}
         passes={ofThisRun ? stageLoopPasses(workflow, stage.name) : undefined}
       />
       {keys !== undefined && !gateStage && (

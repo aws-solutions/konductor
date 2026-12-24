@@ -170,6 +170,28 @@ describe('a stage of a loop body', () => {
     ).toHaveLength(1);
   });
 
+  it.each([
+    ['REJECTED', 'Pass 1: rejected by a person'],
+    ['NEEDS_PERSON', 'Pass 1: blocked, NEEDS_PERSON'],
+  ])('says an earlier pass blocked with %s', (reason, text) => {
+    render(
+      <StageDetail
+        stage={stageOf({
+          status: 'running',
+          kind: 'human_review',
+          iteration: 2,
+          passes: [{ iteration: 1, status: 'blocked', reason }],
+        })}
+        runFinished={false}
+        reasonSentence={reasonSentence}
+        passes={3}
+      />,
+    );
+    expect(
+      screen.getByRole('list', { name: 'Earlier passes' }).textContent,
+    ).toBe(text);
+  });
+
   it('shows no pass for a stage in no body', () => {
     renderDetail();
     expect(screen.queryByText(/^pass /)).toBeNull();

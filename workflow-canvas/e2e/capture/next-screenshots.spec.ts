@@ -1995,6 +1995,51 @@ test('capture the passes of a loop in a run in the dark mode', async ({
   await saveFullPageScreenshot(page, 'next-run-loop-dark');
 });
 
+// A run whose review, a Human review, was rejected on both passes of its loop: the panel says why the run stopped
+// and lists the rejected first pass, and the card of the review has the person mark and no agent.
+async function rejectedReviewInRun(page: Page, dark: boolean): Promise<void> {
+  await serveLoop(page, false, true);
+  const canvas = await openWith(page, ['stageOutputIteration']);
+  if (dark) await canvas.switchTheme();
+  const rejected = (seq: number, iteration: number) =>
+    pass(
+      blocked(seq, 'review', 'REJECTED', 'Rejected by a person.'),
+      iteration,
+    );
+  await answerRunWith(canvas.page, [
+    ...FIRST_PASS.slice(0, 3),
+    rejected(4, 1),
+    { ...FIRST_PASS[4]!, reason: 'REJECTED' },
+    ...FIRST_PASS.slice(5, 8),
+    rejected(9, 2),
+    runFinished(10, 'halted'),
+  ]);
+  await canvas.selectTab('Run');
+  await canvas.startRun();
+  await expect(canvas.runStatus).toContainText('Run halted');
+  await canvas.stageCard('review').click();
+  await expect(
+    page.getByTestId('run-stage-panel').getByRole('list', {
+      name: 'Earlier passes',
+    }),
+  ).toHaveText('Pass 1: rejected by a person');
+  await page.mouse.move(0, 0);
+}
+
+test('capture a rejected review in a run', async ({ page }) => {
+  await rejectedReviewInRun(page, false);
+
+  await saveFullPageScreenshot(page, 'next-run-gate-rejected');
+});
+
+test('capture a rejected review in a run in the dark mode', async ({
+  page,
+}) => {
+  await rejectedReviewInRun(page, true);
+
+  await saveFullPageScreenshot(page, 'next-run-gate-rejected-dark');
+});
+
 // A recipe with a review that loops back to the draft and an input with two questions, with the keys of one gate open
 // in Properties.
 const GATES_TEXT = SAMPLE_TEXT.replace(

@@ -6,7 +6,11 @@ import { blocked, passed, running, type RunEventBody } from './run-routes';
 // one in its text. These add a loop from `review` back to `draft`, and a
 // `wrap-up` stage after it, to the text and to the view alike, so the editor
 // can place each stage of the text.
-export async function serveLoop(page: Page, continues = false): Promise<void> {
+export async function serveLoop(
+  page: Page,
+  continues = false,
+  gate = false,
+): Promise<void> {
   await page.route('**/api/workflow', async (route) => {
     if (route.request().method() !== 'GET') return route.continue();
     const reply = await route.fetch();
@@ -30,7 +34,18 @@ export async function serveLoop(page: Page, continues = false): Promise<void> {
           stages: [
             draft,
             {
-              ...review,
+              // A gate has no agent: the review is a Human review.
+              ...(gate
+                ? {
+                    ...Object.fromEntries(
+                      Object.entries(review!).filter(
+                        ([key]) => key !== 'agent',
+                      ),
+                    ),
+                    kind: 'human_review',
+                    human_review: 'Read the draft.',
+                  }
+                : review),
               on_fail: 'draft',
               max_iterations: 2,
               ...(continues ? { on_exhausted: 'continue' } : {}),

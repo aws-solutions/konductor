@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import { describe, expect, it } from 'vitest';
 import type { FollowedStage } from './run-follow';
-import { blockedText, doingNowText, stageStateWord } from './stage-detail';
+import {
+  blockedText,
+  doingNowText,
+  GATE_FAILED,
+  stageIsGate,
+  stageStateWord,
+} from './stage-detail';
 
 const stage = (change: Partial<FollowedStage>): FollowedStage => ({
   name: 'draft',
@@ -28,6 +34,83 @@ describe('stageStateWord', () => {
     'says a %s stage (run finished: %s) is %s',
     (status, finished, word) => {
       expect(stageStateWord(status, finished)).toBe(word);
+    },
+  );
+});
+
+describe('stageIsGate', () => {
+  // The run's kind, whether it waits, and the file's kind: a gate when any says so.
+  it.each([
+    [{ kind: 'human_review' }, undefined, true],
+    [{ kind: 'human_input' }, undefined, true],
+    [{ waiting: true as const }, undefined, true],
+    [{}, { outputs: [], checks: [], gate: true as const }, true],
+    [{ kind: 'agent' }, { outputs: [], checks: [] }, false],
+    [{ kind: 'newer' }, undefined, false],
+    [{}, undefined, false],
+  ])('reads %j with the file saying %j as %s', (change, declared, gate) => {
+    expect(stageIsGate(stage(change), declared)).toBe(gate);
+  });
+
+  it('gives the sentence of a gate when only the file says it is one', () => {
+    expect(
+      blockedText(stage({ reason: 'SESSION_FAILED' }), reasonSentence, {
+        outputs: [],
+        checks: [],
+        gate: true,
+      }),
+    ).toBe(GATE_FAILED);
+  });
+});
+
+describe('blockedText of a gate', () => {
+  // kind x detail, for the one reason whose sentence depends on both.
+  it.each([
+    ['human_review', 'The session ended.', 'The session ended.'],
+    ['human_input', 'The session ended.', 'The session ended.'],
+    ['human_review', undefined, GATE_FAILED],
+    ['human_input', undefined, GATE_FAILED],
+  ])(
+    'says a %s gate blocked with SESSION_FAILED (detail %j)',
+    (kind, detail, text) => {
+      expect(
+        blockedText(
+          stage({
+            kind,
+            reason: 'SESSION_FAILED',
+            ...(detail === undefined ? {} : { detail }),
+          }),
+          reasonSentence,
+        ),
+      ).toBe(text);
+    },
+  );
+
+  it.each([undefined, 'agent', 'newer'])(
+    'keeps the sentence of the reason for a stage of kind %j',
+    (kind) => {
+      expect(
+        blockedText(
+          stage({
+            ...(kind === undefined ? {} : { kind }),
+            reason: 'SESSION_FAILED',
+            detail: 'A line.',
+          }),
+          () => 'The session could not start.',
+        ),
+      ).toBe('The session could not start.');
+    },
+  );
+
+  it.each(['REJECTED', 'NEEDS_PERSON', 'TIMEOUT'])(
+    'says %s of a gate with the sentence of the reason, not its detail',
+    (reason) => {
+      expect(
+        blockedText(
+          stage({ kind: 'human_review', reason, detail: 'A line.' }),
+          (code) => `Sentence of ${code}.`,
+        ),
+      ).toBe(`Sentence of ${reason}.`);
     },
   );
 });

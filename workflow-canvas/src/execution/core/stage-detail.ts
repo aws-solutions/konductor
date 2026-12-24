@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { gateKindOf } from '../../api/types';
 import { shownLines, type FollowedStage } from './run-follow';
 
 /**
@@ -73,12 +74,34 @@ export function doingNowText(
 export const STATE_NOT_REPORTED =
   'This run reported nothing for this stage, and the page could not get the file it used.';
 
+/** What stands for a gate that failed with no line from the server. */
+export const GATE_FAILED =
+  'The run ended or was interrupted while the gate waited for a person.';
+
 /** What the file declares for a stage, for naming in why it stopped. */
 export interface StageDeclared {
   /** The paths of the outputs it declares, in the order of the file. */
   readonly outputs: readonly string[];
   /** The check ids its `done_when` names, in the order of the file. */
   readonly checks: readonly string[];
+  /** The file declares a stage that waits for a person. */
+  readonly gate?: true;
+}
+
+/**
+ * Whether the stage is a gate: it waits, or the run or the file the run used
+ * says so. A read may come after the run has ended, so the file is a second
+ * place to learn the kind.
+ */
+export function stageIsGate(
+  stage: FollowedStage,
+  declared?: StageDeclared,
+): boolean {
+  return (
+    stage.waiting === true ||
+    gateKindOf(stage) !== undefined ||
+    declared?.gate === true
+  );
 }
 
 // The server says which reason, not which file or check, so with more than
@@ -113,6 +136,9 @@ export function blockedText(
 ): string | undefined {
   if (stage.status !== 'blocked') return undefined;
   if (stage.reason === undefined) return 'The stage stopped the run.';
+  if (stage.reason === 'SESSION_FAILED' && stageIsGate(stage, declared)) {
+    return stage.detail ?? GATE_FAILED;
+  }
   return (
     reasonText(stage.reason, reasonSentence, declared) ??
     `The stage stopped the run with the reason ${stage.reason}.`
