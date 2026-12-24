@@ -40,7 +40,20 @@ Claude native files. Those exports are slice 14.
 | 4d   | Contract, stub and server for loops                                                | Read passes and repeat events from `flow view`                                                          | 4a, 4b, 4c                           |
 | 4e   | Loop controls and pass views in the canvas                                         | Draw a loop, run it and read each pass                                                                  | 4d                                   |
 | 4f   | The slice 4 release                                                                | Send a failed stage back to an earlier one, with a limit                                                | 4c, 4e                               |
-| 5    | Human gates                                                                        | Pause for approval or an answer                                                                         | 1g                                   |
+| 5a   | The gate keys and their checks in Rust                                             | Run `flow check` on a file with a gate                                                                  | 4f                                   |
+| 5b   | The gate rules in the stub validator                                               | See the stub and `flow check` agree on gate files                                                       | 5a                                   |
+| 5c   | The waiting status, its events and the two reasons                                 | Read a waiting run from a run state                                                                     | 5a                                   |
+| 5d   | The runner waits for an answer                                                     | Run a gate on the fake harness, with a timeout and a stop                                               | 5a, 5c                               |
+| 5e   | Answer limits and the answer files                                                 | Find a typed answer in its file                                                                         | 5d                                   |
+| 5f   | Gates in loops                                                                     | Send a rejected review back to an earlier stage                                                         | 4c, 5e                               |
+| 5g   | The terminal prompts of `flow run`                                                 | Answer a gate at the terminal                                                                           | 5e, 5f                               |
+| 5h   | Resume and verify with gates                                                       | Resume a run and be asked at the gate that did not pass                                                 | 5f                                   |
+| 5i   | Contract and stub run model for gates                                              | Answer a waiting stage on the stub                                                                      | 5b, 5c                               |
+| 5j   | The answer route and gate view on the real server                                              | Answer a waiting stage from `flow view`                                                                 | 5e, 5h, 5i                           |
+| 5k   | Gate controls in the Designer                                                      | Draw a gate in the canvas                                                                               | 5i, 5j                                |
+| 5l   | The waiting form in the Execution tab                                              | Answer a waiting stage in the canvas                                                                    | 5i                                   |
+| 5m   | End to end on the real server                                                      | Run a workflow with gates from the canvas                                                               | 5h, 5j, 5k, 5l                  |
+| 5n   | The slice 5 release                                                                | Pause for approval or an answer                                                                         | 5g, 5m                                   |
 | 6    | Parallel stages                                                                    | Run review passes at the same time                                                                      | 1g                                   |
 | 7    | Reuse                                                                              | Include or extend another workflow                                                                      | 2                                    |
 | 8    | Layers and patches                                                                 | Change a shipped workflow without copying it                                                            | 7                                    |
@@ -81,7 +94,20 @@ flowchart LR
     s4a & s4b & s4c --> s4d["4d"]
     s4d --> s4e["4e"]
     s4c & s4e --> s4f["4f"]
-    s1g --> s5["5"]
+    s4f --> s5a["5a"]
+    s5a --> s5b["5b"]
+    s5a --> s5c["5c"]
+    s5a & s5c --> s5d["5d"]
+    s5d --> s5e["5e"]
+    s4c & s5e --> s5f["5f"]
+    s5e & s5f --> s5g["5g"]
+    s5f --> s5h["5h"]
+    s5b & s5c --> s5i["5i"]
+    s5e & s5h & s5i --> s5j["5j"]
+    s5i & s5j --> s5k["5k"]
+    s5i --> s5l["5l"]
+    s5h & s5j & s5k & s5l --> s5m["5m"]
+    s5g & s5m --> s5n["5n"]
     s1g --> s6["6"]
     s2 --> s7["7"]
     s7 --> s8["8"]
@@ -117,6 +143,20 @@ flowchart LR
 | 4d   | 4a, 4b, 4c                           | The contract and stub need 4a. The real server serves what 4b and 4c write.                                                                                |
 | 4e   | 4d                                   | The page reads the contract and the server of 4d.                                                                                                          |
 | 4f   | 4c, 4e                               | The constant moves once, when the engine and the canvas both honor the keys (D13).                                                                         |
+| 5a   | 4f                                   | The keys are an engine key and a canvas control together (D13), and the build slice is 4 once 4f lands.                                                    |
+| 5b   | 5a                                   | The stub reads the corpus that 5a adds.                                                                                                                    |
+| 5c   | 5a                                   | The state records what the loaded keys can make wait.                                                                                                      |
+| 5d   | 5a, 5c                               | The runner reads the loaded keys and writes the state of 5c.                                                                                               |
+| 5e   | 5d                                   | The files are written by the wait that 5d adds.                                                                                                            |
+| 5f   | 4c, 5e                               | A repeat is the runner of 4c, and the rejected review is the answer of 5e.                                                                                 |
+| 5g   | 5e, 5f                              | The terminal gives the runner the answers that 5e checks, for the loops that 5f runs.                                                                       |
+| 5h   | 5f                                   | A resume reads the passes and gates that 5f writes.                                                                                                         |
+| 5i   | 5b, 5c                               | The contract and stub need the keys of 5b and the state of 5c.                                                                                             |
+| 5j   | 5e, 5h, 5i                           | The real server serves the state of 5c, takes answers by the rules of 5e, resumes by the rule of 5h and serves the gate view.                                                    |
+| 5k   | 5i, 5j                               | The Designer reads the contract of 5i and the gate view that 5j serves.                                                                                            |
+| 5l   | 5i                                   | The form reads the contract of 5i, on the stub.                                                                                                            |
+| 5m   | 5h, 5j, 5k, 5l                       | It runs the whole slice through the real server.                                                                               |
+| 5n   | 5g, 5m                               | The constant moves once, when the engine, the terminal and the canvas all honor the keys (D13).                                                            |
 | 11a  | 2, 3a                                | The port uses params, outputs and checks.                                                                                                                  |
 | 14   | 2, 3a                                | An export states outputs and param defaults (slice 2) and renders the checks (3a).                                                                         |
 
@@ -1272,6 +1312,184 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 - **Checks:** the one-slice-per-key test passes. A run by hand on each real harness shows a repeat.
 - **Demo:** you can send a failed stage back to an earlier one, with a limit.
 
+## Slice 5: Human gates
+
+A run can stop at a stage for a person's decision or typed answers. The rules are in the
+[spec](workflows-spec.md#human-gates-slice-5). The slice has fourteen steps, each its own pull request. Steps
+5a to 5m leave `BUILD_SLICE` at 4, the value 4f sets, so a gate key reports `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 5n raises the
+constant in the engine and the stub together. The engine key and the canvas control reach a user in the same release
+(D13). 5a adds a cargo feature, `preview-slice-5`, to the core crate, and the adapters and CLI crates forward it. With
+the feature on, the build slice is 5 and 3b stays skipped. The stub's tests pass slice 5 to its check, and from 5i
+`STUB_BUILD=5` sets it for a stub server that a test or a demo starts. Tests, demos and CI jobs of 5a to 5m build with the feature, and
+the release-binary test asserts slice 4 until 5n.
+
+- **Why:** a workflow needs to stop for an approval or an answer that only a person can give, and no workflow key may give it.
+- **YAML keys:** `stages[].human_review` and `stages[].human_input`, with `outputs` on both and the loop keys on
+  `human_review`.
+- **Canvas:** a stage kind choice, the gate fields, the gate mark in the graph, a form for the waiting stage and its
+  countdown.
+- **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys. `listRuns` carries the `waiting` status. `getRun` and `getRunEvents` carry the `waiting` status, `wait_ends_at` and the two reasons. `getRun` also carries
+  `kind` on every run stage, and `answer_open`, `instruction`, `outcome`, the question names and paths and the note path of a waiting stage. `answerStage` is added. The contract takes the next
+  minor version.
+- **Not doing:** typed choices, lists and yes or no questions as answers (slice 13 types); answering from a param, flag,
+  environment variable or script on a real harness; a limit other than 60 minutes; showing earlier stage output inside the gate; a gate
+  that starts a session; identity of the person; a total cap on the time a run waits (a resume starts a new wait); a gate inside a parallel stage (slice 6 decides).
+- **Tests:** per step below. The gate cases of the shared conformance files sit in their own folder, which both loaders
+  check with the `preview-slice-5` feature on, the stub loader from 5b.
+
+### 5a: Format and checks in Rust
+
+- **Adds:** the `preview-slice-5` feature, the two stage-kind keys and the `outputs` and loop-key rules for a gate in
+  the core crate (types, `flow check` and `flow show` output), the gate cases in the shared corpus, and the loop rule
+  changes: a `human_review` in a body, `human_input` refused in a body, `on_fail` on `human_review`, `on_exhausted: continue` refused there, and a gate that counts
+  0 in the worst case. The CI job builds and tests with
+  `preview-slice-5`. `flow run` of a file with a gate exits 64 (from 5g the fake harness is exempt, and until then the tests call the runner), and `startRun` answers 422 `not_available`
+  (a code it already has for a planned Library entry, a preview-only answer outside the contract, checked after
+  `invalid_workflow`), and the real server's workflow routes refuse a gate file the same way, with "this build does not run
+  gates here". This refusal is the only one: 5g lifts it on `flow run` and 5j on `startRun` and the workflow routes, and the tests of 5d to 5f and 5h
+  call the runner below it. The golden tests of `stage_prompt` gain a gate in `<earlier>` and `<later>`. The cases that use
+  a gate key as an unsupported key (`workflow-engine/core/tests/codes.rs`) drop the gate entries, which `uses` already covers, and `workflow-engine/core/tests/keys.rs`
+  gets a value for each gate key and asserts slice 5 with the feature on.
+- **Needs:** 4f.
+- **Tests:** unit: a gate output path under `.git`, `.konductor` or a tool configuration path or equal to another stage's output, in any letter case, or with a bidirectional control character, the exit 64 of `flow run` and the 422 of `startRun`, each diagnostic of the Gate keys list with its position, a `STAGE_KIND_AMBIGUOUS` case with `agent`,
+  and a worst case with gates in a body.
+- **Demo:** `flow check` says ok on the example file and prints a code on each broken file.
+
+### 5b: The stub validator
+
+- **Adds:** the same rules in `workflow-canvas/stub-api/core`, the corpus check against the stub loader, the stub's build
+  parameter (read only by its test harness) and dropping the gate rows of `validator.test.ts`, which `uses` already covers.
+- **Needs:** 5a.
+- **Tests:** the stub validator suite and the shared conformance files against both loaders.
+- **Demo:** the stub refuses and accepts the same files as `flow check`.
+
+### 5c: Run state, events and reasons
+
+- **Adds:** the `waiting` status of a run and a stage, `wait_ends_at`, the reasons `REJECTED` and
+  `NEEDS_PERSON`, the replay of a `waiting` event, the run-state table, and the dead-owner sweep, `flow stop` and
+  `flow verify` reading `waiting` as `running`. No wait in the runner.
+- **Needs:** 5a.
+- **Tests:** a state with a waiting stage reads back; a replay that lags by one event; the sweep on a waiting run.
+- **Demo:** a test reads a fixture waiting run with a live lock as `waiting`, and the same fixture with no owner as
+  `halted` with the gate `SESSION_FAILED`.
+
+### 5d: The wait in the runner
+
+- **Adds:** a port for the answer, with the 60 minute wait on the clock port, the stop look every 250 milliseconds,
+  and the shared check hour pausing while a gate waits, fake scripts that carry answers (until 5g, or 5j for a run that `flow view` started, a gate that would wait for a person is blocked with `NEEDS_PERSON`, and until 5e so is a
+  `human_input` gate or a review with a note path); tests hold the wait with a test answer port that answers late or never. A script has one entry for each gate,
+  the stage name with the fields of the route body or `defer: true`. Approve and reject without a loop.
+- **Needs:** 5a, 5c.
+- **Tests:** functional, on the fake harness and the fake clock: approve; reject with a halted run; a timeout; a stop
+  during the wait; an owner killed while waiting; a gate that waits most of an hour, then a check that still has the
+  whole shared hour. Each asserts that no session started for the gate.
+- **Demo:** a functional test with a fake script that approves passes a review stage.
+
+### 5e: Answers and files
+
+- **Adds:** the answer limits, 5a's control character rule applied to answers, the start check of each declared path before `waiting`, the writes of the answer and note files under the path
+  rules, the first-answer-wins rule, the hash of each written file when the gate passes, and `human_input` passing when every
+  file is written.
+- **Needs:** 5d.
+- **Tests:** a text over 2048 characters, a control character, an empty answer, a link at the path, a note on approve and
+  on reject, an approve or a reject with no note that empties a file already at the path, a note refused when no path is declared, the order of several questions, a canary answer that appears only in the declared file and not in the state, the events, the stage records or the next prompt, and no file written when the answer port closes after
+  the first of two answers, and a script entry that the rules refuse blocking the stage with `NEEDS_PERSON`, and an answer path that is a directory or has
+  an unwritable parent folder.
+- **Demo:** a functional test of a file whose only gate is the example's `scope` stage leaves `SCOPE.md` with the answer.
+
+### 5f: Gates in loops
+
+- **Adds:** a script entry that is a list of bodies used in pass order with the last one repeating, `REJECTED` as a repeatable reason, a gate asked again each pass, the repeat lines for `REJECTED`, and
+  `LOOP_EXHAUSTED` after a last rejection.
+- **Needs:** 4c, 5e.
+- **Tests:** a review rejected once and then approved; a review rejected at the limit; a gate in the middle of a body, which halts the run when rejected;
+  `TIMEOUT` and `STOPPED` that never repeat; the session count against the worst case.
+- **Demo:** a functional test of the example file on the fake harness runs two passes of `write` and `approve`.
+
+### 5g: The terminal
+
+- **Adds:** the prompts of `flow run`, the lift of 5a's refusal on `flow run` with the exit 64 for a gate with no terminal to ask at, `NEEDS_PERSON` on end of
+  input, and the matching lines of `cli/README.md` and `workflow-engine/README.md`. The terminal rules are those of the spec's terminal paragraph.
+- **Needs:** 5e, 5f.
+- **Tests:** pseudo-terminal tests for each gate kind, the terminal details, end of input after the first of two answers, a run
+  with no terminal, a `flow stop` that ends the wait within 1 second while a prompt is open, `TIMEOUT` at an open prompt on a fake clock, and a terminate signal at a
+  prompt.
+- **Demo:** a pseudo-terminal test: `flow run` asks, and the answer is in the file.
+
+### 5h: Resume and verify
+
+- **Adds:** the resume rule (a gate before the start is kept, a gate that did not pass is asked again).
+- **Needs:** 5f.
+- **Tests:** a resume with a kept gate and with a gate that was waiting when the run halted, `flow verify` with a gate
+  in the file, and a trust record that is unchanged.
+- **Demo:** a test calls the engine's resume entry on the fake harness and sees the kept gate
+  skipped.
+
+### 5i: Contract and stub run model
+
+- **Adds:** contract version 1.41.0 with the amended passages listed in the spec's Gate canvas section, the route and its
+  codes, the `answerStage` capability, `answer_open`, the two `kind` values and the `stage_fields` entries of both kinds, and the stub run model with a waiting stage, an answer, `listRuns` serving `waiting`, a rejected looping review that repeats with `loop_repeat` and a pass list, a 404 `no_output` for `getStageOutput` of a gate, a time out of a waiting stage, and `stopRun` and `resumeRun`
+  that read `waiting` as `running`.
+- **Needs:** 5b, 5c.
+- **Tests:** `npm run api:lint`, the drift test and the stub suite. The new gate cases are skipped against the real server,
+  each skip naming the step that serves it (5j), and that step
+  removes it.
+- **Demo:** `curl` on the stub answers a waiting stage.
+
+### 5j: The real server
+
+- **Adds:** the route on the real server, the lift of 5a's refusal on `startRun` and the workflow routes, the core view of a
+  gate stage (`kind`, the instruction, `outputs`) with the `stage_fields` entries of both kinds, served by `getWorkflow`,
+  `saveWorkflow` and `checkWorkflow`, a gate that waits for the route in any run that `flow view` started (a deferred fake gate is the test aid, and the
+  hand check of 5n covers a real harness), with its codes, the existing `not_this_server`, `answer_open`, a 404 `no_output` for
+  `getStageOutput` of a gate, and the capability. Per operation:
+  - `stopRun` and `resumeRun` read a `waiting` run as `running`.
+  - `getRun` serves the `waiting` status, `kind` on every run stage, and the fields of a waiting stage (`instruction`,
+    `outcome`, questions, note path).
+  - `getRunEvents` and `listRuns` serve the `waiting` status.
+- **Needs:** 5e, 5h, 5i.
+- **Tests:** the stub suite against the real server, and a test that the route takes an answer only from the server
+  that started the run, and a stop that lands while an answer is in flight answers 409 `not_waiting` and leaves no file.
+- **Demo:** `curl` on a run served by `flow view` shows the waiting stage and takes an answer.
+
+### 5k: Designer controls
+
+- **Adds:** a stub-suite case that saves and reads back a gate, the kind choice, the instruction field, the question list, the note path, the loop controls for a review and
+  the gate mark in the graph. The Designer keeps every other byte of the file when it writes the keys.
+- **Needs:** 5i, 5j.
+- **Tests:** Playwright: change a stage's kind and see the keys it does not take go, see no Human input offered in a loop body and no `on_fail` target offered whose body holds a Human input stage, add each gate, edit its fields, set the loop controls on a review, and see no loop control on
+  an input. Real screenshots of the Designer, light and dark, go in the pull request.
+- **Demo:** you can draw a gate in the canvas and save the file.
+
+### 5l: The waiting form
+
+- **Adds:** a line that says where to answer when `answer_open` is false, the waiting-for-you form for each kind, its answer call, Stop run while a run is `waiting`, the page reading `waiting` as `running` (parsing, following events, the header, the graph), a gate blocked with `SESSION_FAILED` showing its `detail`, or one plain gate sentence, in place of the `SESSION_FAILED` sentence, a rejected earlier pass in the pass list, the runs list row of a waiting run, the countdown, and one plain sentence each for `REJECTED` and `NEEDS_PERSON`.
+- **Needs:** 5i.
+- **Tests:** Playwright on the stub: after an answer the Execution tab shows the gate `passed` and the next stage `running`, approve, reject with a note, fill and send an input, a refused answer shown, and a
+  stage that times out. Real screenshots of the Execution tab, light and dark, go in the pull request.
+- **Demo:** you can answer a waiting stage in the canvas.
+
+### 5m: End to end on the real server
+
+- **Adds:** Playwright cases against the real server and the fake harness, and the canvas README text.
+- **Needs:** 5h, 5j, 5k, 5l.
+- **Tests:** approve; reject and repeat; answer an input and read the file; stop while waiting.
+- **Demo:** the example file runs from the canvas with a person at each gate.
+
+### 5n: Release
+
+- **Adds:** `BUILD_SLICE` moves to 5 in the engine and the stub. The user guide takes human gates out of "Not in this
+  build" and has a section and an example file, in the Markdown guide and in
+  `tools/build-user-guide/html_workflow_edits.py`, and `docs/guides/your-first-workflow.md`. It updates `cli/README.md`, adds the canvas guide screenshots, and removes the
+  `preview-slice-5` feature and the stub setting, so the release-binary test asserts slice 5. It adds an `### Added` line to `CHANGELOG.md` that says gates are supported, and removes the design-docs line if it is
+  still under `[Unreleased]`.
+- **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs`, `workflow-canvas/api/library.json` and
+  the stub's `library.ts` are re-checked, and each row's `waits`
+  text keeps only what is still missing. A row turns ready only when its text checks clean.
+- **Needs:** 5g, 5m.
+- **Checks:** the one-slice-per-key test passes. A run by hand on each real harness stops at a gate.
+- **Demo:** you can pause a run for an approval or an answer in the canvas.
+
 ## Slice 11a: SOP library, first port
 
 - **Why now:** it is the first release's proof that the format can carry a real procedure.
@@ -1557,9 +1775,7 @@ Each stub gives Adds, Needs and Demo. A full section is written when the slice i
   of them waits on a capability this slice adds. Demo: you can run a command as a stage and be warned when it changes
   other files.
 - **4, loops.** Specified in [Slice 4: Loops](#slice-4-loops).
-- **5, human gates.** Adds the stage kinds `human_review` and `human_input`. Needs 1g. Re-check the Library's planned
-  rows: one of them waits on a capability this slice adds. Demo: you can pause a run for an approval or an answer in
-  the canvas.
+- **5, human gates.** Specified in [Slice 5: Human gates](#slice-5-human-gates).
 - **6, parallel stages.** Adds `stages[].parallel`. Needs 1g. Demo: you can run the review passes at the same time.
 - **7, reuse.** Adds the stage kind `uses`, to include or extend another workflow. Needs 2. Re-check the Library's
   planned rows: one of them waits on a capability this slice adds. Demo: you can build one workflow from another.
