@@ -1597,14 +1597,16 @@ and the canvas control reach a user in the same release (D13). 7a adds a cargo f
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
 only, and 7a leaves it so. The stub has no build setting: its build is the constant `BUILD_SLICE` in
-`workflow-canvas/stub-api/core/keys.ts`. 7b adds the test-only setting `STUB_BUILD`, read only by its test harness. Tests, demos and CI jobs of 7a to 7j
+`workflow-canvas/stub-api/core/keys.ts`. 7b adds the setting `STUB_BUILD`, which the stub's test harness, `stub-api/main.ts` and `stub-api/web-servers.ts`
+read, for the stub demos, Playwright and the screenshots. Tests, demos and CI jobs of 7a to 7j
 build with the feature, and the release-binary test asserts the released slice (5, or 6 if slice 6 ships first) until 7k.
 
 **Step size.** Each step changes one layer: the engine (the core and adapters crates and the `flow` commands), the
 server, the stub and the contract, the canvas page, or the docs. It adds one behavior, which its title names and which
 is one rule group of the spec, with the tests that name it, and it is one pull request a reviewer can read in one
-sitting. Three things may cross a layer: moving an existing test case that the step would break, a guard that keeps
-another layer refusing the behavior until its own step lands, and the doc lines that describe the step's own behavior.
+sitting. Four things may cross a layer: moving an existing test case that the step would break, a guard that keeps
+another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior, and
+the stub constants that the drift test compares with the contract.
 The release step raises the build slice in the engine and the stub together (D13) and is the one step that touches
 every layer. A step that breaks the rule is split.
 
@@ -1667,12 +1669,15 @@ for the number of rules or tests in its row.
   stage as `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a
   `uses` stage exits 64, `startRun` answers 422 `not_available` (the code of a planned Library row, reused for a `uses`
   file until 7h2 lifts the refusal, checked after `invalid_workflow`), and the real server's workflow routes
-  (`getWorkflow`, `checkWorkflow` and `saveWorkflow`) refuse a `uses` file the same way until 7h lifts it, a preview-only
+  (`getWorkflow`, `checkWorkflow` and `saveWorkflow`) refuse a `uses` file the same way until 7h lifts it, and
+  `resumeRun` refuses it until 7h2, a preview-only
   answer outside the contract, with the message "this build does not run used workflows here". This is one behavior, a
   `uses` file that checks and is refused at run, as 5a was for gates. The cases of
   `workflow-engine/core/tests/codes.rs` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key
   move to `run` for the stage-kind cases (a case that lists `run` beside `uses` drops `uses`) and to `runner_options`
-  (slice 12) for the plain-key cases. `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows. The corpus file
+  (slice 12) for the plain-key cases. `workflow-engine/core/tests/keys.rs` gets the `with` and `with.<name>` rows.
+  `.github/workflows/workflow-engine.yml` lints and tests with `preview-slice-7`, and
+  `.github/workflows/workflow-canvas-real-server.yml` builds the binary with it. The corpus file
   `workflow-canvas/api/corpus/stage-kind-ambiguous.yml` and its `.json` move to `run` too.
 - **Needs:** 5n.
 - **Tests:** the one-slice-per-key test with the `with` and `with.<name>` rows; a build at slice 7 that reports `intent.writes` and
@@ -1703,7 +1708,7 @@ for the number of rules or tests in its row.
   starts at a place and goes farther; and the codes `USES_TARGET_MISSING`, `USES_TARGET_INVALID`, `USES_CYCLE` and
   `USES_TOO_DEEP`, one `USES_` code for a stage. A bare `uses` value in a shipped workflow is `USES_TARGET_MISSING`. The
   corpus is `workflow-canvas/api/corpus-uses/`: a case is one `.yml` and one `.json`, and a case that needs several
-  files is a folder `<case>/` with the checked file `root.yml`, the subfolders `project/`, `user/` and `library/` for
+  files is a folder `<case>/` with the checked file `root.yml`, checked as a project file, the subfolders `project/`, `user/` and `library/` for
   the files of each place, and its `.json` inside the folder. `workflow-engine/adapters/tests/corpus.rs` reads
   `corpus-uses/` too, a folder case through a resolver over its place folders, and its every-code test counts the folder.
   `workflow-engine/core/tests/codes.rs` lists the four codes in spec order, each raised through a resolver-backed check.
@@ -1730,7 +1735,7 @@ for the number of rules or tests in its row.
 - **Needs:** 7a2.
 - **Tests:** unit, each with its position:
   - `with` keys: the key `goal` and an unknown key (`INVALID_VALUE` at the key), a key that breaks the param name
-    pattern (`INVALID_NAME` at the key), and no `with` key or param diagnostic
+    pattern (`INVALID_NAME` at the key, also beside a `USES_` code), and no `with` key or param diagnostic
     beside a stage with a `USES_` code;
   - params: a pass-through, an unset optional parent param that leaves the child's default in force, a `with` that wins,
     and a required param with no source, with a default and with a parent param;
@@ -1753,7 +1758,7 @@ for the number of rules or tests in its row.
   until 7g moves it, so the drift test counts each key once), and the four diagnostic codes, under one
   contract minor version, and the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when
   `STUB_BUILD` is 7. It adds a resolver over the project store, then the user store, then the Library. The corpus
-  test runs every case of `corpus-uses` against the stub loader. `STUB_BUILD` is read only by its test harness. `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` and `with.<name>` rows and the skip list.
+  test runs every case of `corpus-uses` against the stub loader. `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` and `with.<name>` rows and the skip list.
 - **Needs:** 7a3.
 - **Tests:** the stub validator suite, the drift test, `npm run api:lint` and the shared conformance files against both
   loaders.
@@ -1880,7 +1885,7 @@ for the number of rules or tests in its row.
   dead-owner settle of child runs, deepest first.
 - **Needs:** 7e4.
 - **Tests:** functional, on the fake harness: a stop during a child session, one asked by the id of the child
-  (`flow stop <child-id>` writes into the run at the top and exits 0) and one during a wait, each giving `STOPPED` on the `uses` stage by the mapping table;
+  (`flow stop <child-id>` writes into the run at the top and exits 0) and one during a wait, each giving `STOPPED` on the `uses` stage by the mapping table; `flow stop` of a passed child's id, which exits 1;
   an owner killed while a grandchild runs, with each run settled and each session group swept.
 - **Demo:** a test stops a parent from the id of its child run and reads both runs `halted`.
 
@@ -1915,22 +1920,23 @@ for the number of rules or tests in its row.
   `cannot_resume`, and the 404 `no_output` of a `uses` stage. The `used` view is
   `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, with `params` leaving out `goal`, and the `stage_fields` entry of `uses` has `name`, `uses` of type
   `name`, required, with the pattern of the spec and `max_length` 72, and `outcome`, with `with` left to the `used` view,
-  sent only when the build reads slice 7. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
+  sent only when the build reads slice 7. `CHILD_FAILED` and the kind `uses` join `STAGE_REASONS` and the stage kinds
+  of `workflow-canvas/stub-api/core/model.ts`, which the drift test compares with the contract. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
   `uses` as an unknown kind moves to `run`.
 - **Needs:** 7b, 7c.
-- **Tests:** `npm run api:lint`, with schema cases for each field and code above, `stages[].uses` as a key-table row and no reserved row 7, a waiting `uses` stage with no `instruction`, and an older
+- **Tests:** `npm run api:lint` and the drift test, with the `it.each(STAGE_REASONS)` cases of
+  `stub-api/core/runs.test.ts` and `stub-api/http/run.test.ts` passing with `CHILD_FAILED`, and schema cases for each field and code above, `stages[].uses` as a key-table row and no reserved row 7, a waiting `uses` stage with no `instruction`, and an older
   reader that treats a run with `CHILD_FAILED` as unreadable.
 - **Demo:** the contract validates a fixture run with a `child_run` and a fixture child run.
 
 ### 7g2: The stub reads child runs
 
-- **Adds:** in the stub, `CHILD_FAILED` and the kind `uses` in `STAGE_REASONS` and the stage kinds of
-  `workflow-canvas/stub-api/core/model.ts`, which the drift test compares with the contract, the place rule of `checkWorkflow` (the root's place, the project-first lookup for another
+- **Adds:** in the stub, the place rule of `checkWorkflow` (the root's place, the project-first lookup for another
   `name`, a project file for a root with no file), `scope` on a workflow document, the `used` view, the `stage_fields` entry of `uses` at build 7,
   `parent` and `child_run` on fixture runs read through `getRun` and `getRunEvents`, a `listRuns` that leaves out child
   runs, and the 404 `no_output` of a `uses` stage.
 - **Needs:** 7g.
-- **Tests:** the drift test and the stub suite, with one case for each: each place rule of `checkWorkflow`, `scope` on a project root, a user root and a root with no file, a `used` view with each field
+- **Tests:** the stub suite, with one case for each: each place rule of `checkWorkflow`, `scope` on a project root, a user root and a root with no file, a `used` view with each field
   and one that is `null`, the `stage_fields` entry of `uses`, a fixture run whose `uses` stage has a `child_run` and the
   child run itself, a `listRuns` that leaves out a child run, and the 404 `no_output`. The cases for the real server are
   skipped against it, each skip naming 7h.
@@ -1942,7 +1948,7 @@ for the number of rules or tests in its row.
   waits, and `stopRun`, `answerStage` and `sendStageInput` that take a child run's id.
 - **Needs:** 7g2.
 - **Tests:** the stub suite, with cases for a run that starts a child run, a repeat that starts another child run, a
-  waiting child answered by its id, a stop by a child run's id, the 409 `gate_unverified` and `answer_open` false for a
+  waiting child answered by its id, a stop by a child run's id and by a passed child's id (409 `not_running`), the 409 `gate_unverified` and `answer_open` false for a
   waiting `uses` stage, and the `child_run` reason of `cannot_resume` for a running child run's id, ahead of
   `not_halted`. The cases for the real server are skipped against it, each skip naming 7h2.
 - **Demo:** `curl` on the stub answers a gate of a child run by its id.
@@ -1960,21 +1966,24 @@ for the number of rules or tests in its row.
   `params` without `goal`); `scope` on a project root, a user root and a root with no file; `checkWorkflow` of an unsaved text, where a
   user-place root reaches user and shipped workflows and not a project one, a text whose `name` is not the root, checked
   at the place the project-first lookup finds, and a root with no file and a text under a name found nowhere, each
-  checked as a project file; `getRun` of a child run after the parent ends, and of a `child_run` whose folder was
+  checked as a project file; `checkWorkflow` in a session with no project, where a `uses` value that names only a
+  working-folder file is `USES_TARGET_MISSING`; `getRun` of a child run after the parent ends, and of a `child_run` whose folder was
   discarded (404); `GET /api/runs/{child}/workflow` answering `changed` false, then true after the used workflow is
   edited.
 - **Demo:** `curl` on a run served by `flow view` shows a `uses` stage, its `child_run` and the child run.
 
 ### 7h2: The real server acts on child runs
 
-- **Adds:** the lift of 7a's refusal on `startRun`, a child run counted as started by the server that started the run at the top, `stopRun`, `answerStage` and
+- **Adds:** the lift of 7a's refusal on `startRun` and `resumeRun`, a child run counted as started by the server that started the run at the top, `stopRun`, `answerStage` and
   `sendStageInput` by a child run's id, the 409 `gate_unverified` and `answer_open` false of a waiting `uses` stage, and
   the 409 `cannot_resume` reason `child_run`.
 - **Needs:** 7g3, 7h.
 - **Tests:** the cases of 7g3 against the real server, with their skips removed; a
   child run that waits and is answered by its id; typed input sent to a child stage by its id; `answerStage` on a
   waiting `uses` stage (409 `gate_unverified`); a stop by a child run's id; an answer by a child run's id to a server
-  that did not start the run at the top (403 `not_this_server`); a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`).
+  that did not start the run at the top (403 `not_this_server`); a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`); `resumeRun` of a halted parent, which starts a child
+  run from its first stage, reads the used workflow again and is not `workflow_changed` after an edit to it; a stop by
+  the id of a passed child (409 `not_running`).
 - **Demo:** `curl` answers a gate of a child run by its id on a run served by `flow view`.
 
 ### 7i: The Workflow stage in the Designer
@@ -1999,7 +2008,7 @@ for the number of rules or tests in its row.
 - **Needs:** 7i.
 - **Tests:** Playwright: an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input`
   stage; `halt` alone for `on_exhausted` on a Workflow stage that reaches a `human_review` stage; the `<n> stages` of the
-  node; open a Library entry and a project workflow from the node. Real screenshots of the node, light and dark, go in the
+  node; open a Library entry, a project workflow and a user workflow from the node. Real screenshots of the node, light and dark, go in the
   pull request.
 - **Demo:** you can draw a loop over a Workflow stage and open the used workflow from its node.
 
@@ -2023,8 +2032,8 @@ for the number of rules or tests in its row.
   Markdown guide and in `tools/build-user-guide/html_workflow_edits.py`, and
   `docs/guides/your-first-workflow.md` (the slice list and the reuse line). It updates `cli/README.md`, `workflow-engine/README.md` (the `BUILD_SLICE`
   paragraph), adds the canvas guide
-  screenshots, and removes the `preview-slice-7` feature and the stub setting, so the release-binary test asserts the
-  slice 7 build. It adds a line under `### Added` in `[Unreleased]` of `CHANGELOG.md` that says reuse is supported, and removes the design-docs line and its `### Changed` heading.
+  screenshots, and removes the `preview-slice-7` feature, the stub setting and the CI steps that use them, so the release-binary test asserts the
+  slice 7 build. It adds a line under `### Added` in `[Unreleased]` of `CHANGELOG.md` that says reuse is supported, and removes the design-docs line, and its `### Changed` heading when no other line is under it.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs`, `workflow-canvas/api/library.json` and
   the stub's `library.ts` are re-checked. The `waits` text of a row keeps only the capabilities the build lacks, such as the
   conditions and per-item stages of slice 12. A row turns ready only when its text checks clean. No shipped text holds a `uses` stage in slice 7, so the

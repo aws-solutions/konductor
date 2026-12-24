@@ -1477,8 +1477,10 @@ child. Its `workflow_hash` and `scope` are those of its own file.
 - **A dead owner.** A reader that settles a run whose owner is dead settles each of its `running` or `waiting` child runs
   first, deepest first, by the same rules, and then the run. A `uses` stage that was `running` or `waiting` is `blocked`
   with `SESSION_FAILED`, as any stage is, and the sweep ends the session groups that the child runs recorded.
-- **Stop.** A stop request for a child run is written to the run at the top, so `flow stop <child-id>` writes the
-  `stop` file into the folder of the run at the top and exits as it does for that run, and every run of the tree reads the request
+- **Stop.** A stop request for a child run is written to the run at the top, so `flow stop <child-id>` of a live
+  child run writes the `stop` file into the folder of the run at the top and exits as it does for that run. A child run
+  that is not `running` or `waiting` answers as any ended run (`flow stop` exits 1, `stopRun` answers 409
+  `not_running`), and every run of the tree reads the request
   of the run at the top. The stage of the child that was running or waiting is `blocked` with `STOPPED`, the child run is `halted`,
   the `uses` stage is `blocked` with `STOPPED`, and the run halts as for any stop.
 - **Folders kept.** The rule that keeps `stages/` for the newest 20 runs counts a run at the top and its child runs as one
@@ -1951,7 +1953,8 @@ needs the changes below.
   `trust_required`, `already_running`, `harness_unavailable`. `trust_pending` and `trust_declined` (contract 1.29.0) come
   at the same step as `trust_required` and take its place when `flow view` asks a person. With no workflow open,
   `no_workflow_open` comes before all three (contract 1.30.0), so nothing is asked and nothing is trusted.
-- **Diagnostics.** A key of a later slice reports `NOT_SUPPORTED_BY_THIS_BUILD`, not `UNKNOWN_KEY`. `DiagnosticCode`
+- **Diagnostics.** A key of a later slice that the build's key table lists reports `NOT_SUPPORTED_BY_THIS_BUILD`, not
+  `UNKNOWN_KEY`. `DiagnosticCode`
   gains the [codes this design adds](#diagnostics-and-codes), and the shared names and meanings stay.
 - **Evolution sentence.** The sentence "a later version only adds" is amended. This change makes `format` required,
   narrows `version` and drops the string form of `intent`, and none of those is an addition. The same change says
