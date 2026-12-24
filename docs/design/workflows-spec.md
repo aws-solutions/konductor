@@ -1323,6 +1323,7 @@ intent:
 stages:
   - name: write
     agent: k-developer
+    prompt: Write the feature. On pass 2 or later, read REVIEW.md and fix what it says.
     outputs: { code: src/feature.py }
   - name: check
     uses: review-code
@@ -1372,9 +1373,9 @@ stages:
   `library/<name>` is always the shipped one. So a workflow outside a repository never runs a file of the repository,
   which has no trust of its own (D145). A name that matches no workflow the file may reach, or a Library row that is
   planned, is `USES_TARGET_MISSING`, at the `uses` value.
-- **A used workflow checks clean.** `flow check` checks each used workflow, as the build checks any file. If it has a
-  diagnostic, the parent has `USES_TARGET_INVALID` at the `uses` value, and the message names the used workflow, the
-  code of its first diagnostic by position and the line, and no value from it. Each distinct used workflow is read and
+- **A used workflow checks clean.** `flow check` checks each used workflow, as the build checks any file. If it has an
+  error diagnostic, the parent has `USES_TARGET_INVALID` at the `uses` value, and the message names the used workflow, the
+  code of its first error by position and the line, and no value from it. Each distinct used workflow is read and
   checked once.
 - **One `USES_` code for a stage.** A stage reports `USES_CYCLE`, else `USES_TARGET_MISSING`, else `USES_TOO_DEEP`, else
   `USES_TARGET_INVALID`. It counts 1 in the worst case, and the `with` key rule (a param of the used workflow, not
@@ -1500,7 +1501,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 
 - The Designer adds a stage of the kind Workflow. It offers the workflows that the root file may reach by [the name rule](#reuse-keys), other than itself (as
   `listWorkflows` and `listLibrary` give them, with the entries of `scope` project left out for a root in the user
-  place; a user workflow that a project file of the same name hides is not offered there and is written in the YAML
+  place, and no planned Library row; a user workflow that a project file of the same name hides is not offered there and is written in the YAML
   instead), writes `library/<name>` for a Library entry, and shows the used workflow's
   outcome, its stage count and its params. A param of the used workflow has a row for its `with` value, and a param the
   parent also declares says that it passes through. A row left empty writes no entry, and a stage with no entry writes no `with`.
@@ -1516,7 +1517,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 - The canvas API contract takes two minor versions, the first for the keys and the four codes and the second for the
   rest. It carries:
   - the keys `uses` and `with` on the stage, and the stage kind `uses` in `StageKind`;
-  - the `stage_fields` entry of `uses`, with `name`, `uses` of type `name` with a pattern that also allows a `library/` prefix, and `outcome`, and `with`
+  - the `stage_fields` entry of `uses`, with `name`, `uses` of type `name` with a pattern that also allows a `library/` prefix and `max_length` 72, and `outcome`, and `with`
     left to the `used` view, sent only by a server whose build reads slice 7;
   - a `used` view on a stage, `{ name, scope, outcome, stage_count, params }` or `null` when the server cannot read the
     used workflow, where `scope` is `project`, `user` or `library` and each param is `{ name, required, default }`;
@@ -1563,7 +1564,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
 | `USES_TARGET_INVALID` | diagnostic   | The used workflow has a diagnostic                                       |
 | `USES_CYCLE`          | diagnostic   | A chain of `uses` from the checked file returns to a workflow on it      |
 | `USES_TOO_DEEP`       | diagnostic   | A chain of `uses` has more than 3 levels below the workflow that is run |
-| `CHILD_FAILED`        | stage reason | The child run halted at a stage that a loop would repeat, or exhausted a loop, or whose own child run failed |
+| `CHILD_FAILED`        | stage reason | The child run halted, no blocked stage of it has a reason that halts at once, and the first has a reason that a loop repeats |
 
 Reuse adds no exit code. A halted run, a child run's failure included, exits 1.
 

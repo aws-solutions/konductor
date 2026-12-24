@@ -1720,9 +1720,9 @@ build with the feature, and the release-binary test asserts the build slice of 5
 - **Tests:** functional, on the fake harness: a parent and a child that pass, with the `with` value and a pass-through
   param in the child's prompt; a grandchild that passes; each row of the mapping table (a missing result, a failed check
   that ran, a check that cannot start, a rejected review, an exhausted loop in the child, `SESSION_FAILED`,
-  `STOPPED`, `NEEDS_PERSON`), and the `detail` line of each; a grandchild whose check cannot start, which halts the
+  `NEEDS_PERSON`; `STOPPED` is in 7e2), and the `detail` line of each; a grandchild whose check cannot start, which halts the
   parent with no repeat; a child run whose folder cannot be written, which blocks the stage with `SESSION_FAILED`; a
-  a `with` reference to a parent param that has no value, which gives the child the empty string over its default; a used workflow edited during the run, which leaves the child on the loaded bytes; the stage's `outcome`, which
+  `with` reference to a parent param that has no value, which gives the child the empty string over its default; a used workflow edited during the run, which leaves the child on the loaded bytes; the stage's `outcome`, which
   the child's prompts do not hold; a child with an exhausted `continue` tail and a later stage blocked with `SESSION_FAILED`,
   which gives `SESSION_FAILED` and no repeat; a grandchild that fails, which gives `CHILD_FAILED` on the child's `uses`
   stage and again on the parent's; a declared output that the child did not leave (`OUTPUT_MISSING`) and a `done_when`
@@ -1751,7 +1751,8 @@ build with the feature, and the release-binary test asserts the build slice of 5
 - **Needs:** 7e1.
 - **Tests:** functional, on the fake harness: a gate in the child, with the child, the `uses` stage and the run `waiting`
   and then `running` again, with `wait_ends_at` kept, and a log that lags by one mirror event, whether it lacks the `waiting` or the `running` one; a gate in a grandchild; a stop during a child
-  session, one asked by the id of the child (`flow stop <child-id>` exits 0) and one during a wait; an owner killed while a grandchild runs, with each
+  session, one asked by the id of the child (`flow stop <child-id>` exits 0) and one during a wait, each giving `STOPPED` on
+  the `uses` stage by the mapping table; an owner killed while a grandchild runs, with each
   run settled and each session group swept; a reader that finds the lock held by the run at the top and does not settle
   the child; checks of a parent and a child that share the hour, and a gate wait that does not count; 21 runs with child runs among them, which keep `stages/` of the newest 20 trees, a tree removed whole, and a top run with 21 child runs that loses no record of its own tree.
 - **Demo:** a test stops a parent from the id of its child run and reads both runs `halted`.
@@ -1775,7 +1776,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
   starts a child run, a repeat that starts another, a child that waits, and `stopRun`, `answerStage` and `sendStageInput` that take a
   child run's id. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses `uses` as an unknown kind
   moves to `run`. The `used` view is `{ name, scope, outcome, stage_count, params }`, and the `stage_fields` entry of `uses`
-  has `name`, `uses` of type `name` with a pattern that also allows a `library/` prefix, and `outcome`, with `with` left to the `used` view, sent only when the
+  has `name`, `uses` of type `name` with a pattern that also allows a `library/` prefix and `max_length` 72, and `outcome`, with `with` left to the `used` view, sent only when the
   build reads slice 7.
 - **Needs:** 7b, 7c.
 - **Tests:** `npm run api:lint`, the drift test and the stub suite, with cases for a run whose `uses` stage has a `child_run`
@@ -1808,7 +1809,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
 - **Needs:** 7g, 7h.
 - **Tests:** Playwright: add a Workflow stage, pick a workflow, fill and clear a `with` row and read the saved file, change
   the kind and see the keys clear, change it and answer no to the question and see the keys kept, open a Library entry and a project workflow from the node, the pass-through note, a user workflow that a project
-  file of the same name hides, which the picker does not offer for a user-place root, the `<n> stages` of the node, a picker
+  file of the same name hides, which the picker does not offer for a user-place root, a planned Library row that the picker does not offer, the `<n> stages` of the node, a picker
   that leaves out project entries and the root itself for a root in the user place, and an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input` stage. Real screenshots of the
   Designer and the node, light and dark, go in the pull request.
 - **Demo:** you can draw a Workflow stage in the canvas and read the YAML it writes.
