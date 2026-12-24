@@ -1919,7 +1919,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses` and `with` cases, in the contract minor
   version that 7a1 opens, with no release cut between them (the rows describe the engine, which is why 7b needs 7a7, and the stub reads them in 7b2 and 7b3); and the
   `STUB_BUILD=7` paragraph and the `preview-slice-7` line for the `WC_SERVER_BIN` suite in `workflow-canvas/README.md`.
-  `workflow-canvas/stub-api/core/keys.test.ts` gets the skip list.
+  `workflow-canvas/stub-api/core/keys.test.ts` asserts the skip list `3b` at the stub's released build and `3b`, 6 at
+  `STUB_BUILD` 7.
 - **Needs:** 7a7.
 - **Tests:** the drift test, `npm run api:lint` with a schema case for the amended `LOOP_TOO_LONG` row, the
   `openapi.test.ts` cases for the version paragraph and for each key listed once, and `keys.test.ts`.
@@ -2293,7 +2294,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   graph node for the stage that names its `uses` value, which 7i3 gives its mark, outcome and stage count. The
   Designer keeps every other byte of the file when it writes the keys and writes no key for a control the user leaves
   alone. The canvas cases that use `uses` as an unknown kind move to `run` (`DesignView.test.tsx`,
-  `edit-reducer.test.ts` and `build-graph.test.ts`).
+  `edit-reducer.test.ts` and `build-graph.test.ts`). `workflow-canvas/src/designer-view/ComponentsTray.test.tsx` gains
+  the Workflow kind in the tray, and `workflow-canvas/test-support/field-rules-contract.test.ts` and
+  `workflow-canvas/test-support/workflow-extras-contract.test.ts` read `uses` as a kind the page draws.
 - **Needs:** 7g, 7h.
 - **Tests:** Playwright: add a Workflow stage, pick a workflow and read the saved file; pick a Library entry and read
   `uses: library/<name>` in the saved file; change the kind and see the keys clear, and answer no to the question and
@@ -2365,7 +2368,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 ### 7k: The release build
 
 - **Adds:** `BUILD_SLICE` moves to 7 in the engine and the stub, with the skipped slices that the build needs at that
-  point (3b, and 6 when slice 6 has not shipped). It updates the `BUILD_SLICE` paragraph of `workflow-engine/README.md`,
+  point (3b, and 6 when slice 6 has not shipped). `workflow-engine/core/tests/keys.rs` and `workflow-canvas/stub-api/core/keys.test.ts`
+  assert slice 7 and that skip list with no feature or setting, and drop the variants that 7a and 7b added. It updates the `BUILD_SLICE` paragraph of `workflow-engine/README.md`,
   removes the `STUB_BUILD=7` paragraph and the
   `preview-slice-7` line from `workflow-canvas/README.md`, takes the next contract patch version with a paragraph that
   says it changes descriptions only and that the server of this version reads the reuse keys of slice 7, with its
