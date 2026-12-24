@@ -1,0 +1,13 @@
+format: konductor/1
+version: 0.1.0
+intent:
+  outcome: A gate case.
+stages:
+  - name: solo
+    human_review: Look.
+    on_fail: solo
+  - name: first
+    human_review: Look.
+  - name: second
+    human_review: Look again.
+    on_fail: first
