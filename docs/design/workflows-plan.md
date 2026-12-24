@@ -1630,7 +1630,8 @@ the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the s
 is one rule group of the spec, with the tests that name it, and it is one pull request a reviewer can read in one
 sitting. Five things may cross a layer: moving an existing test case that the step would break, a guard that keeps
 another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior,
-the stub constants, the served entries and the contract examples that a test compares with each other, and the CI lines that build with the step's
+the stub constants, the served entries, the contract examples and the contract's key rows that a test compares with
+each other, and the CI lines that build with the step's
 feature.
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
 touches more than one layer; its guides are 7k2, in the same release. A step that breaks the rule is split.
@@ -1640,7 +1641,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | Step | Layer          | Rule group                                                                                    |
 | ---- | -------------- | --------------------------------------------------------------------------------------------- |
 | 7a   | engine         | Reuse keys, one file: the kind and the keys of a `uses` stage; the prompt listing, `flow show`, the view, the `flow run` refusal |
-| 7a1  | engine         | Reuse keys, one file: `with` and the loop keys                                                               |
+| 7a1  | engine, contract | Reuse keys, one file: `with` and the loop keys                                                               |
 | 7a2  | engine         | Reuse keys, reach: where a name resolves, which file it finds, checks clean, cycles and depth |
 | 7a3  | engine         | Reuse keys, the used workflow: the `with` keys and the child params                              |
 | 7a4  | server         | Reuse keys, one file: the real server's refusals of a `uses` file                                |
