@@ -238,14 +238,15 @@ canvas step that changes one of them changes this list.
 - **The history list, the stage detail, the progress strip and the console pane are part of the Run view.** The console
   has lines to show only when the server serves events, which a real server does after [1h](#1h-run-events), and then
   only for Kiro, because the `claude -p` json output has no live lines.
-- **Keys the page reads, and keys it does not use yet.** The contract is at 1.39.0. Version 1.28.0 (#296) added `kiro-cli-acp` and `claude-acp` to
+- **Keys the page reads, and keys it does not use yet.** The contract is at 1.40.0. Version 1.28.0 (#296) added `kiro-cli-acp` and `claude-acp` to
   `Harness`, 1.29.0 (#640) the wait of `startRun` while `flow view` asks a person for trust and the codes `trust_pending`
   and `trust_declined`, 1.30.0 (#637) the code `no_workflow_open` and a session with no `root`, 1.31.0 (#656) a `detail` on a blocked stage
   and on the `stage_state` event that blocks it, 1.32.0 (#658) `params` on a run read through `getRun`, 1.33.0 (#663) a `startRun` of the `library/<name>` of a ready
   Library entry, run as it ships, with the session capability `startLibraryRun`, 1.34.0 (#665) `resumeRun`, 1.36.0 and 1.37.0 (#643) the stage key
   `typed_input` and `sendStageInput`, 1.38.0 (#650) `getStageOutput` and `output_bytes`, 1.38.1 (#681) description changes only, and 1.39.0
   (#678) `trusted` and `can_ask_trust` on every workflow document, an optional `reason` on `trust_required` and `trust_declined`, a `fix`
-  on `trust_declined`, and no 10 second pause for the same bytes after a question that timed out (see the spec's Later versions). The page reads `trusted` and `can_ask_trust` so that its trust dialog can open on Run without waiting for
+  on `trust_declined`, and no 10 second pause for the same bytes after a question that timed out, and 1.40.0 the loops of
+  slice 4 (see the spec's Later versions). The page reads `trusted` and `can_ask_trust` so that its trust dialog can open on Run without waiting for
   the answer of `startRun` (D140). Both sides are on the integration branch: the server (#678) and the page (#679). Since 1.11.0 it has the library list,
   entry and copy operations, and since 1.12.0 an optional `name` on `POST /api/run`, so a stale page can show the
   workflow it names before anything starts. It reads `outputs`, typed params, `done_when` and `intent.accept[].run`
@@ -1148,10 +1149,10 @@ A failed stage can send the run back to an earlier stage, with a limit. The rule
 engine (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The
 engine key and the canvas control reach a user in the same release (D13). 4a adds a cargo feature, `preview-slice-4`, to
 the core crate. The adapters crate and the CLI crate forward it. With the feature on, the build slice is 4 and 3b stays
-skipped. The stub takes the same setting from the environment variable `KONDUCTOR_BUILD_SLICE`, read only by its test
-harness. Tests, demos and CI jobs of 4a to 4e build with the feature, and no release build enables it. A test on the
-release binary, run in CI before 4f, asserts that its build slice is 3a. 4a rewrites the doc comment of `check_text`
-that says no later slice can be checked.
+skipped. The stub takes the same setting from the environment variable `KONDUCTOR_BUILD_SLICE`, which only the test
+harnesses set: the stub suite, and from 4e the stub that Playwright starts. Tests, demos and CI jobs of 4a to 4e build
+with the feature, and no release build enables it. A test on the release binary, run in CI before 4f, asserts that its
+build slice is 3a. 4a rewrites the doc comment of `check_text` that says no later slice can be checked.
 
 Both files order slice 3b before 4, so raising the constant to 4 would also honor the 3b keys, which no engine or canvas
 control serves. 4a adds a list of slices that a build skips, holding 3b, to both files. A key is honored when its slice
@@ -1164,7 +1165,7 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
   output view.
 - **API rows:** `getWorkflow`, `saveWorkflow` and `checkWorkflow` carry the keys and the three diagnostics. `getRun`
   carries `iteration` and `passes`. `getRunEvents` carries `loop_repeat`. `getStageOutput` takes `iteration`. The
-  contract (`workflow-canvas/api/openapi.yaml`) takes the next minor version.
+  contract (`workflow-canvas/api/openapi.yaml`) takes version 1.40.0.
 - **Tests:** per step below. The loop cases of the shared conformance files sit in their own folder, which both loaders
   check with the `preview-slice-4` feature on. They hold one file for each diagnostic and one valid loop file.
 
@@ -1231,9 +1232,11 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
 - **Adds:** the contract version (with every amended passage listed in the spec's Loop canvas section), the stub
   validator with the three codes, the reason list of the contract, the stub run model with `iteration`, `passes`,
   `loop_repeat`, the reason `LOOP_EXHAUSTED` and the `getStageOutput` parameter with its 400 for a bad `iteration` and the `stageOutputIteration` capability, and
-  the same on the real server. The `diagnostics` example in `openapi.yaml` that uses `on_fail` moves to a key that stays
-  unsupported. The stub reads `KONDUCTOR_BUILD_SLICE` in its test harness only, and its tests check the loop corpus
-  folder, which the Rust loader checks from 4a.
+  the same on the real server, whose served events take the `detail` and the outputs of their own pass (by stage and
+  `iteration`), not those of the stage's latest pass. The `diagnostics` example in `openapi.yaml` that uses `on_fail` moves to a key that stays
+  unsupported. The stub suite sets `KONDUCTOR_BUILD_SLICE` for the stub, and its tests check the loop corpus
+  folder, which the Rust loader checks from 4a. The stub renders no stage prompt, so only the real server refuses a
+  prompt over 94208 bytes in a body.
 - **Needs:** 4a for the contract and the stub, and 4b and 4c for the real server.
 - **Tests:** `npm run api:lint`, the drift test, the stub suite against the stub and against the real server, and the
   shared conformance files against both loaders.
