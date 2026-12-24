@@ -1670,7 +1670,7 @@ the `flow` commands), the server (`workflow-engine/adapters/src/canvas/`), the s
 is one rule group of the spec, with the tests that name it, and it is one pull request a reviewer can read in one
 sitting. Five things may cross a layer: moving an existing test case that the step would break, a guard that keeps
 another layer refusing the behavior until its own step lands, the doc lines that describe the step's own behavior,
-the stub constants, the served entries, the contract examples and the contract's key rows that a test compares with
+the stub constants, the served entries (a check answer of the stub among them), the contract examples and the contract's key rows that a test compares with
 each other, with the contract version that holds them, and the CI lines that build with the step's
 feature.
 The release step, 7k, raises the build slice in the engine and the stub together (D13) and is the one step that
@@ -1859,7 +1859,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 ### 7a4: Cycles and depth
 
 - **Adds:** the codes `USES_CYCLE` and `USES_TOO_DEEP`, and one `USES_` code for a stage, in the order of the spec.
-  A cycle back to the root of a folder case is `USES_CYCLE` in both loaders. `workflow-engine/core/tests/codes.rs`
+  A cycle back to the root of a folder case is `USES_CYCLE` in the engine loader. `workflow-engine/core/tests/codes.rs`
   lists `USES_CYCLE` and `USES_TOO_DEEP` after the codes of 7a3, in spec order, each raised through a resolver-backed
   check, and the corpus gains a case for each rule.
 - **Needs:** 7a3.
@@ -1955,7 +1955,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   test builds its resolver from the case's `project/`, `user/` and `library/` folders, with a test-only Library from
   `library/`, finds `root.yml` as the project workflow `root`, and compares with `<case>/root.json`.
 - **Needs:** 7b.
-- **Tests:** the stub validator suite and the shared conformance files against both loaders.
+- **Tests:** the stub validator suite and the shared conformance files against both loaders, with a folder case
+  whose cycle goes back to `root.yml`, which is `USES_CYCLE` in the stub loader too.
 - **Demo:** the stub refuses and accepts the same one-file and `USES_` cases as `flow check`.
 
 ### 7b3: The stub reads the used workflow
