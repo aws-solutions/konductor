@@ -1934,7 +1934,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   sent only when the build reads slice 7. `CHILD_FAILED` joins `STAGE_REASONS`, which the drift test compares with the contract. The tests that compare a served `stage_fields` with that example keep only the kinds that the server under test serves
   at its build: `servedFields` in `workflow-canvas/stub-api/test-support/harness.ts`, used by
   `stub-api/http/workflow.test.ts`, and `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs`,
-  which drops the `uses` kind until 7h, as slice 5 did for the gate kinds. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
+  which drops the `uses` kind until 7h. 7g adds both filters: the code of slice 5 had the same two for the gate kinds,
+  and 5n removed them. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses
   `uses` as an unknown kind moves to `run`.
 - **Needs:** 7b, 7c.
 - **Tests:** `npm run api:lint`, the `openapi.test.ts` cases for `StageKind` with `uses`, for the version paragraph and
@@ -1947,7 +1948,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 - **Adds:** in the stub, `uses` in `Stage.kind` of `workflow-canvas/stub-api/core/model.ts` as a kind of its own, with
   `StageFields` taking it as an optional key, as it takes a gate kind, the `uses` entry of `STAGE_FIELDS` served at
-  `STUB_BUILD` 7, which `test-support/field-rules-contract.test.ts` and `test-support/workflow-extras-contract.test.ts`
+  `STUB_BUILD` 7, which `workflow-canvas/test-support/field-rules-contract.test.ts` and
+  `workflow-canvas/test-support/workflow-extras-contract.test.ts`
   read as a kind the page does not draw before 7i, the place rule of `checkWorkflow` (the root's place, the project-first lookup for another
   `name`, a project file for a root with no file), `scope` on a workflow document, the `used` view,
   `parent` and `child_run` on fixture runs read through `getRun` and `getRunEvents`, a `listRuns` that leaves out child
@@ -1976,7 +1978,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Adds:** `scope` on a workflow document, the lift of 7a's refusal on the workflow routes, the `used` view that 7a3
   builds, the `uses` entry of `stage_fields` served from `workflow-engine/core/src/view.rs` at build 7, with
   `contract_stage_fields` in `workflow-engine/adapters/tests/canvas/workflow.rs` keeping the `uses` kind of the contract
-  example under `preview-slice-7`, as it kept the gate kinds under `preview-slice-5`, `parent` and `child_run` in `getRun` and `getRunEvents`, the 404
+  example under `preview-slice-7`, `parent` and `child_run` in `getRun` and `getRunEvents`, the 404
   `no_output` for a `uses` stage, a `listRuns` that does not list a child run, the place of `checkWorkflow`, and `GET /api/runs/{id}/workflow` of a child
   run.
 - **Needs:** 7e6, 7f, 7g2.
