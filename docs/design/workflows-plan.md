@@ -199,7 +199,7 @@ flowchart LR
 | 7a2  | 7a1                                  | Cross-file reading is a step of its own, after the rules of one file.                                                                                          |
 | 7b   | 7a2                                  | The stub checks the files that the engine checks.                                                                                                              |
 | 7c   | 7a                                   | The state fields read the stage kind that 7a adds.                                                                                                             |
-| 7d   | 7a2                                  | The reach of a file is what 7a reads.                                                                                                                          |
+| 7d   | 7a2                                  | The reach of a file is what 7a2 reads.                                                                                                                          |
 | 7e   | 7c, 7d                               | The runner needs the state fields and the trust hash that covers the tree.                                                                                     |
 | 7e1  | 7e                                   | Repeats and the lift of the refusal need a child run that starts.                                                                                              |
 | 7e2  | 7e1                                  | Waiting, stop and the settle need a child run to act on.                                                                                                       |
@@ -1586,22 +1586,19 @@ build with the feature, and the release-binary test asserts the build slice of 5
   port decides what the call passes (slice 11b); outputs of a used workflow named by the parent in a reference (the parent declares the `outputs` it needs);
   editing a used workflow in place from the parent's canvas; a resume that continues a child run.
 
-### 7a: The feature, the key rows and the refusals
+### 7a: The feature and the key rows
 
 - **Adds:** the `preview-slice-7` feature and its skipped-slice list; the keys `stages[].with` and `stages[].with.<name>`
-  in the key table and in `keys::find` (tag 7, a sub-key takes its parent's tag, as `outputs.<name>` does). `flow run` of a file with a
-  `uses` stage exits 64, `startRun` answers 422 `not_available` (a preview-only answer outside the contract, checked after `invalid_workflow`), and the real server's workflow routes refuse a `uses`
-  file the same way, with the message "this build does not run used workflows here". The cases of
+  in the key table and in `keys::find` (tag 7, a sub-key takes its parent's tag, as `outputs.<name>` does). The cases of
   `workflow-engine/core/tests/codes.rs`, `workflow-canvas/stub-api/core/validator.test.ts` and
   `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key move to `run` for the stage-kind cases (a
-  case that lists `run` beside `uses` drops `uses`) and to `parallel` for the plain-key cases.
+  case that lists `run` beside `uses` drops `uses`) and to `runner_options` (slice 12) for the plain-key cases.
   `workflow-engine/core/tests/keys.rs` gets the two `with` rows. The corpus file
   `workflow-canvas/api/corpus/stage-kind-ambiguous.yml` and its `.json` move to `run` too.
 - **Needs:** 5n.
-- **Tests:** the one-slice-per-key test with the two `with` rows; the exit 64 of `flow run` and the 422 of `startRun`;
-  a build at slice 7 that reports `intent.writes`, `stages[].run` and `stages[].parallel` as unsupported; the moved
-  cases pass.
-- **Demo:** in a build with `preview-slice-7`, `flow run` of a file with a `uses` stage prints the refusal.
+- **Tests:** the one-slice-per-key test with the two `with` rows; a build at slice 7 that reports `intent.writes` and
+  `stages[].run` as unsupported; the moved cases pass.
+- **Demo:** a test lists `stages[].with` at slice 7 in a build with `preview-slice-7`.
 
 ### 7a1: The rules of one file
 
@@ -1609,6 +1606,9 @@ build with the feature, and the release-binary test asserts the build slice of 5
   references, and the loop rules for the kind (a `uses` stage as a tail and in a body), in the core types and in `flow check`
   and `flow show` output (`flow show` prints `uses` and `with` and does not expand the used workflow).
   `stage_prompt` lists a `uses` stage as `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`.
+  `flow run` of a file with a `uses` stage exits 64, `startRun` answers 422 `not_available` (a preview-only answer
+  outside the contract, checked after `invalid_workflow`), and the real server's workflow routes refuse a `uses` file
+  the same way, with the message "this build does not run used workflows here".
 - **Needs:** 7a.
 - **Tests:** unit, one for each rule, each with its position:
   - stage kind: `uses` with `agent` (`STAGE_KIND_AMBIGUOUS`), a number (`WRONG_TYPE`), `a/b`, `Library/x` and a name with
@@ -1618,7 +1618,8 @@ build with the feature, and the release-binary test asserts the build slice of 5
   - `with`: a list, a number value (`WRONG_TYPE`), a value of 4096 and of 4097 characters, a value with a line feed or a
     zero-width space, a lone reference (clean), a reference with text around it, an unknown reference, a reference to a
     later stage's output and one to this stage's own output (`INVALID_VALUE`), and a `\{` escape (clean);
-  - `flow show` of a file with a `uses` stage prints `uses` and `with` and no expansion.
+  - `flow show` of a file with a `uses` stage prints `uses` and `with` and no expansion;
+  - the exit 64 of `flow run` and the 422 of `startRun`.
 - **Demo:** `flow check` says ok on a file with a `uses` stage whose target it does not read, and prints a code on each
   broken file.
 
@@ -1654,8 +1655,9 @@ build with the feature, and the release-binary test asserts the build slice of 5
 
 ### 7b: The stub validator
 
-- **Adds:** the rules of 7a1 and 7a2 in `workflow-canvas/stub-api/core`, the two `with` rows in `stub-api/core/keys.ts` and in the
-  key table of `workflow-canvas/api/openapi.yaml` (the slice 7 row of its reserved-keys table), the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when the
+- **Adds:** the rules of 7a1 and 7a2 in `workflow-canvas/stub-api/core`, the two `with` rows in `stub-api/core/keys.ts` and, for the drift test, in the key table of
+  `workflow-canvas/api/openapi.yaml` with the slice 7 row of its reserved-keys table and the four diagnostic codes, under a
+  contract minor version, the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when the
   build parameter is 7, a resolver over the stub's own workflow store and the
   Library, the corpus check against the stub loader and the build parameter (read only by its test harness).
 - **Needs:** 7a2.
@@ -1695,7 +1697,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
 ### 7e: The runner starts a child run
 
 - **Adds:** the start refusals over every workflow reached (an agent that is not installed, an unreadable tool
-  configuration file, a prompt or a param over its limit), the child run's reservation, its kept `workflow.yml` and
+  configuration file, a prompt or a param over its limit, a required param with no value), the child run's reservation, its kept `workflow.yml` and
   `params.json` from the loaded bytes, `parent`, `child_run` before the first child stage, the params and `with` values,
   the baseline of the stage's outputs, and the end of the child run mapped to the stage by the table with its `detail`
   line. The refusal of 7a stays on `flow run`, so the tests call the runner below it.
@@ -1721,7 +1723,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
 - **Tests:** functional, on the fake harness: a parent loop that repeats the child twice and leaves two child runs on
   disk, with `CHILD_FAILED` repeating under `on_fail` and at the last pass with `halt` and with `continue`; no repeat
   lines in a child stage; a session of a child run that times out, which gives `TIMEOUT` on the `uses` stage; the console
-  and script names; a `flow run` with no terminal and a gate two levels down, which exits 64 with the path, and the same
+  and script names; a parent `on_fail` over a child whose check could not start, which halts with no second child run; a `flow run` with no terminal and a gate two levels down, which exits 64 with the path, and the same
   on the fake harness, which does not.
 - **Demo:** in a build with `preview-slice-7`, `flow run ship-feature` runs the used workflow.
 
@@ -1750,7 +1752,8 @@ build with the feature, and the release-binary test asserts the build slice of 5
 
 ### 7g: Contract and stub run model
 
-- **Adds:** the contract version with the passages listed in the spec's Reuse canvas section, the `used` view, the
+- **Adds:** the contract version with the passages listed in the spec's Reuse canvas section, the rest of what the
+  spec lists (7b takes a minor version for the key rows and the four diagnostics, and 7g takes the next one), the `used` view, the
   stage kind `uses` and its `stage_fields` entry, `parent`, `child_run`, `CHILD_FAILED`, the `child_run` reason of
   `cannot_resume`, the 404 `no_output` of a `uses` stage, the diagnostics, and the stub run model: a `uses` stage that
   starts a child run, a repeat that starts another, a child that waits, and `stopRun`, `answerStage` and `sendStageInput` that take a

@@ -1284,7 +1284,7 @@ run exits 1.
 
 A `uses` stage runs another workflow as one stage. The workflow it names is the **used workflow**, and its run is a
 **child run** of the run that holds the stage. A team writes a review once and calls it from each workflow that needs
-it (D144). A build that does not read slice 7 reports `NOT_SUPPORTED_BY_THIS_BUILD` for each key below. A key only adds (D20),
+it (D144). A build from step 7a of the plan that does not read slice 7 reports `NOT_SUPPORTED_BY_THIS_BUILD` for each key below, and an earlier build reports `with` as `UNKNOWN_KEY`. A key only adds (D20),
 and the canvas edits each key with a control in the same slice (D13). Both keys carry the tag `7`, because they ship
 together.
 
@@ -1336,7 +1336,8 @@ stages:
   one (`STAGE_KIND_AMBIGUOUS`). A value that is not a string is `WRONG_TYPE`. A string that is neither a name nor
   `library/` and a name is `INVALID_NAME`.
 - **Keys a `uses` stage takes.** `name`, `uses`, `with`, `outcome`, `outputs`, `done_when` and the loop keys. The `outcome` is shown with the stage in
-  the canvas and is not passed to the child. The stage
+  the canvas and is not passed to the child. The runner knows whether a child's `CHECK_FAILED` came from a check that could not
+  start from the child run's own end in the process, which its state does not record. The stage
   starts no session of its own, so `prompt`, `prompt_file` and `typed_input` are `INVALID_VALUE` at the key's value. `with`
   on a stage that has no `uses` is `INVALID_VALUE` at its value. `outputs` and `done_when` follow the rules of an agent
   stage: the evidence rule of [Stage result](#stage-result) holds for the declared outputs, and the `done_when` checks of
@@ -1353,7 +1354,7 @@ stages:
   the parent declares takes the value the parent has for it, given or by its default. A parent param with neither passes nothing, and the
   child's own default applies. A `with` entry wins
   over it. A param of the used workflow that is `required`, has no default, has no `with` entry and has no same-name
-  parent param is `INVALID_VALUE` at the `uses` value, and the message names it.
+  parent param that is `required` or has a default is `INVALID_VALUE` at the `uses` value, and the message names it.
 - **Where a name resolves.** A bare name resolves as in [Where workflows live](#where-workflows-live), from the place of
   the file that holds the stage and then farther from the project. A project file reaches project, user and shipped
   workflows. A user file reaches user and shipped workflows. A shipped workflow reaches shipped workflows only. The
@@ -1500,7 +1501,7 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   `CHILD_FAILED` shows one plain sentence and its `detail`.
 - The canvas API contract takes the next minor version. It carries:
   - the keys `uses` and `with` on the stage, and the stage kind `uses` in `StageKind`;
-  - the `stage_fields` entry of `uses`, with `name`, `uses` as a name that allows `library/`, and `outcome`, and `with`
+  - the `stage_fields` entry of `uses`, with `name`, `uses` of type `name` with a pattern that also allows a `library/` prefix, and `outcome`, and `with`
     left to the `used` view, sent only by a server whose build reads slice 7;
   - a `used` view on a stage, `{ name, scope, outcome, stage_count, params }` or `null` when the server cannot read the
     used workflow, where `scope` is `project`, `user` or `library` and each param is `{ name, required, default }`;

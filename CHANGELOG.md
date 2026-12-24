@@ -19,7 +19,7 @@ reference.
 
 ### Changed
 
-- Design docs specify workflow reuse (`uses`, `with`). This build reports the keys as `NOT_SUPPORTED_BY_THIS_BUILD`.
+- Design docs specify workflow reuse (`uses`, `with`). This build does not run them.
 
 ## [2.2.1] - 2026-12-17
 
