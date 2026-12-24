@@ -31,8 +31,8 @@ defaults to the file name without `.yml` and must equal it when present (`NAME_M
 
 - YAML 1.2 core schema, exactly one document. Only `true` and `false` are booleans. Anchors, aliases, merge keys, tags,
   a second document and non-scalar keys are `YAML_UNSUPPORTED`. The root and every stage must be mappings
-  (`NOT_A_MAPPING`). A key twice in one mapping is `DUPLICATE_KEY`, never "last one wins". A key that no slice plans is
-  `UNKNOWN_KEY`.
+  (`NOT_A_MAPPING`). A key twice in one mapping is `DUPLICATE_KEY`, never "last one wins". A key that the key table does not list is
+  `UNKNOWN_KEY` ([Keys](#keys)).
 - A path is one or more segments joined by `/`. A segment is not empty, not `.` and not `..`. The path has no `\`, no
   control character (U+0000 to U+001F and U+007F to U+009F), does not start with `/`, and does not start with a drive
   letter and a colon such as `C:`. A trailing `/` is an empty segment, so it is not allowed. Case is kept as written.
@@ -1403,7 +1403,7 @@ stages:
   used workflow is not checked further, and the stage counts as the rule above says. A workflow is told apart by its place
   and name. A chain of `uses` has at most 3 levels below the checked file, so a stage whose used workflow
   already has a chain of 3 or more levels below it is `USES_TOO_DEEP`, at its `uses` value. A level counts only a target that resolves.
-- **A run has a worst case, with its children.** The worst case of [Loops](#load-rules) counts a `uses` stage as the worst
+- **A run has a worst case, with its children.** The worst case of [Load rules](#load-rules) counts a `uses` stage as the worst
   case of its used workflow: that file's own sum, its own `uses` stages included. Inside a body it is multiplied by the
   `max_iterations` of the loop, as an agent stage is. A total over 100
   sessions is `LOOP_TOO_LONG`, at the `uses` value of the stage that takes it over, so a tree of runs is held to the
@@ -1463,7 +1463,8 @@ A repeat of a `uses` stage starts another child run from its first stage, and th
   runs share the one hour of [Limits](#limits), counted from the start of the run at the top and not counting the time a
   gate waits.
 - **Console and scripts.** The terminal shows a child's stage as `<stage>/<child stage>`, and each deeper level adds
-  one more part. The fake harness takes the entry for that stage from the script under the same key, so two used
+  one more part. The fake harness takes the entry for that stage from the script under the key `<stage>/<child stage>`, with
+  one more part for each level, so two used
   workflows with a stage of one name need two entries. A list entry under a child key is taken in the order the tree
   reaches that stage, across child runs, for sessions and gates alike.
 
@@ -1479,8 +1480,10 @@ child. Its `workflow_hash` and `scope` are those of its own file.
   pass in `passes` of a stage in a body also has `child_run`. A reader takes a missing `child_run` as `null`.
 - **Events.** There is no event type of its own. The `stage_state` events of a `uses` stage carry `child_run` from its
   `running` event on, and the events of the child run are in its own log. A replay takes `child_run` from the state. Each change of a `uses` stage between `running` and `waiting` logs a
-  `stage_state` event with the `wait_ends_at` of the gate. The stage keeps `wait_ends_at` once it has waited, until a
-  loop reset clears it, as a gate does. A replay adds the `waiting` or `running` event that the state is ahead of.
+  `stage_state` event with the `wait_ends_at` of the gate. As for a gate, the stage keeps `wait_ends_at` once it has waited, until a loop
+  reset clears it, and not on a stage kept by a resume. A replay adds each `waiting` and `running` event that the state
+  is ahead of, in order, for the current pass only, and a missing `waiting` event only for a stage that has
+  `wait_ends_at`.
 - **The lock.** The workspace lock names the run at the top. A run is live when the lock names it or an ancestor of it,
   so every rule of [Run, stage and check states](#run-stage-and-check-states) and of [Stopping a run](#stopping-a-run)
   that asks whose lock it is reads a child run as held by the run at the top. Starting a child run takes no lock.
@@ -1502,7 +1505,8 @@ child. Its `workflow_hash` and `scope` are those of its own file.
   stage before the start is kept with its `child_run`, and a stage from the start on runs again. A `uses` stage that runs
   again starts a child run from its first stage, not a resume of the old child run, and the files the old one left are
   in the workspace as after any stage that did not pass. The used workflows are read again from their places, checked and
-  covered by the trust check of the resume, and a change to one is not `workflow_changed`, which is about the file of
+  covered by the trust check of the resume. A used workflow that fails its check at the resume gives the parent its `USES_`
+  or param diagnostic, and the resume answers 422 `invalid_workflow` with it at the step that checks the kept workflow, and a change to one is not `workflow_changed`, which is about the file of
   the old run. A kept `uses` stage points to the child run of the old run, whose `parent` names the old run. A child
   run's id is never resumed on its own: `resumeRun` answers 409 `cannot_resume` with the reason `child_run`, checked
   after the run is found (404) and before the state of the run, and no command of the terminal resumes a run.
@@ -1540,7 +1544,9 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   parent also declares says that it passes through. A row left empty writes no entry, and a stage with no entry writes no `with`.
   Changing the kind asks first, as for a gate, and clears the keys that the chosen kind does not take. The `on_fail` choice offers no
   target whose body holds a Workflow stage that reaches a `human_input` stage, and `on_exhausted` offers `halt` alone
-  for a Workflow stage that reaches a `human_review` stage.
+  for a Workflow stage that reaches a `human_review` stage. The picker does not offer a workflow with `asks_input` for a
+  stage in a body or with a loop, and says to take out `on_fail` first, as for Human input. Picking one with
+  `asks_review` for a stage with `on_exhausted: continue` asks first and sets `halt`.
 - The graph draws a Workflow stage with a stacked-layers mark, the used workflow's name, its outcome and `<n> stages`. The
   node's Open action opens the used workflow: a Library name in the Library preview, and a project or user name as the
   page opens any workflow of the project.
@@ -1580,7 +1586,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     `getRun`, the stop and dead-owner rules, `listRuns`, the `RunStage` rule that a waiting stage not of kind
     `unknown` has `instruction` (a waiting `uses` stage has none), the descriptions of `answer_open` and `wait_ends_at`,
     the `StageFields` description of which kinds a server sends,
-    the 409 description of `answerStage` (a waiting `uses` stage is
+    the order of the checks of `resumeRun`, where the check of the kept workflow reads the used workflows again and
+    answers 422 `invalid_workflow`, the 409 description of `answerStage` (a waiting `uses` stage is
     `gate_unverified`) and the slice 7 row of the reserved-keys table.
 - **Older programs.** A program from before the second version reads a run whose state holds `CHILD_FAILED` as unreadable, as it
   does for `STOPPED` (contract 1.17.13), and it ignores `parent` and `child_run`. A client reads `kind` first, because a

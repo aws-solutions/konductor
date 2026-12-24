@@ -1875,8 +1875,8 @@ stages:
   `uses` names a workflow, and `with` maps its params to text or to one reference. Why: a review written once should run
   in many workflows, and the loops, gates, checks and limits of the used workflow should work as written. Rules:
   [Reuse](workflows-spec.md#reuse-slice-7). Rejected: copying the used stages into the parent, which clashes on stage
-  names, check ids and params and changes what a loop body is; an `extends` key that merges two files, which is a layer
-  and belongs to slice 8; a `with` value built from a file an agent wrote, which would let one stage steer another;
+  names, check ids and params and changes what a loop body is; an `extends` key that merges two files, which is a layer,
+  as slice 8 adds; a `with` value built from a file an agent wrote, which would let one stage steer another;
   passing params by `with` alone, which makes the author of each parent write each param it already has under the
   same name; and a `for_each` or advisory form, which need the conditions and per-item stages of slice 12. Consequences: the state
   of a run gains `parent`, a stage gains `child_run`, the lock names the run at the top, a child run settles and stops

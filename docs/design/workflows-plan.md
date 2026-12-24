@@ -1668,8 +1668,9 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   stage as `name (uses <target>)`, with golden cases for it in `<earlier>` and `<later>`. `flow run` of a file with a
   `uses` stage exits 64, `startRun` answers 422 `not_available` (the code of a planned Library row, reused for a `uses`
   file until 7h2 lifts the refusal, checked after `invalid_workflow`), and the real server's workflow routes
-  (`getWorkflow`, `checkWorkflow` and `saveWorkflow`) refuse a `uses` file the same way until 7h lifts it, and
-  `resumeRun` refuses it until 7h2, a preview-only
+  (`checkWorkflow`, `saveWorkflow`, `openWorkflow` and `createWorkflow`, as 5a refused a gate file there) refuse a
+  `uses` file with no diagnostic the same way, 422 `not_available`, until 7h lifts it, and `resumeRun` refuses it until
+  7h2, a preview-only
   answer outside the contract, with the message "this build does not run used workflows here". This is one behavior, a
   `uses` file that checks and is refused at run, as 5a was for gates. The cases of
   `workflow-engine/core/tests/codes.rs` and `cli/konductor-rs/tests/flow_e2e.rs` that use `uses` as an unsupported key
@@ -1760,7 +1761,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   until 7g moves it, so the drift test counts each key once), and the four diagnostic codes, with the `LOOP_TOO_LONG` row (the used workflow's worst case in the
   sum, the position at the `uses` value) and the `WRONG_TYPE`, `INVALID_NAME` and `INVALID_VALUE` rows for the `uses`
   and `with` cases, under one contract minor version, and the skipped list of the stub (`3b`, and 6 when slice 6 has not shipped) when
-  `STUB_BUILD` is 7. It adds a resolver over the project store, then the user store, then the Library. The corpus
+  `STUB_BUILD` is 7. It adds a resolver from the place of the checked file and farther (a user root skips the project store),
+  over the project store, then the user store, then the Library. The corpus
   test runs every case of `corpus-uses` against the stub loader. `workflow-canvas/stub-api/core/keys.test.ts` gets the `with` and `with.<name>` rows and the skip list.
 - **Needs:** 7a3.
 - **Tests:** the stub validator suite, the drift test, `npm run api:lint` with a schema case for the amended
@@ -1882,7 +1884,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7e3.
 - **Tests:** functional, on the fake harness: a gate in the child, with the child, the `uses` stage and the run
   `waiting` and then `running` again, with `wait_ends_at` kept, and a log that lags by one mirror event, whether it lacks
-  the `waiting` or the `running` one; a gate in a grandchild; a loop reset that clears the `wait_ends_at` of a `uses`
+  the `waiting` or the `running` one, and one that lags by both; a gate in a grandchild; a loop reset that clears the `wait_ends_at` of a `uses`
   stage; a gate wait that does not count in the shared hour.
 - **Demo:** a test reads the parent `waiting` while a child's gate waits, and `running` after a scripted answer.
 
@@ -1916,6 +1918,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   of a child run's id refused with the reason `child_run`; `flow verify` of the parent runs its own checks only, and
   of a child run's id runs the used workflow's checks; a used workflow edited between the run and the resume, which is read again, asks the trust question and is not `workflow_changed`; a trust record that is unchanged; `flow verify` of a child run's id that asks the trust question for its own file, and checks the
   record of its `scope` and name when a project file and a user file share that name.
+  A resume that keeps a `uses` stage that waited, which gets no `wait_ends_at` and no `waiting` event; a used
+  workflow broken between run and resume, which refuses the resume with its diagnostic.
 - **Demo:** a test resumes a halted parent and sees the child start from its first stage.
 
 ### 7g: The contract
@@ -1977,7 +1981,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   run.
 - **Needs:** 7e6, 7f, 7g2.
 - **Tests:** the `uses` entry of `stage_fields` served by the stub and the real server and equal to the contract
-  example at build 7, and absent at build 5; the cases of 7g2 against the real server, with their skips removed; the 404
+  example at build 7, and absent at the released build (5, or 6 if slice 6 ships first); the cases of 7g2 against the real server, with their skips removed; the 404
   `no_output` of a `uses` stage; a `listRuns` that leaves out a child run; a `used` view that is `null` for a target the
   server cannot read, and one with each field for a used workflow that holds a gate at depth 3 (`asks_input` and `asks_review` true,
   `params` without `goal`); `scope` on a project root, a user root and a root with no file; `checkWorkflow` of an unsaved text, where a
@@ -1998,7 +2002,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Tests:** the cases of 7g3 against the real server, with their skips removed; a
   child run that waits and is answered by its id; typed input sent to a child stage by its id; `answerStage` on a
   waiting `uses` stage (409 `gate_unverified`); a stop by a child run's id; an answer by a child run's id to a server
-  that did not start the run at the top (403 `not_this_server`); a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`); `resumeRun` of a halted parent, which starts a child
+  that did not start the run at the top (403 `not_this_server`); a resume by a child run's id (409 `cannot_resume`), and an unknown id (404, not `child_run`); a used workflow broken between run and resume, where
+  `resumeRun` answers 422 `invalid_workflow` with its diagnostic; `resumeRun` of a halted parent, which starts a child
   run from its first stage, reads the used workflow again and is not `workflow_changed` after an edit to it; a stop by
   the id of a passed child (409 `not_running`).
 - **Demo:** `curl` answers a gate of a child run by its id on a run served by `flow view`.
@@ -2011,7 +2016,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   as an unknown kind move to `run` (`DesignView.test.tsx`, `edit-reducer.test.ts` and `build-graph.test.ts`).
 - **Needs:** 7g, 7h.
 - **Tests:** Playwright: add a Workflow stage, pick a workflow, fill and clear a `with` row and read the saved file; the
-  pass-through note; no row for `goal`; change the kind and see the keys clear, and answer no to the question and see the
+  pass-through note; pick a Library entry and read `uses: library/<name>` in the saved file; the outcome, `<n> stages`
+  and param rows of the picked workflow; no row for `goal`; change the kind and see the keys clear, and answer no to the question and see the
   keys kept; a picker that leaves out the root itself for a project root, and project entries and the root itself for a root in
   the user place, a user workflow
   that a project file of the same name hides, which it does not offer there, and a planned Library row that it does not
@@ -2026,7 +2032,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 - **Needs:** 7i.
 - **Tests:** Playwright: an `on_fail` choice that skips a body holding a Workflow stage that reaches a `human_input`
   stage; `halt` alone for `on_exhausted` on a Workflow stage that reaches a `human_review` stage; the `<n> stages` of the
-  node; open a Library entry, a project workflow and a user workflow from the node. Real screenshots of the node, light and dark, go in the
+  node; a pick of a workflow with `asks_input` for a stage in a body, which is refused with the line for
+  Human input; a pick of one with `asks_review` for a stage with `on_exhausted: continue`, which asks and sets `halt`; open a Library entry, a project workflow and a user workflow from the node. Real screenshots of the node, light and dark, go in the
   pull request.
 - **Demo:** you can draw a loop over a Workflow stage and open the used workflow from its node.
 
