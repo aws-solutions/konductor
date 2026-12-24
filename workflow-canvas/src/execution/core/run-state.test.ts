@@ -495,4 +495,45 @@ describe('applyRunState', () => {
     });
     expect(read.stages[1]).not.toHaveProperty('instruction');
   });
+
+  it('keeps the status the events gave a stage that a read one pass behind calls blocked', () => {
+    const followed = applyRunEvents(startFollowing(ORDER), [
+      {
+        seq: 1,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'running',
+        iteration: 1,
+      },
+      {
+        seq: 2,
+        type: 'stage_state',
+        stage: 'review',
+        status: 'blocked',
+        reason: 'CHECK_FAILED',
+        iteration: 1,
+      },
+      {
+        seq: 3,
+        type: 'loop_repeat',
+        entry: 'draft',
+        tail: 'review',
+        iteration: 2,
+        reason: 'CHECK_FAILED',
+      },
+    ]);
+    // A read taken before the repeat still has the tail blocked on pass 1.
+    const run = applyRunState(
+      followed,
+      stateOf({
+        stages: {
+          draft: { status: 'passed' },
+          review: { status: 'blocked', reason: 'CHECK_FAILED' },
+        },
+      }),
+    );
+
+    expect(run.stages[1]).toMatchObject({ status: 'pending', iteration: 2 });
+    expect(run.stages[1]?.reason).toBeUndefined();
+  });
 });
