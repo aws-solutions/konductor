@@ -137,6 +137,8 @@ describe('scripts/real-server.sh', () => {
     const calls = readFileSync(callsFile, 'utf8');
     expect(calls).toContain('flow check gates\n');
     expect(calls).not.toContain('flow trust gates');
+    // The server refuses the file, so the project does not list it.
+    expect(result.stdout).not.toContain('gates.yml\n');
   }, 30_000);
 
   it('stops with a reason when flow view prints no launch address, and cleans up', () => {

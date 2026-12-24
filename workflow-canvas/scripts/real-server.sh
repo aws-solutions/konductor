@@ -58,6 +58,9 @@ SCRIPT
     (cd "$work/project" && env HOME="$work/home" PATH="$work/fake-bin:$PATH" KONDUCTOR_CANVAS_DIR="$here/dist" \
       "$bin" flow trust gates --yes) >/dev/null
     gates_ready=1
+  else
+    # The server refuses the file, so the Library of the project does not list a recipe that it will not open.
+    rm -f "$work/project/.konductor/workflows/gates.yml"
   fi
 }
 

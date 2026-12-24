@@ -9,11 +9,16 @@ import { WorkflowCanvasPage } from '../support/workflow-canvas-page';
 // where it is in `WC_REAL_PROJECT`. `playwright.config.ts` lists them only when `WC_REAL_GATES` is 1, which the script
 // sets when the server takes the workflow.
 //
-// Opening a recipe moves the root of the server's one session, so this runs with the saving specs, last, and puts the
-// root back on `hello`, as the specs after it expect it.
+// Opening a recipe moves the root of the server's one session, so this runs with the saving specs, late, and puts the
+// root back on `hello`, where the specs before it of the saving project left it.
 test.describe.configure({ mode: 'serial' });
 
 const PROJECT = process.env['WC_REAL_PROJECT'] ?? '';
+if (PROJECT === '') {
+  throw new Error(
+    'WC_REAL_PROJECT names the project of the real server, which scripts/e2e-real.sh sets.',
+  );
+}
 const FILES = ['REVIEW-NOTE.md', 'AREA.md', 'LIMIT.md'];
 // The stand-in `kiro-cli` takes two seconds for each agent stage.
 const SLOW = { timeout: 30_000 };
@@ -50,12 +55,13 @@ async function stopLiveRun(page: Page) {
   await stopRun(new WorkflowCanvasPage(page));
 }
 
+/** Stops the run if one goes: Stop run is pressed when it can be, and the run is waited for until it has halted. */
 async function stopRun(canvas: WorkflowCanvasPage) {
-  if (
-    (await canvas.stopRun.count()) > 0 &&
-    (await canvas.stopRun.isEnabled())
-  ) {
-    await canvas.stopRun.click();
+  const pressed = await canvas.stopRun.click({ timeout: 3000 }).then(
+    () => true,
+    () => false,
+  );
+  if (pressed) {
     await expect(canvas.runStatus).toContainText('Run halted', SLOW);
   }
 }
