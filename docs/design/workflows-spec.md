@@ -1413,7 +1413,7 @@ stages:
   at the `on_fail` value of the loop that holds it, because a repeat would ask the same questions again.
   `on_exhausted: continue` on a `uses` stage whose used workflow, at any depth, has a `human_review` stage is
   `INVALID_VALUE` at the `on_exhausted` value, so no limit lets the run go on after a person said no, as for a
-  `human_review` stage itself.
+  `human_review` stage itself. With no `on_fail`, only the `MISSING_KEY` of Loops is reported.
 
 ### What a used workflow does
 
@@ -1575,7 +1575,8 @@ The canvas edits the two keys with controls and shows them in the graph and the 
     `SaveResponse` of `saveWorkflow` and on the answer of `checkWorkflow`, beside the view and present when
     the file has errors, with one entry for each `uses` stage by its name: a `used` view,
     `{ name, scope, outcome, stage_count, params, asks_input, asks_review }`, or `null` when the server cannot
-    read the used workflow or the stage has a `USES_` code, where `scope` is `project`, `user` or `shipped`, as a run's state names the place, each param
+    read the used workflow or the stage has a `USES_` code, where `name` is the workflow name without `library/`,
+    `scope` is `project`, `user` or `shipped`, as a run's state names the place, each param
     other than `goal` is `{ name, required, default }`, in the order of the used workflow's file, with `default` `null` for a param that has none, `asks_input` is true when the used workflow reaches a
     `human_input` stage at any depth, which the Designer's `on_fail` choice reads, and `asks_review` is true when it
     reaches a `human_review` stage at any depth, which the Designer's `on_exhausted` choice reads;

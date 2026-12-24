@@ -1759,6 +1759,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   files is a folder `<case>/` with the checked file `root.yml`, checked as a project file, the subfolders `project/`, `user/` and `library/` for
   the files of each place, and its `.json` inside the folder. `workflow-engine/adapters/tests/corpus.rs` reads
   `corpus-uses/` too, a folder case through a resolver over its place folders, and its every-code test counts the folder.
+  The resolver of a folder case finds `root.yml` as the project workflow `root`, so a cycle back to the root is
+  `USES_CYCLE` in both loaders.
   `workflow-engine/core/tests/codes.rs` lists the four codes in spec order, each raised through a resolver-backed check.
   The corpus starts with a case for each rule of 7a, 7a1 and 7a2 and each `USES_` code.
   The resolver is optional: a caller of `check_text` that passes none gets the check of 7a1, which does not read the
@@ -1826,8 +1828,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
     (`INVALID_VALUE` at the `on_fail` value), one that reaches only a `human_review` (clean), and a `uses` stage with
     `USES_TARGET_INVALID` in a body whose target holds a `human_input` stage (no `INVALID_VALUE` beside the code);
   - `on_exhausted: continue` on a `uses` stage that reaches a `human_review` stage at depth 1 and at depth 3
-    (`INVALID_VALUE` at the `on_exhausted` value), `halt` there (clean), and a target with a `USES_` code (no
-    `INVALID_VALUE` beside the code);
+    (`INVALID_VALUE` at the `on_exhausted` value), `halt` there (clean), the same with no `on_fail` (`MISSING_KEY`
+    only, with a `corpus-uses` case), and a target with a `USES_` code (no `INVALID_VALUE` beside the code);
   - the view: `used` with each field for a used workflow with a gate at depth 3.
 - **Demo:** `flow check` on `ship-feature` says ok, and on each broken file prints its code.
 
@@ -2048,10 +2050,12 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `workflow-canvas/stub-api/core/contract-drift.test.ts` compares `STAGE_FIELDS` itself with that example, 7g also adds
   the `uses` entry to `STAGE_FIELDS` and the optional `uses` key to `StageFields`, which `stageFieldsOf` in
   `stub-api/core/fields.ts` leaves out at every build until 7g3 serves it at build 7, and the case of `stub-api/http/gates.test.ts` that compares a
-  build 5 stub with `STAGE_FIELDS` compares with `stageFieldsOf(5)`.
+  build 5 stub with `STAGE_FIELDS` compares with `stageFieldsOf(5)`, and `stub-api/http/ui-wire.test.ts`, which
+  compares a served `GET /api/workflow` with `STAGE_FIELDS`, compares with `servedFields`.
 - **Needs:** 7b3.
 - **Tests:** `npm run api:lint`, the `openapi.test.ts` cases for `StageKind` with `uses`, for the version paragraph and
-  for a key listed once, the stub's `workflow.test.ts` and the engine's `workflow.rs` with the filter above, the drift
+  for a key listed once, the stub's `workflow.test.ts` and `ui-wire.test.ts` and the engine's `workflow.rs` with the
+  filter above, the drift
   test, and schema cases for each field above, `stages[].uses` as a key-table row and no reserved row 7.
 - **Demo:** the contract validates a workflow document with a `uses` stage, its `used` map and its `scope`.
 
