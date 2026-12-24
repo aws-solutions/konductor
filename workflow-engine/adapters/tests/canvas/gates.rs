@@ -986,3 +986,72 @@ fn a_kept_copy_that_does_not_hash_to_the_run_gives_no_gate_when_the_saved_file_i
         stop(&f, &run_id);
     }
 }
+
+#[test]
+fn only_the_place_the_run_recorded_may_give_the_gate() {
+    let _serial = one_at_a_time();
+    // (what the state records, whether a project file hashes to the run, whether a user file does, whether a gate shows)
+    let rows: [(&str, &str, bool, bool, bool); 5] = [
+        ("a user place and its file", "user", false, true, true),
+        (
+            "a user place and only a project file",
+            "user",
+            true,
+            false,
+            false,
+        ),
+        (
+            "a project place and only a user file",
+            "project",
+            false,
+            true,
+            false,
+        ),
+        (
+            "a shipped place and only a project file",
+            "shipped",
+            true,
+            false,
+            false,
+        ),
+        (
+            "a shipped place and only a user file",
+            "shipped",
+            false,
+            true,
+            false,
+        ),
+    ];
+    for (label, place, project_file, user_file, gate) in rows {
+        let f = signed_in();
+        let run_id = start_at_gate(&f, REVIEW);
+        fs::remove_file(kept_copy(&f, &run_id)).unwrap();
+        if !project_file {
+            fs::remove_file(saved_file(&f)).unwrap();
+        }
+        if user_file {
+            let folder = f.home.path().join(".konductor/workflows");
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(folder.join("hello.yml"), REVIEW).unwrap();
+        }
+        record(&f, &run_id, |run| run.scope = Some(place.to_string()));
+        let seen = stage_of(&run_of(&f, &run_id), "approve");
+        assert_eq!(
+            text_of(&seen, "kind").as_deref(),
+            Some(if gate { "human_review" } else { "unknown" }),
+            "{label}"
+        );
+        let reply = answer(&f, &run_id, "approve", "{\"decision\":\"approve\"}");
+        if gate {
+            assert_eq!(reply.status, 200, "{label}: {}", reply.body);
+            wait_for_status(&f, &run_id, "passed");
+        } else {
+            assert_eq!(
+                code_of(&reply),
+                (409, "gate_unverified".to_string()),
+                "{label}"
+            );
+            stop(&f, &run_id);
+        }
+    }
+}

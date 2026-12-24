@@ -117,7 +117,6 @@ export function GateForm({
           ref={noted}
           tabIndex={-1}
           className="wf-stage-note"
-          role="status"
           data-testid="run-gate-unverified"
         >
           {GATE_UNVERIFIED}
