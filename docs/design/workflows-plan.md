@@ -1845,8 +1845,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `workflow-engine/core/tests/codes.rs` lists in spec order, each raised through a resolver-backed check. A bare `uses`
   value in a shipped workflow is `USES_TARGET_MISSING`. 7a3 adds the corpus `workflow-canvas/api/corpus-uses/`: a case is one `.yml` and one `.json`, and a case that needs several
   files is a folder `<case>/` with the checked file `root.yml`, checked as a project file, the subfolders `project/`, `user/` and `library/` for
-  the files of each place, and its result `<case>/root.json` inside the folder. It starts with a case for each rule of 7a, 7a1, 7a2 and 7a3 except a skipped file (a link, a file over its size limit, a name
-  that is not UTF-8), whose cases are engine unit tests only because the stub's store holds no files to skip, and `workflow-engine/adapters/tests/corpus.rs` reads
+  the files of each place, and its result `<case>/root.json` inside the folder. It starts with a case for each rule of 7a, 7a1, 7a2 and 7a3 except a skipped file (a link, a file over its size limit, a file
+  that is not UTF-8, not a regular file or unreadable), whose cases are engine unit tests only because the stub's store holds no files to skip, and `workflow-engine/adapters/tests/corpus.rs` reads
   `corpus-uses/` too, a folder case through a resolver over its place folders, and its every-code test counts the folder.
   The resolver of a folder case finds `root.yml` as the project workflow `root`. 7a3 also adds the spec's example pair as the
   project fixture `cli/konductor-rs/tests/fixtures/reuse/.konductor/workflows/`, with `ship-feature.yml` and
