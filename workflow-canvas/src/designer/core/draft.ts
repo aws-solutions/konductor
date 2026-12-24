@@ -209,7 +209,8 @@ export function draftOf(
         ...(kind !== undefined && isGate(kind)
           ? {
               kind,
-              instruction: instructionOf({ kind, human_review, human_input }),
+              instruction:
+                instructionOf({ kind, human_review, human_input }) ?? '',
             }
           : {}),
         ...(on_fail === undefined
@@ -756,7 +757,10 @@ export function setNotePath(
   if (path === '') {
     return outputs.length === 0
       ? draft
-      : change(draft, stageId, { outputs: [], noteName: outputs[0]!.name });
+      : change(draft, stageId, {
+          outputs: outputs.slice(1),
+          noteName: outputs[0]!.name,
+        });
   }
   if (outputs.length > 0) {
     return change(draft, stageId, {

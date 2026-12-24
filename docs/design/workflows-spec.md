@@ -1222,7 +1222,8 @@ prompt, because a reference may not name an output of a later stage.
   target whose body holds a Human input stage. A gate has a text field for the instruction, a
   list of questions for `human_input` (an output name and a path each, at most 8), and an optional note path for
   `human_review`, written as `note: <path>` or under the name the file already has. Of the gate kinds, the loop controls show for `human_review` only, and `on_exhausted` offers `halt` alone.
-- The graph draws a gate with a person mark. A reject loop is the back edge of slice 4.
+- The graph draws a gate with a person mark. A reject loop is the back edge of slice 4. A gate takes no data link,
+  because it has no prompt: the Designer offers no link into one and refuses an edge dropped on one.
 - `stopRun` and `resumeRun` read `waiting` as `running`. The page reads `waiting` as `running` wherever it reads a live run
   (parsing, following events, the header, the runs list, the graph), and offers Stop run while a run is `waiting`.
 - The runs list shows a `waiting` run as waiting for a person and offers no Resume. Stop run stays in the header of the Run view.
