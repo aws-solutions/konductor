@@ -1892,7 +1892,8 @@ stages:
   later slice can add a way to name a file of another place with its own trust.
 - **D146. A child run that missed its bar is `CHILD_FAILED` and repeats, and every other end keeps its reason.** The
   reason is set when no blocked stage of the child run has a reason that halts at once and the first blocked stage has
-  a reason that a loop would repeat, `LOOP_EXHAUSTED`, `REJECTED` and `CHILD_FAILED` included. Why: another child run can do better after such a failure, and a session that cannot start, a timeout, a stop
+  a reason that a loop repeats (`REJECTED` included) or `LOOP_EXHAUSTED`, and `CHILD_FAILED` joins the reasons that
+  repeat. Why: another child run can do better after such a failure, and a session that cannot start, a timeout, a stop
   and a missing person would meet the same cause again (D142). Rejected: repeating every child failure, and a reason
   for each child reason. Consequences: no released `on_fail` changes meaning, because a `uses` stage has no `on_fail` in any released file (D20). The worst case of a file counts the used workflows, so one cap of 100
   sessions covers a whole tree of runs. Reversible: a form that turns a failed child into an output waits for the

@@ -1566,14 +1566,14 @@ the release-binary test asserts slice 4 until 5n.
 ## Slice 7: Reuse
 
 A stage can run another workflow as a child run. The rules are in the [spec](workflows-spec.md#reuse-slice-7). The
-slice has sixteen steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at 5, the value 5n sets, so `uses`
+slice has sixteen steps, each its own pull request. Steps 7a to 7j leave `BUILD_SLICE` at the value the last released slice set (5 from 5n, or 6 if slice 6 ships first), so `uses`
 and `with` report `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 7k raises the constant in the engine
 (`workflow-engine/core/src/keys.rs`) and in the stub (`workflow-canvas/stub-api/core/keys.ts`) together. The engine key
 and the canvas control reach a user in the same release (D13). 7a adds a cargo feature, `preview-slice-7`, to the core
 crate, and the adapters and CLI crates forward it. With the feature on, the build slice is 7 and the skipped slices are
 3b and 6, because no engine code or canvas control serves the keys of slice 6. If slice 6 ships first, the list holds 3b
 only, and 7a leaves it so. The stub reads `KONDUCTOR_BUILD_SLICE=7` in its test harness only. Tests, demos and CI jobs of 7a to 7j
-build with the feature, and the release-binary test asserts the build slice of 5 until 7k.
+build with the feature, and the release-binary test asserts that value until 7k.
 
 - **Why:** a review or a plan that many workflows need should be written once, with its own loops, gates and checks.
 - **YAML keys:** `stages[].uses` and `stages[].with`, and the loop keys, `outputs` and `done_when` on a `uses` stage.
@@ -1621,6 +1621,8 @@ build with the feature, and the release-binary test asserts the build slice of 5
   - `with`: a list, a number value (`WRONG_TYPE`), a value of 4096 and of 4097 characters, a value with a line feed or a
     zero-width space, a lone reference (clean), a reference with text around it, an unknown reference, a reference to a
     later stage's output and one to this stage's own output (`INVALID_VALUE`), and a `\{` escape (clean);
+  - loops: the three loop keys on a `uses` stage, and a `uses` stage as a tail and in a body (clean), and a loop key or a
+    body stage that is none of agent, `human_review` and `uses` (`INVALID_VALUE`);
   - `flow show` of a file with a `uses` stage prints `uses` and `with` and no expansion;
   - the exit 64 of `flow run` and the 422 of `startRun`.
 - **Demo:** `flow check` says ok on a file with a `uses` stage whose target it does not read, and prints a code on each
@@ -1628,8 +1630,8 @@ build with the feature, and the release-binary test asserts the build slice of 5
 
 ### 7a2: Reaching other workflows
 
-- **Adds:** a way for the checker to read a workflow that the file may reach, through a method added to the `WorkflowSource` port that finds a name from a place and returns the place found, the
-  bytes and the files it skipped, built in the adapters on a sibling of `Lookup::find_in` that starts at a place and
+- **Adds:** a way for the checker to read a workflow that the file may reach, through a resolver port beside `WorkflowSource` that finds a name from a place and returns the place found, the
+  bytes, the files it skipped and the found workflow's `WorkflowSource` for its prompt files, built in the adapters on a sibling of `Lookup::find_in` that starts at a place and
   goes farther; the codes `USES_TARGET_MISSING`,
   `USES_TARGET_INVALID`, `USES_CYCLE` and `USES_TOO_DEEP`, one `USES_` code for a stage; the rules for `with` keys and the
   params of the child; the worst case that counts used workflows; and the `human_input` reach. A bare `uses` value in a shipped workflow is `USES_TARGET_MISSING`. The corpus is
@@ -1643,14 +1645,15 @@ build with the feature, and the release-binary test asserts the build slice of 5
   - params: a pass-through, an unset optional parent param that leaves the child's default in force, a `with` that wins, and a required
     param with no source, with a default and with a parent param;
   - resolution: a project file reaching a project, a user and a shipped workflow, a user file reaching a project one
-    (`USES_TARGET_MISSING`), a shipped file with a bare `uses` value (`USES_TARGET_MISSING`), a planned Library row, and a
-    project file that is a link beside a shipped workflow of that name (`USES_TARGET_MISSING`);
+    (`USES_TARGET_MISSING`), a shipped file with a bare `uses` value (`USES_TARGET_MISSING`), a planned Library row, a
+    name that matches no workflow, a skipped project file with a usable user file of that name (found), and a project file that is a link beside a shipped workflow of that name (`USES_TARGET_MISSING`);
   - `USES_TARGET_INVALID` with the first code by position and its line in the message and no value from the file, and no
     `with` key or param diagnostic beside a missing or invalid target;
   - `USES_CYCLE` for a self use, a two-file cycle, a three-file cycle and a chain that enters a cycle without being on it
     (A to B to C to B), reported at the stage in the checked file that enters it, with no other `USES_` code beside it, a cycle in a stage that also has a broken `with` value, and the
     stage counting 1; the same name in two places is no cycle; `USES_TOO_DEEP` at A's stage for A to B to C to D to E and
-    clean for A to B to C to D; one code for a stage that has two causes, in the order of the spec;
+    clean for A to B to C to D; one code for a stage that has two causes, in the order of the spec; a missing target as the fifth level, which is no
+    level;
   - worst case: a `uses` stage outside a body, in a body of 3 passes and as a tail, a used workflow that has a loop, a
     total of exactly 100 and of 101 with the position at the `uses` value, and a stage with a `USES_` code counting 1;
   - loops: a `uses` stage that reaches a `human_input` stage at depth 1 and at depth 3, in a body and as a tail
@@ -1695,7 +1698,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
 - **Tests:** unit: a file with no `uses` stage hashes to a digest fixed in the test from the layout of [Trust](workflows-spec.md#trust); a used workflow's bytes and its prompt file change the hash; a workflow reached twice is one
   frame, and two workflows of one name found in two places are two; the order of frames is by path in byte order; a change to a workflow no file reaches changes nothing; the
   summary lists a used workflow's `run` check whole; a shipped workflow that reaches a Library entry with a `run`
-  check needs confirmation, and one that reaches a `typed_input` stage. Functional: a trusted file whose used workflow is edited asks again, and a `y` records the
+  check needs confirmation, and one that reaches a `typed_input` stage, which the summary lists. Functional: a trusted file whose used workflow is edited asks again, and a `y` records the
   hash of the whole set.
 - **Demo:** `flow trust ship-feature` lists `review-code` and its agent.
 
@@ -1707,7 +1710,8 @@ build with the feature, and the release-binary test asserts the build slice of 5
 - **Needs:** 7d.
 - **Tests:** an agent that is missing two levels down, an unreadable tool configuration file in a used workflow and a
   param over its limit in a child, each of which refuses the run before any session.
-- **Demo:** `flow run` of `ship-feature` with an agent missing from the used workflow refuses at the start.
+- **Demo:** a test calls the runner below `flow run` on `ship-feature` with an agent missing from the used workflow and
+  sees the refusal before any session.
 
 ### 7e: The runner starts a child run
 
@@ -1750,11 +1754,12 @@ build with the feature, and the release-binary test asserts the build slice of 5
   the dead-owner settle of child runs, deepest first.
 - **Needs:** 7e1.
 - **Tests:** functional, on the fake harness: a gate in the child, with the child, the `uses` stage and the run `waiting`
-  and then `running` again, with `wait_ends_at` kept, and a log that lags by one mirror event, whether it lacks the `waiting` or the `running` one; a gate in a grandchild; a stop during a child
+  and then `running` again, with `wait_ends_at` kept, and a log that lags by one mirror event, whether it lacks the `waiting` or the `running` one; a gate in a grandchild; a gate in a child answered at the
+  terminal prompt of `flow run`, which names it `<stage>/<child stage>`, and the child going on; a stop during a child
   session, one asked by the id of the child (`flow stop <child-id>` exits 0) and one during a wait, each giving `STOPPED` on
   the `uses` stage by the mapping table; an owner killed while a grandchild runs, with each
   run settled and each session group swept; a reader that finds the lock held by the run at the top and does not settle
-  the child; checks of a parent and a child that share the hour, and a gate wait that does not count; 21 runs with child runs among them, which keep `stages/` of the newest 20 trees, a tree removed whole, and a top run with 21 child runs that loses no record of its own tree.
+  the child; checks of a parent and a child that share the hour, and a gate wait that does not count; 21 runs with child runs among them, which keep `stages/` of the newest 20 trees, a tree removed whole, and a top run with 21 child runs that loses no record of its own tree, because the start of a child run removes nothing.
 - **Demo:** a test stops a parent from the id of its child run and reads both runs `halted`.
 
 ### 7f: Resume and verify
@@ -1776,12 +1781,12 @@ build with the feature, and the release-binary test asserts the build slice of 5
   starts a child run, a repeat that starts another, a child that waits, and `stopRun`, `answerStage` and `sendStageInput` that take a
   child run's id. The canvas case of `workflow-canvas/src/api/workflow-extras.test.ts` that uses `uses` as an unknown kind
   moves to `run`. The `used` view is `{ name, scope, outcome, stage_count, params }`, and the `stage_fields` entry of `uses`
-  has `name`, `uses` of type `name` with a pattern that also allows a `library/` prefix and `max_length` 72, and `outcome`, with `with` left to the `used` view, sent only when the
+  has `name`, `uses` of type `name`, required, with the pattern of the spec and `max_length` 72, and `outcome`, with `with` left to the `used` view, sent only when the
   build reads slice 7.
 - **Needs:** 7b, 7c.
 - **Tests:** `npm run api:lint`, the drift test and the stub suite, with cases for a run whose `uses` stage has a `child_run`
   and the child run itself, a repeat that starts another child run, a waiting child answered by its id, a stop by a child
-  run's id, the 409 `gate_unverified` for a waiting `uses` stage, the 404 `no_output`, the `child_run` reason of
+  run's id, the 409 `gate_unverified` and `answer_open` false for a waiting `uses` stage, the 404 `no_output`, the `child_run` reason of
   `cannot_resume`, and an older reader that treats a run with `CHILD_FAILED` as unreadable. The cases for the real server are skipped against
   it, each skip naming 7h.
 - **Demo:** `curl` on the stub answers a run with a `child_run` and the child run itself.
@@ -1834,7 +1839,7 @@ build with the feature, and the release-binary test asserts the build slice of 5
   `docs/guides/your-first-workflow.md`. It updates `cli/README.md`, `workflow-engine/README.md` (the `BUILD_SLICE`
   paragraph), adds the canvas guide
   screenshots, and removes the `preview-slice-7` feature and the stub setting, so the release-binary test asserts the
-  slice 7 build. It adds an `### Added` line to `CHANGELOG.md` under `[Unreleased]` that says reuse is supported, and removes the design-docs line under `### Changed` if it is still there.
+  slice 7 build. It adds an `### Added` line to `CHANGELOG.md` under `[Unreleased]` that says reuse is supported, and removes the design-docs line under `### Changed`.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs`, `workflow-canvas/api/library.json` and
   the stub's `library.ts` are re-checked. The `waits` text of a row keeps only the capabilities the build lacks, such as the
   conditions and per-item stages of slice 12. A row turns ready only when its text checks clean. No shipped text holds a `uses` stage in slice 7, so the

@@ -1284,7 +1284,8 @@ run exits 1.
 
 A `uses` stage runs another workflow as one stage. The workflow it names is the **used workflow**, and its run is a
 **child run** of the run that holds the stage. A team writes a review once and calls it from each workflow that needs
-it (D144). A build from step 7a of the plan that does not read slice 7 reports `NOT_SUPPORTED_BY_THIS_BUILD` for each key below, and an earlier build reports `with` as `UNKNOWN_KEY`. A key only adds (D20),
+it (D144). A build that does not read slice 7 reports each key below as `NOT_SUPPORTED_BY_THIS_BUILD`, except that `with` is
+`UNKNOWN_KEY` until its key row exists. A key only adds (D20),
 and the canvas edits each key with a control in the same slice (D13). Both keys carry the tag `7`, because they ship
 together.
 
@@ -1365,11 +1366,12 @@ stages:
 - **Where a name resolves.** A bare name resolves as in [Where workflows live](#where-workflows-live), from the place of
   the file that holds the stage and then farther from the project. A project file reaches project, user and shipped
   workflows. A user file reaches user and shipped workflows. A shipped workflow reaches shipped workflows only, and writes each `uses` value as `library/<name>`: a bare name there
-  is `USES_TARGET_MISSING`, so a copy of it never binds a file of a repository. The
-  `checkWorkflow` operation checks a text at the place where the server found the root, for a `name` other than the root
-  at the place that the project-first lookup finds for it, and for a root with no file as a project file. A nearer file that the file rules
-  treat as not there, beside a shipped workflow of that name, is `USES_TARGET_MISSING` at the `uses` value, and the
-  message says to fix the file or write `library/<name>` (D104).
+  is `USES_TARGET_MISSING`, so a copy of it never binds a file of a repository. 
+  `checkWorkflow` checks a text as a file of the place where the server found the root. A text whose `name` is not the
+  root is checked as a file of the place where the project-first lookup finds that name. A root with no file is checked
+  as a project file. A nearer file that the file rules treat as not there is `USES_TARGET_MISSING` at the `uses` value
+  only when the lookup would otherwise reach a shipped workflow, as D104 says: a usable user file of that name is found,
+  and a planned Library row is not a shipped workflow. The message says to fix the file or write `library/<name>`.
   `library/<name>` is always the shipped one. So a workflow outside a repository never runs a file of the repository,
   which has no trust of its own (D145). A name that matches no workflow the file may reach, or a Library row that is
   planned, is `USES_TARGET_MISSING`, at the `uses` value.
@@ -1514,13 +1516,13 @@ The canvas edits the two keys with controls and shows them in the graph and the 
   a line that names the parent run and stage and a way back. While the child run waits, the `uses` stage reads
   `waiting` and says that the answer is asked at the child run, and the link goes there. A stage blocked with
   `CHILD_FAILED` shows one plain sentence and its `detail`.
-- The canvas API contract takes two minor versions, the first for the keys and the four codes and the second for the
-  rest. It carries:
+- The canvas API contract takes two minor versions, the first for the key-table rows, the reserved-keys row and the four
+  codes, and the second for the rest. It carries:
   - the keys `uses` and `with` on the stage, and the stage kind `uses` in `StageKind`;
-  - the `stage_fields` entry of `uses`, with `name`, `uses` of type `name` with a pattern that also allows a `library/` prefix and `max_length` 72, and `outcome`, and `with`
+  - the `stage_fields` entry of `uses`, with `name`, `uses` of type `name`, required, with the pattern `^(library/)?[a-z0-9][a-z0-9-]{0,63}$` and `max_length` 72, and `outcome`, and `with`
     left to the `used` view, sent only by a server whose build reads slice 7;
   - a `used` view on a stage, `{ name, scope, outcome, stage_count, params }` or `null` when the server cannot read the
-    used workflow, where `scope` is `project`, `user` or `library` and each param is `{ name, required, default }`;
+    used workflow, where `scope` is `project`, `user` or `shipped`, as a run's state names the place, and each param is `{ name, required, default }`;
   - `parent` on a run, `{ run_id, stage }`, and `child_run` on a run stage, on its `passes` entries and on `stage_state`
     events;
   - the reason `CHILD_FAILED`, the reason `child_run` of the `cannot_resume` answer and the four diagnostic codes;
