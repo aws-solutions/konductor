@@ -1661,7 +1661,8 @@ build with the feature, and the release-binary test asserts the build slice of 5
   build parameter is 7, a resolver over the stub's own workflow store and the
   Library, the corpus check against the stub loader and the build parameter (read only by its test harness).
 - **Needs:** 7a2.
-- **Tests:** the stub validator suite and the shared conformance files against both loaders.
+- **Tests:** the stub validator suite, the drift test, `npm run api:lint` and the shared conformance files against both
+  loaders.
 - **Demo:** the stub refuses and accepts the same files as `flow check`.
 
 ### 7c: Run state, events and the reason
