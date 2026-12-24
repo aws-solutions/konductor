@@ -142,10 +142,6 @@ const SKIPS: Skip[] = [
     test: /^a run blocked for STOPPED > /,
     why: 'a script of the fake harness has no way to ask for a stop, which a marker in the run folder does, and the Rust tests make one',
   },
-  {
-    test: /^a run blocked for LOOP_EXHAUSTED > /,
-    why: 'a fake reply ends one pass of a stage, and LOOP_EXHAUSTED needs a loop, which loops.test.ts runs against the real server',
-  },
 ];
 
 function fullName(task: Task): string {
