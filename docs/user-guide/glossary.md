@@ -202,7 +202,7 @@ rule from a preference.
 
 ### Run
 
-One start of a **recipe**, from its first stage to its end. Its state is kept in `.konductor/runs/<run-id>/`.
+One start of a **recipe**, from its first stage, or the stage a resume starts at, to its end. Its state is kept in `.konductor/runs/<run-id>/`.
 
 ### Runtime
 
