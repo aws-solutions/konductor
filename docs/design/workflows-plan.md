@@ -278,7 +278,7 @@ canvas step that changes one of them changes this list.
 - **The history list, the stage detail, the progress strip and the console pane are part of the Run view.** The console
   has lines to show only when the server serves events, which a real server does after [1h](#1h-run-events), and then
   only for Kiro, because the `claude -p` json output has no live lines.
-- **Keys the page reads, and keys it does not use yet.** The contract is at 1.40.0. Version 1.28.0 (#296) added `kiro-cli-acp` and `claude-acp` to
+- **Keys the page reads, and keys it does not use yet.** The contract is at 1.40.1. Version 1.28.0 (#296) added `kiro-cli-acp` and `claude-acp` to
   `Harness`, 1.29.0 (#640) the wait of `startRun` while `flow view` asks a person for trust and the codes `trust_pending`
   and `trust_declined`, 1.30.0 (#637) the code `no_workflow_open` and a session with no `root`, 1.31.0 (#656) a `detail` on a blocked stage
   and on the `stage_state` event that blocks it, 1.32.0 (#658) `params` on a run read through `getRun`, 1.33.0 (#663) a `startRun` of the `library/<name>` of a ready
@@ -1300,7 +1300,9 @@ is at or below `BUILD_SLICE` and not in the list. Slices 5 to 7 use the same lis
   and has a section and an example file, in the Markdown guide and in `tools/build-user-guide/html_workflow_edits.py`.
   It updates the `flow run` paragraph of `cli/README.md` (the blocked-stage rule and the reason list). It adds the
   canvas guide screenshots. It removes the three loop rows from the later-slice table of
-  `workflow-canvas/stub-api/core/validator.test.ts`. It removes the `preview-slice-4` feature and the stub setting, and the release-binary test
+  `workflow-canvas/stub-api/core/validator.test.ts`. It removes the `preview-slice-4` feature and the stub setting (with its line in
+  `workflow-canvas/stub-api/web-servers.ts`), takes the loop titles out of the skip list of
+  `workflow-canvas/scripts/e2e-real.sh`, and the release-binary test
   then asserts slice 4. The `[Unreleased]` line of `CHANGELOG.md` moves under `### Added` and says loops are supported.
 - **Library rows:** the planned rows in `workflow-engine/adapters/src/shipped.rs` are re-checked. Slice 4 covers the
   maker-checker and capped revise loops that `k-design-doc-creation` and `kiro-spec-workflow` wait for, and the fix
@@ -1425,7 +1427,7 @@ the release-binary test asserts slice 4 until 5n.
 
 ### 5i: Contract and stub run model
 
-- **Adds:** the contract version with the amended passages listed in the spec's Gate canvas section, the route and its
+- **Adds:** contract version 1.41.0 with the amended passages listed in the spec's Gate canvas section, the route and its
   codes, the `answerStage` capability, `answer_open`, the two `kind` values and the `stage_fields` entries of both kinds, and the stub run model with a waiting stage, an answer, `listRuns` serving `waiting`, a rejected looping review that repeats with `loop_repeat` and a pass list, a 404 `no_output` for `getStageOutput` of a gate, a time out of a waiting stage, and `stopRun` and `resumeRun`
   that read `waiting` as `running`.
 - **Needs:** 5b, 5c.
@@ -1440,8 +1442,11 @@ the release-binary test asserts slice 4 until 5n.
   gate stage (`kind`, the instruction, `outputs`) with the `stage_fields` entries of both kinds, served by `getWorkflow`,
   `saveWorkflow` and `checkWorkflow`, a gate that waits for the route in any run that `flow view` started (a deferred fake gate is the test aid, and the
   hand check of 5n covers a real harness), with its codes, the existing `not_this_server`, `answer_open`, a 404 `no_output` for
-  `getStageOutput` of a gate, `stopRun` and `resumeRun` that read `waiting` as `running`, `waiting`, `kind` on every run stage and the fields of a waiting stage (`instruction`, `outcome`, questions, note path) in `getRun`, `waiting` in `getRunEvents` and
-  `listRuns`, the capability.
+  `getStageOutput` of a gate, and the capability. Per operation:
+  - `stopRun` and `resumeRun` read a `waiting` run as `running`.
+  - `getRun` serves the `waiting` status, `kind` on every run stage, and the fields of a waiting stage (`instruction`,
+    `outcome`, questions, note path).
+  - `getRunEvents` and `listRuns` serve the `waiting` status.
 - **Needs:** 5e, 5h, 5i.
 - **Tests:** the stub suite against the real server, and a test that the route takes an answer only from the server
   that started the run, and a stop that lands while an answer is in flight answers 409 `not_waiting` and leaves no file.
