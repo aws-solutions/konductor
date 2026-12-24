@@ -20,6 +20,10 @@ impl Clock for FakeClock {
     fn now_ms(&self) -> u64 {
         self.0.get()
     }
+
+    fn pause(&self, ms: u64) {
+        self.0.set(self.0.get() + ms);
+    }
 }
 
 /// One answer of the launcher: how the program ended, and how long it took on the clock.

@@ -13,14 +13,15 @@ use crate::checks::{gate_stage, gate_tail, CheckBudget, Project};
 use crate::events::{stage_detail, stage_file};
 use crate::evidence;
 use crate::limits::{
-    KEPT_STAGE_OUTPUT_RUNS, MAX_GOAL_CHARS, MAX_LOOP_PROMPT_BYTES, MAX_PARAM_CHARS,
-    MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES, OUTPUT_HASH_FILE_BYTES, STAGE_TIME_LIMIT_MS,
+    GATE_LOOK_MS, GATE_WAIT_MS, KEPT_STAGE_OUTPUT_RUNS, MAX_GOAL_CHARS, MAX_LOOP_PROMPT_BYTES,
+    MAX_PARAM_CHARS, MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES, OUTPUT_HASH_FILE_BYTES,
+    STAGE_TIME_LIMIT_MS,
 };
-use crate::model::{OnExhausted, Workflow};
+use crate::model::{Gate, GateKind, OnExhausted, Stage, Workflow};
 use crate::ports::{
-    is_marker, Claim, Clock, GroupState, Harness, LockRecord, MemberEnd, Owner, PortError, Probe,
-    ProcessGroup, ProcessLauncher, ProjectFiles, RunLock, RunStore, Session, SessionEnd,
-    SessionOutcome,
+    is_marker, Claim, Clock, GateAnswer, GateAnswers, GateAsk, GateOpen, GroupState, Harness,
+    LockRecord, MemberEnd, NoAnswers, Owner, PortError, Probe, ProcessGroup, ProcessLauncher,
+    ProjectFiles, RunLock, RunStore, Session, SessionEnd, SessionOutcome,
 };
 use crate::prompt::{rendered_runner_prompt, rendered_runner_prompt_in_pass, RepeatContext};
 use crate::report::quote;
@@ -854,6 +855,31 @@ pub fn execute(
     project: &mut Project,
     report: &mut dyn FnMut(&StageState, Option<&str>),
 ) -> Result<(), PortError> {
+    execute_with_answers(
+        run,
+        prepared,
+        harness,
+        clock,
+        store,
+        project,
+        &mut NoAnswers,
+        report,
+    )
+}
+
+/// [`execute`] with a source for the answers of the gates of the run. A gate starts no session: it takes its answer from
+/// `answers`, waits for it up to [`GATE_WAIT_MS`], and passes or is blocked.
+#[allow(clippy::too_many_arguments)]
+pub fn execute_with_answers(
+    run: &mut Run,
+    prepared: &Prepared,
+    harness: &mut dyn Harness,
+    clock: &dyn Clock,
+    store: &mut dyn RunStore,
+    project: &mut Project,
+    answers: &mut dyn GateAnswers,
+    report: &mut dyn FnMut(&StageState, Option<&str>),
+) -> Result<(), PortError> {
     let mut budget = project
         .checks
         .as_ref()
@@ -882,102 +908,124 @@ pub fn execute(
             report(&run.stages[index], None);
             return Ok(());
         }
-        run.stages[index].status = StageStatus::Running;
-        store.write_state(&run.run_id, &run.to_text())?;
         let iteration = run.stages[index].iteration;
-        let context = repeat
-            .as_ref()
-            .filter(|(entry, tail, _)| (*entry..=*tail).contains(&index) && iteration > 1)
-            .map(|(_, _, context)| context);
-        // A pass after the first is told about the pass before, so its prompt is built now.
-        let built;
-        let prompt = match context {
-            Some(context) => {
-                built = pass_prompt(prepared, index, context);
-                built.as_str()
-            }
-            None => prepared.prompts[index].as_str(),
-        };
-        let paths: Vec<&str> = stage
-            .outputs
-            .iter()
-            .map(|(_, path)| path.as_str())
-            .collect();
-        // The baseline of the outputs is taken before every pass, so a pass must write them again.
-        let before = evidence::snapshot(&mut *project.files, &paths);
-        let outcome = harness.run_session_recorded(
-            &Session {
-                stage: &stage.name,
-                agent: &stage.agent,
-                prompt,
-                time_limit_ms: STAGE_TIME_LIMIT_MS,
-                typed_input: stage.typed_input,
-            },
-            // A group that cannot be recorded is reported back, so the harness stops the session instead of letting
-            // it run where the next run could not find it.
-            &mut |group| {
-                run.session_group = Some(group.clone());
-                store
-                    .write_state(&run.run_id, &run.to_text())
-                    .map_err(|error| {
-                        run.session_group = None;
-                        error.0
-                    })
-            },
-        );
-        run.session_group = None;
-        let verdict = judge(&outcome)
-            .map_err(|reason| Failure::of(reason, None))
-            .and_then(|result| {
-                evidence::judge(&before, &mut *project.files)
-                    .map(|()| result)
-                    .map_err(|failure| Failure::of(failure.reason, Some(failure.detail)))
-            });
-        let verdict = match verdict {
-            Ok(result) => {
-                let gate = if stage.on_fail.is_some() {
-                    gate_tail
-                } else {
-                    gate_stage
-                };
-                gate(stage, workflow, run, project, store, &mut budget)?
-                    .map(|()| result)
-                    .map_err(|blocked| Failure {
-                        reason: blocked.reason,
-                        detail: Some(blocked.detail),
-                        failed_checks: blocked.failed,
-                        repeats: blocked.repeats,
-                    })
-            }
-            Err(failure) => Err(failure),
-        };
-        let records = stage_file(prompt, &outcome);
-        if !records.is_empty() {
-            // A kept output is for a person to read later. Losing it is not worth a run, so the store's own warning is
-            // all a failed write gives.
-            let _ =
-                store.write_stage_pass_output(&run.run_id, index, &stage.name, iteration, &records);
-        }
-        let failure = match verdict {
-            Ok(result) => {
-                run.stages[index].status = StageStatus::Passed;
-                run.stages[index].reported_outputs =
-                    all_outputs(&outcome.turn_outputs, result.outputs);
-                if !paths.is_empty() {
-                    run.output_hashes.insert(
-                        stage.name.clone(),
-                        evidence::hashes(&mut *project.files, &paths),
-                    );
+        let failure = if let Some(gate) = &stage.gate {
+            // A gate starts no session: it asks a person, or reads a script, and its answer is the verdict.
+            match ask_gate(run, index, stage, gate, clock, store, answers)? {
+                Ok(()) => {
+                    run.stages[index].status = StageStatus::Passed;
+                    if repeat.as_ref().is_some_and(|(_, tail, _)| *tail == index) {
+                        repeat = None;
+                    }
+                    store.write_state(&run.run_id, &run.to_text())?;
+                    report(&run.stages[index], None);
+                    index += 1;
+                    continue;
                 }
-                if repeat.as_ref().is_some_and(|(_, tail, _)| *tail == index) {
-                    repeat = None;
-                }
-                store.write_state(&run.run_id, &run.to_text())?;
-                report(&run.stages[index], None);
-                index += 1;
-                continue;
+                Err(failure) => failure,
             }
-            Err(failure) => failure,
+        } else {
+            run.stages[index].status = StageStatus::Running;
+            store.write_state(&run.run_id, &run.to_text())?;
+            let context = repeat
+                .as_ref()
+                .filter(|(entry, tail, _)| (*entry..=*tail).contains(&index) && iteration > 1)
+                .map(|(_, _, context)| context);
+            // A pass after the first is told about the pass before, so its prompt is built at this point.
+            let built;
+            let prompt = match context {
+                Some(context) => {
+                    built = pass_prompt(prepared, index, context);
+                    built.as_str()
+                }
+                None => prepared.prompts[index].as_str(),
+            };
+            let paths: Vec<&str> = stage
+                .outputs
+                .iter()
+                .map(|(_, path)| path.as_str())
+                .collect();
+            // The baseline of the outputs is taken before every pass, so a pass must write them again.
+            let before = evidence::snapshot(&mut *project.files, &paths);
+            let outcome = harness.run_session_recorded(
+                &Session {
+                    stage: &stage.name,
+                    agent: &stage.agent,
+                    prompt,
+                    time_limit_ms: STAGE_TIME_LIMIT_MS,
+                    typed_input: stage.typed_input,
+                },
+                // A group that cannot be recorded is reported back, so the harness stops the session instead of letting
+                // it run where the next run could not find it.
+                &mut |group| {
+                    run.session_group = Some(group.clone());
+                    store
+                        .write_state(&run.run_id, &run.to_text())
+                        .map_err(|error| {
+                            run.session_group = None;
+                            error.0
+                        })
+                },
+            );
+            run.session_group = None;
+            let verdict = judge(&outcome)
+                .map_err(|reason| Failure::of(reason, None))
+                .and_then(|result| {
+                    evidence::judge(&before, &mut *project.files)
+                        .map(|()| result)
+                        .map_err(|failure| Failure::of(failure.reason, Some(failure.detail)))
+                });
+            let verdict = match verdict {
+                Ok(result) => {
+                    let gate = if stage.on_fail.is_some() {
+                        gate_tail
+                    } else {
+                        gate_stage
+                    };
+                    gate(stage, workflow, run, project, store, &mut budget)?
+                        .map(|()| result)
+                        .map_err(|blocked| Failure {
+                            reason: blocked.reason,
+                            detail: Some(blocked.detail),
+                            failed_checks: blocked.failed,
+                            repeats: blocked.repeats,
+                        })
+                }
+                Err(failure) => Err(failure),
+            };
+            let records = stage_file(prompt, &outcome);
+            if !records.is_empty() {
+                // A kept output is for a person to read later. Losing it is not worth a run, so the store's own warning is
+                // all a failed write gives.
+                let _ = store.write_stage_pass_output(
+                    &run.run_id,
+                    index,
+                    &stage.name,
+                    iteration,
+                    &records,
+                );
+            }
+            match verdict {
+                Ok(result) => {
+                    run.stages[index].status = StageStatus::Passed;
+                    run.stages[index].reported_outputs =
+                        all_outputs(&outcome.turn_outputs, result.outputs);
+                    if !paths.is_empty() {
+                        run.output_hashes.insert(
+                            stage.name.clone(),
+                            evidence::hashes(&mut *project.files, &paths),
+                        );
+                    }
+                    if repeat.as_ref().is_some_and(|(_, tail, _)| *tail == index) {
+                        repeat = None;
+                    }
+                    store.write_state(&run.run_id, &run.to_text())?;
+                    report(&run.stages[index], None);
+                    index += 1;
+                    continue;
+                }
+                Err(failure) => failure,
+            }
         };
         let body = bodies.iter().find(|(_, tail)| *tail == index).copied();
         let rule = stage.on_fail.as_ref();
@@ -1054,6 +1102,93 @@ pub fn execute(
     }
     run.pass(clock.now_ms());
     store.write_state(&run.run_id, &run.to_text())
+}
+
+/// Whether an answer passes the checks of the body of the canvas route: a note needs a note path, and a review has none
+/// until 5e.
+fn answer_is_good(ask: &GateAsk<'_>, answer: &GateAnswer) -> bool {
+    let GateAnswer::Review { note, .. } = answer;
+    note.is_none() || ask.has_outputs
+}
+
+/// What the person is told when a review is rejected.
+pub const REJECTED_DETAIL: &str = "Rejected by a person.";
+/// What a stage blocked by the end of the wait of a gate says.
+pub const GATE_TIMEOUT_DETAIL: &str = "No answer in 60 minutes.";
+
+/// Asks the gate of stage `index`, which starts no session. `Ok(Ok(()))` is an approval, and `Ok(Err(..))` is why the stage
+/// did not pass: a rejection, the end of the wait, a stop, or no usable answer. A gate whose answer is known at once
+/// (a script's) logs `passed` or `blocked` and never `waiting`. One that waits is `waiting` with the end of its wait
+/// until an answer comes, a stop is seen, or [`GATE_WAIT_MS`] pass on the monotonic clock. A stop wins over an answer
+/// that has not been taken, and the wait is not part of the stage limit or of the hour that the checks of a run share.
+fn ask_gate(
+    run: &mut Run,
+    index: usize,
+    stage: &Stage,
+    gate: &Gate,
+    clock: &dyn Clock,
+    store: &mut dyn RunStore,
+    answers: &mut dyn GateAnswers,
+) -> Result<Result<(), Failure>, PortError> {
+    let needs_person = || Failure::of(Reason::NeedsPerson, None);
+    let ask = GateAsk {
+        stage: &stage.name,
+        gate,
+        outcome: stage.outcome.as_deref(),
+        has_outputs: !stage.outputs.is_empty(),
+    };
+    // shortcut: the answers of a `human_input` stage and the note file of a review are written by step 5e, so until then
+    // such a gate has no way to pass and is blocked as one with nobody to ask.
+    if gate.kind == GateKind::Input || ask.has_outputs {
+        return Ok(Err(needs_person()));
+    }
+    let answer = match answers.open(&ask) {
+        GateOpen::Unusable => return Ok(Err(needs_person())),
+        GateOpen::Answered(answer) => answer,
+        GateOpen::Wait => {
+            let started = clock.monotonic_ms();
+            run.status = RunStatus::Waiting;
+            run.stages[index].status = StageStatus::Waiting;
+            run.stages[index].wait_ends_at =
+                Some(whole_second(clock.now_ms().saturating_add(GATE_WAIT_MS)));
+            store.write_state(&run.run_id, &run.to_text())?;
+            let answer = loop {
+                if store.stop_requested(&run.run_id) {
+                    return Ok(Err(Failure::of(Reason::Stopped, None)));
+                }
+                // A bad answer is refused where it is typed: the stage keeps waiting, and the first good one wins.
+                if let Some(answer) = answers
+                    .poll(&ask)
+                    .filter(|answer| answer_is_good(&ask, answer))
+                {
+                    break answer;
+                }
+                if clock.monotonic_ms().saturating_sub(started) >= GATE_WAIT_MS {
+                    let detail = Some(GATE_TIMEOUT_DETAIL.to_string());
+                    return Ok(Err(Failure::of(Reason::Timeout, detail)));
+                }
+                clock.pause(GATE_LOOK_MS);
+            };
+            // The run reads `running` again once the wait has ended, whatever the answer was.
+            run.status = RunStatus::Running;
+            answer
+        }
+    };
+    // An answer that a script gives is checked the same way, and one that is refused is not usable.
+    if !answer_is_good(&ask, &answer) {
+        return Ok(Err(needs_person()));
+    }
+    let GateAnswer::Review { approve, .. } = answer;
+    if approve {
+        return Ok(Ok(()));
+    }
+    let detail = Some(REJECTED_DETAIL.to_string());
+    Ok(Err(Failure {
+        reason: Reason::Rejected,
+        detail,
+        failed_checks: Vec::new(),
+        repeats: Reason::Rejected.repeats(),
+    }))
 }
 
 /// Why a stage did not pass: the reason, a line for a person, and for a check the ids that failed and whether a loop

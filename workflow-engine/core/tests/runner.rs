@@ -66,6 +66,10 @@ impl Clock for FakeClock {
     fn now_ms(&self) -> u64 {
         self.0.get()
     }
+
+    fn pause(&self, ms: u64) {
+        self.0.set(self.0.get() + ms);
+    }
 }
 
 /// One scripted session: what it says, how it ends and how long it takes on the fake clock.

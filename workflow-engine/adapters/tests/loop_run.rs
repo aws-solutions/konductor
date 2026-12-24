@@ -755,6 +755,10 @@ impl Clock for TwentyMinutes {
         self.0.set(now + 20 * 60 * 1000);
         now
     }
+
+    fn pause(&self, _ms: u64) {
+        unreachable!("no gate waits in this test");
+    }
 }
 
 #[test]

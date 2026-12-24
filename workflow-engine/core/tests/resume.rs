@@ -53,6 +53,10 @@ impl Clock for FakeClock {
     fn now_ms(&self) -> u64 {
         self.0.get()
     }
+
+    fn pause(&self, ms: u64) {
+        self.0.set(self.0.get() + ms);
+    }
 }
 
 /// The project's files in memory. Each write gives the file a new modification time, so the evidence check sees it as

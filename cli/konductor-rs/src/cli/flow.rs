@@ -781,7 +781,8 @@ fn run_workflow(
     };
     let mut lock = FileRunLock::new(context.project_root);
     let owner = current_owner();
-    let clock = Rc::new(SimulatedClock::default());
+    // The wait of a gate takes real time here: only the time that the fake harness adds is simulated.
+    let clock = Rc::new(SimulatedClock::sleeping());
     // From here on a Ctrl-C, SIGTERM or SIGHUP does not end this process by itself on a real harness: it ends the session's
     // group through the launcher and halts the run. The fake harness starts no process, so it keeps the default.
     let interrupt = Arc::new(AtomicBool::new(false));

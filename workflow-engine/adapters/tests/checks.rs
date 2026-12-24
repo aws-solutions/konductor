@@ -404,6 +404,10 @@ fn the_total_time_of_the_checks_is_counted_on_the_clock_a_run_is_given() {
             self.0.set(self.0.get() + 1000);
             self.0.get()
         }
+
+        fn pause(&self, _ms: u64) {
+            unreachable!("no gate waits in this test");
+        }
     }
     let note = "echo ran >> ran.txt";
     let accept = vec![
@@ -439,6 +443,10 @@ fn a_file_check_is_still_judged_when_the_run_has_spent_its_time_for_checks() {
         fn now_ms(&self) -> u64 {
             self.0.set(self.0.get() + 1000);
             self.0.get()
+        }
+
+        fn pause(&self, _ms: u64) {
+            unreachable!("no gate waits in this test");
         }
     }
     let note = "echo ran >> ran.txt";

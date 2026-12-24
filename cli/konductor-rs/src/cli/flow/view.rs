@@ -1124,7 +1124,8 @@ fn run_in_background(
     console: Option<ConsoleTaps>,
     typed: StageInputs,
 ) {
-    let clock = Rc::new(SimulatedClock::default());
+    // The wait of a gate takes real time here: only the time that the fake harness adds is simulated.
+    let clock = Rc::new(SimulatedClock::sleeping());
     // The harness holds a mutable borrow of the launcher below, so the checks get one of their own.
     let mut check_launcher = SystemLauncher::new()
         .with_interrupt(Arc::clone(&interrupt))

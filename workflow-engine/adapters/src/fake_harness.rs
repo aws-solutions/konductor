@@ -32,6 +32,14 @@
 //! A stage's entry may also be a list of such objects, one for each pass of a stage that a loop repeats: the first is
 //! the first session of the stage, the next the second, and the last is used again for every later session.
 //!
+//! The entry of a gate, a `human_review` or `human_input` stage, has the fields of the body of the canvas route that answers
+//! it, or `defer`, and no `reply`: `{"decision": "approve"}` or `{"decision": "reject"}` answers a review, and `{"defer":
+//! true}` leaves the answer to a person. A gate takes one entry. An entry that has a key of a gate and that the rules of
+//! the route refuse blocks the stage with `NEEDS_PERSON`, as does a gate with no entry. The script is read before the
+//! workflow is known, so an entry that has no key of a gate is read as a session: one that is neither shape, or a
+//! list for a gate, refuses the script when it loads. An entry of a gate's shape for a stage that is not a gate is not
+//! read, and that stage is a session that could not start.
+//!
 //! A stage with no entry is a session that could not start.
 
 use std::collections::BTreeMap;
@@ -42,7 +50,10 @@ use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use workflow_core::events::ConsoleTaps;
 use workflow_core::json::{self, Json};
-use workflow_core::ports::{Harness, Session, SessionEnd, SessionOutcome};
+use workflow_core::model::GateKind;
+use workflow_core::ports::{
+    GateAnswer, GateAnswers, GateAsk, GateOpen, Harness, Session, SessionEnd, SessionOutcome,
+};
 use workflow_core::rules::path_problem;
 
 use crate::clock::SimulatedClock;
@@ -97,6 +108,23 @@ pub struct Script {
     pub stages: BTreeMap<String, Entry>,
     /// The sessions after the first, by stage name, for a stage whose entry is a list. The last is used again.
     pub later: BTreeMap<String, Vec<Entry>>,
+    /// The answer to each gate, by stage name.
+    pub gates: BTreeMap<String, GateEntry>,
+}
+
+/// The scripted answer of a gate: the fields of the body of the canvas route that answers it, or a deferral.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GateEntry {
+    /// The gate waits for a person, where the run was started.
+    Defer,
+    /// An entry that the rules of the route refuse: a decision or note that is not a string, no decision, a key that the
+    /// route does not take, both a `defer` and another key, or `answers`, which step 5e reads.
+    Refused,
+    /// `decision` as written, and the note if there is one. The rules of the route judge them when the gate asks.
+    Review {
+        decision: String,
+        note: Option<String>,
+    },
 }
 
 impl Script {
@@ -124,6 +152,10 @@ impl Script {
         };
         let mut script = Script::default();
         for (name, entry) in stages {
+            if let Some(gate) = parse_gate_entry(entry) {
+                script.gates.insert(name.clone(), gate);
+                continue;
+            }
             let mut entries = match entry {
                 Json::Array(list) if !list.is_empty() => list.iter().collect::<Vec<_>>(),
                 Json::Array(_) => return Err(format!("stage `{name}` has an empty list")),
@@ -139,6 +171,84 @@ impl Script {
             }
         }
         Ok(script)
+    }
+}
+
+/// The entry of a gate, or `None` for an entry that has none of the keys of one. The keys are those of the body of the
+/// canvas route that answers a gate, and `defer`. An entry that the rules of the route would refuse, a key of a session
+/// among them, is kept as [`GateEntry::Refused`] and blocks its stage when it asks, so a test can script a bad answer.
+fn parse_gate_entry(value: &Json) -> Option<GateEntry> {
+    let Json::Object(map) = value else {
+        return None;
+    };
+    const GATE_KEYS: [&str; 4] = ["defer", "decision", "note", "answers"];
+    if !map.keys().any(|k| GATE_KEYS.contains(&k.as_str())) {
+        return None;
+    }
+    // Any other key is one that the route refuses in a body.
+    if map.keys().any(|k| !GATE_KEYS.contains(&k.as_str())) {
+        return Some(GateEntry::Refused);
+    }
+    if map.contains_key("defer") {
+        let alone = map.len() == 1 && value.get("defer") == Some(&Json::Bool(true));
+        return Some(if alone {
+            GateEntry::Defer
+        } else {
+            GateEntry::Refused
+        });
+    }
+    // shortcut: `answers` is the body of a `human_input` gate, which step 5e reads. Until then it is refused.
+    let decision = value.get("decision").and_then(Json::as_str);
+    let note = match value.get("note") {
+        None => Some(None),
+        Some(text) => text.as_str().map(|text| Some(text.to_string())),
+    };
+    Some(match (decision, note, map.contains_key("answers")) {
+        (Some(decision), Some(note), false) => GateEntry::Review {
+            decision: decision.to_string(),
+            note,
+        },
+        _ => GateEntry::Refused,
+    })
+}
+
+/// The answers of a script to the gates of a run. A deferred gate has no person to wait for in this build, so it is
+/// blocked like one with no usable entry.
+#[derive(Debug, Clone, Default)]
+pub struct ScriptAnswers {
+    gates: BTreeMap<String, GateEntry>,
+}
+
+impl ScriptAnswers {
+    pub fn new(script: &Script) -> ScriptAnswers {
+        ScriptAnswers {
+            gates: script.gates.clone(),
+        }
+    }
+}
+
+impl GateAnswers for ScriptAnswers {
+    // shortcut: a `defer` entry is blocked as one with nobody to ask. Step 5g (the terminal) and 5j (the canvas route)
+    // give it a person to wait for.
+    fn open(&mut self, ask: &GateAsk<'_>) -> GateOpen {
+        // A deferred entry and a refused one have nobody to ask and no usable answer.
+        let Some(GateEntry::Review { decision, note }) = self.gates.get(ask.stage) else {
+            return GateOpen::Unusable;
+        };
+        if ask.gate.kind != GateKind::Review {
+            return GateOpen::Unusable;
+        }
+        match decision.as_str() {
+            "approve" | "reject" => GateOpen::Answered(GateAnswer::Review {
+                approve: decision == "approve",
+                note: note.clone(),
+            }),
+            _ => GateOpen::Unusable,
+        }
+    }
+
+    fn poll(&mut self, _: &GateAsk<'_>) -> Option<GateAnswer> {
+        None
     }
 }
 
