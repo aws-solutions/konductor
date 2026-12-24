@@ -247,10 +247,11 @@ function edited(
   if (
     before.kind !== undefined &&
     before.kind === after.kind &&
-    was !== undefined &&
     later !== undefined &&
     was !== later
   ) {
+    // A file with no instruction has no value to write over, so the writer says so instead of dropping the edit.
+    if (was === undefined) return CANNOT_EDIT.value(before.kind, before.name);
     changes.push([before.kind, was, later]);
   }
   for (const [key, from, to] of changes) {
