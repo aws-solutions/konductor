@@ -5,7 +5,8 @@ import { blocked, passed, running, type RunEventBody } from './run-routes';
 // The sample has two stages, `draft` and `review`, and `review` is the last
 // one in its text. These add a loop from `review` back to `draft`, and a
 // `wrap-up` stage after it, to the text and to the view alike, so the editor
-// can place each stage of the text.
+// can place each stage of the text. With `gate`, `review` is a Human review in
+// the text and in the view, and its agent is the empty text.
 export async function serveLoop(
   page: Page,
   continues = false,
@@ -27,12 +28,18 @@ export async function serveLoop(
       ? `    on_fail: draft\n    max_iterations: 2\n${exhausted}`
       : '';
     const tail = range.end_line + (loops ? (continues ? 3 : 2) : 0);
+    const gateText = '  - name: review\n    human_review: Read the draft.\n';
+    const hello = '  - name: review\n    agent: k-quality-assurance\n';
+    if (gate && !body.text.includes(hello)) {
+      throw new Error('The sample does not have its review stage as expected.');
+    }
+    const text = gate ? body.text.replace(hello, gateText) : body.text;
     const wrapUp =
       '  - name: wrap-up\n    agent: k-developer\n    outcome: Say what is left\n';
     await route.fulfill({
       json: {
         ...body,
-        text: `${body.text}${loopKeys}${wrapUp}`,
+        text: `${text}${loopKeys}${wrapUp}`,
         view: {
           ...body.view,
           stages: [
@@ -41,11 +48,8 @@ export async function serveLoop(
               // A gate has no agent: the review is a Human review.
               ...(gate
                 ? {
-                    ...Object.fromEntries(
-                      Object.entries(review!).filter(
-                        ([key]) => key !== 'agent',
-                      ),
-                    ),
+                    ...review,
+                    agent: '',
                     kind: 'human_review',
                     human_review: 'Read the draft.',
                   }

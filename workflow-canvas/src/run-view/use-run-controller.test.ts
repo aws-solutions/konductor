@@ -277,7 +277,73 @@ describe('useRunController, why a halted run stopped', () => {
     });
   });
 
-  it('gives none for a run drawn against the file saved now', async () => {
+  // The run's own file says `draft` is a gate: the run's events carry no kind.
+  const gateFile: RunSource = {
+    ...source,
+    view: {
+      ...source.view,
+      stages: source.view.stages.map((stage) =>
+        stage.name === 'draft' ? { ...stage, kind: 'human_review' } : stage,
+      ),
+    },
+  };
+  const failed = eventsAnswer([
+    blocked(1, 'draft', 'SESSION_FAILED', 'The owner is gone.'),
+    finished(2, 'halted'),
+  ]);
+
+  it('marks a halting stage a gate when the run file says so, with its detail', async () => {
+    const { events, result, started } = following({}, gateFile);
+    await started();
+
+    await act(async () => events.answer(failed));
+
+    expect(result.current.lifecycle).toMatchObject({
+      reason: 'SESSION_FAILED',
+      gate: true,
+      detail: 'The owner is gone.',
+    });
+  });
+
+  it('marks no gate for a stage the file says is an agent', async () => {
+    const { events, result, started } = following({}, declaring);
+    await started();
+
+    await act(async () => events.answer(failed));
+
+    expect(result.current.lifecycle.gate).toBeUndefined();
+    expect(result.current.lifecycle.detail).toBe('The owner is gone.');
+  });
+
+  it('marks no gate for a run drawn against a later file', async () => {
+    const { events, result, started } = following(
+      {
+        start: vi.fn(() =>
+          Promise.reject(new RunAlreadyActive('A run is going.', RUN_ID)),
+        ),
+      },
+      gateFile,
+    );
+    await started();
+
+    await act(async () => events.answer(failed));
+
+    expect(result.current.lifecycle.gate).toBeUndefined();
+  });
+
+  it('says neither of a run that did not halt', async () => {
+    const { events, result, started } = following({}, gateFile);
+    await started();
+
+    await act(async () =>
+      events.answer(eventsAnswer([passed(1, 'draft'), finished(2, 'passed')])),
+    );
+
+    expect(result.current.lifecycle.gate).toBeUndefined();
+    expect(result.current.lifecycle.detail).toBeUndefined();
+  });
+
+  it('gives none for a run drawn against a later file', async () => {
     const { events, result, started } = following(
       {
         start: vi.fn(() =>

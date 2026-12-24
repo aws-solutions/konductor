@@ -128,10 +128,7 @@ describe('runEndText', () => {
   });
 
   it.each([
-    [
-      true,
-      'The run ended or was interrupted while the gate waited for a person.',
-    ],
+    [true, 'The gate stopped the run before a person answered.'],
     [false, 'Said SESSION_FAILED.'],
   ])(
     "says a stage the file declares a gate (run is the file's: %s) blocked with SESSION_FAILED",

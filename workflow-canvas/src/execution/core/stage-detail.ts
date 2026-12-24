@@ -75,8 +75,7 @@ export const STATE_NOT_REPORTED =
   'This run reported nothing for this stage, and the page could not get the file it used.';
 
 /** What stands for a gate that failed with no line from the server. */
-export const GATE_FAILED =
-  'The run ended or was interrupted while the gate waited for a person.';
+export const GATE_FAILED = 'The gate stopped the run before a person answered.';
 
 /** Why a gate failed: the line the server gave, or else one plain sentence. */
 export function gateFailedText(detail: string | undefined): string {
