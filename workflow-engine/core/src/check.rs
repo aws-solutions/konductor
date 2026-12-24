@@ -812,7 +812,14 @@ impl<'a> Checker<'a> {
             self.report(Code::WrongType, at, entry.value_span(), message);
             return None;
         }
-        match scalar.text.parse::<u32>() {
+        // The loader tags the YAML 1.2 int forms `0o7` and `0xF` as ints too, so read those radixes here.
+        let text = scalar.text.as_str();
+        let value = match (text.strip_prefix("0o"), text.strip_prefix("0x")) {
+            (Some(octal), _) => u32::from_str_radix(octal, 8),
+            (_, Some(hex)) => u32::from_str_radix(hex, 16),
+            _ => text.parse::<u32>(),
+        };
+        match value {
             Ok(n) if (MIN_ITERATIONS..=MAX_LOOP_ITERATIONS).contains(&n) => Some(n),
             _ => {
                 let message = format!(
