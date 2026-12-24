@@ -947,9 +947,8 @@ function readMaxIterations(
     ctx.reporter.report('WRONG_TYPE', path, valueSpanOf(entry), message);
     return undefined;
   }
-  // The engine reads the digits as an unsigned number, so a `-`, `0o` or `0x`
-  // form is out of range.
-  const n = /^\+?[0-9]+$/.test(text) ? Number(text) : NaN;
+  // The engine reads each form by its value, so only a `-` is out of range.
+  const n = text.startsWith('-') ? NaN : Number(text);
   if (n >= MIN_LOOP_ITERATIONS && n <= MAX_LOOP_ITERATIONS) return n;
   const message = `\`max_iterations\` must be from ${MIN_LOOP_ITERATIONS} to ${MAX_LOOP_ITERATIONS}.`;
   ctx.reporter.report('INVALID_VALUE', path, valueSpanOf(entry), message);
