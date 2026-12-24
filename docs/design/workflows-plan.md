@@ -1319,8 +1319,8 @@ A run can stop at a stage for a person's decision or typed answers. The rules ar
 5a to 5m leave `BUILD_SLICE` at 4, the value 4f sets, so a gate key reports `NOT_SUPPORTED_BY_THIS_BUILD` in a build until 5n raises the
 constant in the engine and the stub together. The engine key and the canvas control reach a user in the same release
 (D13). 5a adds a cargo feature, `preview-slice-5`, to the core crate, and the adapters and CLI crates forward it. With
-the feature on, the build slice is 5 and 3b stays skipped. The stub reads `KONDUCTOR_BUILD_SLICE=5` in its test harness
-only. Tests, demos and CI jobs of 5a to 5m build with the feature, and
+the feature on, the build slice is 5 and 3b stays skipped. The stub's tests pass slice 5 to its check, and from 5i
+`STUB_BUILD=5` sets it for a stub server that a test or a demo starts. Tests, demos and CI jobs of 5a to 5m build with the feature, and
 the release-binary test asserts slice 4 until 5n.
 
 - **Why:** a workflow needs to stop for an approval or an answer that only a person can give, and no workflow key may give it.
