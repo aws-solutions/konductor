@@ -27,7 +27,8 @@ export interface Behavior {
   /**
    * A declared output that the run leaves unwritten, so that stage is
    * blocked with `OUTPUT_MISSING`. It is ignored unless the stage declares
-   * the output. A run writes every declared output otherwise.
+   * the output. A run writes every declared output otherwise. It may not
+   * name a loop tail, for the reason `blocks` may not.
    */
   unwrittenOutput?: { stage: string; output: string };
   /**
