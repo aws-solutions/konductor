@@ -21,10 +21,12 @@ pub enum Reason {
     OutputUnchanged,
     CheckFailed,
     Stopped,
+    /// The tail of a loop failed on its last pass. The canvas contract lists it from step 4d.
+    LoopExhausted,
 }
 
 impl Reason {
-    pub const ALL: [Reason; 9] = [
+    pub const ALL: [Reason; 10] = [
         Reason::ResultMissing,
         Reason::ResultInvalid,
         Reason::ResultFailure,
@@ -34,6 +36,7 @@ impl Reason {
         Reason::OutputUnchanged,
         Reason::CheckFailed,
         Reason::Stopped,
+        Reason::LoopExhausted,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -47,7 +50,22 @@ impl Reason {
             Reason::OutputUnchanged => "OUTPUT_UNCHANGED",
             Reason::CheckFailed => "CHECK_FAILED",
             Reason::Stopped => "STOPPED",
+            Reason::LoopExhausted => "LOOP_EXHAUSTED",
         }
+    }
+
+    /// Whether a loop sends the run back when its tail fails for this reason: the agent's work missed the stage's bar,
+    /// which another pass can change. A failed check counts only when it ran: one that could not start is not this.
+    pub const fn repeats(self) -> bool {
+        matches!(
+            self,
+            Reason::ResultMissing
+                | Reason::ResultInvalid
+                | Reason::ResultFailure
+                | Reason::OutputMissing
+                | Reason::OutputUnchanged
+                | Reason::CheckFailed
+        )
     }
 
     pub fn from_code(code: &str) -> Option<Reason> {

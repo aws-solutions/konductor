@@ -121,7 +121,8 @@ fn reason_codes_are_the_contract_values() {
             "OUTPUT_MISSING",
             "OUTPUT_UNCHANGED",
             "CHECK_FAILED",
-            "STOPPED"
+            "STOPPED",
+            "LOOP_EXHAUSTED"
         ]
     );
     for reason in Reason::ALL {

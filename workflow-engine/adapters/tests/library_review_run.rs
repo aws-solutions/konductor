@@ -85,7 +85,10 @@ fn script(prepared: &Prepared, change: impl FnOnce(&mut BTreeMap<String, Entry>)
         .map(|s| (s.name.clone(), stage_entry(prepared, &s.name, "ran")))
         .collect();
     change(&mut entries);
-    Script { stages: entries }
+    Script {
+        stages: entries,
+        ..Script::default()
+    }
 }
 
 /// Runs the port in `project` and gives the run.

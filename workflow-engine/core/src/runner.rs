@@ -9,24 +9,26 @@
 
 use std::collections::BTreeMap;
 
-use crate::checks::{gate_stage, CheckBudget, Project};
+use crate::checks::{gate_stage, gate_tail, CheckBudget, Project};
 use crate::events::{stage_detail, stage_file};
 use crate::evidence;
 use crate::limits::{
     KEPT_STAGE_OUTPUT_RUNS, MAX_GOAL_CHARS, MAX_LOOP_PROMPT_BYTES, MAX_PARAM_CHARS,
     MAX_PROMPT_BYTES, MAX_SESSION_OUTPUT_BYTES, OUTPUT_HASH_FILE_BYTES, STAGE_TIME_LIMIT_MS,
 };
-use crate::model::Workflow;
+use crate::model::{OnExhausted, Workflow};
 use crate::ports::{
     is_marker, Claim, Clock, GroupState, Harness, LockRecord, MemberEnd, Owner, PortError, Probe,
     ProcessGroup, ProcessLauncher, ProjectFiles, RunLock, RunStore, Session, SessionEnd,
     SessionOutcome,
 };
-use crate::prompt::rendered_runner_prompt;
+use crate::prompt::{rendered_runner_prompt, rendered_runner_prompt_in_pass, RepeatContext};
 use crate::report::quote;
 use crate::result::{parse_result, Reason, StageResult};
 use crate::rules::{code_points, is_param_name};
-use crate::run::{whole_second, CheckState, Run, RunStatus, StageState, StageStatus};
+use crate::run::{
+    whole_second, CheckState, Pass, Run, RunStatus, StageState, StageStatus, MAX_KEPT_PASSES,
+};
 use crate::template::Values;
 use crate::time::{is_run_id, run_id_prefix};
 
@@ -232,7 +234,15 @@ pub fn plan_resume(
     Ok(Resume {
         resumed_from: old.run_id.clone(),
         from,
-        carried: old.stages[..from].to_vec(),
+        // A kept stage starts the new run on pass 1 with no earlier pass, since every count of a run starts at 1.
+        carried: old.stages[..from]
+            .iter()
+            .map(|stage| StageState {
+                iteration: 1,
+                passes: Vec::new(),
+                ..stage.clone()
+            })
+            .collect(),
         output_hashes,
     })
 }
@@ -511,22 +521,22 @@ pub fn acquire(lock: &mut dyn RunLock, record: &LockRecord) -> Result<(), StartE
 }
 
 /// Ends a run that was left `running` (spec: a run reads as `halted` only if its owner is gone, which holding the lock
-/// proves). The stage that was running, or the next `pending` one if none was, is `blocked` with `SESSION_FAILED`. If
-/// every stage had passed, the run reads as `passed`. This is the rule of the canvas contract's "One run per
-/// workspace".
+/// proves). The stage that was running is `blocked` with `SESSION_FAILED`. With none running, a stage already `blocked`
+/// with a reason other than `LOOP_EXHAUSTED` is the tail of a loop between its two state writes, and no stage changes.
+/// Otherwise the next `pending` stage is `blocked`. A run with a `blocked` stage never reads as `passed`, and a run
+/// whose stages all passed reads as `passed`. This is the rule of the canvas contract's "One run per workspace".
 pub fn end_abandoned(run: &mut Run, now_ms: u64) {
-    let open = run
-        .stages
-        .iter()
-        .position(|s| s.status == StageStatus::Running)
-        .or_else(|| {
-            run.stages
-                .iter()
-                .position(|s| s.status == StageStatus::Pending)
-        });
-    match open {
-        Some(stage) => run.halt(stage, Reason::SessionFailed, now_ms),
-        None => run.pass(now_ms),
+    let at = |wanted: fn(StageStatus) -> bool| run.stages.iter().position(|s| wanted(s.status));
+    let running = at(|s| s == StageStatus::Running);
+    let between = at(|s| matches!(s, StageStatus::Blocked(r) if r != Reason::LoopExhausted));
+    let pending = at(|s| s == StageStatus::Pending);
+    let blocked = at(|s| matches!(s, StageStatus::Blocked(_)));
+    match (running, between, pending, blocked) {
+        (Some(stage), ..) => run.halt(stage, Reason::SessionFailed, now_ms),
+        (None, Some(_), ..) => run.end_halted(now_ms),
+        (None, None, Some(stage), _) => run.halt(stage, Reason::SessionFailed, now_ms),
+        (None, None, None, Some(_)) => run.end_halted(now_ms),
+        (None, None, None, None) => run.pass(now_ms),
     }
 }
 
@@ -845,12 +855,22 @@ pub fn execute(
         .map_or_else(CheckBudget::standard, |ports| {
             CheckBudget::new(ports.total_ms)
         });
-    for (index, stage) in prepared.workflow.stages.iter().enumerate() {
+    let workflow = &prepared.workflow;
+    let bodies = workflow.loop_bodies();
+    // What the stages of the body being repeated are told: the body, and the repeat context.
+    let mut repeat: Option<(usize, usize, RepeatContext)> = None;
+    // A loop exhausted with `continue` lets the later stages run and ends the run `halted`.
+    let mut exhausted = false;
+    let mut index = 0;
+    while index < workflow.stages.len() {
+        let stage = &workflow.stages[index];
         // A resumed run starts with the stages it carries already passed.
         if run.stages[index].status == StageStatus::Passed {
+            index += 1;
             continue;
         }
         // A stop that came between two stages, or before the first, blocks the stage that was next. No session starts.
+        // The entry of a loop repeat is such a stage.
         if store.stop_requested(&run.run_id) {
             run.halt(index, Reason::Stopped, clock.now_ms());
             store.write_state(&run.run_id, &run.to_text())?;
@@ -859,17 +879,32 @@ pub fn execute(
         }
         run.stages[index].status = StageStatus::Running;
         store.write_state(&run.run_id, &run.to_text())?;
+        let iteration = run.stages[index].iteration;
+        let context = repeat
+            .as_ref()
+            .filter(|(entry, tail, _)| (*entry..=*tail).contains(&index) && iteration > 1)
+            .map(|(_, _, context)| context);
+        // A pass after the first is told about the pass before, so its prompt is built now.
+        let built;
+        let prompt = match context {
+            Some(context) => {
+                built = pass_prompt(prepared, index, context);
+                built.as_str()
+            }
+            None => prepared.prompts[index].as_str(),
+        };
         let paths: Vec<&str> = stage
             .outputs
             .iter()
             .map(|(_, path)| path.as_str())
             .collect();
+        // The baseline of the outputs is taken before every pass, so a pass must write them again.
         let before = evidence::snapshot(&mut *project.files, &paths);
         let outcome = harness.run_session_recorded(
             &Session {
                 stage: &stage.name,
                 agent: &stage.agent,
-                prompt: &prepared.prompts[index],
+                prompt,
                 time_limit_ms: STAGE_TIME_LIMIT_MS,
                 typed_input: stage.typed_input,
             },
@@ -887,25 +922,38 @@ pub fn execute(
         );
         run.session_group = None;
         let verdict = judge(&outcome)
-            .map_err(|reason| (reason, None))
+            .map_err(|reason| Failure::of(reason, None))
             .and_then(|result| {
                 evidence::judge(&before, &mut *project.files)
                     .map(|()| result)
-                    .map_err(|failure| (failure.reason, Some(failure.detail)))
+                    .map_err(|failure| Failure::of(failure.reason, Some(failure.detail)))
             });
         let verdict = match verdict {
-            Ok(result) => gate_stage(stage, &prepared.workflow, run, project, store, &mut budget)?
-                .map(|()| result)
-                .map_err(|blocked| (blocked.reason, Some(blocked.detail))),
-            Err(blocked) => Err(blocked),
+            Ok(result) => {
+                let gate = if stage.on_fail.is_some() {
+                    gate_tail
+                } else {
+                    gate_stage
+                };
+                gate(stage, workflow, run, project, store, &mut budget)?
+                    .map(|()| result)
+                    .map_err(|blocked| Failure {
+                        reason: blocked.reason,
+                        detail: Some(blocked.detail),
+                        failed_checks: blocked.failed,
+                        repeats: blocked.repeats,
+                    })
+            }
+            Err(failure) => Err(failure),
         };
-        let records = stage_file(&prepared.prompts[index], &outcome);
+        let records = stage_file(prompt, &outcome);
         if !records.is_empty() {
             // A kept output is for a person to read later. Losing it is not worth a run, so the store's own warning is
             // all a failed write gives.
-            let _ = store.write_stage_output(&run.run_id, index, &stage.name, &records);
+            let _ =
+                store.write_stage_pass_output(&run.run_id, index, &stage.name, iteration, &records);
         }
-        match verdict {
+        let failure = match verdict {
             Ok(result) => {
                 run.stages[index].status = StageStatus::Passed;
                 run.stages[index].reported_outputs =
@@ -916,20 +964,159 @@ pub fn execute(
                         evidence::hashes(&mut *project.files, &paths),
                     );
                 }
-            }
-            Err((reason, detail)) => {
-                run.halt(index, reason, clock.now_ms());
-                run.stages[index].detail = detail.as_deref().and_then(stage_detail);
+                if repeat.as_ref().is_some_and(|(_, tail, _)| *tail == index) {
+                    repeat = None;
+                }
                 store.write_state(&run.run_id, &run.to_text())?;
-                report(&run.stages[index], detail.as_deref());
+                report(&run.stages[index], None);
+                index += 1;
+                continue;
+            }
+            Err(failure) => failure,
+        };
+        let body = bodies.iter().find(|(_, tail)| *tail == index).copied();
+        let rule = stage.on_fail.as_ref();
+        match (body, rule) {
+            (Some((entry, tail)), Some(rule)) if failure.repeats => {
+                if iteration < rule.max_iterations {
+                    // Step 1: the tail is blocked with its reason, and the run goes on.
+                    run.stages[index].status = StageStatus::Blocked(failure.reason);
+                    run.stages[index].detail = failure.detail.as_deref().and_then(stage_detail);
+                    store.write_state(&run.run_id, &run.to_text())?;
+                    report(&run.stages[index], failure.detail.as_deref());
+                    // Step 2: each stage of the body keeps its pass and is reset for the next one.
+                    reset_body(run, workflow, entry, tail, iteration + 1);
+                    store.write_state(&run.run_id, &run.to_text())?;
+                    repeat = Some((
+                        entry,
+                        tail,
+                        RepeatContext {
+                            pass: iteration + 1,
+                            max_iterations: rule.max_iterations,
+                            entry: workflow.stages[entry].name.clone(),
+                            tail: stage.name.clone(),
+                            reason: failure.reason,
+                            failed_checks: failure.failed_checks,
+                        },
+                    ));
+                    index = entry;
+                    continue;
+                }
+                let mut detail = format!("Last pass ended with {}.", failure.reason.as_str());
+                if !failure.failed_checks.is_empty() {
+                    detail.push_str(&format!(
+                        " Failed checks: {}.",
+                        failure.failed_checks.join(", ")
+                    ));
+                }
+                if let Some(more) = &failure.detail {
+                    detail.push('\n');
+                    detail.push_str(more);
+                }
+                repeat = None;
+                match rule.on_exhausted {
+                    OnExhausted::Halt => {
+                        run.halt(index, Reason::LoopExhausted, clock.now_ms());
+                        run.stages[index].detail = stage_detail(&detail);
+                        store.write_state(&run.run_id, &run.to_text())?;
+                        report(&run.stages[index], Some(&detail));
+                        return Ok(());
+                    }
+                    OnExhausted::Continue => {
+                        run.stages[index].status = StageStatus::Blocked(Reason::LoopExhausted);
+                        run.stages[index].detail = stage_detail(&detail);
+                        exhausted = true;
+                        store.write_state(&run.run_id, &run.to_text())?;
+                        report(&run.stages[index], Some(&detail));
+                        index += 1;
+                        continue;
+                    }
+                }
+            }
+            _ => {
+                run.halt(index, failure.reason, clock.now_ms());
+                run.stages[index].detail = failure.detail.as_deref().and_then(stage_detail);
+                store.write_state(&run.run_id, &run.to_text())?;
+                report(&run.stages[index], failure.detail.as_deref());
                 return Ok(());
             }
         }
-        store.write_state(&run.run_id, &run.to_text())?;
-        report(&run.stages[index], None);
+    }
+    if exhausted {
+        // The exhausted tail stays `blocked`, so the run is `halted` whatever the later stages did.
+        run.end_halted(clock.now_ms());
+        return store.write_state(&run.run_id, &run.to_text());
     }
     run.pass(clock.now_ms());
     store.write_state(&run.run_id, &run.to_text())
+}
+
+/// Why a stage did not pass: the reason, a line for a person, and for a check the ids that failed and whether a loop
+/// may repeat the stage.
+struct Failure {
+    reason: Reason,
+    detail: Option<String>,
+    failed_checks: Vec<String>,
+    repeats: bool,
+}
+
+impl Failure {
+    fn of(reason: Reason, detail: Option<String>) -> Failure {
+        Failure {
+            reason,
+            detail,
+            failed_checks: Vec::new(),
+            repeats: reason.repeats(),
+        }
+    }
+}
+
+/// Step 2 of a repeat: each stage of the body from `entry` to `tail` keeps the pass that ended in `passes` and is set to
+/// `pending` on pass `next`, with no reason, detail, reported outputs or kept output hashes.
+fn reset_body(run: &mut Run, workflow: &Workflow, entry: usize, tail: usize, next: u32) {
+    for index in entry..=tail {
+        let state = &mut run.stages[index];
+        let ended = match state.status {
+            StageStatus::Passed | StageStatus::Blocked(_) => Some(state.status),
+            // A kept stage of a resume that is not passed, or a stage the body did not reach, has no pass to keep.
+            _ => None,
+        };
+        if let Some(status) = ended {
+            state.passes.push(Pass {
+                iteration: state.iteration,
+                status,
+                detail: match status {
+                    StageStatus::Blocked(_) => state.detail.clone(),
+                    _ => None,
+                },
+            });
+            if state.passes.len() > MAX_KEPT_PASSES {
+                state.passes.remove(0);
+            }
+        }
+        state.iteration = next;
+        state.status = StageStatus::Pending;
+        state.detail = None;
+        state.reported_outputs.clear();
+        run.output_hashes.remove(&workflow.stages[index].name);
+    }
+}
+
+/// The prompt of a pass after the first: the stage's rendered prompt with the two lines of the repeat.
+fn pass_prompt(prepared: &Prepared, index: usize, context: &RepeatContext) -> String {
+    let outputs = declared_outputs(&prepared.workflow);
+    let values = Values {
+        params: &prepared.params,
+        outputs: &outputs,
+    };
+    rendered_runner_prompt_in_pass(
+        &prepared.goal,
+        &prepared.workflow.intent.outcome,
+        &prepared.workflow.stages,
+        index,
+        &values,
+        Some(context),
+    )
 }
 
 /// The outputs every turn of a session reported, then those of the last turn, each once in first-seen order.

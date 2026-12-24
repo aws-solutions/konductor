@@ -230,6 +230,58 @@ pub struct LoopSpan {
     pub tail: String,
 }
 
+/// The loops of a workflow text, read from its stages: each stage with a string `on_fail` that names itself or an
+/// earlier stage is a tail, and the named stage its entry. A text that does not load gives none. It reads only the two
+/// keys, so a kept copy of a workflow gives its loops without its prompt files. For a checked workflow it gives the
+/// loops of [`crate::model::Workflow::loop_bodies`], by name, and the two must agree.
+pub fn loop_spans(text: &str) -> Vec<LoopSpan> {
+    use crate::yaml::{load, Node};
+    let map = crate::source_map::SourceMap::new(text);
+    let Some(Node::Map(root)) = load(text, &map).root else {
+        return Vec::new();
+    };
+    let Some(Node::Seq(stages)) = root
+        .entries
+        .iter()
+        .find(|e| e.key.text == "stages")
+        .map(|e| &e.value)
+    else {
+        return Vec::new();
+    };
+    let field = |node: &Node, key: &str| match node {
+        Node::Map(stage) => stage
+            .entries
+            .iter()
+            .find(|e| e.key.text == key)
+            .and_then(|e| match &e.value {
+                Node::Scalar(value) if value.is_string() => Some(value.text.clone()),
+                _ => None,
+            }),
+        _ => None,
+    };
+    let names: Vec<Option<String>> = stages
+        .items
+        .iter()
+        .map(|node| field(node, "name"))
+        .collect();
+    let mut spans = Vec::new();
+    for (index, node) in stages.items.iter().enumerate() {
+        let (Some(tail), Some(target)) = (&names[index], field(node, "on_fail")) else {
+            continue;
+        };
+        if names[..=index]
+            .iter()
+            .any(|name| name.as_deref() == Some(target.as_str()))
+        {
+            spans.push(LoopSpan {
+                entry: target,
+                tail: tail.clone(),
+            });
+        }
+    }
+    spans
+}
+
 /// The events that take `from` to `to`, in order: for each stage of `to` in run order, `running` and then its end,
 /// then the end of the run. A stage that `to` has not started has no event. Nothing is given for a stage that `from`
 /// has already taken as far or further than `to`, so a log that is ahead of the state is left as it is and never
@@ -296,7 +348,8 @@ pub fn missing_with_loops(from: &Progress, to: &Progress, loops: &[LoopSpan]) ->
     for (stage, target) in &to.stages {
         let at = known.position(stage);
         let wanted = (to.iteration(stage), rank(*target));
-        if wanted <= at {
+        // A stage that the state has not started on its pass has no event: no `pending` event is ever given.
+        if wanted <= at || wanted.1 == 0 {
             continue;
         }
         // A pass past the first has its number even when no span names its loop, so the log can catch up to it.
