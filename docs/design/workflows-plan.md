@@ -1710,7 +1710,7 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 | 7h2  | server         | Reuse canvas: the contract list, the read side of child runs, served by the real server          | 3 / 80 / 120               |
 | 7h3  | server         | Reuse canvas: the contract list, `startRun` and `resumeRun`, real server                      | 2 / 60 / 160               |
 | 7h4  | server         | Reuse canvas: the contract list, actions by a child run's id, real server                     | 3 / 90 / 170               |
-| 7i   | canvas         | Reuse canvas: the page reads a `uses` view, the `used` map and `scope`                        | 3 / 90 / 120               |
+| 7i   | canvas         | Reuse canvas: the page reads a `uses` view, the `used` map and `scope`                        | 3 / 140 / 160              |
 | 7i2  | canvas         | Reuse canvas: the Workflow stage and its picker                                               | 6 / 180 / 200              |
 | 7i3  | canvas         | Reuse canvas: the `with` rows                                                                 | 3 / 120 / 140              |
 | 7i4  | canvas         | Reuse canvas: the loop choices and the graph                                                  | 4 / 140 / 200              |
@@ -1793,7 +1793,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   its position:
   - keys: `with` on an agent stage, a `human_review` stage and a `human_input` stage (`INVALID_VALUE`), and the loop keys
     on a `uses` stage (clean);
-  - `with`: a list, a number value (`WRONG_TYPE`), `with: { Bad: 5 }` (`WRONG_TYPE` only), a value of 4096 characters and a lone reference (clean); a value of 4097
+  - `with`: a list, a number value (`WRONG_TYPE`), `with: { Bad: 5 }` (`WRONG_TYPE` only), a value with a line feed and an
+    unknown reference (one `INVALID_VALUE` at the value, none at the reference), a value of 4096 characters and a lone reference (clean); a value of 4097
     characters, a value with a line feed or a zero-width space (`INVALID_VALUE` at the value); a reference with text around it, an unknown reference, a reference to a
     later stage's output and one to this stage's own output (`INVALID_VALUE`), a key that breaks the param name pattern
     (`INVALID_NAME` at the key), and a `\{` escape (clean);
@@ -1870,7 +1871,8 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
   `corpus-uses` case for each rule.
 - **Needs:** 7a4.
 - **Tests:** unit, each with its position:
-  - `with` keys: a stage whose `uses` value is `a/b`, with `with: { x: y }`, which reports `INVALID_NAME` only, with a
+  - `with` keys: an undeclared key whose value holds a line feed (one `INVALID_VALUE` at the key, with a `corpus-uses`
+    case); a stage whose `uses` value is `a/b`, with `with: { x: y }`, which reports `INVALID_NAME` only, with a
     `corpus-uses` case; the key `goal` and an unknown key (`INVALID_VALUE` at the key), a key that breaks the param name
     pattern (`INVALID_NAME` at the key and no `INVALID_VALUE` there, also beside a `USES_` code), and no `with` key or param diagnostic
     beside a stage with a `USES_` code;
@@ -2297,13 +2299,15 @@ The rule group of each step, in the subsections of [Reuse](workflows-spec.md#reu
 
 ### 7i: The page reads reuse documents
 
-- **Adds:** in `workflow-canvas/src/api/parse.ts`, a `uses` branch of `parseView` that reads a stage with `kind` `uses`,
-  its `uses` and `with` and no `agent`, as the spec says a client reads `kind` first, and the parsing of the `used` map
-  and of `scope` on a workflow document.
+- **Adds:** in `workflow-canvas/src/api/parse.ts`, a `uses` branch of `parseStage` that reads a stage with `kind`
+  `uses`, its `uses` and `with` and no `agent`, as the spec says a client reads `kind` first; the `uses` entry in
+  `parseStageFields`; the `used` map in `parseWorkflowDocument`, `parseSaveResult` and `parseCheckResult`; and `scope`
+  in `parseWorkflowDocument`.
 - **Needs:** 7g2.
-- **Tests:** `workflow-canvas/src/api/parse.test.ts` cases for a `uses` view with no `agent`, for its `with`, for a
-  `used` entry with each field and for a `null` one, and for `scope`.
-- **Demo:** a unit test reads a `uses` stage and its `used` entry from a document of the stub.
+- **Tests:** `workflow-canvas/src/api/parse.test.ts` cases for a `uses` stage with no `agent` and its `with`, for the
+  `uses` entry of `stage_fields`, for a `used` entry with each field and a `null` one in each of the three answers,
+  and for `scope`.
+- **Demo:** a unit test reads a `uses` stage and its `used` entry from the `getWorkflow` example of the contract.
 
 ### 7i2: The Workflow stage and its picker
 
