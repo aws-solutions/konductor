@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 
 use crate::events::stage_detail;
 use crate::json::{self, Json};
+use crate::limits::MAX_LOOP_ITERATIONS;
 use crate::ports::{Owner, ProcessGroup};
 use crate::result::Reason;
 use crate::time::{format_timestamp, is_run_id, parse_timestamp};
@@ -149,11 +150,14 @@ impl Pass {
                 .and_then(stage_detail),
             _ => None,
         };
-        (iteration >= 1).then_some(Pass {
-            iteration,
-            status,
-            detail,
-        })
+        // An earlier pass is below the last pass, which is at most the most passes of a loop.
+        (1..MAX_LOOP_ITERATIONS)
+            .contains(&iteration)
+            .then_some(Pass {
+                iteration,
+                status,
+                detail,
+            })
     }
 }
 
@@ -378,7 +382,7 @@ impl Run {
                 .get("iteration")
                 .and_then(Json::as_u64)
                 .and_then(|n| u32::try_from(n).ok())
-                .filter(|n| *n >= 1)
+                .filter(|n| (1..=MAX_LOOP_ITERATIONS).contains(n))
                 .unwrap_or(1);
             let passes = entry
                 .get("passes")

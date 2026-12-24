@@ -514,12 +514,14 @@ pub fn missing_with_loops(from: &Progress, to: &Progress, loops: &[LoopSpan]) ->
         if wanted <= at || wanted.1 == 0 {
             continue;
         }
-        let iteration = in_body(stage).then(|| to.iteration(stage));
+        // A pass past the first has its number even when no span names its loop, so the log can catch up to it.
+        let iteration = (in_body(stage) || to.iteration(stage) != 1).then(|| to.iteration(stage));
         // A gate logs no `running`. One that waited logs `waiting`, and only the pass that the state is in gets it.
         let gate = to.gates.contains(stage);
         let waited = to.waits.get(stage).copied();
         let waiting = waited.is_some();
-        if !gate && !waiting && at < (wanted.0, 1) {
+        // A stage that the state shows `pending` has not started its pass, so it has no event.
+        if wanted.1 >= 1 && !gate && !waiting && at < (wanted.0, 1) {
             bodies.push(EventBody::StageState {
                 stage: stage.clone(),
                 status: StageStatus::Running,

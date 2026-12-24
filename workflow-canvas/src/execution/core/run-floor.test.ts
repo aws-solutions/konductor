@@ -49,6 +49,12 @@ describe('shownStage', () => {
     expect(shownStage(run, undefined)?.name).toBe('b');
   });
 
+  it('is the last blocked stage, which halted the run, when two are blocked', () => {
+    const run = runOf(stage('a', 'blocked'), stage('b', 'blocked'));
+
+    expect(shownStage(run, undefined)?.name).toBe('b');
+  });
+
   it('is the first stage otherwise, and undefined for a run with none', () => {
     expect(shownStage(runOf(stage('a'), stage('b')), undefined)?.name).toBe(
       'a',

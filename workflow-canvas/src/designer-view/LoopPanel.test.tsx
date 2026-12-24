@@ -81,6 +81,26 @@ describe('the loop controls of a stage', () => {
     expect(onChange).toHaveBeenLastCalledWith(undefined);
   });
 
+  it('drops the written name when a real stage is picked', () => {
+    const onChange = vi.fn();
+    render(
+      <LoopPanel
+        loop={{
+          entries: ENTRIES,
+          loop: { entry: '', entryName: 'later', maxIterations: 4 },
+        }}
+        onChange={onChange}
+      />,
+    );
+    const select = createWrapper().findSelect()!;
+    select.openDropdown();
+    select.selectOption(3);
+    expect(onChange).toHaveBeenLastCalledWith({
+      entry: 's1',
+      maxIterations: 4,
+    });
+  });
+
   it('shows the range error on a fresh mount while the draft holds no number', () => {
     render(
       <LoopPanel
